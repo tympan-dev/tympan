@@ -1,0 +1,457 @@
+//! Reading Tympan's SVG back: what is painted, and where, from the file's own numbers.
+//!
+//! The drawing says only which element is which: its entries are written one to an element, in
+//! order. Every coordinate here comes from the file.
+
+use std::collections::BTreeMap;
+
+use tympan_model::drawing::{Drawing, OpKind};
+use tympan_model::geom::Point;
+
+/// A closed rectangle, in the file's units.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct B {
+    pub x0: f64,
+    pub y0: f64,
+    pub x1: f64,
+    pub y1: f64,
+}
+
+impl B {
+    pub const NONE: B = B {
+        x0: f64::INFINITY,
+        y0: f64::INFINITY,
+        x1: f64::NEG_INFINITY,
+        y1: f64::NEG_INFINITY,
+    };
+
+    pub fn add(&mut self, x: f64, y: f64) {
+        self.x0 = self.x0.min(x);
+        self.y0 = self.y0.min(y);
+        self.x1 = self.x1.max(x);
+        self.y1 = self.y1.max(y);
+    }
+
+    pub fn union(&mut self, other: B) {
+        self.add(other.x0, other.y0);
+        self.add(other.x1, other.y1);
+    }
+
+    #[must_use]
+    pub fn grown(self, by: f64) -> B {
+        B {
+            x0: self.x0 - by,
+            y0: self.y0 - by,
+            x1: self.x1 + by,
+            y1: self.y1 + by,
+        }
+    }
+
+    /// Whether `inner` is inside, to within `slack`.
+    #[must_use]
+    pub fn holds(self, inner: B, slack: f64) -> bool {
+        inner.x0 >= self.x0 - slack
+            && inner.y0 >= self.y0 - slack
+            && inner.x1 <= self.x1 + slack
+            && inner.y1 <= self.y1 + slack
+    }
+}
+
+/// One painted element.
+#[derive(Clone, Debug)]
+pub enum Shape {
+    /// A box: the outer rectangle and how thick its border is.
+    Frame { rect: B, border: f64 },
+    /// A route: its straight legs and bends, in order, and its ends.
+    Line {
+        pieces: Vec<Piece>,
+        width: f64,
+        start: (f64, f64),
+        end: (f64, f64),
+    },
+    /// A filled polygon.
+    Head { corners: Vec<(f64, f64)> },
+    /// One line of text: the ink of each glyph.
+    Text { glyphs: Vec<B> },
+    /// A symbol's ink.
+    Symbol { ink: B },
+    /// An entry that writes nothing.
+    Blank,
+}
+
+/// A part of a route's ink.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Piece {
+    Across(B),
+    Down(B),
+    /// A small step of a bend; bends are numbered by `bend`.
+    Arc {
+        ink: B,
+        bend: usize,
+    },
+}
+
+impl Piece {
+    #[must_use]
+    pub fn ink(self) -> B {
+        match self {
+            Piece::Across(ink) | Piece::Down(ink) | Piece::Arc { ink, .. } => ink,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Picture {
+    pub width: f64,
+    pub height: f64,
+    /// One for each entry of the drawing.
+    pub shapes: Vec<Shape>,
+}
+
+fn attribute<'a>(element: &'a str, name: &str) -> Option<&'a str> {
+    let from = element.find(&format!(" {name}=\""))? + name.len() + 3;
+    let rest = &element[from..];
+    Some(&rest[..rest.find('"')?])
+}
+
+fn number(element: &str, name: &str) -> f64 {
+    attribute(element, name)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| panic!("no number '{name}' in {element}"))
+}
+
+fn numbers(text: &str) -> Vec<f64> {
+    text.split_whitespace()
+        .map(|n| n.parse().expect("a number"))
+        .collect()
+}
+
+/// The commands of path data: each letter with its numbers.
+fn commands(d: &str) -> Vec<(char, Vec<f64>)> {
+    let mut found = Vec::new();
+    let mut letter = None;
+    let mut from = 0;
+    for (at, c) in d.char_indices() {
+        if c.is_ascii_uppercase() {
+            if let Some(l) = letter {
+                found.push((l, numbers(&d[from..at])));
+            }
+            letter = Some(c);
+            from = at + 1;
+        }
+    }
+    if let Some(l) = letter {
+        found.push((l, numbers(&d[from..])));
+    }
+    found
+}
+
+/// Where a Bezier coordinate turns, for parameters strictly inside the curve.
+fn turns(p: &[f64]) -> Vec<f64> {
+    let inside = |t: f64| t > 0.0 && t < 1.0;
+    let roots = if p.len() == 3 {
+        vec![(p[0] - p[1]) / (p[0] - 2.0 * p[1] + p[2])]
+    } else {
+        let a = -p[0] + 3.0 * p[1] - 3.0 * p[2] + p[3];
+        let b = 2.0 * (p[0] - 2.0 * p[1] + p[2]);
+        let c = p[1] - p[0];
+        if a.abs() < 1e-12 {
+            vec![-c / b]
+        } else {
+            let root = (b * b - 4.0 * a * c).sqrt();
+            vec![(-b + root) / (2.0 * a), (-b - root) / (2.0 * a)]
+        }
+    };
+    roots.into_iter().filter(|&t| inside(t)).collect()
+}
+
+fn at(p: &[f64], t: f64) -> f64 {
+    let mut p = p.to_vec();
+    while p.len() > 1 {
+        p = p.windows(2).map(|w| w[0] + (w[1] - w[0]) * t).collect();
+    }
+    p[0]
+}
+
+/// The tight bounds of a path without arcs.
+fn outline_bounds(d: &str) -> B {
+    let mut ink = B::NONE;
+    let mut here = (0.0, 0.0);
+    for (letter, n) in commands(d) {
+        match letter {
+            'M' => here = (n[0], n[1]),
+            'L' => {
+                ink.add(here.0, here.1);
+                here = (n[0], n[1]);
+                ink.add(here.0, here.1);
+            }
+            'Q' | 'C' => {
+                let xs: Vec<f64> = std::iter::once(here.0)
+                    .chain(n.iter().step_by(2).copied())
+                    .collect();
+                let ys: Vec<f64> = std::iter::once(here.1)
+                    .chain(n.iter().skip(1).step_by(2).copied())
+                    .collect();
+                ink.add(here.0, here.1);
+                here = (*xs.last().unwrap(), *ys.last().unwrap());
+                ink.add(here.0, here.1);
+                for t in turns(&xs).into_iter().chain(turns(&ys)) {
+                    ink.add(at(&xs, t), at(&ys, t));
+                }
+            }
+            'Z' => {}
+            other => panic!("a path command {other}"),
+        }
+    }
+    ink
+}
+
+/// The legs and bends of a route's path.
+fn route(element: &str) -> Shape {
+    let width = number(element, "stroke-width");
+    let half = width / 2.0;
+    let mut pieces = Vec::new();
+    let mut here = (0.0, 0.0);
+    let mut start = None;
+    let mut bend = 0;
+    let across = |a: (f64, f64), b: (f64, f64)| B {
+        x0: a.0.min(b.0),
+        x1: a.0.max(b.0),
+        y0: a.1 - half,
+        y1: a.1 + half,
+    };
+    let down = |a: (f64, f64), b: (f64, f64)| B {
+        x0: a.0 - half,
+        x1: a.0 + half,
+        y0: a.1.min(b.1),
+        y1: a.1.max(b.1),
+    };
+    for (letter, n) in commands(attribute(element, "d").expect("d")) {
+        match letter {
+            'M' => {
+                here = (n[0], n[1]);
+                start = Some(here);
+            }
+            'L' => {
+                let to = (n[0], n[1]);
+                if to != here {
+                    if to.1 == here.1 {
+                        pieces.push(Piece::Across(across(here, to)));
+                    } else {
+                        assert!(to.0 == here.0, "a slanted leg: {element}");
+                        pieces.push(Piece::Down(down(here, to)));
+                    }
+                }
+                here = to;
+            }
+            'A' => {
+                // A quarter circle from `here`: its centre is the corner of the square that the
+                // turn's direction picks.
+                let (r, clockwise, to) = (n[0], n[4] == 1.0, (n[5], n[6]));
+                let a = (to.0, here.1);
+                let cross =
+                    |c: (f64, f64)| (here.0 - c.0) * (to.1 - c.1) - (here.1 - c.1) * (to.0 - c.0);
+                let b = (here.0, to.1);
+                let centre = if (cross(a) > 0.0) == clockwise { a } else { b };
+                let angle = |p: (f64, f64)| (p.1 - centre.1).atan2(p.0 - centre.0);
+                let from = angle(here);
+                let mut sweep = angle(to) - from;
+                if clockwise && sweep < 0.0 {
+                    sweep += std::f64::consts::TAU;
+                }
+                if !clockwise && sweep > 0.0 {
+                    sweep -= std::f64::consts::TAU;
+                }
+                const STEPS: u32 = 6;
+                for i in 0..STEPS {
+                    let mut ink = B::NONE;
+                    for t in [i, i + 1] {
+                        let angle = from + sweep * f64::from(t) / f64::from(STEPS);
+                        for radius in [r - half, r + half] {
+                            let radius = radius.max(0.0);
+                            ink.add(
+                                centre.0 + radius * angle.cos(),
+                                centre.1 + radius * angle.sin(),
+                            );
+                        }
+                    }
+                    pieces.push(Piece::Arc { ink, bend });
+                }
+                bend += 1;
+                here = to;
+            }
+            other => panic!("a route command {other}"),
+        }
+    }
+    Shape::Line {
+        pieces,
+        width,
+        start: start.expect("a start"),
+        end: here,
+    }
+}
+
+fn frame_of(element: &str) -> B {
+    let (x, y) = (number(element, "x"), number(element, "y"));
+    B {
+        x0: x,
+        y0: y,
+        x1: x + number(element, "width"),
+        y1: y + number(element, "height"),
+    }
+}
+
+/// The argument of `name(` in a transform.
+fn argument(transform: &str, name: &str) -> Vec<f64> {
+    let from = transform.find(&format!("{name}(")).expect("a transform") + name.len() + 1;
+    let rest = &transform[from..];
+    numbers(&rest[..rest.find(')').expect(")")])
+}
+
+fn starts_at(element: &str, origin: Point) -> bool {
+    let at = argument(
+        attribute(element, "transform").expect("a transform"),
+        "translate",
+    );
+    at == [f64::from(origin.x) / 1024.0, f64::from(origin.y) / 1024.0]
+}
+
+fn text(element: &str, glyphs: &BTreeMap<&str, B>) -> Shape {
+    let transform = attribute(element, "transform").expect("a transform");
+    let origin = argument(transform, "translate");
+    let scale = argument(transform, "scale");
+    let inks = element
+        .split("<use")
+        .skip(1)
+        .map(|placed| {
+            let id = attribute(placed, "href")
+                .expect("href")
+                .trim_start_matches('#');
+            let x = number(placed, "x");
+            let y = attribute(placed, "y").map_or(0.0, |v| v.parse().expect("y"));
+            let glyph = glyphs[id];
+            let mut ink = B::NONE;
+            ink.add(
+                origin[0] + scale[0] * (x + glyph.x0),
+                origin[1] + scale[1] * (y + glyph.y0),
+            );
+            ink.add(
+                origin[0] + scale[0] * (x + glyph.x1),
+                origin[1] + scale[1] * (y + glyph.y1),
+            );
+            ink
+        })
+        .collect();
+    Shape::Text { glyphs: inks }
+}
+
+fn symbol(element: &str) -> Shape {
+    let origin = argument(
+        attribute(element, "transform").expect("a transform"),
+        "translate",
+    );
+    let mut ink = B::NONE;
+    for path in element.split("<path").skip(1) {
+        let mut own = outline_bounds(attribute(path, "d").expect("d"));
+        if let Some(width) = attribute(path, "stroke-width") {
+            own = own.grown(width.parse::<f64>().expect("a width") / 2.0);
+        }
+        ink.union(own);
+    }
+    ink.x0 += origin[0];
+    ink.x1 += origin[0];
+    ink.y0 += origin[1];
+    ink.y1 += origin[1];
+    Shape::Symbol { ink }
+}
+
+/// The picture in `file`, whose entries are those of `drawing` (the same drawing, or the one it
+/// was snapped from).
+///
+/// # Panics
+///
+/// When the file does not have the elements the drawing's entries call for.
+#[must_use]
+pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
+    let file = std::str::from_utf8(file).expect("UTF-8");
+    let mut glyphs: BTreeMap<&str, B> = BTreeMap::new();
+    let mut lines = file.lines();
+    let root = lines.next().expect("a root");
+    let (width, height) = (number(root, "width"), number(root, "height"));
+    for line in lines.by_ref() {
+        if line.starts_with("<path id=") {
+            glyphs.insert(
+                attribute(line, "id").expect("id"),
+                outline_bounds(attribute(line, "d").expect("d")),
+            );
+        }
+        // The paper.
+        if line.starts_with("<rect width=") {
+            break;
+        }
+    }
+    let mut body = lines.take_while(|l| *l != "</svg>").peekable();
+    let mut shapes = Vec::new();
+    for op in &drawing.ops {
+        let shape = match &op.kind {
+            OpKind::Rect { fill, stroke, .. } => {
+                let outer = body.next().expect("a box");
+                if outer.starts_with("<path") {
+                    let d = attribute(outer, "d").expect("d");
+                    let mut rect = B::NONE;
+                    for (_, n) in commands(d) {
+                        if n.len() >= 2 {
+                            rect.add(n[n.len() - 2], n[n.len() - 1]);
+                        }
+                    }
+                    Shape::Frame { rect, border: 0.0 }
+                } else {
+                    let rect = frame_of(outer);
+                    let mut border = 0.0;
+                    if fill.is_some() && stroke.is_some_and(|s| s.width > 0) {
+                        let inner = frame_of(body.next().expect("a box's inside"));
+                        assert!(rect.holds(inner, 0.0), "not a box's inside: {inner:?}");
+                        border = inner.x0 - rect.x0;
+                    }
+                    Shape::Frame { rect, border }
+                }
+            }
+            OpKind::Route { .. } => route(body.next().expect("a route")),
+            OpKind::Polygon { .. } => {
+                let element = body.next().expect("a polygon");
+                let corners = commands(attribute(element, "d").expect("d"))
+                    .into_iter()
+                    .filter(|(l, _)| *l != 'Z')
+                    .map(|(_, n)| (n[0], n[1]))
+                    .collect();
+                Shape::Head { corners }
+            }
+            // A line of blank glyphs writes nothing, and the next element is another's: a
+            // line's element is told by where it starts.
+            OpKind::Glyphs { origin, .. } => match body.peek() {
+                Some(l) if l.starts_with("<g ") && l.contains("<use") && starts_at(l, *origin) => {
+                    text(body.next().unwrap(), &glyphs)
+                }
+                _ => Shape::Blank,
+            },
+            OpKind::Symbol { shapes, .. } => {
+                if shapes.is_empty() {
+                    Shape::Blank
+                } else {
+                    symbol(body.next().expect("a symbol"))
+                }
+            }
+        };
+        shapes.push(shape);
+    }
+    let left: Vec<&str> = body.collect();
+    assert!(
+        left.is_empty(),
+        "elements the drawing does not have: {left:?}"
+    );
+    Picture {
+        width,
+        height,
+        shapes,
+    }
+}

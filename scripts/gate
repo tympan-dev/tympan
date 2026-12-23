@@ -25,6 +25,18 @@ if json.load(open("tauten-baseline.json")).get("entries"):
 PY
 step "proof record (fresh and proved)"; scripts/proofs check
 step "stage crates stay independent"; python3 scripts/check_star.py
+# tests/audit is a workspace of its own, so that the root Cargo.toml, part of the proof record,
+# does not change. After a change to the root Cargo.lock, refresh tests/audit/Cargo.lock too
+# (copy the root's over it and run `cargo metadata --offline --manifest-path tests/audit/Cargo.toml`).
+step "audit: pixels, determinism, hostile input, soundness (tests/audit)"
+(
+    export CARGO_TARGET_DIR="$PWD/target/audit"
+    cargo deny --manifest-path tests/audit/Cargo.toml --offline check --config "$PWD/deny.toml"
+    cargo fmt --manifest-path tests/audit/Cargo.toml -- --check
+    cargo clippy --manifest-path tests/audit/Cargo.toml --all-targets --locked -- -D warnings
+    cargo test --manifest-path tests/audit/Cargo.toml --locked
+    cd tests/audit && cargo tauten check
+)
 step "process files"
 python3 scripts/rfc_frontmatter.py --self-test
 python3 scripts/rfc_frontmatter.py
