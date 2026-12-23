@@ -7,6 +7,9 @@ on Linux x86_64 only.
 
 ### Added
 
+- `tympan explain` says for G001 to G009, G013 and A001 what the measurements of a finding
+  are: which is a move that cures it and which only a size
+  ([#32](https://github.com/tympan-dev/tympan/issues/32)).
 - The report of a PNG, GIF or snapped SVG says how large the type is in the file's pixels, and
   how wide a border and a route are. A width asked for that brings type under 8 pixels (the kit's
   `min_px`) is warned of (W014). `[figure.target]` takes a screen page, `width_px` with `min_px`

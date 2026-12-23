@@ -7,6 +7,7 @@ import Proofs.TautenTotal
 import Proofs.Admit
 import Proofs.Arith
 import Proofs.Exact
+import Proofs.ExactBox
 import Proofs.Fit
 import Proofs.Check
 import Proofs.Geom
