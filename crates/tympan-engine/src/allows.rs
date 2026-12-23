@@ -10,10 +10,10 @@
 //!
 //! [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
 
-use tympan_kernel::{Allow, Finding};
+use tympan_kernel::{Allow, Finding, Rule};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{AllowDecl, Figure};
-use tympan_model::id::{ItemRef, ItemTable};
+use tympan_model::id::{ChartPart, ItemRef, ItemTable};
 
 /// What the exceptions of a figure amount to on one scene.
 #[derive(Debug, Default)]
@@ -33,7 +33,7 @@ pub fn resolve(figure: &Figure, items: &ItemTable, violations: &[Finding]) -> Re
     for violation in violations {
         let mut named = false;
         for (decl, used) in figure.allows.iter().zip(&mut used) {
-            if names(decl, items, *violation) {
+            if names(figure, decl, items, *violation) {
                 *used = true;
                 named = true;
             }
@@ -59,11 +59,24 @@ pub fn resolve(figure: &Figure, items: &ItemTable, violations: &[Finding]) -> Re
 
 /// Whether an exception names this violation: its rule, and its items in either order. An
 /// exception about one thing names only violations about one item, as in the kernel.
-fn names(decl: &AllowDecl, items: &ItemTable, violation: Finding) -> bool {
+/// A label on a line of a chart names the label and the line, whose index is of the stroke
+/// group and not of an item.
+fn names(figure: &Figure, decl: &AllowDecl, items: &ItemTable, violation: Finding) -> bool {
     if decl.rule.value.rule() != violation.rule {
         return false;
     }
     let is = |index: usize, item: &ItemRef| items.get(index) == Some(item);
+    if violation.rule == Rule::LabelOnStroke {
+        let (Some(chart), Some(group), Some(second)) = (figure.chart(), violation.b, &decl.second)
+        else {
+            return false;
+        };
+        let part = ChartPart::Drawn(chart.drawn(group));
+        let line = ItemRef::Chart(chart.name.value.clone(), part);
+        let (first, second) = (&decl.first.value, &second.value);
+        return is(violation.a, first) && *second == line
+            || is(violation.a, second) && *first == line;
+    }
     let first = &decl.first.value;
     match (&decl.second, violation.b) {
         (None, None) => is(violation.a, first),

@@ -12,6 +12,7 @@ use tympan_model::span::{Located, Span};
 
 use crate::MAX_ITEMS;
 use crate::boxes::{located_point, point};
+use crate::chart::named_in_a_chart;
 use crate::number;
 use crate::read::{Field, Table};
 use crate::sink::{Sink, quote};
@@ -294,10 +295,19 @@ fn item(text: &str, ids: &BTreeMap<Name, usize>) -> Option<ItemRef> {
     }
 }
 
+/// The things a figure's exceptions can name.
+#[derive(Clone, Copy)]
+pub(crate) enum Named<'a> {
+    /// A diagram's: edge ids and their numbers.
+    Diagram(&'a BTreeMap<Name, usize>),
+    /// A chart figure's, by the chart's id.
+    Chart(&'a Name),
+}
+
 fn allowed_items(
     sink: &mut Sink,
     table: &Table<'_, '_>,
-    ids: &BTreeMap<Name, usize>,
+    named: Named<'_>,
 ) -> Option<Vec<Located<ItemRef>>> {
     let field = table.require(sink, "items", "the one or two things the exception covers")?;
     let elements = table.array(sink, &field, "an array of one or two strings")?;
@@ -315,13 +325,20 @@ fn allowed_items(
         .iter()
         .map(|element: &Field<'_, '_>| {
             let text = table.text(sink, element)?;
-            let found = item(text, ids);
+            let found = match named {
+                Named::Diagram(ids) => item(text, ids),
+                Named::Chart(chart) => named_in_a_chart(text, chart),
+            };
             if found.is_none() {
                 table.error(sink, Code::S013, element, || {
                     format!(
-                        "{} = {} names nothing that can be excused; write {ITEM_FORMS}.",
+                        "{} = {} names nothing that can be excused; write {}.",
                         element.path,
-                        quote(text)
+                        quote(text),
+                        match named {
+                            Named::Diagram(_) => ITEM_FORMS,
+                            Named::Chart(_) => CHART_FORMS,
+                        }
                     )
                 });
             }
@@ -335,14 +352,18 @@ fn allowed_items(
     items.into_iter().collect()
 }
 
-/// One `[[allow]]`. `ids` maps edge ids to their numbers.
-pub(crate) fn allow(
-    sink: &mut Sink,
-    table: &Table<'_, '_>,
-    ids: &BTreeMap<Name, usize>,
-) -> Option<AllowDecl> {
+/// How a chart figure's things are written in an exception.
+const CHART_FORMS: &str = "a label as the report names it (`c.mark[0].label`, `c.y[2]`), a line \
+                           (`c.series[0]`, `c.line[0]`, `c.band[0]`, `c.mark[0]`, or `c.y` for \
+                           the gridlines), the chart's id or `figure.title`";
+
+/// One `[[allow]]`.
+pub(crate) fn allow(sink: &mut Sink, table: &Table<'_, '_>, named: Named<'_>) -> Option<AllowDecl> {
     table.known_keys(sink, &["code", "items", "reason"], |_, _| None);
-    let codes = "one of the geometry codes G001 to G009";
+    let codes = match named {
+        Named::Diagram(_) => "one of the geometry codes G001 to G009",
+        Named::Chart(_) => "one of the geometry codes G001, G002, G004, G005 and G013",
+    };
     let missing = |sink: &mut Sink, key: &str, what: &str| {
         let path = table.path_of(key);
         let span: Span = table.span;
@@ -382,7 +403,7 @@ pub(crate) fn allow(
             format!("{} is empty; say {why}.", field.path)
         });
     }
-    let mut items = allowed_items(sink, table, ids)?.into_iter();
+    let mut items = allowed_items(sink, table, named)?.into_iter();
     Some(AllowDecl {
         span: table.span,
         rule: rule?,

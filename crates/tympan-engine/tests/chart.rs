@@ -722,3 +722,62 @@ fn an_x_axis_takes_a_title_and_numbers_a_unit() {
     let (ok, json, _) = report(&dated, Want::Svg);
     assert!(!ok && json.contains("\"S013\""), "{json}");
 }
+
+/// The widths of the y axis's labels, from the bottom up.
+fn y_label_widths(y: &str) -> Vec<f64> {
+    let outcome = run(
+        "c.toml",
+        figure(y).as_bytes(),
+        None,
+        &Options {
+            theme: "",
+            want: Want::Svg,
+            geometry: true,
+        },
+    );
+    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
+    (0..)
+        .map_while(|n| {
+            let item = json.split_once(&format!("\"visits.y[{n}]\""))?.1;
+            let width = item.split_once("\"width\": ")?.1;
+            width.split([',', '\n']).next()?.trim().parse().ok()
+        })
+        .collect()
+}
+
+#[test]
+fn a_unit_the_author_writes_is_on_the_topmost_label_of_the_axis() {
+    let plain = y_label_widths("");
+    let with = y_label_widths("y = { unit = \"visits\" }");
+    assert_eq!(plain.len(), with.len());
+    let (top, rest) = with.split_last().expect("labels");
+    assert_eq!(rest, &plain[..rest.len()]);
+    assert!(*top > plain[rest.len()]);
+}
+
+#[test]
+fn a_moved_name_is_judged_where_it_lands_and_may_be_excused() {
+    let chart = "[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\nx = \"t\"\nseries = [{ column = \
+                 \"v\" }]\nlines = [{ y = 20, label = \"Limit\", label_offset = [0, 12] }]\n\
+                 [chart.c.data]\nt = [1, 2, 3, 4, 5]\nv = [10, 40, 15, 35, 12]\n";
+    let (ok, json, _) = report(chart, Want::Svg);
+    assert!(!ok && json.contains("\"G013\""), "{json}");
+    assert!(
+        json.contains("Change or take out its label_offset"),
+        "{json}"
+    );
+    let allow = |item: &str| {
+        format!(
+            "[[allow]]\ncode = \"G013\"\nitems = [\"c.line[0].label\", \"{item}\"]\nreason = \
+             \"r\"\n"
+        )
+    };
+    let excused = format!("{chart}{}{}", allow("c.line[0]"), allow("c.y"));
+    let (ok, json, drawn) = report(&excused, Want::Svg);
+    assert!(ok && drawn, "{json}");
+    let (ok, json, _) = report(&format!("{excused}{}", allow("c.series[0]")), Want::Svg);
+    assert!(!ok && json.contains("\"A001\""), "{json}");
+    let (ok, json, _) = report(&format!("{chart}{}", allow("c.nothing")), Want::Svg);
+    assert!(!ok && json.contains("\"S013\""), "{json}");
+}
