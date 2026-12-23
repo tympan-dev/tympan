@@ -27,7 +27,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -179,7 +179,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -326,7 +326,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -844,7 +844,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -859,7 +859,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         }
       ]
@@ -881,7 +881,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1024,7 +1024,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1166,7 +1166,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1309,7 +1309,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1452,7 +1452,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1591,7 +1591,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1729,7 +1729,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1871,7 +1871,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -2538,7 +2538,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -2898,7 +2898,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -3450,7 +3450,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3469,7 +3469,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3488,7 +3488,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3553,7 +3553,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3568,7 +3568,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3583,7 +3583,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3602,7 +3602,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3621,7 +3621,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3642,7 +3642,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3708,7 +3708,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3733,7 +3733,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3754,7 +3754,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3775,7 +3775,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3794,7 +3794,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3809,7 +3809,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         },
         {
@@ -3828,7 +3828,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
         }
       ]
@@ -3855,7 +3855,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -4339,7 +4339,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -4782,7 +4782,23 @@
         "Tympan.Kernel.check_sound_through_box",
         "Tympan.Kernel.check_sound_along_border",
         "Tympan.Kernel.check_sound_over_label",
-        "Tympan.Kernel.check_sound_edges"
+        "Tympan.Kernel.check_sound_edges",
+        "Tympan.Kernel.require_clear_exact",
+        "Tympan.Kernel.require_disjoint_exact",
+        "Tympan.Kernel.run_along_first",
+        "Tympan.Kernel.box_met_exact",
+        "Tympan.Kernel.boxes_met_exact",
+        "Tympan.Kernel.edge_through_box_exact",
+        "Tympan.Kernel.overlapped_after_exact",
+        "Tympan.Kernel.edge_overlap_exact",
+        "Tympan.Kernel.labels_met_exact",
+        "Tympan.Kernel.edge_over_label_exact",
+        "Tympan.Kernel.push_broken_exact",
+        "Tympan.Kernel.break_between_exact",
+        "Tympan.Kernel.breaks_of_exact",
+        "Tympan.Kernel.loose_mark_exact",
+        "Tympan.Kernel.route_broken_exact",
+        "Tympan.Kernel.check_routes_exact"
       ],
       "total": null,
       "subsumes": [],
@@ -4797,11 +4813,18 @@
         "route-corner-need-not-end-the-down-segment",
         "route-end-inside-a-box-that-is-not-around",
         "route-end-where-the-segment-turns",
-        "route-single-segment-ends-on-one-box"
+        "route-single-segment-ends-on-one-box",
+        "route-gap-amount-of-the-other-axis",
+        "route-too-near-at-the-distance",
+        "route-no-ink-is-near",
+        "route-border-side-out-of-order",
+        "route-met-width-for-height",
+        "route-next-segment-meets-itself",
+        "route-an-edge-overlaps-itself"
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -5019,20 +5042,30 @@
         "lean:stroke.strokes_on": "fnv1a64:1210568be14afb69",
         "lean:stroke.strokes_on_loop": "fnv1a64:65fc6ad197b756c3",
         "lean:stroke.strokes_on_loop.body": "fnv1a64:b5f77c2d956510dc",
+        "mutant:route-an-edge-overlaps-itself": "fnv1a64:3352cbfba0777c09",
+        "mutant:route-border-side-out-of-order": "fnv1a64:ea5edefab3110f28",
         "mutant:route-corner-need-not-end-the-down-segment": "fnv1a64:231811e006be9e73",
         "mutant:route-crossing-on-one-side-only": "fnv1a64:7a0021d218b6f260",
         "mutant:route-end-inside-a-box-that-is-not-around": "fnv1a64:9747c513dfed87cf",
         "mutant:route-end-where-the-segment-turns": "fnv1a64:eb5cb7c6f3152236",
+        "mutant:route-gap-amount-of-the-other-axis": "fnv1a64:fd05c1a276dd2c79",
         "mutant:route-ignores-the-bottom-border": "fnv1a64:4e3746a0f8ab956c",
         "mutant:route-label-without-its-room": "fnv1a64:121e85a6617f697b",
         "mutant:route-loose-mark-looks-one-further": "fnv1a64:70b21f60d5382f03",
+        "mutant:route-met-width-for-height": "fnv1a64:304edc1403baa88c",
+        "mutant:route-next-segment-meets-itself": "fnv1a64:1a0713395c6dd32b",
+        "mutant:route-no-ink-is-near": "fnv1a64:366db29cb4f45725",
         "mutant:route-overlap-of-segments-two-apart": "fnv1a64:33a6560f2014699f",
         "mutant:route-segment-keeps-no-gap-from-boxes": "fnv1a64:40f012ec2d6d2510",
         "mutant:route-single-segment-ends-on-one-box": "fnv1a64:8dfaa7073df0cec6",
+        "mutant:route-too-near-at-the-distance": "fnv1a64:670f72ca0352dc60",
         "mutant:route-trunk-without-a-shared-end": "fnv1a64:ef9e6d2ba44239d9",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
         "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
+        "proof:Proofs/Exact.lean": "fnv1a64:999d017defcb7fc2",
+        "proof:Proofs/ExactBox.lean": "fnv1a64:5a6f443df0d0a5ac",
+        "proof:Proofs/ExactRoute.lean": "fnv1a64:13d5459effe97be1",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Route.lean": "fnv1a64:1765a241d99bc486",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
@@ -5056,7 +5089,7 @@
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
       "check_inputs": {
-        "claim": "fnv1a64:bacce152f17ecbdf",
+        "claim": "fnv1a64:9d8e593ca1ef086c",
         "gate": "fnv1a64:f70dcf0628381499",
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -5277,20 +5310,30 @@
         "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
+        "mutant:route-an-edge-overlaps-itself": "fnv1a64:3352cbfba0777c09",
+        "mutant:route-border-side-out-of-order": "fnv1a64:ea5edefab3110f28",
         "mutant:route-corner-need-not-end-the-down-segment": "fnv1a64:231811e006be9e73",
         "mutant:route-crossing-on-one-side-only": "fnv1a64:7a0021d218b6f260",
         "mutant:route-end-inside-a-box-that-is-not-around": "fnv1a64:9747c513dfed87cf",
         "mutant:route-end-where-the-segment-turns": "fnv1a64:eb5cb7c6f3152236",
+        "mutant:route-gap-amount-of-the-other-axis": "fnv1a64:fd05c1a276dd2c79",
         "mutant:route-ignores-the-bottom-border": "fnv1a64:4e3746a0f8ab956c",
         "mutant:route-label-without-its-room": "fnv1a64:121e85a6617f697b",
         "mutant:route-loose-mark-looks-one-further": "fnv1a64:70b21f60d5382f03",
+        "mutant:route-met-width-for-height": "fnv1a64:304edc1403baa88c",
+        "mutant:route-next-segment-meets-itself": "fnv1a64:1a0713395c6dd32b",
+        "mutant:route-no-ink-is-near": "fnv1a64:366db29cb4f45725",
         "mutant:route-overlap-of-segments-two-apart": "fnv1a64:33a6560f2014699f",
         "mutant:route-segment-keeps-no-gap-from-boxes": "fnv1a64:40f012ec2d6d2510",
         "mutant:route-single-segment-ends-on-one-box": "fnv1a64:8dfaa7073df0cec6",
+        "mutant:route-too-near-at-the-distance": "fnv1a64:670f72ca0352dc60",
         "mutant:route-trunk-without-a-shared-end": "fnv1a64:ef9e6d2ba44239d9",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
         "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
+        "proof:Proofs/Exact.lean": "fnv1a64:999d017defcb7fc2",
+        "proof:Proofs/ExactBox.lean": "fnv1a64:5a6f443df0d0a5ac",
+        "proof:Proofs/ExactRoute.lean": "fnv1a64:13d5459effe97be1",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Route.lean": "fnv1a64:1765a241d99bc486",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
@@ -5342,8 +5385,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
           "mutant": "route-ignores-the-bottom-border",
@@ -5366,8 +5409,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
           "mutant": "route-trunk-without-a-shared-end",
@@ -5389,8 +5432,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
           "mutant": "route-crossing-on-one-side-only",
@@ -5416,8 +5459,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
           "mutant": "route-label-without-its-room",
@@ -5437,8 +5480,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
           "mutant": "route-loose-mark-looks-one-further",
@@ -5458,8 +5501,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
           "mutant": "route-overlap-of-segments-two-apart",
@@ -5480,8 +5523,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
           "mutant": "route-corner-need-not-end-the-down-segment",
@@ -5514,8 +5557,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
           "mutant": "route-end-inside-a-box-that-is-not-around",
@@ -5548,8 +5591,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
           "mutant": "route-end-where-the-segment-turns",
@@ -5576,8 +5619,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
           "mutant": "route-single-segment-ends-on-one-box",
@@ -5602,8 +5645,197 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
+        },
+        {
+          "mutant": "route-gap-amount-of-the-other-axis",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.box_met_exact",
+            "Tympan.Kernel.boxes_met_exact",
+            "Tympan.Kernel.check_routes_exact",
+            "Tympan.Kernel.edge_over_label_exact",
+            "Tympan.Kernel.edge_overlap_exact",
+            "Tympan.Kernel.edge_through_box_exact",
+            "Tympan.Kernel.labels_met_exact",
+            "Tympan.Kernel.overlapped_after_exact",
+            "Tympan.Kernel.require_clear_exact"
+          ],
+          "direct": [
+            "Tympan.Kernel.require_clear_exact"
+          ],
+          "dependent": [
+            "Tympan.Kernel.box_met_exact",
+            "Tympan.Kernel.boxes_met_exact",
+            "Tympan.Kernel.check_routes_exact",
+            "Tympan.Kernel.edge_over_label_exact",
+            "Tympan.Kernel.edge_overlap_exact",
+            "Tympan.Kernel.edge_through_box_exact",
+            "Tympan.Kernel.labels_met_exact",
+            "Tympan.Kernel.overlapped_after_exact"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
+        },
+        {
+          "mutant": "route-too-near-at-the-distance",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.box_met_spec",
+            "Tympan.Kernel.check_routes_spec",
+            "Tympan.Kernel.edge_over_label_spec",
+            "Tympan.Kernel.edge_overlap_spec",
+            "Tympan.Kernel.edge_through_box_spec",
+            "Tympan.Kernel.labels_met_spec",
+            "Tympan.Kernel.overlapped_after_spec",
+            "Tympan.Kernel.require_clear_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.require_clear_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.box_met_spec",
+            "Tympan.Kernel.boxes_met_spec",
+            "Tympan.Kernel.check_routes_spec",
+            "Tympan.Kernel.edge_over_label_spec",
+            "Tympan.Kernel.edge_overlap_spec",
+            "Tympan.Kernel.edge_through_box_spec",
+            "Tympan.Kernel.labels_met_spec",
+            "Tympan.Kernel.overlapped_after_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
+        },
+        {
+          "mutant": "route-no-ink-is-near",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.box_met_spec",
+            "Tympan.Kernel.check_routes_spec",
+            "Tympan.Kernel.edge_over_label_spec",
+            "Tympan.Kernel.edge_overlap_spec",
+            "Tympan.Kernel.edge_through_box_spec",
+            "Tympan.Kernel.labels_met_spec",
+            "Tympan.Kernel.overlapped_after_spec",
+            "Tympan.Kernel.require_clear_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.require_clear_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.box_met_spec",
+            "Tympan.Kernel.boxes_met_spec",
+            "Tympan.Kernel.check_routes_spec",
+            "Tympan.Kernel.edge_over_label_spec",
+            "Tympan.Kernel.edge_overlap_spec",
+            "Tympan.Kernel.edge_through_box_spec",
+            "Tympan.Kernel.labels_met_spec",
+            "Tympan.Kernel.overlapped_after_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
+        },
+        {
+          "mutant": "route-border-side-out-of-order",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.box_met_exact",
+            "Tympan.Kernel.boxes_met_exact",
+            "Tympan.Kernel.check_routes_exact",
+            "Tympan.Kernel.edge_through_box_exact",
+            "Tympan.Kernel.run_along_first"
+          ],
+          "direct": [
+            "Tympan.Kernel.run_along_first"
+          ],
+          "dependent": [
+            "Tympan.Kernel.box_met_exact",
+            "Tympan.Kernel.boxes_met_exact",
+            "Tympan.Kernel.check_routes_exact",
+            "Tympan.Kernel.edge_through_box_exact"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
+        },
+        {
+          "mutant": "route-met-width-for-height",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.break_between_spec",
+            "Tympan.Kernel.check_routes_spec",
+            "Tympan.Kernel.require_disjoint_spec",
+            "Tympan.Kernel.route_broken_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.require_disjoint_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.break_between_spec",
+            "Tympan.Kernel.breaks_of_spec",
+            "Tympan.Kernel.check_routes_spec",
+            "Tympan.Kernel.route_broken_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
+        },
+        {
+          "mutant": "route-next-segment-meets-itself",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.break_between_spec",
+            "Tympan.Kernel.check_routes_spec",
+            "Tympan.Kernel.route_broken_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.break_between_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.breaks_of_spec",
+            "Tympan.Kernel.check_routes_spec",
+            "Tympan.Kernel.route_broken_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
+        },
+        {
+          "mutant": "route-an-edge-overlaps-itself",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.check_routes_spec",
+            "Tympan.Kernel.edge_overlap_spec",
+            "Tympan.Kernel.overlapped_after_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.overlapped_after_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.check_routes_spec",
+            "Tympan.Kernel.edge_overlap_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         }
       ]
     },
@@ -5623,7 +5855,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -5773,7 +6005,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6012,7 +6244,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6160,7 +6392,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6307,7 +6539,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6471,7 +6703,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6753,7 +6985,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7100,7 +7332,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7290,7 +7522,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:69df60e0537cea78",
+      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7462,5 +7694,5 @@
       ]
     }
   ],
-  "commit": "db7b8086cb44343af8c541fcffb83e9b1cb28c62"
+  "commit": "c790dee045002b70ab5c83ca40036e4438959455"
 }
