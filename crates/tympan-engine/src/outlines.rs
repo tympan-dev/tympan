@@ -66,9 +66,8 @@ pub fn dressed(figure: &Figure, kit: &Kit, placed: Placed) -> Placed {
         ops,
         ..drawing.clone()
     };
-    let (scene, items) = (placed.scene().clone(), placed.items().clone());
-    // Only the kinds of entries changed, so the three still fit one another.
-    Placed::new(scene, items, drawing).unwrap_or(placed)
+    // Only the kinds of entries changed, so the parts still fit one another.
+    placed.with_drawing(drawing).unwrap_or(placed)
 }
 
 /// Where each edge's line ends at its `from` box and at its `to` box: the tip of the head there,
