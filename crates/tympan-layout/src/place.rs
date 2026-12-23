@@ -200,9 +200,7 @@ impl<'a> Measured<'a> {
 
         let (labels, ends) = edge_labels(figure, kit, measure, &mut found);
 
-        let title_lift = title
-            .as_ref()
-            .map_or(0, |title| above_capitals(title, &kit.text.title, measure));
+        let title_lift = title.as_ref().map_or(0, above_capitals);
         let top = Sides::new(kit.spacing.margin, 0).top;
 
         if found.is_empty() {
@@ -912,17 +910,14 @@ fn edge_labels(
 }
 
 /// The room between the top of a caption and the top of a capital on its first line. The
-/// height of a capital is measured on an `H` of the same style, so that every title sits
-/// alike whatever it says.
-fn above_capitals(caption: &Caption, style: &TextStyle, measure: &dyn Measure) -> i64 {
-    let first = caption.label.as_ref().and_then(|block| block.lines.first());
-    match (first, measure.shape("H", style)) {
-        (Some(line), Ok(capital)) => add(
-            add(caption.label_top, line.baseline),
-            i64::from(capital.ink.y0),
-        ),
-        _ => 0,
-    }
+/// height of a capital is that of its style, so that every title sits alike whatever it says.
+fn above_capitals(caption: &Caption) -> i64 {
+    // A font without an `H` has no such height, and its title is not lifted.
+    let block = caption.label.as_ref().filter(|block| block.capitals > 0);
+    let first = block.and_then(|block| Some((block, block.lines.first()?)));
+    first.map_or(0, |(block, line)| {
+        sub(add(caption.label_top, line.baseline), block.capitals)
+    })
 }
 
 /// The size of a box: its natural one raised to what the routes ask, then constrained.
