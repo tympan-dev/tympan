@@ -6,6 +6,7 @@
 //!
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
+use crate::outlines;
 use std::collections::BTreeMap;
 
 use tympan_export::{SvgOptions, svg};
@@ -344,7 +345,9 @@ fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
             };
         }
     };
+    let placed = outlines::dressed(figure, kit, placed);
     found.extend(judge(figure, placed.scene(), placed.items()));
+    found.extend(outlines::findings(figure, &placed));
     if let Some(chart) = figure.chart() {
         found.extend(tympan_chart::findings(
             figure,

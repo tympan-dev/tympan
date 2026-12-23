@@ -1,0 +1,54 @@
+# The shapes that fit a box as it is: cylinder, document, hexagon and queue.
+[figure]
+title = "Orders at the pottery"
+alt = "An order is prepared, queued for the kiln, logged and billed."
+areas = """
+prepare   queue     kiln
+ledger    invoice   .
+"""
+
+[box.prepare]
+label = "Prepare"
+note = "shape and dry"
+shape = "hexagon"
+color = "orange"
+
+[box.queue]
+label = "Kiln queue"
+shape = "queue"
+color = "iris"
+
+[box.kiln]
+label = "Kiln"
+note = "two firings"
+color = "red"
+
+[box.ledger]
+label = "Order book"
+shape = "cylinder"
+symbol = "document"
+color = "blue"
+
+[box.invoice]
+label = "Invoice"
+note = "one an order"
+shape = "document"
+color = "jade"
+
+[[edge]]
+from = "prepare"
+to = "queue"
+
+[[edge]]
+from = "queue"
+to = "kiln"
+
+[[edge]]
+from = "prepare"
+to = "ledger"
+label = "record"
+
+[[edge]]
+from = "ledger"
+to = "invoice"
+label = "bill"

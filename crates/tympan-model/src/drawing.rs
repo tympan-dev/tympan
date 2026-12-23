@@ -5,6 +5,7 @@
 //!
 //! [export RFC, "Design and boundaries"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#design-and-boundaries
 
+use crate::outline::BoxShape;
 use std::ops::Range;
 
 use tympan_kernel::Rect;
@@ -28,6 +29,19 @@ pub enum OpKind {
         /// Its inside.
         fill: Option<Rgb8>,
         /// Its border, **inside** `rect`.
+        stroke: Option<Stroke<Rgb8>>,
+    },
+    /// A box that is not drawn as its rectangle: [`BoxShape::paint`] says what is painted.
+    Outline {
+        /// The box; the outline lies inside it.
+        rect: Rect,
+        /// Its outline.
+        shape: BoxShape,
+        /// One unit of the figure in the sub-units of this drawing.
+        unit: i32,
+        /// Its inside.
+        fill: Rgb8,
+        /// Its border.
         stroke: Option<Stroke<Rgb8>>,
     },
     /// An edge's line: orthogonal legs with rounded bends. Leg `i`, from `points[i]` to
@@ -153,6 +167,7 @@ impl Op {
                 .saturating_sub(1)
                 .saturating_add(bends(points, *radius, *width).iter().flatten().count()),
             OpKind::Rect { .. }
+            | OpKind::Outline { .. }
             | OpKind::Polygon { .. }
             | OpKind::Head { .. }
             | OpKind::Glyphs { .. }

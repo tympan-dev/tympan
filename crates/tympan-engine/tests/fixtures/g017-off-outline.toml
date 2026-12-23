@@ -1,0 +1,18 @@
+# The line is pinned near the end of the cylinder's foot, where the curve is above it.
+[figure]
+areas = """
+store .
+.     sheet
+"""
+
+[box.store]
+label = "Store"
+shape = "cylinder"
+
+[box.sheet]
+label = "Sheet"
+
+[[edge]]
+from = "sheet"
+to = "store"
+to_port = "s:1/8"

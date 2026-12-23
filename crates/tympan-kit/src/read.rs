@@ -4,6 +4,7 @@
 //! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 
 use std::collections::BTreeMap;
+use tympan_model::outline::BoxShape;
 
 use toml::{Table, Value};
 use tympan_model::diag::{Code, Diagnostic, Location, Subject};
@@ -610,13 +611,21 @@ struct BoxSpec {
 fn box_style(faults: &mut Faults, node: Node<'_>) -> Option<BoxSpec> {
     node.only(
         faults,
-        &["radius", "stroke", "padding", "color", "heading_gap"],
+        &[
+            "radius",
+            "stroke",
+            "padding",
+            "color",
+            "heading_gap",
+            "shape",
+        ],
     );
     let radius = node.length(faults, "radius", 0);
     let stroke = node.length(faults, "stroke", 0);
     let padding = node.insets(faults, "padding");
     let heading_gap = node.length_or(faults, "heading_gap", 0, 0);
     let color = node.optional_text(faults, "color").map(str::to_owned);
+    let shape = shape(faults, node, padding, stroke);
     Some(BoxSpec {
         path: node.path.to_owned(),
         style: BoxStyle {
@@ -625,9 +634,54 @@ fn box_style(faults: &mut Faults, node: Node<'_>) -> Option<BoxSpec> {
             padding: padding?,
             color: None,
             heading_gap: heading_gap?,
+            shape: shape?,
         },
         color,
     })
+}
+
+/// `shape = "cylinder"`: absent, a rectangle. The padding leaves the outline's ends and the
+/// border their room, so that no text touches either.
+fn shape(
+    faults: &mut Faults,
+    node: Node<'_>,
+    padding: Option<Insets>,
+    stroke: Option<i32>,
+) -> Option<BoxShape> {
+    let Some(name) = node.optional_text(faults, "shape") else {
+        return Some(BoxShape::Rectangle);
+    };
+    let Some(shape) = BoxShape::from_name(name) else {
+        let names: Vec<&str> = BoxShape::names().collect();
+        faults.shape(
+            &node.path_of("shape"),
+            format!("`shape` is one of {}", names.join(", ")),
+        );
+        return None;
+    };
+    let (padding, stroke, room) = (padding?, stroke?, shape.room());
+    let fits = |side: i32, least: i32| least == 0 || side >= least.saturating_add(stroke);
+    if fits(padding.top, room.top)
+        && fits(padding.right, room.right)
+        && fits(padding.bottom, room.bottom)
+        && fits(padding.left, room.left)
+    {
+        Some(shape)
+    } else {
+        let units = |v: i32| v.saturating_add(stroke) >> 10;
+        let least = |v: i32| if v == 0 { 0 } else { units(v) };
+        faults.shape(
+            &node.path_of("padding"),
+            format!(
+                "the padding of a {name} is at least [{}, {}, {}, {}]",
+                least(room.top),
+                least(room.right),
+                least(room.bottom),
+                least(room.left)
+            ),
+        );
+        None
+    }
 }
 
 /// `dash = [on, off]`: two lengths above 0; absent, the line is solid.

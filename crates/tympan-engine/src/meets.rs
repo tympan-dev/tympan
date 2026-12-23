@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use tympan_kernel::geom::{contains, gap_x, gap_y};
 use tympan_kernel::{Rect, Role, Scene};
 use tympan_model::drawing::{Drawing, Op, OpKind};
-use tympan_model::geom::{PathCommand, Point};
+use tympan_model::geom::{Insets, PathCommand, Point};
 use tympan_model::kit::{Rgb8, Shape};
 
 fn apart(a: Rect, b: Rect) -> bool {
@@ -73,20 +73,52 @@ pub(crate) fn symbols(
 
 /// The inside of the border of a box, which is painted within its rectangle.
 fn inside(drawing: &Drawing, item: usize) -> Option<Rect> {
-    drawing.ops.iter().find_map(|op| {
-        let OpKind::Rect { rect, stroke, .. } = &op.kind else {
-            return None;
-        };
-        (op.item == item).then(|| {
+    drawing
+        .ops
+        .iter()
+        .filter(|op| op.item == item)
+        .find_map(|op| {
+            let (rect, stroke, room) = match &op.kind {
+                OpKind::Rect { rect, stroke, .. } => (rect, stroke, Insets::default()),
+                // Within the outline: the room its ends take, at this drawing's scale.
+                OpKind::Outline {
+                    rect,
+                    stroke,
+                    shape,
+                    unit,
+                    ..
+                } => (rect, stroke, scaled(shape.room(), *unit)),
+                OpKind::Route { .. }
+                | OpKind::Head { .. }
+                | OpKind::Polygon { .. }
+                | OpKind::Glyphs { .. }
+                | OpKind::Rule { .. }
+                | OpKind::Line { .. }
+                | OpKind::Dot { .. }
+                | OpKind::Symbol { .. } => return None,
+            };
             let border = stroke.map_or(0, |s| s.width);
-            Rect {
-                x0: rect.x0.saturating_add(border),
-                y0: rect.y0.saturating_add(border),
-                x1: rect.x1.saturating_sub(border),
-                y1: rect.y1.saturating_sub(border),
-            }
+            Some(Rect {
+                x0: rect.x0.saturating_add(border).saturating_add(room.left),
+                y0: rect.y0.saturating_add(border).saturating_add(room.top),
+                x1: rect.x1.saturating_sub(border).saturating_sub(room.right),
+                y1: rect.y1.saturating_sub(border).saturating_sub(room.bottom),
+            })
         })
-    })
+}
+
+/// Room stated in units of a figure, in the sub-units of a drawing whose unit is `unit`.
+fn scaled(room: Insets, unit: i32) -> Insets {
+    let one = |v: i32| {
+        let scaled = i64::from(v).saturating_mul(i64::from(unit)) >> 10;
+        i32::try_from(scaled).unwrap_or(i32::MAX)
+    };
+    Insets {
+        top: one(room.top),
+        right: one(room.right),
+        bottom: one(room.bottom),
+        left: one(room.left),
+    }
 }
 
 /// A rectangle containing the ink of a symbol: its points, control points included, and half of

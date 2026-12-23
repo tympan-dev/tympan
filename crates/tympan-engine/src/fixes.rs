@@ -492,6 +492,90 @@ fn bears(figure: &Figure, knob: &Knob, diagnostic: &Diagnostic) -> u8 {
     if on { 2 } else { 0 }
 }
 
+/// G017's fix: the port of the end that misses its outline is put at the middle of a side, the
+/// side it is on first, and offered if that run has the error gone and nothing new.
+fn centred(
+    figure: &Figure,
+    source: &str,
+    pipeline: &Pipeline<'_>,
+    work: u64,
+    found: &mut [Diagnostic],
+) {
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: budget(figure),
+        most: budget(figure),
+        work,
+    };
+    for diagnostic in found.iter_mut().filter(|d| d.code() == Code::G017) {
+        // The subject is the edge's `from` or `to`, whichever end misses.
+        let Some((n, end)) = diagnostic.subjects.iter().find_map(|s| {
+            let (edge, end) = s.path.as_deref()?.strip_prefix("edge[")?.split_once("].")?;
+            Some((edge.parse::<usize>().ok()?, end.to_owned()))
+        }) else {
+            continue;
+        };
+        let Some(edge) = figure.edges.get(n) else {
+            continue;
+        };
+        let port = if end == "from" {
+            edge.from_port.as_ref()
+        } else {
+            edge.to_port.as_ref()
+        };
+        let path = format!("edge[{n}].{end}_port");
+        let last = [edge.from.span, edge.to.span]
+            .into_iter()
+            .chain(edge.label.as_ref().map(|v| v.span))
+            .chain(edge.color.as_ref().map(|v| v.span))
+            .chain(edge.style.as_ref().map(|v| v.span))
+            .chain(edge.id.as_ref().map(|v| v.span))
+            .chain(edge.from_port.as_ref().map(|v| v.span))
+            .chain(edge.to_port.as_ref().map(|v| v.span))
+            .map(Span::end)
+            .max()
+            .unwrap_or(0);
+        // The side the message names, then the others.
+        let mut values: Vec<String> = diagnostic
+            .message
+            .split('"')
+            .nth(1)
+            .map(|v| format!("\"{v}\""))
+            .into_iter()
+            .collect();
+        for side in ["n", "e", "s", "w"] {
+            let value = format!("\"{side}:1/2\"");
+            if !values.contains(&value) {
+                values.push(value);
+            }
+        }
+        let target = [key(diagnostic)];
+        for value in values {
+            if diagnostic.fixes.len() >= MAX_OFFERED {
+                break;
+            }
+            let edit = match port {
+                Some(port) => Some(trial.set(&path, port.span, value)),
+                None => trial.add(&path, last, value),
+            };
+            let Some(edit) = edit else {
+                continue;
+            };
+            let edits = vec![edit];
+            if let Some(outcome) = trial.solved(&edits, &target) {
+                let name = title(&edits);
+                diagnostic
+                    .fixes
+                    .push(Fix::tried(name, edits, outcome.errors, outcome.canvas));
+            }
+        }
+    }
+}
+
 /// One error's group: the override it follows from, if one was found.
 struct Group {
     members: Vec<usize>,
@@ -1116,6 +1200,7 @@ pub fn offer(
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
         return;
     }
+    centred(figure, source, pipeline, work, found);
     // Only what the arrangement causes is worth another run.
     let open: Vec<usize> = found
         .iter()
