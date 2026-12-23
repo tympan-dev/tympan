@@ -256,6 +256,7 @@ fn carry_out(job: &Job) -> Printed {
                 format,
                 width: size.width,
                 height: size.height,
+                shown: outcome.shown.clone(),
             });
             debug_assert!(recorded);
         }

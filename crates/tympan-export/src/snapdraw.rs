@@ -981,6 +981,7 @@ fn scaled_line(line: &Shaped, scale: &Scale) -> Shaped {
     Shaped {
         parts,
         advance: up(line.advance),
+        em: scale.near(line.em).max(1),
         ascent: up(line.ascent),
         descent: up(line.descent),
         ink,

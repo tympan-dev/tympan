@@ -386,7 +386,7 @@ impl<'a> Page<'a> {
                 theme: image.theme.clone(),
                 state,
             });
-            outputs.push((real, image.bytes, image.size));
+            outputs.push((real, image.bytes, image.size, image.shown));
         }
         if clash {
             let message = format!(
@@ -406,7 +406,7 @@ impl<'a> Page<'a> {
             && let Some(wanted) = wanted
         {
             let mut complete = true;
-            for (image, (real, bytes, size)) in figure.images.iter_mut().zip(outputs) {
+            for (image, (real, bytes, size, shown)) in figure.images.iter_mut().zip(outputs) {
                 let (State::Stale | State::Missing, Some(bytes)) = (image.state, bytes) else {
                     continue;
                 };
@@ -426,6 +426,7 @@ impl<'a> Page<'a> {
                         },
                         width: size.width,
                         height: size.height,
+                        shown,
                     });
                     debug_assert!(recorded);
                 }
