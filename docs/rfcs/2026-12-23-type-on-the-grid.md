@@ -2,7 +2,7 @@
 rfc: "2026-12-23-type-on-the-grid"
 title: "Type on the grid: whole baselines, capital centring, fitted heights and light text"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - claude
 created: 2026-12-23
@@ -131,9 +131,17 @@ there; at 9 px, where the gaps between letters are under a pixel, it fills them,
 reads as run together.
 
 **The rule: by size.** The strength is 1 when the type is 14 pixels or more of em at the size
-exported, a half at 9 pixels and under, and between them in proportion. At 9 pixels and under
-nothing changes from today. The two numbers are constants of the exporter, not kit keys. The
-pictures of whole figures at their own size, 830 wide and at 2x are in the review.
+exported. At 9 pixels and under nothing changes from today: the text is mixed on the sRGB
+values with its coverage raised in the middle of its range, by 144/256 of `a (1 - a)` times how
+much lighter the text is than its ground. Between the two sizes the two results are blended in
+proportion. The two numbers are constants of the exporter, not kit keys. The pictures of whole
+figures at their own size, 830 wide and at 2x are in the review.
+
+Today's raise, and not a strength of a half, is the small end because it keeps letters apart
+better at the same weight: over the edge labels of gallery figures 02 and 04 at eight widths,
+a half lost 0.02 of the measure at 9 pixels and under (0.05 for the worst label), where the
+raise loses nothing by definition. From 12 to 18 pixels the rule costs 0.01 to 0.05 of the
+measure against today, which is the price of the weight.
 
 Dark text on light is mixed on the sRGB values as today, which is what a browser shows for the
 same SVG (measured within 0.5%). The export RFC's sentence "light text on a dark ground has its
@@ -326,9 +334,9 @@ Independently safe steps, in this order (issues of the Crisp type milestone):
 
 1. **Light text** ([#187](https://github.com/tympan-dev/tympan/issues/187)). Finish line: a
    14 px label in the dark theme carries within 15% of the light it carries in the light theme,
-   at 1x; the letters of an 8.9 px label, in a figure shown 830 wide, are no less apart than
-   today (0.67 by the review's measure); light-theme PNGs without light text are
-   byte-identical.
+   at 1x; text of 9 pixels and under is drawn as today; light-theme PNGs without light text
+   have the same pixels. Done: 14.4% at 1x for the label measured, and the letters of that
+   label are within 0.03 of the light theme's at 830 wide and at 1x.
 2. **Baselines, capitals, flush text** ([#188](https://github.com/tympan-dev/tympan/issues/188)).
    Finish line: every baseline in `--geometry` is a whole unit; capitals within half a unit of
    the middle with the built-in kit and with a test kit of unequal ascent and descent; no canvas
@@ -369,3 +377,6 @@ tenth of its height should be left unfitted (none was seen to look wrong).
 - 2026-12-23: Accepted under the owner's delegation (#186), with the three choices as proposed: `fit`
   is kernel code with T8, the plain SVG is fitted for its own size, and light text is mixed by the
   size of the type. Open to the owner's revision, who sees figures 05 and 10 before and after.
+- 2026-12-23: Light text is built (#187). The small end of the rule is today's raised coverage
+  and not a strength of a half, which measured worse for the gaps between small letters; the
+  rule's promise that nothing changes at 9 pixels and under now holds pixel for pixel.

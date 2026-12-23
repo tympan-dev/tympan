@@ -62,7 +62,8 @@ lane = "below"
   takes the colour of the box it enters, if that box has a `color`, else grey. Own colours:
   `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`.
   A line that would not be seen is drawn lighter or darker. A look of your own: `tympan guide kit`. Symbols: `store`,
-  `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps. Every key:
+  `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps. Type `'`, `"` and
+  `...`: they are set as ’ “ ” and …, but for `5' 10"` after a digit; hyphens stay. Every key:
 
 | Table | Keys |
 |---|---|
@@ -86,6 +87,7 @@ $ tympan render figure.toml -o figure.png
 Without `--format text` you get JSON. Exit status 0: passed. 1: findings. 2: the input could
 not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. `--theme dark`
 draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
+In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour
 (W004), small type (W005), a needless bend (W006), chart levels, colours or points too alike (W007
 to W011). They do not see everything, so **open the PNG and look**.
