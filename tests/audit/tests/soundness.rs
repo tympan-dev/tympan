@@ -9,8 +9,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::support::overlap::{Subject, detect, detect_snapped, render};
-use crate::support::{Rng, corpus, generate, parallel, setting};
+use crate::support::{Rng, corpus, generate, parallel, root, setting};
 use tympan_engine::{Options, Want, run};
+use tympan_kernel::Role;
 
 /// Bugs not fixed here, each with its issue and the smallest figure that shows it. The test fails
 /// when one of them stops showing, so that it is taken off the list.
@@ -490,3 +491,100 @@ fn a_report_gives_each_line_up_once() {
     let found: Vec<String> = found.into_iter().flatten().collect();
     assert!(found.is_empty(), "{}", found.join("\n\n"));
 }
+
+/// The labels and lines of a figure that stand in its margin and padding, where the author did
+/// not put them there with an offset or a waypoint. `None` when the figure has no drawing.
+fn in_padding(source: &[u8]) -> Option<Vec<String>> {
+    if !render(source, Want::Svg).report.ok() {
+        return None;
+    }
+    let subject = Subject::new(source)?;
+    let figure = &subject.figure;
+    if figure.chart().is_some() || figure.boxes.iter().any(|b| b.offset.is_some()) {
+        return None;
+    }
+    let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
+    let kit = tympan_kit::builtin(theme).ok()?;
+    let margin = kit.spacing.margin;
+    let padding = figure.grid.padding.as_ref().map(|p| p.value);
+    let padding = padding.unwrap_or_default();
+    let canvas = subject.placed.scene().canvas;
+    let left = margin.left + padding.left;
+    let top = margin.top;
+    let right = canvas.x1 - margin.right - padding.right;
+    let bottom = canvas.y1 - margin.bottom - padding.bottom;
+    let authored = |edge: usize| {
+        figure
+            .edges
+            .get(edge)
+            .is_some_and(|e| e.label_offset.is_some() || e.via.is_some())
+    };
+    let scene = subject.placed.scene();
+    let found = scene
+        .items
+        .iter()
+        .filter(|item| item.role != Role::Box)
+        .filter(|item| item.edge.is_some_and(|edge| !authored(edge)))
+        .filter(|item| {
+            // A line is placed by its middle: half its width may reach past.
+            let slack = if item.role == Role::Label { 0 } else { 1536 };
+            let r = item.rect;
+            r.x0 < left - slack
+                || r.y0 < top - slack
+                || r.x1 > right + slack
+                || r.y1 > bottom + slack
+        })
+        .map(|item| format!("{:?} of edge {:?} at {:?}", item.role, item.edge, item.rect))
+        .collect();
+    Some(found)
+}
+
+/// Layout keeps the labels of edges out of the padding, and gives that up only where no
+/// placement that keeps it passes the checker. Lines are not held to it yet: a lane or a loop
+/// at the edge of a figure may run there. Both are counted over generated figures, so that
+/// growth shows; no committed figure has either.
+#[test]
+fn labels_and_lines_keep_out_of_the_padding() {
+    let mut committed = corpus();
+    for entry in std::fs::read_dir(root().join("gallery/showcase")).expect("the showcase") {
+        let path = entry.expect("a directory entry").path();
+        if path.extension().is_some_and(|e| e == "toml") {
+            let source = std::fs::read(&path).expect("a figure");
+            committed.push((path.display().to_string(), source));
+        }
+    }
+    let looked = parallel(committed.len(), |i| in_padding(&committed[i].1));
+    for ((name, _), found) in committed.iter().zip(looked) {
+        let found = found.unwrap_or_default();
+        assert!(found.is_empty(), "{name}: {found:?}");
+    }
+    let looked = parallel(4000, |i| {
+        in_padding(generate::numbered(28, i as u64).as_bytes())
+    });
+    let drawn = looked.iter().flatten().count();
+    let with = |label: bool| -> Vec<usize> {
+        looked
+            .iter()
+            .enumerate()
+            .filter(|(_, found)| {
+                found
+                    .iter()
+                    .flatten()
+                    .any(|f| f.starts_with("Label") == label)
+            })
+            .map(|(i, _)| i)
+            .collect()
+    };
+    let (labels, lines) = (with(true), with(false));
+    println!(
+        "{drawn} figures drawn; in the padding: a label in {} {labels:?}, a line in {}",
+        labels.len(),
+        lines.len()
+    );
+    assert!(labels.len() <= LABELS_IN_PADDING, "{labels:?}");
+    assert!(lines.len() <= LINES_IN_PADDING, "{lines:?}");
+}
+
+/// Generated figures that may have a label, or a line, in the padding; see the test above.
+const LABELS_IN_PADDING: usize = 11;
+const LINES_IN_PADDING: usize = 186;

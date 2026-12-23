@@ -3230,7 +3230,7 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
     // padding kept, one side for the three of a line) and, where the checker refuses that,
     // without: none of these refuses a figure.
     let mut kind = Kind::default();
-    let mut padded = 0;
+    let mut padded = (0, 0);
     let mut placed = place_as(measured, kind, None, &mut padded, work);
     let labelled = measured
         .figure
@@ -3246,13 +3246,13 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
                 plain,
                 hugs,
                 tight,
-                room: 0,
+                room: (0, 0),
                 settled: false,
             };
             if other == Kind::default() || (tight && !labelled) {
                 continue;
             }
-            let mut its = 0;
+            let mut its = (0, 0);
             match place_as(measured, other, None, &mut its, work) {
                 Ok(found) if passes(&found) => (placed, kind, padded) = (Ok(found), other, its),
                 _ => {}
@@ -3266,7 +3266,7 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
     // it is tried whether or not the other passes.
     let first = placed.as_ref().ok().filter(|p| passes(p));
     let mut moved = false;
-    let mut its = 0;
+    let mut its = (0, 0);
     let placed = match place_as(measured, kind, Some(&mut moved), &mut its, work) {
         Ok(level) if moved && passes(&level) && first.is_none_or(|f| no_worse(&level, f)) => {
             (padded, kind.settled) = (its, true);
@@ -3274,8 +3274,8 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
         }
         _ => placed,
     };
-    // A label that found no place inside the padding is given room left of the figure.
-    if padded == 0 || *work > ROUTING_LIMIT || !placed.as_ref().is_ok_and(passes) {
+    // A label that found no place inside the padding is given room there.
+    if padded == (0, 0) || *work > ROUTING_LIMIT || !placed.as_ref().is_ok_and(passes) {
         return placed;
     }
     let roomy = Kind {
@@ -3298,8 +3298,9 @@ struct Kind {
     hugs: bool,
     /// Labels get what keeps them clear, and no more.
     tight: bool,
-    /// Room kept free left of the figure's grid, for a label that stood in the padding.
-    room: i32,
+    /// Room kept free left of and above the figure's grid, for a label that stood in the
+    /// padding there, where the figure cannot grow by itself.
+    room: (i32, i32),
     /// Whether the boxes were moved level with what they are joined to.
     settled: bool,
 }
@@ -3381,7 +3382,7 @@ fn place_as(
         settled: _,
     }: Kind,
     level: Option<&mut bool>,
-    padded: &mut i32,
+    padded: &mut (i32, i32),
     work: &mut u64,
 ) -> Result<Placed, Vec<Diagnostic>> {
     let mut plans = plans(measured, plain)?;
@@ -3407,11 +3408,12 @@ fn place_as(
     let settles = level.is_some();
     let arrange = |demand: &Demand, held| {
         let mut demand = demand.clone();
-        if room > 0 {
+        if room != (0, 0) {
             demand.require_lanes(
                 None,
                 Insets {
-                    left: room,
+                    left: room.0,
+                    top: room.1,
                     ..Insets::default()
                 },
             );
@@ -3584,7 +3586,7 @@ fn place_as(
                     &found,
                     &routed,
                 )?;
-                *padded = in_padding(&out, arrangement.border.left);
+                *padded = in_padding(&out, arrangement.border);
                 if let Some(level) = level {
                     *level = moved;
                 }
@@ -3608,17 +3610,21 @@ fn unroomed(plan: &Plan<'_>, arrangement: &Arrangement, points: &[(i64, i64)]) -
             .any(|&(x, y)| x < 0 || y < 0 || x >= i64::from(canvas.x1) || y >= i64::from(canvas.y1))
 }
 
-/// How far, on whole units, the labels of edges reach into the padding on the left, where
-/// the figure cannot grow by itself.
-fn in_padding(out: &Out, left: i64) -> i32 {
-    let reach = out
-        .items
-        .iter()
-        .filter(|item| item.role == Role::Label && item.edge.is_some())
-        .map(|item| sub(left, i64::from(item.slot.x0)))
-        .max()
-        .unwrap_or(0);
-    to_i32(up_whole(reach.max(0)))
+/// How far, on whole units, the labels of edges reach into the padding on the left and at the
+/// top.
+fn in_padding(out: &Out, border: Border) -> (i32, i32) {
+    let reach = |into: &dyn Fn(Rect) -> i64| {
+        let labels = out
+            .items
+            .iter()
+            .filter(|item| item.role == Role::Label && item.edge.is_some());
+        let most = labels.map(|item| into(item.slot)).max().unwrap_or(0);
+        to_i32(up_whole(most.max(0)))
+    };
+    (
+        reach(&|slot| sub(border.left, i64::from(slot.x0))),
+        reach(&|slot| sub(border.top, i64::from(slot.y0))),
+    )
 }
 
 /// The answer when finding the routes takes too long: what had no route by then, and that the
