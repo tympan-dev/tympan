@@ -234,3 +234,114 @@ name = "new-skips-order"
 file = "crates/tympan-kernel/src/geom.rs"
 before = "&& ordered(rect)"
 after = ""
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/scene.rs"
+function = "admit"
+lean = "tympan_kernel.scene.admit"
+theorems = ["Tympan.Kernel.admit_spec", "Tympan.Kernel.admit_total", "Tympan.Kernel.admitted", "Tympan.Kernel.edges_le_items"]
+total = "Tympan.Kernel.admit_spec"
+mutants = ["admit-one-item-too-many", "admit-one-allow-too-many", "admit-parent-may-be-later", "admit-negative-clearance"]
+
+[[mutant]]
+name = "admit-one-item-too-many"
+file = "crates/tympan-kernel/src/scene.rs"
+before = "whole.items.len() > ITEM_LIMIT"
+after = "whole.items.len() > ITEM_LIMIT.saturating_add(1)"
+
+[[mutant]]
+name = "admit-one-allow-too-many"
+file = "crates/tympan-kernel/src/scene.rs"
+before = "whole.allows.len() > ALLOW_LIMIT"
+after = "whole.allows.len() > ALLOW_LIMIT.saturating_add(1)"
+
+[[mutant]]
+name = "admit-parent-may-be-later"
+file = "crates/tympan-kernel/src/scene.rs"
+before = "Some(p) => p < i && is_box(whole, p),"
+after = "Some(p) => p != i && is_box(whole, p),"
+
+[[mutant]]
+name = "admit-negative-clearance"
+file = "crates/tympan-kernel/src/scene.rs"
+before = "if whole.clearance < 0 {"
+after = "if whole.clearance < -1 {"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/check.rs"
+function = "is_ancestor"
+lean = "tympan_kernel.check.is_ancestor"
+theorems = ["Tympan.Kernel.is_ancestor_spec"]
+mutants = ["ancestor-is-parent-only"]
+
+[[mutant]]
+name = "ancestor-is-parent-only"
+file = "crates/tympan-kernel/src/check.rs"
+before = "next = parent_of(whole, p);"
+after = "next = None;"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+lean = "tympan_kernel.check.check"
+theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box"]
+mutants = ["check-box-one-short-of-clearance", "check-clearance-dropped", "check-pair-loop-one-short", "check-allow-by-rule-alone", "check-slot-on-one-axis", "check-canvas-ignores-slot", "check-parent-is-the-canvas", "check-labels-never-meet-boxes"]
+
+[[mutant]]
+name = "check-box-one-short-of-clearance"
+file = "crates/tympan-kernel/src/check.rs"
+before = "gap_x < clearance && gap_y < clearance"
+after = "gap_x < clearance.saturating_sub(1) && gap_y < clearance"
+
+[[mutant]]
+name = "check-clearance-dropped"
+file = "crates/tympan-kernel/src/check.rs"
+before = "require_apart(whole.clearance, i, j,"
+after = "require_apart(0, i, j,"
+
+[[mutant]]
+name = "check-pair-loop-one-short"
+file = "crates/tympan-kernel/src/check.rs"
+before = '''
+let mut j = i.saturating_add(1);
+    while j < whole.items.len() {'''
+after = '''
+let mut j = i.saturating_add(1);
+    while j.saturating_add(1) < whole.items.len() {'''
+
+[[mutant]]
+name = "check-allow-by-rule-alone"
+file = "crates/tympan-kernel/src/check.rs"
+before = "allow.rule == finding.rule && (straight || swapped)"
+after = "allow.rule == finding.rule"
+
+[[mutant]]
+name = "check-slot-on-one-axis"
+file = "crates/tympan-kernel/src/check.rs"
+before = "item.slot, item.rect, out);"
+after = "Rect { y0: item.rect.y0, y1: item.rect.y1, x0: item.slot.x0, x1: item.slot.x1 }, item.rect, out);"
+
+[[mutant]]
+name = "check-canvas-ignores-slot"
+file = "crates/tympan-kernel/src/check.rs"
+before = "whole.canvas, room(*item), out);"
+after = "whole.canvas, item.rect, out);"
+
+[[mutant]]
+name = "check-parent-is-the-canvas"
+file = "crates/tympan-kernel/src/check.rs"
+before = '''
+            parent.rect,
+            room(item),'''
+after = '''
+            whole.canvas,
+            room(item),'''
+
+[[mutant]]
+name = "check-labels-never-meet-boxes"
+file = "crates/tympan-kernel/src/check.rs"
+before = "Role::Box => !is_ancestor(whole, j, i),"
+after = "Role::Box => false,"
