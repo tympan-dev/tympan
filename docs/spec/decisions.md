@@ -30,6 +30,9 @@ Also settled with the owner in the same discussion:
   batch compiler.
 - **D-stop.** If about ten gallery figures are not clearly better than D2 0.12 with the same kit
   at the end of the first milestone, stop the renderer and keep only the kit and the checker.
+  **Answered 2026-12-23: continue** (#30). Tympan stays a full tool, to be maintained for the long
+  run. Priority from here: refining a figure in small steps, with each change checked and nothing
+  else moving.
 - **Delegation.** Agents working on Tympan may accept RFCs, merge, and manage issues and
   milestones. The owner can overrule.
 
