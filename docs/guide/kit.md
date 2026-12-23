@@ -63,6 +63,13 @@ $ tympan check shared.toml
 $ tympan check shared.toml --theme dark
 ```
 
+`tympan kit check house` reads a kit by itself: its faults, every colour that reads too faintly in
+a theme, and with `-o specimen.png` a figure that uses all of it, to look at.
+
+```console
+$ tympan kit check house
+```
+
 `--kit DIR` draws any figure with that kit, whatever the figure says. A fault of a kit is reported
 with its file and line, and where the change is certain the fix edits `kit.toml`: each of its
 edits names the `file`.

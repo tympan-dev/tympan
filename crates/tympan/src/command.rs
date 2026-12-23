@@ -12,10 +12,15 @@ use tympan_engine::{
 use crate::args::{self, Command, Format, Job, Output, USAGE};
 use crate::files::{self, DirData, DirKit};
 use crate::human;
-use crate::{markdown, themes};
+use crate::{kit, markdown, themes};
 
 /// The authoring guide, carried in the binary so that it is there wherever Tympan is.
 const GUIDE: &str = include_str!("../../../docs/guide.md");
+
+const SCHEMAS: [(&str, &str); 2] = [
+    ("figure", include_str!("../../../schema/figure-v1.json")),
+    ("kit", include_str!("../../../schema/kit-v1.json")),
+];
 
 /// The guide's further parts, each read by name.
 const TOPICS: [(&str, &str); 3] = [
@@ -62,6 +67,8 @@ pub fn execute(arguments: Vec<OsString>) -> Printed {
             env!("TYMPAN_COMMIT_SUFFIX")
         )),
         Ok(Command::Guide(topic)) => guide(topic.as_deref()),
+        Ok(Command::KitCheck(job)) => kit::check(&job),
+        Ok(Command::Schema(format)) => schema(&format),
         Ok(Command::Explain(code)) => explain(&code),
         Ok(Command::Run(job)) => carry_out(&job),
         Ok(Command::Md(job)) => markdown::carry_out(&job),
@@ -74,6 +81,17 @@ fn text(out: String) -> Printed {
         out: out.into_bytes(),
         status: 0,
     }
+}
+
+fn schema(format: &str) -> Printed {
+    if let Some((_, schema)) = SCHEMAS.iter().find(|(name, _)| *name == format) {
+        return text((*schema).to_owned());
+    }
+    refused(
+        "",
+        Code::S019,
+        format!("There is no schema of '{format}'. Formats: figure, kit."),
+    )
 }
 
 fn guide(topic: Option<&str>) -> Printed {

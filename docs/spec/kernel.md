@@ -14,7 +14,7 @@ changes only when the facts change.
 | `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke. Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart reaches it, at its own size and again on the snapped grid. Tested only: that the chart stage hands the kernel every line it draws, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill; and the amounts a G013 message gives |
 | `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported. Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is tested only |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
-| `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | Tested: named ratios with negative coordinates and ties, and its statement (order, half a pixel, width at least one, span width) for every coordinate near zero and near the limit at eleven ratios. T5 is not proved |
+| `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | **Proved** (T5, below). Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
 | Everything else | Not written yet |
 
 ## Proved
@@ -84,6 +84,26 @@ kernel's ancestor test is the transitive closure of `parent` on a well-formed sc
 Not covered: that a finding is never false, or that its `dx` and `dy` are right (T1c);
 `crossings`.
 
+### Pixel snapping
+
+For a ratio that `ratio` gives (`ratio_spec`: exactly a positive canvas and a positive width of at
+most `2^16` pixels), and every coordinate:
+
+| Theorem | Then |
+|---|---|
+| `snap_spec` | a coordinate `c` of a canvas `W` sub-units wide on `P` pixels lands on `round(c P / W)`, ties upward, clamped to `i32` |
+| `snap_monotone` | order and equality of coordinates survive, so joined ends stay joined |
+| `snap_keeps_apart`, `snap_keeps_within` | rectangles with a line between them keep it, and what holds a rectangle still holds it |
+| `snap_near` | a coordinate moves by at most half a pixel |
+| `snap_whole` | with a whole number `k` of pixels to the unit, the whole unit `u` lands on pixel `k u` |
+| `snap_width_spec`, `snap_width_positive` | a stroke of positive width covers at least one pixel, and none stays none |
+| `snap_rect_spec` | a rectangle's four edges are each snapped |
+| `snap_span_spec` | a stroke across its line covers `snap_width` pixels, starting where that many would lie nearest to centred |
+
+These are about the five functions. That each shape of an export is drawn through them, and that
+snapping leaves no overlap, is what the exporters' tests and the second check of the snapped scene
+hold, not a theorem.
+
 ### Geometry
 
 Every `_spec`-shaped theorem holds for every input: the function returns, and the result is what
@@ -100,8 +120,8 @@ is stated.
 | `ordered` | `ordered_spec` | `true` exactly when `x0 <= x1` and `y0 <= y1` |
 | `Rect::new` | `new_spec` | `Some` of the given coordinates exactly when they are in range and ordered |
 
-Nothing else is proved: not `crossings`, `size_tracks` or `snap`. The whole crate does
-translate, without axioms, so those can be claimed as their theorems are written (#33). Derived `Debug`, and `PartialEq`/`Eq` of the types holding an
+Nothing else is proved: not `crossings` or `size_tracks`. The whole crate does translate,
+without axioms, so those can be claimed as their theorems are written (#33). Derived `Debug`, and `PartialEq`/`Eq` of the types holding an
 `Option`, are left out of the translation (`Cargo.toml`) and are not proved.
 
 ## Planned

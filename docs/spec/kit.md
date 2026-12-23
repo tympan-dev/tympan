@@ -1,11 +1,11 @@
 # The kit format, version 1
 
 A kit says how a figure looks: fonts, colours, the geometry of boxes and edges, spacing and
-symbols. A figure says what is in it and where. This file is the definition of the format.
+symbols. A figure says what is in it and where ([the figure format](figure.md)). This file is the
+definition of the format; [`schema/kit-v1.json`](../../schema/kit-v1.json) is the same for tools,
+and `tympan schema kit` prints it.
 
-**Accepted under the owner's delegation on 2026-12-23.** Everything not marked _new_ is what
-`tympan` reads today. _New_ marks what
-[#178](https://github.com/tympan-dev/tympan/issues/178) (`kit check`, schema) still has to build.
+**Accepted under the owner's delegation on 2026-12-23.**
 
 ## Three levels
 
@@ -137,7 +137,7 @@ for with `text = "<name>"`.
 | `tracking` | length, may be negative | no | 0 | Added after every glyph |
 | `line_height` | length, above 0 | yes | | Between baselines |
 | `uppercase` | boolean | no | `false` | Set in capitals |
-| `features` | array of feature | no | none | OpenType features |
+| `features` | array of feature | no | none | OpenType features that depart from the defaults of the shaper; stating a default changes nothing |
 
 ### `[box.<name>]`
 
@@ -280,10 +280,31 @@ so in its own words and gives the one near name; and where an edit is certain (a
 name, a length to round, a digest that is stale) the fix is applied, checked and offered with the
 file it edits.
 
-## `tympan kit check DIR` (new)
+## `tympan kit check DIR`
 
-Reads a kit alone: every theme, the contrast of every colour's text on its fill and on paper, of
-paper on its `solid` and of every line on paper, and writes a specimen figure in each theme to look at.
+Reads a kit alone and reports, in `tympan.report/v1`, every fault of it, and as W002 every colour
+that reads too faintly, in every theme:
+
+| Measured | Needs |
+|---|---|
+| `ink`, and each role's `text`, on paper; each role's `text` on its `fill` | 4.5 to 1; 3 where the `box` size is 24 or more |
+| `muted` on paper | 4.5 to 1 |
+| Paper on each role's `solid` | as text |
+| Each role's `line` on paper | 3 to 1; `panel`, which draws gridlines, is not measured |
+
+It also draws a specimen: a figure with a box in every colour, every box style, text role and
+symbol, a container, and an edge in every edge style, checked like any figure. With
+`-o OUT.svg` or `-o OUT.png` it writes `OUT.toml`, the specimen, which the report's lines point
+into, and one picture to a theme, `OUT.light.png` and so on. `ok` is false, and no picture is
+written, when the kit has a fault or cannot draw its specimen; `--deny-warnings` makes a warning
+fail the run.
+
+## What a kit does not set
+
+Where a baseline sits and how lines are centred, how strokes and glyphs are fitted to pixels, how
+light text on dark is mixed and whether figures (digits) are of one width are Tympan's to get
+right, the same in every kit; none of them is a key. A later version may add, as optional keys, a
+floor for the size of type in device pixels and a switch for typographic quotes per text role.
 
 ## Compatibility
 

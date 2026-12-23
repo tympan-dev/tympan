@@ -38,7 +38,7 @@ const LINEAR: [u32; 256] = [
 ];
 
 /// Text this high, in sub-units, is large: it needs 3 to 1 and smaller text 4.5 to 1.
-const LARGE: i32 = 24 * 1024;
+pub(crate) const LARGE: i32 = 24 * 1024;
 
 /// The most W002 diagnostics of one theme.
 const SHOWN: usize = 6;
@@ -100,7 +100,7 @@ fn behind(ops: &[Op], at: usize, (x, y): (i32, i32), paper: Rgb8) -> Rgb8 {
     painted.unwrap_or(paper)
 }
 
-fn hex(c: Rgb8) -> String {
+pub(crate) fn hex(c: Rgb8) -> String {
     format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b)
 }
 

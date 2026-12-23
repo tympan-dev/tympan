@@ -2972,32 +2972,66 @@ fn ends_of<'a>(
         .collect()
 }
 
-/// The canvas with the kit's margin to the right of and below the lines that run through
-/// waypoints, as every other line has it. A waypoint outside the canvas does not grow it: it is
-/// more likely a slip than a wish, and the checker reports it.
-fn around_waypoints(
-    measured: &Measured<'_>,
-    canvas: Rect,
+/// The canvas grown to keep the margin and padding right of and below the lines: a line round
+/// the outside has them as a box does. A line through waypoints is given the margin alone, and a
+/// waypoint outside the canvas does not grow it: it is more likely a slip than a wish, and the
+/// checker reports it.
+fn around_lines(
+    arrangement: &Arrangement,
+    margin: crate::place::Sides,
     plans: &[Plan<'_>],
     geometry: &Geometry,
 ) -> Rect {
-    let margin = crate::place::Sides::new(measured.kit.spacing.margin, 0);
+    let canvas = arrangement.canvas;
     let (right, bottom) = (i64::from(canvas.x1), i64::from(canvas.y1));
     let mut grown = canvas;
     for (plan, points) in plans.iter().zip(&geometry.points) {
-        if plan.decl.via.is_none() {
-            continue;
-        }
+        let authored = plan.decl.via.is_some();
+        let keep = if authored { margin } else { arrangement.border };
         for &(x, y) in points.iter().flatten() {
-            if x < right {
-                grown.x1 = grown.x1.max(to_i32(up_whole(add(x, margin.right))));
+            if x < right || !authored {
+                grown.x1 = grown.x1.max(to_i32(up_whole(add(x, keep.right))));
             }
-            if y < bottom {
-                grown.y1 = grown.y1.max(to_i32(up_whole(add(y, margin.bottom))));
+            if y < bottom || !authored {
+                grown.y1 = grown.y1.max(to_i32(up_whole(add(y, keep.bottom))));
             }
         }
     }
     grown
+}
+
+/// How far right and down the figure is moved, its title aside, so that no line and no label of
+/// an edge stands in the margin or padding on the left or at the top. Nothing is moved where an
+/// edge has waypoints, which are places on the canvas.
+fn short_of_room(out: &Out, border: Border, plans: &[Plan<'_>], geometry: &Geometry) -> (i32, i32) {
+    if plans.iter().any(|p| p.decl.via.is_some()) {
+        return (0, 0);
+    }
+    let points = || geometry.points.iter().flatten().flatten();
+    let labels = || {
+        out.items
+            .iter()
+            .filter(|item| item.role == Role::Label && item.edge.is_some())
+    };
+    let reach = |line: Option<i64>, label: Option<i64>| {
+        to_i32(up_whole(
+            line.into_iter().chain(label).max().unwrap_or(0).max(0),
+        ))
+    };
+    (
+        reach(
+            points().map(|&(x, _)| sub(border.left, x)).max(),
+            labels()
+                .map(|l| sub(border.left, i64::from(l.slot.x0)))
+                .max(),
+        ),
+        reach(
+            points().map(|&(_, y)| sub(border.top, y)).max(),
+            labels()
+                .map(|l| sub(border.top, i64::from(l.slot.y0)))
+                .max(),
+        ),
+    )
 }
 
 /// The labels of a line's ends need legs long enough beside them: where a leg at a labelled end
@@ -3118,7 +3152,8 @@ fn label(
     routed: &[usize],
 ) -> Result<(), Vec<Diagnostic>> {
     let mut found = Vec::new();
-    let mut canvas = around_waypoints(measured, arrangement.canvas, plans, geometry);
+    let margin = crate::place::Sides::new(measured.kit.spacing.margin, 0);
+    let mut canvas = around_lines(arrangement, margin, plans, geometry);
     let mut nudged = Vec::new();
     let mut sides: BTreeMap<usize, (Option<bool>, bool)> = BTreeMap::new();
     for (edge, &p) in routed.iter().enumerate() {
@@ -3230,8 +3265,7 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
     // padding kept, one side for the three of a line) and, where the checker refuses that,
     // without: none of these refuses a figure.
     let mut kind = Kind::default();
-    let mut padded = (0, 0);
-    let mut placed = place_as(measured, kind, None, &mut padded, work);
+    let mut placed = place_as(measured, kind, None, work);
     let labelled = measured
         .figure
         .edges
@@ -3242,19 +3276,12 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
             if placed.as_ref().is_ok_and(passes) || *work > ROUTING_LIMIT {
                 break;
             }
-            let other = Kind {
-                plain,
-                hugs,
-                tight,
-                room: (0, 0),
-                settled: false,
-            };
+            let other = Kind { plain, hugs, tight };
             if other == Kind::default() || (tight && !labelled) {
                 continue;
             }
-            let mut its = (0, 0);
-            match place_as(measured, other, None, &mut its, work) {
-                Ok(found) if passes(&found) => (placed, kind, padded) = (Ok(found), other, its),
+            match place_as(measured, other, None, work) {
+                Ok(found) if passes(&found) => (placed, kind) = (Ok(found), other),
                 _ => {}
             }
         }
@@ -3266,25 +3293,10 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
     // it is tried whether or not the other passes.
     let first = placed.as_ref().ok().filter(|p| passes(p));
     let mut moved = false;
-    let mut its = (0, 0);
-    let placed = match place_as(measured, kind, Some(&mut moved), &mut its, work) {
+    match place_as(measured, kind, Some(&mut moved), work) {
         Ok(level) if moved && passes(&level) && first.is_none_or(|f| no_worse(&level, f)) => {
-            (padded, kind.settled) = (its, true);
             Ok(level)
         }
-        _ => placed,
-    };
-    // A label that found no place inside the padding is given room there.
-    if padded == (0, 0) || *work > ROUTING_LIMIT || !placed.as_ref().is_ok_and(passes) {
-        return placed;
-    }
-    let roomy = Kind {
-        room: padded,
-        ..kind
-    };
-    let level = kind.settled.then_some(&mut moved);
-    match place_as(measured, roomy, level, &mut its, work) {
-        Ok(found) if passes(&found) => Ok(found),
         _ => placed,
     }
 }
@@ -3298,11 +3310,6 @@ struct Kind {
     hugs: bool,
     /// Labels get what keeps them clear, and no more.
     tight: bool,
-    /// Room kept free left of and above the figure's grid, for a label that stood in the
-    /// padding there, where the figure cannot grow by itself.
-    room: (i32, i32),
-    /// Whether the boxes were moved level with what they are joined to.
-    settled: bool,
 }
 
 /// Whether `a` has no more crossings than `b`, and no more legs.
@@ -3374,15 +3381,8 @@ fn passes(placed: &Placed) -> bool {
 
 fn place_as(
     measured: &Measured<'_>,
-    Kind {
-        plain,
-        hugs,
-        tight,
-        room,
-        settled: _,
-    }: Kind,
+    Kind { plain, hugs, tight }: Kind,
     level: Option<&mut bool>,
-    padded: &mut (i32, i32),
     work: &mut u64,
 ) -> Result<Placed, Vec<Diagnostic>> {
     let mut plans = plans(measured, plain)?;
@@ -3406,20 +3406,7 @@ fn place_as(
         .collect();
     let mut moved = false;
     let settles = level.is_some();
-    let arrange = |demand: &Demand, held| {
-        let mut demand = demand.clone();
-        if room != (0, 0) {
-            demand.require_lanes(
-                None,
-                Insets {
-                    left: room.0,
-                    top: room.1,
-                    ..Insets::default()
-                },
-            );
-        }
-        measured.arrange(&demand, held)
-    };
+    let arrange = |demand: &Demand, held| measured.arrange(demand, held);
     if settles {
         let mut arrangement = arrange(&Demand::default(), false)?;
         if settle::settle(measured, &mut arrangement, &level_lines) {
@@ -3586,7 +3573,10 @@ fn place_as(
                     &found,
                     &routed,
                 )?;
-                *padded = in_padding(&out, arrangement.border);
+                let by = short_of_room(&out, arrangement.border, &plans, &found);
+                if by != (0, 0) {
+                    scene::moved(&mut arrangement, &mut out, by);
+                }
                 if let Some(level) = level {
                     *level = moved;
                 }
@@ -3608,23 +3598,6 @@ fn unroomed(plan: &Plan<'_>, arrangement: &Arrangement, points: &[(i64, i64)]) -
         && points
             .iter()
             .any(|&(x, y)| x < 0 || y < 0 || x >= i64::from(canvas.x1) || y >= i64::from(canvas.y1))
-}
-
-/// How far, on whole units, the labels of edges reach into the padding on the left and at the
-/// top.
-fn in_padding(out: &Out, border: Border) -> (i32, i32) {
-    let reach = |into: &dyn Fn(Rect) -> i64| {
-        let labels = out
-            .items
-            .iter()
-            .filter(|item| item.role == Role::Label && item.edge.is_some());
-        let most = labels.map(|item| into(item.slot)).max().unwrap_or(0);
-        to_i32(up_whole(most.max(0)))
-    };
-    (
-        reach(&|slot| sub(border.left, i64::from(slot.x0))),
-        reach(&|slot| sub(border.top, i64::from(slot.y0))),
-    )
 }
 
 /// The answer when finding the routes takes too long: what had no route by then, and that the

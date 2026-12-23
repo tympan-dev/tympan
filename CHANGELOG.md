@@ -5,12 +5,6 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
-### Changed
-
-- A 1 on a value axis keeps its own width where other digits follow it, so that "115" no
-  longer reads "1 1 5"; a font with tabular figures sets the axis with its own
-  ([#192](https://github.com/tympan-dev/tympan/issues/192)).
-
 ### Added
 
 - Math in labels: with `math = true` in `[figure]`, what stands between `$` in any text of a
@@ -26,9 +20,32 @@ on Linux x86_64 only.
   instead of stretching them to its height, seats a person's body on the middle of its row so
   that its lines run level, and refuses a fixed size that cannot hold the words
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
+- `tympan kit check DIR` reads a kit alone: its faults, the contrast of every colour in every
+  theme, and a specimen figure to look at
+  ([#178](https://github.com/tympan-dev/tympan/issues/178)). `kits/drafting` passes it: two of
+  its lines and one solid tone are darker on cream.
+- The figure format is written down in `docs/spec/figure.md`, beside the kit format, with a JSON
+  Schema of each in `schema/`; `tympan schema figure` and `tympan schema kit` print them. A test
+  holds the schemas to what the readers read. An unknown key of a kit now lists the valid ones
+  ([#178](https://github.com/tympan-dev/tympan/issues/178)).
+- Pixel snapping is now proved: order survives it, nothing moves by more than half a pixel,
+  rectangles that were apart do not come to overlap, and no rule disappears
+  ([#33](https://github.com/tympan-dev/tympan/issues/33)).
+
+### Changed
+
+- A 1 on a value axis keeps its own width where other digits follow it, so that "115" no
+  longer reads "1 1 5"; a font with tabular figures sets the axis with its own
+  ([#192](https://github.com/tympan-dev/tympan/issues/192)).
+- A line that goes round the outside of a figure keeps the margin, and so does a label beside
+  it: where either would stand in the margin, the figure moves right and down and the canvas
+  grows, with every route as it was ([#196](https://github.com/tympan-dev/tympan/issues/196)).
 
 ### Fixed
 
+- Subscripts, superscripts and limits in a label of ordinary weight no longer look bold beside
+  their base: they are the plain glyphs shrunk, never thicker on paper than the letters they
+  stand on ([#220](https://github.com/tympan-dev/tympan/issues/220)).
 - A symbol and its words that came to touch at a snapped width were reported `ok`, most easily
   with a kit of little or no side padding; in a container's heading the symbol's strokes, rounded
   to whole pixels, were not looked at. Such a width is now X002, and a symbol always stands at

@@ -1,3 +1,4 @@
+import Proofs.Arith
 import Proofs.Check
 import Proofs.StrokeGeom
 
@@ -140,56 +141,8 @@ theorem stroke_lesser_spec (a b : I32) :
   unfold stroke.lesser
   split <;> simp only [WP.spec_ok] <;> scalar_tac
 
-/-- A saturating `i64` sum or difference that fits is the sum or difference. -/
-theorem i64_sat_add (a b : I64) (lo : -4611686018427387904 ≤ a.val + b.val)
-    (hi : a.val + b.val ≤ 4611686018427387904) :
-    (core.num.I64.saturating_add a b).val = a.val + b.val := by
-  unfold core.num.I64.saturating_add IScalar.saturating_add
-  show (BitVec.ofInt 64 (max (IScalar.min .I64) (min (IScalar.max .I64) (a.val + b.val)))).toInt = _
-  have hmin : IScalar.min .I64 = -9223372036854775808 := by scalar_tac
-  have hmax : IScalar.max .I64 = 9223372036854775807 := by scalar_tac
-  rw [hmin, hmax, min_eq_right (by omega), max_eq_right (by omega), BitVec.toInt_ofInt]
-  exact Int.bmod_eq_of_le (by omega) (by omega)
-
-theorem i64_sat_sub (a b : I64) (lo : -4611686018427387904 ≤ a.val - b.val)
-    (hi : a.val - b.val ≤ 4611686018427387904) :
-    (core.num.I64.saturating_sub a b).val = a.val - b.val := by
-  unfold core.num.I64.saturating_sub IScalar.saturating_sub
-  show (BitVec.ofInt 64 (max (IScalar.min .I64) (min (IScalar.max .I64) (a.val - b.val)))).toInt = _
-  have hmin : IScalar.min .I64 = -9223372036854775808 := by scalar_tac
-  have hmax : IScalar.max .I64 = 9223372036854775807 := by scalar_tac
-  rw [hmin, hmax, min_eq_right (by omega), max_eq_right (by omega), BitVec.toInt_ofInt]
-  exact Int.bmod_eq_of_le (by omega) (by omega)
-
-theorem i32_sat_add (a b : I32) :
-    (core.num.I32.saturating_add a b).val = clamp (a.val + b.val) := by
-  unfold core.num.I32.saturating_add IScalar.saturating_add clamp
-  show (BitVec.ofInt 32 (max (IScalar.min .I32) (min (IScalar.max .I32) (a.val + b.val)))).toInt = _
-  have hmin : IScalar.min .I32 = -2147483648 := by scalar_tac
-  have hmax : IScalar.max .I32 = 2147483647 := by scalar_tac
-  rw [hmin, hmax, BitVec.toInt_ofInt]
-  exact Int.bmod_eq_of_le (by omega) (by omega)
-
 theorem i64_of_i32 (a : I32) : (core.convert.num.FromI64I32.from a).val = a.val := by
   simp
-
-theorem times_spec (a b : I64) (lo : -4611686018427387904 ≤ a.val * b.val)
-    (hi : a.val * b.val ≤ 4611686018427387904) :
-    snap.times a b ⦃ r => r.val = a.val * b.val ⦄ := by
-  unfold snap.times
-  have h := I64.checked_mul_bv_spec a b
-  have same : I64.checked_mul a b = core.num.checked_mul_IScalar a b := rfl
-  rw [same]
-  revert h
-  cases core.num.checked_mul_IScalar a b with
-  | none =>
-    intro h
-    exfalso
-    exact h ⟨by scalar_tac, by scalar_tac⟩
-  | some p =>
-    intro h
-    simp only [lift, Std.bind_ok, WP.spec_ok]
-    exact h.2.2.1
 
 /-- A product of two bounded integers is bounded. -/
 theorem mul_bound {a b m n : Int} (ha : -m ≤ a) (ha' : a ≤ m) (hb : -n ≤ b) (hb' : b ≤ n) :

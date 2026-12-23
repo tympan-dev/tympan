@@ -10,29 +10,38 @@
 set -eu
 cd "$(dirname "$0")/.."
 export CARGO_NET_OFFLINE=true
-step() { printf '\n== %s\n' "$*"; }
+# Every step first looks whether the audit beside it has failed, so that a lint there does not wait
+# for the end.
+step() { audit_failed; printf '\n== %s\n' "$*"; }
+audit_failed() {
+    [ -e "$audit_log.failed" ] || return 0
+    cat "$audit_log"; printf '\nthe audit failed\n'; exit 1
+}
 
 # tests/audit is a workspace of its own, so that the root Cargo.toml, part of the proof record,
 # does not change. After a change to the root Cargo.lock, refresh tests/audit/Cargo.lock too
 # (copy the root's over it and run `cargo metadata --offline --manifest-path tests/audit/Cargo.toml`).
-# It has its own target directory, so it runs beside the other steps; its output is printed, and
-# its result counts, at the end.
+# It has its own target directory, so it runs beside the other steps; its output is printed at the
+# end, or at the next step once it fails. The tests wait for its lints.
 audit_log=$(mktemp)
 (
     set -eu
+    trap '[ "$?" -eq 0 ] || : >"$audit_log.failed"' EXIT
     export CARGO_TARGET_DIR="$PWD/target/audit"
     cargo deny --manifest-path tests/audit/Cargo.toml --offline check --config "$PWD/deny.toml"
     cargo fmt --manifest-path tests/audit/Cargo.toml -- --check
     cargo clippy --manifest-path tests/audit/Cargo.toml --all-targets --locked -- -D warnings
+    : >"$audit_log.linted"
     cargo test --manifest-path tests/audit/Cargo.toml --locked
     cd tests/audit && cargo tauten check
 ) >"$audit_log" 2>&1 &
 audit=$!
-trap 'pkill -P "$audit" 2>/dev/null || true; kill "$audit" 2>/dev/null || true; rm -f "$audit_log"' EXIT
+trap 'pkill -P "$audit" 2>/dev/null || true; kill "$audit" 2>/dev/null || true; rm -f "$audit_log" "$audit_log.linted" "$audit_log.failed"' EXIT
 
 step "dependency policy (offline)"; cargo deny --offline check
 step "fmt";                         cargo fmt --all -- --check
 step "clippy";                      cargo clippy --workspace --all-targets --locked -- -D warnings
+while kill -0 "$audit" 2>/dev/null && ! [ -e "$audit_log.linted" ]; do sleep 1; done
 step "tests";                       cargo test --workspace --locked
 step "tauten check (baseline must stay empty)"
 cargo tauten check

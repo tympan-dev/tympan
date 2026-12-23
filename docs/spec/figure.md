@@ -1,0 +1,182 @@
+# The figure format, version 1
+
+A figure says what is in a picture and how it is arranged. A [kit](kit.md) says how it looks.
+This file is the definition of the figure format;
+[`schema/figure-v1.json`](../../schema/figure-v1.json) is the same for tools, and
+`tympan schema figure` prints it. The [guide](../guide.md) teaches it by examples.
+
+## The file
+
+TOML 1.1, UTF-8, at most 1 MiB. A table or key that is not listed here is refused (S003), with
+the near name. A figure is one of two things:
+
+| A figure of | Top-level tables |
+|---|---|
+| boxes | `[figure]`, `[box.<id>]`, `[[edge]]`, `[[allow]]`, `[colors]` |
+| one chart | `[figure]`, `[chart.<id>]`, `[colors]` |
+
+It holds at most 4096 boxes, edges and exceptions together, 16384 cells of `areas`, containers
+32 deep, and 4096 waypoints of `via`.
+
+## Values
+
+```ebnf
+name    = lower, { lower | digit | "_" | "-" } ;
+areas   = row, { newline, row } ;           (* blank lines are skipped *)
+row     = cell, { space, cell } ;
+cell    = name | "." ;                      (* "." is an empty cell *)
+port    = side, [ ":", ( share | offset ) ] ;
+side    = "n" | "e" | "s" | "w" ;
+share   = digits, "/", digits ;             (* 0 <= first <= second, second > 0 *)
+offset  = ( "+" | "-" ), decimal ;          (* units from the middle of the side *)
+lane    = "above" | "below" | "left" | "right" | "row:", count | "column:", count ;
+date    = year | month | day | minute ;
+year    = 4 digits ;          month  = year, "-", 2 digits ;
+day     = month, "-", 2 digits ;
+minute  = day, ( "T" | " " ), 2 digits, ":", 2 digits, [ ":00" ] ;
+item    = "figure.title" | name, [ ".label" | ".note" ]
+        | edge, [ ".label" | ".from_label" | ".to_label" | ".mark" ] ;
+edge    = name | "edge[", digits, "]" ;     (* the edge's id, or its number from 0 *)
+digit   = "0" ... "9" ;   lower = "a" ... "z" ;   digits = digit, { digit } ;
+count   = digits ;                          (* at least 1 *)
+```
+
+A **size** is a number of canvas units, a whole number of 1024ths: with decimals, a multiple of
+0.125; at most 65536. A colour *name* is a role of the kit (`blue`, `iris`, `jade`, `orange`,
+`red`, `green`, `pink`, `cyan`, `slate`) or a name of `[colors]`; a value such as `"#FF6600"`
+is never written at a `color` (S005). A label breaks at `\n`; nothing wraps.
+
+## `[figure]`
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `title` | string | none | Drawn above the figure |
+| `alt` | string | the title | What the picture says, for readers who cannot see it |
+| `theme` | name | `"light"` | A theme of the kit; `--theme` comes first |
+| `kit` | path or `"tympan"` | `"tympan"` | [Which kit draws a figure](kit.md#which-kit-draws-a-figure) |
+| `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
+
+A figure of boxes has these too. A chart figure takes none of them.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `areas` | areas | required | The grid: each name a box, one line per row |
+| `columns`, `rows` | array, one `"fit"` or size per track | all `"fit"` | Track sizes |
+| `gap` | `"fit"` or size | the kit's | Every gap |
+| `column_gap`, `row_gap` | `"fit"`, size, or array of one per gap | `gap` | Gaps of one direction |
+| `padding` | size, or `[v, h]`, or `[top, right, bottom, left]` | the kit's margin | Room inside the edge |
+| `target` | table: `width_mm`, `min_pt`, both required | none | Where the figure is placed; G011 if type would be smaller |
+
+### `areas`
+
+Every row has the same number of cells (S007). The cells of one name fill one rectangle (S008):
+that box spans them. Every name has its `[box.<name>]` (S009), and every box is in exactly one
+`areas`: the figure's, or a container's that the figure's leads to (S010, S011).
+
+## `[box.<id>]`
+
+The id is a name (S005).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `label` | string | required | The text of the box |
+| `note` | string | none | A quieter line under it |
+| `color` | colour name | none: slate | The box's colour; edges into it take it |
+| `symbol` | name of a kit symbol | none | Drawn beside the label: `store`, `queue`, `service`, `document`, `screen` |
+| `shape` | `"circle"`, `"cylinder"`, `"diamond"`, `"document"`, `"hexagon"`, `"oval"`, `"person"`, `"pill"`, `"queue"`, `"rectangle"` | `"rectangle"` | The outline; not with `style` or on a container |
+| `style` | name of a kit box style | `plain` or `container` | How it is drawn |
+| `text` | name of a kit text role | `box` | The type of its label |
+| `width`, `height` | size above 0 | fit | A size, which may be too small (G004) |
+| `min_width`, `min_height` | size | none | At least this; not above `width`, `height` |
+| `align` | `"start"`, `"center"`, `"end"`, `"stretch"`, or `[x, y]` of them | fills the column, level in its row | Where it stands in its cells |
+| `offset` | `[x, y]` | `[0, 0]` | Moves the box, what it holds and the lines that end on it |
+
+A box with `areas` is a **container**. It takes the grid keys of `[figure]` (`areas`, `columns`,
+`rows`, `gap`, `column_gap`, `row_gap`, `padding`) and `heading`: `"nw"`, `"n"`, `"ne"`,
+`"sw"`, `"s"`, `"se"`, where its label stands. These keys on another box are S003.
+
+## `[[edge]]`
+
+Edges are numbered from 0 in the order written.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `from`, `to` | box id | required | The ends; equal for a loop |
+| `id` | name | `edge[n]` | A name of its own, not a box's (S010) |
+| `label` | string | none | Beside the line |
+| `from_label`, `to_label` | string | none | Small text next to an end |
+| `color` | colour name | that of the box it enters, else grey | The line and its label |
+| `style` | name of a kit edge style | `default` | `dashed`, `dotted`, `thick` |
+| `text` | name of a kit text role | `edge` | The type of its labels |
+| `from_port`, `to_port` | port | chosen | The side, and where on it |
+| `to_head` | head | `"triangle"` | What the line ends in |
+| `from_head` | head | `"none"` | What it starts with |
+| `lane` | lane | none | Which free gap the route takes; a loop takes a side |
+| `trunk` | name | none | Edges of one trunk run as one line; they share `from` or `to` |
+| `via` | array of `[x, y]` | none | The route's bends; consecutive points differ in one of x and y (S017) |
+| `label_at` | whole number from 1 | chosen | The leg of the route that carries the label |
+| `label_offset` | `[x, y]` | `[0, 0]` | Moves the label alone |
+
+`label_at` and `label_offset` need a `label`. A head is `none`, `triangle`, `open`,
+`hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`,
+`cf-many`, `cf-one-required` or `cf-many-required`.
+
+## `[[allow]]`
+
+A finding that is meant. All three keys are required (S015); one that matches nothing is A001.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `code` | `"G001"` to `"G009"` | The finding |
+| `items` | array of one or two items | What it is about |
+| `reason` | string, not empty | Why it is right |
+
+## `[colors]`
+
+Names of the figure's own, each one colour as a string: [the kit format,
+"`[colors]`"](kit.md#colors). At most 64.
+
+## `[chart.<id>]`
+
+One chart is the whole figure (S010 for a second). Every column it names is in the data (S022).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | `"line"` or `"bar"` | `"line"` | What is drawn |
+| `data` | table of columns, or a `.csv` or `.json` file name | required | [Data](#data) |
+| `x` | column name, or `{ column = name }` | required | Along the x axis |
+| `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end |
+| `subtitle` | string | none | Under the title |
+| `y` | `{ title, unit, from, to, scale }` | from the data | The value axis; `from` below `to`; `scale` is `"linear"` or `"log"` |
+| `size` | `[width, height]` | `[774, 360]` | The chart's size |
+| `lines` | up to 16 of `{ y, label, color }` | none | Reference levels |
+| `bands` | up to 16 of `{ y = [low, high] }` or `{ x = [from, to] }`, with `label`, `color` | none | A range of values, or a span of x |
+| `marks` | up to 16 of `{ x, series, label, note }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |
+
+In a label `{y}` is replaced by the value (of a level, range or mark), and in a mark's label or
+note `{x}` by its place on the x axis. `{x}` on a line or a band is refused.
+
+A bar chart takes three more: `stack`, `horizontal` and `values`, each true or false.
+
+A line chart's x is numbers or dates of one form, rising. A bar chart's x is any text, each
+once, in the order written. Values are numbers of at most 15 significant digits, between 10^-12
+and 10^13 either way, or empty or `nan` for a gap; no thousands separators.
+
+### Data
+
+In the figure, one array per column, all of one length:
+
+```toml
+[chart.visits.data]
+month = ["2026-01", "2026-02"]
+visitors = [120, 135]
+```
+
+Or a file beside the figure, named by a relative path without `..` (S020), at most 8 MiB and
+65536 values drawn: CSV with a header row, or JSON as an object of arrays or an array of objects.
+
+## Compatibility
+
+A later Tympan may add an optional key, table or value whose absence means what it meant before;
+an older one refuses it by name. A key that is removed, renamed or given another meaning or
+default makes a new version of the format.

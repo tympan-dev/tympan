@@ -105,8 +105,15 @@ impl<'a> Node<'a> {
         for key in self.table.keys() {
             if !known.contains(&key.as_str()) {
                 faults.keys.insert(faults.out.len());
-                let meant = near::ending(key, known.iter().copied());
-                faults.shape(&self.path_of(key), format!("unknown key `{key}`{meant}"));
+                let meant = near::only(key, known.iter().copied()).map_or_else(
+                    || ".".to_owned(),
+                    |near| format!("; did you mean `{near}`?"),
+                );
+                let all: Vec<String> = known.iter().map(|k| format!("`{k}`")).collect();
+                faults.shape(
+                    &self.path_of(key),
+                    format!("unknown key `{key}`{meant} Valid keys: {}.", all.join(", ")),
+                );
             }
         }
     }
@@ -1412,6 +1419,24 @@ fn span_of(root: &DeTable<'_>, path: &str, at_key: bool) -> Option<Span> {
         }
     }
     deepest
+}
+
+pub(crate) fn themes(files: &dyn KitFiles) -> Vec<String> {
+    let mut faults = Faults {
+        out: Vec::new(),
+        keys: BTreeSet::new(),
+    };
+    let mut hash = Sha256::new();
+    let Some(mut table) = document(&mut faults, files, &mut hash) else {
+        return Vec::new();
+    };
+    if table.get("extends").and_then(Value::as_str) == Some(BUILTIN_NAME)
+        && let Some(under) = document(&mut faults, &Builtin, &mut hash)
+    {
+        table = merge(under, &table);
+    }
+    let themes = table.get("theme").and_then(Value::as_table);
+    themes.map_or_else(Vec::new, |t| t.keys().cloned().collect())
 }
 
 pub(crate) fn resolve(
