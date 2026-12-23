@@ -141,6 +141,7 @@ occupies its bounding rectangle: nothing else enters it.
 | `hexagon` | between the slanted ends: W = w + 2d | top and bottom flats; left and right points, one each |
 | `queue` | a cylinder on its side | top and bottom; left and right middle, one each |
 | `person` | a head circle over a domed body; text in the body | body sides and bottom; the crown, one |
+| `cloud` | the middle half of its height; circular arcs on a flat foot, 1.7 to 2.6 times as wide as high, never stretched | the middle of each side, one each |
 
 **Lines attach only where the outline meets the box's rectangle**: along a flat part of a side,
 or at the one point where a curve or corner touches it. So a route ends on the rectangle, as it
