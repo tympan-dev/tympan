@@ -2,8 +2,8 @@
 
 You write a small TOML file that says what the boxes are, how they sit on a grid and what joins
 them. Tympan sizes everything, routes the edges, places the labels, checks the result and draws
-it. You never give coordinates and nothing places boxes for you (no sequence diagrams, charts
-or text wrapping yet). A report says `ok` only when the checker passed the finished geometry:
+it. You never give coordinates and nothing places boxes for you (no sequence diagrams or text
+wrapping yet; line charts are below). A report says `ok` only when the checker passed the finished geometry:
 no overlaps, nothing off the canvas, every label inside its room. It does not judge taste.
 
 ## A figure
@@ -233,6 +233,36 @@ neighbouring cells; G010, a larger size or `"fit"`.
 If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code`
 (G001 to G009), `items` (one or two ids, such as `["badge", "shelf"]`) and `reason`. One that
 matches nothing is an error (A001), so never add one ahead of time.
+
+## Line charts
+
+A figure with one `[chart.<id>]`, and no `areas` or boxes, is a chart.
+
+```toml chart.toml
+[figure]
+title = "Visitors at the garden"
+alt = "Monthly visitors, rising from January to June."
+
+[chart.visits]
+subtitle = "People a month"
+x = "month"
+y = { from = 0 }
+series = [{ column = "people", label = "Visitors", color = "jade" }]
+
+[chart.visits.data]
+month = ["2026-01", "2026-02", "2026-03", "2026-04"]
+people = [310, 340, nan, 980]
+```
+
+```console
+$ tympan check chart.toml
+```
+
+`data` may instead name a `.csv` file beside the figure: `data = "visits.csv"`. `x` must rise:
+numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00`. A missing value
+(`nan`, an empty cell) leaves a gap. `y` takes `from`, `to` and `title`; `size = [width,
+height]` sets the chart's box. Up to 8 series. Not built yet: several charts, `[[allow]]`,
+`md render` and `--themes` with a data file, reference lines and log axes.
 
 ## In Markdown
 

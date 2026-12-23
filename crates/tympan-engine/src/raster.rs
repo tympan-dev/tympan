@@ -55,7 +55,20 @@ pub(crate) fn snap(
     let (pixels, height) = size(canvas.width, canvas.height, asked)
         .map_err(|error| vec![refused(figure, placed, asked, scale, &error)])?;
     let across = i32::try_from(pixels).unwrap_or(i32::MAX);
-    match attempt(figure, placed, across) {
+    let attempted = attempt(figure, placed, across);
+    // Snapping moves a chart's labels and rules, never its data: what a label must not touch is
+    // asked again on the grid.
+    if let (Some(chart), Ok((drawing, _))) = (figure.chart(), &attempted)
+        && let Ok(on_grid) = snapped_scene(placed.scene(), placed.drawing(), drawing, across)
+        && !tympan_chart::findings(figure, chart, &on_grid, placed.items(), drawing).is_empty()
+    {
+        let message = format!(
+            "At {pixels} by {height} pixels a label of the chart touches a line or a point; ask \
+             for a larger --width or --scale."
+        );
+        return Err(vec![of_file(figure, Code::X002, message)]);
+    }
+    match attempted {
         Ok((drawing, problems)) if problems.is_empty() => Ok(Snapped {
             drawing,
             size: Size {
@@ -394,6 +407,8 @@ fn happened(rule: Rule, a: &str, b: &str) -> String {
 fn named(figure: &Figure, item: &ItemRef) -> String {
     let id = figure.report_id(item);
     match item {
+        ItemRef::Chart(..) => format!("the label {id}"),
+        ItemRef::Box(name) if figure.chart().is_some() => format!("chart '{name}'"),
         ItemRef::Figure => "the title".to_owned(),
         ItemRef::Box(name) => format!("box '{name}'"),
         ItemRef::BoxLabel(name) => format!("the label of box '{name}'"),
@@ -414,6 +429,11 @@ fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subjec
             let title = figure.title.as_ref()?;
             (title.path.clone(), title.span)
         }
+        ItemRef::Box(_) | ItemRef::Chart(..) if figure.chart().is_some() => {
+            let name = &figure.chart()?.name;
+            (name.path.clone(), name.span)
+        }
+        ItemRef::Chart(..) => return None,
         ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
             let decl = figure.box_named(name)?;
             (decl.name.path.clone(), decl.name.span)

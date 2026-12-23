@@ -96,6 +96,21 @@ slug = "bad-usage"
 severity = "error"
 description = "The command line cannot be used: an unknown command or option, a missing or repeated argument, or a directory that is not a kit. Run tympan --help."
 
+[S020]
+slug = "data-unreadable"
+severity = "error"
+description = "A data file of a chart cannot be read: there is no such file beside the figure, it is not a CSV file, or it is too large."
+
+[S021]
+slug = "bad-data-value"
+severity = "error"
+description = "A value of the data is not a number or a date, cannot be held exactly, or is out of order."
+
+[S022]
+slug = "missing-column"
+severity = "error"
+description = "The chart names a column the data does not have, or the columns differ in length."
+
 [S023]
 slug = "earlier-version-unusable"
 severity = "error"
@@ -200,6 +215,16 @@ description = "At the declared print width some text is smaller than min_pt. Mak
 slug = "no-route"
 severity = "error"
 description = "No route exists without a lane. Give the edge a lane, or arrange the areas so that the boxes it joins are neighbours."
+
+[G013]
+slug = "label-on-data"
+severity = "error"
+description = "A label of a chart touches a line or a point. Give the chart a larger size, or shorten the label. This check is tested and not yet proved."
+
+[G014]
+slug = "value-outside-axis"
+severity = "error"
+description = "A value lies outside the range the axis states. Widen the range or remove from and to; no value is cut off."
 
 [A001]
 slug = "unused-allow"

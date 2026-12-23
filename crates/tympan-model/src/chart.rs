@@ -1,0 +1,352 @@
+//! A chart as the source states it: exact numbers, columns of data and what to do with them
+//! ([charts RFC]).
+//!
+//! `tympan-source` builds a [`Chart`], data included, so that no later stage reads a file or
+//! meets a number it has to round.
+//!
+//! [charts RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md
+
+use crate::id::Name;
+use crate::span::{Located, Span};
+
+/// The most values of one chart, all series together.
+pub const MAX_VALUES: usize = 65_536;
+/// The most series of one chart.
+pub const MAX_SERIES: usize = 8;
+/// The most bytes of one data file.
+pub const MAX_DATA_BYTES: usize = 8 << 20;
+/// The most significant digits of a number.
+const MAX_DIGITS: u32 = 15;
+/// The decimal places a [`Number`] holds.
+const PLACES: u32 = 12;
+
+/// The data files beside a figure. The edge implements it over the figure's directory.
+pub trait DataFiles {
+    /// The bytes of the file at `path`, or `None` when there is none. A caller only asks for a
+    /// relative path without `..`, empty parts or backslashes.
+    fn read(&self, path: &str) -> Option<Vec<u8>>;
+}
+
+/// No files: for a figure given as bytes alone.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoData;
+
+impl DataFiles for NoData {
+    fn read(&self, _path: &str) -> Option<Vec<u8>> {
+        None
+    }
+}
+
+/// Why text is not a [`Number`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NumberError {
+    /// Not a decimal number.
+    NotANumber,
+    /// More significant digits, or a digit further from the point, than a number holds.
+    OutOfRange,
+}
+
+/// An exact decimal, held as a count of 10^-12. Its magnitude is below 10^13.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
+pub struct Number(i128);
+
+impl Number {
+    /// One.
+    pub const ONE: Number = Number(1_000_000_000_000);
+
+    /// The number of this count of 10^-12, or `None` past the range.
+    #[must_use]
+    pub fn from_parts(count: i128) -> Option<Number> {
+        // 10^13 units of 10^-12.
+        let limit = 10_i128.checked_pow(13 + PLACES)?;
+        (count.unsigned_abs() < limit.unsigned_abs()).then_some(Number(count))
+    }
+
+    /// The count of 10^-12.
+    #[must_use]
+    pub fn parts(self) -> i128 {
+        self.0
+    }
+
+    /// A whole number.
+    #[must_use]
+    pub fn whole(n: i32) -> Number {
+        Number(i128::from(n).saturating_mul(Number::ONE.0))
+    }
+
+    /// Reads `-12.50`, `3`, `1e-3`: every digit is kept, or the text is refused.
+    ///
+    /// # Errors
+    ///
+    /// A [`NumberError`].
+    pub fn parse(text: &str) -> Result<Number, NumberError> {
+        let (negative, unsigned) = match text.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, text.strip_prefix('+').unwrap_or(text)),
+        };
+        let (mantissa, exponent) = match unsigned.split_once(['e', 'E']) {
+            Some((m, e)) => (m, Some(e)),
+            None => (unsigned, None),
+        };
+        let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+        let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+        if whole.is_empty() || !digits(whole) || !digits(fraction) {
+            return Err(NumberError::NotANumber);
+        }
+        let power: i64 = match exponent {
+            None => 0,
+            Some(e) => {
+                let body = e.strip_prefix(['+', '-']).unwrap_or(e);
+                if body.is_empty() || !digits(body) {
+                    return Err(NumberError::NotANumber);
+                }
+                e.parse()
+                    .unwrap_or(if e.starts_with('-') { -999 } else { 999 })
+            }
+        };
+        let all = format!("{whole}{fraction}");
+        let significant = all.trim_start_matches('0');
+        let trimmed = significant.trim_end_matches('0');
+        if trimmed.is_empty() {
+            return Ok(Number(0));
+        }
+        let length = |s: &str| i64::try_from(s.len()).unwrap_or(i64::MAX);
+        // The value is `trimmed * 10^ten`.
+        let ten = power
+            .saturating_sub(length(fraction))
+            .saturating_add(length(significant).saturating_sub(length(trimmed)));
+        let shift = ten.saturating_add(i64::from(PLACES));
+        if length(trimmed) > i64::from(MAX_DIGITS) || !(0..=40).contains(&shift) {
+            return Err(NumberError::OutOfRange);
+        }
+        let value: i128 = trimmed
+            .parse()
+            .map_err(|_too_long| NumberError::OutOfRange)?;
+        let count = u32::try_from(shift)
+            .ok()
+            .and_then(|s| 10_i128.checked_pow(s))
+            .and_then(|s| value.checked_mul(s))
+            .and_then(Number::from_parts)
+            .ok_or(NumberError::OutOfRange)?;
+        Ok(Number(if negative {
+            count.0.saturating_neg()
+        } else {
+            count.0
+        }))
+    }
+
+    /// The decimal places needed to write the number exactly.
+    #[must_use]
+    pub fn places(self) -> u32 {
+        let mut rest = self.0.unsigned_abs();
+        let mut places = PLACES;
+        while places > 0 && rest.is_multiple_of(10) {
+            rest /= 10;
+            places = places.saturating_sub(1);
+        }
+        places
+    }
+
+    /// The number with this many decimal places, rounded half away from zero, with a comma
+    /// between thousands from 10,000 up.
+    #[must_use]
+    pub fn written(self, places: u32) -> String {
+        let places = places.min(PLACES);
+        let unit = 10_u128.pow(PLACES.saturating_sub(places));
+        let half_up = self.0.unsigned_abs().saturating_add(unit >> 1);
+        let rounded = half_up.checked_div(unit).unwrap_or(0);
+        let one = 10_u128.pow(places);
+        let whole = rounded.checked_div(one).unwrap_or(0);
+        let fraction = rounded.checked_rem(one).unwrap_or(0);
+        let mut digits = whole.to_string();
+        if whole >= 10_000 {
+            let mut grouped = String::new();
+            for (i, c) in digits.chars().enumerate() {
+                if i > 0 && digits.len().saturating_sub(i).is_multiple_of(3) {
+                    grouped.push(',');
+                }
+                grouped.push(c);
+            }
+            digits = grouped;
+        }
+        let sign = if self.0 < 0 && rounded > 0 { "-" } else { "" };
+        if places == 0 {
+            format!("{sign}{digits}")
+        } else {
+            let width = usize::try_from(places).unwrap_or(0);
+            format!("{sign}{digits}.{fraction:0width$}")
+        }
+    }
+}
+
+/// How the dates of a column are written.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TimeForm {
+    /// `2026`: a point is a year.
+    Year,
+    /// `2026-09`: a point is a count of months, `year * 12 + month - 1`.
+    Month,
+    /// `2026-09-01`: a point is a count of days from 1970-01-01.
+    Day,
+    /// `2026-09-01T14:00`: a point is a count of minutes from 1970-01-01T00:00.
+    Minute,
+}
+
+/// The x column.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum XColumn {
+    /// Plain numbers.
+    Numbers(Vec<Number>),
+    /// Dates or times of one form.
+    Times {
+        /// Their form.
+        form: TimeForm,
+        /// The points, in the unit the form says.
+        at: Vec<i64>,
+    },
+}
+
+impl XColumn {
+    /// The number of rows.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        match self {
+            XColumn::Numbers(values) => values.len(),
+            XColumn::Times { at, .. } => at.len(),
+        }
+    }
+
+    /// Whether there is no row.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// `a * b + c`. The years of a date are four digits, so no sum of the calendar saturates.
+fn times_plus(a: i64, b: i64, c: i64) -> i64 {
+    a.saturating_mul(b).saturating_add(c)
+}
+
+/// The days from 1970-01-01 of a date of the proleptic Gregorian calendar.
+#[must_use]
+pub fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    // Years start in March here, so that the leap day is the last one.
+    let year = year.saturating_sub(i64::from(month <= 2));
+    let era = year.div_euclid(400);
+    let of_era = year.rem_euclid(400);
+    let month = month.saturating_add(9).rem_euclid(12);
+    let of_year = times_plus(153, month, 2)
+        .div_euclid(5)
+        .saturating_add(day)
+        .saturating_sub(1);
+    let leaps = of_era.div_euclid(4).saturating_sub(of_era.div_euclid(100));
+    let of_era_days = times_plus(of_era, 365, leaps).saturating_add(of_year);
+    times_plus(era, 146_097, of_era_days).saturating_sub(719_468)
+}
+
+/// The date of a count of days from 1970-01-01: year, month, day.
+#[must_use]
+pub fn civil_from_days(days: i64) -> (i64, i64, i64) {
+    let z = days.saturating_add(719_468);
+    let era = z.div_euclid(146_097);
+    let of_era = z.rem_euclid(146_097);
+    let year_of_era = of_era
+        .saturating_sub(of_era.div_euclid(1460))
+        .saturating_add(of_era.div_euclid(36_524))
+        .saturating_sub(of_era.div_euclid(146_096))
+        .div_euclid(365);
+    let before = times_plus(365, year_of_era, year_of_era.div_euclid(4))
+        .saturating_sub(year_of_era.div_euclid(100));
+    let of_year = of_era.saturating_sub(before);
+    let m = times_plus(5, of_year, 2).div_euclid(153);
+    let day = of_year
+        .saturating_sub(times_plus(153, m, 2).div_euclid(5))
+        .saturating_add(1);
+    let month = m.saturating_add(if m < 10 { 3 } else { -9 });
+    let year = times_plus(era, 400, year_of_era).saturating_add(i64::from(month <= 2));
+    (year, month, day)
+}
+
+/// One line of a chart.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Series {
+    /// The column its values come from.
+    pub column: Located<String>,
+    /// Its name in the chart; the column's when absent.
+    pub label: Option<Located<String>>,
+    /// A kit colour role.
+    pub color: Option<Located<Name>>,
+    /// One value for each row; `None` where it is missing.
+    pub values: Vec<Option<Number>>,
+}
+
+/// The y axis.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct ValueAxis {
+    /// Set above the axis.
+    pub title: Option<Located<String>>,
+    /// The least value shown.
+    pub from: Option<Located<Number>>,
+    /// The greatest value shown.
+    pub to: Option<Located<Number>>,
+}
+
+/// One `[chart.<id>]`, its data included.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Chart {
+    /// Its id.
+    pub name: Located<Name>,
+    /// The table's header.
+    pub span: Span,
+    /// A line under the figure's title.
+    pub subtitle: Option<Located<String>>,
+    /// The x column, strictly increasing.
+    pub x: XColumn,
+    /// The y axis.
+    pub y: ValueAxis,
+    /// The lines, in source order.
+    pub series: Vec<Series>,
+    /// Width and height of the chart box in sub-units; the default when absent.
+    pub size: Option<Located<(i32, i32)>>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Number, NumberError, civil_from_days, days_from_civil};
+
+    #[test]
+    fn numbers_keep_every_digit_or_are_refused() {
+        let n = |s: &str| Number::parse(s).expect(s);
+        assert_eq!(n("1.5").parts(), 1_500_000_000_000);
+        assert_eq!(n("-0.000000000001").parts(), -1);
+        assert_eq!(n("12e-1"), n("1.2"));
+        assert_eq!(n("1.200").written(n("1.200").places()), "1.2");
+        assert_eq!(n("16.1").written(2), "16.10");
+        assert_eq!(n("-0.05").written(1), "-0.1");
+        assert_eq!(n("12345").written(0), "12,345");
+        assert_eq!(n("999999999999.999").places(), 3);
+        assert_eq!(Number::parse("1e13"), Err(NumberError::OutOfRange));
+        assert_eq!(
+            Number::parse("0.0000000000001"),
+            Err(NumberError::OutOfRange)
+        );
+        assert_eq!(
+            Number::parse("1.234567890123456"),
+            Err(NumberError::OutOfRange)
+        );
+        for text in ["", "nan", "inf", "1,5", "1.2.3", "0x1F", "1e", "--1"] {
+            assert_eq!(Number::parse(text), Err(NumberError::NotANumber), "{text}");
+        }
+    }
+
+    #[test]
+    fn days_and_dates_agree() {
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+        assert_eq!(days_from_civil(2000, 3, 1), 11_017);
+        for days in -800_000..800_000 {
+            let (y, m, d) = civil_from_days(days);
+            assert_eq!(days_from_civil(y, m, d), days);
+        }
+    }
+}

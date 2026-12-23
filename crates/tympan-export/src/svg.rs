@@ -155,6 +155,31 @@ impl Writer<'_> {
             } => self.head(&kind.path(*tip, *direction, *size), *color),
             OpKind::Polygon { points, fill } => self.polygon(points, *fill),
             OpKind::Glyphs { run, origin, color } => self.text(run, *origin, *color)?,
+            OpKind::Rule {
+                from,
+                to,
+                width,
+                color,
+                ..
+            } => self.stroke(&[*from, *to], *width, *color, "butt"),
+            OpKind::Line {
+                points,
+                width,
+                color,
+                ..
+            } => self.stroke(points, *width, *color, "round"),
+            OpKind::Dot {
+                centre,
+                radius,
+                color,
+                ..
+            } => self.body.push_str(&format!(
+                "<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"{}\"/>\n",
+                decimal(centre.x),
+                decimal(centre.y),
+                decimal(*radius),
+                hex(*color)
+            )),
             OpKind::Symbol { origin, shapes } => self.symbol(*origin, shapes),
         }
         Ok(())
@@ -195,6 +220,25 @@ impl Writer<'_> {
                 hex(border.color)
             )),
         }
+    }
+
+    /// A chart's line: `ends` is `butt` or `round`, and a round one has round joins too.
+    fn stroke(&mut self, points: &[Point], width: i32, color: Rgb8, ends: &str) {
+        if width <= 0 || points.len() < 2 {
+            return;
+        }
+        let corners: Vec<String> = points.iter().map(|p| pair(*p)).collect();
+        let joins = if ends == "round" {
+            " stroke-linecap=\"round\" stroke-linejoin=\"round\""
+        } else {
+            ""
+        };
+        self.body.push_str(&format!(
+            "<path d=\"M{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\"{joins}/>\n",
+            corners.join("L"),
+            hex(color),
+            decimal(width)
+        ));
     }
 
     fn route(&mut self, points: &[Point], turns: &[Option<Bend>], width: i32, color: Rgb8) {

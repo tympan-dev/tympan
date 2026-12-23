@@ -20,7 +20,7 @@ use tympan_model::drawing::{Bend, Drawing, OpKind, bends, dashes};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stop};
 use tympan_model::text::{Outlines, Run};
-use zeno::{Command, Fill, Mask, Stroke, Style, Vector};
+use zeno::{Cap, Command, Fill, Join, Mask, Stroke, Style, Vector};
 
 use crate::snapdraw::{ExportError, PIXEL, size};
 
@@ -222,6 +222,43 @@ impl Canvas {
             }
             OpKind::Glyphs { run, origin, color } => {
                 self.text(&text(run, *origin, outlines)?, *color);
+            }
+            OpKind::Rule {
+                from,
+                to,
+                width,
+                color,
+                ..
+            } => {
+                let path = [Command::MoveTo(at(*from)), Command::LineTo(at(*to))];
+                self.paint(&path, Stroke::new(pixels(*width)), &Source::Solid(*color));
+            }
+            OpKind::Line {
+                points,
+                width,
+                color,
+                ..
+            } => {
+                let mut path = polygon(points);
+                // The line is open: without the closing command.
+                path.pop();
+                let mut style = Stroke::new(pixels(*width));
+                style.join(Join::Round).cap(Cap::Round);
+                self.paint(&path, style, &Source::Solid(*color));
+            }
+            OpKind::Dot {
+                centre,
+                radius,
+                color,
+                ..
+            } => {
+                let square = Rect {
+                    x0: centre.x.saturating_sub(*radius),
+                    y0: centre.y.saturating_sub(*radius),
+                    x1: centre.x.saturating_add(*radius),
+                    y1: centre.y.saturating_add(*radius),
+                };
+                self.fill(&rounded(square, *radius), Fill::NonZero, *color);
             }
             OpKind::Symbol { origin, shapes } => self.symbol(*origin, shapes),
         }

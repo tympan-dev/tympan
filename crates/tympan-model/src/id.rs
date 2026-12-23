@@ -58,6 +58,27 @@ pub enum ItemRef {
     EdgeLabel(usize),
     /// An arrowhead or other mark an edge paints.
     EdgeMark(usize),
+    /// A label of a chart; the chart's box is [`ItemRef::Box`].
+    Chart(Name, ChartPart),
+}
+
+/// Which label of a chart.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum ChartPart {
+    /// The line under the title.
+    Subtitle,
+    /// The title of the y axis.
+    YTitle,
+    /// A tick label of the x axis, counted from 0.
+    XTick(usize),
+    /// The year or day under a tick label of the x axis.
+    XPeriod(usize),
+    /// A tick label of the y axis.
+    YTick(usize),
+    /// The name at the end of a series.
+    SeriesName(usize),
+    /// The last value beside that name.
+    SeriesValue(usize),
 }
 
 impl fmt::Display for ItemRef {
@@ -70,6 +91,15 @@ impl fmt::Display for ItemRef {
             ItemRef::Edge(n) => write!(f, "edge[{n}]"),
             ItemRef::EdgeLabel(n) => write!(f, "edge[{n}].label"),
             ItemRef::EdgeMark(n) => write!(f, "edge[{n}].mark"),
+            ItemRef::Chart(name, part) => match part {
+                ChartPart::Subtitle => write!(f, "{name}.subtitle"),
+                ChartPart::YTitle => write!(f, "{name}.y.title"),
+                ChartPart::XTick(n) => write!(f, "{name}.x[{n}]"),
+                ChartPart::XPeriod(n) => write!(f, "{name}.x[{n}].period"),
+                ChartPart::YTick(n) => write!(f, "{name}.y[{n}]"),
+                ChartPart::SeriesName(n) => write!(f, "{name}.series[{n}].label"),
+                ChartPart::SeriesValue(n) => write!(f, "{name}.series[{n}].value"),
+            },
         }
     }
 }

@@ -189,6 +189,7 @@ impl Spoken {
             ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
                 self.boxes.contains(name)
             }
+            ItemRef::Chart(name, _) => self.boxes.contains(name),
             ItemRef::Edge(n) | ItemRef::EdgeLabel(n) | ItemRef::EdgeMark(n) => {
                 self.edges.contains(n)
             }
@@ -426,9 +427,11 @@ impl Comparer<'_> {
             ItemRef::Edge(n) => edge(n, ItemRef::Edge),
             ItemRef::EdgeLabel(n) => edge(n, ItemRef::EdgeLabel),
             ItemRef::EdgeMark(n) => edge(n, ItemRef::EdgeMark),
-            ItemRef::Figure | ItemRef::Box(_) | ItemRef::BoxLabel(_) | ItemRef::BoxNote(_) => {
-                Thing::Item(item.clone())
-            }
+            ItemRef::Figure
+            | ItemRef::Box(_)
+            | ItemRef::BoxLabel(_)
+            | ItemRef::BoxNote(_)
+            | ItemRef::Chart(..) => Thing::Item(item.clone()),
         }
     }
 

@@ -75,6 +75,8 @@ pub enum Shape {
     Text { glyphs: Vec<B> },
     /// A symbol's ink.
     Symbol { ink: B },
+    /// A chart's line or point: the ink of each straight piece.
+    Data { ink: Vec<B> },
     /// An entry that writes nothing.
     Blank,
 }
@@ -376,6 +378,34 @@ fn text(element: &str, glyphs: &BTreeMap<&str, B>) -> Shape {
     Shape::Text { glyphs: inks }
 }
 
+/// The straight pieces of an open path, each with half its width round it.
+fn stroke(element: &str) -> Shape {
+    let half = number(element, "stroke-width") / 2.0;
+    let corners: Vec<(f64, f64)> = commands(attribute(element, "d").expect("d"))
+        .into_iter()
+        .map(|(_, n)| (n[0], n[1]))
+        .collect();
+    let ink = corners
+        .windows(2)
+        .map(|pair| {
+            let mut ink = B::NONE;
+            ink.add(pair[0].0, pair[0].1);
+            ink.add(pair[1].0, pair[1].1);
+            ink.grown(half)
+        })
+        .collect();
+    Shape::Data { ink }
+}
+
+fn dot(element: &str) -> Shape {
+    let (x, y) = (number(element, "cx"), number(element, "cy"));
+    let mut ink = B::NONE;
+    ink.add(x, y);
+    Shape::Data {
+        ink: vec![ink.grown(number(element, "r"))],
+    }
+}
+
 fn symbol(element: &str) -> Shape {
     let origin = argument(
         attribute(element, "transform").expect("a transform"),
@@ -477,6 +507,10 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                 }
                 _ => Shape::Blank,
             },
+            OpKind::Rule { .. } | OpKind::Line { .. } => {
+                stroke(body.next().expect("a chart's line"))
+            }
+            OpKind::Dot { .. } => dot(body.next().expect("a chart's point")),
             OpKind::Symbol { shapes, .. } => {
                 if shapes.is_empty() {
                     Shape::Blank

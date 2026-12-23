@@ -50,6 +50,12 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- Line charts from data: a figure with one `[chart.<id>]` draws up to eight series from a `.csv`
+  file beside it or from columns in the figure, over numbers or dates, with gaps kept as gaps and
+  values placed exactly. The report counts what was drawn and what the data lacks. New codes:
+  S020 to S022 for data, G013 for a label within a unit of a line (tested, not yet proved) and
+  G014 for a value outside the stated range, with the wider range offered as a tried fix
+  ([#91](https://github.com/tympan-dev/tympan/issues/91)).
 - Lines can be `style = "dashed"`, `"dotted"` or `"thick"`; `from_head` and `to_head` choose an
   arrowhead at either end, or `"none"`: `triangle`, `open`, `hollow-triangle`, `diamond`,
   `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`, `cf-many`, `cf-one-required`,

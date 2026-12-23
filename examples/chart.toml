@@ -1,0 +1,17 @@
+[figure]
+title = "Visitors at the two gardens"
+alt = "Monthly visitors in 2026: the walled garden peaks in summer, the glasshouse in winter and is closed for two months in spring."
+
+[chart.visitors]
+subtitle = "People a month, 2026"
+x = "month"
+y = { from = 0 }
+series = [
+    { column = "walled", label = "Walled garden", color = "jade" },
+    { column = "glass", label = "Glasshouse", color = "orange" },
+]
+
+[chart.visitors.data]
+month = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
+walled = [310, 340, 620, 980, 1420, 1890, 2150, 2040, 1510, 920, 430, 360]
+glass = [1260, 1180, 940, nan, nan, 420, 380, 410, 640, 870, 1090, 1340]

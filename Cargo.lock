@@ -435,6 +435,7 @@ dependencies = [
  "png",
  "serde",
  "serde_json",
+ "tympan-chart",
  "tympan-export",
  "tympan-kernel",
  "tympan-kit",

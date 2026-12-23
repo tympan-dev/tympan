@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use tympan_export::{SvgOptions, svg};
 use tympan_kernel::{Item, Role, Scene, admit, check};
 use tympan_kit::{BUILTIN_NAME, KitFiles, builtin, resolve};
+use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
     Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, PlacedItem, PlacedRoute, Report,
     RunInfo, Severity, Size, Subject, Units,
@@ -97,7 +98,7 @@ pub fn failure(file_name: &str, code: Code, message: String) -> Report {
 ///
 /// `file_name` is how diagnostics name the source. `kit_files` are the files of the kit to use
 /// instead of the built-in one; a figure that names another kit than the built-in one is refused
-/// without them.
+/// without them. A chart that names a data file is refused: give its files to [`run_with`].
 #[must_use]
 pub fn run(
     file_name: &str,
@@ -105,7 +106,19 @@ pub fn run(
     kit_files: Option<&dyn KitFiles>,
     options: &Options,
 ) -> Outcome {
-    carried_out(file_name, source, kit_files, options, Vec::new()).outcome
+    run_with(file_name, source, kit_files, &NoData, options)
+}
+
+/// [`run`], reading the data files a chart names through `data`.
+#[must_use]
+pub fn run_with(
+    file_name: &str,
+    source: &[u8],
+    kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
+    options: &Options,
+) -> Outcome {
+    carried_out(file_name, source, kit_files, data, options, Vec::new()).outcome
 }
 
 /// An earlier version of a figure, to compare with.
@@ -130,6 +143,19 @@ pub fn run_against(
     kit_files: Option<&dyn KitFiles>,
     options: &Options,
 ) -> Outcome {
+    run_against_with(file_name, source, before, kit_files, &NoData, options)
+}
+
+/// [`run_against`], reading the data files a chart names through `data`.
+#[must_use]
+pub fn run_against_with(
+    file_name: &str,
+    source: &[u8],
+    before: Before,
+    kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
+    options: &Options,
+) -> Outcome {
     let earlier = earlier(before, kit_files, options.theme);
     let mut also = Vec::new();
     let earlier = match earlier {
@@ -140,7 +166,7 @@ pub fn run_against(
             None
         }
     };
-    let Run { mut outcome, laid } = carried_out(file_name, source, kit_files, options, also);
+    let Run { mut outcome, laid } = carried_out(file_name, source, kit_files, data, options, also);
     let changes = match (earlier, laid, std::str::from_utf8(source)) {
         (Some((figure, placed, text)), Some((now, at)), Ok(source)) => {
             let old = Laid {
@@ -187,6 +213,9 @@ fn earlier<'a>(
     let figure = tympan_source::parse(before.name, source).map_err(because)?;
     // It parsed, so it is UTF-8.
     let text = std::str::from_utf8(source).map_err(|error| format!("is not UTF-8: {error}."))?;
+    if figure.chart().is_some() {
+        return Err("is a chart, and charts are not compared yet.".to_owned());
+    }
     let kit = kit_of(&figure, kit_files, theme).map_err(because)?;
     let placed = tympan_layout::layout(&figure, &kit, &Fonts::new(&kit.fonts)).map_err(because)?;
     Ok((figure, placed, text))
@@ -203,6 +232,7 @@ fn carried_out(
     file_name: &str,
     source: &[u8],
     kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
     options: &Options,
     also: Vec<Diagnostic>,
 ) -> Run {
@@ -214,11 +244,12 @@ fn carried_out(
         }
     };
     let mut info = run_info(file_name);
-    let figure = match tympan_source::parse(file_name, source) {
+    let parse = |text: &[u8]| tympan_source::parse_with(file_name, text, data);
+    let figure = match parse(source) {
         Ok(figure) => figure,
         Err(mut found) => {
             if let Ok(text) = std::str::from_utf8(source) {
-                let pipeline = |text: &[u8]| candidate(file_name, text, kit_files, options.theme);
+                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, options.theme);
                 fixes::offer_for_source(text, &pipeline, &mut found);
             }
             return unlaid(info, found, also);
@@ -248,7 +279,7 @@ fn carried_out(
     let passed = found.iter().all(|d| d.severity() != Severity::Error);
     if !passed && let Ok(text) = std::str::from_utf8(source) {
         // The kit does not change with the figure's arrangement, so it is read once.
-        let pipeline = |text: &[u8]| match tympan_source::parse(file_name, text) {
+        let pipeline = |text: &[u8]| match parse(text) {
             Ok(figure) => ran(judged(&figure, &kit, &fonts)),
             Err(found) => unplaced(found),
         };
@@ -268,6 +299,9 @@ fn carried_out(
     }
     found.extend(also);
     let mut report = build(info, found);
+    if let Some(chart) = figure.chart() {
+        report.set_charts(vec![tympan_chart::summary(chart)]);
+    }
     if options.geometry {
         report.set_geometry(geometry(&figure, &placed));
     }
@@ -294,7 +328,11 @@ struct Judged {
 fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
     let mut found = Vec::new();
     unchecked_target(figure, &mut found);
-    let (placed, work) = tympan_layout::layout_counted(figure, kit, fonts);
+    // A chart is placed by its own stage; a diagram by layout, which counts its work.
+    let (placed, work) = match figure.chart() {
+        Some(chart) => (tympan_chart::place(figure, chart, kit, fonts), 0),
+        None => tympan_layout::layout_counted(figure, kit, fonts),
+    };
     let placed = match placed {
         Ok(placed) => placed,
         Err(more) => {
@@ -307,6 +345,15 @@ fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
         }
     };
     found.extend(judge(figure, placed.scene(), placed.items()));
+    if let Some(chart) = figure.chart() {
+        found.extend(tympan_chart::findings(
+            figure,
+            chart,
+            placed.scene(),
+            placed.items(),
+            placed.drawing(),
+        ));
+    }
     Judged {
         placed: Some(placed),
         found,
@@ -340,7 +387,8 @@ fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
             | ItemRef::BoxNote(_)
             | ItemRef::Edge(_)
             | ItemRef::EdgeLabel(_)
-            | ItemRef::EdgeMark(_) => None,
+            | ItemRef::EdgeMark(_)
+            | ItemRef::Chart(..) => None,
         })
         .collect()
 }
@@ -364,8 +412,12 @@ fn unplaced(found: Vec<Diagnostic>) -> Ran {
 }
 
 /// A run from the text alone, for a candidate of a figure that did not parse.
-fn candidate(file_name: &str, source: &[u8], kit_files: Option<&dyn KitFiles>, theme: &str) -> Ran {
-    let figure = match tympan_source::parse(file_name, source) {
+fn candidate(
+    parsed: Result<Figure, Vec<Diagnostic>>,
+    kit_files: Option<&dyn KitFiles>,
+    theme: &str,
+) -> Ran {
+    let figure = match parsed {
         Ok(figure) => figure,
         Err(found) => return unplaced(found),
     };
@@ -556,7 +608,12 @@ fn draw(
     drawing: &Drawing,
     fonts: &Fonts,
 ) -> Result<Vec<u8>, String> {
-    let prefix = id_prefix(source, &kit.digest, variant);
+    // A chart's picture depends on its data too.
+    let mut of = source.to_vec();
+    if let Some(chart) = figure.chart() {
+        of.extend(format!("{:?}{:?}", chart.x, chart.series).into_bytes());
+    }
+    let prefix = id_prefix(&of, &kit.digest, variant);
     let options = SvgOptions {
         title: written(figure.title.as_ref()),
         desc: written(figure.alt.as_ref()),
