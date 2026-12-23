@@ -4,6 +4,8 @@ mod report_schema_support;
 
 use report_schema_support::validate;
 use tympan_engine::{Options, Want, run};
+use tympan_model::drawing::OpKind;
+use tympan_model::id::{ChartPart, ItemRef};
 
 fn figure(body: &str) -> String {
     format!(
@@ -306,4 +308,143 @@ fn a_label_wider_than_the_chart_is_said_to_be() {
     let body = format!("marks = [{{ x = \"max\", series = \"north\", label = \"{long}\" }}]");
     let (ok, json, _) = report(&figure(&body), Want::Svg);
     assert!(!ok && json.contains("shorten it"), "{json}");
+}
+
+/// What reads badly in a placed chart, though nothing is wrong with it.
+#[derive(Default, Debug)]
+struct Taste {
+    /// Lines of data that the leaders of marked points cross.
+    crossed: usize,
+    /// Nearly level leaders beside a gridline or the axis.
+    level: usize,
+    /// Labels set across the edge of a band.
+    straddling: usize,
+    /// Names without a leader that stand nearer to another point than to their own.
+    nearer: usize,
+}
+
+const UNIT: i64 = 1024;
+
+fn segments_cross(a: (i64, i64), b: (i64, i64), c: (i64, i64), d: (i64, i64)) -> bool {
+    let side = |o: (i64, i64), p: (i64, i64), q: (i64, i64)| {
+        ((p.0 - o.0) * (q.1 - o.1) - (p.1 - o.1) * (q.0 - o.0)).signum()
+    };
+    side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
+}
+
+fn taste(source: &str, into: &mut Taste) {
+    let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let chart = figure.chart().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
+    let at = |p: tympan_model::geom::Point| (i64::from(p.x), i64::from(p.y));
+    // Marks follow the series and the reference lines among the groups.
+    let marks = 1 + chart.series.len() + chart.lines.len();
+    let marks = marks..marks + chart.marks.len();
+    let mut leaders = Vec::new();
+    let mut data = Vec::new();
+    let mut rules = Vec::new();
+    let mut bands = Vec::new();
+    let mut dots = Vec::new();
+    for op in &placed.drawing().ops {
+        match &op.kind {
+            OpKind::Line {
+                points,
+                width: 1024,
+                group,
+                ..
+            } if marks.contains(group) => leaders.push((at(points[0]), at(points[1]), *group)),
+            OpKind::Line { points, width, .. } if *width > 1024 => {
+                data.extend(points.windows(2).map(|w| (at(w[0]), at(w[1]))));
+            }
+            OpKind::Rule { from, to, .. } if from.y == to.y => rules.push(i64::from(from.y)),
+            OpKind::Polygon { points, .. } => {
+                bands.push((at(points[0]), at(points[2])));
+            }
+            OpKind::Dot { centre, group, .. } => dots.push((at(*centre), *group)),
+            _ => {}
+        }
+    }
+    for &(a, b, _) in &leaders {
+        into.crossed += data
+            .iter()
+            .filter(|&&(c, d)| segments_cross(a, b, c, d))
+            .count();
+        let flat = (b.1 - a.1).abs() * 6 < (b.0 - a.0).abs();
+        if flat && rules.iter().any(|&y| (a.1 - y).abs() < 10 * UNIT) {
+            into.level += 1;
+        }
+    }
+    for (n, item) in placed.scene().items.iter().enumerate() {
+        let Some(ItemRef::Chart(_, part)) = placed.items().get(n) else {
+            continue;
+        };
+        let r = item.rect;
+        let (x0, x1) = (i64::from(r.x0), i64::from(r.x1));
+        let (y0, y1) = (i64::from(r.y0), i64::from(r.y1));
+        if bands.iter().any(|&((bx0, top), (bx1, foot))| {
+            x0 < bx1 && bx0 < x1 && [top, foot].iter().any(|&e| y0 < e && e < y1)
+        }) {
+            into.straddling += 1;
+        }
+        let ChartPart::Mark(m) = part else { continue };
+        let own = marks.start + m;
+        if leaders.iter().any(|&(_, _, g)| g == own) {
+            continue;
+        }
+        let far = |p: (i64, i64)| {
+            let dx = (x0 - p.0).max(p.0 - x1).max(0);
+            let dy = (y0 - p.1).max(p.1 - y1).max(0);
+            dx * dx + dy * dy
+        };
+        let Some(&(centre, _)) = dots.iter().find(|d| d.1 == own) else {
+            continue;
+        };
+        if dots
+            .iter()
+            .any(|&(c, _)| c != centre && far(c) < far(centre))
+        {
+            into.nearer += 1;
+        }
+    }
+}
+
+/// Taste, counted over the same ordinary charts, so that it cannot quietly get worse.
+#[test]
+fn ordinary_charts_read_well() {
+    let mut all = Taste::default();
+    for seed in 0..120 {
+        taste(&ordinary(seed), &mut all);
+    }
+    // What is left are leaders of points among the lines, which every clear place is across.
+    assert!(
+        all.crossed <= 28 && all.level == 0 && all.straddling <= 2 && all.nearer <= 2,
+        "{all:?}"
+    );
+}
+
+#[test]
+fn reference_lines_that_read_as_one_are_a_warning() {
+    let lines = "lines = [{ y = 100 }, { y = 100.2 }, { y = 140 }]";
+    let (ok, json, drawn) = report(&figure(lines), Want::Svg);
+    assert!(ok && drawn, "{json}");
+    assert_eq!(json.matches("\"code\": \"W007\"").count(), 1, "{json}");
+    assert!(
+        json.contains("lines[0].y (100) and chart.visits.lines[1].y (100.2)"),
+        "{json}"
+    );
+    let edge = "lines = [{ y = 100 }]\nbands = [{ y = [80, 100] }]";
+    let (ok, json, drawn) = report(
+        &figure(edge),
+        Want::Png {
+            width: None,
+            scale: 1,
+        },
+    );
+    assert!(ok && drawn, "a warning does not stop a raster: {json}");
+    assert!(
+        json.contains("an edge of chart.visits.bands[0].y"),
+        "{json}"
+    );
 }
