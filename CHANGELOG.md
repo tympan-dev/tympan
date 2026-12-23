@@ -7,6 +7,13 @@ pre-release and Linux x86_64 only.
 
 The first render: figures of boxes, containers and edges between neighbours.
 
+### Added
+
+- `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
+  read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
+- `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
+  read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
+
 ### Changed
 
 - Return lines look as a person would draw them

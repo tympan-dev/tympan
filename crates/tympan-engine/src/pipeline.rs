@@ -13,8 +13,8 @@ use tympan_kernel::{Item, Role, Scene, admit, check};
 use tympan_kit::{BUILTIN_NAME, KitFiles, builtin, resolve};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
-    Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, PlacedItem, PlacedRoute, Report,
-    RunInfo, Severity, Size, Subject, Units,
+    Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, PlacedGrid, PlacedItem, PlacedRoute,
+    Report, RunInfo, Severity, Size, Subject, Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -691,7 +691,26 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
             points,
         })
         .collect();
-    Geometry { items, routes }
+    let sizes = |list: &[i32]| list.iter().map(|&size| Units(size)).collect();
+    let grids = placed
+        .grids()
+        .iter()
+        .map(|grid| PlacedGrid {
+            id: grid
+                .container
+                .as_ref()
+                .map(|name| figure.report_id(&ItemRef::Box(name.clone()))),
+            columns: sizes(&grid.columns),
+            column_gaps: sizes(&grid.column_gaps),
+            rows: sizes(&grid.rows),
+            row_gaps: sizes(&grid.row_gaps),
+        })
+        .collect();
+    Geometry {
+        items,
+        routes,
+        grids,
+    }
 }
 
 /// Each edge's corners, from the border it leaves to the border it reaches.

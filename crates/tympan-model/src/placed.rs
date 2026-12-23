@@ -6,7 +6,23 @@
 use tympan_kernel::{Allow, Scene};
 
 use crate::drawing::Drawing;
-use crate::id::ItemTable;
+use crate::id::{ItemTable, Name};
+
+/// The sizes one grid came to, in sub-units: what `columns`, `rows`, `column_gap` and
+/// `row_gap` fix when an author writes them.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct GridSizes {
+    /// The container whose grid it is; `None` is the figure's.
+    pub container: Option<Name>,
+    /// The width of each column, left to right.
+    pub columns: Vec<i32>,
+    /// The width of each gap between two columns.
+    pub column_gaps: Vec<i32>,
+    /// The height of each row, top to bottom.
+    pub rows: Vec<i32>,
+    /// The height of each gap between two rows.
+    pub row_gaps: Vec<i32>,
+}
 
 /// Why the three parts do not belong together: a fault in layout, not in the figure
 /// ([architecture RFC, "Pipeline"]).
@@ -31,6 +47,7 @@ pub struct Placed {
     scene: Scene,
     items: ItemTable,
     drawing: Drawing,
+    grids: Vec<GridSizes>,
 }
 
 impl Placed {
@@ -58,6 +75,7 @@ impl Placed {
             scene,
             items,
             drawing,
+            grids: Vec::new(),
         })
     }
 
@@ -77,6 +95,19 @@ impl Placed {
     #[must_use]
     pub fn drawing(&self) -> &Drawing {
         &self.drawing
+    }
+
+    /// The sizes of every grid; empty until [`Placed::with_grids`].
+    #[must_use]
+    pub fn grids(&self) -> &[GridSizes] {
+        &self.grids
+    }
+
+    /// The same figure with the sizes its grids came to.
+    #[must_use]
+    pub fn with_grids(mut self, grids: Vec<GridSizes>) -> Placed {
+        self.grids = grids;
+        self
     }
 
     /// The same figure with the author's exceptions in its scene. Layout leaves them empty;
