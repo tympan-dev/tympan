@@ -218,6 +218,24 @@ impl<'a, 'i> Table<'a, 'i> {
         self.name(sink, &field)
     }
 
+    /// `color`: the name of a colour. A value written there is told where values go.
+    pub(crate) fn color(&self, sink: &mut Sink) -> Option<Located<Name>> {
+        let field = self.get("color")?;
+        if let Some(text) = field.node.value.as_str()
+            && is_value(text)
+        {
+            self.error(sink, Code::S005, &field, || {
+                format!(
+                    "{} takes the name of a colour, not a value: put the value under [colors] \
+                     and name it.",
+                    field.path
+                )
+            });
+            return None;
+        }
+        self.name(sink, &field)
+    }
+
     /// A length in sub-units, at least `least`.
     pub(crate) fn length(
         &self,
@@ -306,6 +324,11 @@ pub(crate) fn kind(value: &DeValue<'_>) -> &'static str {
         DeValue::Array(_) => "an array",
         DeValue::Table(_) => "a table",
     }
+}
+
+/// Whether a string is written as a colour value, whole or not.
+pub(crate) fn is_value(text: &str) -> bool {
+    text.starts_with('#') || text.starts_with("oklch(")
 }
 
 /// The message for a name that is not `[a-z][a-z0-9_-]*`.

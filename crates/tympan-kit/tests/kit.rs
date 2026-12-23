@@ -652,6 +652,86 @@ fn k006_an_unknown_theme() {
     assert!(faults[0].message.contains("`dark`") && faults[0].message.contains("light"));
 }
 
+// ---------------------------------------------------------------- [colors]
+
+/// A kit that is one file over the built-in one.
+struct One(&'static str);
+
+impl KitFiles for One {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        (path == "kit.toml").then(|| self.0.as_bytes().to_vec())
+    }
+}
+
+/// A figure or a kit may name a colour of its own, so a later release must not take a name:
+/// within `kit = 1` the built-in kit has these roles and no others.
+#[test]
+fn the_builtin_kit_gains_no_colour_role() {
+    for theme in ["light", "dark"] {
+        let kit = builtin(theme).expect(theme);
+        let names: Vec<&str> = kit.colors.keys().map(Name::as_str).collect();
+        assert_eq!(
+            names,
+            [
+                "blue", "cyan", "green", "iris", "jade", "orange", "panel", "pink", "red", "slate"
+            ]
+        );
+    }
+}
+
+#[test]
+fn a_kit_states_colours_by_one_value_and_takes_toml_1_1() {
+    let files = One(
+        "kit = 1\nname = \"house\"\nextends = \"tympan\"\ncolors = {\n  brand = \"#B4530F\",\n}\n",
+    );
+    let kit = resolve(&files, "light").expect("a kit with [colors]");
+    let brand = role(&kit, "brand");
+    assert_eq!(hex(brand.line), "#B4530F");
+    assert!(contrast(brand.text, brand.fill) >= 4.5);
+    assert!(contrast(kit.paper, brand.solid) >= 4.5);
+    let dark = resolve(&files, "dark").expect("in every theme");
+    assert!(contrast(role(&dark, "brand").line, dark.paper) >= 4.5);
+}
+
+/// A kit with its own paper may ask more or less of a line.
+#[test]
+fn a_theme_states_how_far_a_colour_line_stands_from_its_paper() {
+    let files = One(
+        "kit = 1\nname = \"house\"\nextends = \"tympan\"\ncolors = { brand = \"#B4530F\" }\n[theme.dark]\nline_contrast = 3\n",
+    );
+    let kit = resolve(&files, "dark").expect("a floor of 3");
+    assert_eq!(hex(role(&kit, "brand").line), "#B4530F");
+    let files =
+        One("kit = 1\nname = \"house\"\nextends = \"tympan\"\n[theme.dark]\nline_contrast = 9\n");
+    let faults = resolve(&files, "dark").expect_err("out of range");
+    assert_eq!(
+        summary(&faults[0]),
+        at(Code::K005, "theme.dark.line_contrast")
+    );
+}
+
+#[test]
+fn a_kit_colour_may_not_take_a_name_or_a_table() {
+    let files = One(
+        "kit = 1\nname = \"house\"\nextends = \"tympan\"\n[colors]\nb = { light = \"#000000\" }\nblue = \"#123456\"\nc = \"#F60\"\n",
+    );
+    let faults = resolve(&files, "light").expect_err("three faults");
+    let found: Vec<_> = faults.iter().map(summary).collect();
+    assert_eq!(
+        found,
+        [
+            at(Code::K005, "colors.b"),
+            at(Code::K003, "colors.blue"),
+            at(Code::K004, "colors.c"),
+        ]
+    );
+    assert!(
+        faults[2].message.contains("#FF6600"),
+        "{}",
+        faults[2].message
+    );
+}
+
 // ---------------------------------------------------------------- extending
 
 #[test]

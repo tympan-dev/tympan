@@ -3,7 +3,7 @@
 //!
 //! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use tympan_model::outline::BoxShape;
 
 use toml::{Table, Value};
@@ -11,8 +11,8 @@ use tympan_model::diag::{Code, Diagnostic, Location, Subject};
 use tympan_model::geom::{Insets, Point, Rect};
 use tympan_model::id::Name;
 use tympan_model::kit::{
-    ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, Ports,
-    Rgb8, Spacing, Symbol, TextRoles, TextStyle,
+    ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, Moved,
+    Ports, Rgb8, Spacing, Symbol, TextRoles, TextStyle,
 };
 use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
@@ -301,10 +301,7 @@ fn length_of(faults: &mut Faults, path: &str, key: &str, value: &Value, least: i
         };
         faults.shape(
             path,
-            format!(
-                "`{key}` must be {range} in scene units that is a whole number of 1/{SUBUNITS} \
-                 units, with at most three decimal places"
-            ),
+            format!("`{key}` must be {range} in scene units that is a multiple of 0.125"),
         );
     }
     length
@@ -749,7 +746,7 @@ fn edge_style(faults: &mut Faults, node: Node<'_>) -> Option<EdgeStyle> {
         if size.is_none() {
             faults.shape(
                 &node.path_of(key),
-                format!("`{key}` times the stroke is not a whole number of 1/{SUBUNITS} units"),
+                format!("`{key}` times the stroke is not a multiple of 1/{SUBUNITS} units"),
             );
         }
         size
@@ -806,11 +803,7 @@ fn colour(faults: &mut Faults, node: Node<'_>, key: &str) -> Option<Color> {
     let text = node.text(faults, key)?;
     let parsed = color::parse(text);
     if parsed.is_none() {
-        faults.add(
-            Code::K004,
-            &node.path_of(key),
-            format!("`{text}` is not a colour: write #RRGGBB or oklch(L C H)"),
-        );
+        faults.add(Code::K004, &node.path_of(key), color::why_not(text));
     }
     parsed
 }
@@ -862,13 +855,124 @@ struct Theme {
     muted: Rgb8,
     neutral: ColorRole,
     colors: BTreeMap<Name, ColorRole>,
+    moved: BTreeMap<Name, Moved>,
 }
 
-fn theme(faults: &mut Faults, node: Node<'_>) -> Option<Theme> {
+/// A `[colors]` entry that was read.
+struct Extra {
+    name: Name,
+    value: Color,
+}
+
+/// Why a figure's `[colors]` entry is not used ([kit format, "[colors]"]).
+///
+/// [kit format, "[colors]"]: https://github.com/tympan-dev/tympan/blob/main/docs/spec/kit.md#colors
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Refused {
+    /// The value is not a colour; the message says why.
+    NotAColor(String),
+    /// The kit already has a colour of that name.
+    Taken,
+}
+
+/// The most entries of a kit's `[colors]`.
+const MOST_COLORS: usize = 64;
+
+/// The colour roles of every theme, so that a `[colors]` name is refused in all or none.
+fn role_names(root: &Table) -> BTreeSet<&str> {
+    let themes = root.get("theme").and_then(Value::as_table);
+    themes
+        .into_iter()
+        .flat_map(Table::values)
+        .filter_map(|theme| theme.get("color").and_then(Value::as_table))
+        .flat_map(Table::keys)
+        .map(String::as_str)
+        .collect()
+}
+
+/// The kit's `[colors]`.
+fn kit_colors(faults: &mut Faults, root: Node<'_>, roles: &BTreeSet<&str>) -> Vec<Extra> {
+    let mut out = Vec::new();
+    let table = match root.table.get("colors") {
+        None => return out,
+        Some(Value::Table(table)) => table,
+        Some(other) => {
+            root.wrong(faults, "colors", other, "a table");
+            return out;
+        }
+    };
+    if table.len() > MOST_COLORS {
+        faults.shape(
+            "colors",
+            format!("`colors` has at most {MOST_COLORS} entries"),
+        );
+        return out;
+    }
+    let node = Node {
+        table,
+        path: "colors",
+    };
+    for (key, value) in table {
+        let path = node.path_of(key);
+        let Some(name) = Name::new(key) else {
+            faults.shape(&path, format!("`{key}` is not a name ([a-z][a-z0-9_-]*)"));
+            continue;
+        };
+        if value.is_table() {
+            faults.shape(
+                &path,
+                format!(
+                    "`{key}` is one colour, a string; for a colour of its own in each theme, \
+                     write [theme.<name>.color.{key}]"
+                ),
+            );
+            continue;
+        }
+        if roles.contains(key.as_str()) {
+            faults.add(
+                Code::K003,
+                &path,
+                format!("the kit already has a colour `{key}`; give this one another name"),
+            );
+            continue;
+        }
+        if let Some(value) = colour(faults, node, key) {
+            out.push(Extra { name, value });
+        }
+    }
+    out
+}
+
+fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> {
     node.only(
         faults,
-        &["paper", "ink", "muted", "neutral", "derive", "color"],
+        &[
+            "paper",
+            "ink",
+            "muted",
+            "neutral",
+            "derive",
+            "color",
+            "line_contrast",
+        ],
     );
+    let floor = match node.table.get("line_contrast") {
+        None => Some(color::LINE_CONTRAST),
+        Some(value) => {
+            let whole = || value.as_integer().and_then(|w| i32::try_from(w).ok());
+            let number = value
+                .as_float()
+                .or_else(|| whole().map(f64::from))
+                .filter(|n| (1.0..=7.0).contains(n));
+            if number.is_none() {
+                faults.shape(
+                    &node.path_of("line_contrast"),
+                    "`line_contrast` must be a number from 1 to 7".to_owned(),
+                );
+            }
+            number
+        }
+    };
     let paper = colour(faults, node, "paper");
     let ink = colour(faults, node, "ink");
     let muted = colour(faults, node, "muted");
@@ -951,6 +1055,30 @@ fn theme(faults: &mut Faults, node: Node<'_>) -> Option<Theme> {
             _ => colors_ok = false,
         }
     }
+    let mut moved = BTreeMap::new();
+    if let (Some(paper), Some(rules), Some(floor)) = (paper, rules, floor) {
+        for Extra { name, value } in extra {
+            let tint = |at: usize| {
+                let rule = rules.get(at).copied().flatten().flatten();
+                color::derive(*value, rule)
+            };
+            // The theme's rule for lines is for its own hues: a stated value is its own line.
+            let (fill, text) = (tint(0), tint(2));
+            let from = value.rgb;
+            let line = color::seen(from, paper.rgb, floor);
+            if line != from {
+                moved.insert(name.clone(), Moved { from, to: line });
+            }
+            let solid = color::solid(line, paper.rgb);
+            let role = ColorRole {
+                fill,
+                line,
+                text,
+                solid,
+            };
+            colors.insert(name.clone(), role);
+        }
+    }
     let neutral = node.text(faults, "neutral").and_then(|name| {
         let role = Name::new(name).and_then(|n| colors.get(&n)).copied();
         if role.is_none() && colors_ok {
@@ -968,6 +1096,7 @@ fn theme(faults: &mut Faults, node: Node<'_>) -> Option<Theme> {
         muted: muted?.rgb,
         neutral: neutral?,
         colors: colors_ok.then_some(colors)?,
+        moved,
     })
 }
 
@@ -1164,9 +1293,14 @@ fn version(faults: &mut Faults, table: &Table) -> Option<()> {
     }
 }
 
-pub(crate) fn resolve(files: &dyn KitFiles, wanted: &str) -> Result<Kit, Vec<Diagnostic>> {
+pub(crate) fn resolve(
+    files: &dyn KitFiles,
+    wanted: &str,
+    stated: &[(&Name, &str)],
+    refused: &mut Vec<(usize, Refused)>,
+) -> Result<Kit, Vec<Diagnostic>> {
     let mut faults = Faults { out: Vec::new() };
-    match parts(&mut faults, files, wanted) {
+    match parts(&mut faults, files, wanted, stated, refused) {
         Some(parts) if faults.out.is_empty() => Kit::new(parts).map_err(|unknown| {
             vec![Diagnostic::new(
                 Code::K003,
@@ -1188,7 +1322,13 @@ pub(crate) fn resolve(files: &dyn KitFiles, wanted: &str) -> Result<Kit, Vec<Dia
     }
 }
 
-fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitParts> {
+fn parts(
+    faults: &mut Faults,
+    files: &dyn KitFiles,
+    wanted: &str,
+    stated: &[(&Name, &str)],
+    refused: &mut Vec<(usize, Refused)>,
+) -> Option<KitParts> {
     let mut hash = Sha256::new();
     let mut table = document(faults, files, &mut hash)?;
     version(faults, &table)?;
@@ -1237,6 +1377,7 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
             "theme",
             "symbol",
             "color_words",
+            "colors",
         ],
     );
     let name = root.text(faults, "name").and_then(|name| {
@@ -1269,13 +1410,30 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
 
     let symbols = symbols(faults, root, files, &mut hash);
 
+    let roles = role_names(&table);
+    let mut extra = kit_colors(faults, root, &roles);
+    for (at, &(name, value)) in stated.iter().enumerate() {
+        let taken = roles.contains(name.as_str()) || extra.iter().any(|e| e.name == *name);
+        if taken {
+            refused.push((at, Refused::Taken));
+            continue;
+        }
+        match color::parse(value) {
+            Some(value) => extra.push(Extra {
+                name: name.clone(),
+                value,
+            }),
+            None => refused.push((at, Refused::NotAColor(color::why_not(value)))),
+        }
+    }
+
     // Every theme is read, so a fault in the one not asked for is still found.
     let mut chosen = None;
     let mut names = Vec::new();
     for (theme_name, table) in root.children(faults, "theme") {
         names.push(theme_name);
         let path = join("theme", theme_name);
-        let read = theme(faults, Node { table, path: &path });
+        let read = theme(faults, Node { table, path: &path }, &extra);
         let styles = read
             .as_ref()
             .zip(boxes.as_ref())
@@ -1331,6 +1489,8 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
         muted: theme.muted,
         neutral: theme.neutral,
         colors: theme.colors,
+        moved: theme.moved,
+        themes: names.iter().map(|&name| name.to_owned()).collect(),
         color_words,
         text: roles,
         text_styles: named(text),

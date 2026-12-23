@@ -207,6 +207,7 @@ fn figure() -> Figure {
         edges: vec![readings, replay, third],
         allows: vec![allow],
         target: None,
+        colors: Vec::new(),
     })
     .unwrap()
 }

@@ -10,6 +10,7 @@
 pub mod allows;
 pub mod catalogue;
 mod changes;
+mod colors;
 mod contrast;
 mod crossing;
 mod detour;

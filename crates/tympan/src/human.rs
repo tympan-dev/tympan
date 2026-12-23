@@ -40,8 +40,15 @@ pub fn render(report: &Report) -> String {
         Comparison::Impossible => "\nchanges: nothing was compared\n".to_owned(),
         Comparison::NotAsked => String::new(),
     };
+    let moved = report.colors().iter().map(|c| {
+        format!(
+            "colour {}: {} is drawn {} in the {} theme\n",
+            c.name, c.written, c.drawn, c.theme
+        )
+    });
     std::iter::once(head)
         .chain(found)
+        .chain(moved)
         .chain(std::iter::once(changed))
         .chain(written)
         .collect()
