@@ -286,10 +286,11 @@ fn a_title_wider_than_the_grid_widens_the_canvas() {
     let mut parts = parts(&["a"], vec![leaf("a", "ab")]);
     parts.title = Some(at("jbcdefghijklmnopxrsf".to_owned(), "figure.title"));
     let placed = place(parts);
-    // 240 of advance, 3 of overhang left and 5 right.
-    assert_eq!(placed.scene().canvas, units(0, 0, 296, 152));
-    assert_eq!(origins(&placed, &ItemRef::Figure), [(27 * U, 46 * U)]);
-    assert_eq!(boxed(&placed, "a"), units(24, 76, 78, 128));
+    // 240 of advance, 3 of overhang left and 5 right. The line box starts 5 units up in the
+    // margin, where the capitals of a title then begin 24 units down.
+    assert_eq!(placed.scene().canvas, units(0, 0, 296, 147));
+    assert_eq!(origins(&placed, &ItemRef::Figure), [(27 * U, 41 * U)]);
+    assert_eq!(boxed(&placed, "a"), units(24, 71, 78, 123));
     assert_eq!(findings(&placed), []);
 }
 
@@ -466,4 +467,33 @@ fn a_fixed_gap_does_not_grow() {
     let found = arrange(&figure(fixed), &kit(), &Fake, &demand).expect("arranged");
     let columns = &found.grids[&None].columns;
     assert_eq!(columns[1].start - columns[0].end, 20 * U);
+}
+
+#[test]
+fn rows_beside_a_tall_box_line_up_with_it() {
+    let mut tall = leaf("t", "ab");
+    tall.min_height = Some(at(200 * U, "min_height"));
+    let beside = |fixed: bool| {
+        let mut parts = parts(
+            &["a t", "b t"],
+            vec![leaf("a", "ab"), leaf("b", "ab"), tall.clone()],
+        );
+        if fixed {
+            parts.grid.row_gaps = Some(vec![at(TrackSpec::Fixed(32 * U), "figure.row_gap")]);
+        }
+        let placed = place(parts);
+        assert_eq!(findings(&placed), []);
+        (
+            boxed(&placed, "a"),
+            boxed(&placed, "b"),
+            boxed(&placed, "t"),
+        )
+    };
+    // The gap takes what the two rows lack.
+    let (a, b, t) = beside(false);
+    assert_eq!((a.y0, b.y1), (t.y0, t.y1));
+    assert_eq!((a.y1 - a.y0, b.y0 - a.y1), (52 * U, 96 * U));
+    // A fixed gap stays, and the rows take it: each box is centred in a row of 84.
+    let (a, b, t) = beside(true);
+    assert_eq!((a.y0 - t.y0, t.y1 - b.y1), (16 * U, 16 * U));
 }

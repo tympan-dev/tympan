@@ -31,6 +31,9 @@ pub struct GridDemand {
 pub struct Demand {
     /// One entry per grid that asks for anything.
     pub grids: BTreeMap<Option<Name>, GridDemand>,
+    /// The least width and height of a box, for the ports on its sides. A width or height the
+    /// figure fixes stays as fixed.
+    pub boxes: BTreeMap<Name, (i32, i32)>,
 }
 
 impl Demand {
@@ -48,6 +51,12 @@ impl Demand {
         *gap = (*gap).max(size);
     }
 
+    /// Raises the least size of a box.
+    pub fn require_box(&mut self, name: &Name, width: i32, height: i32) {
+        let size = self.boxes.entry(name.clone()).or_insert((0, 0));
+        *size = (size.0.max(width), size.1.max(height));
+    }
+
     /// Raises the lane room of a grid to at least `room` on each side.
     pub fn require_lanes(&mut self, grid: Option<&Name>, room: Insets) {
         let lanes = &mut self.grid(grid).lanes;
@@ -55,6 +64,22 @@ impl Demand {
         lanes.right = lanes.right.max(room.right);
         lanes.bottom = lanes.bottom.max(room.bottom);
         lanes.left = lanes.left.max(room.left);
+    }
+
+    /// Raises everything here to at least what `other` asks.
+    pub(crate) fn cover(&mut self, other: &Demand) {
+        for (key, of) in &other.grids {
+            for (&column, &size) in &of.column_gaps {
+                self.require_column_gap(key.as_ref(), column, size);
+            }
+            for (&row, &size) in &of.row_gaps {
+                self.require_row_gap(key.as_ref(), row, size);
+            }
+            self.require_lanes(key.as_ref(), of.lanes);
+        }
+        for (name, &(width, height)) in &other.boxes {
+            self.require_box(name, width, height);
+        }
     }
 
     fn grid(&mut self, grid: Option<&Name>) -> &mut GridDemand {
@@ -115,12 +140,26 @@ pub(crate) fn gaps(
         .collect()
 }
 
-/// Sizes and places the tracks of one axis from 0.
+/// Which gaps of an axis may grow: those the figure does not fix.
+pub(crate) fn open_gaps(count: usize, specs: Option<&[Located<TrackSpec>]>) -> Vec<bool> {
+    (0..count.saturating_sub(1))
+        .map(|i| {
+            !matches!(
+                specs.and_then(|list| list.get(i)).map(|spec| spec.value),
+                Some(TrackSpec::Fixed(_))
+            )
+        })
+        .collect()
+}
+
+/// Sizes and places the tracks of one axis from 0. What a box that spans tracks lacks goes to
+/// the gaps in its span that `open` marks, and to the tracks when it marks none.
 pub(crate) fn axis(
     count: usize,
     specs: Option<&[Located<TrackSpec>]>,
     boxes: &[Extent],
-    gaps: &[i64],
+    gaps: &mut [i64],
+    open: &[bool],
 ) -> Result<Vec<Placed>, AxisError> {
     let fixed: Vec<Option<i64>> = (0..count)
         .map(|i| match specs.and_then(|list| list.get(i))?.value {
@@ -138,7 +177,7 @@ pub(crate) fn axis(
     spanning.sort_by_key(|e| e.span);
     let mut misfits = Vec::new();
     for extent in spanning {
-        widen(extent, &mut content, &fixed, gaps, &mut misfits);
+        widen(extent, &mut content, &fixed, gaps, open, &mut misfits);
     }
 
     let mut tracks: Vec<Track> = content
@@ -176,19 +215,20 @@ pub(crate) fn axis(
     }
 }
 
-/// Gives a spanning box the room it lacks, evenly to the fit tracks it spans, in steps of two
-/// units so that tracks stay even.
+/// Gives a spanning box the room it lacks, evenly to the open gaps it spans, or else to the
+/// fit tracks, in steps of two units so that boxes and tracks stay even.
 fn widen(
     extent: &Extent,
     content: &mut [i64],
     fixed: &[Option<i64>],
-    gaps: &[i64],
+    gaps: &mut [i64],
+    open: &[bool],
     misfits: &mut Vec<Misfit>,
 ) {
     let range = extent.first..extent.first.saturating_add(extent.span);
     let inner = extent.first..range.end.saturating_sub(1);
     let mut have = gaps
-        .get(inner)
+        .get(inner.clone())
         .map_or(0, |g| g.iter().fold(0, |sum, &v| add(sum, v)));
     let mut free = Vec::new();
     for i in range {
@@ -204,6 +244,14 @@ fn widen(
     if short <= 0 {
         return;
     }
+    let between: Vec<usize> = inner
+        .filter(|&i| open.get(i).copied().unwrap_or(false))
+        .collect();
+    let (sizes, free) = if between.is_empty() {
+        (content, free)
+    } else {
+        (gaps, between)
+    };
     let Ok(tracks) = i64::try_from(free.len()) else {
         return;
     };
@@ -222,7 +270,7 @@ fn widen(
     for i in free {
         let extra = i64::from(rest > 0);
         rest = sub(rest, extra);
-        if let Some(c) = content.get_mut(i) {
+        if let Some(c) = sizes.get_mut(i) {
             *c = add(*c, add(each, extra).saturating_mul(step));
         }
     }

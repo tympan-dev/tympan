@@ -16,7 +16,7 @@ use tympan_model::span::{Located, Span};
 use tympan_model::text::{Measure, TextError};
 
 use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
-use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps};
+use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps, open_gaps};
 use crate::of_file;
 
 /// Where one box is.
@@ -110,6 +110,9 @@ pub(crate) struct Measured<'a> {
     pub figure: &'a Figure,
     pub kit: &'a Kit,
     pub title: Option<Caption>,
+    /// How far the title is raised into the top margin, so that the margin ends at the top of
+    /// its capitals rather than of its line.
+    pub title_lift: i64,
     pub boxes: BTreeMap<&'a Name, MeasuredBox<'a>>,
     /// The figure's grid first, and every container's after the grid that holds it.
     pub grids: Vec<(Option<&'a Name>, &'a Grid)>,
@@ -184,11 +187,17 @@ impl<'a> Measured<'a> {
             }
         }
 
+        let title_lift = title
+            .as_ref()
+            .map_or(0, |title| above_capitals(title, &kit.text.title, measure));
+        let top = Sides::new(kit.spacing.margin, 0).top;
+
         if found.is_empty() {
             Ok(Measured {
                 figure,
                 kit,
                 title,
+                title_lift: floor_whole(title_lift).clamp(0, top),
                 boxes,
                 grids,
             })
@@ -215,12 +224,12 @@ impl<'a> Measured<'a> {
                         width: add(width, inset.across()),
                         height: add(height, inset.down()),
                     };
-                    sizes.insert(&area.name, constrained(b.decl, natural));
+                    sizes.insert(&area.name, asked(demand, b.decl, natural));
                 }
             }
             let key = container.cloned();
-            let demand = demand.grids.get(&key).unwrap_or(&none);
-            let Some(done) = self.size_grid(container, grid, demand, &sizes, &mut found) else {
+            let of_grid = demand.grids.get(&key).unwrap_or(&none);
+            let Some(done) = self.size_grid(container, grid, of_grid, &sizes, &mut found) else {
                 return Err(found);
             };
             if let Some(name) = container
@@ -234,7 +243,7 @@ impl<'a> Measured<'a> {
                     width: add(inner.max(head_width), inset.across()),
                     height: add(add(band, done.height), add(done.lanes.down(), inset.down())),
                 };
-                sizes.insert(name, constrained(b.decl, natural));
+                sizes.insert(name, asked(demand, b.decl, natural));
             }
             sized.insert(container, done);
         }
@@ -267,13 +276,13 @@ impl<'a> Measured<'a> {
         let areas = &grid.areas.value;
         let spacing = self.kit.spacing;
         let clearance = i64::from(spacing.clearance).max(0);
-        let column_gaps = gaps(
+        let mut column_gaps = gaps(
             areas.columns(),
             grid.column_gaps.as_deref(),
             i64::from(spacing.column_gap).max(clearance),
             Some(&demand.column_gaps),
         );
-        let row_gaps = gaps(
+        let mut row_gaps = gaps(
             areas.rows(),
             grid.row_gaps.as_deref(),
             i64::from(spacing.row_gap).max(clearance),
@@ -302,13 +311,16 @@ impl<'a> Measured<'a> {
             areas.columns(),
             grid.columns.as_deref(),
             &extents(true),
-            &column_gaps,
+            &mut column_gaps,
+            // Boxes fill their columns, so a span widens the columns themselves.
+            &[],
         );
         let rows = axis(
             areas.rows(),
             grid.rows.as_deref(),
             &extents(false),
-            &row_gaps,
+            &mut row_gaps,
+            &open_gaps(areas.rows(), grid.row_gaps.as_deref()),
         );
         let columns = self.fitted(container, "Column", grid.columns.as_deref(), columns, found);
         let rows = self.fitted(container, "Row", grid.rows.as_deref(), rows, found);
@@ -416,7 +428,10 @@ impl<'a> Measured<'a> {
         let title_band = if title_height == 0 {
             0
         } else {
-            add(title_height, up_whole(i64::from(spacing.title_gap).max(0)))
+            add(
+                sub(title_height, self.title_lift),
+                up_whole(i64::from(spacing.title_gap).max(0)),
+            )
         };
         let (pad, lanes) = (root.inset, root.lanes);
         let across = add(add(root.width, lanes.across()), pad.across());
@@ -551,6 +566,34 @@ fn cell(tracks: &[Track], first: usize, span: usize) -> (i64, i64) {
     let start = tracks.get(first).map_or(0, |t| i64::from(t.start));
     let end = tracks.get(last).map_or(start, |t| i64::from(t.end));
     (start, end)
+}
+
+/// The room between the top of a caption and the top of a capital on its first line. The
+/// height of a capital is measured on an `H` of the same style, so that every title sits
+/// alike whatever it says.
+fn above_capitals(caption: &Caption, style: &TextStyle, measure: &dyn Measure) -> i64 {
+    let first = caption.label.as_ref().and_then(|block| block.lines.first());
+    match (first, measure.shape("H", style)) {
+        (Some(line), Ok(capital)) => add(
+            add(caption.label_top, line.baseline),
+            i64::from(capital.ink.y0),
+        ),
+        _ => 0,
+    }
+}
+
+/// The size of a box: its natural one raised to what the routes ask, then constrained.
+fn asked(demand: &Demand, decl: &BoxDecl, natural: Size) -> Size {
+    let least = demand
+        .boxes
+        .get(&decl.name.value)
+        .copied()
+        .unwrap_or((0, 0));
+    let natural = Size {
+        width: natural.width.max(i64::from(least.0)),
+        height: natural.height.max(i64::from(least.1)),
+    };
+    constrained(decl, natural)
 }
 
 /// The natural size made even, raised to the least size and replaced by a fixed one.

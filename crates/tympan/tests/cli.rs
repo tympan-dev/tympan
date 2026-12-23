@@ -17,6 +17,9 @@ const OVERFLOW: &str =
     "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"A label too long for it\"\nwidth = 40\n";
 const EDGE: &str = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n\
                     [[edge]]\nfrom = \"a\"\nto = \"b\"\n";
+/// An edge there is no route for.
+const LOOP: &str =
+    "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"A\"\n[[edge]]\nfrom = \"a\"\nto = \"a\"\n";
 const BEFORE: &[u8] = b"what was there before";
 
 fn root() -> PathBuf {
@@ -116,14 +119,14 @@ fn a_failed_render_leaves_the_output_as_it_was() {
     let dir = scratch("failed");
     fs::write(dir.join("overflow.toml"), OVERFLOW).unwrap();
     fs::write(dir.join("broken.toml"), "[figure\n").unwrap();
-    fs::write(dir.join("edge.toml"), EDGE).unwrap();
+    fs::write(dir.join("loop.toml"), LOOP).unwrap();
     fs::write(dir.join("good.toml"), GOOD).unwrap();
     fs::write(dir.join("out.svg"), BEFORE).unwrap();
     for (figure, status, code) in [
         ("overflow.toml", 1, "G004"),
         ("broken.toml", 2, "S002"),
         ("missing.toml", 2, "I001"),
-        ("edge.toml", 2, "I001"),
+        ("loop.toml", 1, "G012"),
     ] {
         let (got, found) = codes(&dir, &["render", figure, "-o", "out.svg"]);
         assert_eq!(got, status, "{figure}");
@@ -139,8 +142,8 @@ fn a_failed_render_leaves_the_output_as_it_was() {
         files_in(&dir),
         [
             "broken.toml",
-            "edge.toml",
             "good.toml",
+            "loop.toml",
             "out.svg",
             "overflow.toml"
         ]
@@ -223,6 +226,26 @@ fn explain_version_geometry_and_text() {
     assert_eq!(status, 0);
     assert_eq!(
         String::from_utf8(out).unwrap(),
-        "examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 670 x 316\n"
+        "examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 670 x 309\n"
     );
+}
+
+#[test]
+fn an_edge_is_drawn_and_its_route_listed() {
+    let dir = scratch("edge");
+    fs::write(dir.join("edge.toml"), EDGE).unwrap();
+    let arguments = ["render", "edge.toml", "-o", "edge.svg", "--geometry"];
+    let (status, out) = tympan(&dir, &arguments);
+    assert_eq!(status, 0);
+    let geometry = report(&out)["geometry"].clone();
+    // The line ends at the base of its head, on the level it left at.
+    let routes = geometry["routes"].as_array().unwrap();
+    assert_eq!(routes.len(), 1);
+    assert_eq!(routes[0]["id"], "edge[0]");
+    let points = routes[0]["points"].as_array().unwrap();
+    assert_eq!(points.len(), 2);
+    assert_eq!(points[0][1], points[1][1]);
+    let items = geometry["items"].as_array().unwrap();
+    let of = |id: &str| items.iter().filter(|i| i["id"] == id).count();
+    assert_eq!((of("edge[0]"), of("edge[0].mark")), (1, 1));
 }

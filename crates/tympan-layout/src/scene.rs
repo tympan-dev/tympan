@@ -1,10 +1,10 @@
 //! The scene and the drawing, item for item: each box, then its captions; children after their
-//! container, which also paints them on top of it.
+//! container, which also paints them on top of it. Routes come after all of them.
 
 use std::collections::BTreeMap;
 
 use tympan_kernel::geom::contains;
-use tympan_kernel::{Item, Rect, Role, Scene};
+use tympan_kernel::{Edge, Item, Rect, Role, Scene};
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::{Drawing, Op};
 use tympan_model::id::{ItemRef, ItemTable, Name};
@@ -16,16 +16,16 @@ use crate::draw;
 use crate::of_file;
 use crate::place::{Arrangement, Frame, Measured, MeasuredBox, Sides, shown};
 
-#[derive(Default)]
-struct Out {
-    items: Vec<Item>,
+#[derive(Default, Clone)]
+pub(crate) struct Out {
+    pub items: Vec<Item>,
     table: ItemTable,
-    ops: Vec<Op>,
+    pub ops: Vec<Op>,
     found: Vec<Diagnostic>,
 }
 
 impl Out {
-    fn push(&mut self, item: Item, what: ItemRef) -> usize {
+    pub(crate) fn push(&mut self, item: Item, what: ItemRef) -> usize {
         self.items.push(item);
         self.table.push(what)
     }
@@ -81,11 +81,11 @@ impl Out {
     }
 }
 
-pub(crate) fn build(
-    measured: &Measured<'_>,
+/// The boxes and their captions, and the index of every box's item.
+pub(crate) fn boxes<'a>(
+    measured: &Measured<'a>,
     arrangement: &Arrangement,
-) -> Result<Placed, Vec<Diagnostic>> {
-    let kit = measured.kit;
+) -> Result<(Out, BTreeMap<&'a Name, usize>), Vec<Diagnostic>> {
     let mut out = Out::default();
     title(measured, &mut out);
     let mut indexes: BTreeMap<&Name, usize> = BTreeMap::new();
@@ -116,18 +116,37 @@ pub(crate) fn build(
     if !out.found.is_empty() {
         return Err(out.found);
     }
-    let canvas = arrangement.canvas;
-    let scene = Scene {
-        canvas,
-        clearance: kit.spacing.clearance.max(0),
-        items: out.items,
-        edges: Vec::new(),
+    Ok((out, indexes))
+}
+
+/// The scene the items make on this canvas.
+pub(crate) fn scene(
+    measured: &Measured<'_>,
+    arrangement: &Arrangement,
+    items: Vec<Item>,
+    edges: Vec<Edge>,
+) -> Scene {
+    Scene {
+        canvas: arrangement.canvas,
+        clearance: measured.kit.spacing.clearance.max(0),
+        items,
+        edges,
         allows: Vec::new(),
-    };
+    }
+}
+
+pub(crate) fn finish(
+    measured: &Measured<'_>,
+    arrangement: &Arrangement,
+    out: Out,
+    edges: Vec<Edge>,
+) -> Result<Placed, Vec<Diagnostic>> {
+    let canvas = arrangement.canvas;
+    let scene = scene(measured, arrangement, out.items, edges);
     let drawing = Drawing {
         width: canvas.x1,
         height: canvas.y1,
-        background: kit.paper,
+        background: measured.kit.paper,
         ops: out.ops,
     };
     Placed::new(scene, out.table, drawing).map_err(|error| {
@@ -148,7 +167,7 @@ fn title(measured: &Measured<'_>, out: &mut Out) {
         return;
     };
     let margin = Sides::new(measured.kit.spacing.margin, 0);
-    let (x, y) = (margin.left, margin.top);
+    let (x, y) = (margin.left, sub(margin.top, measured.title_lift));
     let slot = rect(x, y, add(x, caption.width), add(y, caption.height));
     out.text(
         block,
