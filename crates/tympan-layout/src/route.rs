@@ -30,7 +30,7 @@ use std::num::NonZeroUsize;
 use tympan_kernel::{Edge, Item, Rect, Role, Rule, admit, check};
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::{Op, OpKind, bends};
-use tympan_model::figure::{Area, EdgeDecl, Lane, Port, Side, TrackSpec};
+use tympan_model::figure::{Area, EdgeDecl, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Insets;
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, Name};
@@ -44,7 +44,9 @@ use crate::labels;
 use crate::lanes;
 use crate::of_file;
 use crate::place::{Arrangement, Measured, shown};
-use crate::ports::{Bearing, SidePorts, border, extent, opposite, side_key, sideways};
+use crate::ports::{
+    Bearing, Port as Slot, SidePorts, border, extent, opposite, side_key, sideways,
+};
 use crate::scene::{self, Out};
 
 const UNIT: i64 = 1024;
@@ -280,6 +282,26 @@ fn loop_way(lane: Option<Lane>) -> Way {
         Some(Lane::Left) => (Side::N, Side::W),
         _ => (Side::N, Side::E),
     };
+    Way {
+        shape: Shape::Loop,
+        leave,
+        enter,
+    }
+}
+
+/// The corner for a self-loop whose lane names none: the first, from the top right, on whose
+/// two sides the fewest straight lines end.
+fn free_corner(claimed: impl Fn(Side, Side) -> usize) -> Way {
+    let corners = [
+        (Side::N, Side::E),
+        (Side::N, Side::W),
+        (Side::S, Side::E),
+        (Side::S, Side::W),
+    ];
+    let (leave, enter) = corners
+        .into_iter()
+        .min_by_key(|&(leave, enter)| claimed(leave, enter))
+        .unwrap_or((Side::N, Side::E));
     Way {
         shape: Shape::Loop,
         leave,
@@ -565,7 +587,10 @@ fn plans<'a>(measured: &Measured<'a>) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> 
                 .saturating_add(usize::from(straight.contains(&(to, side_key(enter)))))
         };
         let ways = if from == to {
-            vec![loop_way(lane)]
+            vec![match lane {
+                Some(lane) => loop_way(Some(lane)),
+                None => free_corner(claimed),
+            }]
         } else if let Some(lane) = lane {
             lane_ways(a, b, lane)
         } else {
@@ -647,6 +672,15 @@ impl Sides {
     fn at(&self, plan: usize, target: bool) -> Option<i64> {
         let (side, i) = (*self.ends.get(plan)?.get(usize::from(target))?)?;
         Some(self.ports.get(side)?.ports.get(i)?.at)
+    }
+
+    /// Whether an end is already held where it is.
+    fn fixed(&self, plan: usize, target: bool) -> bool {
+        self.ends
+            .get(plan)
+            .and_then(|e| *e.get(usize::from(target))?)
+            .and_then(|(side, i)| self.ports.get(side)?.ports.get(i))
+            .is_some_and(|port| port.fixed)
     }
 
     /// Puts one end at `at`, for good.
@@ -1061,12 +1095,15 @@ fn sides(
             };
             demand.require_box(name, w, h);
         }
-        let ports = SidePorts::spread(
+        let mut ports = SidePorts::spread(
             extent(frame(arrangement, name), side),
             inset,
             apart,
             &wanted,
         );
+        if sideways(side) {
+            spare_straight(plans, &single, &wanted, &mut ports, inset);
+        }
         for (&i, end) in at.iter().zip(&ends) {
             if let Some(slot) = made
                 .ends
@@ -1079,6 +1116,63 @@ fn sides(
         made.ports.push(ports);
     }
     (made, demand)
+}
+
+/// A self-loop must not push a straight line off the middle of a side. Where one ends on the
+/// same side, the other ports stand as they would without the loop, and the loop's end takes
+/// the place halfway between them and its corner, if that still keeps it apart from them.
+fn spare_straight(
+    plans: &[Plan<'_>],
+    single: &[End],
+    wanted: &[Option<PortAt>],
+    ports: &mut SidePorts,
+    inset: i64,
+) {
+    let shape = |end: &End| plans.get(end.plan).and_then(Plan::way).map(|w| w.shape);
+    let looped = |end: &End| shape(end) == Some(Shape::Loop);
+    if !single.iter().any(looped) || !single.iter().any(|e| shape(e) == Some(Shape::Straight)) {
+        return;
+    }
+    let others: Vec<_> = single
+        .iter()
+        .zip(wanted)
+        .filter(|(end, _)| !looped(end))
+        .map(|(_, &want)| want)
+        .collect();
+    let apart = single
+        .iter()
+        .filter_map(|e| plans.get(e.plan))
+        .map(|p| p.pen.apart)
+        .max()
+        .unwrap_or(0);
+    let alone = SidePorts::spread(ports.side, inset, apart, &others);
+    let (first, last) = (
+        alone.ports.first().map_or(ports.side.1, |p| p.at),
+        alone.ports.last().map_or(ports.side.0, |p| p.at),
+    );
+    let mut placed = Vec::with_capacity(single.len());
+    let mut rest = alone.ports.iter();
+    for (n, (end, want)) in single.iter().zip(wanted).enumerate() {
+        if looped(end) {
+            // A loop's end is the first port of its side or the last.
+            let (corner, next) = if n == 0 {
+                (ports.side.0, first)
+            } else {
+                (ports.side.1, last)
+            };
+            let room = sub(next, corner);
+            let step = half(room.saturating_abs()).max(apart);
+            // Still clear of the rounded corner, and of the line beside it.
+            if want.is_some() || add(step, inset) > room.saturating_abs() {
+                return;
+            }
+            let at = floor_whole(sub(next, step.saturating_mul(room.signum())));
+            placed.push(Slot { at, fixed: true });
+        } else if let Some(&port) = rest.next() {
+            placed.push(port);
+        }
+    }
+    ports.ports = placed;
 }
 
 fn require_gap(demand: &mut Demand, grid: Option<&Name>, columns: bool, gap: usize, size: i64) {
@@ -1235,8 +1329,13 @@ fn set_loops(
         } else {
             add(y0, down)
         };
-        sides.set(p, false, floor_whole(x));
-        sides.set(p, true, floor_whole(y));
+        // A port that is already held, by the author or beside a straight line, stays.
+        if !sides.fixed(p, false) {
+            sides.set(p, false, floor_whole(x));
+        }
+        if !sides.fixed(p, true) {
+            sides.set(p, true, floor_whole(y));
+        }
     }
 }
 
@@ -1381,7 +1480,13 @@ fn around(
             up_whole(pen.tail_leg()).max(clear),
             up_whole(pen.head_leg(2)).max(clear),
         );
-        // A port under a heading moves along its side until it is clear of it.
+        // A port under or close to a heading moves along its side until its line keeps the
+        // kit's clearance from it, or at least what a label keeps from another line.
+        let passing = [
+            i64::from(measured.kit.spacing.clearance).max(0),
+            add(pen.label_gap, UNIT),
+            UNIT,
+        ];
         let mut at = [a, b];
         for (i, (name, side, stub)) in [(from, way.leave, stubs.0), (to, way.enter, stubs.1)]
             .into_iter()
@@ -1396,7 +1501,7 @@ fn around(
             if let Some(at) = at.get_mut(i)
                 && asked.is_none()
                 && let Some(moved) =
-                    ground.clear_port(frame(arrangement, name), side, *at, stub, inset)
+                    ground.clear_port(frame(arrangement, name), side, *at, stub, (inset, &passing))
             {
                 *at = moved;
                 sides.set(p, i == 1, moved);

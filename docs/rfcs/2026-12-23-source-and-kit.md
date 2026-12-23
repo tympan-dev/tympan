@@ -130,6 +130,10 @@ to = "forecasts"
 - **Tracks fit their content by default** (D3). Column widths and row heights are the largest
   content in the track. Gaps start at the kit's gap and grow to hold the routes and labels that
   pass through them.
+- **Boxes in one row are equally tall.** A box that is not a container takes the height of the
+  tallest such box in its row of its grid. A container neither takes nor gives that height, a box
+  over several rows keeps its own, and an explicit `height` wins. A box over an odd number of rows
+  is centred on the middle one, as far as its cell allows.
 
 ### Overrides
 
@@ -145,7 +149,7 @@ shortfall, never a silent clip.
 | `[box.<id>]` | `align` | Where a box sits in a larger cell: `center` (default), `start`, `end`, `stretch`, per axis |
 | `[box.<id>]` | `offset = [dx, dy]` | Exact displacement from the aligned position, in scene units |
 | `[[edge]]` | `from_port`, `to_port` | A side and optionally a position: `"e"`, `"s"`, `"e:1/3"`, `"n:+12"` |
-| `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the grid that holds both ends; or through an inner gap: `"row:2"` is the gap after row 2, `"column:3"` the gap after column 3, counted from 1 in that grid. For a self-loop, the side the loop is on (default `"above"`) |
+| `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the grid that holds both ends; or through an inner gap: `"row:2"` is the gap after row 2, `"column:3"` the gap after column 3, counted from 1 in that grid. For a self-loop, the side the loop is on; the default is the first corner, from the top right, whose sides no straight edge uses, or else the top right with the loop beside the straight edge |
 | `[[edge]]` | `trunk` | A name. Edges with the same `trunk` that share a `from` or a `to` leave (or arrive) as one line and may run along each other |
 | `[[edge]]` | `via = [[x, y], ...]` | Explicit waypoints in scene units; the route must still be orthogonal |
 | `[[edge]]` | `label_at`, `label_offset = [dx, dy]` | Which segment of the route carries the label, counted from 1 at `from`, and an exact nudge |
@@ -299,3 +303,7 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
 - 2026-12-23: With the model (#7): `edge[n]` counts from 0 and `label_at` from 1; `[[allow]]`
   can name labels, notes, arrowheads and the title as well as boxes and edges, without which
   G004, G005 and G008 could not be excused. Accepted under the owner's delegation.
+- 2026-12-23: Boxes in one row are equally tall, a box over an odd number of rows is centred on
+  the middle one, a self-loop spares straight edges, and a route keeps the kit's clearance from a
+  heading it passes. Accepted under the owner's delegation.
+

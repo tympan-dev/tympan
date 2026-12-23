@@ -23,6 +23,10 @@ The first render: figures of boxes, containers and edges between neighbours.
   simpler shape serves. A Z too shallow for its bends is straightened or made a plain step
   ([#21](https://github.com/tympan-dev/tympan/issues/21)).
 - The ten gallery figures written for Tympan, in `gallery/tympan`.
+- Boxes in one row are equally tall, a box over an odd number of rows is centred on the middle
+  one, a self-loop leaves a straight line in the middle of its side, and a routed line keeps the
+  kit's clearance from a heading where its box has room
+  ([#29](https://github.com/tympan-dev/tympan/issues/29)).
 - Edge labels are placed beside their own lines, clear of every line, box and label, with
   `label_at`, `label_offset` and `text`; gaps, ports and boxes grow to fit them, and the canvas
   widens for one beside a line at its edge. A label with no clear place is drawn where it belongs

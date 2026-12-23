@@ -234,6 +234,7 @@ impl<'a> Measured<'a> {
                     sizes.insert(&area.name, asked(demand, b.decl, natural));
                 }
             }
+            self.level_rows(grid, &mut sizes);
             let key = container.cloned();
             let of_grid = demand.grids.get(&key).unwrap_or(&none);
             let Some(done) = self.size_grid(container, grid, of_grid, &sizes, &mut found) else {
@@ -258,6 +259,35 @@ impl<'a> Measured<'a> {
             return Err(found);
         }
         self.place(&sizes, &sized)
+    }
+
+    /// Boxes that stand in one row of a grid are as tall as the tallest of them. A container
+    /// neither takes that height nor gives it, a box over several rows keeps its own, and so
+    /// does one whose height the author chose.
+    fn level_rows<'n>(&self, grid: &'n Grid, sizes: &mut BTreeMap<&'n Name, Size>)
+    where
+        'a: 'n,
+    {
+        let plain = |area: &Area| {
+            area.rows == 1
+                && self
+                    .boxes
+                    .get(&area.name)
+                    .is_some_and(|b| b.decl.container.is_none() && b.decl.height.is_none())
+        };
+        let mut tallest: BTreeMap<usize, i64> = BTreeMap::new();
+        for area in grid.areas.value.areas().iter().filter(|a| plain(a)) {
+            if let Some(size) = sizes.get(&area.name) {
+                let row = tallest.entry(area.row).or_default();
+                *row = (*row).max(size.height);
+            }
+        }
+        for area in grid.areas.value.areas().iter().filter(|a| plain(a)) {
+            if let (Some(size), Some(&height)) = (sizes.get_mut(&area.name), tallest.get(&area.row))
+            {
+                size.height = height;
+            }
+        }
     }
 
     /// The height a heading takes from its container, the gap under it included.
@@ -486,7 +516,6 @@ impl<'a> Measured<'a> {
                     continue;
                 };
                 let (left, right) = cell(&placed.columns, area.column, area.columns);
-                let (top, bottom) = cell(&placed.rows, area.row, area.rows);
                 // A box fills the width of its cell unless it has one of its own.
                 let w = if b.decl.width.is_some() {
                     size.width
@@ -495,7 +524,7 @@ impl<'a> Measured<'a> {
                 };
                 let h = size.height;
                 let x = add(left, floor_whole(half(sub(sub(right, left), w))));
-                let y = add(top, floor_whole(half(sub(sub(bottom, top), h))));
+                let y = centred(&placed.rows, area, h);
                 let frame = rect(x, y, add(x, w), add(y, h));
                 let band = sized.get(&Some(&area.name)).and_then(|inner| {
                     let (origin, band) = self.within(b, inner, frame);
@@ -565,6 +594,21 @@ fn occupied(b: &MeasuredBox<'_>, band: Rect) -> Rect {
         up_whole(add(from, width)).min(right),
         i64::from(band.y1),
     )
+}
+
+/// Where the top of a box `height` tall goes: the middle of its cell, or of the middle row
+/// when it covers an odd number of rows, so that lines from that row meet it in the middle. It
+/// never leaves its cell.
+fn centred(rows: &[Track], area: &Area, height: i64) -> i64 {
+    let (top, bottom) = cell(rows, area.row, area.rows);
+    let (from, to) = if area.rows.checked_rem(2) == Some(1) {
+        let half_way = area.rows.checked_div(2).unwrap_or(0);
+        cell(rows, area.row.saturating_add(half_way), 1)
+    } else {
+        (top, bottom)
+    };
+    let y = add(from, floor_whole(half(sub(sub(to, from), height))));
+    y.min(sub(bottom, height)).max(top)
 }
 
 /// From the start of the first track of a cell to the end of its last.
