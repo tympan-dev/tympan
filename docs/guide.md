@@ -56,19 +56,19 @@ lane = "below"
   repeated over a rectangle spans it. Every `[box.<id>]` is named in exactly one `areas`. Ids
   match `[a-z][a-z0-9_-]*`. A **container** is a box with its own `areas`.
 - Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. An edge
-  takes the colour of the box it enters, if that box has a `color`, else grey. Symbols: `store`, `queue`, `service`,
-  `document`, `screen`. `\n` in a text breaks the line; nothing wraps by itself.
-
-Every key there is (an unknown one is an error):
+  takes the colour of the box it enters, if that box has a `color`, else grey. Symbols: `store`,
+  `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps. Every key:
 
 | Table | Keys |
 |---|---|
 | `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (refused for now) |
 | `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `style`, `text` |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
-| `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `color`, `lane`, `from_port`, `to_port`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
+| `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
 
-`style` and `text` name kit roles, rarely needed. An edge without an `id` is `edge[n]`, from 0.
+Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`), `from_head` (`"none"`):
+`none`, `triangle`, `open`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`,
+`cf-one`, `cf-many`, `cf-one-required`, `cf-many-required`. Else `style`, `text` name kit roles; no `id` is `edge[n]`.
 
 ## The loop: write, check, fix, look, refine
 
