@@ -1,6 +1,7 @@
 # Typography and rendering: a review
 
-2026-12-23, on `main` at ade86f2 and again at 70a8825. The question: Tympan exists for crisp
+2026-12-23, on `main` at ade86f2 and again at 70a8825; the order of work was checked against
+55e291b, after math in labels, `[colors]` and the chart bands had landed. The question: Tympan exists for crisp
 figures, so where is a figure not yet as crisp, as well set and as well aligned as it could be,
 and what do TeX, TikZ, Typst, D2 and the rasterisers teach about it?
 
@@ -180,7 +181,8 @@ let a figure state its page width in pixels.
 ### 6. A 1 that stands apart
 
 DM Sans has no tabular figures; the chart stage makes cells as wide as a 0 (679 units) and a 1
-is 341, so an axis reads "1 500". (measured)
+is 341, so an axis reads "1 1 5" and "1 2 0". Since #195 a number of four digits takes a comma,
+which hides it at the thousands. (measured; an invented chart at 2x)
 
 ![axis numbers](typography/ticks.png)
 
@@ -306,14 +308,16 @@ are things it should do by itself.
 
 | Order | Issue | What | Size | Crates and files | Collides with |
 |---|---|---|---|---|---|
-| 1 | #190 | Quotes, apostrophes, ellipses | S | `tympan-text` (`lib.rs`, where a label is prepared for shaping); the six sources that hold an apostrophe draw differently | The math wiring (PR #194) edits the same file, a few lines apart: either order. #192 after it |
-| 2 | #187 | Light text by size | S | `tympan-export` (`png.rs`, the mixing of one pixel) | PR #194 edits `png.rs` elsewhere: either order. #193 and #189 after it |
+| 1 | #190 | Quotes, apostrophes, ellipses | S | `tympan-text` (`lib.rs`, where a label is prepared for shaping); the six sources that hold an apostrophe draw differently | Nothing in flight. Inside a formula nothing is replaced. #192 after it |
+| 2 | #187 | Light text by size | S | `tympan-export` (`png.rs`, the mixing of one pixel) | Nothing in flight. #189 touches the same file, after it |
 | 3 | #193 | PNG density | S | `tympan-export` (`png.rs`, the writing of chunks) | Nothing in flight |
-| 4 | #192 | Figures of one width | M | `tympan-chart` (`digits.rs`, `place.rs`), `tympan-text`, `tympan-model` (`text.rs`) | **After PR #194**, which changes `digits.rs`, `place.rs` and the contract (`Line`, `Part`); beside the chart work (PR #195, `place.rs`) only one at a time |
-| 5 | #188 | Whole baselines, capitals, flush ink | M | `tympan-layout` (`block.rs`, `labels.rs`), `tympan-chart` (`place.rs`), a shared helper in `tympan-model` | **After PR #194** (`block.rs`, `labels.rs`) and after the label work (PR #181, end labels #157, #124: `labels.rs`, `place.rs`). Not sized shapes, which touch `tympan-model/src/outline.rs` and the kit only |
-| 6 | #189 | Fitted heights | L | `tympan-kernel` (new module `fit`, and `proofs/`), `tympan-model` (`text.rs`), `tympan-text`, `tympan-export` (`png.rs`, `svg.rs`, `snapdraw.rs`), `tests/audit` | **After PR #194** (same contract and the same three export files) and after #188 and #187. One kernel change at a time: the stroke work (`scene.rs`, `stroke.rs`, `snap.rs`) and this one both remake `proofs/claims.json` |
-| 7 | #191 | Type size at the size shown, a page width in pixels | M | `tympan-engine` (`pipeline.rs`, the report), `tympan-source`, the kernel's `print.rs`, the kit for the floor | `[colors]` (#175: `pipeline.rs`, the kit reader): small, either order. Needs an amendment to the source RFC |
+| 4 | #192 | Figures of one width | M | `tympan-chart` (`digits.rs`, `place.rs`), `tympan-text`, `tympan-model` (`text.rs`) | Chart work on `place.rs`, one at a time; after #190 |
+| 5 | #188 | Whole baselines, capitals, flush ink | M | `tympan-layout` (`block.rs`, `labels.rs`), `tympan-chart` (`place.rs`), a shared helper in `tympan-model` | After the label work (PR #181, end labels #157, #124: `labels.rs`, `place.rs`). Not sized shapes, which touch `tympan-model/src/outline.rs` and the kit only |
+| 6 | #189 | Fitted heights | L | `tympan-kernel` (new module `fit`, and `proofs/`), `tympan-model` (`text.rs`), `tympan-text`, `tympan-export` (`png.rs`, `svg.rs`, `snapdraw.rs`), `tests/audit` | After #188 and #187. One kernel change at a time: the stroke work (`scene.rs`, `stroke.rs`, `snap.rs`) and this one both remake `proofs/claims.json` |
+| 7 | #191 | Type size at the size shown, a page width in pixels | M | `tympan-engine` (`pipeline.rs`, the report), `tympan-source`, the kernel's `print.rs`, the kit for the floor | Needs an amendment to the source RFC. A kernel change: one at a time with #189 |
 
+All of them build on the contract that math in labels put on `main` (#194: a `Line` of `Part`s),
+which changed most of the files above; none has to wait for it any more.
 `[colors]` and sized shapes touch nothing else here.
 
 **The release.** The 0.1.0 milestone is closed and unreleased, and nothing here should hold a
@@ -336,7 +340,8 @@ The RFC (#186, [Type on the grid](../rfcs/2026-12-23-type-on-the-grid.md)) cover
   and engine tests pass with it except for golden bytes and stale committed renders, and the
   audit (`tests/audit`, 13 tests) passes; the audit allows a pixel, so that is not proof that
   fitted ink stays inside its checked rectangle, which is why the RFC states how it must.
-- No figure with a formula was fitted: math in labels was not on `main`. The rule for it is by
-  reasoning about the contract in PR #194, not by a render.
+- No figure with a formula was fitted: math in labels landed on `main` (#194) while this was
+  written, and the prototypes are on the `main` before it. The rule for formulas is by
+  reasoning about its contract, not by a render.
 - An italic cut was not drawn: the built-in kit has none.
 - The strength of light text was judged on one screen, by one reader, with one dark theme.
