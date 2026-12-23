@@ -176,3 +176,78 @@ fn golden_svg_in_both_themes() {
         assert_eq!(std::fs::read(&path).expect("a golden"), bytes, "{theme}");
     }
 }
+
+/// Where the baselines of the labels stand whose ids `wanted` takes, in drawing order.
+fn baselines(source: &str, wanted: impl Fn(&str) -> bool) -> Vec<i32> {
+    let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let chart = figure.chart().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
+    let items = placed.items();
+    placed
+        .drawing()
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Glyphs { origin, .. } => {
+                let what = items.get(op.item)?.to_string();
+                wanted(&what).then_some(origin.y)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn text_that_stands_side_by_side_shares_a_baseline() {
+    let data = "k = [\"p\", \"q\", \"r\", \"s\"]\na = [1200, 900, 900, 40]\nb = [900, 1200, 900, \
+                30]\nc = [900, 900, 900, 20]";
+    let series = "series = [{ column = \"a\", label = \"Ferries\" }, { column = \"b\", label = \
+                  \"Night buses\" }, { column = \"c\", label = \"Trams\" }]\n";
+    for extra in ["horizontal = true\nstack = true\n", "stack = true\n", ""] {
+        let source = figure(&format!("{extra}{series}"), data);
+        // A key names these: descenders in one name only move none.
+        let names = baselines(&source, |id| {
+            id.contains(".series[") && id.ends_with(".label")
+        });
+        if extra.is_empty() || extra.starts_with("horizontal") {
+            assert_eq!(names.len(), 3, "{extra}");
+            assert!(names.iter().all(|&y| y == names[0]), "{extra}{names:?}");
+        }
+    }
+    // Over bars of one height, a number with a separator sits level with one without.
+    let grouped = figure(
+        "series = [{ column = \"a\" }]",
+        "k = [\"p\", \"q\"]\na = [12000, 12000]",
+    );
+    let values = baselines(&grouped, |id| id.contains(".value["));
+    assert_eq!(values.len(), 2);
+    assert_eq!(values[0], values[1]);
+}
+
+#[test]
+fn zero_is_written_without_the_decimals_of_the_others() {
+    let source = figure(
+        "series = [{ column = \"a\" }]",
+        "k = [\"p\", \"q\"]\na = [0.001, 0]",
+    );
+    let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let chart = figure.chart().expect("a chart");
+    let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
+    let glyphs: Vec<usize> = placed
+        .drawing()
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Glyphs { run, .. } => {
+                let what = placed.items().get(op.item)?.to_string();
+                what.contains(".value[").then_some(run.glyphs.len())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(glyphs, [5, 1]);
+}

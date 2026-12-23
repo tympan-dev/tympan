@@ -104,6 +104,9 @@ fn up(v: i32) -> i32 {
 /// A shaped label, its baseline's start not yet chosen.
 struct Set {
     run: Run,
+    /// The height of its style's capitals: what text that stands side by side is centred and
+    /// spaced by, so that a descender or a comma moves no baseline.
+    cap: i32,
 }
 
 impl Set {
@@ -162,7 +165,11 @@ impl Sheet<'_> {
                     format!("{path} could not be shaped with font {}.", font.0),
                 ),
             })?;
-        Ok(Set { run })
+        let capital = self
+            .measure
+            .shape("H", style)
+            .map_or(0, |h| h.ink.y0.saturating_neg());
+        Ok(Set { run, cap: capital })
     }
 
     /// Places a label with its baseline at `y`, as an item inside `parent`.

@@ -350,16 +350,14 @@ fn within(fill: Rect, block: Rect) -> bool {
     room.x0 >= fill.x0 && room.x1 <= fill.x1 && room.y0 >= fill.y0 && room.y1 <= fill.y1
 }
 
-/// The ink of `set` with its left end at `x` and its capitals centred on `y`, and the baseline
-/// that puts it there.
+/// `set` with its left end at `x` and its capitals centred on `y`: the same baseline for every
+/// text of one style, whatever its letters.
 fn centred<'a>(set: &'a Set, at: At, x: i32, y: i32) -> Spot<'a> {
-    let ink = set.run.ink;
-    let middle = ink.y0.saturating_add(ink.y1) >> 1;
     Spot {
         set,
         at,
         x,
-        y: y.saturating_sub(middle),
+        y: y.saturating_add(set.cap >> 1),
     }
 }
 
@@ -433,7 +431,14 @@ fn drawn(
     let places_of = chart.series.iter().map(places).max().unwrap_or(0);
     let long = Number::whole(10_000).parts();
     let grouped = low.saturating_abs() >= long || high.saturating_abs() >= long;
-    let word = |v: Number| worded(chart, v, places_of, grouped);
+    // Zero is written `0`, however many decimals the others take.
+    let word = |v: Number| {
+        if v.parts() == 0 {
+            worded(chart, Number::whole(0), 0, grouped)
+        } else {
+            worded(chart, v, places_of, grouped)
+        }
+    };
     let set = |sheet: &Sheet<'_>, text: &str, style: &TextStyle| {
         sheet
             .set(text, style, &chart.name.path, chart.span)
@@ -1073,11 +1078,10 @@ fn drawn(
                 .saturating_add(baseline(&written, &note));
             (At::Centre, at, y)
         } else {
-            let middle = written.run.ink.y0.saturating_add(written.run.ink.y1) >> 1;
             (
                 At::Right,
                 c_start.saturating_sub(10 * U),
-                at.saturating_sub(middle),
+                at.saturating_add(written.cap >> 1),
             )
         };
         sheet.label(written, side, x, y, kit.muted, Some(0), what);
@@ -1109,11 +1113,10 @@ fn drawn(
                     let side = if way > 0 { At::Left } else { At::Right };
                     centred(&written, side, edge, bar.middle())
                 } else {
-                    let ink = written.run.ink;
                     let y = if way < 0 {
-                        edge.saturating_sub(ink.y1)
+                        edge
                     } else {
-                        edge.saturating_sub(ink.y0)
+                        edge.saturating_add(written.cap)
                     };
                     Spot {
                         set: &written,
@@ -1212,11 +1215,10 @@ fn drawn(
                 let side = if way > 0 { At::Left } else { At::Right };
                 centred(&written, side, edge, bar.middle())
             } else {
-                let ink = written.run.ink;
                 let y = if way < 0 {
-                    edge.saturating_sub(ink.y1)
+                    edge
                 } else {
-                    edge.saturating_sub(ink.y0)
+                    edge.saturating_add(written.cap)
                 };
                 Spot {
                     set: &written,
@@ -1363,7 +1365,7 @@ fn drawn(
                     let above = tall.saturating_sub(1).saturating_sub(i);
                     let y = top
                         .saturating_sub(GAP.saturating_add(4 * U))
-                        .saturating_sub(written.run.ink.y1.max(4 * U))
+                        .saturating_sub(4 * U)
                         .saturating_sub(above.saturating_mul(line));
                     let spot = Spot {
                         set: &written,
