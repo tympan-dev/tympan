@@ -519,3 +519,91 @@ name = "route-single-segment-ends-on-one-box"
 file = "crates/tympan-kernel/src/route.rs"
 before = "&& end_on(segment, End::Low, to, to_inside);"
 after = "&& end_on(segment, End::High, to, to_inside);"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/snap.rs"
+function = "ratio"
+lean = "tympan_kernel.snap.ratio"
+theorems = ["Tympan.Kernel.ratio_spec", "Tympan.Kernel.scale_limit_spec"]
+mutants = ["snap-ratio-admits-no-pixels"]
+
+[[mutant]]
+name = "snap-ratio-admits-no-pixels"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "if across > 0 && width > 0"
+after = "if across >= 0 && width > 0"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/snap.rs"
+function = "snap"
+lean = "tympan_kernel.snap.snap"
+theorems = ["Tympan.Kernel.snap_spec", "Tympan.Kernel.snap_monotone", "Tympan.Kernel.snap_near", "Tympan.Kernel.snap_whole", "Tympan.Kernel.times_spec", "Tympan.Kernel.floor_div_spec", "Tympan.Kernel.narrow_spec", "Tympan.Kernel.four_bytes", "Tympan.Kernel.low_bytes"]
+mutants = ["snap-rounds-the-wrong-way", "snap-rounds-toward-zero", "snap-low-overflow-takes-the-high-end"]
+
+[[mutant]]
+name = "snap-rounds-the-wrong-way"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "scaled.saturating_add(r.width)"
+after = "scaled.saturating_sub(r.width)"
+
+[[mutant]]
+name = "snap-rounds-toward-zero"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "if rest < 0 {"
+after = "if rest < -1 {"
+
+[[mutant]]
+name = "snap-low-overflow-takes-the-high-end"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "i32::MIN\n    } else {"
+after = "i32::MAX\n    } else {"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/snap.rs"
+function = "snap_width"
+lean = "tympan_kernel.snap.snap_width"
+theorems = ["Tympan.Kernel.snap_width_spec", "Tympan.Kernel.snap_width_positive"]
+mutants = ["snap-width-may-vanish"]
+
+[[mutant]]
+name = "snap-width-may-vanish"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "if pixels < 1 { 1 } else { pixels }"
+after = "if pixels < 0 { 1 } else { pixels }"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/snap.rs"
+function = "snap_rect"
+lean = "tympan_kernel.snap.snap_rect"
+theorems = ["Tympan.Kernel.snap_rect_spec", "Tympan.Kernel.snap_keeps_apart", "Tympan.Kernel.snap_keeps_within"]
+mutants = ["snap-rect-loses-its-width"]
+
+[[mutant]]
+name = "snap-rect-loses-its-width"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "let x1 = snap(rect.x1, r);"
+after = "let x1 = snap(rect.x0, r);"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/snap.rs"
+function = "snap_span"
+lean = "tympan_kernel.snap.snap_span"
+theorems = ["Tympan.Kernel.snap_span_spec"]
+mutants = ["snap-span-shifts-the-wrong-way", "snap-span-not-kept-in-range"]
+
+[[mutant]]
+name = "snap-span-shifts-the-wrong-way"
+file = "crates/tympan-kernel/src/snap.rs"
+before = ".saturating_sub(shift)"
+after = ".saturating_add(shift)"
+
+[[mutant]]
+name = "snap-span-not-kept-in-range"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "if low > last { last } else { low }"
+after = "if low > last { low } else { low }"

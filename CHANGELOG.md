@@ -14,6 +14,9 @@ on Linux x86_64 only.
   math (W012) and a forgotten switch (W013) are warnings. `tympan guide math` is the guide to it,
   and a kit names its math font in `[math]`
   ([#95](https://github.com/tympan-dev/tympan/issues/95)).
+- Pixel snapping is now proved: order survives it, nothing moves by more than half a pixel,
+  rectangles that were apart do not come to overlap, and no rule disappears
+  ([#33](https://github.com/tympan-dev/tympan/issues/33)).
 
 ## [0.1.0]
 

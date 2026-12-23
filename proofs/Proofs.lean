@@ -9,6 +9,7 @@ import Proofs.Check
 import Proofs.Geom
 import Proofs.Route
 import Proofs.Scan
+import Proofs.Snap
 import Proofs.Sound
 import Proofs.Std
 import Proofs.Stroke
