@@ -208,6 +208,7 @@ fn figure() -> Figure {
         allows: vec![allow],
         target: None,
         math: false,
+        colors: Vec::new(),
     })
     .unwrap()
 }

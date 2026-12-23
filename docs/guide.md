@@ -56,7 +56,9 @@ lane = "below"
   repeated over a rectangle spans it. Every `[box.<id>]` is named in exactly one `areas`. Ids
   match `[a-z][a-z0-9_-]*`. A **container** is a box with its own `areas`.
 - Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. An edge
-  takes the colour of the box it enters, if that box has a `color`, else grey. Symbols: `store`,
+  takes the colour of the box it enters, if that box has a `color`, else grey. Own colours:
+  `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`.
+  A line that would not be seen is drawn lighter or darker (dark lifts near-black). Symbols: `store`,
   `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps. Every key:
 
 | Table | Keys |
@@ -83,7 +85,7 @@ not be used (bad TOML, unknown key, bad arguments). A run that fails writes no f
 draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour
 (W004), small type (W005), a needless bend (W006), chart levels, colours or points too alike (W007
-to W013: a word set as math is W012, math without its key W013). They do not see everything, so **open the PNG and look**.
+to W011), a word set as math (W012), math without its key (W013). Do **open the PNG and look**.
 
 ## Choosing an arrangement
 

@@ -358,7 +358,7 @@ pub(crate) fn declared(
     let mut decl = BoxDecl::new(Located::new(name, table.span, table.path.clone()), label);
     decl.note = table.string(sink, "note");
     decl.symbol = table.optional_name(sink, "symbol");
-    decl.color = table.optional_name(sink, "color");
+    decl.color = table.color(sink);
     decl.style = table.optional_name(sink, "style");
     shape(sink, table, &mut decl);
     decl.text = table.optional_name(sink, "text");

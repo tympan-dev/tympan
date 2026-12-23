@@ -136,6 +136,18 @@ pub struct ColorRole {
     pub solid: Rgb8,
 }
 
+/// A line of a `[colors]` value moved in lightness until it has 3 to 1 against the paper
+/// ([kit format, "[colors]"]).
+///
+/// [kit format, "[colors]"]: https://github.com/tympan-dev/tympan/blob/main/docs/spec/kit.md#colors
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Moved {
+    /// The value as written.
+    pub from: Rgb8,
+    /// The line as drawn.
+    pub to: Rgb8,
+}
+
 /// The geometry of a box or container ([source and kit RFC, "A kit"]).
 ///
 /// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
@@ -334,6 +346,11 @@ pub struct KitParts {
     pub neutral: ColorRole,
     /// The colour roles.
     pub colors: BTreeMap<Name, ColorRole>,
+    /// The `[colors]` whose line, as written, would not be seen on this theme's paper, and
+    /// what is drawn instead.
+    pub moved: BTreeMap<Name, Moved>,
+    /// Every theme of the kit, by name.
+    pub themes: Vec<String>,
     /// Words people write for a colour that are no role, each with the role it stands for. They
     /// are suggested, never read as the role.
     pub color_words: BTreeMap<String, Name>,

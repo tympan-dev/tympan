@@ -192,6 +192,8 @@ pub fn kit_parts() -> KitParts {
         },
         neutral: color(0),
         colors: BTreeMap::from([(name("blue"), color(10)), (name("jade"), color(20))]),
+        moved: std::collections::BTreeMap::new(),
+        themes: Vec::new(),
         color_words: BTreeMap::new(),
         text: TextRoles {
             title: style(24, 32),
@@ -261,6 +263,7 @@ pub fn parts(rows: &[&str], boxes: Vec<BoxDecl>) -> FigureParts {
         allows: Vec::new(),
         target: None,
         math: false,
+        colors: Vec::new(),
     }
 }
 

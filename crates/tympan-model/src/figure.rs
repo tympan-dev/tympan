@@ -587,6 +587,20 @@ pub struct FigureParts {
     ///
     /// [math RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-math.md
     pub math: bool,
+    /// The figure's own colours, `[colors]`, in source order.
+    pub colors: Vec<StatedColor>,
+}
+
+/// One entry of `[colors]`: a name and the colour it stands for, as written ([kit format,
+/// "[colors]"]).
+///
+/// [kit format, "[colors]"]: https://github.com/tympan-dev/tympan/blob/main/docs/spec/kit.md#colors
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct StatedColor {
+    /// The name `color` writes.
+    pub name: Located<Name>,
+    /// `#RRGGBB` or `oklch(L C H)`; the kit reads it.
+    pub value: Located<String>,
 }
 
 /// A structural fault of a figure ([source and kit RFC, "Rules of the format"]). Grids are

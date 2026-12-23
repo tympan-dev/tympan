@@ -169,6 +169,33 @@
         "additionalProperties": false
       }
     },
+    "colors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "written": {
+            "type": "string"
+          },
+          "drawn": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "written",
+          "drawn",
+          "theme"
+        ],
+        "additionalProperties": false
+      }
+    },
     "changes": {
       "type": [
         "object",

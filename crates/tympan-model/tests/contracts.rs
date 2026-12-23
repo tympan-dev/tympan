@@ -62,6 +62,7 @@ fn parts(rows: &str, boxes: Vec<BoxDecl>, edges: Vec<EdgeDecl>) -> FigureParts {
         allows: Vec::new(),
         target: None,
         math: false,
+        colors: Vec::new(),
     }
 }
 

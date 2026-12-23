@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "49443fc85ee88c52",
+        "item:crates/tympan-model/src/diag.rs": "4b35d66bf2b78253",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -163,11 +163,19 @@
         },
         {
           "disposition": "identical",
-          "to": "af9d4502c24f5f88",
+          "to": "d51fb5cce2c1446c",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],
-          "reason": "New diagnostic codes only (K008, T002 to T006, W011, W012); no field or key of the report changed."
+          "reason": "The report gains the key colors, left out when no stated colour is drawn other than written; reports of figures without [colors] encode to the same bytes. New code W011."
+        },
+        {
+          "disposition": "identical",
+          "to": "0f0e5a7430a7b473",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "New diagnostic codes only (K008, T002 to T006, W012, W013); no field or key of the report changed."
         }
       ]
     }
