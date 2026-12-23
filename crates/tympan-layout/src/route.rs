@@ -3293,13 +3293,12 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
     // it is tried whether or not the other passes.
     let first = placed.as_ref().ok().filter(|p| passes(p));
     let mut moved = false;
-    let placed = match place_as(measured, kind, Some(&mut moved), work) {
+    match place_as(measured, kind, Some(&mut moved), work) {
         Ok(level) if moved && passes(&level) && first.is_none_or(|f| no_worse(&level, f)) => {
             Ok(level)
         }
         _ => placed,
-    };
-    placed
+    }
 }
 
 /// How the ways of a figure are chosen.

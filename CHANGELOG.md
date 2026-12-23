@@ -15,6 +15,12 @@ on Linux x86_64 only.
   and a kit names its math font in `[math]`
   ([#95](https://github.com/tympan-dev/tympan/issues/95)).
 
+### Changed
+
+- A line that goes round the outside of a figure keeps the margin, and so does a label beside
+  it: where either would stand in the margin, the figure moves right and down and the canvas
+  grows, with every route as it was ([#196](https://github.com/tympan-dev/tympan/issues/196)).
+
 ## [0.1.0]
 
 The first release: checked diagrams and charts from a TOML file, as SVG, PNG and GIF. What it

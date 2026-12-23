@@ -588,5 +588,5 @@ fn labels_and_lines_keep_out_of_the_padding() {
 
 /// Known shortcomings, to be lowered and never raised: generated figures with a label, or a
 /// line, in the padding.
-const LABELS_IN_PADDING: usize = 11;
-const LINES_IN_PADDING: usize = 186;
+const LABELS_IN_PADDING: usize = 0;
+const LINES_IN_PADDING: usize = 0;
