@@ -19,7 +19,7 @@ label = "Germination\ntest bench"
 color = "iris"
 
 [box.store]
-symbol = "store"
+shape = "cylinder"
 label = "Long-term\ncold store"
 color = "jade"
 

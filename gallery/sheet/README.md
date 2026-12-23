@@ -9,7 +9,8 @@ every image. The first image is the size a figure has in a page; the second enla
 well as the Tympan ones, and the verdicts below are theirs too. The D2 and Typst baselines were
 made first, with boxes placed and waypoints set by hand until they looked right
 ([what each took](../README.md#figures)), and have not been revisited since. Tympan's layout has
-been improved with these figures in view, and figure 06 was rearranged after seeing the Typst one. Someone fluent in D2 or Typst could probably do better
+been improved with these figures in view, figure 06 was rearranged after seeing the Typst one, and the stores in 02, 09 and 10 became
+cylinders, as the baselines draw them. Someone fluent in D2 or Typst could probably do better
 with them; the sources are in [`d2/`](../d2/) and [`typst/`](../typst/), and a better one is
 welcome. Edit turns were not recorded while the Tympan sources were written.
 
@@ -50,11 +51,11 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | the store is a box with a symbol, not a cylinder: Tympan can draw one (`shape = "cylinder"`), and this source does not |
+| Tympan | none seen; its arrows are lighter than Typst's |
 | D2 | the store is much taller than its neighbours |
 | Typst | none seen |
 
-**Verdict:** Typst, narrowly: its fork leaves `Scan` above and below, the store reads as a store, and its heavier arrows show better at this size. Tympan's is tighter and as easy to follow.
+**Verdict:** Close. Typst's is more open and its heavier arrows show better at this size; Tympan's is tighter and as easy to follow.
 
 [Tympan source](../tympan/02-library-return.toml).
 
@@ -176,11 +177,11 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | the store is a box with a symbol; the `replants` edge is short and its label sits close |
+| Tympan | the `replants` edge is short and its label sits close |
 | D2 | the store dwarfs the other boxes |
 | Typst | none seen |
 
-**Verdict:** Typst, narrowly: its store is a cylinder of a sensible size and its `replants` edge has room. All three read well.
+**Verdict:** Typst, narrowly: its `replants` edge has room. All three read well.
 
 [Tympan source](../tympan/09-seed-library.toml).
 
