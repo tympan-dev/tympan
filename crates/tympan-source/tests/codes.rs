@@ -113,6 +113,12 @@ fixture!(
     "a side n, e, s or w"
 );
 fixture!(
+    s014_head,
+    "s014-head.toml",
+    ["S014 edge[0].to_head 13:11"],
+    "write none, triangle, open, hollow-triangle"
+);
+fixture!(
     s015,
     "s015-allow.toml",
     ["S015 allow[0].reason 10:1"],
