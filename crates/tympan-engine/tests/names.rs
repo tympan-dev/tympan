@@ -129,3 +129,80 @@ fn a_name_is_offered_though_the_figure_has_another_fault() {
     );
     assert!(!after.ok());
 }
+
+#[test]
+fn a_word_for_a_thing_is_told_its_name() {
+    for (after, wrong, word, name) in [
+        (r#"label = "Mix""#, r#"color = "purple""#, "purple", "iris"),
+        (r#"label = "Mix""#, r#"color = "gray""#, "gray", "slate"),
+        (r#"to = "bake""#, r#"color = "teal""#, "teal", "cyan"),
+        (
+            r#"label = "Mix""#,
+            r#"shape = "database""#,
+            "database",
+            "cylinder",
+        ),
+        (r#"label = "Mix""#, r#"style = "db""#, "db", "cylinder"),
+    ] {
+        let (_, message, fixed) = said(&with(after, wrong));
+        assert!(
+            message.ends_with(&format!("; its {word} is `{name}`.")),
+            "{message}"
+        );
+        let fixed = fixed.unwrap_or_else(|| panic!("no fix for {wrong}"));
+        assert!(fixed.contains(&format!("\"{name}\"")), "{fixed}");
+        let after = check(&fixed);
+        assert!(after.ok(), "{}", String::from_utf8_lossy(&encode(&after)));
+    }
+    // The kit has no hue that is honestly gold.
+    let (_, message, fixed) = said(&with(r#"label = "Mix""#, r#"color = "gold""#));
+    assert!(!message.contains("; its "), "{message}");
+    assert_eq!(fixed, None);
+}
+
+/// The fixes of the errors reported, made one after the other until the figure passes.
+fn mended(mut source: String) -> (usize, String) {
+    for round in 0..6 {
+        let report = check(&source);
+        if report.ok() {
+            return (round, source);
+        }
+        let fix = report
+            .diagnostics()
+            .iter()
+            .find_map(|d| d.fixes.first())
+            .unwrap_or_else(|| panic!("no fix: {}", String::from_utf8_lossy(&encode(&report))));
+        source = apply(&source, fix.edits()).expect("the edits fit");
+    }
+    panic!("still refused: {source}");
+}
+
+#[test]
+fn two_misspelt_names_are_put_right_one_after_the_other() {
+    let colour = with(r#"label = "Mix""#, r#"color = "oragne""#);
+    // The source's fault hides the kit's, on another box and on the same one.
+    for after in [r#"label = "Bake""#, r#"label = "Mix""#] {
+        let both = colour.replacen(after, &format!("{after}\nshape = \"cilinder\""), 1);
+        let (rounds, fixed) = mended(both);
+        assert_eq!(rounds, 2, "{fixed}");
+        assert!(fixed.contains(r#"shape = "cylinder""#), "{fixed}");
+        assert!(fixed.contains(r#"color = "orange""#), "{fixed}");
+    }
+    let keys = colour.replacen(r#"label = "Bake""#, "lable = \"Bake\"", 1);
+    assert_eq!(mended(keys).0, 2);
+}
+
+#[test]
+fn a_name_that_would_be_refused_where_it_is_put_is_not_offered() {
+    // The shape is spelt right and still cannot stand beside a style.
+    let source = with(
+        r#"label = "Mix""#,
+        "style = \"plain\"\nshape = \"cilinder\"",
+    );
+    let report = check(&source);
+    assert!(
+        report.diagnostics().iter().all(|d| d.fixes.is_empty()),
+        "{}",
+        String::from_utf8_lossy(&encode(&report))
+    );
+}

@@ -267,8 +267,10 @@ fn shape(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
     if BoxShape::from_name(value).is_none() {
         let names: Vec<&str> = BoxShape::names().collect();
         table.error(sink, Code::S013, &field, || {
-            let meant = near::only(value, BoxShape::names())
-                .map_or_else(|| ".".to_owned(), |n| format!("; did you mean `{n}`?"));
+            let meant = BoxShape::meant_by(value).map_or_else(
+                || near::ending(value, BoxShape::names()),
+                |shape| near::its(value, shape.name()),
+            );
             format!(
                 "`{value}` is not a shape: write {}{meant}",
                 names.join(", ")

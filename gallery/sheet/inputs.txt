@@ -14,15 +14,15 @@ be5cb5821e3e6866 baseline/01-bakery-bread.typst.830.png
 6037ef0fac168ec0 sheet/01-bakery-bread.830.png
 e7cb3929598ac7ad sheet/01-bakery-bread.crops.png
 02-library-return: points ["slot", "edge[0].label"] [(23, 118), (142, 126)] [(24, 137), (155, 147)]
-127616befbb8939c 02-library-return pixels 830x203
+440cdaf1668d75c6 02-library-return pixels 830x209
 40696ec716ea5c13 d2/02-library-return.d2
 fedf11f5f6b76a82 typst/02-library-return.typ
 9354a190d002d750 baseline/02-library-return.d2.830.png
 fba60c04ec26f3d1 baseline/02-library-return.d2.1660.png
 54bcbc468498fe81 baseline/02-library-return.typst.830.png
 c1b1f12faec74099 baseline/02-library-return.typst.1660.png
-13481bbb6c11205c sheet/02-library-return.830.png
-ac022baf20271840 sheet/02-library-return.crops.png
+6073dc1fbc7bb9cb sheet/02-library-return.830.png
+eb20f961eadc8824 sheet/02-library-return.crops.png
 03-museum-ticket: points ["ticket", "edge[0].label"] [(49, 335), (267, 150)] [(43, 266), (498, 117)]
 695eed0af37ca677 03-museum-ticket pixels 830x681
 ef9b41193fe91324 d2/03-museum-ticket.d2
@@ -84,22 +84,22 @@ ff9883a34373a1db typst/08-bike-hub.typ
 3edd129bc904e260 sheet/08-bike-hub.830.png
 9819f28098669962 sheet/08-bike-hub.crops.png
 09-seed-library: points ["desk", "edge[0].label"] [(22, 74), (181, 86)] [(21, 70), (188, 81)]
-cb3986d9010afafe 09-seed-library pixels 830x222
+16ebb08ed11544cf 09-seed-library pixels 830x238
 d7084609085fe3b6 d2/09-seed-library.d2
 9e5ea75ffa9a9e7e typst/09-seed-library.typ
 b53c33027a90c61b baseline/09-seed-library.d2.830.png
 4eefde1bd9e0b511 baseline/09-seed-library.d2.1660.png
 6c326a7fc20a16d6 baseline/09-seed-library.typst.830.png
 47726235ac49b0d9 baseline/09-seed-library.typst.1660.png
-f79f89cdca89f930 sheet/09-seed-library.830.png
-6e0791f7b8e7640d sheet/09-seed-library.crops.png
+9701f8e8cfd39c9c sheet/09-seed-library.830.png
+92bf789458b08d20 sheet/09-seed-library.crops.png
 10-ferry-terminal: points ["web", "edge[0].label"] [(18, 48), (173, 52)] [(18, 57), (136, 64)]
-eb30b16126214cb6 10-ferry-terminal pixels 830x320
+8d226274091ec456 10-ferry-terminal pixels 830x333
 3854d67ec75e7973 d2/10-ferry-terminal.d2
 8fa0f13f805f960f typst/10-ferry-terminal.typ
 088c8254c5393e15 baseline/10-ferry-terminal.d2.830.png
 1303ffe237c516ab baseline/10-ferry-terminal.d2.1660.png
 becd56c421344bcf baseline/10-ferry-terminal.typst.830.png
 d9cf6c1955eb7635 baseline/10-ferry-terminal.typst.1660.png
-6e38a56014e76846 sheet/10-ferry-terminal.830.png
-2854fcf6ddc8bdad sheet/10-ferry-terminal.crops.png
+4550d62708ced6a0 sheet/10-ferry-terminal.830.png
+8d3b1409f7d9ae17 sheet/10-ferry-terminal.crops.png

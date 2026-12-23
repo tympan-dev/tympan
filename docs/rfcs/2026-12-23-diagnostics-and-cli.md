@@ -168,6 +168,11 @@ offered is the very bytes that were run.
   lane: another side or lane. A waypoint: moved by the distance the message gives. Then removing
   the override. An edge that no override explains may be given a lane, or another leg for its
   label. A misspelt key, id, lane or port that does not parse: the one the message means.
+- **Another word for a thing.** A word people write that is no name, listed by the kit under
+  `[color_words]` for its colours, or by Tympan for its shapes (`database` for `cylinder`): the
+  message says `; its purple is` and the name, and that name is the fix. It is a suggestion and
+  never an alias, so a source has one way to say a thing. Where no name is an honest match, no
+  word is listed.
 - **A misspelt name.** A colour, box or edge style, text role, symbol, theme or shape that does
   not exist, with exactly one close name (at most a third of the letters differ, a swap of
   neighbours counts once, case not at all): that name. With none or with several close, no fix:
@@ -185,10 +190,11 @@ offered is the very bytes that were run.
   A figure that needs more is S016, with the edges known by then to have no route.
 - **Not found.** A parse error or a layout error (a misfit, no route) stops the run before the
   rest is looked at. When the run stopped like that, a fix may let it go further and meet a fault
-  that was there already. Such a fix is offered, with `result.ok` false and the errors counted,
-  for a misspelt name; and for an override when nothing else mends the group and no new error is
-  about the items the group is about. Two overrides that must change together are not searched
-  for.
+  that was there already. Such a fix is offered, with `result.ok` false and the errors counted:
+  for a suggested name (of a key, an id, a colour, a style, a shape or a theme), unless the edit
+  itself caused a new error, one at the value it wrote or a fault of the source in the table it
+  wrote to; and for an override when nothing else mends the group and no new error is about the
+  items the group is about. Two overrides that must change together are not searched for.
 
 
 ### What changed since an earlier version
