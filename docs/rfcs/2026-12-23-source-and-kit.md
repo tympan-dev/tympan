@@ -148,6 +148,9 @@ breathe, and its label on the longest quiet stretch.
 - With no lane, two boxes in one row with something between them are joined under it, or else
   over it; in one column, to the right of it, or else to the left.
 - Round what is in its way, fewer bends beat a shorter path, and a crossing is worse than a bend.
+- These are preferences, not promises: where they would leave a figure the checker refuses and
+  going without them does not, the figure is drawn without them.
+- A loop with no lane that cannot be drawn on its preferred corner takes another.
 
 The author hones a figure through many small edits, and an edit must not make unrelated lines
 jump. So the way a line takes follows from the arrangement (the grid, the declared ends, ports

@@ -31,6 +31,8 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- A self-loop with no lane whose preferred corner is shut takes another one
+  ([#82](https://github.com/tympan-dev/tympan/issues/82)).
 - A label nudged into a container that holds neither end of its edge was reported `ok`; it is
   G005 ([#118](https://github.com/tympan-dev/tympan/issues/118)).
 - Two loops from a box to itself take corners of their own, and a box whose side holds two ends
