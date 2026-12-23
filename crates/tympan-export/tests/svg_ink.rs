@@ -408,7 +408,9 @@ fn rectangles(op: &Op) -> Vec<Rect> {
             width,
             ..
         } => route_items(points, *radius, *width),
-        OpKind::Head { .. } => panic!("none here: heads are audited in tests/audit"),
+        OpKind::Head { .. } | OpKind::Outline { .. } => {
+            panic!("none here: audited in tests/audit")
+        }
         OpKind::Polygon { points, .. } => {
             let xs = points.iter().map(|p| p.x);
             let ys = points.iter().map(|p| p.y);

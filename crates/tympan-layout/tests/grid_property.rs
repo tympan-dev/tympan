@@ -273,7 +273,10 @@ fn what_fixes_nothing_passes_the_check() {
                     };
                     assert!(inside(holder, painted), "seed {seed}");
                 }
-                OpKind::Route { .. } | OpKind::Polygon { .. } | OpKind::Head { .. } => {
+                OpKind::Route { .. }
+                | OpKind::Polygon { .. }
+                | OpKind::Head { .. }
+                | OpKind::Outline { .. } => {
                     panic!("no edges yet")
                 }
                 OpKind::Rule { .. } | OpKind::Line { .. } | OpKind::Dot { .. } => {

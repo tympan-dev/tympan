@@ -57,6 +57,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- Boxes can be a `shape = "cylinder"`, `"document"`, `"hexagon"` or `"queue"`. A line that would
+  end where the outline is not is refused (G017)
+  ([#92](https://github.com/tympan-dev/tympan/issues/92)).
 - Line charts from data: a figure with one `[chart.<id>]` draws up to eight series from a `.csv`
   file beside it or from columns in the figure, over numbers or dates, with gaps kept as gaps and
   values placed exactly. The report counts what was drawn and what the data lacks. New codes:

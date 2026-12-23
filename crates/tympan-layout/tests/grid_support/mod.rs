@@ -126,6 +126,7 @@ fn color(n: u8) -> ColorRole {
 
 pub fn kit_parts() -> KitParts {
     let plain = BoxStyle {
+        shape: Default::default(),
         radius: 8 * U,
         stroke: U,
         padding: Insets {
@@ -138,6 +139,7 @@ pub fn kit_parts() -> KitParts {
         heading_gap: 0,
     };
     let container = BoxStyle {
+        shape: Default::default(),
         padding: all_round(20 * U),
         heading_gap: 10 * U,
         ..plain.clone()

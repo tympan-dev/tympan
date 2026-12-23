@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "cfd8f15ae84e8f50",
+        "item:crates/tympan-model/src/diag.rs": "64f2c51dfce40d71",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -81,6 +81,14 @@
           "evidence": [
             "schema/report-v1.json"
           ]
+        },
+        {
+          "disposition": "identical",
+          "to": "8047ebd22247403f",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "New diagnostic code G017 only; no field or key of the report changed."
         }
       ]
     }

@@ -186,6 +186,7 @@ reported), and `label_offset` moves its label alone.
 | `[box.<id>]` | `align` | Where a box sits in its cell, per axis: `center`, `start` or `end` put it there at its own size, `stretch` fills the cell. Without `align` a box fills its column and is centred in its row at the row's height |
 | `[box.<id>]` | `offset = [dx, dy]` | Exact displacement from the aligned position, in scene units |
 | `[[edge]]` | `from_port`, `to_port` | A side and optionally a position: `"e"`, `"s"`, `"e:1/3"`, `"n:+12"` |
+| `[box.<id>]` | `shape` | The box style of that outline: `"cylinder"`, `"document"`, `"hexagon"`, `"queue"`; see the [vocabulary RFC](2026-12-23-vocabulary.md#shapes) |
 | `[[edge]]` | `from_head`, `to_head` | The arrowhead at either end, by name, or `"none"`; see the [vocabulary RFC](2026-12-23-vocabulary.md#arrowheads) |
 | `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the two ends and what lies between them, by the nearest free gap of the grid that holds both (see "Which way a line takes"); or through an inner gap: `"row:2"` is the gap after row 2, `"column:3"` the gap after column 3, counted from 1 in that grid. For a self-loop, the side the loop is on; the default is the first corner, from the top right, whose sides no straight edge uses, or else the top right with the loop beside the straight edge |
 | `[[edge]]` | `trunk` | A name. Edges with the same `trunk` that share a `from` or a `to` leave (or arrive) as one line and may run along each other |

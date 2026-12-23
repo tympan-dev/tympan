@@ -142,6 +142,27 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
                 d
             }),
         },
+        OpKind::Outline {
+            rect,
+            shape,
+            unit,
+            fill,
+            stroke,
+        } => OpKind::Outline {
+            rect: Rect {
+                x0: rect.x0 * ZOOM - from.0,
+                y0: rect.y0 * ZOOM - from.1,
+                x1: rect.x1 * ZOOM - from.0,
+                y1: rect.y1 * ZOOM - from.1,
+            },
+            shape: *shape,
+            unit: unit * ZOOM,
+            fill: *fill,
+            stroke: stroke.map(|mut s| {
+                s.width *= ZOOM;
+                s
+            }),
+        },
         OpKind::Head {
             kind,
             tip,
@@ -331,7 +352,7 @@ fn in_the_svg(name: &str, subject: &Subject, file: &[u8], faults: &mut Vec<Strin
     {
         let rects: Vec<B> = op.items().map(|i| units(scene.items[i].rect)).collect();
         let inks: Vec<B> = match shape {
-            Painted::Frame { rect, .. } => vec![*rect],
+            Painted::Frame { rect, .. } | Painted::Shaped { rect, .. } => vec![*rect],
             Painted::Line { pieces, .. } => pieces.iter().map(|p| p.ink()).collect(),
             Painted::Head { corners } => corners
                 .iter()

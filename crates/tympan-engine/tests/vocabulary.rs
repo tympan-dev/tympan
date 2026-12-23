@@ -3,7 +3,11 @@
 
 use tympan_engine::{Options, Want, run};
 
-const FIGURES: [(&str, &str); 5] = [
+const FIGURES: [(&str, &str); 6] = [
+    (
+        "shapes",
+        include_str!("../../../examples/vocabulary/shapes.toml"),
+    ),
     (
         "hues",
         include_str!("../../../examples/vocabulary/hues.toml"),
@@ -49,4 +53,26 @@ fn every_vocabulary_figure_passes_at_both_widths_in_both_themes() {
             }
         }
     }
+}
+
+/// Two lines that share a side of a cylinder cannot both be on its one point there.
+#[test]
+fn a_line_that_misses_an_outline_is_refused_and_a_port_answers_it() {
+    let fixture = include_str!("fixtures/g017-off-outline.toml");
+    let check = |source: String| {
+        let options = Options {
+            theme: "light",
+            want: Want::ReportOnly,
+            geometry: false,
+        };
+        run("figure", source.as_bytes(), None, &options).report
+    };
+    let refused = check(fixture.to_owned());
+    let codes: Vec<String> = refused
+        .diagnostics()
+        .iter()
+        .map(|d| d.code().to_string())
+        .collect();
+    assert_eq!(codes, ["G017"], "{refused:?}");
+    assert!(check(fixture.replace("s:1/8", "s:1/2")).ok());
 }

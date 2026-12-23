@@ -231,6 +231,11 @@ slug = "leader-over-data"
 severity = "error"
 description = "The line from a series to its name at the right runs over a point of another series or crosses another such line. Set end_label = false on that series and name it in the subtitle, or give the chart a larger size. This check is tested and not proved."
 
+[G017]
+slug = "off-outline"
+severity = "error"
+description = "A line ends on the rectangle of a shaped box at a place where the outline is not, so it would stop in the air. Set from_port or to_port to the middle of a side, such as n:1/2, or to another side."
+
 [A001]
 slug = "unused-allow"
 severity = "error"

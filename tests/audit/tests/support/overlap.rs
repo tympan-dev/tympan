@@ -41,6 +41,7 @@ impl Subject {
             Some(chart) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
             None => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
         };
+        let placed = tympan_engine::outlines::dressed(&figure, &kit, placed);
         Some(Subject { figure, placed })
     }
 
@@ -77,6 +78,8 @@ struct Framed<'a> {
     name: &'a Name,
     rect: B,
     border: f64,
+    /// The outline of a shaped box.
+    outline: Option<Vec<(f64, f64)>>,
 }
 
 struct Words {
@@ -245,6 +248,22 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                     name,
                     rect: *rect,
                     border: *border,
+                    outline: None,
+                });
+            }
+            Shape::Shaped {
+                rect,
+                border,
+                outline,
+            } => {
+                let ItemRef::Box(name) = what else {
+                    panic!("an outline for {what}")
+                };
+                parts.boxes.push(Framed {
+                    name,
+                    rect: *rect,
+                    border: *border,
+                    outline: Some(outline.clone()),
                 });
             }
             Shape::Symbol { ink } => {
@@ -355,6 +374,7 @@ pub fn detect(subject: &Subject, file: &[u8]) -> Vec<String> {
     boxes(subject, &parts, &mut found);
     words(subject, &parts, &mut found);
     ways(subject, &parts, &mut found);
+    outlines(&parts, &mut found);
     found.sort();
     found.dedup();
     found
@@ -549,13 +569,10 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
         let n = way.edge;
         let edge = &subject.figure.edges[n];
         let (from, to) = (&edge.from.value, &edge.to.value);
-        let rect_of = |name: &Name| parts.boxes.iter().find(|b| b.name == name).map(|b| b.rect);
         // An end reaches its box with the line itself, or with the head there where the line
         // stops short of the tip.
         let reaches = |point: Option<(f64, f64)>, name: &Name| {
-            point
-                .zip(rect_of(name))
-                .is_some_and(|(p, r)| on_border(p, r))
+            point.is_some_and(|p| on_box(parts, p, name))
                 || way.heads.iter().any(|head| touches_box(parts, head, name))
         };
         if !reaches(way.start, from) {
@@ -740,12 +757,78 @@ fn nearer(head: &[(f64, f64)], one: Option<(f64, f64)>, other: Option<(f64, f64)
     away(one) < away(other)
 }
 
-/// Whether a corner of a head lies on the border of the box of that name.
+/// Whether a point is on the border of the box of that name, and on its outline if it has one.
+fn on_box(parts: &Parts, point: (f64, f64), name: &Name) -> bool {
+    parts.boxes.iter().any(|b| {
+        b.name == name
+            && on_border(point, b.rect)
+            && b.outline
+                .as_ref()
+                .is_none_or(|o| away(o, point) <= b.border.max(1.0))
+    })
+}
+
+/// Whether a corner of a head lies on the box of that name.
 fn touches_box(parts: &Parts, head: &[(f64, f64)], name: &Name) -> bool {
-    parts
-        .boxes
-        .iter()
-        .any(|b| b.name == name && head.iter().any(|&p| on_border(p, b.rect)))
+    head.iter().any(|&p| on_box(parts, p, name))
+}
+
+/// The distance from a point to a closed polyline.
+fn away(outline: &[(f64, f64)], (x, y): (f64, f64)) -> f64 {
+    let closed = outline.iter().zip(outline.iter().cycle().skip(1));
+    closed
+        .map(|(&(ax, ay), &(bx, by))| {
+            let (dx, dy) = (bx - ax, by - ay);
+            let length = dx * dx + dy * dy;
+            let t = if length == 0.0 {
+                0.0
+            } else {
+                (((x - ax) * dx + (y - ay) * dy) / length).clamp(0.0, 1.0)
+            };
+            (x - ax - t * dx).hypot(y - ay - t * dy)
+        })
+        .fold(f64::MAX, f64::min)
+}
+
+/// Whether a point is inside a closed polyline.
+fn inside(outline: &[(f64, f64)], (x, y): (f64, f64)) -> bool {
+    let closed = outline.iter().zip(outline.iter().cycle().skip(1));
+    closed
+        .filter(|&(&(ax, ay), &(bx, by))| {
+            (ay > y) != (by > y) && x < ax + (y - ay) / (by - ay) * (bx - ax)
+        })
+        .count()
+        % 2
+        == 1
+}
+
+/// The text of a shaped box is within its outline and clear of it.
+fn outlines(parts: &Parts, found: &mut Vec<String>) {
+    for b in &parts.boxes {
+        let Some(outline) = &b.outline else {
+            continue;
+        };
+        for w in &parts.words {
+            if owner(&w.what) != Some(b.name) {
+                continue;
+            }
+            for glyphs in &w.lines {
+                let ink = line_bounds(glyphs);
+                let corners = [
+                    (ink.x0, ink.y0),
+                    (ink.x1, ink.y0),
+                    (ink.x1, ink.y1),
+                    (ink.x0, ink.y1),
+                ];
+                if !corners
+                    .iter()
+                    .all(|&p| inside(outline, p) && away(outline, p) > b.border / 2.0)
+                {
+                    found.push(format!("text-outline: {} touches its outline", w.what));
+                }
+            }
+        }
+    }
 }
 
 /// A route's pieces, the steps of each bend together.

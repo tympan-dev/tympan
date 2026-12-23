@@ -98,6 +98,31 @@ padding = [16, 20, 20, 20]
 heading_gap = 12
 color = "panel"
 
+# Shapes, by `shape = "..."` on a box. Each padding keeps the text inside the outline.
+[box.cylinder]
+shape = "cylinder"
+radius = 0
+stroke = 1
+padding = [24, 20, 14, 20]
+
+[box.document]
+shape = "document"
+radius = 0
+stroke = 1
+padding = [12, 20, 18, 20]
+
+[box.hexagon]
+shape = "hexagon"
+radius = 0
+stroke = 1
+padding = [12, 26]
+
+[box.queue]
+shape = "queue"
+radius = 0
+stroke = 1
+padding = [12, 26, 12, 20]
+
 [edge.default]
 stroke = 2
 corner = 8

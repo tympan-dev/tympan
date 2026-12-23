@@ -155,6 +155,7 @@ pub(crate) fn strokes_of(ops: &[Op]) -> Vec<Stroke> {
                 ..
             } => add(*centre, *centre, *radius, *group),
             OpKind::Rect { .. }
+            | OpKind::Outline { .. }
             | OpKind::Route { .. }
             | OpKind::Head { .. }
             | OpKind::Polygon { .. }
