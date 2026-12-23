@@ -1,0 +1,430 @@
+import Proofs.Route
+
+/-!
+# The checker is sound for boxes and labels
+
+`scene.admit` and `check.check` return for every input. If `check` returns no finding for an
+admitted scene, then every geometric property below holds of it, or one of the scene's
+exceptions names exactly the item or pair that breaks it.
+-/
+
+open Aeneas Aeneas.Std Result ControlFlow
+open tympan_kernel
+
+namespace Tympan.Kernel
+
+/-! ## What the theorems say -/
+
+/-- Some exception of the scene names exactly this rule and these items, a pair in either
+order. -/
+def Excused (s : scene.Scene) (rule : scene.Rule) (a : Nat) (b : Option Nat) : Prop :=
+  ∃ al ∈ s.allows.val, al.rule = rule ∧
+    ((al.a.val = a ∧ al.b.map (·.val) = b) ∨ (al.b.map (·.val) = some a ∧ b = some al.a.val))
+
+/-- Some axis has at least `c` between the two rectangles. -/
+def Apart (c : Int) (a b : geom.Rect) : Prop :=
+  c ≤ b.x0.val - a.x1.val ∨ c ≤ a.x0.val - b.x1.val ∨
+  c ≤ b.y0.val - a.y1.val ∨ c ≤ a.y0.val - b.y1.val
+
+/-- Everything the rules about boxes and labels forbid. -/
+def Violates (s : scene.Scene) (v : Subject) : Prop :=
+  (∃ i, OutCanvas s i v) ∨ (∃ i, OutParent s i v) ∨ (∃ i j, Overlap s i j v) ∨
+  (∃ i, Overflow s i v) ∨ (∃ i j, Collide s i j v)
+
+/-! ## Exceptions -/
+
+theorem rule_eq_spec (a b : scene.Rule) :
+    scene.Rule.Insts.CoreCmpPartialEqRule.eq a b ⦃ r => (r = true ↔ a = b) ⦄ := by
+  unfold scene.Rule.Insts.CoreCmpPartialEqRule.eq
+  cases a <;> cases b <;>
+    simp [WP.spec_ok, read_discriminant, scene.Rule.read_discriminant] <;> scalar_tac
+
+/-- An exception names a finding. -/
+def Names (al : scene.Allow) (f : scene.Finding) : Prop :=
+  al.rule = f.rule ∧ ((al.a = f.a ∧ al.b = f.b) ∨ (al.b = some f.a ∧ f.b = some al.a))
+
+theorem names_spec (al : scene.Allow) (f : scene.Finding) :
+    check.names al f ⦃ r => r = true → Names al f ⦄ := by
+  unfold check.names Names
+  have straight : (if al.a = f.a then scene.same_index al.b f.b else ok false)
+      ⦃ r => r = true → al.a = f.a ∧ al.b = f.b ⦄ := by
+    split
+    · apply WP.spec_mono (same_index_spec _ _)
+      intro r hr h
+      exact ⟨by assumption, hr.mp h⟩
+    · simp [WP.spec_ok]
+  apply WP.spec_bind straight
+  intro x hx
+  apply WP.spec_bind (same_index_spec al.b (some f.a))
+  intro b hb
+  have swapped : (if b = true then scene.same_index f.b (some al.a) else ok false)
+      ⦃ r => r = true → al.b = some f.a ∧ f.b = some al.a ⦄ := by
+    split
+    · apply WP.spec_mono (same_index_spec _ _)
+      intro r hr h
+      exact ⟨hb.mp (by assumption), hr.mp h⟩
+    · simp [WP.spec_ok]
+  apply WP.spec_bind swapped
+  intro y hy
+  apply WP.spec_bind (rule_eq_spec al.rule f.rule)
+  intro c hc
+  split
+  · split
+    · simp only [WP.spec_ok]
+      intro _
+      exact ⟨hc.mp (by assumption), Or.inl (hx (by assumption))⟩
+    · simp only [WP.spec_ok]
+      intro h
+      exact ⟨hc.mp (by assumption), Or.inr (hy h)⟩
+  · simp [WP.spec_ok]
+
+theorem is_excused_spec (s : scene.Scene) (f : scene.Finding) :
+    check.is_excused s f ⦃ r => r = true → ∃ al ∈ s.allows.val, Names al f ⦄ := by
+  unfold check.is_excused check.is_excused_loop
+  apply loop.spec_decr_nat (measure := fun (k : Usize) => s.allows.val.length - k.val)
+    (inv := fun _ => True)
+  · intro k _
+    unfold check.is_excused_loop.body
+    dsimp only
+    split
+    case isFalse => simp [WP.spec_ok]
+    have hlt : k.val < s.allows.val.length := by scalar_tac
+    have hmax : s.allows.val.length ≤ Usize.max := by scalar_tac
+    simp only [slice_get_eq, Std.bind_ok, vec_deref_val, List.getElem?_eq_getElem hlt]
+    apply WP.spec_bind (names_spec _ f)
+    intro b hb
+    split
+    · simp only [WP.spec_ok]
+      intro _
+      exact ⟨_, List.getElem_mem hlt, hb (by assumption)⟩
+    · apply WP.spec_bind (sat_add_spec k 1#usize)
+      intro k' hk'
+      have : k'.val = k.val + 1 := by scalar_tac
+      simp only [WP.spec_ok, true_and]; omega
+  · trivial
+
+/-- `unexcused` keeps every violation that no exception names. -/
+theorem unexcused_spec (s : scene.Scene) (violations : Slice scene.Finding) :
+    check.unexcused s violations ⦃ r =>
+      r.val.length ≤ violations.val.length ∧
+      ∀ f ∈ violations.val, (∀ al ∈ s.allows.val, ¬Names al f) → f ∈ r.val ⦄ := by
+  unfold check.unexcused check.unexcused_loop
+  apply loop.spec_decr_nat
+    (measure := fun (p : alloc.vec.Vec scene.Finding × Usize) => violations.val.length - p.2.val)
+    (inv := fun (p : alloc.vec.Vec scene.Finding × Usize) =>
+      p.2.val ≤ violations.val.length ∧ p.1.val.length ≤ p.2.val ∧
+      ∀ (k : Nat) f, k < p.2.val → violations.val[k]? = some f →
+        (∀ al ∈ s.allows.val, ¬Names al f) → f ∈ p.1.val)
+  · rintro ⟨o, n⟩ ⟨h1, h2, h3⟩
+    dsimp only at h1 h2 h3 ⊢
+    unfold check.unexcused_loop.body
+    dsimp only
+    have hmax : violations.val.length ≤ Usize.max := by scalar_tac
+    split
+    case isFalse =>
+      have hn : violations.val.length ≤ n.val := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨by omega, fun f hf hne => ?_⟩
+      obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hf
+      have : k < violations.val.length := (List.getElem?_eq_some_iff.mp hk).1
+      exact h3 k f (by omega) hk hne
+    have hlt : n.val < violations.val.length := by scalar_tac
+    simp only [slice_get_eq, Std.bind_ok, List.getElem?_eq_getElem hlt]
+    have part : (do
+          let b ← check.is_excused s violations.val[n.val]
+          if b = true then ok o else alloc.vec.Vec.push o violations.val[n.val])
+        ⦃ o' => o'.val.length ≤ o.val.length + 1 ∧ (∀ f ∈ o.val, f ∈ o'.val) ∧
+          ((∀ al ∈ s.allows.val, ¬Names al violations.val[n.val]) →
+            violations.val[n.val] ∈ o'.val) ⦄ := by
+      apply WP.spec_bind (is_excused_spec s _)
+      intro b hb
+      split
+      · simp only [WP.spec_ok]
+        refine ⟨by omega, fun _ h => h, fun h => ?_⟩
+        obtain ⟨al, hal, hn⟩ := hb (by assumption)
+        exact absurd hn (h al hal)
+      · apply WP.spec_mono (alloc.vec.Vec.push_spec _ _ (by omega))
+        intro o' ho'
+        rw [ho']
+        exact ⟨by simp, fun f hf => List.mem_append_left _ hf, fun _ => by simp⟩
+    apply WP.spec_bind part
+    rintro o' ⟨hl, hsub, hnew⟩
+    apply WP.spec_bind (sat_add_spec n 1#usize)
+    intro n' hn'
+    have : n'.val = n.val + 1 := by scalar_tac
+    simp only [WP.spec_ok]
+    refine ⟨⟨by omega, by omega, fun k f hk hf hne => ?_⟩, by omega⟩
+    by_cases hkn : k = n.val
+    · subst hkn
+      rw [List.getElem?_eq_getElem hlt] at hf
+      cases hf
+      exact hnew hne
+    · exact hsub f (h3 k f (by omega) hf hne)
+  · exact ⟨by simp, by simp, fun k f hk => by simp at hk⟩
+
+theorem is_used_total (al : scene.Allow) (violations : Slice scene.Finding) :
+    check.is_used al violations ⦃ _ => True ⦄ := by
+  unfold check.is_used check.is_used_loop
+  apply loop.spec_decr_nat (measure := fun (k : Usize) => violations.val.length - k.val)
+    (inv := fun _ => True)
+  · intro k _
+    unfold check.is_used_loop.body
+    dsimp only
+    have hmax : violations.val.length ≤ Usize.max := by scalar_tac
+    split
+    case isFalse => simp [WP.spec_ok]
+    have hlt : k.val < violations.val.length := by scalar_tac
+    simp only [slice_get_eq, Std.bind_ok, List.getElem?_eq_getElem hlt]
+    apply WP.spec_bind (names_spec al _)
+    intro b _
+    split
+    · simp [WP.spec_ok]
+    · apply WP.spec_bind (sat_add_spec k 1#usize)
+      intro k' hk'
+      have : k'.val = k.val + 1 := by scalar_tac
+      simp only [WP.spec_ok, true_and]; omega
+  · trivial
+
+/-- `unused_allows` only appends. -/
+theorem unused_allows_spec (s : scene.Scene) (violations : Slice scene.Finding)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.allows.val.length ≤ Usize.max) :
+    check.unused_allows s violations out
+      ⦃ r => Appends out.val r.val s.allows.val.length (fun _ => False) ⦄ := by
+  unfold check.unused_allows check.unused_allows_loop
+  refine WP.spec_mono (scan_spec (check.unused_allows_loop.body s violations) out 0#usize
+    s.allows.val.length 1 (fun _ _ => False) (by simp) (by simpa using room) ?_)
+    (fun r hr => hr.weaken (by simp) (fun _ h => h.elim))
+  intro o k hk ho
+  unfold check.unused_allows_loop.body
+  dsimp only
+  split
+  case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+  have hlt : k.val < s.allows.val.length := by scalar_tac
+  have hmax : s.allows.val.length ≤ Usize.max := by scalar_tac
+  simp only [slice_get_eq, Std.bind_ok, vec_deref_val, List.getElem?_eq_getElem hlt]
+  apply turn_tail _ _ _ _ _ _ hlt hmax
+  apply WP.spec_bind (is_used_total _ violations)
+  intro b _
+  split
+  · simp only [WP.spec_ok]
+    exact Appends.refl (fun _ h => h)
+  · have := ho hlt
+    apply WP.spec_mono (alloc.vec.Vec.push_spec _ _ (by omega))
+    intro r hr
+    rw [hr]
+    exact ⟨[_], rfl, by simp, fun _ h => h.elim⟩
+
+/-! ## The whole check -/
+
+theorem check_spec (a : scene.Admitted) (w : WellFormed a.scene) :
+    check.check a ⦃ r => r.val = [] → ∀ v, Violates a.scene v → Excused a.scene v.1 v.2.1 v.2.2 ⦄ := by
+  have parents : ParentsEarlier a.scene :=
+    fun k x p hk hp => ((w.items k x hk).parentIsEarlierBox p hp).1
+  have hn := w.itemCount
+  have hallow := w.allowCount
+  have hsq : a.scene.items.val.length * a.scene.items.val.length ≤ 16777216 :=
+    Nat.mul_le_mul hn hn
+  have hmax : (4294967295 : Nat) ≤ Usize.max := by scalar_tac
+  unfold check.check scene.Admitted.impl.scene
+  simp only [Std.bind_ok]
+  have start : (alloc.vec.Vec.new scene.Finding).val.length = 0 := by simp
+  apply WP.spec_bind (outside_canvas_spec a.scene _ (by omega))
+  intro o1 a1
+  have l1 := a1.length_le
+  apply WP.spec_bind (outside_parent_spec a.scene o1 (by omega))
+  intro o2 a2
+  have l2 := a2.length_le
+  apply WP.spec_bind (box_overlap_spec a.scene w o2 (by omega))
+  intro o3 a3
+  have l3 := a3.length_le
+  apply WP.spec_bind (label_overflow_spec a.scene o3 (by omega))
+  intro o4 a4
+  have l4 := a4.length_le
+  apply WP.spec_bind (label_collision_spec a.scene w o4 (by omega))
+  intro o5 a5
+  have l5 := a5.length_le
+  apply WP.spec_bind (check_routes_spec a parents o5 (by omega))
+  intro o6 a6
+  have l6 := a6.length_le
+  apply WP.spec_bind (unexcused_spec a.scene (alloc.vec.Vec.deref o6))
+  rintro findings ⟨hlen, hkept⟩
+  rw [vec_deref_val] at hlen hkept
+  apply WP.spec_mono (unused_allows_spec a.scene _ findings (by omega))
+  rintro r ⟨extra, hr, _⟩ hempty v hv
+  have all := ((((a1.trans a2).trans a3).trans a4).trans a5).trans a6
+  obtain ⟨ys, hys, _, hrep⟩ := all
+  have found : Reports o6.val v := by
+    have : Reports ys v := hrep v (by
+      rcases hv with h | h | h | h | h
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+      · exact Or.inl (Or.inl (Or.inr h))
+      · exact Or.inl (Or.inr h))
+    exact this.mono (fun f hf => by rw [hys]; exact List.mem_append_right _ hf)
+  obtain ⟨f, hf, hrule, hfa, hfb⟩ := found
+  have excused : ∃ al ∈ a.scene.allows.val, Names al f := by
+    by_contra hno
+    have : f ∈ findings.val := hkept f hf (fun al hal hn => hno ⟨al, hal, hn⟩)
+    rw [hr] at hempty
+    rw [(List.append_eq_nil_iff.mp hempty).1] at this
+    simp at this
+  obtain ⟨al, hal, hrl, hpair⟩ := excused
+  refine ⟨al, hal, hrl.trans hrule, ?_⟩
+  rcases hpair with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · exact Or.inl ⟨h1 ▸ hfa, h2 ▸ hfb⟩
+  · refine Or.inr ⟨by rw [h1, ← hfa]; rfl, by rw [← hfb, h2]; rfl⟩
+
+/-! ## Totality -/
+
+/-- `admit` returns for every scene. -/
+theorem admit_total (s : scene.Scene) : ∃ r, scene.admit s = ok r := by
+  obtain ⟨r, hr, _⟩ := returns (admit_spec s)
+  exact ⟨r, hr⟩
+
+/-- What an admitted scene is: the scene that was given, well formed. -/
+theorem admitted (s : scene.Scene) (a : scene.Admitted) (h : scene.admit s = ok (.Ok a)) :
+    a.scene = s ∧ WellFormed s := by
+  obtain ⟨r, hr, h'⟩ := returns (admit_spec s)
+  obtain rfl : r = .Ok a := by simpa using hr.symm.trans h
+  exact h' a rfl
+
+/-- `check` returns for every admitted scene. -/
+theorem check_total (s : scene.Scene) (a : scene.Admitted) (h : scene.admit s = ok (.Ok a)) :
+    ∃ v, check.check a = ok v := by
+  obtain ⟨hs, w⟩ := admitted s a h
+  obtain ⟨v, hv, _⟩ := returns (check_spec a (hs ▸ w))
+  exact ⟨v, hv⟩
+
+/-! ## Soundness -/
+
+/-- No finding means that every violation is excused. -/
+theorem check_sound (s : scene.Scene) (a : scene.Admitted) (v : alloc.vec.Vec scene.Finding)
+    (ha : scene.admit s = ok (.Ok a)) (hc : check.check a = ok v) (hv : v.val = [])
+    (rule : scene.Rule) (i : Nat) (j : Option Nat) (h : Violates s (rule, i, j)) :
+    Excused s rule i j := by
+  obtain ⟨hs, w⟩ := admitted s a ha
+  obtain ⟨v', hv', h'⟩ := returns (check_spec a (hs ▸ w))
+  obtain rfl : v' = v := by simpa using hv'.symm.trans hc
+  subst hs
+  exact h' hv _ h
+
+theorem excused_symm (s : scene.Scene) (rule : scene.Rule) (i j : Nat)
+    (h : Excused s rule i (some j)) : Excused s rule j (some i) := by
+  obtain ⟨al, hal, hr, h⟩ := h
+  refine ⟨al, hal, hr, ?_⟩
+  rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · exact Or.inr ⟨h2, by rw [h1]⟩
+  · cases h2; exact Or.inl ⟨rfl, h1⟩
+
+section
+
+variable (s : scene.Scene) (a : scene.Admitted) (v : alloc.vec.Vec scene.Finding)
+  (ha : scene.admit s = ok (.Ok a)) (hc : check.check a = ok v) (hv : v.val = [])
+include ha hc hv
+
+/-- T1: every item, with its slot, is inside the canvas. -/
+theorem check_sound_canvas (i : Nat) (it : scene.Item) (hi : s.items.val[i]? = some it) :
+    (Within s.canvas it.rect ∧ Within s.canvas it.slot) ∨
+    Excused s .OutsideCanvas i none := by
+  by_cases h : Within s.canvas (roomOf it)
+  · refine Or.inl ?_
+    unfold Within roomOf at h
+    dsimp only at h
+    unfold Within
+    obtain ⟨h1, h2, h3, h4⟩ := h
+    split at h1 <;> split at h2 <;> split at h3 <;> split at h4 <;>
+      refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩ <;> omega
+  · exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inl ⟨i, it, hi, rfl, h⟩))
+
+/-- T1: a box or a label, with its slot, is inside its parent. -/
+theorem check_sound_parent (i p : Nat) (it parent : scene.Item) (q : Usize)
+    (hi : s.items.val[i]? = some it) (hrole : it.role = .Box ∨ it.role = .Label)
+    (hq : it.parent = some q) (hp : q.val = p) (hparent : s.items.val[p]? = some parent) :
+    (Within parent.rect it.rect ∧ Within parent.rect it.slot) ∨
+    Excused s .OutsideParent i (some p) := by
+  subst hp
+  by_cases h : Within parent.rect (roomOf it)
+  · refine Or.inl ?_
+    unfold Within roomOf at h
+    dsimp only at h
+    unfold Within
+    obtain ⟨h1, h2, h3, h4⟩ := h
+    split at h1 <;> split at h2 <;> split at h3 <;> split at h4 <;>
+      refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩ <;> omega
+  · exact Or.inr (check_sound s a v ha hc hv _ _ _
+      (Or.inr (Or.inl ⟨i, it, q, parent, hi, hrole, hq, hparent, rfl, h⟩)))
+
+/-- T0: two boxes, neither inside the other in the tree, are at least the clearance apart on
+some axis. -/
+theorem check_sound_boxes (i j : Nat) (it other : scene.Item) (hij : i ≠ j)
+    (hi : s.items.val[i]? = some it) (hj : s.items.val[j]? = some other)
+    (hbi : it.role = .Box) (hbj : other.role = .Box) (hni : ¬Anc s i j) (hnj : ¬Anc s j i) :
+    Apart s.clearance.val it.rect other.rect ∨ Excused s .BoxOverlap i (some j) := by
+  have key : ∀ (i j : Nat) (it other : scene.Item), i < j →
+      s.items.val[i]? = some it → s.items.val[j]? = some other → it.role = .Box →
+      other.role = .Box → ¬Anc s i j →
+      Apart s.clearance.val it.rect other.rect ∨ Excused s .BoxOverlap i (some j) := by
+    intro i j it other hlt hi hj hbi hbj hn
+    by_cases h : Close s.clearance.val it.rect other.rect
+    · exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inl
+        ⟨i, j, it, other, hlt, hi, hj, hbi, hbj, hn, rfl, h⟩))))
+    · refine Or.inl ?_
+      unfold Close at h
+      unfold Apart
+      omega
+  rcases Nat.lt_or_gt_of_ne hij with hlt | hlt
+  · exact key i j it other hlt hi hj hbi hbj hni
+  · rcases key j i other it hlt hj hi hbj hbi hnj with h | h
+    · refine Or.inl ?_
+      unfold Apart at h ⊢
+      omega
+    · exact Or.inr (excused_symm _ _ _ _ h)
+
+/-- T2: the ink of a label is inside its slot. -/
+theorem check_sound_slot (i : Nat) (it : scene.Item) (hi : s.items.val[i]? = some it)
+    (hl : it.role = .Label) :
+    Within it.slot it.rect ∨ Excused s .LabelOverflow i none := by
+  by_cases h : Within it.slot it.rect
+  · exact Or.inl h
+  · exact Or.inr (check_sound s a v ha hc hv _ _ _
+      (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, it, hi, hl, rfl, h⟩)))))
+
+/-- T2: two labels, each with its slot, do not meet. -/
+theorem check_sound_labels (i j : Nat) (it other : scene.Item) (hij : i ≠ j)
+    (hi : s.items.val[i]? = some it) (hj : s.items.val[j]? = some other)
+    (hli : it.role = .Label) (hlj : other.role = .Label) :
+    ¬Meet (roomOf it) (roomOf other) ∨ Excused s .LabelCollision i (some j) := by
+  by_cases h : Meet (roomOf it) (roomOf other)
+  swap
+  · exact Or.inl h
+  refine Or.inr ?_
+  rcases Nat.lt_or_gt_of_ne hij with hlt | hlt
+  · exact check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
+      ⟨i, j, it, other, hi, hj, hli, Or.inl ⟨hlj, hlt⟩, rfl, h⟩))))
+  · have h' : Meet (roomOf other) (roomOf it) := by
+      obtain ⟨x, y, h1, h2⟩ := h
+      exact ⟨x, y, h2, h1⟩
+    exact excused_symm _ _ _ _ (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
+      ⟨j, i, other, it, hj, hi, hlj, Or.inl ⟨hli, hlt⟩, rfl, h'⟩)))))
+
+/-- T2: a label, with its slot, does not meet a box that it is not inside. -/
+theorem check_sound_label_box (i j : Nat) (it box : scene.Item)
+    (hi : s.items.val[i]? = some it) (hj : s.items.val[j]? = some box)
+    (hl : it.role = .Label) (hb : box.role = .Box) (hn : ¬Anc s j i) :
+    ¬Meet (roomOf it) box.rect ∨ Excused s .LabelCollision i (some j) := by
+  by_cases h : Meet (roomOf it) box.rect
+  swap
+  · exact Or.inl h
+  have hslot : box.slot = box.rect :=
+    ((admitted s a ha).2.items j box hj).slotIsRect (by simp [hb])
+  have hroom : roomOf box = box.rect := by
+    unfold roomOf
+    simp [hslot]
+  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
+    ⟨i, j, it, box, hi, hj, hl, Or.inr ⟨hb, hn⟩, rfl, hroom ▸ h⟩)))))
+
+end
+
+end Tympan.Kernel

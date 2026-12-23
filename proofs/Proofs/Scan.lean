@@ -128,6 +128,28 @@ theorem scan_spec
     dsimp only at h2
     omega
 
+/-- `turn_tail` for a loop that also carries a value. -/
+theorem turn_tail_carry {C : Type} (c : C) (part : Result (C × alloc.vec.Vec scene.Finding))
+    (o : alloc.vec.Vec scene.Finding) (i : Usize) (n K : Nat) (need : Subject → Prop)
+    (hlt : i.val < n) (hmax : n ≤ Usize.max)
+    (h : part ⦃ r => r.1 = c ∧ Appends o.val r.2.val K need ⦄) :
+    (do
+      let (c', o') ← part
+      let i' ← lift (core.num.Usize.saturating_add i 1#usize)
+      ok (cont (c', o', i') :
+        ControlFlow (C × alloc.vec.Vec scene.Finding × Usize) (alloc.vec.Vec scene.Finding)))
+      ⦃ r => match r with
+        | .done o' => n ≤ i.val ∧ o' = o
+        | .cont (c', o', i') =>
+          c' = c ∧ i.val < n ∧ i'.val = i.val + 1 ∧ Appends o.val o'.val K need ⦄ := by
+  apply WP.spec_bind h
+  rintro ⟨c', o'⟩ ⟨hc, ho'⟩
+  apply WP.spec_bind (sat_add_spec i 1#usize)
+  intro i' hi'
+  have : i'.val = i.val + 1 := by scalar_tac
+  simp only [WP.spec_ok]
+  exact ⟨hc, hlt, this, ho'⟩
+
 /-- `scan_spec` for a loop that also carries a value it never changes.
 
 A loop whose turn `i` appends at most `K` findings, among them those `need i` asks for,
