@@ -454,6 +454,54 @@ pub fn offer_left_out(
     }
 }
 
+/// Numbers that look like Unix time are offered the key that reads them as times. Nothing to do
+/// without a W016.
+pub fn offer_unix_time(
+    source: &str,
+    pipeline: &Pipeline<'_>,
+    chart: &Chart,
+    found: &mut [Diagnostic],
+) {
+    let Some(warned) = found.iter().position(|d| d.code() == Code::W016) else {
+        return;
+    };
+    let column = &chart.x_column;
+    let written = source.get(column.span.start()..column.span.end());
+    let (Some(kind), Some(written)) = (tympan_chart::looks_like_unix_time(chart), written) else {
+        return;
+    };
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_RUNS,
+        most: MAX_RUNS,
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    // `x = "t"` becomes a table; `x = { column = "t" }` takes one more key.
+    let value = if column.path.ends_with(".column") {
+        format!("{written}, time = \"{kind}\"")
+    } else {
+        format!("{{ column = {written}, time = \"{kind}\" }}")
+    };
+    let edits = vec![trial.set(&column.path, column.span, value)];
+    let Some((outcome, ran)) = trial.run(&edits) else {
+        return;
+    };
+    if outcome.clean
+        && !ran.found.iter().any(|d| d.code() == Code::W016)
+        && let Some(diagnostic) = found.get_mut(warned)
+    {
+        let what = format!("Add time = \"{kind}\" to chart.{}.x", chart.name.value);
+        let fix = Fix::tried(what, edits, outcome.errors, outcome.canvas);
+        diagnostic.fixes.push(fix);
+    }
+}
+
 /// The edit that takes out the key `path` gives at `stated`, when it has its own line or pair.
 pub(crate) fn unassign(source: &str, path: &str, stated: Span) -> Option<Edit> {
     let trial = Trial {

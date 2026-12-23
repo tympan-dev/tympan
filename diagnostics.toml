@@ -398,3 +398,8 @@ description = "At the width asked for, on the command line or as the figure's wi
 slug = "value-left-out"
 severity = "warning"
 description = "A bar chart with values = true has values or totals with no room at their bars. They are not written, and the value axis and its gridlines are drawn so that the bars can still be read. Give the chart a larger size, lay the bars down with horizontal = true, or drop values. This check is tested and not proved."
+
+[W016]
+slug = "unix-time-as-numbers"
+severity = "warning"
+description = "Every x of a line chart is a whole number, rising, that is a time of the years 2001 to 2100 counted in seconds or in milliseconds from 1970. It is drawn as the number it is. If it is a time, say so with time = \"unix\" or \"unix-ms\" on x, and it is drawn as UTC; if it is not, a unit on x says that it is a number."
