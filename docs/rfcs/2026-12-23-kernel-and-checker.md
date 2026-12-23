@@ -131,9 +131,9 @@ Write `anc(i)` for the set of ancestors of item `i` through `parent`, and say tw
 | `LabelOverflow` | G004 | a label's ink `rect` is not inside its `slot` |
 | `LabelCollision` | G005 | two labels' slots intersect, or a label slot intersects a box that is not its owner or an ancestor of its owner |
 | `EdgeThroughBox` | G006 | a segment or mark intersects a box that is not an ancestor of either endpoint of its edge. The endpoints themselves count: a route stops at the border |
-| `EdgeOverlap` | G007 | segments of two different edges intersect in a rectangle longer than both stroke widths (they run along each other). A perpendicular crossing is not this rule, and neither are two edges of the same `trunk` that share a `from` or a `to` |
+| `EdgeOverlap` | G007 | a segment or mark of one edge intersects a segment or mark of another, unless the two are segments that cross. Edges of the same `trunk` that share a `from` or a `to` are exempt |
 | `EdgeOverLabel` | G008 | a segment or mark intersects a label slot, its own edge's label included |
-| `RouteBroken` | G009 | an edge's segments are not a chain: consecutive segments do not share a corner square, the first does not touch the `from` box border or the last the `to` box border |
+| `RouteBroken` | G009 | an edge is not one simple chain from its `from` box border to its `to` box border, or a mark meets no segment of its edge |
 
 `dx` and `dy` are the exact amounts, in sub-units, by which the rule is violated (the size of the
 intersection, or the missing clearance, or the overflow per axis). They are what the diagnostics
@@ -159,14 +159,59 @@ The rules for boxes and labels are made precise as follows.
   label and a box in G005, label first. A001 has the index of the exception in `a`. An `Allow`
   naming a pair matches in either order.
 - Findings are sorted by `(rule, a, b)`, rules in the order of the table, A001 last.
-- Until the route rules are written, `check` reports every edge as `RouteBroken` on its first
-  segment, with zero amounts, which no `Allow` excuses; and while a scene has edges, an `Allow`
-  for a route rule is not judged. A scene without edges cannot break a route rule, so there such
-  an `Allow` is unused.
 
-Perpendicular crossings of two edges are counted by a separate total function
-`crossings(&Admitted) -> Vec<(u32, u32)>` and reported as a warning (W001), because a crossing
-is a matter of taste (D4).
+#### The segment convention
+
+The scene states no stroke width and no direction, so the kernel reads both from the rectangles,
+and the router must write them this way.
+
+- A route is axis-aligned. A segment of stroke width `w` whose centre line is at `c` covers
+  `[c - w/2, c - w/2 + w)` across the line (`w/2` rounded down). Every segment of an edge has the
+  same width.
+- Along the line, a segment reaches to the far side of the segment it turns into, so the two
+  share a `w` by `w` **corner square** (at a corner, half a stroke beyond the turning point). At
+  the two ends of the route it stops exactly on the box border, without extension. An arrowhead
+  is painted over that last stretch: the segment's `rect` runs under it to the border, even where
+  the drawn stroke stops at the head's base.
+- A segment runs **across** when its `rect` is wider than high and **down** when higher than
+  wide; its width is the shorter side. A square or a rectangle without area has no direction,
+  joins nothing and touches nothing. So every segment must be longer than its stroke: the only
+  segment of a route by centre line longer than `w`, a first or last segment longer than `w/2`.
+  A segment between two turns needs a centre line of at least `w`, or its neighbours meet.
+- Two consecutive segments **join** when one runs across and one down, both have one width, and
+  their intersection is the square of that width, at an end of each. Collinear pieces do not
+  join: a straight stretch is one segment.
+
+#### Route rules, precisely
+
+- An end of a segment is **on a box** when the whole of that short side lies within a side of the
+  box and on it, from outside. When the box is an ancestor of the edge's other endpoint, the end
+  may also lie on that side from inside. A corner point, or a side only partly shared, does not
+  count.
+- The first segment needs an end on `from` other than the one that joins the second, and the last
+  an end on `to` other than the one that joins its predecessor. A single segment needs `from` at
+  one end and `to` at the other. A self-loop is an ordinary edge with both at one box, so it has
+  at least three segments.
+- Segments of one edge that are not consecutive must not intersect: a route neither crosses
+  itself nor doubles back over itself. A mark must intersect some segment of its edge.
+- Two segments **cross** when one runs across, the other down, and each goes on past the other,
+  on both sides, by at least its own width. Anything less reads as a junction and is G007, as are
+  parallel strokes that meet at all. A mark never crosses: a mark on another edge's line or mark
+  is G007. The trunk exemption covers everything between the two edges.
+- G008 judges a label's room, as G005 does.
+- `a`, `b`: G006 the segment or mark, then the box. G007 the lower item index first. G008 the
+  segment or mark, then the label. `dx` and `dy` are the size of the common rectangle.
+- G009 names a broken joint by its two segments; segments of one edge that meet, lower first; a
+  first or last segment that does not reach, then the box (once, when a self-loop misses at both
+  ends); a mark alone, with no `b`. `dx` and `dy` are the common rectangle for segments that
+  meet and zero otherwise.
+
+#### Crossings
+
+Crossings are counted by a separate total function `crossings(&Admitted) -> Vec<(usize, usize)>`
+and reported as a warning (W001), because a crossing is a matter of taste (D4). Each entry is a
+pair of **edge** indexes, lower first, and the list is sorted. A pair of edges appears once for
+each pair of their segments that cross, trunk or not; `Allow` does not apply.
 
 Admission also ties edges and segments together: every segment lies in the run of the edge it
 names, and every item in a run is a segment of that edge. A stray segment cannot escape the
@@ -175,9 +220,8 @@ route rules.
 An `Allow` that matches no violation is itself a finding (`UnusedAllow`, A001). An exception
 must name what it excuses and stay true, the way `#[expect]` does.
 
-Curves are judged by a conservative outline. A route's rounded elbow lies inside the square
-where its two segments meet, and the square is inside the union of the two segment rectangles
-(each segment is extended by half the stroke width at a corner). So checking the sharp,
+Curves are judged by a conservative outline. A route's rounded elbow lies inside the union of
+the two segment rectangles that share its corner square. So checking the sharp,
 rectangular route is conservative for the drawn, rounded one. A rounded box is judged by its
 bounding rectangle, a symbol by its declared bounds.
 
@@ -277,3 +321,9 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
 - 2026-12-23: `size_tracks` takes `Option` for a fixed size and `usize` indexes, as the other
   kernel types do; negative content, fixed sizes and gaps are each a named error; every returned
   offset is within `COORD_LIMIT`. Accepted under the owner's delegation.
+- 2026-12-23, with the route rules (#18): stated the segment convention (direction and width
+  read from the rectangles, no new field); G007 is any meeting of two edges that is not a
+  crossing, marks included, where a crossing goes a stroke past on every side; G009 also covers
+  a route that meets itself and a mark that hangs in the air; G008 judges a label's room; an
+  ancestor endpoint may be reached from inside; `crossings` returns `usize` edge indexes. Each
+  is at least as strict as the table it replaces. Accepted under the owner's delegation.

@@ -32,6 +32,24 @@ fn row(f: &Finding) -> Row {
     (rank(f.rule), f.a, f.b, f.dx, f.dy)
 }
 
+/// G006 to G009, which `route_props.rs` judges.
+fn is_route_rank(rank: usize) -> bool {
+    (5..=8).contains(&rank)
+}
+
+/// What `check` says about everything but routes.
+fn without_routes(scene: &Scene, findings: &[Finding]) -> Vec<Row> {
+    let about_routes = |f: &Finding| match f.rule {
+        Rule::UnusedAllow => is_route_rank(rank(scene.allows[f.a].rule)),
+        rule => is_route_rank(rank(rule)),
+    };
+    findings
+        .iter()
+        .filter(|f| !about_routes(f))
+        .map(row)
+        .collect()
+}
+
 // ---- the oracle -------------------------------------------------------------------------
 
 /// The smallest amount, from zero, for which `enough` holds.
@@ -161,14 +179,9 @@ fn oracle(scene: &Scene) -> Vec<Row> {
         .filter(|v| !scene.allows.iter().any(|a| names(a, v)))
         .copied()
         .collect();
-    // Until the route rules exist, every edge is refused and its exceptions are not judged.
-    for edge in &scene.edges {
-        out.push((rank(Rule::RouteBroken), edge.first, None, 0, 0));
-    }
+    // The route rules have their own oracle (`route_props.rs`); here they are left out.
     for (k, allow) in scene.allows.iter().enumerate() {
-        let route =
-            (rank(Rule::EdgeThroughBox)..=rank(Rule::RouteBroken)).contains(&rank(allow.rule));
-        if !(route && !scene.edges.is_empty()) && !all.iter().any(|v| names(allow, v)) {
+        if !is_route_rank(rank(allow.rule)) && !all.iter().any(|v| names(allow, v)) {
             out.push((rank(Rule::UnusedAllow), k, None, 0, 0));
         }
     }
@@ -337,7 +350,7 @@ fn check_agrees_with_the_oracle() {
     for case in 0..20_000 {
         let scene = generate(&mut random);
         let admitted: Admitted = admit(scene.clone()).unwrap();
-        let got: Vec<Row> = check(&admitted).iter().map(row).collect();
+        let got = without_routes(&scene, &check(&admitted));
         assert_eq!(got, oracle(&scene), "case {case}: {scene:?}");
         passed += u32::from(got.is_empty() && !scene.items.is_empty());
         excused += u32::from(got.is_empty() && !scene.allows.is_empty());
@@ -346,7 +359,7 @@ fn check_agrees_with_the_oracle() {
         }
     }
     // The comparison means nothing unless the generator reaches every outcome.
-    for rule in [0, 1, 2, 3, 4, 8, 9] {
+    for rule in [0, 1, 2, 3, 4, 9] {
         assert!(seen[rule] > 100, "{:?}: {}", RULES[rule], seen[rule]);
     }
     assert!(passed > 100, "clean scenes: {passed}");

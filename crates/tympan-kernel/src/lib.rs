@@ -14,11 +14,13 @@ extern crate alloc;
 
 pub mod check;
 pub mod geom;
+pub mod route;
 pub mod scene;
 pub mod tracks;
 
 pub use check::check;
 pub use geom::Rect;
+pub use route::{check_routes, crossings};
 pub use scene::{Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene, admit};
 
 /// Sub-units in one scene unit. A power of two, so halves and quarters of a unit are exact
