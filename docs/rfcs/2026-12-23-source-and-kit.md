@@ -45,7 +45,8 @@ stations  ingest  validate    archive  forecasts
 
 [box.stations]
 label = "Stations"
-symbol = "sensor"
+note = "every 10 min"
+color = "blue"
 
 [box.ingest]
 label = "Ingest"
@@ -115,6 +116,8 @@ to = "forecasts"
 
 - **Unknown keys are errors.** So are duplicate ids, a name in `areas` with no `[box.<id>]`, a
   box that is placed twice or never, and an area that is not a rectangle.
+- **A box** has a `label`, an optional `note` (a second, quieter line), an optional `symbol`,
+  and kit roles (`color`, `style`). A label may contain `\n`.
 - **Ids** match `[a-z][a-z0-9_-]*`. They are table keys, so they are stable and diffable.
 - **Areas** (D2). Each line is a grid row; names separated by spaces are cells; `.` is an empty
   cell; a name repeated over a rectangle spans it. Rows must have equal cell counts.

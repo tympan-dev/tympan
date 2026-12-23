@@ -88,7 +88,7 @@ $ tympan md check|render FILE.md...                               # Markdown emb
   | `S` | Source: syntax, unknown key, bad id, areas not rectangular, value out of range | error, exit 2 |
   | `K` | Kit: missing file, digest mismatch, unknown role, unsafe symbol | error, exit 2 |
   | `T` | Text: missing glyph, unshapeable run | error, exit 2 |
-  | `G` | Geometry: the checker's rules G001 to G009, track misfit G010, declared type size not met G011 | error, exit 1 |
+  | `G` | Geometry: the checker's rules G001 to G009, track misfit G010, declared type size not met G011, no route without a lane G012 | error, exit 1 |
   | `A` | Exceptions: an `[[allow]]` that matches nothing (A001) | error, exit 1 |
   | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004 | warning |
   | `X` | Export: output too large, snapping made a finding at this size | error, exit 1 |
