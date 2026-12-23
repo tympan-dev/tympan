@@ -67,6 +67,8 @@ on Linux x86_64 only.
   `--geometry` gives for it could be refused (G010), because it was judged by the room that
   lines asked for while ways were tried that were then given up
   ([#135](https://github.com/tympan-dev/tympan/issues/135)).
+- A figure with many routes is drawn faster: a path search asked again unchanged is answered from
+  memory ([#240](https://github.com/tympan-dev/tympan/issues/240)).
 - Straight lines that run on through a box stand at one height, the middle of the row that
   most of their ends share, where all the sides allow it: two lines could meet one box a few
   units apart. A straight line that is left off the middle of a box is a new warning, W017,

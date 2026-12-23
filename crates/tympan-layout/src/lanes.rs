@@ -18,7 +18,7 @@ use crate::grid::Demand;
 use crate::place::{Arrangement, Measured};
 use crate::ports::sideways;
 use crate::route::count;
-use crate::search::{self, Costs, Ground, Point, Wanted};
+use crate::search::{self, Asked, Costs, Ground, Memo, Point, Wanted};
 
 /// Whether a lane's tracks run level.
 pub(crate) fn level(lane: Lane) -> bool {
@@ -233,7 +233,9 @@ fn grown((x0, y0, x1, y1): (i64, i64, i64, i64), by: i64) -> (i64, i64, i64, i64
 }
 
 /// What the searches of one edge keep clear of, but for the other routes.
-pub(crate) struct Around {
+pub(crate) struct Around<'m> {
+    /// Searches made before, of this edge or another.
+    memo: &'m Memo,
     /// The two boxes of the edge.
     own: (Rect, Rect),
     /// Every other box that does not hold an end, and the headings of those that do.
@@ -257,15 +259,15 @@ pub(crate) struct Around {
     pub costs: Costs,
 }
 
-impl Around {
+impl<'m> Around<'m> {
     pub(crate) fn new(
-        measured: &Measured<'_>,
+        measured: &'m Measured<'_>,
         arrangement: &Arrangement,
         from: &Name,
         to: &Name,
         clear: i64,
         near: i64,
-    ) -> Option<Around> {
+    ) -> Option<Around<'m>> {
         let held: BTreeSet<&Name> = [from, to]
             .into_iter()
             .filter_map(|n| measured.boxes.get_key_value(n))
@@ -276,6 +278,7 @@ impl Around {
             arrangement.boxes.get(to)?.rect,
         );
         let mut around = Around {
+            memo: &measured.paths,
             own,
             others: Vec::new(),
             walls: Vec::new(),
@@ -352,16 +355,12 @@ impl Around {
 
     /// Whether the stub meets a box, or comes within `passing` of a heading.
     fn stub_within(&self, port: Point, to: Point, passing: i64) -> bool {
-        let ground = Ground {
-            obstacles: self
-                .others
-                .iter()
-                .copied()
-                .chain(self.headings.iter().map(|&h| grown(sides_of(h), passing)))
-                .collect(),
-            ..Ground::default()
-        };
-        ground.blocked(port, to)
+        let headings = self.headings.iter();
+        self.others
+            .iter()
+            .copied()
+            .chain(headings.map(|&h| grown(sides_of(h), passing)))
+            .any(|obstacle| search::enters(obstacle, port, to))
     }
 
     /// The corners of the best route from `a` to `b`, leaving and entering as given, over the
@@ -444,7 +443,13 @@ impl Around {
             measure(&self.columns, &xs, COLUMN),
             measure(&self.rows, &ys, ROW),
         );
-        let (path, _) = search::path(&ground, &xs, &ys, (&measures.0, &measures.1), &wanted)?;
+        let (path, _) = self.memo.path(Asked {
+            ground,
+            xs,
+            ys,
+            measures,
+            wanted,
+        })?;
         let all: Vec<Point> = std::iter::once(from)
             .chain(path)
             .chain(std::iter::once(to))
