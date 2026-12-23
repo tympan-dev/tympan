@@ -94,6 +94,7 @@ Put joined boxes in neighbouring cells:
 | A side branch or a store | A second row, under the box it belongs to |
 | Several sources, one sink | A column of sources; the sink beside them, spanning their rows |
 | One source, several sinks, or a hub | Mirrored or centred, spanning rows; or a container of the sinks |
+| A hub that several lines should enter level | On the spanning box, try `align = ["center", "stretch"]` |
 | A way back (retry, feedback) | An edge with `lane = "below"` or `"above"`: it takes the nearest free gap on that side |
 | Parts of one thing | A container, with one edge to the whole rather than one per part |
 
