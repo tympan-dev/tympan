@@ -122,7 +122,9 @@ minimum text size is set here.
 `--theme` selects a kit theme. `tympan render f.toml -o f.svg --themes light,dark` writes
 `f.light.svg` and `f.dark.svg`, for use with `<picture>` and `prefers-color-scheme`. Both pass or
 neither is written. Plain SVGs and PNGs carry the digest described below, so they are the same bytes
-that `md render` writes; snapped SVGs and GIFs take the same names and carry no digest.
+that `md render` writes; snapped SVGs and GIFs take the same names and carry no digest. The one report is
+that of the first theme that fails, else of the first, with every warning the others have and the
+first lacks, so that what one theme hides is said whichever order the themes are written in.
 
 ### Markdown (0.2.0)
 
