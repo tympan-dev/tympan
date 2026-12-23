@@ -449,7 +449,7 @@ fn stroked(d: &str, own: B, half: f64) -> B {
     let all = commands(d);
     let points: Vec<(f64, f64)> = all
         .iter()
-        .flat_map(|(_, n)| n.chunks_exact(2).map(|p| (p[0], p[1])))
+        .flat_map(|(_, n)| n.as_chunks().0.iter().map(|&[x, y]| (x, y)))
         .collect();
     let mut ink = own.grown(half);
     let open = all.iter().all(|(letter, _)| *letter != 'Z');
