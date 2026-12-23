@@ -22,9 +22,11 @@ const POINT: i64 = 14 * U;
 /// How far the bumps of a cloud stand out from the room for its words.
 const BUMP: i64 = 14 * U;
 /// The width and height of a person's head.
-const HEAD: i64 = 18 * U;
+const HEAD: i64 = 24 * U;
 /// How far a person's shoulders curve down from the top of the body.
-const DOME: i64 = 14 * U;
+const DOME: i64 = 16 * U;
+/// The round of the two lower corners of a person's body.
+const HIP: i64 = 6 * U;
 /// How far off a single point a line may end and still be on the outline.
 const NEAR: i64 = U;
 
@@ -288,7 +290,10 @@ impl BoxShape {
             (BoxShape::Person, Edge::Left | Edge::Right) => {
                 all(plus(y0, plus(HEAD, DOME)).min(y1), y1)
             }
-            (BoxShape::Person, Edge::Bottom) => all(x0, x1),
+            (BoxShape::Person, Edge::Bottom) => {
+                let centre = mid(x0, x1);
+                all(plus(x0, HIP).min(centre), less(x1, HIP).max(centre))
+            }
             (BoxShape::Rectangle, _) | (BoxShape::Document, Edge::Top) => all(low, high),
             (BoxShape::Cylinder, Edge::Top | Edge::Bottom)
             | (BoxShape::Hexagon | BoxShape::Queue, Edge::Left | Edge::Right) => middle,
@@ -474,6 +479,7 @@ impl BoxShape {
                 let neck = plus(y0, head);
                 let waist = mid(y0, neck);
                 let shoulder = plus(neck, sized(DOME)).min(y1);
+                let hip = sized(HIP).min(wide >> 2).min(tall >> 3);
                 // One path: the head, which touches the body at the neck, and the body.
                 (
                     vec![
@@ -483,8 +489,10 @@ impl BoxShape {
                         quarter((xm, y0), (right, y0), (right, waist)),
                         quarter((right, waist), (right, neck), (xm, neck)),
                         quarter((xm, neck), (x1, neck), (x1, shoulder)),
-                        to(x1, y1),
-                        to(x0, y1),
+                        to(x1, less(y1, hip)),
+                        quarter((x1, less(y1, hip)), (x1, y1), (less(x1, hip), y1)),
+                        to(plus(x0, hip), y1),
+                        quarter((plus(x0, hip), y1), (x0, y1), (x0, less(y1, hip))),
                         to(x0, shoulder),
                         quarter((x0, shoulder), (x0, neck), (xm, neck)),
                         PathCommand::Close,
@@ -496,8 +504,9 @@ impl BoxShape {
                 let bump = sized(BUMP).min(wide >> 2).min(tall >> 2);
                 let (left, right) = (plus(x0, bump), less(x1, bump));
                 let (top, foot) = (plus(y0, bump), less(y1, bump));
-                let third = less(right, left).checked_div(3).unwrap_or_default();
-                let (one, two) = (plus(left, third), less(right, third));
+                // The middle bump is the widest.
+                let side = less(right, left).saturating_mul(5) >> 4;
+                let (one, two) = (plus(left, side), less(right, side));
                 let low = bump.saturating_mul(5) >> 3;
                 // Each bump goes out to its furthest point and back, as two quarters.
                 let up = |a: i64, b: i64, base: i64, out: i64| {

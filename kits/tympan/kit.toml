@@ -152,7 +152,7 @@ padding = [10, 10]
 shape = "person"
 radius = 0
 stroke = 1
-padding = [38, 16, 14, 16]
+padding = [44, 18, 14, 18]
 
 [box.cloud]
 shape = "cloud"
