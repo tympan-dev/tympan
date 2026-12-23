@@ -308,6 +308,18 @@ pub struct Band {
     pub color: Option<Located<Name>>,
 }
 
+/// A span of the x axis, drawn as a tinted band. Spans with one label are named once.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Stretch {
+    /// Its two ends on the scale of the x column: parts of a number, a point in the unit of the
+    /// dates' form, or the index of a category, the second then included.
+    pub x: Located<(i128, i128)>,
+    /// Its name.
+    pub label: Option<Located<String>>,
+    /// A kit colour role.
+    pub color: Option<Located<Name>>,
+}
+
 /// A point of one series that the chart names.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Mark {
@@ -392,6 +404,8 @@ pub struct Chart {
     pub lines: Vec<Level>,
     /// Bands, in source order.
     pub bands: Vec<Band>,
+    /// Spans of the x axis.
+    pub spans: Vec<Stretch>,
     /// Marked points, in source order.
     pub marks: Vec<Mark>,
     /// Width and height of the chart box in sub-units; the default when absent.

@@ -65,3 +65,10 @@ each stack's total; a stack with parts on both sides of zero shows none. `horizo
 down, which suits long or many names: names that do not fit are refused, never turned or cut. Each value is
 written at its bar and then there is no axis; `values = false` draws the axis instead. A series' name stands
 on its bars, or in a key when there is no room.
+
+## Spans of x
+
+`bands` also takes a span of the x axis, in a line or a bar chart: `{ x = ["2026-03", "2026-04"], label = "Works" }`,
+or two categories, both included. Its name stands over it (beside it for lying bars). Spans with the same label
+are named once. Two spans may not cross.
+

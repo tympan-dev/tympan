@@ -207,8 +207,11 @@ fn month_name(month: i64) -> &'static str {
 pub fn moment(x: &XColumn, row: usize) -> String {
     let (form, at) = match x {
         XColumn::Numbers(all) => {
-            let written = all.get(row).map(|v| v.written(v.places()));
-            return minus(&written.unwrap_or_default());
+            let mut written = all
+                .get(row)
+                .map_or_else(String::new, |v| v.written(v.places()));
+            group_four(&mut written);
+            return minus(&written);
         }
         XColumn::Times { form, at } => (*form, at),
         XColumn::Names(names) => return names.get(row).cloned().unwrap_or_default(),
@@ -241,21 +244,14 @@ pub fn moment(x: &XColumn, row: usize) -> String {
     text
 }
 
-/// One style of grouping: where any number is long enough to have a separator, those of four
-/// digits have one too.
-pub fn alike(labels: &mut [String]) {
-    if labels.iter().any(|l| l.contains(',')) {
-        labels.iter_mut().for_each(group_four);
-    }
-}
-
 /// A number as a chart shows it: with the minus sign, which is as wide as a plus, not a hyphen.
 #[must_use]
 pub fn minus(written: &str) -> String {
     written.replace('-', "\u{2212}")
 }
 
-/// Gives a written number of four digits its separator.
+/// Gives a written number of four digits its separator: a chart writes 1,000 as it writes
+/// 10,000, on its axes, at its values and in its labels.
 pub fn group_four(label: &mut String) {
     let start = usize::from(label.starts_with('-'));
     let whole = label.find('.').unwrap_or(label.len());
@@ -274,7 +270,7 @@ fn numbers(low: i128, high: i128, most: usize) -> Vec<Tick> {
         .iter()
         .map(|&at| Number::from_parts(at).map_or_else(String::new, |v| minus(&v.written(places))))
         .collect();
-    alike(&mut labels);
+    labels.iter_mut().for_each(group_four);
     at.into_iter()
         .zip(labels)
         .map(|(at, label)| Tick {
@@ -361,10 +357,13 @@ pub fn x_ticks(x: &XColumn, most: usize) -> Vec<Tick> {
     let form = match x {
         // One value has no step: it is written as it is.
         XColumn::Numbers(all) if low == high => {
-            let label = all.first().map(|v| v.written(v.places()));
+            let mut label = all
+                .first()
+                .map_or_else(String::new, |v| v.written(v.places()));
+            group_four(&mut label);
             return vec![Tick {
                 at: low,
-                label: minus(&label.unwrap_or_default()),
+                label: minus(&label),
                 period: None,
             }];
         }

@@ -525,7 +525,8 @@ fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<Str
         .map(|s| s.values.iter().flatten().count())
         .sum();
     if matches!(chart.kind, Kind::Bar) {
-        of_bars(name, subject, chart.bands.len(), values, faults);
+        let tinted = chart.bands.len() + chart.spans.len();
+        of_bars(name, subject, tinted, values, faults);
         return;
     }
     // Data lines are the wide ones: rules and leaders are one unit.
