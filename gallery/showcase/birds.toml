@@ -1,0 +1,118 @@
+[figure]
+title = "Who is at the bird table?"
+alt = "A key to five visitors. Small birds with a red face or breast are a goldfinch or a robin; small birds without are a blue tit. Large black birds are a blackbird or a crow, told apart by the beak; large ones with white on them are magpies."
+areas = """
+.          size    size     .        .        .
+red        red     .        black    black    black
+goldfinch  robin   bluetit  beak     beak     magpie
+.          .       .        blackbird crow    .
+"""
+
+[box.size]
+align = ["center", "stretch"]
+label = "Bigger than your hand?"
+shape = "hexagon"
+color = "slate"
+
+[box.red]
+align = ["center", "stretch"]
+label = "Any red on it?"
+shape = "hexagon"
+color = "iris"
+
+[box.black]
+align = ["center", "stretch"]
+label = "All black?"
+shape = "hexagon"
+color = "iris"
+
+[box.beak]
+align = ["center", "stretch"]
+label = "Yellow beak?"
+shape = "hexagon"
+color = "iris"
+
+[box.goldfinch]
+label = "Goldfinch"
+note = "red face, gold wing"
+color = "orange"
+
+[box.robin]
+label = "Robin"
+note = "red breast"
+color = "red"
+
+[box.bluetit]
+label = "Blue tit"
+note = "blue cap"
+color = "blue"
+
+[box.magpie]
+label = "Magpie"
+note = "white belly, long tail"
+color = "slate"
+
+[box.blackbird]
+label = "Blackbird"
+note = "sings at dusk"
+color = "jade"
+
+[box.crow]
+label = "Crow"
+note = "walks, not hops"
+color = "cyan"
+
+[[edge]]
+from = "size"
+trunk = "size"
+from_port = "s:1/2"
+to = "red"
+label = "no"
+[[edge]]
+from = "size"
+trunk = "size"
+from_port = "s:1/2"
+to = "black"
+label = "yes"
+[[edge]]
+from = "red"
+trunk = "red"
+from_port = "s:1/2"
+to = "goldfinch"
+label = "face"
+[[edge]]
+from = "red"
+trunk = "red"
+from_port = "s:1/2"
+to = "robin"
+label = "breast"
+[[edge]]
+from = "red"
+trunk = "red"
+from_port = "s:1/2"
+to = "bluetit"
+label = "none"
+[[edge]]
+from = "black"
+trunk = "black"
+from_port = "s:1/2"
+to = "beak"
+label = "yes"
+[[edge]]
+from = "black"
+trunk = "black"
+from_port = "s:1/2"
+to = "magpie"
+label = "no"
+[[edge]]
+from = "beak"
+trunk = "beak"
+from_port = "s:1/2"
+to = "blackbird"
+label = "yes"
+[[edge]]
+from = "beak"
+trunk = "beak"
+from_port = "s:1/2"
+to = "crow"
+label = "no"
