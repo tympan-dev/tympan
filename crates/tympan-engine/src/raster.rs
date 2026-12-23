@@ -18,7 +18,7 @@ use tympan_model::id::ItemRef;
 use tympan_model::placed::Placed;
 use tympan_text::Fonts;
 
-use crate::allows;
+use crate::{allows, meets};
 
 /// Sub-units in a scene unit, and the units of a snapped drawing in a device pixel.
 const ONE: i32 = 1024;
@@ -144,6 +144,10 @@ enum Problem {
     Finding(Finding),
     /// Two items the figure keeps apart, which come to touch.
     Merged(usize, usize),
+    /// An arrowhead that comes to cover a bend or a leg of its own line.
+    Head(usize),
+    /// A box's symbol that comes onto its border or a caption.
+    Symbol(usize),
 }
 
 fn attempt(
@@ -163,6 +167,10 @@ fn attempt(
         .into_iter()
         .map(|(a, b)| Problem::Merged(a, b))
         .collect();
+    let heads = meets::heads(placed.drawing(), &scene, &on_grid);
+    problems.extend(heads.into_iter().map(Problem::Head));
+    let symbols = meets::symbols(&scene, placed.drawing(), &drawing, &on_grid);
+    problems.extend(symbols.into_iter().map(Problem::Symbol));
     match admit(on_grid) {
         Ok(admitted) => problems.extend(
             check(&admitted)
@@ -327,6 +335,7 @@ fn findings(
     for problem in problems {
         let (a, b, what, amounts) = match *problem {
             Problem::Merged(a, b) => (a, Some(b), None, None),
+            Problem::Head(a) | Problem::Symbol(a) => (a, None, None, None),
             Problem::Finding(f) => (f.a, f.b, Some(f.rule), Some((f.dx, f.dy))),
         };
         let items = placed.items();
@@ -337,13 +346,20 @@ fn findings(
         };
         let first = name(a);
         let second = b.map_or_else(String::new, name);
-        let happens = match what {
-            None => format!("closes the gap between {first} and {second}, so they would merge"),
-            Some(rule) => format!(
+        let happens = match (problem, what) {
+            (Problem::Head(_), _) => format!("puts {first} onto a bend of its own line"),
+            (Problem::Symbol(n), _) => format!(
+                "brings the symbol of {} onto its border or its text",
+                name(*n)
+            ),
+            (_, Some(rule)) => format!(
                 "makes a {} finding: {}",
                 Code::of_rule(rule),
                 happened(rule, &first, &second)
             ),
+            (Problem::Merged(..) | Problem::Finding(_), None) => {
+                format!("closes the gap between {first} and {second}, so they would merge")
+            }
         };
         let message =
             format!("At {pixels} x {height} pixels, snapping to whole pixels {happens}. {advice}");

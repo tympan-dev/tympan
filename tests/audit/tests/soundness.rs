@@ -14,67 +14,15 @@ use tympan_engine::Want;
 
 /// Bugs not fixed here, each with its issue and the smallest figure that shows it. The test fails
 /// when one of them stops showing, so that it is taken off the list.
-const KNOWN: &[Known] = &[
-    Known {
-        issue: 77,
-        kind: "text-lines",
-        width: Some(51),
-        source: "[figure]\nareas = \"a\"\n\n[box.a]\nlabel = \"gjpqy\\nÅÉÎ Ž\"\n",
-        matches: lines_of_a_snapped_file,
-    },
-    Known {
-        issue: 78,
-        kind: "edge-self",
-        width: Some(207),
-        source: r#"[figure]
-title = "x"
-areas = """
-b0 . b2
-. . b4
-"""
-
-[box.b0]
-label = "Überprüfung Internationalisation Internationalisation — Queue Internationalisation Ledger Store Internationalisation"
-note = "a"
-symbol = "queue"
-
-[box.b2]
-label = "Store gjpqy"
-symbol = "service"
-
-[box.b4]
-label = "x"
-
-[[edge]]
-from = "b2"
-to = "b4"
-lane = "above"
-"#,
-        matches: at_a_tiny_width,
-    },
-    Known {
-        issue: 104,
-        kind: "on-border",
-        width: Some(100),
-        source: r#"[figure]
-areas = "a b"
-
-[box.a]
-label = "x"
-symbol = "document"
-
-[box.b]
-label = "extraordinarily Internationalisation extraordinarily Internationalisation extraordinarily"
-"#,
-        matches: a_symbol_at_a_tiny_width,
-    },
-];
+const KNOWN: &[Known] = &[];
 
 /// The smallest figures of bugs that were fixed: none may be `ok` and drawn wrong again. Each
-/// drew with a finding when its issue was opened.
-const FIXED: &[(u32, &str)] = &[
+/// drew with a finding when its issue was opened, the plain file or, where a width is given, the
+/// one snapped to it.
+const FIXED: &[(u32, Option<u32>, &str)] = &[
     (
         76,
+        None,
         r#"[figure]
 areas = """
 . b0 b1
@@ -106,6 +54,7 @@ label = "Queue"
     ),
     (
         76,
+        None,
         r#"[figure]
 areas = """
 b1
@@ -128,6 +77,7 @@ label = "Žluťoučký"
     ),
     (
         76,
+        None,
         r#"[figure]
 areas = """
 b0
@@ -148,6 +98,7 @@ lane = "below"
     ),
     (
         76,
+        None,
         r#"[figure]
 areas = """
 b1 .
@@ -180,6 +131,7 @@ to = "b4"
     ),
     (
         82,
+        None,
         r#"[figure]
 areas = """
 b0
@@ -199,6 +151,7 @@ offset = [-16, 22]
     ),
     (
         82,
+        None,
         r#"[figure]
 areas = """
 b0 b1
@@ -228,6 +181,7 @@ label_offset = [-17, -9]
     ),
     (
         82,
+        None,
         r#"[figure]
 areas = """
 b0 b0
@@ -270,6 +224,53 @@ from = "b0-3"
 to = "b0-3"
 "#,
     ),
+    (
+        77,
+        Some(51),
+        "[figure]\nareas = \"a\"\n\n[box.a]\nlabel = \"gjpqy\\nÅÉÎ Ž\"\n",
+    ),
+    (
+        78,
+        Some(207),
+        r#"[figure]
+title = "x"
+areas = """
+b0 . b2
+. . b4
+"""
+
+[box.b0]
+label = "Überprüfung Internationalisation Internationalisation — Queue Internationalisation Ledger Store Internationalisation"
+note = "a"
+symbol = "queue"
+
+[box.b2]
+label = "Store gjpqy"
+symbol = "service"
+
+[box.b4]
+label = "x"
+
+[[edge]]
+from = "b2"
+to = "b4"
+lane = "above"
+"#,
+    ),
+    (
+        104,
+        Some(100),
+        r#"[figure]
+areas = "a b"
+
+[box.a]
+label = "x"
+symbol = "document"
+
+[box.b]
+label = "extraordinarily Internationalisation extraordinarily Internationalisation extraordinarily"
+"#,
+    ),
 ];
 
 struct Known {
@@ -281,33 +282,6 @@ struct Known {
     source: &'static str,
     /// Whether a finding of a generated figure is this bug.
     matches: fn(source: &str, finding: &str) -> bool,
-}
-
-/// Lines of one block in a snapped file, where each baseline is rounded on its own: under 600
-/// pixels, or at any width where marks stacked on a letter leave the lines little room. The
-/// plain file is kept clear by layout.
-fn lines_of_a_snapped_file(source: &str, finding: &str) -> bool {
-    let marks = |c: char| ('\u{300}'..='\u{36f}').contains(&c);
-    kind(finding) == "text-lines"
-        && snapped_to(finding).is_some_and(|w| w < 600 || source.chars().any(marks))
-}
-
-/// A route that runs over itself in a file snapped to under 600 pixels.
-fn at_a_tiny_width(_: &str, finding: &str) -> bool {
-    kind(finding) == "edge-self" && snapped_to(finding).is_some_and(|w| w < 600)
-}
-
-/// A symbol over its box's border in a file snapped to under 600 pixels.
-fn a_symbol_at_a_tiny_width(_: &str, finding: &str) -> bool {
-    kind(finding) == "on-border"
-        && finding.contains("the symbol of")
-        && snapped_to(finding).is_some_and(|w| w < 600)
-}
-
-/// The width a finding of a snapped file names.
-fn snapped_to(finding: &str) -> Option<u32> {
-    let (_, rest) = finding.rsplit_once("(at ")?;
-    rest.strip_suffix(" px)")?.parse().ok()
 }
 
 #[derive(Default)]
@@ -472,8 +446,8 @@ fn the_known_bugs_still_show() {
 
 #[test]
 fn the_fixed_bugs_stay_fixed() {
-    for (issue, source) in FIXED {
-        let looked = look(source.as_bytes(), None);
+    for (issue, width, source) in FIXED {
+        let looked = look(source.as_bytes(), *width);
         assert!(
             looked.faults.is_empty(),
             "#{issue} shows again: {:?}\n{source}",

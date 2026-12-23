@@ -40,6 +40,13 @@ The first render: figures of boxes, containers and edges between neighbours.
   ([#77](https://github.com/tympan-dev/tympan/issues/77)).
 - Numbers in layout messages show at most two decimals, needs rounded up and the room there is
   rounded down, and values the figure states are shown as written.
+- In a PNG or a snapped SVG, two lines of one text no longer run into one another when their
+  baselines round towards each other: the lower one goes a pixel further down
+  ([#77](https://github.com/tympan-dev/tympan/issues/77)).
+- At very small widths an arrowhead could cover a bend of its own line, or a box's symbol reach
+  onto its border, and the report said `ok`. Both are X002, which names a width that works
+  ([#78](https://github.com/tympan-dev/tympan/issues/78),
+  [#104](https://github.com/tympan-dev/tympan/issues/104)).
 
 ### Added
 
