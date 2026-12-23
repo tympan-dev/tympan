@@ -3,7 +3,7 @@
 mod report_schema_support;
 
 use report_schema_support::validate;
-use tympan_engine::{Options, Want, run};
+use tympan_engine::{Options, Want, run, run_with};
 use tympan_model::drawing::OpKind;
 use tympan_model::id::{ChartPart, ItemRef};
 
@@ -447,4 +447,40 @@ fn reference_lines_that_read_as_one_are_a_warning() {
         json.contains("an edge of chart.visits.bands[0].y"),
         "{json}"
     );
+}
+
+#[test]
+fn json_data_draws_the_same_chart_as_the_same_data_inline() {
+    struct One(&'static str);
+    impl tympan_model::chart::DataFiles for One {
+        fn read(&self, _path: &str) -> Option<Vec<u8>> {
+            Some(self.0.as_bytes().to_vec())
+        }
+    }
+    let inline = figure("");
+    let named = inline
+        .split("[chart.visits.data]")
+        .next()
+        .expect("head")
+        .to_string()
+        + "data = \"v.json\"\n";
+    let json = One(r#"[
+        {"month": "2026-01", "north": 120, "south": 90},
+        {"month": "2026-02", "north": 135.5, "south": 95},
+        {"month": "2026-03", "north": null, "south": 100},
+        {"month": "2026-04", "north": 160, "south": 110}
+    ]"#);
+    let options = Options {
+        theme: "",
+        want: Want::Png {
+            width: None,
+            scale: 1,
+        },
+        geometry: false,
+    };
+    let from_file = run_with("v.toml", named.as_bytes(), None, &json, &options).artifact;
+    let from_inline = run("v.toml", inline.as_bytes(), None, &options).artifact;
+    assert!(from_file.is_some());
+    // Pixels carry no digest of the source, which differs.
+    assert_eq!(from_file, from_inline);
 }

@@ -12,9 +12,9 @@ use tympan_model::diag::Code;
 use tympan_model::id::Name;
 use tympan_model::span::{Located, Span};
 
-use crate::csv;
 use crate::read::{Field, Least, Table, bad_name, entries, kind};
 use crate::sink::{Sink, list, meant, quote};
+use crate::{csv, json};
 
 /// The most reference lines, bands or marks of one chart.
 const MOST_OF_A_KIND: usize = 16;
@@ -548,7 +548,7 @@ fn data(sink: &mut Sink, table: &Table<'_, '_>, files: &dyn DataFiles) -> Option
     let field = table.require(
         sink,
         "data",
-        "a .csv file beside the figure, or a table of columns",
+        "a .csv or .json file beside the figure, or a table of columns",
     )?;
     match field.node.value {
         DeValue::Table(inner) => inline(sink, table, &field, inner),
@@ -628,20 +628,24 @@ fn file(
     if !beside(path) {
         return refuse("a data file is named relative to the figure, without `..`.".to_owned());
     }
-    if !path.ends_with(".csv") {
+    let columns = if path.ends_with(".csv") {
+        csv::columns
+    } else if path.ends_with(".json") {
+        json::columns
+    } else {
         return refuse(
-            "a data file is a .csv file, or the data is written inline as \
+            "a data file is a .csv or .json file, or the data is written inline as \
              [chart.<id>.data]."
                 .to_owned(),
         );
-    }
+    };
     let Some(bytes) = files.read(path) else {
         return refuse("there is no such file beside the figure, or it cannot be read.".to_owned());
     };
     if bytes.len() > MAX_DATA_BYTES {
         return refuse(format!("the file is larger than {MAX_DATA_BYTES} bytes."));
     }
-    match csv::columns(&bytes, MAX_VALUES) {
+    match columns(&bytes, MAX_VALUES) {
         Ok(columns) => Some(Data {
             columns,
             place: quote(path),
