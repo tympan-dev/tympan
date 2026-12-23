@@ -1,0 +1,40 @@
+//! Tympan's kernel: the decisions an agent relies on when a report says `ok`.
+//!
+//! Everything here is integer arithmetic over owned data. The crate is `no_std`, has no
+//! dependencies and uses no floating point, so that its functions can be translated by
+//! Charon and Aeneas and proved in Lean 4 (`docs/spec/kernel.md` is the statement of record
+//! for what is proved, what is tested and what is trusted).
+//!
+//! Geometry is measured in sub-units: one scene unit is [`SUBUNITS_PER_UNIT`] sub-units.
+//! A coordinate is admitted only when its magnitude is at most [`COORD_LIMIT`], which keeps
+//! every sum of two coordinates inside `i32` and every product of two inside `i64`.
+#![no_std]
+
+/// Sub-units in one scene unit. A power of two, so halves and quarters of a unit are exact
+/// and every sub-unit count prints as a finite decimal number of scene units.
+pub const SUBUNITS_PER_UNIT: i32 = 1024;
+
+/// The largest canvas side, in scene units.
+pub const CANVAS_LIMIT_UNITS: i32 = 65_536;
+
+/// The largest magnitude of an admitted coordinate, in sub-units: twice the canvas limit,
+/// so that items may be measured a full canvas outside the canvas before being refused.
+pub const COORD_LIMIT: i32 = 2 * CANVAS_LIMIT_UNITS * SUBUNITS_PER_UNIT;
+
+/// The largest export ratio term: a device-pixel width or a scene width of up to 2^16.
+pub const SCALE_LIMIT: i64 = 1 << 16;
+
+// The bounds the rest of the kernel relies on, checked when the crate is compiled.
+const _: () = {
+    // The same limit in the width products are computed in; no cast is involved.
+    let limit: i64 = 1 << 27;
+    assert!(COORD_LIMIT == 1 << 27);
+    // Two admitted coordinates add inside i32 and multiply inside i64.
+    assert!(i32::MAX - COORD_LIMIT >= COORD_LIMIT);
+    assert!(limit.checked_mul(limit).is_some());
+    // A coordinate scaled by an export ratio term stays inside i64 with room to add.
+    assert!(limit.checked_mul(SCALE_LIMIT * 4).is_some());
+    // 1/1024 = 0.0009765625 exactly: every sub-unit count is a decimal of at most ten places.
+    assert!(SUBUNITS_PER_UNIT == 1 << 10);
+    assert!(10_i64.pow(10) % (1 << 10) == 0);
+};

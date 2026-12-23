@@ -1,0 +1,43 @@
+# Tympan workspace. Crate map, tiers and dependency direction:
+# docs/rfcs/2026-12-23-architecture.md. Tiers (kernel/core/edge) are tauten's trust
+# boundary; layers are the declared order inside them (a crate may use earlier layers only).
+[workspace]
+resolver = "3"
+members = [
+    "crates/tympan-kernel",
+    "crates/tympan-model",
+    "crates/tympan-source",
+    "crates/tympan-kit",
+    "crates/tympan-text",
+    "crates/tympan-layout",
+    "crates/tympan-export",
+    "crates/tympan-engine",
+    "crates/tympan",
+]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98"
+repository = "https://github.com/tympan-dev/tympan"
+homepage = "https://tympan-dev.github.io"
+license = "MIT"
+publish = false
+
+[workspace.metadata.tauten]
+layers = ["kernel", "model", "source", "kit", "text", "layout", "export", "engine", "main"]
+
+[workspace.dependencies]
+tympan-kernel = { path = "crates/tympan-kernel" }
+tympan-model = { path = "crates/tympan-model" }
+tympan-source = { path = "crates/tympan-source" }
+tympan-kit = { path = "crates/tympan-kit" }
+tympan-text = { path = "crates/tympan-text" }
+tympan-layout = { path = "crates/tympan-layout" }
+tympan-export = { path = "crates/tympan-export" }
+tympan-engine = { path = "crates/tympan-engine" }
+
+# TAU-H001: release builds check integer overflow.
+[profile.release]
+overflow-checks = true
+strip = "symbols"

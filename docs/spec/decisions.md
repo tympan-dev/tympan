@@ -1,0 +1,54 @@
+# Decision log
+
+Decisions that shape Tympan, with who made them. A design lives in its RFC; this file is the
+short list to check before proposing something that contradicts one.
+
+## Accepted by the owner, 2026-12-23
+
+| # | Decision | Recorded in |
+|---|---|---|
+| D1 | Kernel geometry is integers, unit 1/1024 of a scene unit, with a canvas cap that rules out overflow. Text widths round up before checking, so rounding can cause a false alarm but never a false `ok`. Glyph outlines, curves, gradients and antialiasing stay in floating point outside the kernel; curves are checked by a conservative outline. | [kernel](../rfcs/2026-12-23-kernel-and-checker.md) |
+| D2 | The source is TOML with CSS-like grid areas. Nested boxes stay flat: each box is its own table with its own areas. Edges are an ordered array of tables. | [source and kit](../rfcs/2026-12-23-source-and-kit.md) |
+| D3 | Tracks fit their content by default and are fixed on request. | [source and kit](../rfcs/2026-12-23-source-and-kit.md) |
+| D4 | Geometry problems are errors, taste issues are warnings, and exceptions are declared in the source with a reason. | [kernel](../rfcs/2026-12-23-kernel-and-checker.md), [diagnostics](../rfcs/2026-12-23-diagnostics-and-cli.md) |
+| D5 | SVG text is outlined by default; selectable text is an option. | [export](../rfcs/2026-12-23-export-and-snapping.md) |
+| D6 | Architecture figures, pipelines and feedback loops first; sequence diagrams second. | [architecture](../rfcs/2026-12-23-architecture.md) |
+
+Also settled with the owner in the same discussion:
+
+- **Scope.** The author states the arrangement; Tympan measures, sizes, routes, places labels,
+  checks and draws. It is not an automatic layout engine. Auto-layout may come later as a helper
+  that proposes a grid.
+- **Outputs.** SVG and PNG first; Markdown embedding through committed images plus a staleness
+  check; GIF next.
+- **Wanted.** Overrides for gaps, sizes, ports, waypoints and exact offsets, all still checked;
+  diagnostics with stable codes, exact measurements, source locations and fixes tried before
+  being offered; one polished kit in light and dark with plain boxes as well as symbols; pixel
+  snapping per export size; prove the checker first.
+- **Verification.** Formally verified as far as is feasible, on the shipped Rust through Charon
+  and Aeneas, scheduled so proofs do not delay the first real renders. TLA+ does not apply to a
+  batch compiler.
+- **D-stop.** If about ten gallery figures are not clearly better than D2 0.12 with the same kit
+  at the end of the first milestone, stop the renderer and keep only the kit and the checker.
+- **Delegation.** Agents working on Tympan may accept RFCs, merge, and manage issues and
+  milestones. The owner can overrule.
+
+## Accepted under the owner's delegation, 2026-12-23
+
+Proposals by the founding agent. Each is open to the owner's revision.
+
+| # | Decision | Recorded in |
+|---|---|---|
+| P1 | Nine crates in a star around `tympan-model`: stage crates depend on the model and never on each other; only the engine knows them all. | architecture |
+| P2 | Linux x86_64 only. SVG bytes are expected stable everywhere; PNG bytes are promised only there. | architecture |
+| P3 | The kernel sees only axis-aligned rectangles with roles (box, label, segment, mark). Coordinates are `i32` sub-units with magnitude at most 2^27; a scene has at most 4,096 items. | kernel |
+| P4 | Rules G001 to G009 and their meanings; perpendicular crossings are a warning, running along another edge is an error. | kernel |
+| P5 | An `[[allow]]` that matches nothing is an error (A001). | kernel, source |
+| P6 | Theorem list T0 to T7 and its schedule: soundness for boxes and labels in 0.1.0 off the render path; routes, exactness, tracks, snapping and print size in 0.2.0. | kernel |
+| P7 | Figures name kit roles only; raw fonts and colours live in kits. Sizes in the source have at most three decimal places. | source and kit |
+| P8 | Key names and the override table (`columns`, `gap`, `align`, `offset`, `from_port`, `lane`, `via`, `label_offset`, `[figure.target]`). The syntax freezes at 0.1.0. | source and kit |
+| P9 | Report `tympan.report/v1`; codes of one letter and three digits in classes S, K, T, G, A, W, X, I; exit statuses 0, 1, 2; a failed run writes nothing. | diagnostics |
+| P10 | Snapping rounds to the nearest device pixel with ties upward, snaps text as a block, and the snapped scene is checked again. PNG limits: 16,384 pixels a side, 64 million in all. | export |
+| P11 | Third parties: `toml` 1.x, `harfrust` and `skrifa` for text, `resvg` and `tiny-skia` for rasters, `serde` and `serde_json`. None in the kernel. | architecture |
+| P12 | The built-in kit starts from DM Sans and Space Grotesk (SIL Open Font License) and the prototype's four-hue palette. | source and kit |
+| P13 | A declared type-size target that is not met is an error (G011), since the author stated the requirement. | diagnostics |

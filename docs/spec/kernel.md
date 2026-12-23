@@ -1,0 +1,25 @@
+# The kernel: statement of record
+
+This file says what is proved, what is tested and what is trusted about `tympan-kernel`. It
+changes only when the facts change.
+
+## Today
+
+| Item | Standing |
+|---|---|
+| Constants `SUBUNITS_PER_UNIT`, `CANVAS_LIMIT_UNITS`, `COORD_LIMIT`, `SCALE_LIMIT` and the overflow bounds between them | Checked by the compiler (constant assertions in `src/lib.rs`) |
+| Everything else | Not written yet |
+
+**No theorem is proved.** There is no `proofs/` directory yet; issue
+[#22](https://github.com/tympan-dev/tympan/issues/22) sets it up.
+
+## Planned
+
+The theorems, their statements and their schedule are in the
+[kernel RFC](../rfcs/2026-12-23-kernel-and-checker.md). The trust statement for the whole
+pipeline (what the theorems are conditional on) is in the
+[architecture RFC](../rfcs/2026-12-23-architecture.md).
+
+A claim moves from "planned" to "proved" in this file only when `cargo tauten proofs` has
+recorded it in `proofs/claims.json`: the Lean theorem builds over the Charon/Aeneas translation
+of the shipped function, the axiom audit passes, and every mutant named for the claim breaks it.

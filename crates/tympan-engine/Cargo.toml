@@ -1,0 +1,22 @@
+[package]
+name = "tympan-engine"
+description = "The pipeline: source to report and artifacts, including trying suggested fixes before offering them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.tauten]
+tier = "core"
+layer = "engine"
+
+[dependencies]
+tympan-kernel = { workspace = true }
+tympan-model = { workspace = true }
+tympan-source = { workspace = true }
+tympan-kit = { workspace = true }
+tympan-text = { workspace = true }
+tympan-layout = { workspace = true }
+tympan-export = { workspace = true }

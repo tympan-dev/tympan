@@ -1,0 +1,27 @@
+name: Feature or design proposal
+description: Propose a capability or a change to intended behaviour.
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to draw or do?
+      description: A concrete figure or workflow and what it cannot do today. Use an invented example.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would success look like?
+      description: An observable result - a source snippet and the figure or report you would expect.
+    validations:
+      required: true
+  - type: textarea
+    id: contracts
+    attributes:
+      label: Which contracts might change?
+      description: For example the source format, the kit format, the JSON report or codes, CLI flags, output bytes, a kernel rule. Link any relevant RFC.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds considered

@@ -1,0 +1,50 @@
+name: Rendering defect
+description: Something is drawn wrong, soft, misplaced, clipped or overlapping.
+labels: ["bug", "rendering-defect", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "A rendering defect is closed only with a fixture that reproduces it, so please give the smallest figure that shows the problem. Use an invented example: no real system names or private details."
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: The smallest figure file that shows the defect, and the kit and theme if not the defaults.
+      render: toml
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Attach the rendered file (SVG or PNG) and a screenshot or crop of the defect. Paste the JSON report too; say whether it reported `ok`.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should have been drawn. A sketch, a measurement or a marked-up crop helps.
+    validations:
+      required: true
+  - type: input
+    id: scale
+    attributes:
+      label: Scale
+      description: The export width and scale for a PNG (`--width 830 --scale 2`), or the displayed size and device pixel ratio for an SVG.
+    validations:
+      required: true
+  - type: input
+    id: viewer
+    attributes:
+      label: Viewer
+      description: Where you looked - for example Chromium 143 on Linux, the GitHub web UI, an image viewer.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tympan version
+      description: Paste `tympan --version`, or the source commit.
+    validations:
+      required: true

@@ -1,0 +1,16 @@
+[package]
+name = "tympan"
+description = "The tympan command line: files in, figures and a JSON report out."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.tauten]
+tier = "edge"
+layer = "main"
+
+[dependencies]
+tympan-engine = { workspace = true }

@@ -1,0 +1,54 @@
+# Tympan RFCs
+
+Start with a [GitHub issue](https://github.com/tympan-dev/tympan/issues). Issues track the
+problem, the work and its closure; [milestones](https://github.com/tympan-dev/tympan/milestones)
+group accepted work by release, or `Later`. An RFC records a design and why it was chosen.
+
+## When to write an RFC
+
+The source format; the kit format; the JSON report, codes and exit statuses; CLI commands and
+flags; a new kernel rule or a change to a theorem; output bytes (SVG structure, snapping rules);
+a new third-party dependency or platform; any exception to `AGENTS.md`. **Not** for bug fixes,
+kit refinements, new fixtures or upkeep. See [Contributing](../../CONTRIBUTING.md) and
+[Governance](../../GOVERNANCE.md).
+
+## Propose and decide
+
+1. Find or open the issue. `needs-rfc` means the design must be settled before implementation.
+2. Copy [0000-template.md](0000-template.md) to `YYYY-MM-DD-kebab-title.md`. Use the drafting
+   date, not a serial number; keep the filename on retitle. Heading `# RFC: Title`. Link the
+   issue both ways, apply `rfc`, add an index row below.
+3. Put **proof obligations before the design** for kernel changes: the theorems by name and
+   statement, the mutants, and what stays tested or trusted.
+4. **Acceptance.** The owner accepts or rejects. Under the owner's standing delegation
+   ([Governance](../../GOVERNANCE.md)), an agent working on Tympan may also accept an RFC it is
+   satisfied with, recording "accepted under the owner's delegation" with the date in the
+   decision log. The owner can overrule either way at any time. An RFC whose decision is costly
+   to reverse and uncertain stays a draft, with the open question stated for the owner.
+5. Implementation PRs use `Refs #N`, or `Closes #N` for the final delivered scope, and update the
+   RFC's `implementation` field and index row in the same change.
+
+## Front matter
+
+| Field | Meaning |
+|---|---|
+| `rfc`, `title` | Filename stem and heading text. |
+| `status` | `draft`, `accepted`, `rejected` or `superseded`. |
+| `implementation` | `not-started`, `in-progress`, `partial`, `complete`, `removed` or `n/a`. Describes the agreed scope, not whether the document was merged. |
+| `authors`, `created`, `updated` | Authors, drafting date, last material revision (`YYYY-MM-DD`). |
+| `issue`, `milestone` | Tracking issue URL and milestone title; `null` when none. |
+| `supersedes`, `superseded_by`, `blocked_on` | Lists of RFC ids, or for blockers, issue URLs or owner questions. |
+
+Front matter is authoritative for RFC status and implementation; GitHub is authoritative for
+issue state and scheduling. `scripts/rfc_frontmatter.py` (part of `scripts/gate`) checks the
+values and that each index row agrees with its file.
+
+## Index
+
+| RFC | Created | Decision | Implementation | Tracking issue |
+|---|---|---|---|---|
+| [Architecture: crates, tiers, the pipeline and what is trusted](2026-12-23-architecture.md) | 2026-12-23 | accepted | in-progress | [#1](https://github.com/tympan-dev/tympan/issues/1) |
+| [The kernel: integer geometry, the checker and its theorems](2026-12-23-kernel-and-checker.md) | 2026-12-23 | accepted | not-started | [#2](https://github.com/tympan-dev/tympan/issues/2) |
+| [The source format and the kit format](2026-12-23-source-and-kit.md) | 2026-12-23 | accepted | not-started | [#3](https://github.com/tympan-dev/tympan/issues/3) |
+| [Diagnostics, the JSON report and the command line](2026-12-23-diagnostics-and-cli.md) | 2026-12-23 | accepted | not-started | [#4](https://github.com/tympan-dev/tympan/issues/4) |
+| [Export: SVG, PNG and pixel snapping](2026-12-23-export-and-snapping.md) | 2026-12-23 | accepted | not-started | [#5](https://github.com/tympan-dev/tympan/issues/5) |

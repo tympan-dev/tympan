@@ -1,0 +1,30 @@
+#!/bin/sh
+# The local gate: everything that must pass before a commit lands on main. Fails on the first
+# problem and prints GATE OK at the end.
+#
+# Needs: Rust 1.98.0 with rustfmt and clippy, cargo-tauten 0.10.x, cargo-deny, Python 3.11+.
+# Runs offline: fetch crates and the advisory database beforehand (CONTRIBUTING.md).
+#
+# There is no proof stage yet because there are no proofs: it is added with proofs/ (see the
+# 0.1.0 milestone) and must then fail when a recorded claim is stale or unproved.
+set -eu
+cd "$(dirname "$0")/.."
+export CARGO_NET_OFFLINE=true
+step() { printf '\n== %s\n' "$*"; }
+
+step "dependency policy (offline)"; cargo deny --offline check
+step "fmt";                         cargo fmt --all -- --check
+step "clippy";                      cargo clippy --workspace --all-targets --locked -- -D warnings
+step "tests";                       cargo test --workspace --locked
+step "tauten check (baseline must stay empty)"
+cargo tauten check
+python3 - <<'PY'
+import json, sys
+if json.load(open("tauten-baseline.json")).get("entries"):
+    sys.exit("tauten-baseline.json is not empty: the baseline never grows")
+PY
+step "stage crates stay independent"; python3 scripts/check_star.py
+step "process files"
+python3 scripts/rfc_frontmatter.py --self-test
+python3 scripts/rfc_frontmatter.py
+printf '\nGATE OK\n'

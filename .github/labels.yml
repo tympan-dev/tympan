@@ -1,0 +1,31 @@
+# Label taxonomy (GOVERNANCE.md). Applied by scripts/labels.sh.
+- {name: bug, color: d73a4a, description: "Type: broken behaviour"}
+- {name: enhancement, color: a2eeef, description: "Type: new capability"}
+- {name: documentation, color: 0075ca, description: "Type: documentation"}
+- {name: needs-triage, color: fbca04, description: "Awaiting a decision"}
+- {name: accepted, color: 0e8a16, description: "This outcome is wanted"}
+- {name: declined, color: e4e669, description: "Not pursued (closed as not planned)"}
+- {name: blocked, color: b60205, description: "Cannot proceed: dependency linked"}
+- {name: needs-owner, color: d93f0b, description: "One question only the owner can settle"}
+- {name: needs-rfc, color: 5319e7, description: "A design decision is required first"}
+- {name: rfc, color: 5319e7, description: "Tracks a specific RFC (linked both ways)"}
+- {name: needs-proof, color: 5319e7, description: "A kernel function owes a Lean theorem"}
+- {name: rendering-defect, color: d73a4a, description: "Drawn wrong; closed only with a fixture"}
+- {name: parallel, color: 0e8a16, description: "Can run alongside the other parallel issues of its group"}
+- {name: "priority/first", color: 0e8a16, description: "First work packet in its milestone"}
+- {name: "size/S", color: c2e0c6, description: "Small: one focused PR"}
+- {name: "size/M", color: bfd4f2, description: "Medium"}
+- {name: "size/L", color: f9d0c4, description: "Large: consider splitting"}
+- {name: "area/kernel", color: 1d76db, description: "tympan-kernel and proofs"}
+- {name: "area/model", color: 1d76db, description: "Contracts between stages"}
+- {name: "area/source", color: 1d76db, description: "The TOML source format"}
+- {name: "area/kit", color: 1d76db, description: "Kits: fonts, colour, styles, symbols"}
+- {name: "area/text", color: 1d76db, description: "Shaping and measurement"}
+- {name: "area/layout", color: 1d76db, description: "Placement, routing, labels"}
+- {name: "area/export", color: 1d76db, description: "SVG, PNG, snapping"}
+- {name: "area/engine", color: 1d76db, description: "Pipeline, report, CLI"}
+- {name: "area/gallery", color: 1d76db, description: "Gallery figures and comparisons"}
+- {name: "area/process", color: 1d76db, description: "Build, gate, CI, docs, release"}
+- {name: "good first issue", color: 7057ff, description: "Good for newcomers"}
+- {name: "help wanted", color: 008672, description: "Outside help welcome"}
+- {name: dependencies, color: 0366d6, description: "Dependency update"}

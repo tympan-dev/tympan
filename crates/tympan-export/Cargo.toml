@@ -1,0 +1,17 @@
+[package]
+name = "tympan-export"
+description = "Export: the drawing to SVG and, after per-size pixel snapping, to PNG."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.tauten]
+tier = "core"
+layer = "export"
+
+[dependencies]
+tympan-kernel = { workspace = true }
+tympan-model = { workspace = true }

@@ -1,0 +1,94 @@
+# AGENTS.md: working agreements for Tympan
+
+Tympan is a diagram typesetter for AI agents. The author states the arrangement in a small TOML
+file (boxes on a grid, edges between them); Tympan measures the text, sizes the tracks, routes
+the edges, places the labels, **checks the finished geometry** and draws SVG and PNG. It reports
+in JSON. It is not an automatic layout engine. The workspace rules in `~/workspace/AGENTS.md`
+apply; this file adds to them.
+
+Authority, in order: the owner's instructions; this file; `docs/spec/decisions.md` (D1 to D6 are
+the owner's own decisions); the RFCs in `docs/rfcs/`; `docs/spec/`.
+
+## State of the project
+
+Bootstrap. The crates are skeletons; the design is in five accepted RFCs; the work is in the
+`0.1.0` milestone. Read the milestone description before picking an issue: it gives the order
+and says which issues can run at the same time.
+
+## Build and test
+
+```
+scripts/gate              # dependency policy, fmt, clippy -D warnings, tests, cargo tauten check, empty baseline, RFC front matter
+cargo tauten check        # must report 0 errors; tauten-baseline.json is empty and never grows
+```
+
+Needs Rust 1.98.0, cargo-tauten 0.10.x, cargo-deny and Python 3.11+. The gate runs offline.
+`AGENTS.tauten.md` is the generated tauten profile (do not edit; `cargo tauten init
+--refresh-profile`). Where it and this file disagree, this file wins.
+
+## Hard rules
+
+1. **A report never says `ok` for a figure the checker did not pass.** Do not add a path that
+   writes an artifact without running `check`, and do not downgrade a geometry error to make a
+   figure pass. Exceptions are declared in the figure's source with a reason.
+2. **Round outward.** Ink is rounded up, room is rounded down. A rounding choice that could turn
+   a real overlap into `ok` is a bug, however small.
+3. **Kernel code** (`tympan-kernel`): `no_std`, no dependencies, no floats, no `as` casts, no
+   `unwrap`, no indexing, no closures or iterator chains; owned data; `while` over `get`. It must
+   stay inside what Charon and Aeneas translate. Never weaken a theorem, a mutant or a test to
+   pass; say what is proved and what is only tested (`docs/spec/kernel.md` is the record).
+4. **Stage crates do not depend on each other.** `source`, `kit`, `text`, `layout` and `export`
+   depend on `tympan-model` (and the kernel where the RFC says so). A type two stages share goes
+   in the model. Only `tympan-engine` wires stages together; only `tympan` touches files.
+5. **Deterministic output.** No clock, randomness, `HashMap` iteration, system fonts, environment
+   or network anywhere in the output path. The same inputs give the same bytes.
+6. **A rendering defect is closed only with a fixture** that reproduces it, and a PR that changes
+   what is drawn shows before and after renders at 1x and 2x.
+7. **Codes are forever.** A diagnostic code is never reused or re-meant. A new code comes with
+   its catalogue entry and a fixture.
+8. **Fixes are tried before they are offered.** Never emit a suggested edit that the engine has
+   not applied and re-checked.
+9. **Examples are invented.** Figures, fixtures and docs use neutral made-up subjects. Nothing
+   from anyone's job, no real system names, no personal details, no local paths.
+10. No `#[allow]`; an exception is `#[expect(lint, reason = "...")]`, never in the kernel. No
+    `todo!()`, `unimplemented!()` or stubbed behaviour. Do not grow the tauten baseline.
+11. Fonts, symbols and any other third-party asset come with their licence file and a line in
+    `NOTICE.md`, in the same change.
+12. Docs, the diagnostics catalogue, the CHANGELOG and the RFC's `implementation` field are
+    updated in the same change as the behaviour.
+
+## Issues, milestones, RFCs
+
+All work is a GitHub issue in a milestone; a commit names its issue (`Refs #N`, `Closes #N` on
+the finishing one). Designs that are costly to reverse are RFCs in `docs/rfcs/` with proof
+obligations first.
+
+**Delegation.** The owner has delegated day-to-day authority for Tympan: an agent working on it
+may accept an RFC it is satisfied with, merge to `main` once the gate passes, and create, label,
+schedule and close issues and milestones. Record a delegated acceptance as "accepted under the
+owner's delegation" with the date. The owner can overrule anything. Leave an RFC as a draft, with
+the question stated, when a decision is both costly to reverse and uncertain. Do not publish to
+crates.io or any registry, cut a release, push a tag, or register anything without the owner.
+
+Close an issue only when the work is on `main` and gated. Process: `GOVERNANCE.md`,
+`CONTRIBUTING.md`, labels in `.github/labels.yml`.
+
+## CI
+
+There are no GitHub Actions workflows. `scripts/gate` on the committed tree is the qualification
+today. Registration with the local Buildbot is tracked in an issue; do not edit `ci-infra` from
+here.
+
+## Where things are
+
+| Path | Holds |
+|---|---|
+| `crates/tympan-kernel` | Integer geometry, the checker, track sizing, snapping (tier `kernel`) |
+| `crates/tympan-model` | Contracts between stages (core) |
+| `crates/tympan-source`, `-kit`, `-text`, `-layout`, `-export` | The stages (core), independent of each other |
+| `crates/tympan-engine` | The pipeline and the report (core) |
+| `crates/tympan` | `main` (edge) |
+| `docs/rfcs/` | Accepted designs; `docs/spec/decisions.md` the decision log; `docs/spec/kernel.md` what is proved |
+| `docs/prior/` | Notes and sources carried over from the Plate prototype |
+| `assets/` | The logo; `docs/studies/` a design study used in the README |
+| `scripts/` | `gate`, `rfc_frontmatter.py`, `labels.sh` |

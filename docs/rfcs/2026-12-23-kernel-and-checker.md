@@ -1,0 +1,215 @@
+---
+rfc: "2026-12-23-kernel-and-checker"
+title: "The kernel: integer geometry, the checker and its theorems"
+status: accepted
+implementation: not-started
+authors:
+  - claude
+created: 2026-12-23
+updated: 2026-12-23
+issue: https://github.com/tympan-dev/tympan/issues/2
+milestone: "0.1.0"
+supersedes: []
+superseded_by: []
+blocked_on: []
+---
+
+# RFC: The kernel: integer geometry, the checker and its theorems
+
+## Summary and motivation
+
+`tympan-kernel` holds the decisions an agent relies on when a report says `ok`: whether a scene
+is admitted, whether it passes, how tracks are sized, and where coordinates land on a pixel
+grid. It is integer-only, `no_std`, dependency-free Rust, written in the subset Charon and
+Aeneas translate, and the shipped code (not a mirror of it) is what the Lean theorems are about.
+
+The kernel sees only **axis-aligned rectangles with roles**. It never sees text, curves, colour
+or fonts. Everything curved or antialiased is represented to it by a rectangle that contains it.
+That keeps the proofs to interval arithmetic and makes every rounding go in the safe direction.
+
+## Observable behaviour
+
+A user never calls the kernel. They observe it through the report: `ok: true` exactly when the
+kernel returned no finding and nothing else failed, and geometry diagnostics that carry the
+kernel's exact measurements.
+
+## Proof obligations
+
+### Numbers
+
+- One scene unit is **1024 sub-units**. Coordinates are `i32` sub-units. (D1.)
+- A canvas side is at most 65,536 scene units. An admitted coordinate has magnitude at most
+  `COORD_LIMIT = 2^27` sub-units, twice the canvas limit, so an item can be measured a full
+  canvas outside before it is refused rather than wrapped.
+- Sums of two admitted coordinates fit `i32`. Products are computed in `i64`:
+  `2^27 * 2^27 = 2^54`. Export ratios have terms of at most `2^16`, so `coord * ratio` is below
+  `2^43`.
+- The kernel uses no floating point (TAU-N003), no `as` casts, no indexing, no `unwrap`.
+  Arithmetic is checked; the totality theorems show the checks never fire on admitted input.
+
+A sub-unit count is an exact decimal of at most ten places (`1/1024 = 0.0009765625`) and an
+exact IEEE double, so reports and SVG can print scene units without rounding.
+
+### Types
+
+```rust
+pub struct Rect { pub x0: i32, pub y0: i32, pub x1: i32, pub y1: i32 }   // x0 <= x1, y0 <= y1; [x0, x1) x [y0, y1)
+
+pub enum Role {
+    Box,        // a node or a container
+    Label,      // a text block: `rect` is its ink bounds, `slot` its reserved room
+    Segment,    // one straight, stroked piece of a route, including stroke width
+    Mark,       // an arrowhead, a start dot, anything else an edge paints
+}
+
+pub struct Item {
+    pub role: Role,
+    pub rect: Rect,
+    pub slot: Rect,        // Label only; equal to `rect` otherwise
+    pub parent: u32,       // index of the enclosing Box, or NONE; must be smaller than own index
+    pub edge: u32,         // owning edge for Segment, Mark and edge Label, or NONE
+}
+
+pub struct Edge { pub from: u32, pub to: u32, pub first: u32, pub count: u32 }  // endpoint boxes; its segments in order
+
+pub struct Allow { pub rule: Rule, pub a: u32, pub b: u32 }   // a declared exception; b is NONE for one-item rules
+
+pub struct Scene {
+    pub canvas: Rect,
+    pub clearance: i32,    // least distance between unrelated boxes, >= 0
+    pub items: Vec<Item>,
+    pub edges: Vec<Edge>,
+    pub allows: Vec<Allow>,
+}
+
+pub struct Finding { pub rule: Rule, pub a: u32, pub b: u32, pub dx: i32, pub dy: i32 }
+
+pub fn admit(scene: Scene) -> Result<Admitted, Refusal>;   // bounds, well-formed rects, valid indexes, parent < child
+pub fn check(scene: &Admitted) -> Vec<Finding>;            // empty means ok; order is by (rule, a, b)
+```
+
+Rectangles are half-open, so two boxes that share a border do not overlap. Rounding outside the
+kernel always goes outward for ink and inward for room: a text advance is rounded up, a slot is
+rounded down. Rounding can therefore cause a false alarm of less than one sub-unit and never a
+false `ok`.
+
+### Checker semantics
+
+Write `anc(i)` for the set of ancestors of item `i` through `parent`, and say two items are
+*related* when one is an ancestor of the other. For every item and pair not covered by an
+`Allow`:
+
+| Rule | Code | Violated when |
+|---|---|---|
+| `OutsideCanvas` | G001 | an item's `rect` (and a label's `slot`) is not inside `canvas` |
+| `OutsideParent` | G002 | a box, or a label owned by a box, is not inside its parent's `rect` |
+| `BoxOverlap` | G003 | two unrelated boxes are closer than `clearance` on both axes (overlap is the case distance < 0) |
+| `LabelOverflow` | G004 | a label's ink `rect` is not inside its `slot` |
+| `LabelCollision` | G005 | two labels' slots intersect, or a label slot intersects a box that is not its owner or an ancestor of its owner |
+| `EdgeThroughBox` | G006 | a segment or mark intersects a box that is not an ancestor of either endpoint of its edge. The endpoints themselves count: a route stops at the border |
+| `EdgeOverlap` | G007 | segments of two different edges intersect in a rectangle longer than both stroke widths (they run along each other). A perpendicular crossing is not this rule |
+| `EdgeOverLabel` | G008 | a segment or mark intersects a label slot, its own edge's label included |
+| `RouteBroken` | G009 | an edge's segments are not a chain: consecutive segments do not share a corner square, the first does not touch the `from` box border or the last the `to` box border |
+
+`dx` and `dy` are the exact amounts, in sub-units, by which the rule is violated (the size of the
+intersection, or the missing clearance, or the overflow per axis). They are what the diagnostics
+print and what a fix needs.
+
+Perpendicular crossings of two edges are counted by a separate total function
+`crossings(&Admitted) -> Vec<(u32, u32)>` and reported as a warning (W001), because a crossing
+is a matter of taste (D4).
+
+An `Allow` that matches no violation is itself a finding (`UnusedAllow`, A001). An exception
+must name what it excuses and stay true, the way `#[expect]` does.
+
+Curves are judged by a conservative outline. A route's rounded elbow lies inside the square
+where its two segments meet, and the square is inside the union of the two segment rectangles
+(each segment is extended by half the stroke width at a corner). So checking the sharp,
+rectangular route is conservative for the drawn, rounded one. A rounded box is judged by its
+bounding rectangle, a symbol by its declared bounds.
+
+### Theorems
+
+Names are the intended Lean names under `Tympan.Kernel`. Each claim gets mutants that must break
+it (for example `<` swapped for `<=` on touching boxes, a pair loop that stops one short,
+clearance dropped, an `Allow` matched on the rule alone).
+
+| # | Theorem | Statement | Milestone |
+|---|---|---|---|
+| T0 | `admit_total`, `check_total`, and one per public function | Every public function returns for every input; on admitted scenes no arithmetic check fires | 0.1.0 for `check`, rest 0.2.0 |
+| T1 | `check_sound_boxes` | If `check s = []` then every item is inside the canvas, every child inside its parent, and every pair of unrelated boxes is at least `clearance` apart, except pairs named by an `Allow` | 0.1.0 |
+| T2 | `check_sound_labels` | If `check s = []` then every label's ink is inside its slot, and no slot meets another slot or a foreign box, except as allowed | 0.1.0 |
+| T3 | `check_sound_routes` | If `check s = []` then every edge is a connected chain from its `from` box border to its `to` box border, and no segment or mark meets a foreign box, a label slot or a parallel segment of another edge, except as allowed | 0.2.0 |
+| T1c | `check_exact` | Conversely, every finding names a real violation with the exact `dx`, `dy`. No false alarms inside the kernel | 0.2.0 |
+| T4 | `tracks_fit`, `tracks_tile` | `size_tracks` returns offsets that are ordered and disjoint, each track at least its content size, or exactly its fixed size, consecutive tracks separated by exactly their gap, and the total equal to the sum. A fixed size smaller than content is an error, never a silent clip | 0.2.0 |
+| T5 | `snap_monotone`, `snap_near`, `snap_on_grid`, `snap_width_positive` | At export ratio `P/W`, snapping preserves order and equality of coordinates (joined endpoints stay joined, disjoint rectangles stay disjoint), moves a coordinate by at most half a device pixel, returns whole device pixels, and gives every rule a width of at least one pixel | 0.2.0 |
+| T6 | `print_size_exact` | `em * mm * 720 >= min_pt * width * 254` decides the declared minimum type size exactly | 0.2.0 |
+| T7 | `decimal_roundtrip` | Printing sub-units as scene units and parsing them back is the identity | Later |
+
+Not theorems: determinism (a tier property enforced by lint: no floats, no `HashMap`, no clock)
+and edit stability (layout functions do not take label text for anchors; that is a signature,
+not a proof).
+
+### What the theorems do not cover
+
+They are conditional on the scene describing the drawing. Three things connect the two and are
+tested, not proved: the measured text rectangles contain the ink, symbols paint inside their
+declared bounds, and the exporter draws each item inside its checked rectangle. The
+[architecture RFC](2026-12-23-architecture.md) lists the tests.
+
+## Design and boundaries
+
+- Crate `tympan-kernel`, tier `kernel`. Modules: `geom` (Rect, predicates), `scene` (types,
+  `admit`), `check`, `route`, `tracks`, `snap`, `print`. One file each, so the work can be split.
+- Proofs live in `proofs/`, set up by `cargo tauten init --proofs tympan-kernel`, with
+  `proofs/claims.toml` naming one claim per public function, `Audit.lean` restricting axioms to
+  Lean's three standard ones, and a mutant per claim. The pinned toolchain is the one tauten
+  ships (`lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd` at the time of writing).
+- Kernel code follows the translation subset: `while` loops over `get`, owned `Vec`, enums and
+  `match`, at most one early-returning loop per function, no closures, iterator chains or trait
+  objects.
+- The pairwise rules are quadratic in the number of items. A scene is admitted with at most
+  4,096 items, which bounds the work at about 16 million rectangle tests.
+- TLA+ is not used. A batch compiler has no interleavings to model.
+
+## Compatibility and reversibility
+
+The sub-unit (1024) and the coordinate limit are baked into every stored coordinate, golden file
+and theorem; changing them later is expensive. The rule list can grow. Removing a rule or
+weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the claims.
+
+## Alternatives
+
+- **1/64 sub-units** (FreeType's 26.6). Enough for half-pixels but coarse for text advances at
+  small sizes; 1/1024 costs nothing with the canvas cap and gives exact tenths of a percent.
+  Superseded by the owner's decision D1.
+- **Exact rationals.** Unbounded growth and harder proofs for no visible gain.
+- **A Lean specification mirrored in Rust and tied by vectors** (deburr's approach). Weaker:
+  the theorem is about the mirror. The owner asked for proofs of the shipped Rust.
+- **Proving the router.** Search code changes often and its correctness is exactly what the
+  checker decides afterwards. Check the route; do not prove the search.
+
+## Evidence and rollout
+
+1. `geom`, `scene`, `check` for boxes and labels, with property tests against a brute-force
+   oracle. The proof scaffold and T0 to T2 run alongside, off the path to the first render.
+2. `tracks` and `snap`, tested first, proved in 0.2.0.
+3. Route rules and T3 once the router's segment model has survived the gallery.
+
+## Unresolved questions
+
+- Whether `clearance` should be per pair of styles rather than per scene. Per scene until a
+  figure needs otherwise.
+- Whether snapping needs a preservation theorem for labels (text is translated, not scaled, by
+  snapping). Until then the snapped scene is simply checked again.
+
+## Decision log
+
+- 2026-12-23: Integer kernel geometry at 1/1024 of a scene unit with a canvas cap; text widths
+  rounded up before checking; curves checked by a conservative outline; prove the checker first.
+  Accepted by the owner (D1, and the "prove the checker first" direction).
+- 2026-12-23: Geometry problems are errors and taste issues are warnings, with exceptions
+  declared in the source. Accepted by the owner (D4).
+- 2026-12-23: The coordinate limit, the item cap, the rectangle-only scene, the rule list and
+  codes, `UnusedAllow` as an error, crossings as a warning, the theorem list and its schedule
+  were accepted under the owner's delegation, 2026-12-23. Open to the owner's revision.

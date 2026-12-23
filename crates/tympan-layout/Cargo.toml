@@ -1,0 +1,17 @@
+[package]
+name = "tympan-layout"
+description = "Placement: track sizing, ports, routing, label slots and overrides, producing the checked scene and the drawing."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.tauten]
+tier = "core"
+layer = "layout"
+
+[dependencies]
+tympan-kernel = { workspace = true }
+tympan-model = { workspace = true }

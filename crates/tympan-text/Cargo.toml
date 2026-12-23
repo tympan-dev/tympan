@@ -1,0 +1,16 @@
+[package]
+name = "tympan-text"
+description = "Text: shaping with locked font files, integer measurement rounded up, glyph outlines for export."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.tauten]
+tier = "core"
+layer = "text"
+
+[dependencies]
+tympan-model = { workspace = true }

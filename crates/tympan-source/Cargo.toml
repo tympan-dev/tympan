@@ -1,0 +1,16 @@
+[package]
+name = "tympan-source"
+description = "The TOML source format: parsing into the figure model with source spans, grid areas, and source diagnostics."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.tauten]
+tier = "core"
+layer = "source"
+
+[dependencies]
+tympan-model = { workspace = true }

@@ -1,0 +1,16 @@
+[package]
+name = "tympan-kit"
+description = "Kits: fonts, colour roles, box and edge styles, symbols with declared bounds and ports, light and dark themes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.tauten]
+tier = "core"
+layer = "kit"
+
+[dependencies]
+tympan-model = { workspace = true }

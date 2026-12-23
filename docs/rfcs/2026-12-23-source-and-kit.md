@@ -1,0 +1,286 @@
+---
+rfc: "2026-12-23-source-and-kit"
+title: "The source format and the kit format"
+status: accepted
+implementation: not-started
+authors:
+  - claude
+created: 2026-12-23
+updated: 2026-12-23
+issue: https://github.com/tympan-dev/tympan/issues/3
+milestone: "0.1.0"
+supersedes: []
+superseded_by: []
+blocked_on: []
+---
+
+# RFC: The source format and the kit format
+
+## Summary and motivation
+
+A figure is one TOML file that says what exists and how it is arranged. A kit is a directory
+that says how things look. The two are separate so that a figure can change without touching
+its appearance and a kit can be refined once for every figure.
+
+The format is designed for an author who cannot see: an agent writes it, reads a JSON report,
+and edits again. So the arrangement is written as a picture of the grid (CSS `grid-template-areas`),
+every key is checked, every value has a source location, and there is exactly one way to place
+a thing.
+
+Not in this RFC: sequence diagrams (their own RFC, second priority by D6), automatic layout,
+text wrapping, non-Latin fallback fonts.
+
+## Observable behaviour
+
+### A figure
+
+```toml
+[figure]
+title = "Readings from station to forecast"
+alt = "Stations send readings to ingest. Valid readings are archived and feed four forecast views. Rejected readings wait in quarantine and can be replayed."
+areas = """
+stations  ingest  validate    archive  forecasts
+.         .       quarantine  .        forecasts
+"""
+
+[box.stations]
+label = "Stations"
+symbol = "sensor"
+
+[box.ingest]
+label = "Ingest"
+
+[box.validate]
+label = "Validate"
+
+[box.archive]
+label = "Archive"
+symbol = "store"
+color = "jade"
+
+[box.quarantine]
+label = "Quarantine"
+color = "orange"
+
+[box.forecasts]
+label = "Forecasts"
+areas = """
+hourly  daily
+alerts  map
+"""
+
+[box.hourly]
+label = "Hourly"
+
+[box.daily]
+label = "Daily"
+
+[box.alerts]
+label = "Alerts"
+
+[box.map]
+label = "Map"
+
+[[edge]]
+from = "stations"
+to = "ingest"
+label = "readings"
+
+[[edge]]
+from = "ingest"
+to = "validate"
+
+[[edge]]
+from = "validate"
+to = "archive"
+label = "valid"
+
+[[edge]]
+from = "validate"
+to = "quarantine"
+label = "rejected"
+
+[[edge]]
+from = "quarantine"
+to = "ingest"
+label = "replay"
+lane = "below"
+
+[[edge]]
+from = "archive"
+to = "forecasts"
+```
+
+### Rules of the format
+
+- **Unknown keys are errors.** So are duplicate ids, a name in `areas` with no `[box.<id>]`, a
+  box that is placed twice or never, and an area that is not a rectangle.
+- **Ids** match `[a-z][a-z0-9_-]*`. They are table keys, so they are stable and diffable.
+- **Areas** (D2). Each line is a grid row; names separated by spaces are cells; `.` is an empty
+  cell; a name repeated over a rectangle spans it. Rows must have equal cell counts.
+- **Nesting stays flat** (D2). A box becomes a container by having its own `areas`. Its children
+  are ordinary `[box.<id>]` tables. Every box is named in exactly one `areas`, the figure's or
+  one container's. There are no nested tables to indent and no paths to get wrong.
+- **Edges are an ordered array** (D2). Order is meaningful: it decides which edge gets the first
+  track in a shared channel, and it never changes behind the author's back. An edge may carry an
+  `id`; otherwise it is addressed as `edge[n]` in diagnostics.
+- **Tracks fit their content by default** (D3). Column widths and row heights are the largest
+  content in the track. Gaps start at the kit's gap and grow to hold the routes and labels that
+  pass through them.
+
+### Overrides
+
+Every override is still checked. An override that causes a misfit is an error with the exact
+shortfall, never a silent clip.
+
+| Where | Key | Meaning |
+|---|---|---|
+| `[figure]` or a container | `columns`, `rows` | One entry per track: `"fit"` or a size in scene units. `columns = ["fit", 240, "fit"]` |
+| `[figure]` or a container | `gap`, `column_gap`, `row_gap` | A size, or one entry per gap. A gap smaller than what its routes and labels need is an error |
+| `[figure]` or a container | `padding` | Room between a container's border and its grid |
+| `[box.<id>]` | `width`, `height`, `min_width`, `min_height` | Fixed or minimum size |
+| `[box.<id>]` | `align` | Where a box sits in a larger cell: `center` (default), `start`, `end`, `stretch`, per axis |
+| `[box.<id>]` | `offset = [dx, dy]` | Exact displacement from the aligned position, in scene units |
+| `[[edge]]` | `from_port`, `to_port` | A side and optionally a position: `"e"`, `"s"`, `"e:1/3"`, `"n:+12"` |
+| `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the grid that holds both ends |
+| `[[edge]]` | `via = [[x, y], ...]` | Explicit waypoints in scene units; the route must still be orthogonal |
+| `[[edge]]` | `label_at`, `label_offset = [dx, dy]` | Which segment carries the label and an exact nudge |
+| anywhere a style applies | `color`, `style`, `text` | A kit role by name; never a raw font or hex in the figure |
+| `[figure]` | `kit`, `theme` | Which kit and which of its themes (`light`, `dark`) |
+| `[figure.target]` | `width_mm`, `min_pt` | The size the figure will be placed at and the smallest type allowed there |
+
+Sizes are decimal scene units with at most three decimal places in the source; they convert to
+sub-units exactly or the value is refused.
+
+### Declared exceptions
+
+```toml
+[[allow]]
+code = "G003"
+items = ["badge", "archive"]
+reason = "The badge is meant to sit on the corner of the archive."
+```
+
+An exception names a geometry code, the items it covers and a reason (D4). An exception that
+matches nothing is an error, so stale ones cannot hide new problems.
+
+### A kit
+
+```text
+kits/tympan/
+  kit.toml
+  fonts/        DMSans-Variable.ttf, SpaceGrotesk-Variable.ttf, OFL.txt for each
+  symbols/      store.svg, queue.svg, ...
+```
+
+```toml
+kit = 1
+name = "tympan"
+
+[font.sans]
+file = "fonts/DMSans-Variable.ttf"
+sha256 = "..."
+
+[text.box]             # a text role
+font = "sans"
+size = 16
+weight = 650
+tracking = 0
+features = ["kern", "liga"]
+line_height = 22
+
+[theme.light]
+paper = "oklch(99% 0.003 95)"
+ink = "oklch(24% 0.04 270)"
+
+[theme.light.color.jade]   # a colour role: one hue, derived tints
+base = "oklch(66% 0.15 170)"
+# fill, stroke and label tints are derived by the kit's rules unless given
+
+[box.plain]
+radius = 8
+stroke = 1.5
+padding = [14, 18]
+
+[edge.default]
+stroke = 1.5
+corner = 8
+head = "arrow"         # geometry scales with stroke
+label_gap = 6          # label sits above its line; the line is never interrupted
+
+[symbol.store]
+file = "symbols/store.svg"
+bounds = [-32, -32, 64, 64]
+ports = { n = [0, -32], e = [32, 0], s = [0, 32], w = [-32, 0] }
+```
+
+- A kit is versioned (`kit = 1`), self-contained and offline: font files are named with their
+  SHA-256, symbols are a safe SVG subset (paths, basic shapes, groups, transforms, linear
+  gradients; no scripts, text, images or external references).
+- Colours are authored in OKLCH or hex and compiled to sRGB when the kit is resolved. That
+  conversion uses floating point in `tympan-kit`, outside the kernel.
+- A symbol declares its bounds and ports. Bounds are tested by rasterising the symbol.
+- One built-in kit, `tympan`, ships inside the binary: a light and a dark theme, a plain box and
+  a container that are designed as carefully as the symbols, a small set of symbols, two
+  typefaces under the SIL Open Font License.
+- A figure names roles, never raw values. Fine control of typography (family, size, weight,
+  tracking, features, line height) and colour lives in the kit, where it is set once. A figure
+  that needs something the kit lacks points at a local kit that extends the built-in one
+  (`extends = "tympan"`).
+
+## Proof obligations
+
+None directly: parsing and kit resolution are tested, not proved. The format is shaped so the
+proved parts apply: sizes convert to sub-units exactly, text measurement is rounded outward,
+and track sizing is a kernel function (T4 in the [kernel RFC](2026-12-23-kernel-and-checker.md)).
+
+## Design and boundaries
+
+- `tympan-source` owns the figure format; `tympan-kit` owns kits. Both produce types defined in
+  `tympan-model` and neither depends on the other.
+- Every parsed value keeps its byte span and TOML path (`box.archive.width`, `edge[4].lane`), so
+  a diagnostic can point at it and a fix can name the edit.
+- The parser accepts TOML 1.1. It never panics on hostile input and bounds its work: at most
+  4,096 items and 1 MiB of source.
+- A JSON Schema for the figure format is generated from the same definitions and committed, for
+  tools that want to validate before running Tympan.
+
+## Compatibility and reversibility
+
+The syntax above is the working design, not yet a frozen contract: it becomes one at 0.1.0, and
+changes after that need an RFC amendment. Before 1.0 a figure file carries no format version;
+whether to require one at 1.0 is an open question below.
+
+## Alternatives
+
+- **A custom text language** like D2's. Friendlier to type, but agents write TOML correctly
+  today, unknown-key rejection is free, and spans come with the parser.
+- **Nested tables for nested boxes** (`[box.forecasts.box.hourly]`). Rejected by D2: paths grow
+  with depth and moving a box between containers rewrites its key.
+- **Explicit row and column numbers** instead of areas. Harder to read and to diff; the areas
+  block shows the figure's shape at a glance.
+- **Raw fonts and colours in the figure.** Rejected: it makes every figure its own kit.
+
+## Evidence and rollout
+
+Parser fixtures for every rule above, a mutation fuzz run that must not panic, and the ten
+gallery figures written in the format. If fewer than eight of the ten can be expressed without
+`via` waypoints or `offset`, the format is not finished.
+
+## Unresolved questions
+
+- Whether a figure should carry a format version from 1.0.
+- Multi-line labels: explicit `\n` is supported from the start; automatic wrapping to a width
+  waits for evidence that it is needed.
+- Named ports on symbols beyond the four sides.
+
+## Decision log
+
+- 2026-12-23: TOML with CSS-like grid areas; nested boxes stay flat, each box its own table with
+  its own areas; edges are an ordered array of tables. Accepted by the owner (D2).
+- 2026-12-23: Tracks fit their content by default and are fixed on request. Accepted by the
+  owner (D3).
+- 2026-12-23: Exceptions are declared in the source with a reason. Accepted by the owner (D4).
+- 2026-12-23: The key names, the override table, ports and lanes syntax, the role-only rule for
+  figures, the kit layout and the built-in kit's contents were accepted under the owner's
+  delegation, 2026-12-23. Open to the owner's revision; the syntax freezes at 0.1.0.

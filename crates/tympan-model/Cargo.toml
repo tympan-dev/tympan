@@ -1,0 +1,16 @@
+[package]
+name = "tympan-model"
+description = "Shared contracts of the Tympan pipeline: identifiers, source spans, the figure, the resolved kit, measured text, the drawing, diagnostics and the report."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.tauten]
+tier = "core"
+layer = "model"
+
+[dependencies]
+tympan-kernel = { workspace = true }
