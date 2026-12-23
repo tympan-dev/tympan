@@ -42,6 +42,21 @@ const LIGHT_TEXT: u32 = 144;
 /// [`ExportError::MissingOutline`] when `outlines` lacks a glyph of the drawing and
 /// [`ExportError::Encode`] when the encoder fails.
 pub fn png(drawing_px: &Drawing, outlines: &dyn Outlines) -> Result<Vec<u8>, ExportError> {
+    png_at(drawing_px, outlines, None)
+}
+
+/// As [`png()`], and the file states its density in a `pHYs` chunk: `per_metre` pixels to a
+/// metre, both ways. A program that places an image by its density then shows it at the size
+/// the figure was made for, whatever its scale. `None`, or nought, writes no such chunk.
+///
+/// # Errors
+///
+/// As [`png()`].
+pub fn png_at(
+    drawing_px: &Drawing,
+    outlines: &dyn Outlines,
+    per_metre: Option<u32>,
+) -> Result<Vec<u8>, ExportError> {
     let across = drawing_px.width.checked_div(PIXEL).unwrap_or(0);
     let down = drawing_px.height.checked_div(PIXEL).unwrap_or(0);
     // The height is already a whole number of pixels, so the size checks itself.
@@ -50,7 +65,7 @@ pub fn png(drawing_px: &Drawing, outlines: &dyn Outlines) -> Result<Vec<u8>, Exp
     for op in &drawing_px.ops {
         canvas.op(&op.kind, outlines)?;
     }
-    canvas.encode()
+    canvas.encode(per_metre.filter(|&density| density > 0))
 }
 
 /// An `i32` as `f32` without a cast, exact below `2^24`.
@@ -415,7 +430,7 @@ impl Canvas {
         }
     }
 
-    fn encode(self) -> Result<Vec<u8>, ExportError> {
+    fn encode(self, per_metre: Option<u32>) -> Result<Vec<u8>, ExportError> {
         let failed = |error: png::EncodingError| ExportError::Encode(error.to_string());
         let mut out = Vec::new();
         let mut encoder = png::Encoder::new(&mut out, self.width, self.height);
@@ -423,6 +438,13 @@ impl Canvas {
         encoder.set_depth(png::BitDepth::Eight);
         encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
         encoder.set_compression(png::Compression::Balanced);
+        if let Some(density) = per_metre {
+            encoder.set_pixel_dims(Some(png::PixelDimensions {
+                xppu: density,
+                yppu: density,
+                unit: png::Unit::Meter,
+            }));
+        }
         let mut writer = encoder.write_header().map_err(failed)?;
         writer.write_image_data(&self.data).map_err(failed)?;
         writer.finish().map_err(failed)?;
