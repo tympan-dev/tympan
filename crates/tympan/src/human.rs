@@ -1,7 +1,8 @@
 //! `--format text`: the report for a person.
 
 use tympan_engine::{
-    ChangeOp, Changes, Comparison, Diagnostic, Fix, Report, RouteChange, Severity, Units,
+    ChangeOp, Changes, ChartChanges, Comparison, Diagnostic, Fix, Report, RouteChange, Severity,
+    Units,
 };
 
 pub fn render(report: &Report) -> String {
@@ -78,8 +79,14 @@ fn went(dx: Units, dy: Units) -> String {
 
 /// `changes` for a person: the source, the canvas, what the edit names and what followed.
 fn compared(changes: &Changes) -> String {
+    let shared: String = changes
+        .chart
+        .iter()
+        .flat_map(|chart| &chart.shared_files)
+        .map(|file| format!("  data: {file} is the same file for both versions, as it is now\n"))
+        .collect();
     if changes.same {
-        return format!("\nno changes against {}\n", changes.before);
+        return format!("\nno changes against {}\n{shared}", changes.before);
     }
     let mut out = format!("\nchanges against {}:\n", changes.before);
     let mut line = |text: String| {
@@ -118,6 +125,10 @@ fn compared(changes: &Changes) -> String {
             short(canvas.after.width),
             short(canvas.after.height)
         ));
+    }
+    shared.lines().map(str::to_owned).for_each(&mut line);
+    if let Some(chart) = &changes.chart {
+        data(chart).into_iter().for_each(&mut line);
     }
     if !changes.added.is_empty() {
         line(format!("  new: {}", changes.added.join(", ")));
@@ -191,6 +202,77 @@ fn compared(changes: &Changes) -> String {
     }
     line(format!("  unmoved: {} other(s)", changes.unmoved));
     out
+}
+
+/// The data and axes of a chart, one line to each thing that differs, and what stayed.
+fn data(chart: &ChartChanges) -> Vec<String> {
+    let mut lines = Vec::new();
+    if chart.rows_added > 0 || chart.rows_removed > 0 {
+        lines.push(format!(
+            "  data: {} row(s) added, {} removed",
+            chart.rows_added, chart.rows_removed
+        ));
+    }
+    if !chart.series_added.is_empty() {
+        lines.push(format!("  new series: {}", chart.series_added.join(", ")));
+    }
+    if !chart.series_removed.is_empty() {
+        let gone = chart.series_removed.join(", ");
+        lines.push(format!("  series gone: {gone}"));
+    }
+    for series in &chart.values {
+        let mut said: Vec<String> = [(series.added, "added"), (series.removed, "removed")]
+            .into_iter()
+            .filter(|&(n, _)| n > 0)
+            .map(|(n, what)| format!("{n} {what}"))
+            .collect();
+        if let Some(most) = &series.largest {
+            said.push(format!(
+                "{} changed, most at {}: {} -> {}",
+                series.changed, most.x, most.before, most.after
+            ));
+        }
+        lines.push(format!(
+            "  values of {}: {}",
+            series.column,
+            said.join(", ")
+        ));
+    }
+    if let Some(x) = &chart.x {
+        let (a, b) = (&x.before, &x.after);
+        lines.push(format!(
+            "  x axis: {} to {} -> {} to {}",
+            a.from, a.to, b.from, b.to
+        ));
+    }
+    if let Some(y) = &chart.y {
+        let (a, b) = (&y.before, &y.after);
+        lines.push(format!(
+            "  y axis: {} to {} ({} ticks) -> {} to {} ({} ticks)",
+            a.from, a.to, a.count, b.from, b.to, b.count
+        ));
+    }
+    for mark in &chart.marks {
+        let (a, b) = (&mark.before, &mark.after);
+        lines.push(format!(
+            "  point of {}: {}, {} -> {}, {}",
+            mark.id, a.x, a.value, b.x, b.value
+        ));
+    }
+    let mut stayed = Vec::new();
+    if !chart.series_same.is_empty() {
+        stayed.push(format!("the values of {}", chart.series_same.join(", ")));
+    }
+    if chart.x.is_none() {
+        stayed.push("the x axis".to_owned());
+    }
+    if chart.y.is_none() {
+        stayed.push("the y axis".to_owned());
+    }
+    if !stayed.is_empty() {
+        lines.push(format!("  stayed: {}", stayed.join(", ")));
+    }
+    lines
 }
 
 pub fn described(diagnostic: &Diagnostic) -> String {

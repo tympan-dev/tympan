@@ -15,6 +15,7 @@ changes only when the facts change.
 | `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported. Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is tested only |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | **Proved** (T5, below). Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
+| `fit`: `fit_lines`, `fit`, `fit_top`, `fit_bottom` | **Proved** (T8, below). Also tested: every height of the kit faces at every size from 4 to 200 pixels of the em. That anything is drawn through them is not yet so: no exporter calls them |
 | Everything else | Not written yet |
 
 ## Proved
@@ -103,6 +104,27 @@ most `2^16` pixels), and every coordinate:
 These are about the five functions. That each shape of an export is drawn through them, and that
 snapping leaves no overlap, is what the exporters' tests and the second check of the snapped scene
 hold, not a theorem.
+
+### Fitted heights
+
+For every `Fit` that `fit_lines` makes (`fit_lines_spec`: exactly for `0 < x`, `0 <= over`,
+`x + over < cap <= 65536`, `0 < upem <= 16384`, `0 < size <= 2^24` and capitals at most `2^30`
+sub-units high), and every `i32` height:
+
+| Theorem | Then |
+|---|---|
+| `fit_total` | `fit_lines` returns whatever it is given, and `fit`, `fit_top`, `fit_bottom` return on every height |
+| `fit_monotone`, `fit_top_monotone`, `fit_bottom_monotone` | no two heights change order |
+| `fit_bounds` | what `fit` gives for a letter is between `fit_bottom` and `fit_top` of the same height |
+| `fit_covers` | a point of any letter whose height is between `lo` and `hi` is drawn between `fit_bottom lo` and `fit_top hi` |
+| `fit_on_grid` | the baseline stays at zero; a line a letter takes goes to a whole pixel; `0 <` lowercase `<` capitals |
+| `fit_level` | an overshoot under half a pixel is levelled, when asked: onto the lowercase's line, the capitals' and the baseline |
+| `fit_near` | where neither line needed its floor of a pixel, a height ends at most half a pixel above where the size alone puts it, and less than half a pixel, the levelled overshoot and a sub-unit below; under the levelled band nothing moves |
+
+`fit_covers` is about heights and these functions. That the outline points of a letter are all
+put through `fit`, that the rectangle given to the checker is `fit_top` of its highest point and
+`fit_bottom` of its lowest, and that both are rounded outward, is the callers' to hold and to
+test.
 
 ### Geometry
 

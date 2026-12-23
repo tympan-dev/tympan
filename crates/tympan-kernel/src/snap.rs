@@ -89,7 +89,7 @@ pub fn snap_span(centre: i32, width: i32, r: &Ratio) -> (i32, i32) {
 }
 
 /// `n / d` rounded down, for a positive `d`; zero for a zero `d`, which no [`Ratio`] gives.
-fn floor_div(n: i64, d: i64) -> i64 {
+pub(crate) fn floor_div(n: i64, d: i64) -> i64 {
     match n.checked_div(d) {
         Some(quotient) => match n.checked_rem(d) {
             Some(rest) => {
@@ -107,7 +107,7 @@ fn floor_div(n: i64, d: i64) -> i64 {
 
 /// The nearest `i32`. The translation models no signed `try_from` and the kernel casts nothing,
 /// so a value in range is read from its low four bytes, which hold it exactly.
-fn narrow(v: i64) -> i32 {
+pub(crate) fn narrow(v: i64) -> i32 {
     if v > i64::from(i32::MAX) {
         i32::MAX
     } else if v < i64::from(i32::MIN) {

@@ -117,7 +117,7 @@ description = "The chart names a column the data does not have, or the columns d
 [S023]
 slug = "earlier-version-unusable"
 severity = "error"
-description = "The earlier version given with --before cannot be read, is not a figure or cannot be laid out, so nothing was compared. The message says why. Give the figure's source as it was; in git, git show HEAD:path/figure.toml piped into --before -."
+description = "The earlier version given with --before cannot be read, is not a figure, cannot be laid out or is a chart where the figure is not (or the other way round), so nothing was compared. The message says why. Give the figure's source as it was; in git, git show HEAD:path/figure.toml piped into --before -."
 
 [S024]
 slug = "colour-name-taken"

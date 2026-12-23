@@ -217,11 +217,18 @@ fn carry_out(job: &Job) -> Printed {
         None => run_with(&name, &source, kit_files, &data, &options),
         Some(path) => {
             let earlier = files::read_earlier(path).map_err(|error| error.to_string());
+            // The earlier version reads its data and its kit beside itself. Standard input is
+            // in no folder, so it reads them beside the figure.
+            let beside = if path == std::path::Path::new("-") {
+                DirData::of(&job.figure)
+            } else {
+                DirData::of(path)
+            };
             let before = Before {
                 name: &path.to_string_lossy(),
                 source: earlier.as_deref().map_err(String::as_str),
             };
-            run_against_with(&name, &source, before, kit_files, &data, &options)
+            run_against_with(&name, &source, before, kit_files, &data, &beside, &options)
         }
     };
 

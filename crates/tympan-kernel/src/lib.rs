@@ -13,6 +13,7 @@
 extern crate alloc;
 
 pub mod check;
+pub mod fit;
 pub mod geom;
 pub mod route;
 pub mod scene;
@@ -21,6 +22,7 @@ pub mod stroke;
 pub mod tracks;
 
 pub use check::check;
+pub use fit::{Fit, Lines, Takes, fit, fit_bottom, fit_lines, fit_top};
 pub use geom::{Point, Rect};
 pub use route::{check_routes, crossings};
 pub use scene::{Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene, Stroke, admit};

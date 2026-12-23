@@ -909,6 +909,115 @@ pub struct ChangedRoute {
     pub after: Vec<[Units; 2]>,
 }
 
+/// What differs between two versions of a chart's data, and in what its axes show. Series are
+/// matched by their column and rows by their x.
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct ChartChanges {
+    /// Rows whose x is new.
+    pub rows_added: usize,
+    /// Rows whose x is gone.
+    pub rows_removed: usize,
+    /// The columns of series that are new.
+    pub series_added: Vec<String>,
+    /// The columns of series that are gone.
+    pub series_removed: Vec<String>,
+    /// The series of both versions whose values differ.
+    pub values: Vec<SeriesChange>,
+    /// The columns of the series with the same values at the same x.
+    pub series_same: Vec<String>,
+    /// The ends of the x axis; absent when they are as they were.
+    pub x: Option<AxisChange>,
+    /// The ends and ticks of the value axis; absent when they are as they were or either
+    /// version draws no axis.
+    pub y: Option<AxisChange>,
+    /// Marked points that are now at another x or value.
+    pub marks: Vec<MarkChange>,
+    /// Data files that both versions read, as the later one names them: the earlier data is
+    /// not known, only what the file holds now.
+    pub shared_files: Vec<String>,
+}
+
+impl ChartChanges {
+    /// Neither the data, an axis nor a marked point differs.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.rows_added == 0
+            && self.rows_removed == 0
+            && self.series_added.is_empty()
+            && self.series_removed.is_empty()
+            && self.values.is_empty()
+            && self.x.is_none()
+            && self.y.is_none()
+            && self.marks.is_empty()
+    }
+}
+
+/// How the values of one series differ, counted, with the largest change.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct SeriesChange {
+    /// Its column.
+    pub column: String,
+    /// Values at an x that had none.
+    pub added: usize,
+    /// Values gone: their row went, or they are missing now.
+    pub removed: usize,
+    /// Values that differ.
+    pub changed: usize,
+    /// The one of `changed` that differs most, the first of equals.
+    pub largest: Option<ValueChange>,
+}
+
+/// One value before and after.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ValueChange {
+    /// Its x, as a chart writes it.
+    pub x: String,
+    /// The earlier value.
+    pub before: String,
+    /// The later value.
+    pub after: String,
+}
+
+/// What an axis showed and shows.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct AxisChange {
+    /// Earlier.
+    pub before: AxisEnds,
+    /// Later.
+    pub after: AxisEnds,
+}
+
+/// The ends of an axis, as a chart writes them.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct AxisEnds {
+    /// The low or first end.
+    pub from: String,
+    /// The high or last end.
+    pub to: String,
+    /// The ticks of a value axis, the points of an x axis.
+    pub count: usize,
+}
+
+/// A marked point that is now elsewhere in the data.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct MarkChange {
+    /// As the later version names it: `visits.mark[0]`.
+    pub id: String,
+    /// The earlier x and value.
+    pub before: ValuePoint,
+    /// The later ones.
+    pub after: ValuePoint,
+}
+
+/// A point of a series.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ValuePoint {
+    /// Its x, as a chart writes it.
+    pub x: String,
+    /// Its value.
+    pub value: String,
+}
+
 /// What differs from an earlier version of the figure, for `check --before`.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct Changes {
@@ -930,6 +1039,8 @@ pub struct Changes {
     pub resized: Vec<Resized>,
     /// Routes whose shape or crossings changed.
     pub routes: Vec<ChangedRoute>,
+    /// What differs in a chart's data and axes; absent for a figure of boxes.
+    pub chart: Option<ChartChanges>,
     /// How many things are exactly where and as they were.
     pub unmoved: usize,
 }
