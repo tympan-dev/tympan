@@ -28,12 +28,24 @@ on Linux x86_64 only.
 
 ### Changed
 
+- Lines of different colours that share a stem no longer paint over each other: the shared
+  stretch is drawn in the kit's neutral line colour, up to where the lines part
+  ([#173](https://github.com/tympan-dev/tympan/issues/173)).
+- A port layout places stands at least 8 units from a corner of its box, also where the kit's
+  boxes are square. The built-in kit's figures are as before
+  ([#202](https://github.com/tympan-dev/tympan/issues/202)).
 - A 1 on a value axis keeps its own width where other digits follow it, so that "115" no
   longer reads "1 1 5"; a font with tabular figures sets the axis with its own
   ([#192](https://github.com/tympan-dev/tympan/issues/192)).
 - A line that goes round the outside of a figure keeps the margin, and so does a label beside
   it: where either would stand in the margin, the figure moves right and down and the canvas
   grows, with every route as it was ([#196](https://github.com/tympan-dev/tympan/issues/196)).
+- Text stands by one rule in diagrams and charts: every baseline is on a whole unit, so the
+  SVG shown at its own size or at twice it has sharp baselines; a line is centred in its box
+  by its capitals, whatever room the kit's font leaves above and below them; and a title or a
+  container's heading set flush left starts with its ink on the edge, in line with what stands
+  under it. Text moves by less than a unit and no figure changes size
+  ([#188](https://github.com/tympan-dev/tympan/issues/188)).
 
 ### Fixed
 

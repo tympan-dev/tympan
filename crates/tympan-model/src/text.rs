@@ -4,7 +4,7 @@
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 //! [kernel RFC, "Types"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#types
 
-use tympan_kernel::Rect;
+use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
 
 use crate::geom::{PathCommand, Point};
 use crate::kit::{FontId, TextStyle};
@@ -247,6 +247,35 @@ pub trait Measure {
 pub struct Outline {
     /// The contours; empty for a blank glyph.
     pub commands: Vec<PathCommand>,
+}
+
+/// The height of a style's capitals in sub-units: an `H`, from its baseline to its top. Text is
+/// centred and spaced by it in a diagram and in a chart, so that a line stands the same
+/// whatever it says ([type RFC, "Where a line stands"]). Nothing where the font has no `H`.
+///
+/// [type RFC, "Where a line stands"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#where-a-line-stands
+#[must_use]
+pub fn capitals(measure: &dyn Measure, style: &TextStyle) -> i32 {
+    measure
+        .shape("H", style)
+        .map_or(0, |capital| capital.ink.y0.saturating_neg().max(0))
+}
+
+/// The whole scene unit nearest `y`, where every baseline stands; a tie goes down the page
+/// ([type RFC, "Where a line stands"]).
+///
+/// [type RFC, "Where a line stands"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#where-a-line-stands
+#[must_use]
+pub fn whole(y: i32) -> i32 {
+    y.saturating_add(SUBUNITS_PER_UNIT >> 1)
+        .div_euclid(SUBUNITS_PER_UNIT)
+        .saturating_mul(SUBUNITS_PER_UNIT)
+}
+
+/// The baseline of a line whose capitals, `capitals` high, are centred on `middle`.
+#[must_use]
+pub fn centred(middle: i32, capitals: i32) -> i32 {
+    whole(middle.saturating_add(capitals >> 1))
 }
 
 /// Gives the outlines export draws text with ([export RFC, "SVG"]).

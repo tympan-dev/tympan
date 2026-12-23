@@ -18,7 +18,7 @@ use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
 use tympan_model::kit::{ColorRole, Feature, Kit, Rgb8, TextStyle};
 use tympan_model::placed::Placed;
 use tympan_model::span::{Located, Span};
-use tympan_model::text::{Line, Measure, TextError, literal, outside_math};
+use tympan_model::text::{Line, Measure, TextError, capitals, literal, outside_math, whole};
 
 use crate::leaders;
 use crate::scale::{self, Tick};
@@ -127,6 +127,8 @@ struct Sheet<'a> {
 /// Where a label stands against its `x`.
 #[derive(Clone, Copy)]
 enum At {
+    /// Its ink starts at `x`, and not its side bearing: a title, flush with what is under it.
+    Ink,
     Left,
     Centre,
     Right,
@@ -169,11 +171,8 @@ impl Sheet<'_> {
                     format!("{path} could not be shaped with font {}.", font.0),
                 ),
             })?;
-        let capital = self
-            .measure
-            .shape("H", style)
-            .map_or(0, |h| h.ink.y0.saturating_neg());
-        Ok(Set { line, cap: capital })
+        let cap = capitals(self.measure, style);
+        Ok(Set { line, cap })
     }
 
     /// Sets `set`, the number `text`, with figures that line up with its column's.
@@ -610,13 +609,19 @@ impl Spot<'_> {
 /// Where a label's baseline starts: on whole units, so that the text sits the same at 1x and 2x.
 fn origin(set: &Set, at: At, x: i32, y: i32) -> Point {
     let start = match at {
+        At::Ink => {
+            return Point {
+                x: x.saturating_sub(set.line.ink.x0),
+                y: whole(y),
+            };
+        }
         At::Left => x,
         At::Centre => x.saturating_sub(set.width() >> 1),
         At::Right => x.saturating_sub(set.width()),
     };
     Point {
         x: down(start.saturating_add(U >> 1)),
-        y: down(y.saturating_add(U >> 1)),
+        y: whole(y),
     }
 }
 
@@ -1238,7 +1243,7 @@ fn titles(
         let y = line.saturating_add(baseline(&set, &text.title));
         let deep = line_box(&set, &text.title);
         title_width = set.width();
-        sheet.label(set, At::Left, left, y, kit.ink, None, ItemRef::Figure);
+        sheet.label(set, At::Ink, left, y, kit.ink, None, ItemRef::Figure);
         top = up(line.saturating_add(deep));
     }
     if let Some(subtitle) = chart.subtitle.as_ref().filter(|t| !t.value.is_empty()) {
@@ -1250,7 +1255,7 @@ fn titles(
         title_width = title_width.max(set.width());
         let what = ItemRef::Chart(name.clone(), ChartPart::Subtitle);
         let deep = line_box(&set, note);
-        sheet.label(set, At::Left, left, y, kit.muted, None, what);
+        sheet.label(set, At::Ink, left, y, kit.muted, None, what);
         top = up(line.saturating_add(deep));
     }
     if top > margin.top {

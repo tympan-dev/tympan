@@ -388,3 +388,61 @@ fn a_line_round_the_outside_keeps_the_margin() {
     round(&["a b"], ("a", "b"), Side::E, false);
     round(&["a", "b"], ("b", "a"), Side::S, true);
 }
+
+/// A kit of square boxes gives a line no corner radius to keep off by: it stands as far from a
+/// corner all the same. The two boxes are level over 6 units only, at the corner of each, so
+/// the line turns.
+#[test]
+fn a_square_box_keeps_its_lines_off_its_corners() {
+    let mut kit = kit_with_head();
+    kit.plain.radius = 0;
+    for style in kit.box_styles.values_mut() {
+        style.radius = 0;
+    }
+    let mut parts = with(&["a b"], boxes("ab"), &[("a", "b")]);
+    parts.boxes[1].offset = Some(at(Point { x: 0, y: 46 * U }, "offset"));
+    let kit = Kit::new(kit).expect("a kit");
+    let placed = layout(&figure(parts), &kit, &Fake).expect("placed");
+    let ends = placed
+        .drawing()
+        .ops
+        .iter()
+        .find_map(|op| match &op.kind {
+            OpKind::Route { points, .. } => Some(points.clone()),
+            _ => None,
+        })
+        .expect("a route");
+    assert!(ends.len() > 2, "{ends:?}");
+}
+
+/// Lines of one trunk in different colours share their stem in the kit's neutral; in one colour
+/// they keep it.
+#[test]
+fn a_stem_of_two_colours_is_neutral() {
+    let stems = |second: &str| {
+        let mut parts = with(&[". a .", "b . c"], boxes("abc"), &[("a", "b"), ("a", "c")]);
+        for (edge, color) in parts.edges.iter_mut().zip(["blue", second]) {
+            edge.trunk = Some(at(name("t"), "trunk"));
+            edge.color = Some(at(name(color), "color"));
+            edge.from_port = Some(at(
+                Port {
+                    side: Side::S,
+                    at: PortAt::Auto,
+                },
+                "from_port",
+            ));
+        }
+        place(parts)
+            .drawing()
+            .ops
+            .iter()
+            .filter_map(|op| match &op.kind {
+                OpKind::Route { stem, .. } => Some(stem.map(|s| s.color)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(stems("blue"), [None, None]);
+    let neutral = Kit::new(kit_with_head()).expect("a kit").neutral.line;
+    assert_eq!(stems("jade"), [Some(neutral), Some(neutral)]);
+}

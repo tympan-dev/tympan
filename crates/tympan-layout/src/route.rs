@@ -29,13 +29,13 @@ use std::num::NonZeroUsize;
 
 use tympan_kernel::{Edge, Item, Rect, Role, Rule, admit, check};
 use tympan_model::diag::{Code, Diagnostic, Units};
-use tympan_model::drawing::{Dash, Op, OpKind, bends};
+use tympan_model::drawing::{Dash, Op, OpKind, Stem, bends};
 use tympan_model::figure::{Area, EdgeDecl, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Insets;
 use tympan_model::geom::Point;
 use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::id::{ItemRef, Name};
-use tympan_model::kit::{ColorRole, EdgeStyle};
+use tympan_model::kit::{ColorRole, EdgeStyle, Rgb8};
 use tympan_model::near;
 use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
@@ -1289,6 +1289,11 @@ fn stretches(
     (longest, sub(outside.1, outside.0).max(0))
 }
 
+/// The least distance of a port from a corner of its box, however square the kit makes it: the
+/// corner radius of the built-in kit's boxes. A line made straight keeps twice as far. A port
+/// the figure places is held to the radius alone.
+const CORNER: i64 = 8 * UNIT;
+
 /// The size of a gap of an arrangement.
 fn gap_size(
     arrangement: &Arrangement,
@@ -1367,7 +1372,7 @@ fn sides(
         ends.sort_by(|a, b| a.bearing.order(b.bearing).then(a.plan.cmp(&b.plan)));
         let b = measured.boxes.get(name);
         let inset =
-            up_whole(b.map_or(0, |b| i64::from(b.style.radius.max(b.style.stroke)))).max(2 * UNIT);
+            up_whole(b.map_or(0, |b| i64::from(b.style.radius.max(b.style.stroke)))).max(CORNER);
         let apart = ends
             .iter()
             .filter_map(|e| plans.get(e.plan))
@@ -2671,8 +2676,10 @@ fn draw(
     indexes: &BTreeMap<&Name, usize>,
     plans: &[Plan<'_>],
     geometry: &Geometry,
+    stem: Rgb8,
 ) -> Vec<Edge> {
     let mut edges = Vec::new();
+    let mut branches = Vec::new();
     for (plan, points) in plans.iter().zip(&geometry.points) {
         let (Some(points), Some(way)) = (points, plan.way()) else {
             continue;
@@ -2741,6 +2748,16 @@ fn draw(
         for bend in bends(&drawn, radius, width).into_iter().flatten() {
             out.push(item(Role::Mark, bend.ink), ItemRef::Edge(plan.number));
         }
+        if let Some(trunk) = &plan.decl.trunk {
+            branches.push(Branch {
+                trunk: &trunk.value,
+                ends: [&plan.decl.from.value, &plan.decl.to.value],
+                op: out.ops.len(),
+                color: plan.color.line,
+                radius: pen.radius,
+                points: drawn.clone(),
+            });
+        }
         out.ops.push(Op {
             item: first,
             kind: OpKind::Route {
@@ -2749,6 +2766,7 @@ fn draw(
                 width,
                 color: plan.color.line,
                 dash: pen.dash.map(|(on, off)| Dash { on, off, grid: 1 }),
+                stem: None,
             },
         });
         for &(kind, tip, (dx, dy)) in &ends {
@@ -2814,7 +2832,176 @@ fn draw(
             }),
         });
     }
+    paint_stems(&mut out.ops, &branches, stem);
     edges
+}
+
+/// A route of a trunk, as drawn.
+struct Branch<'a> {
+    trunk: &'a Name,
+    /// The boxes it leaves and enters.
+    ends: [&'a Name; 2],
+    /// Its entry in the drawing; its heads follow it.
+    op: usize,
+    color: Rgb8,
+    radius: i64,
+    points: Vec<Point>,
+}
+
+/// Where lines of one trunk in different colours run together, the shared stretch is painted in
+/// `color`, up to where they part, and so is a head on it. Lines of one colour keep theirs.
+fn paint_stems(ops: &mut [Op], branches: &[Branch<'_>], color: Rgb8) {
+    for branch in branches {
+        // The longer of what it shares from its start and to its end.
+        let mut found: Option<(i64, Stem)> = None;
+        for at_end in [false, true] {
+            let end = usize::from(at_end);
+            let along = |b: &Branch<'_>| {
+                let mut points = b.points.clone();
+                if at_end {
+                    points.reverse();
+                }
+                points
+            };
+            let points = along(branch);
+            let shared = branches
+                .iter()
+                .filter(|other| {
+                    other.trunk == branch.trunk
+                        && other.ends.get(end) == branch.ends.get(end)
+                        && other.color != branch.color
+                })
+                .map(|other| together(&points, &along(other), branch.radius))
+                .max()
+                .unwrap_or(0);
+            if shared > 0
+                && found.is_none_or(|(length, _)| shared > length)
+                && let Some(until) = point_at(&points, shared)
+            {
+                found = Some((
+                    shared,
+                    Stem {
+                        until,
+                        at_end,
+                        color,
+                    },
+                ));
+            }
+        }
+        let Some((_, stem)) = found else { continue };
+        let Some(op) = ops.get_mut(branch.op) else {
+            continue;
+        };
+        if let OpKind::Route { stem: of, .. } = &mut op.kind {
+            *of = Some(stem);
+        }
+        // The head at the shared end is drawn once for all.
+        let head = if stem.at_end {
+            branch.points.last()
+        } else {
+            branch.points.first()
+        };
+        let Some(&head) = head else { continue };
+        for op in ops.iter_mut().skip(branch.op.saturating_add(1)).take(2) {
+            paint_head(&mut op.kind, head, color);
+        }
+    }
+}
+
+/// Paints the head whose tip is at `at`; any other entry is left.
+fn paint_head(op: &mut OpKind, at: Point, color: Rgb8) {
+    if let OpKind::Head { tip, color: of, .. } = op {
+        if near_to(*tip, at) {
+            *of = color;
+        }
+    } else if let OpKind::Polygon { points, fill } = op
+        && points.first().is_some_and(|&tip| near_to(tip, at))
+    {
+        *fill = color;
+    }
+}
+
+/// Whether a head's tip belongs to the line that stops at `stop`: a head is no longer than
+/// this.
+fn near_to(tip: Point, stop: Point) -> bool {
+    let reach = 32 * UNIT;
+    i64::from(tip.x)
+        .saturating_sub(i64::from(stop.x))
+        .saturating_abs()
+        <= reach
+        && i64::from(tip.y)
+            .saturating_sub(i64::from(stop.y))
+            .saturating_abs()
+            <= reach
+}
+
+/// How far two routes run together from their starts: to where they part, less the corner
+/// that begins there.
+fn together(a: &[Point], b: &[Point], radius: i64) -> i64 {
+    let way = |from: Point, to: Point| {
+        let (dx, dy) = (
+            i64::from(to.x).saturating_sub(i64::from(from.x)),
+            i64::from(to.y).saturating_sub(i64::from(from.y)),
+        );
+        (
+            (dx.signum(), dy.signum()),
+            dx.saturating_abs().saturating_add(dy.saturating_abs()),
+        )
+    };
+    if a.first() != b.first() {
+        return 0;
+    }
+    let legs = |points: &[Point]| -> Vec<((i64, i64), i64)> {
+        points
+            .iter()
+            .zip(points.iter().skip(1))
+            .map(|(&from, &to)| way(from, to))
+            .collect()
+    };
+    let (a, b) = (legs(a), legs(b));
+    let mut shared = 0_i64;
+    for (i, (&(one, length), &(two, other))) in a.iter().zip(&b).enumerate() {
+        if one != two {
+            // They part at a corner already passed.
+            return if i == 0 {
+                0
+            } else {
+                sub(shared, radius).max(0)
+            };
+        }
+        shared = add(shared, length.min(other));
+        if length != other {
+            // One turns, or ends, on the other's leg.
+            let turns = if length < other { &a } else { &b };
+            let on = turns.len() > i.saturating_add(1);
+            return if on {
+                sub(shared, radius).max(0)
+            } else {
+                shared
+            };
+        }
+    }
+    shared
+}
+
+/// The point so far along a route from its start.
+fn point_at(points: &[Point], distance: i64) -> Option<Point> {
+    let mut left = distance;
+    for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
+        let (dx, dy) = (
+            i64::from(to.x).saturating_sub(i64::from(from.x)),
+            i64::from(to.y).saturating_sub(i64::from(from.y)),
+        );
+        let length = dx.saturating_abs().saturating_add(dy.saturating_abs());
+        if left <= length {
+            return Some(point((
+                add(i64::from(from.x), dx.signum().saturating_mul(left)),
+                add(i64::from(from.y), dy.signum().saturating_mul(left)),
+            )));
+        }
+        left = sub(left, length);
+    }
+    None
 }
 
 /// The first two plans (as indexes) whose routes break a rule of the checker; the second is
@@ -3521,7 +3708,8 @@ fn place_as(
             .map(|(p, _)| p)
             .collect();
         let (mut out, indexes) = scene::boxes(measured, &arrangement)?;
-        let edges = draw(&mut out, &indexes, &plans, &found);
+        let neutral = measured.kit.neutral.line;
+        let edges = draw(&mut out, &indexes, &plans, &found, neutral);
         if out.items.len() > tympan_kernel::scene::ITEM_LIMIT {
             return Err(vec![of_file(
                 measured.figure,
