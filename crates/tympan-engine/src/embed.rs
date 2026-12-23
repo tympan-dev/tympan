@@ -124,7 +124,6 @@ pub fn embed(
             _ => None,
         };
         let mut report = outcome.report;
-        moved.extend(report.colors().to_vec());
         if report.ok() && want != Want::ReportOnly && bytes.is_none() {
             let why = "The image could not be stamped, which is a bug in Tympan.";
             report = failure(file_name, Code::I001, why.to_owned());
