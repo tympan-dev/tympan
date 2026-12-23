@@ -11,7 +11,7 @@ use tympan_model::figure::{Align, BoxDecl, EdgeDecl, Figure, Port, PortAt, Side}
 use tympan_model::id::{ItemRef, Name};
 
 use crate::block::{add, floor_whole, half, quotient, sub, to_i32};
-use crate::place::shown;
+use crate::place::{needed, written};
 use crate::ports::{extent, sideways};
 
 /// Whether an axis of a box sits at a place in its cell that the author chose, at its own
@@ -69,7 +69,7 @@ pub(crate) fn port_text(port: Port) -> String {
         PortAt::Fraction(f) => format!("{side}:{}/{}", f.numerator(), f.denominator()),
         PortAt::Offset(by) => {
             let sign = if by < 0 { "" } else { "+" };
-            format!("{side}:{sign}{}", shown(i64::from(by)))
+            format!("{side}:{sign}{}", written(i64::from(by)))
         }
     }
 }
@@ -92,15 +92,15 @@ pub(crate) fn set_on(figure: &Figure, edge: &EdgeDecl) -> String {
         if let Some(o) = &decl.offset {
             set.push(format!(
                 "offset = [{}, {}] on '{name}'",
-                shown(i64::from(o.value.x)),
-                shown(i64::from(o.value.y))
+                written(i64::from(o.value.x)),
+                written(i64::from(o.value.y))
             ));
         }
         for (key, size) in [("width", &decl.width), ("height", &decl.height)] {
             if let Some(size) = size {
                 set.push(format!(
                     "{key} = {} on '{name}'",
-                    shown(i64::from(size.value))
+                    written(i64::from(size.value))
                 ));
             }
         }
@@ -161,7 +161,7 @@ pub(crate) fn met(
     point: (i64, i64),
     port: Option<Port>,
 ) -> Result<Met, (String, i64)> {
-    let at_point = format!("[{}, {}]", shown(point.0), shown(point.1));
+    let at_point = format!("[{}, {}]", written(point.0), written(point.1));
     if let Some(port) = port {
         let along = if sideways(port.side) {
             point.1
@@ -180,7 +180,7 @@ pub(crate) fn met(
                 format!(
                     "the waypoint {at_point} is {} units {way} from the port \"{}\" of '{name}', \
                      so the leg between them would slant",
-                    shown(off),
+                    needed(off),
                     port_text(port)
                 ),
                 off,
@@ -209,8 +209,8 @@ pub(crate) fn met(
             format!(
                 "the waypoint {at_point} is neither level with '{name}' nor above or below it: \
                  it is off by {} units across or {} units up or down",
-                shown(dx),
-                shown(dy)
+                needed(dx),
+                needed(dy)
             ),
             dx.min(dy),
         )),

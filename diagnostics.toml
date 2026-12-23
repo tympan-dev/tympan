@@ -79,7 +79,7 @@ description = "An allow without a reason, or with a code that cannot be excused.
 [S016]
 slug = "input-too-large"
 severity = "error"
-description = "The source is over 1 MiB or declares more than 4096 items. Split the figure."
+description = "The source is over 1 MiB or declares more than 4096 items, or finding its routes takes more than the routing limit. Split the figure, or give long edges a lane or waypoints."
 
 [S017]
 slug = "bad-via"
@@ -95,6 +95,11 @@ description = "A file named on the command line cannot be read or written, such 
 slug = "bad-usage"
 severity = "error"
 description = "The command line cannot be used: an unknown command or option, a missing or repeated argument, or a directory that is not a kit. Run tympan --help."
+
+[S023]
+slug = "earlier-version-unusable"
+severity = "error"
+description = "The earlier version given with --before cannot be read, is not a figure or cannot be laid out, so nothing was compared. The message says why. Give the figure's source as it was; in git, git show HEAD:path/figure.toml piped into --before -."
 
 [K001]
 slug = "missing-file"

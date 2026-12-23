@@ -14,7 +14,7 @@ use tympan_model::id::ItemRef;
 use tympan_model::kit::{Rgb8, TextStyle};
 use tympan_model::text::{Measure, Run, TextError};
 
-use crate::block::{add, floor_whole, half, rect, sub, to_i32, up_whole};
+use crate::block::{add, drop_for, floor_whole, half, rect, sub, to_i32, up_whole};
 use crate::draw;
 use crate::scene::Out;
 
@@ -47,6 +47,8 @@ impl Text {
         };
         let mut widest = 0;
         let mut down = 0;
+        // The lowest ink so far, from the first baseline.
+        let mut floor: Option<i64> = None;
         for (i, run) in measure.shape_lines(text, style)?.into_iter().enumerate() {
             let visible = sub(i64::from(run.advance), tracking).max(0);
             widest = widest.max(visible);
@@ -55,7 +57,13 @@ impl Text {
             if i == 0 {
                 made.above = i64::from(run.ascent);
             }
-            made.below = add(down, i64::from(run.descent));
+            if run.ink.x0 < run.ink.x1 && run.ink.y0 < run.ink.y1 {
+                let ink_top = add(down, i64::from(run.ink.y0));
+                down = add(down, drop_for(floor, ink_top));
+                let lowest = add(down, i64::from(run.ink.y1));
+                floor = Some(floor.map_or(lowest, |f| f.max(lowest)));
+            }
+            made.below = made.below.max(add(down, i64::from(run.descent)));
             made.lines.push((run, down, visible));
             down = add(down, line_height);
         }
