@@ -232,24 +232,30 @@ impl Over {
                 .zip(&tops)
                 .enumerate()
                 .map(|(n, ((rows, (bar, _)), &top))| {
+                    let top = if own { top } else { level };
+                    let at = |side: At, x: i32| -> Lines {
+                        (0..rows.len())
+                            .rev()
+                            .map(|above| {
+                                let above = i32::try_from(above).unwrap_or(0);
+                                let y = top
+                                    .saturating_sub(GAP.saturating_add(8 * U))
+                                    .saturating_sub(above.saturating_mul(self.line));
+                                (side, x, y)
+                            })
+                            .collect()
+                    };
+                    let centred = at(At::Centre, bar.middle());
+                    if !own || rows.iter().zip(&centred).all(|(set, &to)| free(set, to)) {
+                        return centred;
+                    }
                     // At their own heights a pair of names may reach outwards, over the room
                     // between the groups.
-                    let (side, x) = match (own, names.len(), n) {
-                        (true, 2, 0) => (At::Right, bar.c1.saturating_sub(3 * U)),
-                        (true, 2, _) => (At::Left, bar.c0.saturating_add(3 * U)),
-                        _ => (At::Centre, bar.middle()),
-                    };
-                    let top = if own { top } else { level };
-                    (0..rows.len())
-                        .rev()
-                        .map(|above| {
-                            let above = i32::try_from(above).unwrap_or(0);
-                            let y = top
-                                .saturating_sub(GAP.saturating_add(8 * U))
-                                .saturating_sub(above.saturating_mul(self.line));
-                            (side, x, y)
-                        })
-                        .collect()
+                    match (names.len(), n) {
+                        (2, 0) => at(At::Right, bar.c1.saturating_sub(3 * U)),
+                        (2, _) => at(At::Left, bar.c0.saturating_add(3 * U)),
+                        _ => centred,
+                    }
                 })
                 .collect();
             let parted = if own {
