@@ -448,7 +448,9 @@ fn boxes(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
             } else if subject.holds(b.name, a.name) {
                 (b, a)
             } else {
-                if meet(a.rect, b.rect) {
+                // A kit that asks no clearance lets boxes touch; they still may not overlap.
+                let touching = subject.placed.scene().clearance == 0;
+                if meet(a.rect, b.rect) && !(touching && !overlap(a.rect, b.rect)) {
                     found.push(format!("box-box: {names} meet, {}", how(a.rect, b.rect)));
                 }
                 continue;
@@ -698,10 +700,11 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
         let groups = grouped(&way.pieces);
         for (a, first) in groups.iter().enumerate() {
             for (b, second) in groups.iter().enumerate().skip(a + 2) {
-                // Two bends with one short leg between them share ink: one line still.
-                let both_bends =
-                    matches!(first[0], Piece::Arc { .. }) && matches!(second[0], Piece::Arc { .. });
-                if !(both_bends && b == a + 2)
+                // Two bends with one short leg between them share ink: one line still. So do
+                // two legs about a bend tighter than half the line.
+                let bend = |g: &[Piece]| matches!(g[0], Piece::Arc { .. });
+                let one_line = (bend(first) && bend(second)) || bend(&groups[a + 1]);
+                if !(one_line && b == a + 2)
                     && first
                         .iter()
                         .any(|p| second.iter().any(|q| overlap(p.ink(), q.ink())))
