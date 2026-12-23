@@ -201,6 +201,8 @@ codes! {
     W005 = Taste 5 "Type too small on a page.";
     W006 = Taste 6 "A bend that a move removes.";
     W007 = Taste 7 "Two reference levels of a chart too close to tell apart.";
+    W008 = Taste 8 "Two series given colours that look alike.";
+    W009 = Taste 9 "More data points than pixels to show them.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";

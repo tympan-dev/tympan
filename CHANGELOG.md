@@ -103,6 +103,8 @@ The first render: figures of boxes, containers and edges between neighbours.
   gridline, that is nearer its own point than another, and that no band's edge runs through. A
   chart with long numbers separates four-digit ones too.
 - Chart data may be a `.json` file: an object of arrays or an array of objects, `null` for a gap.
+- W008: two series given colours that look alike. W009: neighbouring data points that share a
+  column of pixels at the width drawn.
 - W007: two reference lines, or a line and a band's edge, too close to tell apart.
 - `y = { scale = "log" }` gives a chart a logarithmic value axis, between round numbers.
 - `md render`, `md check` and `render --themes` read a chart's data files, inside the Markdown

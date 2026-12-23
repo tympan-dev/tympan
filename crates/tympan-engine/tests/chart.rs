@@ -558,3 +558,53 @@ fn json_data_draws_the_same_chart_as_the_same_data_inline() {
     // Pixels carry no digest of the source, which differs.
     assert_eq!(from_file, from_inline);
 }
+
+#[test]
+fn colours_the_author_gives_alike_are_a_warning() {
+    let series = "series = [{ column = \"north\" }, { column = \"south\" }]";
+    let same = figure("").replace(
+        series,
+        "series = [{ column = \"north\", color = \"jade\" }, { column = \"south\", color = \"jade\" }]",
+    );
+    let (ok, json, drawn) = report(&same, Want::Svg);
+    assert!(ok && drawn, "{json}");
+    assert!(
+        json.contains("\"code\": \"W008\"") && json.contains("same colour"),
+        "{json}"
+    );
+    // One stated colour beside Tympan's own, and Tympan's own alone, say nothing.
+    let one = figure("").replace(
+        series,
+        "series = [{ column = \"north\", color = \"blue\" }, { column = \"south\" }]",
+    );
+    for source in [one, figure("")] {
+        let (_, json, _) = report(&source, Want::Svg);
+        assert!(!json.contains("\"code\": \"W008\""), "{json}");
+    }
+}
+
+#[test]
+fn points_that_share_a_pixel_column_are_a_warning_at_that_width() {
+    let column = |f: &dyn Fn(usize) -> String| (0..1500).map(f).collect::<Vec<_>>().join(", ");
+    let source = format!(
+        "[figure]\ntitle = \"Visitors\"\nalt = \"Visitors.\"\n\n[chart.visits]\nx = \"n\"\nseries = \
+         [{{ column = \"north\" }}]\n\n[chart.visits.data]\nn = [{}]\nnorth = [{}]\n",
+        column(&|n| n.to_string()),
+        column(&|n| (100 + n / 10).to_string()),
+    );
+    let (ok, json, drawn) = report(&source, Want::Svg);
+    assert!(ok && drawn, "{json}");
+    assert!(
+        json.contains("\"code\": \"W009\"") && json.contains("830 pixels wide"),
+        "{json}"
+    );
+    let wide = Want::Png {
+        width: Some(830),
+        scale: 4,
+    };
+    let (ok, json, drawn) = report(&source, wide);
+    assert!(
+        ok && drawn && !json.contains("\"code\": \"W009\""),
+        "{json}"
+    );
+}

@@ -313,3 +313,13 @@ description = "Shown 1000 pixels wide, the smallest label is under 10 pixels hig
 slug = "needless-bend"
 severity = "warning"
 description = "An edge steps aside although aligning or nudging one of its boxes would draw it straight. The fix offered was tried."
+
+[W008]
+slug = "series-alike"
+severity = "warning"
+description = "Two series are given the same colour, or two colours that look nearly alike. Change one, or remove color so that Tympan picks colours that differ. This check is tested and not proved."
+
+[W009]
+slug = "points-share-pixels"
+severity = "warning"
+description = "Neighbouring data points of a chart fall in one column of pixels at the width being drawn: all are drawn, but not all can be seen. Export wider, or give the data at coarser steps. This check is tested and not proved."
