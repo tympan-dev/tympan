@@ -319,6 +319,11 @@ fn carried_out(
             let placed = judged.placed.as_ref()?;
             Some(colors::Drawn {
                 passed: judged.found.iter().all(|d| d.severity() != Severity::Error),
+                lines: kit
+                    .colors
+                    .iter()
+                    .map(|(name, role)| (name.clone(), role.line))
+                    .collect(),
                 moved: colors::moved(&figure, &kit)
                     .into_iter()
                     .map(|(name, _)| name.clone())

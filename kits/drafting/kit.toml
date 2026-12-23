@@ -1,0 +1,85 @@
+# A second kit, deliberately unlike the built-in one: a drawing office. Square corners, heavier
+# rules, capitals on the boxes, cream paper by day and a blueprint by night. It states only what
+# differs; everything else, the fonts and symbols too, is the built-in kit's.
+kit = 1
+name = "drafting"
+extends = "tympan"
+
+[text.title]
+font = "display"
+size = 24
+weight = 500
+tracking = 2
+line_height = 32
+uppercase = true
+
+[text.box]
+font = "display"
+size = 14
+weight = 600
+tracking = 1
+line_height = 20
+uppercase = true
+
+[box.plain]
+radius = 0
+stroke = 2
+padding = [14, 20]
+
+[box.container]
+radius = 0
+stroke = 1
+
+[edge.default]
+stroke = 1.5
+corner = 0
+head = "arrow"
+head_length = 8
+head_width = 6
+
+[edge.dashed]
+corner = 0
+
+[edge.dotted]
+corner = 0
+
+[edge.thick]
+corner = 0
+
+[spacing]
+column_gap = 56
+row_gap = 40
+
+[theme.light]
+paper = "#FBF6EA"
+ink = "#2B2118"
+muted = "#6E5F4E"
+
+[theme.light.color.slate]
+base = "#6E5F4E"
+
+[theme.light.color.panel]
+fill = "#F5EEDC"
+line = "#C9B99B"
+text = "#6E5F4E"
+
+[theme.dark]
+paper = "#10315C"
+ink = "#F2F7FF"
+muted = "#B9CCE8"
+
+# White lines on the blue; a role keeps its hue in the lettering and fill.
+[theme.dark.derive]
+fill = { lightness = 0.36, chroma = 0.4 }
+line = { lightness = 0.86, chroma = 0.6 }
+text = { lightness = 0.95, chroma = 0.3 }
+
+[theme.dark.color.slate]
+base = "#8FA8CC"
+fill = "#163A6B"
+line = "#C7D8F2"
+
+[theme.dark.color.panel]
+fill = "#133663"
+line = "#5B7DB0"
+text = "#B9CCE8"
