@@ -9,6 +9,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- [A guide for agents](docs/guide.md): how to write a figure, choose an arrangement, refine it
+  without disturbing the rest and read a report. `tympan guide` prints it
+  ([#85](https://github.com/tympan-dev/tympan/issues/85)).
 - `tympan check FIGURE --before OLD`: the report's `changes` says what differs from an earlier
   source of the figure (`-` reads it from standard input): the values that changed, what moved,
   one entry per displacement, what changed size, came or went, and which routes now run another
