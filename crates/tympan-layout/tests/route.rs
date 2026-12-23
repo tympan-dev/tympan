@@ -388,3 +388,29 @@ fn a_line_round_the_outside_keeps_the_margin() {
     round(&["a b"], ("a", "b"), Side::E, false);
     round(&["a", "b"], ("b", "a"), Side::S, true);
 }
+
+/// A kit of square boxes gives a line no corner radius to keep off by: it stands as far from a
+/// corner all the same. The two boxes are level over 6 units only, at the corner of each, so
+/// the line turns.
+#[test]
+fn a_square_box_keeps_its_lines_off_its_corners() {
+    let mut kit = kit_with_head();
+    kit.plain.radius = 0;
+    for style in kit.box_styles.values_mut() {
+        style.radius = 0;
+    }
+    let mut parts = with(&["a b"], boxes("ab"), &[("a", "b")]);
+    parts.boxes[1].offset = Some(at(Point { x: 0, y: 46 * U }, "offset"));
+    let kit = Kit::new(kit).expect("a kit");
+    let placed = layout(&figure(parts), &kit, &Fake).expect("placed");
+    let ends = placed
+        .drawing()
+        .ops
+        .iter()
+        .find_map(|op| match &op.kind {
+            OpKind::Route { points, .. } => Some(points.clone()),
+            _ => None,
+        })
+        .expect("a route");
+    assert!(ends.len() > 2, "{ends:?}");
+}

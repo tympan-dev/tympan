@@ -1289,6 +1289,11 @@ fn stretches(
     (longest, sub(outside.1, outside.0).max(0))
 }
 
+/// The least distance of a port from a corner of its box, however square the kit makes it: the
+/// corner radius of the built-in kit's boxes. A line made straight keeps twice as far. A port
+/// the figure places is held to the radius alone.
+const CORNER: i64 = 8 * UNIT;
+
 /// The size of a gap of an arrangement.
 fn gap_size(
     arrangement: &Arrangement,
@@ -1367,7 +1372,7 @@ fn sides(
         ends.sort_by(|a, b| a.bearing.order(b.bearing).then(a.plan.cmp(&b.plan)));
         let b = measured.boxes.get(name);
         let inset =
-            up_whole(b.map_or(0, |b| i64::from(b.style.radius.max(b.style.stroke)))).max(2 * UNIT);
+            up_whole(b.map_or(0, |b| i64::from(b.style.radius.max(b.style.stroke)))).max(CORNER);
         let apart = ends
             .iter()
             .filter_map(|e| plans.get(e.plan))
