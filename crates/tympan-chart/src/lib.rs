@@ -794,6 +794,7 @@ pub fn summary(chart: &Chart) -> ChartSummary {
                 column: s.column.value.clone(),
                 drawn: s.values.iter().flatten().count(),
                 missing: s.values.iter().filter(|v| v.is_none()).count(),
+                missing_at_end: s.values.iter().rev().take_while(|v| v.is_none()).count(),
             })
             .collect(),
         tested_only: [

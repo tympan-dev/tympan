@@ -251,3 +251,41 @@ fn golden_panels() {
         );
     }
 }
+
+#[test]
+fn a_series_that_ends_early_dates_its_last_value() {
+    let read = |source: &str| {
+        let (ok, report) = checked(source);
+        assert!(ok, "{report}");
+        let at_end = report["charts"][0]["series"][0]["missing_at_end"].as_u64();
+        let value = item(&report, "c.series[0].value").expect("the value");
+        (value.2, at_end.expect("a count"))
+    };
+    let one = |values: &str| {
+        format!(
+            "[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\nx = \"t\"\nseries = [{{ column = \
+             \"v\" }}]\n[chart.c.data]\nt = [\"2025-08\", \"2025-09\", \"2025-10\", \"2025-11\"]\n\
+             v = [{values}]\n"
+        )
+    };
+    let panel = source(PANELS, "");
+    for (whole, early) in [
+        (one("1, 2, 3, 3"), one("1, 2, 3, nan")),
+        (panel.clone(), ends_early(&panel)),
+    ] {
+        let (short, none) = read(&whole);
+        let (long, at_end) = read(&early);
+        assert!(none == 0 && at_end > 0, "{none} {at_end}");
+        assert!(long > short + 30.0, "{short} {long}");
+    }
+}
+
+/// `source` with the last two values of its first series left empty.
+fn ends_early(source: &str) -> String {
+    let (before, values) = source.split_once("mm = [").expect("the values");
+    let (values, after) = values.split_once(']').expect("their end");
+    let mut all: Vec<&str> = values.split(", ").collect();
+    all[16] = "nan";
+    all[17] = "nan";
+    format!("{before}mm = [{}]{after}", all.join(", "))
+}
