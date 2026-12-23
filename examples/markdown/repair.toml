@@ -1,0 +1,31 @@
+# What happens to a tool that comes back damaged.
+[figure]
+title = "A damaged tool"
+alt = "A damaged tool is looked at. It is mended on the bench, or, past mending, stripped for parts."
+areas = """
+look  mend
+.     parts
+"""
+
+[box.look]
+label = "Look it over"
+color = "iris"
+
+[box.mend]
+label = "Mend"
+note = "at the bench"
+color = "jade"
+
+[box.parts]
+label = "Keep for parts"
+color = "orange"
+
+[[edge]]
+from = "look"
+to = "mend"
+label = "can be fixed"
+
+[[edge]]
+from = "look"
+to = "parts"
+label = "beyond it"

@@ -4,11 +4,15 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use crate::markdown::{self, MdJob};
+
 /// The help text.
 pub const USAGE: &str = "\
 usage:
   tympan check FIGURE [options]            report only
   tympan render FIGURE -o OUT.svg|OUT.png [options]
+  tympan md render FILE.md...              write the figures Markdown files name
+  tympan md check FILE.md...               exit 1 if any of them is out of date
   tympan explain CODE                      the catalogue entry for a diagnostic code
   tympan --version | --help
 
@@ -21,6 +25,10 @@ options:
   --width PX          png: the width in pixels (default: one to a scene unit)
   --scale N           png: device pixels to one of --width (default: 1)
   --snap-width PX     svg: put the rules on whole pixels at this width
+  --themes light,dark render: OUT.light.svg and OUT.dark.svg (or .png)
+
+A Markdown file names a figure with <!-- tympan: path/figure.toml --> on a line of its own.
+md takes only --format and --deny-warnings.
 
 exit status: 0 the figure passed, 1 it has findings, 2 the input could not be used.
 ";
@@ -53,6 +61,8 @@ pub struct Job {
     pub kit: Option<PathBuf>,
     /// Empty when not given.
     pub theme: String,
+    /// The themes of `--themes`; empty when not given.
+    pub themes: Vec<String>,
     pub format: Format,
     pub geometry: bool,
     pub deny_warnings: bool,
@@ -64,6 +74,7 @@ pub enum Command {
     Version,
     Explain(String),
     Run(Job),
+    Md(MdJob),
 }
 
 /// Parses the arguments after the program's name, or says what is wrong with them.
@@ -79,6 +90,7 @@ pub fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
             (Some(code), None) => Ok(Command::Explain(code.to_string_lossy().into_owned())),
             _ => Err("'explain' takes one diagnostic code, such as G004.".to_owned()),
         },
+        Some("md") => markdown::parse(arguments).map(Command::Md),
         Some("check") => job(false, arguments),
         Some("render") => job(true, arguments),
         _ => Err(format!(
@@ -103,6 +115,7 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
     let mut out = None;
     let mut kit = None;
     let mut theme = None;
+    let mut themes = None;
     let mut format = None;
     let (mut width, mut scale, mut snap_width) = (None, None, None);
     let mut geometry = false;
@@ -130,6 +143,7 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
             "-o" | "--output" if render => once(name, &mut out, PathBuf::from(value()?))?,
             "--kit" => once(name, &mut kit, PathBuf::from(value()?))?,
             "--theme" => once(name, &mut theme, value()?.to_string_lossy().into_owned())?,
+            "--themes" if render => once(name, &mut themes, theme_list(&value()?)?)?,
             "--format" => {
                 let given = match value()?.to_str() {
                     Some("json") => Format::Json,
@@ -163,12 +177,16 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
     if geometry && format == Format::Text {
         return Err("'--geometry' is part of the JSON report only.".to_owned());
     }
+    if themes.is_some() && theme.is_some() {
+        return Err("Give '--theme' or '--themes', not both.".to_owned());
+    }
     Ok(Command::Run(Job {
         figure,
         out,
         output,
         kit,
         theme: theme.unwrap_or_default(),
+        themes: themes.unwrap_or_default(),
         format,
         geometry,
         deny_warnings,
@@ -216,6 +234,30 @@ fn count(name: &str, value: &OsString) -> Result<u32, String> {
         .and_then(|v| v.parse().ok())
         .filter(|&n| n > 0)
         .ok_or_else(|| format!("'{name}' is a whole number of at least 1."))
+}
+
+/// The names of `--themes`, each of which goes into a file name.
+fn theme_list(value: &OsString) -> Result<Vec<String>, String> {
+    let names: Vec<String> = value
+        .to_string_lossy()
+        .split(',')
+        .map(str::to_owned)
+        .collect();
+    let plain = |name: &String| {
+        !name.is_empty()
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    };
+    let twice = names
+        .iter()
+        .enumerate()
+        .any(|(i, name)| names.iter().take(i).any(|before| before == name));
+    if names.iter().all(plain) && !twice {
+        Ok(names)
+    } else {
+        Err("'--themes' is a list of theme names such as light,dark.".to_owned())
+    }
 }
 
 fn once<T>(what: &str, slot: &mut Option<T>, value: T) -> Result<(), String> {
@@ -299,6 +341,14 @@ mod tests {
             "render a.toml -o b.png --width 1 --width 2",
             "render a.toml -o b.toml",
             "render a.toml -o b.svg -o c.svg",
+            "render a.toml -o b.svg --themes light,light",
+            "render a.toml -o b.svg --themes light,../x",
+            "render a.toml -o b.svg --themes light --theme dark",
+            "check a.toml --themes light,dark",
+            "md",
+            "md render",
+            "md draw a.md",
+            "md check a.md --kit k",
             "explain",
             "--version extra",
         ] {

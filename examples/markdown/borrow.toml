@@ -1,0 +1,40 @@
+# Borrowing from a shared tool shed: a short line with one way back.
+[figure]
+title = "Borrowing a tool"
+alt = "A member asks for a tool, collects it and returns it. A returned tool goes back on the shelf, ready to be asked for again."
+areas = "ask collect use back"
+
+[box.ask]
+label = "Ask"
+color = "blue"
+
+[box.collect]
+label = "Collect"
+color = "iris"
+
+[box.use]
+label = "Use"
+note = "up to a week"
+color = "jade"
+
+[box.back]
+label = "Return"
+color = "orange"
+
+[[edge]]
+from = "ask"
+to = "collect"
+
+[[edge]]
+from = "collect"
+to = "use"
+
+[[edge]]
+from = "use"
+to = "back"
+
+[[edge]]
+from = "back"
+to = "ask"
+label = "on the shelf again"
+lane = "below"

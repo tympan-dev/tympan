@@ -11,6 +11,8 @@ mod args;
 mod command;
 mod files;
 mod human;
+mod markdown;
+mod themes;
 
 use std::ffi::OsString;
 use std::io::Write;

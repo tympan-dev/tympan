@@ -31,11 +31,12 @@ and found to work.
 $ tympan check FIGURE [--kit DIR] [--theme NAME] [--width PX]...   # report only
 $ tympan render FIGURE -o OUT.svg|OUT.png [--width PX] [--scale N] [--theme NAME] [--selectable-text]
 $ tympan explain CODE                                             # the catalogue entry for a code
-$ tympan md check|render FILE.md...                               # Markdown embedding (0.2.0)
+$ tympan md check|render FILE.md... [--format json|text]          # Markdown embedding (0.2.0)
 ```
 
 - The report is written to stdout as one JSON object. `--format text` prints a human rendering
-  of the same data. Nothing else is written to stdout.
+  of the same data. Nothing else is written to stdout. `md` prints `tympan.md-report/v1`, which
+  holds a `tympan.report/v1` for each figure ([export RFC, "Markdown"](2026-12-23-export-and-snapping.md#markdown-020)).
 - **Exit status**: `0` the figure passed (warnings allowed unless `--deny-warnings`); `1` a scene
   was computed and has findings; `2` the input could not be used (unreadable file, invalid TOML,
   unknown key, missing glyph, bad arguments).
@@ -91,7 +92,8 @@ $ tympan md check|render FILE.md...                               # Markdown emb
   | `G` | Geometry: the checker's rules G001 to G009, track misfit G010, declared type size not met G011, no route without a lane G012 | error, exit 1 |
   | `A` | Exceptions: an `[[allow]]` that matches nothing (A001) | error, exit 1 |
   | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004 | warning |
-  | `X` | Export: output too large, snapping made a finding at this size | error, exit 1 |
+  | `X` | Export: output too large, snapping made a finding at this size, an embedded image out of date (X003) | error, exit 1 |
+  | `M` | Markdown embedding: a marker, a path or a file that cannot be used (M001 to M003) | error, exit 2 |
   | `I` | Internal: Tympan could not finish. Never treat a missing report as clean | error, exit 2 |
 
 - **Measurements are exact.** Numbers are scene units. Sub-units are 1/1024, so every value is an
@@ -169,3 +171,5 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
 - 2026-12-23: With the model (#7): absent values are `null`; `ok` needs a computed scene; the
   shapes of an `artifacts` entry and of `geometry` are fixed; a diagnostic's slug is filled in
   from the catalogue when the report is built. Accepted under the owner's delegation.
+- 2026-12-23: With Markdown embedding (#37): the class `M`, the code X003 and the report
+  `tympan.md-report/v1`. Accepted under the owner's delegation.

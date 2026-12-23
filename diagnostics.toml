@@ -221,6 +221,26 @@ slug = "snapping-finding"
 severity = "error"
 description = "Snapping to pixels at this export size made a geometry finding. Export at a larger width or scale, or leave more room in the figure."
 
+[X003]
+slug = "stale-embed"
+severity = "error"
+description = "An image a Markdown file embeds, or the markup around it, is missing or does not match the figure's source, kit and this Tympan. Run tympan md render on the Markdown file and commit what it writes."
+
+[M001]
+slug = "bad-marker"
+severity = "error"
+description = "A tympan marker in a Markdown file cannot be used. Write <!-- tympan: path/figure.toml --> on a line of its own, outside code and block quotes, and close a written block with <!-- /tympan -->."
+
+[M002]
+slug = "bad-figure-path"
+severity = "error"
+description = "A marker names a file or kit directory that cannot be used: it does not exist, is not a relative path to a .toml file, leads outside the repository or directory tree of the Markdown file, or names a figure with neither alt nor title. Correct what the message names."
+
+[M003]
+slug = "foreign-content"
+severity = "error"
+description = "Writing would overwrite a file that carries no Tympan digest, or text between the markers that Tympan did not write. Move or delete the file or the text, then render again."
+
 [I001]
 slug = "internal"
 severity = "error"

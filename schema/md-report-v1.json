@@ -1,0 +1,326 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tympan.md-report/v1",
+  "title": "The report of tympan md",
+  "description": "A figure's report is a tympan.report/v1 (report-v1.json) or null.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "tympan.md-report/v1"
+    },
+    "tympan": {
+      "type": "string"
+    },
+    "command": {
+      "enum": [
+        "md check",
+        "md render"
+      ]
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "integer"
+        },
+        "warning": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "error",
+        "warning"
+      ],
+      "additionalProperties": false
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/diagnostic"
+            }
+          },
+          "figures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "markup": {
+                  "enum": [
+                    "current",
+                    "written",
+                    "stale",
+                    "missing",
+                    "foreign"
+                  ]
+                },
+                "images": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string"
+                      },
+                      "theme": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "enum": [
+                          "current",
+                          "written",
+                          "stale",
+                          "missing",
+                          "foreign"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "theme",
+                      "state"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "report": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "line",
+                "source",
+                "markup",
+                "images",
+                "report"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "file",
+          "diagnostics",
+          "figures"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "tympan",
+    "command",
+    "ok",
+    "counts",
+    "files"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "diagnostic": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subject"
+          }
+        },
+        "measurements": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "fixes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fix"
+          }
+        }
+      },
+      "required": [
+        "code",
+        "slug",
+        "severity",
+        "message",
+        "subjects",
+        "measurements",
+        "fixes"
+      ],
+      "additionalProperties": false
+    },
+    "subject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "type": "string"
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "column": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "span": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "file",
+        "line",
+        "column",
+        "span"
+      ],
+      "additionalProperties": false
+    },
+    "fix": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edit"
+          }
+        },
+        "tried": {
+          "const": true
+        },
+        "result": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "canvas": {
+              "$ref": "#/$defs/size"
+            }
+          },
+          "required": [
+            "ok",
+            "canvas"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "title",
+        "edits",
+        "tried",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "edit": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "op": {
+          "const": "set"
+        },
+        "value": {
+          "$ref": "#/$defs/value"
+        }
+      },
+      "required": [
+        "path",
+        "op",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "value": {
+      "type": [
+        "string",
+        "number",
+        "array"
+      ],
+      "items": {
+        "$ref": "#/$defs/value"
+      }
+    },
+    "size": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

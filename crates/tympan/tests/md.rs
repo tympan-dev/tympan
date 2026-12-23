@@ -1,0 +1,270 @@
+//! `md render`, `md check` and `render --themes` with the real binary.
+
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::Value;
+
+#[path = "../../tympan-engine/tests/report_schema_support/mod.rs"]
+mod report_schema_support;
+use report_schema_support::{validate, validate_with};
+
+const MD_SCHEMA: &str = include_str!("../../../schema/md-report-v1.json");
+const FIGURE: &str = "[figure]\nalt = \"A then B.\"\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n\
+                      [box.b]\nlabel = \"B\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n";
+const OVERFLOW: &str =
+    "[figure]\nalt = \"x\"\nareas = \"a\"\n[box.a]\nlabel = \"A label too long\"\nwidth = 40\n";
+const PAGE: &str = "# Page\n\n<!-- tympan: figs/one.toml -->\n\nEnd.\n";
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// A directory with `page.md` naming `figs/one.toml`.
+fn scratch(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    if dir.exists() {
+        fs::remove_dir_all(&dir).unwrap();
+    }
+    fs::create_dir_all(dir.join("figs")).unwrap();
+    fs::write(dir.join("figs/one.toml"), FIGURE).unwrap();
+    fs::write(dir.join("page.md"), PAGE).unwrap();
+    dir
+}
+
+fn tympan(dir: &Path, arguments: &[&str]) -> (i32, Vec<u8>) {
+    let output = Command::new(env!("CARGO_BIN_EXE_tympan"))
+        .args(arguments)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(
+        output.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    (output.status.code().unwrap(), output.stdout)
+}
+
+/// Runs `md`, checks the report against the schemas and returns the status, the report and the
+/// codes of every diagnostic.
+fn md(dir: &Path, arguments: &[&str]) -> (i32, Value, Vec<String>) {
+    let mut all = vec!["md"];
+    all.extend(arguments);
+    let (status, out) = tympan(dir, &all);
+    let text = String::from_utf8(out).unwrap();
+    validate_with(MD_SCHEMA, &text).unwrap();
+    let report: Value = serde_json::from_str(&text).unwrap();
+    let mut codes = Vec::new();
+    for file in report["files"].as_array().unwrap() {
+        let figures = file["figures"].as_array().unwrap();
+        let inner = figures.iter().filter(|f| !f["report"].is_null()).map(|f| {
+            validate(&f["report"].to_string()).unwrap();
+            &f["report"]["diagnostics"]
+        });
+        for list in std::iter::once(&file["diagnostics"]).chain(inner) {
+            codes.extend(
+                list.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|d| d["code"].as_str().unwrap().to_owned()),
+            );
+        }
+    }
+    assert_eq!(
+        report["ok"] == true,
+        codes.iter().all(|c| c.starts_with('W'))
+    );
+    (status, report, codes)
+}
+
+fn read(path: PathBuf) -> String {
+    fs::read_to_string(path).unwrap()
+}
+
+#[test]
+fn render_then_check_then_stale_then_repair() {
+    let dir = scratch("md-cycle");
+    let (status, report, codes) = md(&dir, &["check", "page.md"]);
+    assert_eq!((status, codes), (1, vec!["X003".to_owned()]));
+    let subject = &report["files"][0]["diagnostics"][0]["subjects"][0];
+    assert_eq!(
+        (&subject["file"], &subject["line"]),
+        (&"page.md".into(), &3.into())
+    );
+    let message = report["files"][0]["diagnostics"][0]["message"]
+        .as_str()
+        .unwrap();
+    assert!(
+        message.ends_with("Run: tympan md render page.md"),
+        "{message}"
+    );
+    assert_eq!(read(dir.join("page.md")), PAGE);
+
+    let (status, report, _) = md(&dir, &["render", "page.md"]);
+    assert_eq!(status, 0);
+    assert_eq!(report["files"][0]["figures"][0]["markup"], "written");
+    let page = read(dir.join("page.md"));
+    assert!(page.starts_with("# Page\n\n<!-- tympan: figs/one.toml -->\n<picture>\n"));
+    assert!(page.contains("<img alt=\"A then B.\" src=\"figs/one.light.svg\">"));
+    assert!(page.ends_with("<!-- /tympan -->\n\nEnd.\n"));
+    let light = read(dir.join("figs/one.light.svg"));
+    assert_ne!(light, read(dir.join("figs/one.dark.svg")));
+    assert!(light.contains("<metadata>tympan-digest: fnv1a128:"));
+
+    let (status, report, _) = md(&dir, &["render", "page.md"]);
+    assert_eq!(status, 0);
+    assert_eq!(
+        report["files"][0]["figures"][0]["images"][0]["state"],
+        "current"
+    );
+    assert_eq!(read(dir.join("page.md")), page);
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 0);
+
+    // A comment changes no pixel, but the source is not the one that was drawn.
+    fs::write(dir.join("figs/one.toml"), format!("{FIGURE}# more\n")).unwrap();
+    let (status, report, codes) = md(&dir, &["check", "page.md"]);
+    assert_eq!((status, codes), (1, vec!["X003".to_owned()]));
+    assert_eq!(
+        report["files"][0]["figures"][0]["images"][1]["state"],
+        "stale"
+    );
+    assert_eq!(md(&dir, &["render", "page.md"]).0, 0);
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 0);
+
+    // An image edited by hand, its digest kept, is stale; a checkout's CRLF is not.
+    let light = read(dir.join("figs/one.light.svg"));
+    fs::write(dir.join("figs/one.light.svg"), light.replace('\n', "\r\n")).unwrap();
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 0);
+    fs::write(
+        dir.join("figs/one.light.svg"),
+        light.replace("</svg>", "<g/></svg>"),
+    )
+    .unwrap();
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 1);
+
+    // `render --themes` writes what `md render` does.
+    let themed = [
+        "render",
+        "figs/one.toml",
+        "-o",
+        "figs/one.svg",
+        "--themes",
+        "light,dark",
+    ];
+    let (status, out) = tympan(&dir, &themed);
+    validate(&String::from_utf8(out).unwrap()).unwrap();
+    assert_eq!(status, 0);
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 0);
+    let text = ["md", "check", "page.md", "--format", "text"];
+    assert!(tympan(&dir, &text).1.starts_with(b"ok, 0 error(s)"));
+}
+
+#[test]
+fn a_figure_that_fails_keeps_its_image_and_the_others_are_written() {
+    let dir = scratch("md-failed");
+    assert_eq!(md(&dir, &["render", "page.md"]).0, 0);
+    let before = read(dir.join("figs/one.dark.svg"));
+    fs::write(dir.join("figs/one.toml"), OVERFLOW).unwrap();
+    fs::write(dir.join("two.toml"), FIGURE).unwrap();
+    let second = "<!-- tympan: two.toml -->\n";
+    fs::write(dir.join("other.md"), second).unwrap();
+    let page = read(dir.join("page.md"));
+    let (status, report, codes) = md(&dir, &["render", "page.md", "other.md"]);
+    assert_eq!(status, 1);
+    assert!(codes.iter().all(|c| c.starts_with('G')), "{codes:?}");
+    assert_eq!(report["files"][0]["figures"][0]["line"], 3);
+    assert_eq!(read(dir.join("page.md")), page);
+    assert_eq!(read(dir.join("figs/one.dark.svg")), before);
+    assert!(read(dir.join("other.md")).contains("two.light.svg"));
+    let (status, _, codes) = md(&dir, &["check", "page.md", "other.md"]);
+    assert_eq!(status, 1);
+    assert!(codes.iter().any(|c| c == "X003") && codes.iter().any(|c| c.starts_with('G')));
+}
+
+#[test]
+fn nothing_tympan_did_not_write_is_overwritten() {
+    let dir = scratch("md-foreign");
+    fs::write(dir.join("figs/one.dark.svg"), "<svg>mine</svg>").unwrap();
+    let (status, _, codes) = md(&dir, &["render", "page.md"]);
+    assert_eq!((status, codes), (2, vec!["M003".to_owned()]));
+    assert_eq!(read(dir.join("figs/one.dark.svg")), "<svg>mine</svg>");
+    assert_eq!(read(dir.join("page.md")), PAGE);
+    assert!(!dir.join("figs/one.light.svg").exists());
+
+    fs::remove_file(dir.join("figs/one.dark.svg")).unwrap();
+    let prose = "<!-- tympan: figs/one.toml -->\nMy words.\n<!-- /tympan -->\n";
+    fs::write(dir.join("page.md"), prose).unwrap();
+    let (status, _, codes) = md(&dir, &["render", "page.md"]);
+    assert_eq!((status, codes), (2, vec!["M003".to_owned()]));
+    assert_eq!(read(dir.join("page.md")), prose);
+}
+
+#[test]
+fn paths_stay_inside_the_repository_and_bad_markers_are_reported() {
+    let dir = scratch("md-paths");
+    fs::create_dir_all(dir.join("repo/docs")).unwrap();
+    fs::create_dir(dir.join("repo/.git")).unwrap();
+    fs::write(dir.join("repo/in.toml"), FIGURE).unwrap();
+    symlink("../../figs/one.toml", dir.join("repo/docs/link.toml")).unwrap();
+    let md_of = |body: &str| fs::write(dir.join("repo/docs/p.md"), body).unwrap();
+    for (source, code) in [
+        ("../../figs/one.toml", "M002"),
+        ("link.toml", "M002"),
+        ("/etc/a.toml", "M002"),
+        ("gone.toml", "M002"),
+        ("../in.txt", "M002"),
+        ("../in.toml kit=../../figs", "M002"),
+        ("../in.toml width=3", "M001"),
+    ] {
+        md_of(&format!("<!-- tympan: {source} -->\n"));
+        let (status, _, codes) = md(&dir, &["render", "repo/docs/p.md"]);
+        assert_eq!((status, codes), (2, vec![code.to_owned()]), "{source}");
+    }
+    // Up and still inside the repository.
+    md_of("<!-- tympan: ../in.toml -->\n");
+    assert_eq!(md(&dir, &["render", "repo/docs/p.md"]).0, 0);
+    assert!(dir.join("repo/in.dark.svg").is_file());
+    // A figure with no text for its image.
+    fs::write(
+        dir.join("repo/in.toml"),
+        FIGURE.replace("alt = \"A then B.\"\n", ""),
+    )
+    .unwrap();
+    let (status, _, codes) = md(&dir, &["render", "repo/docs/p.md"]);
+    assert_eq!((status, codes), (2, vec!["M002".to_owned()]));
+    let (status, _, codes) = md(&dir, &["check", "repo/nowhere.md"]);
+    assert_eq!((status, codes), (2, vec!["I001".to_owned()]));
+}
+
+#[test]
+fn themes_also_name_a_png_of_each() {
+    let dir = scratch("md-themes-png");
+    let line = [
+        "render",
+        "figs/one.toml",
+        "-o",
+        "one.png",
+        "--themes",
+        "light,dark",
+    ];
+    let (status, out) = tympan(&dir, &line);
+    let text = String::from_utf8(out).unwrap();
+    validate(&text).unwrap();
+    assert_eq!(status, 0, "{text}");
+    for theme in ["light", "dark"] {
+        let bytes = fs::read(dir.join(format!("one.{theme}.png"))).unwrap();
+        assert!(bytes.starts_with(b"\x89PNG"), "{theme}");
+    }
+    assert!(text.contains("\"format\": \"png\""));
+}
+
+/// The committed example is up to date: its images are goldens.
+#[test]
+fn the_markdown_example_is_current() {
+    let (status, report, _) = md(&root(), &["check", "examples/markdown/README.md"]);
+    assert_eq!(status, 0, "{report:#}");
+    assert_eq!(report["files"][0]["figures"].as_array().unwrap().len(), 2);
+}
