@@ -128,16 +128,22 @@ sea = "oklch(0.62 0.11 214)"
 plum = "oklch(45% 0.19 330)"
 loud = "oklch(0.7 0.37 150)"
 [box.a]
+label = "Rust"
 color = "rust"
 [box.b]
+label = "Ink"
 color = "ink"
 [box.c]
+label = "Pale"
 color = "pale"
 [box.d]
+label = "Sea"
 color = "sea"
 [box.e]
+label = "Plum"
 color = "plum"
 [box.f]
+label = "Loud"
 color = "loud"
 [[edge]]
 from = "a"
