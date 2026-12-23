@@ -130,6 +130,7 @@ pub(crate) fn figure(
         edges: Vec::new(),
         allows: Vec::new(),
         target: None,
+        math: false,
     };
     let top = entries(root.get_ref());
     let section = |key: &str| top.iter().find(|(k, _, _)| *k == key).map(|(_, _, n)| *n);
@@ -219,6 +220,7 @@ pub(crate) fn figure(
             parts.alt = table.string(&mut sink, "alt");
             parts.kit = table.string(&mut sink, "kit");
             parts.theme = table.string(&mut sink, "theme");
+            parts.math = crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
             let picture = table
                 .require(&mut sink, "areas", "the grid, one line of box ids per row")
                 .and_then(|field| {
@@ -345,7 +347,8 @@ fn chart_figure(
         Some((_, _, figure)) => match figure.value.as_table() {
             Some(table) => {
                 let table = Table::new(table, "figure".to_owned(), None, figure.span);
-                table.known_keys(&mut sink, &["title", "alt", "kit", "theme"], |key, _| {
+                let keys = ["title", "alt", "kit", "theme", "math"];
+                table.known_keys(&mut sink, &keys, |key, _| {
                     (key == "areas").then(|| {
                         ": a figure that is one chart has no grid yet; take `areas` out.".to_owned()
                     })
@@ -354,6 +357,7 @@ fn chart_figure(
                 parts.alt = table.string(&mut sink, "alt");
                 parts.kit = table.string(&mut sink, "kit");
                 parts.theme = table.string(&mut sink, "theme");
+                parts.math = crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
             }
             None => sink.error(Code::S004, None, Some("figure"), figure.span, || {
                 format!(

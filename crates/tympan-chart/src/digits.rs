@@ -32,6 +32,10 @@ impl Digits {
         let [Part::Run { run, .. }] = line.parts.as_mut_slice() else {
             return;
         };
+        // A glyph of a formula keeps its place.
+        if run.advance != line.advance {
+            return;
+        }
         let mut moved = 0_i32;
         let (mut least, mut most) = (0_i32, 0_i32);
         for glyph in &mut run.glyphs {

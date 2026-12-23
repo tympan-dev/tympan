@@ -129,8 +129,10 @@ impl Block {
         let mut floor = None;
         let mut bottom = 0;
         for shaped in measure.shape_lines(text, style)? {
-            let ascent = i64::from(shaped.ascent);
-            let descent = i64::from(shaped.descent);
+            // A formula taller than its line opens the line box for itself.
+            let (over, under) = (i64::from(shaped.over), i64::from(shaped.under));
+            let ascent = sub(i64::from(shaped.ascent), over);
+            let descent = sub(i64::from(shaped.descent), under);
             let advance = i64::from(shaped.advance);
             // Tracking follows the last glyph too and is not part of what the eye centres.
             let visible = sub(advance, tracking).max(0);
@@ -141,7 +143,7 @@ impl Block {
             };
             let ink = shaped.ink;
             let inked = ink.x0 < ink.x1 && ink.y0 < ink.y1;
-            let mut top = block.height;
+            let mut top = add(block.height, over);
             let mut baseline = add(
                 top,
                 add(half(sub(line_height, add(ascent, descent))), ascent),
@@ -155,9 +157,9 @@ impl Block {
                 let lowest_ink = add(baseline, i64::from(ink.y1));
                 floor = Some(floor.map_or(lowest_ink, |f: i64| f.max(lowest_ink)));
             }
-            block.height = add(top, line_height);
-            let mut highest = sub(baseline, ascent);
-            let mut lowest = add(baseline, descent);
+            block.height = add(add(top, line_height), under);
+            let mut highest = sub(sub(baseline, ascent), over);
+            let mut lowest = add(add(baseline, descent), under);
             let mut leftmost = x;
             let mut rightmost = add(x, visible);
             if inked {

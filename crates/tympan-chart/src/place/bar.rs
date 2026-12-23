@@ -4,6 +4,7 @@
 //! each runs on the page. A bar's ends are places on whole units rounded from exact sums, so
 //! the parts of a stack meet and add up to its total.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use tympan_kernel::{Item, Role, Scene};
@@ -15,12 +16,12 @@ use tympan_model::geom::{Point, Rect};
 use tympan_model::id::{ChartPart, ItemRef, ItemTable};
 use tympan_model::kit::{Kit, Rgb8, TextStyle};
 use tympan_model::placed::Placed;
-use tympan_model::text::Measure;
+use tympan_model::text::{Measure, literal, outside_math};
 
 use super::{
     At, LEVEL, LEVEL_DASH, NOWHERE, Obstacles, SIZE, Set, Sheet, Spot, U, baseline, colors, down,
-    grown, level_group, mix, not_zero, outside, overlap, places, role, series_group, span, spread,
-    styled, tabular, titles, too_wide, up, worded,
+    grown, level_group, line_box, mix, not_zero, outside, overlap, places, role, series_group,
+    series_name, span, spread, styled, tabular, titles, too_wide, up, with_level, worded,
 };
 use crate::digits::Digits;
 use crate::scale;
@@ -478,7 +479,7 @@ fn drawn(
     let mut names = Vec::new();
     let mut name_width = 0;
     for s in &chart.series {
-        let shown = s.label.as_ref().unwrap_or(&s.column);
+        let shown = series_name(figure, s);
         // No room at all asks for two lines, where the name has a space to break at.
         let room = if plan.naming == Naming::Wrapped {
             0
@@ -496,7 +497,7 @@ fn drawn(
         let Some(label) = &level.label else { continue };
         let value = worded(chart, level.y.value, places_of);
         let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
-        let text = label.value.replace("{y}", &value);
+        let text = with_level(figure, &label.value, &value);
         let written = sheet
             .set(&text, &strong, &label.path, label.span)
             .map_err(one)?;
@@ -509,7 +510,7 @@ fn drawn(
         let a_text = styled(a, places_of.max(a.places()));
         let range = format!("{a_text} to {}", worded(chart, b, places_of));
         let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
-        let text = label.value.replace("{y}", &range);
+        let text = with_level(figure, &label.value, &range);
         let written = sheet
             .set(&text, &strong, &label.path, label.span)
             .map_err(one)?;
@@ -526,8 +527,13 @@ fn drawn(
             .and_then(|s| s.values.get(mark.row).copied().flatten());
         let Some(value) = value else { continue };
         let fill = |t: &str| {
-            t.replace("{x}", &scale::moment(&chart.x, mark.row))
-                .replace("{y}", &word(value))
+            let (x, y) = (scale::moment(&chart.x, mark.row), word(value));
+            let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
+            if figure.math {
+                outside_math(t, |words| put(words, &literal(&x)))
+            } else {
+                put(t, &x)
+            }
         };
         let label = sheet
             .set(
@@ -603,9 +609,10 @@ fn drawn(
             .set(&title.value, &note, &title.path, title.span)
             .map_err(one)?;
         let y = top.saturating_add(baseline(&written, &note));
+        let deep = line_box(&written, &note);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTitle);
         sheet.label(written, At::Left, left, y, kit.muted, Some(0), what);
-        plot_top = plot_top.saturating_add(line.saturating_add(4 * U));
+        plot_top = plot_top.saturating_add(up(deep).saturating_add(4 * U));
     }
     // The category axis's labels.
     let categories: &[String] = match &chart.x {
@@ -659,7 +666,13 @@ fn drawn(
         widest: 0,
     };
     for category in categories {
-        let sets = wrapped(&sheet, category, &note, category_room, chart)?;
+        // A category is data: in a figure with math its dollar sign is still one.
+        let category = if figure.math {
+            Cow::Owned(literal(category))
+        } else {
+            Cow::Borrowed(category.as_str())
+        };
+        let sets = wrapped(&sheet, &category, &note, category_room, chart)?;
         texts.widest = sets.iter().map(Set::width).fold(texts.widest, i32::max);
         texts.categories.push(sets);
     }

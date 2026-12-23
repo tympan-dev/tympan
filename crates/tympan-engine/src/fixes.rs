@@ -30,6 +30,7 @@ use tympan_model::id::{ItemRef, Name};
 use tympan_model::span::{LineIndex, Located, Span};
 
 use crate::findings::number;
+use crate::math::Repair;
 use crate::pipeline::unplaced;
 
 /// The most candidate figures run for one report.
@@ -1485,6 +1486,75 @@ pub fn offer_for_source(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diag
     suggestions(source, pipeline, true, found);
 }
 
+/// The repairs of a figure's math, each tried, and the switch for a figure that lacks it.
+pub(crate) fn offer_math(
+    figure: &Figure,
+    source: &str,
+    pipeline: &Pipeline<'_>,
+    repairs: &[Repair],
+    stopped: bool,
+    found: &mut [Diagnostic],
+) {
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_CAUSE_RUNS,
+        most: MAX_CAUSE_RUNS,
+        work: 0,
+        stopped,
+        uncovering: false,
+    };
+    // Where `math = true` would go: after the last value the figure's table is known to hold.
+    let last = [&figure.title, &figure.alt, &figure.kit, &figure.theme]
+        .into_iter()
+        .flatten()
+        .map(|text| text.span.end())
+        .chain(
+            figure
+                .chart()
+                .is_none()
+                .then(|| figure.grid.areas.span.end()),
+        )
+        .max();
+    for diagnostic in found.iter_mut() {
+        if !diagnostic.fixes.is_empty() {
+            continue;
+        }
+        let code = diagnostic.code();
+        let path = diagnostic.subjects.first().and_then(|s| s.path.as_deref());
+        let edits: Vec<Edit> = if code == Code::W012 {
+            last.and_then(|last| trial.add("figure.math", last, "true".to_owned()))
+                .into_iter()
+                .collect()
+        } else {
+            repairs
+                .iter()
+                .filter(|r| r.code == code && Some(r.path.as_str()) == path)
+                .map(|r| trial.set(&r.path, r.span, r.value.clone()))
+                .collect()
+        };
+        let target = key(diagnostic);
+        let mut worked = Vec::new();
+        for edit in edits {
+            let Some((outcome, ran)) = trial.run(std::slice::from_ref(&edit)) else {
+                break;
+            };
+            // A warning is not counted among the errors, so what is left is read itself.
+            let gone = ran.found.iter().all(|d| key(d) != target);
+            let hidden = trial.stopped && !caused(&ran.found, &trial.before, &edit.path);
+            if gone && (outcome.clean || hidden) {
+                worked.push((vec![edit], outcome));
+            }
+        }
+        if !worked.is_empty() {
+            diagnostic.fixes = offered(worked);
+        }
+    }
+}
+
 /// Whether an edit at `path` itself made one of the errors that were not there `before`: one at
 /// the very value it wrote, or a fault of the source in the table it wrote to. Anything else was
 /// hidden behind what stopped the first run.
@@ -1525,6 +1595,10 @@ fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut
             continue;
         };
         if diagnostic.cause.is_some() || diagnostic.severity() != Severity::Error {
+            continue;
+        }
+        // A command of math is part of a text, not the whole value: `offer_math` writes it.
+        if diagnostic.code().class() == Class::Text {
             continue;
         }
         let message = &diagnostic.message;

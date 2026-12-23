@@ -60,6 +60,10 @@ impl Text {
             if i == 0 {
                 made.above = i64::from(line.ascent);
             }
+            // A formula taller than its line keeps clear of the line above.
+            if i > 0 {
+                down = add(down, i64::from(line.over));
+            }
             if line.ink.x0 < line.ink.x1 && line.ink.y0 < line.ink.y1 {
                 let ink_top = add(down, i64::from(line.ink.y0));
                 down = add(down, drop_for(floor, ink_top));
@@ -67,8 +71,9 @@ impl Text {
                 floor = Some(floor.map_or(lowest, |f| f.max(lowest)));
             }
             made.below = made.below.max(add(down, i64::from(line.descent)));
+            let under = i64::from(line.under);
             made.lines.push((line, down, visible));
-            down = add(down, line_height);
+            down = add(down, add(line_height, under));
         }
         made.width = up_whole(add(widest, add(made.overhang.0, made.overhang.1)));
         Ok(made)

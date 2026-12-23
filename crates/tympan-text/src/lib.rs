@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 
 use harfrust::{Buffer, BufferFlags, ShapeOptions, ShaperFont, Tag};
 use tympan_model::geom::Rect;
-use tympan_model::kit::{Feature, FontData, FontId, TextStyle};
+use tympan_model::kit::{Feature, FontData, FontId, MathFace, TextStyle};
 use tympan_model::text::{FontInstance, Glyph, Line, Measure, Outline, Outlines, Run, TextError};
 
 use crate::face::{Face, Located};
@@ -33,6 +33,8 @@ use crate::outline::Bounds;
 #[derive(Clone)]
 pub struct Fonts {
     faces: BTreeMap<FontId, Option<Face>>,
+    /// Set for a figure with math.
+    math: Option<MathFace>,
 }
 
 impl Fonts {
@@ -44,7 +46,15 @@ impl Fonts {
             .iter()
             .map(|data| (data.id, Face::new(&data.bytes)))
             .collect();
-        Fonts { faces }
+        Fonts { faces, math: None }
+    }
+
+    /// The same fonts for a figure with math: every label is cut at its dollars, and what is
+    /// between them is set in `face`.
+    #[must_use]
+    pub fn with_math(mut self, face: Option<MathFace>) -> Fonts {
+        self.math = face;
+        self
     }
 
     fn located(&self, instance: FontInstance) -> Result<Located<'_>, TextError> {
@@ -60,7 +70,10 @@ impl Fonts {
 
 impl Measure for Fonts {
     fn shape(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
-        self.run(line, style).map(Line::from)
+        match self.math {
+            Some(face) => self.mathed(line, style, face),
+            None => self.run(line, style).map(Line::from),
+        }
     }
 }
 

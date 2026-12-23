@@ -6,6 +6,7 @@
 //!
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
+use crate::math;
 use crate::outlines;
 use std::collections::BTreeMap;
 
@@ -219,8 +220,13 @@ fn earlier<'a>(
         return Err("is a chart, and charts are not compared yet.".to_owned());
     }
     let kit = kit_of(&figure, kit_files, theme).map_err(because)?;
-    let placed = tympan_layout::layout(&figure, &kit, &Fonts::new(&kit.fonts)).map_err(because)?;
+    let placed = tympan_layout::layout(&figure, &kit, &fonts_of(&figure, &kit)).map_err(because)?;
     Ok((figure, placed, text))
+}
+
+/// The kit's fonts as this figure reads its text: with math where it says so.
+fn fonts_of(figure: &Figure, kit: &Kit) -> Fonts {
+    Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math))
 }
 
 /// An outcome, and the figure as it was laid out, when it could be.
@@ -273,7 +279,7 @@ fn carried_out(
         theme: kit.theme.clone(),
         digest: kit.digest.clone(),
     });
-    let fonts = Fonts::new(&kit.fonts);
+    let fonts = fonts_of(&figure, &kit);
     let Judged {
         placed,
         mut found,
@@ -291,6 +297,17 @@ fn carried_out(
         let stopped = placed.is_none();
         fixes::offer(&figure, text, &pipeline, &boxes, work, stopped, &mut found);
     }
+    let (said, repairs) = math::check(&figure, &kit);
+    if !said.is_empty()
+        && let Ok(text) = std::str::from_utf8(source)
+    {
+        let pipeline = |text: &[u8]| match parse(text) {
+            Ok(figure) => ran(judged(&figure, &kit, &fonts_of(&figure, &kit))),
+            Err(found) => unplaced(found),
+        };
+        let stopped = placed.is_none();
+        fixes::offer_math(&figure, text, &pipeline, &repairs, stopped, &mut found);
+    }
     let Some(placed) = placed else {
         return unlaid(info, found, also);
     };
@@ -303,7 +320,7 @@ fn carried_out(
         // Another theme may colour what the run's own does not.
         let themed = |theme: &str| {
             let kit = kit_of(&figure, kit_files, theme).ok()?;
-            judged(&figure, &kit, &Fonts::new(&kit.fonts)).placed
+            judged(&figure, &kit, &fonts_of(&figure, &kit)).placed
         };
         found.extend(taste::warnings(
             &figure,
@@ -371,7 +388,15 @@ struct Judged {
 
 /// Lays the figure out and judges its scene: the whole of a check after the source and the kit.
 fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
-    let mut found = Vec::new();
+    let (mut found, _) = math::check(figure, kit);
+    // Math that cannot be set is not drawn at all, never half drawn.
+    if found.iter().any(|d| d.severity() == Severity::Error) {
+        return Judged {
+            placed: None,
+            found,
+            work: 0,
+        };
+    }
     // A chart is placed by its own stage; a diagram by layout, which counts its work.
     let (placed, work) = match figure.chart() {
         Some(chart) => (tympan_chart::place(figure, chart, kit, fonts), 0),
@@ -470,7 +495,7 @@ fn candidate(
         Err(found) => return unplaced(found),
     };
     match kit_of(&figure, kit_files, theme) {
-        Ok(kit) => ran(judged(&figure, &kit, &Fonts::new(&kit.fonts))),
+        Ok(kit) => ran(judged(&figure, &kit, &fonts_of(&figure, &kit))),
         Err(found) => unplaced(found),
     }
 }

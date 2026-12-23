@@ -188,6 +188,10 @@ const BUILTIN_FILES: &[(&str, &[u8])] = &[
         "fonts/SpaceGrotesk-Variable.ttf",
         include_bytes!("../../../kits/tympan/fonts/SpaceGrotesk-Variable.ttf"),
     ),
+    (
+        "fonts/NotoSansMath-subset.ttf",
+        include_bytes!("../../../kits/tympan/fonts/NotoSansMath-subset.ttf"),
+    ),
 ];
 
 impl KitFiles for Builtin {

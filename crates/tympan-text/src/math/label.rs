@@ -6,7 +6,12 @@ use super::parse::{Fault, Refusal};
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Piece<'a> {
     /// Words, with `\$` already a dollar sign.
-    Text(String),
+    Text {
+        /// The byte of the label they start at.
+        at: usize,
+        /// The words.
+        words: String,
+    },
     /// The formula between two dollars, and where it starts in the label.
     Math {
         /// The byte of the label the formula starts at.
@@ -27,6 +32,7 @@ pub fn split(label: &str) -> Result<Vec<Piece<'_>>, Refusal> {
     let mut text = String::new();
     let mut open: Option<usize> = None;
     let mut escaped = false;
+    let mut from_text = 0;
     for (at, c) in label.char_indices() {
         let after = at.saturating_add(c.len_utf8());
         if let Some(dollar) = open {
@@ -36,8 +42,12 @@ pub fn split(label: &str) -> Result<Vec<Piece<'_>>, Refusal> {
                     return Err(Refusal::new(dollar, after, Fault::Display));
                 }
                 if !text.is_empty() {
-                    pieces.push(Piece::Text(std::mem::take(&mut text)));
+                    pieces.push(Piece::Text {
+                        at: from_text,
+                        words: std::mem::take(&mut text),
+                    });
                 }
+                from_text = after;
                 pieces.push(Piece::Math {
                     at: from,
                     source: label.get(from..at).unwrap_or_default(),
@@ -69,7 +79,10 @@ pub fn split(label: &str) -> Result<Vec<Piece<'_>>, Refusal> {
         ));
     }
     if !text.is_empty() {
-        pieces.push(Piece::Text(text));
+        pieces.push(Piece::Text {
+            at: from_text,
+            words: text,
+        });
     }
     Ok(pieces)
 }
@@ -83,12 +96,18 @@ mod tests {
         assert_eq!(
             split("Cost \\$5, rate $r_0$ a day"),
             Ok(vec![
-                Piece::Text("Cost $5, rate ".to_owned()),
+                Piece::Text {
+                    at: 0,
+                    words: "Cost $5, rate ".to_owned()
+                },
                 Piece::Math {
                     at: 16,
                     source: "r_0"
                 },
-                Piece::Text(" a day".to_owned()),
+                Piece::Text {
+                    at: 19,
+                    words: " a day".to_owned()
+                },
             ])
         );
         assert_eq!(

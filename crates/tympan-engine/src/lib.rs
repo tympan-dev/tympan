@@ -18,6 +18,7 @@ pub mod findings;
 pub mod fixes;
 mod gaps;
 pub mod markdown;
+mod math;
 pub mod mdreport;
 mod meets;
 pub mod outlines;

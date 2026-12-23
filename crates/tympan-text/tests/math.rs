@@ -8,7 +8,7 @@ use tympan_model::kit::{FontData, FontId};
 use tympan_text::Fonts;
 use tympan_text::math::{Formula, MathError, MathStyle};
 
-const MATH: &[u8] = include_bytes!("fonts/NotoSansMath-subset.ttf");
+const MATH: &[u8] = include_bytes!("../../../kits/tympan/fonts/NotoSansMath-subset.ttf");
 const SANS: &[u8] = include_bytes!("fonts/DMSans-Variable.ttf");
 /// One em of 1000 font units is 1000 sub-units, so the numbers read as the font's own.
 const EM: i32 = 1000;

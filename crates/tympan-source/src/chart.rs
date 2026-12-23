@@ -214,7 +214,7 @@ fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
 }
 
 /// A `true` or `false` of the chart.
-fn flag(sink: &mut Sink, table: &Table<'_, '_>, key: &str) -> Option<bool> {
+pub(crate) fn flag(sink: &mut Sink, table: &Table<'_, '_>, key: &str) -> Option<bool> {
     let field = table.get(key)?;
     match field.node.value {
         DeValue::Boolean(value) => Some(*value),

@@ -1,10 +1,11 @@
 //! Math between dollars ([math RFC]): read into a tree here, set over the `MATH` table of an
-//! OpenType font. Nothing outside the tests calls this yet; the line of parts will.
+//! OpenType font, and laid beside the words of its label as one line of parts.
 //!
 //! [math RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-math.md
 
 mod label;
 mod layout;
+mod line;
 mod parse;
 mod symbols;
 
@@ -84,6 +85,15 @@ impl From<TextError> for MathError {
     fn from(error: TextError) -> MathError {
         MathError::Text(error)
     }
+}
+
+/// The runs of plain letters in the formula between two dollars that look like words.
+///
+/// # Errors
+///
+/// The [`Refusal`] the formula would get when it is set.
+pub fn words(source: &str) -> Result<Vec<Range<usize>>, Refusal> {
+    parse::parse(source).map(|parsed| parsed.words)
 }
 
 impl Fonts {

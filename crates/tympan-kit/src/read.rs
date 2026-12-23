@@ -11,8 +11,8 @@ use tympan_model::diag::{Code, Diagnostic, Location, Subject};
 use tympan_model::geom::{Insets, Point, Rect};
 use tympan_model::id::Name;
 use tympan_model::kit::{
-    ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, Ports,
-    Rgb8, Spacing, Symbol, TextRoles, TextStyle,
+    ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, MathFace,
+    Ports, Rgb8, Spacing, Symbol, TextRoles, TextStyle,
 };
 use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
@@ -461,6 +461,27 @@ fn text_style(faults: &mut Faults, node: Node<'_>, fonts: &Fonts) -> Option<Text
         features: features_ok.then_some(features)?,
         line_height: line_height?,
         uppercase,
+    })
+}
+
+/// `[math]`: which of the kit's fonts sets math, and the least size of a script.
+fn math_face(faults: &mut Faults, node: Node<'_>, fonts: &Fonts) -> Option<MathFace> {
+    node.only(faults, &["font", "smallest"]);
+    let font = node.text(faults, "font").and_then(|name| {
+        let id = fonts.ids.get(name).copied();
+        if id.is_none() {
+            faults.add(
+                Code::K003,
+                &node.path_of("font"),
+                format!("the kit has no font `{name}`"),
+            );
+        }
+        id
+    });
+    let smallest = node.length(faults, "smallest", 1);
+    Some(MathFace {
+        font: font?,
+        smallest: smallest?,
     })
 }
 
@@ -1237,6 +1258,7 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
             "theme",
             "symbol",
             "color_words",
+            "math",
         ],
     );
     let name = root.text(faults, "name").and_then(|name| {
@@ -1268,6 +1290,16 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
     });
 
     let symbols = symbols(faults, root, files, &mut hash);
+    let math = match root.table.get("math") {
+        None => Some(None),
+        Some(_) => root.child(faults, "math").and_then(|table| {
+            let node = Node {
+                table,
+                path: "math",
+            };
+            math_face(faults, node, &fonts).map(Some)
+        }),
+    };
 
     // Every theme is read, so a fault in the one not asked for is still found.
     let mut chosen = None;
@@ -1341,6 +1373,7 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
         edge_styles: named(edges),
         symbols: symbols?,
         spacing: spacing?,
+        math: math?,
     })
 }
 

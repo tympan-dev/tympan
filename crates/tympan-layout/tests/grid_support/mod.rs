@@ -222,6 +222,7 @@ pub fn kit_parts() -> KitParts {
             margin: all_round(24 * U),
             title_gap: 20 * U,
         },
+        math: None,
     }
 }
 
@@ -259,6 +260,7 @@ pub fn parts(rows: &[&str], boxes: Vec<BoxDecl>) -> FigureParts {
         edges: Vec::new(),
         allows: Vec::new(),
         target: None,
+        math: false,
     }
 }
 

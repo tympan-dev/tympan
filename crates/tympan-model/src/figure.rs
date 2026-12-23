@@ -583,6 +583,10 @@ pub struct FigureParts {
     pub allows: Vec<AllowDecl>,
     /// The declared print size.
     pub target: Option<Target>,
+    /// Text between dollar signs is math ([math RFC]).
+    ///
+    /// [math RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-math.md
+    pub math: bool,
 }
 
 /// A structural fault of a figure ([source and kit RFC, "Rules of the format"]). Grids are
