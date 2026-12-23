@@ -29,22 +29,25 @@ const SHOWN: usize = 10;
 
 /// The size of the smallest text in sub-units; headings and the title only when `all`.
 fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i64> {
-    let heading = |what: Option<&ItemRef>| match what {
-        Some(ItemRef::Figure) => true,
-        Some(ItemRef::BoxLabel(name)) => figure
-            .box_named(name)
-            .is_some_and(|b| b.container.is_some()),
-        _ => false,
+    let heading = |what: Option<&ItemRef>| {
+        let container = |name: &Name| {
+            figure
+                .box_named(name)
+                .is_some_and(|b| b.container.is_some())
+        };
+        matches!(what, Some(ItemRef::Figure))
+            || matches!(what, Some(ItemRef::BoxLabel(name)) if container(name))
     };
     placed
         .drawing()
         .ops
         .iter()
-        .filter_map(|op| match &op.kind {
-            OpKind::Glyphs { run, .. } if all || !heading(placed.items().get(op.item)) => {
-                Some(i64::from(run.size))
-            }
-            _ => None,
+        .filter_map(|op| {
+            let OpKind::Glyphs { run, .. } = &op.kind else {
+                return None;
+            };
+            let counted = all || !heading(placed.items().get(op.item));
+            counted.then(|| i64::from(run.size))
         })
         .min()
 }
@@ -55,7 +58,11 @@ fn tenths(numerator: i128, denominator: i128) -> String {
         .saturating_mul(10)
         .checked_div(denominator)
         .unwrap_or_default();
-    format!("{}.{}", t / 10, t % 10)
+    format!(
+        "{}.{}",
+        t.saturating_div(10),
+        t.checked_rem(10).unwrap_or_default()
+    )
 }
 
 /// G011: `[figure.target]` says how wide the figure is placed and how small its type may be
@@ -66,19 +73,21 @@ pub(crate) fn target(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
     let canvas = i128::from(placed.drawing().width);
     let (mm, min_pt) = (&target.width_mm, &target.min_pt);
     // Both are fixed-point numbers of 1024 to one, as the lengths of the drawing are.
-    let have = em * i128::from(mm.value) * 720;
-    let need = i128::from(min_pt.value) * canvas * 254;
+    // None of these products comes near the ends of i128.
+    let have = em.saturating_mul(i128::from(mm.value)).saturating_mul(720);
+    let per_point = i128::from(min_pt.value).saturating_mul(254);
+    let need = per_point.saturating_mul(canvas);
     if have >= need {
         return None;
     }
-    let widest = em * i128::from(mm.value) * 720 / (i128::from(min_pt.value) * 254).max(1);
+    let widest = have.checked_div(per_point).unwrap_or_default();
     let mut diagnostic = Diagnostic::new(
         Code::G011,
         format!(
             "Placed {} mm wide, the smallest type is {} pt; the figure asks for {}. The canvas \
              is {} units wide and may be at most {}.",
             tenths(i128::from(mm.value), 1024),
-            tenths(have, canvas * 254 * 1024),
+            tenths(have, canvas.saturating_mul(254 * 1024)),
             tenths(i128::from(min_pt.value), 1024),
             tenths(canvas, 1024),
             tenths(widest, 1024),
@@ -112,8 +121,11 @@ fn small_type(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
     let message = format!(
         "Shown {PAGE} pixels wide, the smallest label is {} pixels high, under {LEGIBLE}: the \
          canvas is {} units wide. Stack boxes that stand side by side, or break long labels.",
-        tenths(i128::from(em) * i128::from(PAGE), i128::from(canvas)),
-        canvas / 1024,
+        tenths(
+            i128::from(em).saturating_mul(i128::from(PAGE)),
+            i128::from(canvas)
+        ),
+        number(placed.drawing().width),
     );
     let mut diagnostic = Diagnostic::new(Code::W005, message);
     diagnostic
