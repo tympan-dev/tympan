@@ -83,7 +83,7 @@ not be used (bad TOML, unknown key, bad arguments). A run that fails writes no f
 draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour
 (W004), small type (W005), a needless bend (W006), chart levels, colours or points too alike (W007
-to W010). They do not see everything, so **open the PNG and look**.
+to W010), a word set as math (W011), math without its key (W012). They do not see everything, so **open the PNG and look**.
 
 ## Choosing an arrangement
 
@@ -235,6 +235,13 @@ neighbouring cells; G010, a larger size or `"fit"`.
 If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code`
 (G001 to G009), `items` (one or two ids, such as `["badge", "shelf"]`) and `reason`. One that
 matches nothing is an error (A001), so never add one ahead of time.
+
+## Math
+
+With the key `math` in `[figure]` (`math = true`), what stands between `$` in any text is math, a
+LaTeX subset: scripts, Greek, operators, `\frac`, `\sqrt`, `\sum` with limits, `\left..\right`,
+accents. Quote such text with `'`, so a backslash stays one; `\$` is a dollar sign. What cannot be
+set is refused with a code (T002 to T006), never half drawn.
 
 ## Charts and other topics
 

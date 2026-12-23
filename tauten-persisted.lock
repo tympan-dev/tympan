@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "e5bf45a8bf092ded",
+        "item:crates/tympan-model/src/diag.rs": "49443fc85ee88c52",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -160,6 +160,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "A new warning code, W010, joins the codes; no field of the report changes."
+        },
+        {
+          "disposition": "identical",
+          "to": "af9d4502c24f5f88",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "New diagnostic codes only (K008, T002 to T006, W011, W012); no field or key of the report changed."
         }
       ]
     }

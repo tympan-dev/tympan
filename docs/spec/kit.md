@@ -115,6 +115,15 @@ Unknown keys and tables are faults. "Req." means that a kit without `extends` mu
 | `file` | path | yes | A TrueType or OpenType font in the kit |
 | `sha256` | 64 hex digits | yes | Of the file; a mismatch is K002 |
 
+### `[math]`
+
+| Key | Type | Req. | Meaning |
+|---|---|---|---|
+| `font` | name of a `[font]` | yes | A font with a `MATH` table, which sets the math of a figure with `math = true` |
+| `smallest` | length, above 0 | yes | Scripts are not set smaller than this |
+
+A kit need not have the table; a figure with math under such a kit is K008.
+
 ### `[text.<name>]`
 
 `title`, `box`, `note`, `group` and `edge` are required. Further names are roles a figure may ask
@@ -256,6 +265,7 @@ Every fault of a kit is collected, so one run reports them all.
 | K005 | `kit` is not 1, or the file is not a version 1 kit: syntax, unknown key, wrong type, missing key, a length that is not exact |
 | K006 | No theme of the name asked for |
 | K007 | A symbol outside the subset, or painting outside its bounds |
+| K008 | A figure with `math = true` under a kit without `[math]` |
 
 _New, as for figures:_ each fault gives the file, line and column; an unknown key or name says
 so in its own words and gives the one near name; and where an edit is certain (a misspelt key or
