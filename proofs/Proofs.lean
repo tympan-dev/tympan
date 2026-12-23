@@ -6,6 +6,7 @@ import Proofs.TautenMachine
 import Proofs.TautenTotal
 import Proofs.Admit
 import Proofs.Arith
+import Proofs.Fit
 import Proofs.Check
 import Proofs.Geom
 import Proofs.Route
