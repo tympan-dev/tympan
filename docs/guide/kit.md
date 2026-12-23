@@ -125,6 +125,8 @@ also `heading_gap`. `[box.<name>]` is a style a box picks with `style = "name"`;
 `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person` and `cloud` are the shapes. `[edge.default]` and your `[edge.<name>]` take
 `stroke`, `corner`, `head`, `head_length`, `head_width`, `label_gap`, `label_margin` and `dash`.
 `[spacing]` sets the gaps. A length is a multiple of 0.125.
+A line that layout places keeps 8 units from a box's corner, or `radius` if that is larger, also
+when `radius = 0`.
 
 ## Symbols
 

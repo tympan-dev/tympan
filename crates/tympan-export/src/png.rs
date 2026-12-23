@@ -19,7 +19,7 @@
 //! [export RFC, "PNG"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#png
 //! [type RFC, "Light text"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#light-text
 
-use tympan_model::drawing::{Bend, Drawing, OpKind, bends, dashes};
+use tympan_model::drawing::{Bend, Drawing, OpKind, Stretch, bends, dashes, parted};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stop};
 use tympan_model::text::{Line, Outlines, Part, Run};
@@ -299,6 +299,31 @@ impl Canvas {
                 width,
                 color,
                 dash,
+                stem: Some(stem),
+            } => {
+                let whole = match dash {
+                    Some(dash) => dashes(points, *radius, *width, *dash),
+                    None => vec![Stretch {
+                        points: points.clone(),
+                        bends: bends(points, *radius, *width),
+                    }],
+                };
+                let (own, shared) = parted(points, &whole, *stem, *width);
+                for (part, color) in [(own, *color), (shared, stem.color)] {
+                    let path: Vec<Command> = part
+                        .iter()
+                        .flat_map(|s| route(&s.points, &s.bends, *width))
+                        .collect();
+                    self.fill(&path, Fill::NonZero, color);
+                }
+            }
+            OpKind::Route {
+                points,
+                radius,
+                width,
+                color,
+                dash,
+                stem: None,
             } => match dash {
                 None => {
                     let turns = bends(points, *radius, *width);
