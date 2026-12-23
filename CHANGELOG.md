@@ -9,6 +9,10 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- Four more hues in the built-in kit: `red`, `green`, `pink` and `cyan`, in both themes, eight in
+  all beside slate. The four older ones are unchanged, and figures draw the same pixels; the
+  kit's digest changes, so `md check` asks for committed images to be rendered again
+  ([#86](https://github.com/tympan-dev/tympan/issues/86)).
 - The checker is proved sound for boxes and labels: when it reports nothing, every box and label
   is placed as the rules say, except where an `[[allow]]` names the pair. A scene now holds at
   most 65,536 exceptions, one for each violation an `[[allow]]` covers; past that nothing is
