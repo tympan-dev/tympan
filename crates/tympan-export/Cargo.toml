@@ -18,3 +18,5 @@ tympan-model = { workspace = true }
 # Exact-area path coverage and stroking for PNG, and the encoder.
 zeno = { version = "0.3", default-features = false, features = ["std", "eval"] }
 png = "0.18"
+# The GIF encoder. No default features: the quantiser is Tympan's own, which keeps colours exact.
+gif = { version = "0.14", default-features = false, features = ["std", "raii_no_panic"] }

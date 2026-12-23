@@ -61,8 +61,13 @@ pub enum ExportError {
         /// The glyph asked for.
         glyph: u16,
     },
-    /// The PNG encoder refused the image.
+    /// The PNG or GIF encoder refused the image.
     Encode(String),
+    /// An animation whose frames would pass [`crate::GIF_PIXEL_LIMIT`] in all.
+    TooLong {
+        /// The frames it would have.
+        frames: u64,
+    },
 }
 
 impl fmt::Display for ExportError {
@@ -79,7 +84,13 @@ impl fmt::Display for ExportError {
                 "no outline for glyph {glyph} of font {} at weight {}",
                 instance.font.0, instance.weight
             ),
-            ExportError::Encode(why) => write!(f, "the PNG could not be encoded: {why}"),
+            ExportError::Encode(why) => write!(f, "the image could not be encoded: {why}"),
+            ExportError::TooLong { frames } => {
+                write!(
+                    f,
+                    "the animation would be {frames} frames, too many at this size"
+                )
+            }
         }
     }
 }

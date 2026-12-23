@@ -27,7 +27,8 @@ figure.svg` lays out a grid of boxes and containers with the built-in kit's font
 edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
 `tympan check figure.toml` prints the JSON report alone. Waypoints (`via`), `align`, `offset` and
 `[figure.target]` are not drawn yet: a figure that asks for one is refused rather than drawn
-without it. `-o figure.png --width 830` writes a PNG snapped to whole pixels for that width.
+without it. `-o figure.png --width 830` writes a PNG snapped to whole pixels for that width,
+and `-o figure.gif` traces the edges in turn.
 Still to come: those and suggested fixes.
 Nothing is released. Follow the
 [0.1.0 milestone](https://github.com/tympan-dev/tympan/milestone/1). Website:

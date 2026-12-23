@@ -9,6 +9,10 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- `tympan render -o FILE.gif`: the whole figure first, then each edge traced in the order the
+  source states them, the others faded. Takes `--width` and `--scale` like PNG. The report does
+  not yet list a GIF under `artifacts`
+  ([#41](https://github.com/tympan-dev/tympan/issues/41)).
 - `tympan render -o FILE.png`, with `--width` and `--scale`: the drawing is snapped to whole
   device pixels for exactly that size, so borders and lines are solid at any width, and the
   snapped figure is checked again. `--snap-width` writes an SVG snapped for one width. A size

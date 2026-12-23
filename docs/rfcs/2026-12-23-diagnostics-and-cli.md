@@ -106,7 +106,7 @@ $ tympan md check|render FILE.md...                               # Markdown emb
 - **Every key is always there.** A value that does not exist (a kit or canvas the run never got
   to, the id or line of a fault of a whole file) is `null`. `ok` is true only when there is no
   error and a scene was computed with a kit.
-- An entry of `artifacts` is `{ "path", "format": "svg" | "png", "width", "height" }`, in scene
+- An entry of `artifacts` is `{ "path", "format": "svg" | "png" | "gif", "width", "height" }`, in scene
   units for SVG and device pixels for PNG.
 - **Geometry on request.** `--geometry` adds every placed item's rectangle, route and label slot
   with its id, so an agent can reason about positions without rendering. It is off by default to
