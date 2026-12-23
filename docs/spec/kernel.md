@@ -36,7 +36,7 @@ those of the half-open `[x0, x1) x [y0, y1)`.
 | `ordered` | `ordered_spec` | `true` exactly when `x0 <= x1` and `y0 <= y1` |
 | `Rect::new` | `new_spec` | `Some` of the given coordinates exactly when they are in range and ordered |
 
-Nothing else is proved: not `admit`, `check`, `check_routes`, `crossings` or `size_tracks`.
+Nothing else is proved: not `admit`, `check`, `check_routes`, `crossings`, `size_tracks` or `snap`.
 The whole crate does translate, without axioms, so those can be claimed as their theorems are
 written (#23, #32, #33). Derived `Debug`, and `PartialEq`/`Eq` of the types holding an
 `Option`, are left out of the translation (`Cargo.toml`) and are not proved.
