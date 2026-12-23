@@ -72,7 +72,7 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/geom.rs"
 function = "intersection"
 lean = "tympan_kernel.geom.intersection"
-theorems = ["Tympan.Kernel.intersection_spec"]
+theorems = ["Tympan.Kernel.intersection_spec", "Tympan.Kernel.intersection_exact"]
 total = "Tympan.Kernel.intersection_spec"
 mutants = ["intersection-keeps-empty", "intersection-takes-far-bottom"]
 
@@ -295,8 +295,8 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/check.rs"
 function = "check"
 lean = "tympan_kernel.check.check"
-theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_nested", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.check_sound_strokes", "Tympan.Kernel.check_sound_stroke_canvas", "Tympan.Kernel.check_sound_stroke_parent", "Tympan.Kernel.names_spec", "Tympan.Kernel.require_apart_spec", "Tympan.Kernel.overlaps_of_spec", "Tympan.Kernel.box_overlap_spec", "Tympan.Kernel.outside_canvas_spec", "Tympan.Kernel.inside_parent_spec", "Tympan.Kernel.outside_parent_spec", "Tympan.Kernel.label_overflow_spec", "Tympan.Kernel.obstructs_spec", "Tympan.Kernel.collisions_of_spec", "Tympan.Kernel.label_collision_spec"]
-mutants = ["check-box-one-short-of-clearance", "check-clearance-dropped", "check-pair-loop-one-short", "check-allow-by-rule-alone", "check-slot-on-one-axis", "check-canvas-ignores-slot", "check-parent-is-the-canvas", "check-parent-counts-its-border", "check-labels-never-meet-boxes", "check-excuses-a-label-and-group-swapped"]
+theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_nested", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.check_sound_strokes", "Tympan.Kernel.check_sound_stroke_canvas", "Tympan.Kernel.check_sound_stroke_parent", "Tympan.Kernel.names_spec", "Tympan.Kernel.require_apart_spec", "Tympan.Kernel.overlaps_of_spec", "Tympan.Kernel.box_overlap_spec", "Tympan.Kernel.outside_canvas_spec", "Tympan.Kernel.inside_parent_spec", "Tympan.Kernel.outside_parent_spec", "Tympan.Kernel.label_overflow_spec", "Tympan.Kernel.obstructs_spec", "Tympan.Kernel.collisions_of_spec", "Tympan.Kernel.label_collision_spec", "Tympan.Kernel.excess_exact", "Tympan.Kernel.require_inside_exact", "Tympan.Kernel.outside_canvas_exact", "Tympan.Kernel.inside_parent_exact", "Tympan.Kernel.outside_parent_exact", "Tympan.Kernel.label_overflow_exact", "Tympan.Kernel.require_apart_exact", "Tympan.Kernel.overlaps_of_exact", "Tympan.Kernel.box_overlap_exact", "Tympan.Kernel.collisions_of_exact", "Tympan.Kernel.label_collision_exact"]
+mutants = ["check-box-one-short-of-clearance", "check-clearance-dropped", "check-pair-loop-one-short", "check-allow-by-rule-alone", "check-slot-on-one-axis", "check-canvas-ignores-slot", "check-parent-is-the-canvas", "check-parent-counts-its-border", "check-labels-never-meet-boxes", "check-excuses-a-label-and-group-swapped", "check-excess-adds-both-sides", "check-clearance-amount-of-the-other-axis", "check-boxes-too-near-at-the-clearance", "check-collision-width-for-height", "check-overflow-of-marks-too", "check-parent-holds-segments"]
 
 [[mutant]]
 name = "check-box-one-short-of-clearance"
@@ -369,6 +369,48 @@ name = "check-excuses-a-label-and-group-swapped"
 file = "crates/tympan-kernel/src/check.rs"
 before = "!matches!(rule, Rule::StrokeOutsideParent | Rule::LabelOnStroke)"
 after = "!matches!(rule, Rule::StrokeOutsideParent)"
+
+[[mutant]]
+name = "check-excess-adds-both-sides"
+file = "crates/tympan-kernel/src/check.rs"
+before = "greater(from.saturating_sub(low), high.saturating_sub(to)),"
+after = "from.saturating_sub(low).saturating_add(high.saturating_sub(to)),"
+
+[[mutant]]
+name = "check-clearance-amount-of-the-other-axis"
+file = "crates/tympan-kernel/src/check.rs"
+before = "dx: clearance.saturating_sub(gap_x),"
+after = "dx: clearance.saturating_sub(gap_y),"
+
+[[mutant]]
+name = "check-boxes-too-near-at-the-clearance"
+file = "crates/tympan-kernel/src/check.rs"
+before = "gap_x < clearance && gap_y < clearance"
+after = "gap_x <= clearance && gap_y <= clearance"
+
+[[mutant]]
+name = "check-collision-width-for-height"
+file = "crates/tympan-kernel/src/check.rs"
+before = "dy: geom::height(common),"
+after = "dy: geom::width(common),"
+
+[[mutant]]
+name = "check-overflow-of-marks-too"
+file = "crates/tympan-kernel/src/check.rs"
+before = '''
+&& item.role == Role::Label
+        {
+            require_inside('''
+after = '''
+&& item.role != Role::Box
+        {
+            require_inside('''
+
+[[mutant]]
+name = "check-parent-holds-segments"
+file = "crates/tympan-kernel/src/check.rs"
+before = "(item.role == Role::Box || item.role == Role::Label)"
+after = "item.role != Role::Mark"
 
 [[mutant]]
 name = "admit-stroke-groups-go-back"
