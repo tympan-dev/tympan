@@ -184,10 +184,10 @@ fn the_light_theme_compiles_to_these_bytes() {
     assert_eq!(
         got,
         [
-            "blue #EBF2FF #2470FA #133D89",
+            "blue #EAF2FF #1E79FF #0C3E88",
             "cyan #E3F6F9 #008A99 #094B54",
             "green #E6F8E3 #247E00 #1F4F13",
-            "iris #F1F0FF #7846ED #452C88",
+            "iris #F1F0FF #6D37DF #452C88",
             "jade #E2F8F0 #00A887 #004F3E",
             "orange #FFEEE5 #ED6F14 #6C2D00",
             "panel #F5F7FA #D5D9E1 #596378",
@@ -342,10 +342,10 @@ fn the_dark_theme_compiles_to_these_bytes() {
     assert_eq!(
         got,
         [
-            "blue #122445 #659CFF #B3CFFF",
+            "blue #112544 #7CAEFF #B1CFFF",
             "cyan #12292D #00D4EA #A9D7DF",
             "green #172B13 #7CD668 #B1DCA8",
-            "iris #261E44 #9F88FF #CDC5FF",
+            "iris #261E44 #A772FD #CCC6FF",
             "jade #0F2B23 #3FBD9C #A4DCC9",
             "orange #361F12 #F5853E #FFBD9B",
             "panel #151A2B #343C55 #A2AAC2",
@@ -414,6 +414,32 @@ const SIGHTS: [(&str, [[f64; 3]; 3]); 4] = [
     ),
 ];
 
+/// How far apart two colours are as one sight has them: distance in `OKLab` times 100.
+fn apart(a: Rgb8, b: Rgb8, sight: &[[f64; 3]; 3]) -> f64 {
+    let (p, q) = (seen(a, sight), seen(b, sight));
+    100.0
+        * p.iter()
+            .zip(q)
+            .map(|(p, q)| (p - q).powi(2))
+            .sum::<f64>()
+            .sqrt()
+}
+
+/// Iris and blue are neighbours in hue, told apart by lightness too: by 15 in normal vision and
+/// 8 under each dichromacy.
+#[test]
+fn iris_and_blue_stay_apart() {
+    for theme in ["light", "dark"] {
+        let kit = builtin(theme).expect(theme);
+        let (iris, blue) = (role(&kit, "iris").line, role(&kit, "blue").line);
+        for (sight, matrix) in SIGHTS {
+            let got = apart(iris, blue, &matrix);
+            let floor = if sight == "normal" { 15.0 } else { 8.0 };
+            assert!(got >= floor, "{theme} {sight}: {got:.1} apart");
+        }
+    }
+}
+
 /// Every newer hue's line is apart from every other hue's and from slate: by 9 in normal
 /// vision and 4 under each dichromacy, as distance in `OKLab` times 100.
 #[test]
@@ -424,13 +450,7 @@ fn the_newer_hues_stay_apart_also_for_the_colour_blind() {
             for other in HUES.iter().chain(&["slate"]).filter(|o| **o != new) {
                 let (a, b) = (role(&kit, new).line, role(&kit, other).line);
                 for (sight, matrix) in SIGHTS {
-                    let (p, q) = (seen(a, &matrix), seen(b, &matrix));
-                    let apart = 100.0
-                        * p.iter()
-                            .zip(q)
-                            .map(|(p, q)| (p - q).powi(2))
-                            .sum::<f64>()
-                            .sqrt();
+                    let apart = apart(a, b, &matrix);
                     let floor = if sight == "normal" { 9.0 } else { 4.0 };
                     assert!(
                         apart >= floor,

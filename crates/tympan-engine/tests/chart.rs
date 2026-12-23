@@ -448,3 +448,77 @@ fn reference_lines_that_read_as_one_are_a_warning() {
         "{json}"
     );
 }
+
+#[test]
+fn a_log_axis_gives_each_decade_the_same_height() {
+    let source = figure("y = { scale = \"log\" }").replace(
+        "south = [90, 95, 100, 110]",
+        "south = [10, 100, 1000, 10000]",
+    );
+    let (ok, json, drawn) = report(&source, Want::Svg);
+    assert!(ok && drawn, "{json}");
+    let parsed = tympan_source::parse("v.toml", source.as_bytes()).expect("parses");
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let chart = parsed.chart().expect("a chart");
+    let placed = tympan_chart::place(&parsed, chart, &kit, &fonts).expect("placed");
+    let south = placed
+        .drawing()
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Line { points, width, .. } if *width > 1024 => Some(points),
+            _ => None,
+        })
+        .next_back()
+        .expect("a series");
+    let steps: Vec<i32> = south.windows(2).map(|w| w[0].y - w[1].y).collect();
+    assert!(
+        steps.windows(2).all(|w| w[0].abs_diff(w[1]) <= 2),
+        "{steps:?}"
+    );
+}
+
+#[test]
+fn a_log_axis_takes_only_values_above_zero_and_a_known_scale() {
+    let zero = figure("y = { scale = \"log\" }")
+        .replace("south = [90, 95, 100, 110]", "south = [0, 95, 100, 110]");
+    let (ok, json, _) = report(&zero, Want::Svg);
+    assert!(
+        !ok && json.contains("\"G014\"") && json.contains("log scale"),
+        "{json}"
+    );
+    // A level, a band from zero and a stated end are refused too, each by name.
+    for (body, named) in [
+        (
+            "lines = [{ y = -5 }]",
+            "reference line chart.visits.lines[0].y is -5",
+        ),
+        (
+            "bands = [{ y = [0, 50] }]",
+            "band chart.visits.bands[0].y is 0",
+        ),
+        (
+            "y = { scale = \"log\", from = 0 }",
+            "axis end chart.visits.y.from is 0",
+        ),
+    ] {
+        let body = if body.starts_with('y') {
+            body.to_string()
+        } else {
+            format!("y = {{ scale = \"log\" }}\n{body}")
+        };
+        let (ok, json, _) = report(&figure(&body), Want::Svg);
+        assert!(!ok && json.contains(named), "{json}");
+    }
+    let (ok, json, _) = report(&figure("y = { scale = \"cube\" }"), Want::Svg);
+    assert!(!ok && json.contains("\"S013\""), "{json}");
+}
+
+#[test]
+fn the_light_lines_of_a_log_axis_give_a_name_way() {
+    let source = figure("y = { scale = \"log\" }\nmarks = [{ x = \"max\", series = \"south\", note = \"{y} in {x}\", label = \"Best month of all\" }]")
+        .replace("south = [90, 95, 100, 110]", "south = [10, 100, 9000, 800]");
+    let (ok, json, drawn) = report(&source, Want::Svg);
+    assert!(ok && drawn, "{json}");
+}

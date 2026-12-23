@@ -200,7 +200,23 @@ fn value_axis(sink: &mut Sink, table: &Table<'_, '_>) -> ValueAxis {
         return axis;
     };
     let inner = Table::new(inner, field.path.clone(), table.id.clone(), field.node.span);
-    inner.known_keys(sink, &["title", "unit", "from", "to"], |_, _| None);
+    inner.known_keys(sink, &["title", "unit", "from", "to", "scale"], |_, _| None);
+    if let Some(field) = inner.get("scale")
+        && let Some(text) = inner.text(sink, &field)
+    {
+        match text {
+            "log" => axis.log = true,
+            "linear" => {}
+            other => {
+                let message = format!(
+                    "{} is {}; it is \"linear\" or \"log\".",
+                    field.path,
+                    quote(other)
+                );
+                inner.error(sink, Code::S013, &field, || message);
+            }
+        }
+    }
     axis.title = inner.string(sink, "title");
     axis.unit = inner.string(sink, "unit");
     let mut bound = |key: &str| {
