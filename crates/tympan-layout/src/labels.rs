@@ -9,11 +9,12 @@
 use std::cmp::Reverse;
 
 use tympan_kernel::{Item, Rect, Role};
+use tympan_model::drawing::OpKind;
 use tympan_model::id::ItemRef;
 use tympan_model::kit::{Rgb8, TextStyle};
 use tympan_model::text::{Measure, Run, TextError};
 
-use crate::block::{add, floor_whole, half, rect, sub, up_whole};
+use crate::block::{add, floor_whole, half, rect, sub, to_i32, up_whole};
 use crate::draw;
 use crate::scene::Out;
 
@@ -110,7 +111,6 @@ pub(crate) struct Wanted<'a> {
     pub home: Option<(i64, i64)>,
     /// The leg the figure names, counted from 0.
     pub forced: Option<usize>,
-    pub offset: (i64, i64),
     pub stroke: i64,
     pub gap: i64,
     pub margin: i64,
@@ -392,25 +392,16 @@ pub(crate) fn place(
         return;
     };
     let text = wanted.text;
-    let shift = |r: Rect| {
-        let (dx, dy) = wanted.offset;
-        rect(
-            add(i64::from(r.x0), dx),
-            add(i64::from(r.y0), dy),
-            add(i64::from(r.x1), dx),
-            add(i64::from(r.y1), dy),
-        )
-    };
-    let slot = shift(wanted.room(spot));
+    let slot = wanted.room(spot);
     // Where the whole text goes: the slot, unless the leg is too short for it.
     let (across_from, across_to) = wanted.band(spot.leg, spot.first_side);
     let whole = wanted.along(spot.leg);
     let start = sub(add(spot.start, half(spot.length)), half(whole));
-    let full = shift(if spot.leg.level() {
+    let full = if spot.leg.level() {
         rect(start, across_from, add(start, whole), across_to)
     } else {
         rect(across_from, start, across_to, add(start, whole))
-    });
+    };
     let flush = match (spot.leg.level(), spot.first_side) {
         (true, _) => Flush::Center,
         (false, true) => Flush::Left,
@@ -470,27 +461,8 @@ pub(crate) fn place(
     } else {
         slot
     };
-    // Room to the right and below, as much as the label keeps from the ends of a leg twice.
-    let edge = add(wanted.margin, wanted.margin);
-    if slot.x1 > canvas.x1 {
-        canvas.x1 = rect(0, 0, up_whole(add(i64::from(slot.x1), edge)), 0).x1;
-    }
-    if slot.y1 > canvas.y1 {
-        canvas.y1 = rect(0, 0, 0, up_whole(add(i64::from(slot.y1), edge))).y1;
-    }
-    // The innermost container that holds the whole of it.
-    let parent = out
-        .items
-        .iter()
-        .enumerate()
-        .rev()
-        .find(|(i, item)| {
-            item.role == Role::Box
-                && containers(*i)
-                && tympan_kernel::geom::contains(item.rect, slot)
-                && tympan_kernel::geom::contains(item.rect, ink)
-        })
-        .map(|(i, _)| i);
+    widen(canvas, slot, wanted.margin);
+    let parent = holder(out, containers, slot, ink);
     let index = out.push(
         Item {
             role: Role::Label,
@@ -504,6 +476,67 @@ pub(crate) fn place(
     for (run, x, y) in placed {
         if !run.glyphs.is_empty() {
             out.ops.push(draw::glyphs(index, run, x, y, wanted.color));
+        }
+    }
+}
+
+/// Grows the canvas for a label past its right or lower edge: room there as much as the label
+/// keeps from the ends of a leg twice.
+fn widen(canvas: &mut Rect, slot: Rect, margin: i64) {
+    let edge = add(margin, margin);
+    if slot.x1 > canvas.x1 {
+        canvas.x1 = rect(0, 0, up_whole(add(i64::from(slot.x1), edge)), 0).x1;
+    }
+    if slot.y1 > canvas.y1 {
+        canvas.y1 = rect(0, 0, 0, up_whole(add(i64::from(slot.y1), edge))).y1;
+    }
+}
+
+/// The innermost container that holds the whole of a label.
+fn holder(out: &Out, containers: &dyn Fn(usize) -> bool, slot: Rect, ink: Rect) -> Option<usize> {
+    out.items
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(i, item)| {
+            item.role == Role::Box
+                && containers(*i)
+                && tympan_kernel::geom::contains(item.rect, slot)
+                && tympan_kernel::geom::contains(item.rect, ink)
+        })
+        .map(|(i, _)| i)
+}
+
+/// Moves a placed label by the author's offset. Every label is placed first, so that a nudge
+/// moves no other.
+pub(crate) fn nudge(
+    out: &mut Out,
+    containers: &dyn Fn(usize) -> bool,
+    canvas: &mut Rect,
+    (index, margin): (usize, i64),
+    (dx, dy): (i64, i64),
+) {
+    let shift = |r: Rect| {
+        rect(
+            add(i64::from(r.x0), dx),
+            add(i64::from(r.y0), dy),
+            add(i64::from(r.x1), dx),
+            add(i64::from(r.y1), dy),
+        )
+    };
+    let Some(&old) = out.items.get(index) else {
+        return;
+    };
+    let (slot, ink) = (shift(old.slot), shift(old.rect));
+    let parent = holder(out, containers, slot, ink);
+    widen(canvas, slot, margin);
+    if let Some(item) = out.items.get_mut(index) {
+        (item.slot, item.rect, item.parent) = (slot, ink, parent);
+    }
+    for op in out.ops.iter_mut().filter(|op| op.item == index) {
+        if let OpKind::Glyphs { origin, .. } = &mut op.kind {
+            origin.x = to_i32(add(i64::from(origin.x), dx));
+            origin.y = to_i32(add(i64::from(origin.y), dy));
         }
     }
 }

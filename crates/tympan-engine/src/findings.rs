@@ -11,7 +11,7 @@
 
 use tympan_kernel::{Edge, Finding, Item, Rect, Role, Rule, Scene, geom};
 use tympan_model::diag::{Code, Diagnostic, Subject, Units};
-use tympan_model::figure::{BoxDecl, EdgeDecl, Figure, Lane, Port, PortAt, Side};
+use tympan_model::figure::{BoxDecl, EdgeDecl, Figure, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::span::{Located, Span};
@@ -334,20 +334,30 @@ fn box_override(party: &mut Party, decl: &BoxDecl, cause: Cause) {
     }
 }
 
-/// The override that steers an edge's line, applied to `party`.
+/// The overrides that steer an edge's line, applied to `party`: waypoints, else its lane and
+/// its ports.
 fn route_override(party: &mut Party, edge: &EdgeDecl, id: &str) {
     if let Some(via) = &edge.via {
         let points: Vec<String> = via.value.iter().map(|&p| point(p)).collect();
         party.at(via, format!("via = [{}] on {id}", points.join(", ")));
-    } else if let Some(value) = &edge.lane {
-        party.at(value, format!("lane = '{}' on {id}", lane(value.value)));
-    } else if let Some(value) = &edge.from_port {
-        party.at(
-            value,
-            format!("from_port = '{}' on {id}", port(value.value)),
-        );
-    } else if let Some(value) = &edge.to_port {
-        party.at(value, format!("to_port = '{}' on {id}", port(value.value)));
+        return;
+    }
+    let mut set = Vec::new();
+    // The last one applied is where the subject points.
+    for (key, value) in [("to_port", &edge.to_port), ("from_port", &edge.from_port)] {
+        if let Some(value) = value {
+            let shown = format!("{key} = '{}' on {id}", port(value.value));
+            party.at(value, shown.clone());
+            set.insert(0, shown);
+        }
+    }
+    if let Some(value) = &edge.lane {
+        let shown = format!("lane = '{}' on {id}", lane(value.value));
+        party.at(value, shown.clone());
+        set.insert(0, shown);
+    }
+    if !set.is_empty() {
+        party.set_here = Some(listed(&set));
     }
 }
 
@@ -428,12 +438,18 @@ impl Run<'_> {
             ItemRef::BoxLabel(id) => {
                 let decl = self.box_decl(id)?;
                 let name = format!("the label {} of box '{id}'", quoted(&decl.label.value));
-                Some(new(name, &decl.label.path, decl.label.span))
+                let mut party = new(name, &decl.label.path, decl.label.span);
+                // A nudged box takes its texts with it.
+                box_override(&mut party, decl, Cause::Obstacle);
+                Some(party)
             }
             ItemRef::BoxNote(id) => {
-                let note = self.box_decl(id)?.note.as_ref()?;
+                let decl = self.box_decl(id)?;
+                let note = decl.note.as_ref()?;
                 let name = format!("the note {} of box '{id}'", quoted(&note.value));
-                Some(new(name, &note.path, note.span))
+                let mut party = new(name, &note.path, note.span);
+                box_override(&mut party, decl, Cause::Obstacle);
+                Some(party)
             }
             ItemRef::Edge(n) | ItemRef::EdgeMark(n) => {
                 let decl = self.figure.edges.get(*n)?;
@@ -464,6 +480,8 @@ impl Run<'_> {
                         format!("label_offset = {} on {id}", point(offset.value)),
                     );
                 }
+                // A label stands in the gap its edge crosses.
+                self.fixed_gap(&mut party, &decl.from.value, &decl.to.value);
                 Some(party)
             }
         }
@@ -564,7 +582,8 @@ impl Run<'_> {
             y: finding.dy > 0,
         };
         let child = self.party_at(finding.a, cause)?;
-        let parent = self.party_at(outer, cause)?;
+        let mut parent = self.party_at(outer, cause)?;
+        self.fixed_padding(&mut parent);
         let message = format!(
             "{} reaches outside its enclosing {} by {}{}",
             child.name,
@@ -583,8 +602,15 @@ impl Run<'_> {
         let b = self.item(second)?.rect;
         let clearance = self.scene.clearance;
         let cause = Cause::Placement { x: true, y: true };
-        let first = self.party_at(finding.a, cause)?;
+        let mut first = self.party_at(finding.a, cause)?;
         let other = self.party_at(second, cause)?;
+        if first.set_here.is_none()
+            && other.set_here.is_none()
+            && let (ItemRef::Box(a), ItemRef::Box(b)) = (&first.item, &other.item)
+        {
+            let (a, b) = (a.clone(), b.clone());
+            self.fixed_gap(&mut first, &a, &b);
+        }
         let common = geom::intersection(a, b);
         let state = match common {
             Some(common) => format!("overlap in a {}", area(common)),
@@ -624,6 +650,74 @@ impl Run<'_> {
             m.set("overlap_y", Units(geom::height(common)));
         }
         Some(diagnostic)
+    }
+
+    /// A box and everything that holds it, inside out.
+    fn chain<'n>(&'n self, name: &'n Name) -> Vec<&'n Name> {
+        std::iter::successors(Some(name), |n| self.figure.parent_of(n)).collect()
+    }
+
+    /// Points `party` at a fixed gap between the boxes `a` and `b`, or the boxes that hold
+    /// them, when the grid that holds both has one there.
+    fn fixed_gap(&self, party: &mut Party, a: &Name, b: &Name) {
+        let others = self.chain(b);
+        let held = self.chain(a).into_iter().find_map(|a| {
+            let holder = self.figure.parent_of(a);
+            let b = others
+                .iter()
+                .find(|&&b| self.figure.parent_of(b) == holder)?;
+            Some((holder, a, *b))
+        });
+        let Some((holder, a, b)) = held else { return };
+        let container = holder.and_then(|name| self.box_decl(name)?.container.as_ref());
+        let grid = container.map_or(&self.figure.grid, |c| &c.grid);
+        let areas = grid.areas.value.areas();
+        let area = |name: &Name| areas.iter().find(|area| &area.name == name);
+        let (Some(a), Some(b)) = (area(a), area(b)) else {
+            return;
+        };
+        let columns = (a.column, a.columns, b.column, b.columns, &grid.column_gaps);
+        let rows = (a.row, a.rows, b.row, b.rows, &grid.row_gaps);
+        for (at, span, other_at, other_span, specs) in [columns, rows] {
+            let (end, other_end) = (at.saturating_add(span), other_at.saturating_add(other_span));
+            // The gaps from the end of the nearer box to the start of the farther one.
+            let between = if end <= other_at {
+                end.saturating_sub(1)..other_at
+            } else if other_end <= at {
+                other_end.saturating_sub(1)..at
+            } else {
+                continue;
+            };
+            let fixed = specs.iter().flatten().enumerate().find_map(|(n, spec)| {
+                let TrackSpec::Fixed(size) = spec.value else {
+                    return None;
+                };
+                between.contains(&n).then_some((spec, size))
+            });
+            if let Some((spec, size)) = fixed {
+                let added = format!("{} = {}", spec.path, number(size));
+                match &mut party.set_here {
+                    Some(set) => *set = format!("{set} and {added}"),
+                    None => party.at(spec, added),
+                }
+                return;
+            }
+        }
+    }
+
+    /// Points `party`, a container, at the padding the figure gives it.
+    fn fixed_padding(&self, party: &mut Party) {
+        let ItemRef::Box(name) = &party.item else {
+            return;
+        };
+        let container = self.box_decl(name).and_then(|d| d.container.as_ref());
+        if let Some(padding) = container.and_then(|c| c.grid.padding.as_ref()) {
+            let added = format!("padding on '{name}'");
+            match &mut party.set_here {
+                Some(set) => *set = format!("{set} and {added}"),
+                None => party.at(padding, added),
+            }
+        }
     }
 
     /// The fixed size of the box that owns a label, on a faulted axis.

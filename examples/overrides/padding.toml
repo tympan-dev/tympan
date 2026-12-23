@@ -1,0 +1,20 @@
+[figure]
+title = "Orders"
+alt = "Orders go from the till to the kitchen, both on the ground floor."
+areas = "floor"
+
+[box.floor]
+label = "Ground floor"
+areas = "till kitchen"
+padding = 32
+
+
+[box.till]
+label = "Till"
+
+[box.kitchen]
+label = "Kitchen"
+
+[[edge]]
+from = "till"
+to = "kitchen"

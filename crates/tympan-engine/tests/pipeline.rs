@@ -48,15 +48,15 @@ fn nothing_that_is_not_ok_is_drawn() {
             "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Far too long\"\nwidth = 30\n",
             "G004",
         ),
-        // Two requirements this version cannot check or apply are not passed over.
+        // A requirement this version cannot check is not passed over.
         (
             "[figure]\nareas = \"a\"\n[figure.target]\nwidth_mm = 80\nmin_pt = 7\n[box.a]\n\
              label = \"A\"\n",
             "I001",
         ),
         (
-            "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"A\"\noffset = [1, 0]\n",
-            "I001",
+            "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"A\"\noffset = [-40, 0]\n",
+            "G001",
         ),
         (
             "[figure]\nkit = \"elsewhere\"\nareas = \"a\"\n[box.a]\nlabel = \"A\"\n",

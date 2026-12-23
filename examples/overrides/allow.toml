@@ -1,0 +1,19 @@
+[figure]
+title = "Orders"
+alt = "Orders go from the till to the kitchen."
+areas = "till kitchen"
+
+[box.till]
+label = "Till"
+
+[box.kitchen]
+label = "Kitchen"
+offset = [-40, 0]
+[[edge]]
+from = "till"
+to = "kitchen"
+
+[[allow]]
+code = "G003"
+items = ["till", "kitchen"]
+reason = "The two counters stand close on purpose."

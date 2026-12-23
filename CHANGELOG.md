@@ -33,13 +33,19 @@ The first render: figures of boxes, containers and edges between neighbours.
   ([#27](https://github.com/tympan-dev/tympan/issues/27)).
 - Edges are drawn: straight, round one elbow, or in a Z through the gap between neighbouring
   columns or rows, with an arrowhead, `from_port` and `to_port`, and gaps and boxes that grow to
-  hold them. An edge with no clear way is G012 and nothing is drawn. `via` is not drawn yet
+  hold them. An edge with no clear way is G012 and nothing is drawn.
   ([#19](https://github.com/tympan-dev/tympan/issues/19)).
 - Feedback edges and skips: `lane` outside the grid or through an inner gap (`row:2`,
   `column:3`), self-loops, `trunk`, and routes that find their way round a box in between when no
   simpler shape serves. A Z too shallow for its bends is straightened or made a plain step
   ([#21](https://github.com/tympan-dev/tympan/issues/21)).
 - The ten gallery figures written for Tympan, in `gallery/tympan`.
+- Every override of boxes, tracks and edges is applied: `align`, `offset` and `via` join the
+  rest. An override moves only what it names, is checked like anything else, and a failure names
+  it and says by how much it is off; a fixed gap too small for its line or label, or a fixed
+  container size that would eat its `padding`, is G010. One fixture that passes and one that is
+  refused for each are in `examples/overrides`
+  ([#26](https://github.com/tympan-dev/tympan/issues/26)).
 - Boxes in one row are equally tall, a box over an odd number of rows is centred on the middle
   one, a self-loop leaves a straight line in the middle of its side, and a routed line keeps the
   kit's clearance from a heading where its box has room
@@ -56,7 +62,7 @@ The first render: figures of boxes, containers and edges between neighbours.
 - `tympan check` prints the JSON report of a figure and `tympan render -o FILE.svg` draws it,
   with `--theme`, `--kit`, `--format text`, `--geometry` and `--deny-warnings`; `tympan explain`
   prints a catalogue entry. Exit status is 0, 1 or 2, every failure is a report, and a failed
-  run writes nothing. `align`, `offset` and `[figure.target]` are refused for now. An
+  run writes nothing. `[figure.target]` is refused for now. An
   `[[allow]]` about an edge covers every leg and bend of it
   ([#17](https://github.com/tympan-dev/tympan/issues/17)).
 - The figure format is read: `tympan-source` turns TOML into the figure model, or into the
