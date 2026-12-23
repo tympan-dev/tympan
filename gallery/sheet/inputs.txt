@@ -84,14 +84,14 @@ ff9883a34373a1db typst/08-bike-hub.typ
 72f96ddd5dd4fc8b sheet/08-bike-hub.830.png
 9efda5414cb783cc sheet/08-bike-hub.crops.png
 09-seed-library: points ["desk", "edge[0].label"] [(22, 74), (181, 86)] [(21, 70), (188, 81)]
-5f0df19397cf906b 09-seed-library pixels 830x250
+d5b24d61b8a27f32 09-seed-library pixels 830x250
 d7084609085fe3b6 d2/09-seed-library.d2
 9e5ea75ffa9a9e7e typst/09-seed-library.typ
 b53c33027a90c61b baseline/09-seed-library.d2.830.png
 4eefde1bd9e0b511 baseline/09-seed-library.d2.1660.png
 6c326a7fc20a16d6 baseline/09-seed-library.typst.830.png
 47726235ac49b0d9 baseline/09-seed-library.typst.1660.png
-06dd01b528d04c5b sheet/09-seed-library.830.png
+34915134bbb7ab7b sheet/09-seed-library.830.png
 798bd20635c6646e sheet/09-seed-library.crops.png
 10-ferry-terminal: points ["web", "edge[0].label"] [(18, 48), (173, 52)] [(18, 57), (136, 64)]
 01a8dc7c05584ea9 10-ferry-terminal pixels 830x332

@@ -356,13 +356,43 @@ fn a_dashed_line_keeps_its_ends_and_bends() {
     }
 }
 
+/// The points a path runs through, its curves in steps: a control may lie outside what is drawn.
+fn along(path: &[PathCommand]) -> Vec<Point> {
+    let mut points: Vec<Point> = Vec::new();
+    for command in path {
+        match *command {
+            PathCommand::MoveTo(a) | PathCommand::LineTo(a) => points.push(a),
+            PathCommand::CubicTo(a, b, c) => {
+                let from = *points.last().expect("a start");
+                for step in 1..=64_i64 {
+                    let back = 64 - step;
+                    let at = |p: i32, q: i32, r: i32, t: i32| {
+                        let sum = i64::from(p) * back * back * back
+                            + 3 * i64::from(q) * back * back * step
+                            + 3 * i64::from(r) * back * step * step
+                            + i64::from(t) * step * step * step;
+                        i32::try_from((sum + (1 << 17)) >> 18).expect("a coordinate")
+                    };
+                    points.push(Point {
+                        x: at(from.x, a.x, b.x, c.x),
+                        y: at(from.y, a.y, b.y, c.y),
+                    });
+                }
+            }
+            PathCommand::QuadTo(..) => panic!("no outline has a quadratic curve"),
+            PathCommand::Close => {}
+        }
+    }
+    points
+}
+
 /// Its joins being round, the ink of an outline is what lies within half the border of its path:
-/// every point and control of every shape keeps that far inside its box, however flat or tall
+/// every point of every shape keeps that far inside its box, however flat or tall
 /// the box, at the kit's border widths and at widths and units as snapping leaves them.
 #[test]
 fn a_border_stays_in_its_box_whatever_the_box() {
     const U: i32 = 1024;
-    let sides = [24, 40, 70, 108, 176, 270, 600, 1400];
+    let sides = [24, 40, 70, 108, 120, 176, 270, 600, 1400];
     // The kit's widths, and two that are no whole number of units.
     let strokes = [U, 2 * U, 3 * U, 1331, 2585];
     let units = [U, 621, 1613];
@@ -370,6 +400,10 @@ fn a_border_stays_in_its_box_whatever_the_box() {
     for name in BoxShape::names() {
         let shape = BoxShape::from_name(name).expect("a name");
         for (width, height) in sides.iter().flat_map(|&w| sides.map(|h| (w, h))) {
+            // A cloud is only ever 1.7 to 2.6 times as wide as high: layout refuses the rest.
+            if shape == BoxShape::Cloud && !(17 * height..=26 * height).contains(&(10 * width)) {
+                continue;
+            }
             for (stroke, unit) in strokes.iter().flat_map(|&s| units.map(|u| (s, u))) {
                 // Off the whole unit, as a snapped box is.
                 let rect = Rect {
@@ -388,22 +422,14 @@ fn a_border_stays_in_its_box_whatever_the_box() {
                         width: stroke,
                     }),
                 ) {
-                    for command in painted.path {
-                        let points = match command {
-                            PathCommand::MoveTo(a) | PathCommand::LineTo(a) => vec![a],
-                            PathCommand::CubicTo(a, b, c) => vec![a, b, c],
-                            PathCommand::QuadTo(a, b) => vec![a, b],
-                            PathCommand::Close => Vec::new(),
-                        };
-                        for p in points {
-                            assert!(
-                                p.x - half >= rect.x0
-                                    && p.x + half <= rect.x1
-                                    && p.y - half >= rect.y0
-                                    && p.y + half <= rect.y1,
-                                "{name} {width}x{height} stroke {stroke} unit {unit}: {p:?}"
-                            );
-                        }
+                    for p in along(&painted.path) {
+                        assert!(
+                            p.x - half >= rect.x0
+                                && p.x + half <= rect.x1
+                                && p.y - half >= rect.y0
+                                && p.y + half <= rect.y1,
+                            "{name} {width}x{height} stroke {stroke} unit {unit}: {p:?}"
+                        );
                     }
                 }
             }
