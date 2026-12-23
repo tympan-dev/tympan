@@ -114,6 +114,7 @@ fn exchange(source: &str, lines: &LineIndex, grid: &Grid, a: &Name, b: &Name) ->
                 line: lines.position(at.start()).line,
                 span: at,
                 text: new.as_str().to_owned(),
+                file: None,
             });
         }
     }

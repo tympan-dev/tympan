@@ -538,6 +538,9 @@
         },
         "text": {
           "type": "string"
+        },
+        "file": {
+          "type": "string"
         }
       },
       "required": [

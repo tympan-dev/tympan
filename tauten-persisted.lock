@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "64adccff5c776bc8",
+        "item:crates/tympan-model/src/diag.rs": "110aa5b38377e3b8",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -168,6 +168,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "The report gains the key colors, left out when no stated colour is drawn other than written; reports of figures without [colors] encode to the same bytes. New code W011."
+        },
+        {
+          "disposition": "identical",
+          "to": "ebda7381f03bfc5b",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "An edit gains the key file, left out for the figure itself; reports without a kit fix encode to the same bytes."
         }
       ]
     }

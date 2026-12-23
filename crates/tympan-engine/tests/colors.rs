@@ -110,7 +110,8 @@ b = [3, 4, 5]
 }
 
 /// A value drawn as another colour than it was written, to be seen on the paper, is warned about
-/// for the theme drawn, and the fix that writes the shade leaves no theme to warn about it.
+/// for the theme drawn. Writing the drawn shade would change the theme that kept the value, so
+/// no fix does, and the warning says it may stay.
 #[test]
 fn a_line_that_would_not_be_seen_is_moved_and_said() {
     for (value, theme, other, end) in [
@@ -121,13 +122,39 @@ fn a_line_that_would_not_be_seen_is_moved_and_said() {
         assert_eq!(codes(&check(&source, other)), [], "{value} {other}");
         let outcome = check(&source, theme);
         assert_eq!(codes(&outcome), [Code::W011], "{value} {theme}");
-        let message = &outcome.report.diagnostics()[0].message;
-        assert!(message.contains(end), "{message}");
-        let written = fixed(&source, &outcome, 0);
-        for theme in ["light", "dark"] {
-            assert_eq!(codes(&check(&written, theme)), [], "{theme}: {written}");
-        }
+        let found = &outcome.report.diagnostics()[0];
+        assert!(found.message.contains(end), "{}", found.message);
+        let kept =
+            format!("may be left as it is: the value is kept where it reads, as in the {other}");
+        assert!(found.message.contains(&kept), "{}", found.message);
+        assert_eq!(found.fixes, []);
     }
+}
+
+#[test]
+fn a_figure_drawn_in_both_themes_states_the_moves_of_both() {
+    let source = OWN
+        .replace("#B4530F", "#B4530F\"\nsun = \"#FFD500")
+        .replace(
+            "store = { label = \"Store\" }",
+            "store = { label = \"Store\", color = \"sun\" }",
+        );
+    let drawn = tympan_engine::embed::embed(
+        "figure.toml",
+        source.as_bytes(),
+        None,
+        &tympan_model::chart::NoData,
+        &["light", "dark"],
+        Want::Svg,
+        false,
+    );
+    let moves: Vec<(&str, &str)> = drawn
+        .report
+        .colors()
+        .iter()
+        .map(|c| (c.name.as_str(), c.theme.as_str()))
+        .collect();
+    assert_eq!(moves, [("sun", "light"), ("brand", "dark")]);
 }
 
 #[test]

@@ -142,6 +142,7 @@ fn overflow() -> Diagnostic {
             line: 6,
             span: Span::new(120, 122),
             text: "138".into(),
+            file: None,
         }],
         0,
         Some(size(1232, 412)),

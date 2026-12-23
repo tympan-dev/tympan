@@ -120,6 +120,7 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
             line: 2,
             span: Span::new(9, 9),
             text: "\ngap = 8".into(),
+            file: None,
         }],
         0,
         Some(size),
