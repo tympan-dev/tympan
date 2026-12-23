@@ -342,4 +342,4 @@ description = "A series of a line chart lies under later ones along more than ha
 [W011]
 slug = "colour-adjusted"
 severity = "warning"
-description = "A line made from a [colors] value would not be seen on the paper of a theme, with less contrast than the theme's line_contrast asks for, so it is drawn darker or lighter in the same hue, and so far that it would not be taken for the value. A smaller move is only stated, in the report under colors. Write a value that is seen in every theme. A fix that writes the drawn colour is offered only when no theme warns about it."
+description = "A line made from a [colors] value would not be seen on the paper of a theme, with less contrast than the theme's line_contrast asks for, so it is drawn darker or lighter in the same hue, and so far that it would not be taken for the value. A smaller move is only stated, in the report under colors. Write a value that is seen in every theme. A fix that writes the drawn colour is offered only when it changes no other theme noticeably; without one the value may be left as it is."

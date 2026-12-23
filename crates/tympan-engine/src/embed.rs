@@ -51,6 +51,19 @@ impl DataFiles for Reading<'_> {
             .insert(path.to_owned(), bytes.clone());
         Some(bytes)
     }
+
+    // The kit's files are in its own digest.
+    fn kit(&self, directory: &str) -> Result<(), String> {
+        self.files.kit(directory)
+    }
+
+    fn kit_file(&self, directory: &str, path: &str) -> Option<Vec<u8>> {
+        self.files.kit_file(directory, path)
+    }
+
+    fn kit_file_name(&self, directory: &str, path: &str) -> String {
+        self.files.kit_file_name(directory, path)
+    }
 }
 
 impl Reading<'_> {
@@ -93,6 +106,8 @@ pub fn embed(
     let mut images = Vec::new();
     let mut first: Option<Report> = None;
     let mut failed: Option<Report> = None;
+    // What each theme draws other than written: the report states all of them.
+    let mut moved = Vec::new();
     for &theme in themes {
         let options = Options {
             theme,
@@ -111,6 +126,7 @@ pub fn embed(
             _ => None,
         };
         let mut report = outcome.report;
+        moved.extend(report.colors().to_vec());
         if report.ok() && want != Want::ReportOnly && bytes.is_none() {
             let why = "The image could not be stamped, which is a bug in Tympan.";
             report = failure(file_name, Code::I001, why.to_owned());
@@ -127,9 +143,10 @@ pub fn embed(
             size: outcome.size,
         });
     }
-    let report = failed
+    let mut report = failed
         .or(first)
         .unwrap_or_else(|| failure(file_name, Code::I001, "No theme was asked for.".to_owned()));
+    report.set_colors(moved);
     Embedded {
         images,
         report,

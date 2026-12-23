@@ -49,6 +49,11 @@ pub trait KitFiles {
     /// The bytes of the file at `path`, or `None` when the kit has no such file. [`resolve`]
     /// only asks for paths without `..`, empty parts or backslashes.
     fn read(&self, path: &str) -> Option<Vec<u8>>;
+
+    /// How a report names the file at `path`.
+    fn name_of(&self, path: &str) -> String {
+        path.to_owned()
+    }
 }
 
 /// The files of the built-in kit `tympan` ([source and kit RFC, "A kit"]).
