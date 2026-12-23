@@ -51,11 +51,11 @@ and offsets, ports, lanes, waypoints and label nudges, each still checked. With
 tried, as bytes of the source to replace, and says which errors follow from which.
 The checker is proved sound for boxes, labels, routes and the lines of charts: when it reports
 nothing, the geometry it was given breaks none of their rules, apart from what an `[[allow]]`
-names. Line and bar charts,
-with bands over a span of x, are drawn from data written in the figure or in a file
-(`tympan guide charts`). Colours of your own go in `[colors]`, and several figures can share a
-look of their own, a kit (`tympan guide kit`). There are no sequence diagrams, math or PDF yet, and Tympan does not
-arrange boxes for you.
+names. Line and bar charts, with bands over a span of x, are drawn from data written in the
+figure or in a file (`tympan guide charts`). Colours of your own go in `[colors]`, and several figures can share a
+look of their own, a kit (`tympan guide kit`). With `math = true` a label may hold formulas
+(`tympan guide math`). There are no sequence diagrams or PDF yet, and Tympan does not arrange
+boxes for you.
 The order of work is in the [roadmap](https://github.com/tympan-dev/tympan/issues/103), and
 where Tympan stands beside D2 and Typst in [coverage](docs/spec/coverage.md). Website:
 <https://tympan-dev.github.io>.
