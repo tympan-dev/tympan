@@ -1,0 +1,22 @@
+# Math in a chart: its title, subtitle, axis title, series names, line and mark.
+[figure]
+title = 'Decay of $N(t) = N_0\,e^{-\lambda t}$'
+alt = "Counted and modelled decay over six seconds; half the sample is left after three."
+math = true
+
+[chart.decay]
+x = "t"
+subtitle = 'Counts every $\Delta t = 1\,\mathrm{s}$'
+y = { title = '$N$ (counts)' }
+series = [
+    { column = "measured", label = '$N_\mathrm{obs}$' },
+    { column = "model", label = '$N_0 e^{-\lambda t}$' },
+]
+lines = [{ y = 50, label = '$N_0/2$' }]
+bands = [{ x = [0, 3], label = 'first $t_{1/2}$' }]
+marks = [{ series = "measured", x = 3, label = '$t_{1/2} \approx$ {x} s', note = '{y} of $N_0 = 100$ left' }]
+
+[chart.decay.data]
+t = [0, 1, 2, 3, 4, 5, 6]
+measured = [100, 79, 66, 49, 41, 30, 26]
+model = [100, 80, 63, 50, 40, 32, 25]

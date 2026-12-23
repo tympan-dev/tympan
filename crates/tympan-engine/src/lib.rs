@@ -20,6 +20,7 @@ pub mod fixes;
 mod gaps;
 mod kits;
 pub mod markdown;
+mod math;
 pub mod mdreport;
 mod meets;
 pub mod outlines;

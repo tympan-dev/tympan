@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::geom::Point;
+use tympan_model::text::Part;
 
 /// A closed rectangle, in the file's units.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -581,13 +582,38 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                 }
             }
             // A line of blank glyphs writes nothing, and the next element is another's: a
-            // line's element is told by where it starts.
-            OpKind::Glyphs { origin, .. } => match body.peek() {
-                Some(l) if l.starts_with("<g ") && l.contains("<use") && starts_at(l, *origin) => {
-                    text(body.next().unwrap(), &glyphs)
+            // run's element is told by where it starts. A formula writes several, and a
+            // filled outline for each of its rules; all of their ink is the line's.
+            OpKind::Glyphs { line, origin, .. } => {
+                let mut inks = Vec::new();
+                for part in &line.parts {
+                    match part {
+                        Part::Run { at, .. } => {
+                            let start = Point {
+                                x: origin.x + at.x,
+                                y: origin.y + at.y,
+                            };
+                            if body.peek().is_some_and(|l| {
+                                l.starts_with("<g ") && l.contains("<use") && starts_at(l, start)
+                            }) && let Shape::Text { glyphs } =
+                                text(body.next().expect("a run"), &glyphs)
+                            {
+                                inks.extend(glyphs);
+                            }
+                        }
+                        Part::Rule { .. } => {
+                            let element = body.next().expect("a formula's rule");
+                            assert!(element.starts_with("<path d="), "not a rule: {element}");
+                            inks.push(outline_bounds(attribute(element, "d").expect("d")));
+                        }
+                    }
                 }
-                _ => Shape::Blank,
-            },
+                if inks.is_empty() {
+                    Shape::Blank
+                } else {
+                    Shape::Text { glyphs: inks }
+                }
+            }
             OpKind::Rule { .. } | OpKind::Line { .. } => {
                 stroke(body.next().expect("a chart's line"))
             }
