@@ -103,6 +103,9 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
             "{name}"
         );
     }
+    for name in ["cylinder", "document", "hexagon", "queue"] {
+        assert_eq!(kit.box_style(name).expect(name).shape.name(), name);
+    }
     // Thick is an emphasis, not a bar: half as heavy again, its head in proportion.
     let thick = kit.edge_style("thick").expect("thick");
     assert_eq!(thick.stroke, 3 * U);
@@ -614,4 +617,15 @@ fn a_local_kit_extends_the_builtin_one() {
     assert_eq!(kit.fonts, base.fonts);
     assert_ne!(kit.digest, base.digest);
     assert_eq!(Builtin.read("fonts/none.ttf"), None);
+}
+
+#[test]
+fn k005_a_shape_whose_padding_leaves_its_outline_no_room() {
+    let faults = resolve(&fixture("k005-outline"), "light").expect_err("no room for the cap");
+    assert_eq!(summary(&faults[0]), at(Code::K005, "box.store.padding"));
+    assert!(
+        faults[0].message.contains("at least [17, 0, 9, 0]"),
+        "{}",
+        faults[0].message
+    );
 }

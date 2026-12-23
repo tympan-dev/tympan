@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "cf698d901d28e804",
+        "item:crates/tympan-model/src/diag.rs": "e82320fa598da9be",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -83,8 +83,27 @@
           ]
         },
         {
+          "disposition": "rewritten",
+          "to": "ee3209b519203979",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "geometry gains grids: the sizes of tracks and gaps; a report is not stored by the tool",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
+        },
+        {
           "disposition": "identical",
-          "to": "b83bf498cfc7b47d",
+          "to": "49ebcf9df190728a",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "New diagnostic code G017 only; no field or key of the report changed."
+        },
+        {
+          "disposition": "identical",
+          "to": "022d0787c238aeec",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

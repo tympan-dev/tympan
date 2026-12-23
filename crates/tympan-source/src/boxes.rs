@@ -1,6 +1,7 @@
 //! `[figure]`, `[box.<id>]` and the grid keys they share.
 
 use std::collections::BTreeSet;
+use tympan_model::outline::BoxShape;
 
 use toml::de::DeValue;
 use tympan_model::diag::Code;
@@ -25,12 +26,13 @@ const GRID_KEYS: [&str; 7] = [
     "padding",
 ];
 const FIGURE_KEYS: [&str; 5] = ["title", "alt", "kit", "theme", "target"];
-const BOX_KEYS: [&str; 13] = [
+const BOX_KEYS: [&str; 14] = [
     "label",
     "note",
     "symbol",
     "color",
     "style",
+    "shape",
     "text",
     "width",
     "height",
@@ -252,6 +254,29 @@ pub(crate) fn located_point(
     Some(Located::new(value, field.node.span, field.path))
 }
 
+/// `shape` names the kit's box style of that outline, so it stands instead of `style`.
+fn shape(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
+    let Some(name) = table.optional_name(sink, "shape") else {
+        return;
+    };
+    let Some(field) = table.get("shape") else {
+        return;
+    };
+    let value = name.value.as_str();
+    if BoxShape::from_name(value).is_none() {
+        let names: Vec<&str> = BoxShape::names().collect();
+        table.error(sink, Code::S013, &field, || {
+            format!("`{value}` is not a shape: write {}.", names.join(", "))
+        });
+    } else if decl.style.is_some() || table.get("areas").is_some() {
+        table.error(sink, Code::S013, &field, || {
+            "`shape` is for a box that is no container and names no `style`.".to_owned()
+        });
+    } else if value != BoxShape::Rectangle.name() {
+        decl.style = Some(name);
+    }
+}
+
 fn alignment(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<Alignment>> {
     const WORDS: [(&str, Align); 4] = [
         ("center", Align::Center),
@@ -327,6 +352,7 @@ pub(crate) fn declared(
     decl.symbol = table.optional_name(sink, "symbol");
     decl.color = table.optional_name(sink, "color");
     decl.style = table.optional_name(sink, "style");
+    shape(sink, table, &mut decl);
     decl.text = table.optional_name(sink, "text");
     decl.width = table.optional_length(sink, "width", Least::Above0);
     decl.height = table.optional_length(sink, "height", Least::Above0);

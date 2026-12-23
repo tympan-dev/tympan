@@ -7,6 +7,11 @@ pre-release and Linux x86_64 only.
 
 The first render: figures of boxes, containers and edges between neighbours.
 
+### Added
+
+- `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
+  read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
+
 ### Changed
 
 - Return lines look as a person would draw them
@@ -31,6 +36,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- A line or edge label going over the top row ran against the title; the grid now moves down so
+  that it keeps the title's gap, as a `lane = "above"` does
+  ([#123](https://github.com/tympan-dev/tympan/issues/123)).
 - A self-loop with no lane whose preferred corner is shut takes another one
   ([#82](https://github.com/tympan-dev/tympan/issues/82)).
 - A label nudged into a container that holds neither end of its edge was reported `ok`; it is
@@ -62,6 +70,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 - Warnings, which never block a render: edges that cross (W001), labels too small on a page (W005),
   and a bend that moving one box would remove, with the tried move as a fix (W006)
   ([#35](https://github.com/tympan-dev/tympan/issues/35)).
+- Boxes can be a `shape = "cylinder"`, `"document"`, `"hexagon"` or `"queue"`. A line that would
+  end where the outline is not is refused (G017)
+  ([#92](https://github.com/tympan-dev/tympan/issues/92)).
 - Line charts from data: a figure with one `[chart.<id>]` draws up to eight series from a `.csv`
   file beside it or from columns in the figure, over numbers or dates, with gaps kept as gaps and
   values placed exactly. The report counts what was drawn and what the data lacks. New codes:
@@ -72,6 +83,8 @@ The first render: figures of boxes, containers and edges between neighbours.
   and `end_label`. Names at line ends are centred on the ends they name, and a series that stops
   early is named beside its last point; a leader over another point or leader is G016. Series
   take eight hues in the vocabulary's order.
+- `md render`, `md check` and `render --themes` read a chart's data files, inside the Markdown
+  file's repository only, and an embedded image is stale when its data changes.
 - Lines can be `style = "dashed"`, `"dotted"` or `"thick"`; `from_head` and `to_head` choose an
   arrowhead at either end, or `"none"`: `triangle`, `open`, `hollow-triangle`, `diamond`,
   `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`, `cf-many`, `cf-one-required`,

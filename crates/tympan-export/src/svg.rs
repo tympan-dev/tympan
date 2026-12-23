@@ -185,6 +185,16 @@ impl Writer<'_> {
                 hex(*color)
             )),
             OpKind::Symbol { origin, shapes } => self.symbol(*origin, shapes),
+            OpKind::Outline {
+                rect,
+                shape,
+                unit,
+                fill,
+                stroke,
+            } => {
+                let shapes = shape.paint(*rect, *unit, *fill, *stroke);
+                self.symbol(Point { x: 0, y: 0 }, &shapes);
+            }
         }
         Ok(())
     }
