@@ -18,7 +18,10 @@ use crate::{markdown, themes};
 const GUIDE: &str = include_str!("../../../docs/guide.md");
 
 /// The guide's further parts, each read by name.
-const TOPICS: [(&str, &str); 1] = [("charts", include_str!("../../../docs/guide/charts.md"))];
+const TOPICS: [(&str, &str); 2] = [
+    ("charts", include_str!("../../../docs/guide/charts.md")),
+    ("kit", include_str!("../../../docs/guide/kit.md")),
+];
 
 /// What goes to standard output, and the exit status.
 #[derive(Debug)]

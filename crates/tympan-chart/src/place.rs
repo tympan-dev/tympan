@@ -13,7 +13,7 @@ use tympan_model::chart::{Chart, Kind, Mark, Number, Series};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Dash, Drawing, Op, OpKind};
 use tympan_model::figure::Figure;
-use tympan_model::geom::{Point, Rect};
+use tympan_model::geom::{Insets, Point, Rect};
 use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
 use tympan_model::kit::{ColorRole, Feature, Kit, Rgb8, TextStyle};
 use tympan_model::placed::Placed;
@@ -620,6 +620,20 @@ fn grown(r: Rect, by: i32) -> Rect {
 
 fn overlap(a: Rect, b: Rect) -> bool {
     a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+}
+
+/// The chart's box: the frame everything is placed in, and around it the room a snap to pixels
+/// needs. Text at the frame's edge is exactly as wide as its place, and rounding it to whole
+/// pixels moves it by up to one: a pixel is 2.1 units of this canvas when it is drawn 400 wide.
+/// The box is not drawn, and the room never reaches past the margin.
+fn boxed(frame: Rect, canvas: Rect, margin: Insets) -> Rect {
+    let room = up(canvas.x1.div_euclid(400));
+    Rect {
+        x0: frame.x0.saturating_sub(room.min(margin.left)),
+        y0: frame.y0.saturating_sub(room.min(margin.top)),
+        x1: frame.x1.saturating_add(room.min(margin.right)),
+        y1: frame.y1.saturating_add(room.min(margin.bottom)),
+    }
 }
 
 /// Where a label centred at `x` stands so as not to leave `frame` on the right.
@@ -1275,10 +1289,6 @@ fn drawn(
         x1: left.saturating_add(width),
         y1: top.saturating_add(height),
     };
-    if let Some(item) = sheet.items.first_mut() {
-        item.rect = frame;
-        item.slot = frame;
-    }
     let canvas = Rect {
         x0: 0,
         y0: 0,
@@ -1288,6 +1298,10 @@ fn drawn(
             .saturating_add(margin.right)),
         y1: up(frame.y1.saturating_add(margin.bottom)),
     };
+    if let Some(item) = sheet.items.first_mut() {
+        item.rect = boxed(frame, canvas, margin);
+        item.slot = item.rect;
+    }
 
     let y = range(figure, chart, need)?;
     let axis_places = y.places;

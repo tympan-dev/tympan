@@ -21,9 +21,10 @@ use serde_json::Value;
 const GUIDE: &str = include_str!("../../../docs/guide.md");
 
 /// The main guide and each topic: the name that prints it, its text and the most lines it has.
-const PARTS: [(&str, &str, usize); 2] = [
+const PARTS: [(&str, &str, usize); 3] = [
     ("", GUIDE, 270),
     ("charts", include_str!("../../../docs/guide/charts.md"), 150),
+    ("kit", include_str!("../../../docs/guide/kit.md"), 150),
 ];
 
 struct Block {
@@ -197,7 +198,11 @@ fn session(name: &str, text: &'static str) {
                 let changed = merged(&fs::read_to_string(&path).unwrap(), &body);
                 fs::write(path, changed).unwrap();
             }
-            ["toml" | "markdown", name] => fs::write(dir.join(name), &body).unwrap(),
+            ["toml" | "markdown", name] => {
+                let path = dir.join(name);
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(path, &body).unwrap();
+            }
             ["console"] => {
                 let mut commands: Vec<(&str, String)> = Vec::new();
                 for text in body.lines() {
@@ -267,7 +272,7 @@ fn the_binary_prints_each_part_and_the_main_guide_names_the_topics() {
     }
     let (succeeded, printed) = tympan(here, &["guide", "nothing"], None);
     assert!(
-        !succeeded && printed.contains("Topics: charts."),
+        !succeeded && printed.contains("Topics: charts, kit."),
         "{printed}"
     );
 }

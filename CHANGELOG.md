@@ -21,6 +21,11 @@ does and does not do is in the [release notes](docs/releases/0.1.0.md).
 - Charts take bands over a span of x, `bands = [{ x = [from, to], label = "..." }]`: numbers,
   dates or categories, named once for every span that carries the same label
   ([#158](https://github.com/tympan-dev/tympan/issues/158)).
+- `[figure] kit` names a kit directory, within the figure's repository, so that folders can share
+  one. A fault of a kit says the file, line and column, names the near key or role, and where the
+  change is certain offers a tried fix of `kit.toml` (the fix's edits name their `file`).
+  `tympan guide kit` is the guide to your own look, and `kits/drafting` a second kit to read
+  ([#39](https://github.com/tympan-dev/tympan/issues/39)).
 - `[colors]` in a figure and a kit: colours of your own, by one `#RRGGBB` or `oklch()` value,
   named like the kit's in every `color`. The line is the value itself in each theme, lifted or
   darkened only where the paper would hide it; the report's `colors` states each such move, and
@@ -102,6 +107,11 @@ does and does not do is in the [release notes](docs/releases/0.1.0.md).
 - Float arithmetic in the output path is pure Rust (the `libm` crate), so a statically linked
   build and an ordinary one write the same bytes; a round join of a chart line could differ by
   one level in two pixels before ([#183](https://github.com/tympan-dev/tympan/issues/183)).
+- A chart that passed could fail with X002 at some widths, because a label at its edge had no
+  room to be rounded to whole pixels
+  ([#185](https://github.com/tympan-dev/tympan/issues/185)).
+- The two names over the first group of bars could stand so close that they read as one
+  ([#185](https://github.com/tympan-dev/tympan/issues/185)).
 - A line with waypoints beside a nudged box could be given up and taken back for ever, so that
   `check` answered with tens of thousands of copies of one G012
   ([#145](https://github.com/tympan-dev/tympan/issues/145)).

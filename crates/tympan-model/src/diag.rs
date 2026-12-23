@@ -426,6 +426,9 @@ pub struct Edit {
     pub span: Span,
     /// What takes their place.
     pub text: String,
+    /// The file edited, left out for the figure itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
 }
 
 /// A canvas size ([diagnostics RFC, "The report"]).
@@ -479,6 +482,14 @@ impl Fix {
                 canvas,
             },
         }
+    }
+
+    /// Says that the edits are of `file`, not of the figure, in the edits and the title.
+    pub fn edit_file(&mut self, file: &str) {
+        for edit in &mut self.edits {
+            edit.file = Some(file.to_owned());
+        }
+        self.title = format!("{} in {file}", self.title);
     }
 
     /// What the change is, in words.
