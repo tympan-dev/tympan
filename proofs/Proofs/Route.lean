@@ -188,6 +188,30 @@ def ViolatesRoute (s : scene.Scene) (v : Subject) : Prop :=
 
 /-! ## Shared predicates -/
 
+/-! The shapes `&&` and `||` translate into. -/
+
+theorem decide_spec (c : Prop) [Decidable c] :
+    (ok (decide c) : Result Bool) ⦃ b => (b = true ↔ c) ⦄ := by
+  simp [WP.spec_ok]
+
+theorem and_spec (c : Prop) [Decidable c] (m : Result Bool) (q : Prop)
+    (h : c → m ⦃ b => (b = true ↔ q) ⦄) :
+    (if c then m else ok false) ⦃ b => (b = true ↔ c ∧ q) ⦄ := by
+  split
+  · rename_i t
+    exact WP.spec_mono (h t) (fun b hb => by simp [hb, t])
+  · rename_i t
+    simp [WP.spec_ok, t]
+
+theorem or_spec (c : Prop) [Decidable c] (m : Result Bool) (q : Prop)
+    (h : ¬c → m ⦃ b => (b = true ↔ q) ⦄) :
+    (if c then ok true else m) ⦃ b => (b = true ↔ c ∨ q) ⦄ := by
+  split
+  · rename_i t
+    simp [WP.spec_ok, t]
+  · rename_i t
+    exact WP.spec_mono (h t) (fun b hb => by simp [hb, t])
+
 theorem has_area_spec (r : geom.Rect) :
     route.has_area r ⦃ b => (b = true ↔ HasArea r) ⦄ := by
   unfold route.has_area HasArea
@@ -1011,8 +1035,15 @@ theorem across_end_on_spec (seg : geom.Rect) (e : route.End) (box : geom.Rect) (
     constructor <;> intro t <;> scalar_tac
   have lt : ∀ a b : I32, (a < b) ↔ a.val < b.val := fun a b => by
     constructor <;> intro t <;> scalar_tac
-  cases e <;> simp only [Std.bind_ok, ← hp, eq, le, lt] <;> repeat' split
-  all_goals simp_all [WP.spec_ok]
+  cases e <;> simp only [Std.bind_ok] <;>
+  · apply WP.spec_bind (and_spec _ _ _ (fun _ => decide_spec _))
+    intro beside hbeside
+    apply WP.spec_bind (or_spec _ _ _ (fun _ => and_spec _ _ _ (fun _ => decide_spec _)))
+    intro side hside
+    refine WP.spec_mono (and_spec _ _ _ (fun _ => and_spec _ (ok side) (side = true)
+      (fun _ => (WP.spec_ok _).mpr Iff.rfl))) (fun r hr => ?_)
+    rw [hr, hbeside, hside]
+    simp only [eq, le, lt, hp, and_assoc, Bool.false_eq_true, ite_true, ite_false]
 
 theorem end_on_spec (seg : geom.Rect) (e : route.End) (box : geom.Rect) (inside : Bool)
     (p : Prop) (hp : inside = true ↔ p) (hs : InRange seg) :
@@ -1072,57 +1103,18 @@ theorem free_end_on_spec (seg : geom.Rect) (n : Option geom.Rect) (box : geom.Re
     (inside : Bool) (p : Prop) (hp : inside = true ↔ p) (hs : InRange seg)
     (hn : ∀ o, n = some o → InRange o) :
     route.free_end_on seg n box inside ⦃ r => (r = true ↔ FreeEndOn seg n box p) ⦄ := by
-  have one : ∀ e : route.End,
-      (do
-        let b ← route.end_on seg e box inside
-        if b then do
-          let b1 ← route.is_joined_at seg e n
-          ok (¬ b1)
-        else ok false) ⦃ r => (r = true ↔
-        EndOn seg (match e with | .Low => true | .High => false) box p ∧
-          ∀ other, n = some other →
-            ¬ContinuedAt seg (match e with | .Low => true | .High => false) other) ⦄ := by
-    intro e
-    apply WP.spec_bind (end_on_spec seg e box inside p hp hs)
-    intro b hb
-    split
-    · have on := hb.mp (by assumption)
-      apply WP.spec_bind (is_joined_at_spec seg e n hs hn)
-      intro c hc
-      simp only [WP.spec_ok, decide_eq_true_eq, on, true_and]
-      rw [hc]
-      simp
-    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_and]
-      intro on
-      exact absurd (hb.mpr on) (by assumption)
+  obtain ⟨a, ha, ha'⟩ := returns (end_on_spec seg .Low box inside p hp hs)
+  obtain ⟨b, hb, hb'⟩ := returns (end_on_spec seg .High box inside p hp hs)
+  obtain ⟨c, hc, hc'⟩ := returns (is_joined_at_spec seg .Low n hs hn)
+  obtain ⟨d, hd, hd'⟩ := returns (is_joined_at_spec seg .High n hs hn)
+  simp only at ha' hb' hc' hd'
+  have free : ∀ low : Bool, (∀ other, n = some other → ¬ContinuedAt seg low other) ↔
+      ¬∃ other, n = some other ∧ ContinuedAt seg low other := by simp
   unfold route.free_end_on FreeEndOn
   rw [Bool.exists_bool]
-  have lo := one .Low
-  have hi := one .High
-  obtain ⟨l, hl, hl'⟩ := returns lo
-  obtain ⟨h, hh, hh'⟩ := returns hi
-  simp only at hl' hh'
-  have assoc : ∀ (e : route.End) (k : Bool → Result Bool),
-      (do
-        let b ← route.end_on seg e box inside
-        let x ← (if b then do
-          let b1 ← route.is_joined_at seg e n
-          ok (¬ b1)
-        else ok false)
-        k x) =
-      (do
-        let x ← (do
-          let b ← route.end_on seg e box inside
-          if b then do
-            let b1 ← route.is_joined_at seg e n
-            ok (¬ b1)
-          else ok false)
-        k x) := fun e k => by simp only [Std.bind_assoc_eq]
-  rw [assoc .Low]
-  simp only [hl, Std.bind_ok]
-  rw [assoc .High]
-  simp only [hh, Std.bind_ok, ← hl', ← hh']
-  cases l <;> simp [WP.spec_ok]
+  simp only [free, ← ha', ← hb', ← hc', ← hd']
+  simp only [ha, hb, hc, hd, Std.bind_ok]
+  cases a <;> cases b <;> cases c <;> cases d <;> simp [WP.spec_ok, hc, hd]
 
 theorem rect_of_spec (s : scene.Scene) (i : Usize) :
     route.rect_of s i ⦃ o => o = rectAt s i.val ⦄ := by
@@ -1179,10 +1171,10 @@ theorem starts_on_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier
     · cases hn
 
 theorem opposite_ends_on_spec (s : scene.Scene) (hs : ParentsEarlier s) (seg : geom.Rect)
-    (hseg : InRange seg) (edge : scene.Edge) (to : geom.Rect) (to_inside : Bool)
+    (hseg : InRange seg) (edge : scene.Edge) (tgt : geom.Rect) (to_inside : Bool)
     (hto : to_inside = true ↔ Anc s edge.to.val edge.«from».val) :
-    route.opposite_ends_on s seg edge to to_inside
-      ⦃ r => (r = true ↔ SpansBoth s seg edge to) ⦄ := by
+    route.opposite_ends_on s seg edge tgt to_inside
+      ⦃ r => (r = true ↔ SpansBoth s seg edge tgt) ⦄ := by
   unfold route.opposite_ends_on SpansBoth
   apply WP.spec_bind (rect_of_spec s edge.«from»)
   intro o ho
@@ -1197,9 +1189,9 @@ theorem opposite_ends_on_spec (s : scene.Scene) (hs : ParentsEarlier s) (seg : g
     apply WP.spec_bind (is_ancestor_spec s hs edge.«from» edge.to)
     intro fi hfi
     obtain ⟨a, ha, ha'⟩ := returns (end_on_spec seg .Low box fi _ hfi hseg)
-    obtain ⟨b, hb, hb'⟩ := returns (end_on_spec seg .High to to_inside _ hto hseg)
+    obtain ⟨b, hb, hb'⟩ := returns (end_on_spec seg .High tgt to_inside _ hto hseg)
     obtain ⟨c, hc, hc'⟩ := returns (end_on_spec seg .High box fi _ hfi hseg)
-    obtain ⟨d, hd, hd'⟩ := returns (end_on_spec seg .Low to to_inside _ hto hseg)
+    obtain ⟨d, hd, hd'⟩ := returns (end_on_spec seg .Low tgt to_inside _ hto hseg)
     simp only at ha' hb' hc' hd'
     rw [Bool.exists_bool]
     simp only [Bool.not_false, Bool.not_true, ← ha', ← hb', ← hc', ← hd']
@@ -1219,7 +1211,7 @@ theorem ends_on_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s
     rintro ⟨box, h, _⟩
     rw [h] at ho
     cases ho
-  | some to =>
+  | some tgt =>
     simp only [← ho, Option.some.injEq, exists_eq_left']
     apply WP.spec_bind (is_ancestor_spec s hs edge.to edge.«from»)
     intro inside hinside
@@ -1234,7 +1226,7 @@ theorem ends_on_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s
       intro n hn
       rw [e] at hn
       rw [← hn]
-      exact free_end_on_spec seg n to inside _ hinside hseg
+      exact free_end_on_spec seg n tgt inside _ hinside hseg
         (fun o ho' => rectAt_inRange w (hn.symm.trans ho'))
     · have single : ¬1 < edge.count.val := by scalar_tac
       simp only [single, IsEmpty.forall_iff, true_and, not_false_eq_true, forall_const]
@@ -1242,11 +1234,11 @@ theorem ends_on_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s
       intro st hst
       split
       · have starts := hst.mp (by assumption)
-        refine WP.spec_mono (opposite_ends_on_spec s hs seg hseg edge to inside hinside)
+        refine WP.spec_mono (opposite_ends_on_spec s hs seg hseg edge tgt inside hinside)
           (fun r hr => ?_)
         simp [hr, starts]
       · have no : ¬StartsAt s seg edge := fun h => absurd (hst.mpr h) (by assumption)
-        refine WP.spec_mono (free_end_on_spec seg none to inside _ hinside hseg (by simp))
+        refine WP.spec_mono (free_end_on_spec seg none tgt inside _ hinside hseg (by simp))
           (fun r hr => ?_)
         simp [hr, no]
 
@@ -1255,7 +1247,7 @@ theorem ends_on_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s
 /-- Push the finding of a broken route. -/
 theorem report_broken_spec (a : Usize) (b : Option Usize) (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + 1 ≤ Usize.max) (need : Subject → Prop)
-    (only : ∀ v, need v → v = (.RouteBroken, a.val, b.map (·.val))) :
+    (sole : ∀ v, need v → v = (.RouteBroken, a.val, b.map (·.val))) :
     (do
       let f ← route.broken a b
       alloc.vec.Vec.push out f) ⦃ r => Appends out.val r.val 1 need ⦄ := by
@@ -1265,7 +1257,7 @@ theorem report_broken_spec (a : Usize) (b : Option Usize) (out : alloc.vec.Vec s
   intro r hr
   rw [hr]
   refine ⟨[_], rfl, by simp, fun v hv => ⟨_, List.mem_singleton_self _, ?_⟩⟩
-  rw [only v hv]; exact ⟨rfl, rfl, rfl⟩
+  rw [sole v hv]; exact ⟨rfl, rfl, rfl⟩
 
 theorem break_between_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
     (i : Usize) (item : scene.Item) (hit : s.items.val[i.val]? = some item)
@@ -1293,7 +1285,7 @@ theorem break_between_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
     cases hother.symm.trans h2
     cases hedge.symm.trans h4
     exact ⟨hv, h⟩
-  have only : ∀ v, BrokenAt s i.val j.val v → v = (.RouteBroken, i.val, (some j).map (·.val)) :=
+  have sole : ∀ v, BrokenAt s i.val j.val v → v = (.RouteBroken, i.val, (some j).map (·.val)) :=
     fun v h => (open_ v h).1
   have quiet : (∀ v, ¬BrokenAt s i.val j.val v) →
       (ok out : Result (alloc.vec.Vec scene.Finding))
@@ -1378,9 +1370,9 @@ theorem break_between_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
     apply WP.spec_bind second
     intro loose_end hend
     split
-    · exact report_broken_spec i (some j) out room _ only
+    · exact report_broken_spec i (some j) out room _ sole
     split
-    · exact report_broken_spec i (some j) out room _ only
+    · exact report_broken_spec i (some j) out room _ sole
     refine quiet (fun v h => ?_)
     rcases box v h with ⟨a, b, c⟩ | ⟨a, b, c⟩
     · exact absurd (hloose.mpr ⟨haf.mpr ⟨a, b⟩, c⟩) (by assumption)
@@ -1410,7 +1402,7 @@ theorem break_between_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
       simp only [ite_true, eqj, gtj]
       by_cases h1 : j.val = i.val + 1
       · have h2 : ¬i.val + 1 < j.val := by omega
-        simp only [h1, h2, ite_true, ite_false]
+        simp only [if_pos h1, if_neg h2]
         cases c with
         | true =>
           simp only [ite_true, Std.bind_ok, lt_irrefl, ite_false]
@@ -1420,17 +1412,17 @@ theorem break_between_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEar
           · omega
         | false =>
           simp only [Bool.false_eq_true, ite_false, lt_irrefl]
-          have push := report_broken_spec i (some j) out room _ only
-          simpa only [bind_assoc_eq, bind_tc_ok, Std.bind_ok] using push
-      · simp only [h1, ite_false, Std.bind_ok]
+          exact WP.spec_bind (report_broken_spec i (some j) out room _ sole)
+            (fun r hr => (WP.spec_ok _).mpr hr)
+      · simp only [if_neg h1, Std.bind_ok]
         by_cases h2 : i.val + 1 < j.val
-        · simp only [h2, ite_true]
+        · simp only [if_pos h2]
           refine WP.spec_mono (require_disjoint_spec _ i j _ _ out room)
             (fun r hr => hr.weaken le_rfl (fun v h => ?_))
           rcases (seg v h).2 with ⟨n, _⟩ | ⟨_, m⟩
           · exact absurd n h1
           · exact ⟨(open_ v h).1, m⟩
-        · simp only [h2, ite_false]
+        · simp only [if_neg h2]
           refine quiet (fun v h => ?_)
           rcases (seg v h).2 with ⟨n, _⟩ | ⟨n, _⟩
           · exact h1 n
@@ -1487,13 +1479,9 @@ theorem loose_mark_spec (s : scene.Scene) (i : Usize) (item : scene.Item)
     · have past : last.val ≤ k.val := by scalar_tac
       have push := report_broken_spec i none out room (Hanging s i.val)
         (fun v ⟨_, _, _, _, _, hv, _⟩ => hv)
-      have := push
-      simp only [bind_assoc_eq] at this ⊢
-      unfold route.broken at this ⊢
-      simp only [Std.bind_ok] at this ⊢
-      apply WP.spec_bind this
-      intro r hr
-      exact (WP.spec_ok _).mpr hr
+      unfold route.broken at push ⊢
+      simp only [Std.bind_ok] at push ⊢
+      exact WP.spec_bind push (fun r hr => (WP.spec_ok _).mpr hr)
     have below : k.val < last.val := by scalar_tac
     have next : ∀ x, s.items.val[k.val]? = x →
         (∀ segment, x = some segment → ¬Meet item.rect segment.rect) →
@@ -1515,7 +1503,10 @@ theorem loose_mark_spec (s : scene.Scene) (i : Usize) (item : scene.Item)
       · exact hinv n segment h1 (by omega) h3 h4
     simp only [slice_get_eq, Std.bind_ok, vec_deref_val]
     cases hx : s.items.val[k.val]? with
-    | none => exact next _ hx (by simp)
+    | none =>
+      dsimp only
+      refine WP.spec_mono (next _ hx (by simp)) (fun r hr => ?_)
+      cases r <;> exact hr
     | some segment =>
       obtain ⟨b, hb, hb'⟩ := returns (intersects_iff item.rect segment.rect)
       simp only [hb, Std.bind_ok]
@@ -1525,7 +1516,7 @@ theorem loose_mark_spec (s : scene.Scene) (i : Usize) (item : scene.Item)
         cases hit.symm.trans h1
         cases hedge.symm.trans h3
         exact free k.val segment hk (by omega) hx met
-      · refine next _ hx (fun seg' e met => ?_)
+      · refine WP.spec_mono (next _ hx (fun seg' e met => ?_)) (fun r hr => by cases r <;> exact hr)
         cases e
         exact absurd (hb'.mpr met) (by assumption)
   · exact ⟨le_rfl, fun n _ h1 h2 => by omega⟩

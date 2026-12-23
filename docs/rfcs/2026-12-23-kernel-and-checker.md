@@ -287,6 +287,11 @@ then, or an `Allow` names the rule and the pair:
 5. two segments or marks of different edges are parted, unless they are two segments that cross or
    their edges share a trunk and an end.
 
+Proved as `check_sound_joined`, `_apart`, `_start`, `_end` and `_marks` (1),
+`check_sound_through_box` (2), `check_sound_along_border` (3), `check_sound_over_label` (4) and
+`check_sound_edges` (5), in place of one `check_sound_routes`, so that a change to one rule moves
+one theorem. The [statement of record](../spec/kernel.md) says what each means.
+
 ### What the theorems do not cover
 
 They are conditional on the scene describing the drawing. Three things connect the two and are
@@ -380,3 +385,6 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
   the straight pieces of charts, judged by G001, G002 and G013 and proved with the box rules.
   An exception swaps its two indexes only where both are items. The rule is stated in the
   [charts RFC](2026-12-23-charts.md#proof-obligations). Accepted under the owner's delegation.
+- 2026-12-23, T3 ([#32](https://github.com/tympan-dev/tympan/issues/32)): proved as eight
+  theorems, one per statement and one per part of "one chain", with the statement above
+  unchanged. Accepted under the owner's delegation.
