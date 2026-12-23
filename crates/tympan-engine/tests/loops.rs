@@ -46,3 +46,57 @@ fn any_two_loops_of_one_box_are_drawn() {
         }
     }
 }
+
+/// Nudged into its container's padding, a box has no room for a loop at the top right.
+const CROWDED: &str = r#"[figure]
+areas = """
+b0 b0
+. b1
+b2 .
+"""
+column_gap = 90
+
+[box.b0]
+label = "x"
+areas = """
+b0-0 b0-0 .
+. . b0-3
+"""
+heading = "sw"
+columns = ["fit", "fit", 215]
+padding = 3
+
+[box.b0-0]
+label = "gjpqy Internationalisation"
+
+[box.b0-3]
+label = "x"
+offset = [16, 30]
+
+[box.b1]
+label = "x"
+areas = """
+b1-0
+"""
+
+[box.b1-0]
+label = "(draft) (draft) Harbour"
+
+[box.b2]
+label = "W W W Kiosk Harbour"
+
+[[edge]]
+from = "b0-3"
+to = "b0-3"
+"#;
+
+#[test]
+fn a_loop_takes_another_corner_when_the_first_is_shut() {
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let outcome = run("f.toml", CROWDED.as_bytes(), None, &options);
+    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+}

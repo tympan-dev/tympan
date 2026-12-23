@@ -317,9 +317,9 @@ fn codes(found: &[Diagnostic]) -> Vec<Code> {
 fn a_box_two_tracks_away_is_gone_round() {
     let placed = place(with(&["a x b"], boxes("abx"), &[("a", "b")]));
     let found = &routes(&placed)[0];
-    // Out of the top, past x, and down into b.
+    // Out of the bottom, under x, and up into b.
     assert_eq!(found.len(), 4, "{found:?}");
-    assert_eq!((found[0].1, found[1].1 < 24), (24, true), "{found:?}");
+    assert_eq!((found[0].1, found[1].1 > 76), (76, true), "{found:?}");
     assert_eq!(found[1].1, found[2].1);
 }
 
