@@ -9,6 +9,10 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Changed
 
+- Which way a searched route takes follows the grid, not measured sizes: a title, a longer label
+  or an edge added elsewhere no longer sends a return line to the other side or another gap
+  ([#109](https://github.com/tympan-dev/tympan/issues/109),
+  [#110](https://github.com/tympan-dev/tympan/issues/110)).
 - Figures with many edges route far faster, and draw the same. A figure whose routes would take
   more than a fixed amount of work to find is refused with S016 within about a second instead of
   running for minutes, and tried fixes are not run again for it
@@ -20,6 +24,8 @@ The first render: figures of boxes, containers and edges between neighbours.
   G005 ([#118](https://github.com/tympan-dev/tympan/issues/118)).
 - Two loops from a box to itself take corners of their own, and a box whose side holds two ends
   grows to keep them apart; before, many such pairs had no route.
+- `offset` on a box could resize a gap, moving boxes it does not name, when the nudge
+  straightened or bent an edge ([#115](https://github.com/tympan-dev/tympan/issues/115)).
 - A route or an edge label could be drawn over the symbol in a container's heading and the
   report said `ok`. The symbol is now kept clear like a text, and `--geometry` lists it as
   `NAME.symbol` ([#75](https://github.com/tympan-dev/tympan/issues/75)).

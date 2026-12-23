@@ -41,6 +41,8 @@ pub struct Arrangement {
     pub boxes: BTreeMap<Name, Frame>,
     /// Every grid, by its container; `None` is the figure's.
     pub grids: BTreeMap<Option<Name>, Tracks>,
+    /// How far down the title reaches; zero without one.
+    pub(crate) title: i64,
 }
 
 /// Room on four sides, each a whole number of units.
@@ -551,6 +553,11 @@ impl<'a> Measured<'a> {
             canvas: rect(0, 0, width, height),
             boxes: BTreeMap::new(),
             grids: BTreeMap::new(),
+            title: if title_height == 0 {
+                0
+            } else {
+                add(margin.top, sub(title_height, self.title_lift))
+            },
         };
         // The top left corner of each grid.
         let mut origins: BTreeMap<Option<&Name>, (i64, i64)> = BTreeMap::new();
