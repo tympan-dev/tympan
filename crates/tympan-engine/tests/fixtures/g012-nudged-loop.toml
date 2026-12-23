@@ -1,0 +1,30 @@
+# A loop through waypoints, beside a nudged container (#145).
+[figure]
+areas = """
+. b0
+. b1
+b2 b3
+"""
+[box.b0]
+label = "x"
+offset = [65, 5]
+areas = """
+b0-0 .
+b0-1 b0-2
+"""
+[box.b0-0]
+label = "x"
+[box.b0-1]
+label = "x"
+[box.b0-2]
+label = "x"
+[box.b1]
+label = "x"
+[box.b2]
+label = "x"
+[box.b3]
+label = "x"
+[[edge]]
+from = "b2"
+to = "b2"
+via = [[104, 200.625], [73.625, 200.625]]

@@ -5,16 +5,19 @@
 //! `AUDIT_SEED` and `AUDIT_FIGURES` start a longer run by hand; `AUDIT_KEEP` names a directory
 //! that receives each figure with a finding.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::support::overlap::{Subject, detect, detect_snapped, render};
 use crate::support::{Rng, corpus, generate, parallel, setting};
-use tympan_engine::Want;
+use tympan_engine::{Options, Want, run};
 
 /// Bugs not fixed here, each with its issue and the smallest figure that shows it. The test fails
 /// when one of them stops showing, so that it is taken off the list.
 const KNOWN: &[Known] = &[];
+
+/// A generated figure has at most twelve edges and a few dozen boxes.
+const MOST_FINDINGS: usize = 100;
 
 /// The smallest figures of bugs that were fixed: none may be `ok` and drawn wrong again. Each
 /// drew with a finding when its issue was opened, the plain file or, where a width is given, the
@@ -454,4 +457,36 @@ fn the_fixed_bugs_stay_fixed() {
             looked.faults
         );
     }
+}
+
+/// No figure answers with a flood: a line is given up at most once, so each edge has one G012 at
+/// most, and the findings stay in proportion to the figure.
+#[test]
+fn a_report_gives_each_line_up_once() {
+    let seed = setting("AUDIT_SEED", 28);
+    let count = setting("AUDIT_FIGURES", 600);
+    // The figures of seed 28 that repeated one G012 without end (#145).
+    let pinned = [4823, 12437].map(|i| generate::numbered(28, i));
+    let count = usize::try_from(count).unwrap_or(usize::MAX);
+    let found = parallel(count.saturating_add(pinned.len()), |i| {
+        let source = match pinned.get(i) {
+            Some(source) => source.clone(),
+            None => generate::numbered(seed, (i - pinned.len()) as u64),
+        };
+        let options = Options {
+            theme: "light",
+            want: Want::ReportOnly,
+            geometry: false,
+        };
+        let report = run("figure", source.as_bytes(), None, &options).report;
+        let mut given_up = BTreeSet::new();
+        let twice = report
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code().to_string() == "G012")
+            .any(|d| !given_up.insert(d.subjects.first().and_then(|s| s.path.clone())));
+        (twice || report.diagnostics().len() > MOST_FINDINGS).then_some(source)
+    });
+    let found: Vec<String> = found.into_iter().flatten().collect();
+    assert!(found.is_empty(), "{}", found.join("\n\n"));
 }
