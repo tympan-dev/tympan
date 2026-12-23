@@ -12,6 +12,7 @@ use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, TrackSpe
 use tympan_model::geom::Insets;
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
+use tympan_model::near;
 use tympan_model::span::{Located, Span};
 use tympan_model::text::{Measure, TextError};
 
@@ -119,6 +120,8 @@ pub(crate) struct Measured<'a> {
     pub boxes: BTreeMap<&'a Name, MeasuredBox<'a>>,
     /// The label of each edge that has one, by the edge's number.
     pub labels: BTreeMap<usize, Text>,
+    /// The labels next to an end, by edge and whether it is the `to` end.
+    pub ends: BTreeMap<(usize, bool), Text>,
     /// The figure's grid first, and every container's after the grid that holds it.
     pub grids: Vec<(Option<&'a Name>, &'a Grid)>,
 }
@@ -192,7 +195,7 @@ impl<'a> Measured<'a> {
             }
         }
 
-        let labels = edge_labels(figure, kit, measure, &mut found);
+        let (labels, ends) = edge_labels(figure, kit, measure, &mut found);
 
         let title_lift = title
             .as_ref()
@@ -207,6 +210,7 @@ impl<'a> Measured<'a> {
                 title_lift: floor_whole(title_lift).clamp(0, top),
                 boxes,
                 labels,
+                ends,
                 grids,
             })
         } else {
@@ -723,20 +727,40 @@ fn edge_labels(
     kit: &Kit,
     measure: &dyn Measure,
     found: &mut Vec<Diagnostic>,
-) -> BTreeMap<usize, Text> {
+) -> (BTreeMap<usize, Text>, BTreeMap<(usize, bool), Text>) {
     let mut labels = BTreeMap::new();
+    let mut ends = BTreeMap::new();
     for (number, edge) in figure.edges.iter().enumerate() {
-        let Some(label) = edge.label.as_ref().filter(|l| !l.value.trim().is_empty()) else {
+        let said = |text: &&Located<String>| !text.value.trim().is_empty();
+        let texts: Vec<(Option<bool>, &Located<String>)> = [
+            (None, &edge.label),
+            (Some(false), &edge.from_label),
+            (Some(true), &edge.to_label),
+        ]
+        .into_iter()
+        .filter_map(|(end, text)| Some((end, text.as_ref().filter(said)?)))
+        .collect();
+        let item_of = |end: Option<bool>| {
+            end.map_or(ItemRef::EdgeLabel(number), |to| {
+                ItemRef::EndLabel(number, to)
+            })
+        };
+        let Some(&(first, _)) = texts.first() else {
             continue;
         };
-        let item = ItemRef::EdgeLabel(number);
+        let item = item_of(first);
         let style = match &edge.text {
             Some(name) => {
                 let style = kit.text_style(name.value.as_str());
                 if style.is_none() {
                     let mut diagnostic = Diagnostic::new(
                         Code::K003,
-                        format!("The kit '{}' has no text role '{}'.", kit.name, name.value),
+                        format!(
+                            "The kit '{}' has no text role '{}'{}",
+                            kit.name,
+                            name.value,
+                            near::ending(name.value.as_str(), kit.text_style_names())
+                        ),
                     );
                     diagnostic
                         .subjects
@@ -748,14 +772,19 @@ fn edge_labels(
             None => Some(&kit.text.edge),
         };
         let Some(style) = style else { continue };
-        match Text::shape(&label.value, style, measure) {
-            Ok(text) => {
-                labels.insert(number, text);
+        for (end, label) in texts {
+            match Text::shape(&label.value, style, measure) {
+                Ok(text) => {
+                    match end {
+                        None => labels.insert(number, text),
+                        Some(to) => ends.insert((number, to), text),
+                    };
+                }
+                Err(error) => found.push(text_fault(figure, &item_of(end), label, error)),
             }
-            Err(error) => found.push(text_fault(figure, &item, label, error)),
         }
     }
-    labels
+    (labels, ends)
 }
 
 /// The room between the top of a caption and the top of a capital on its first line. The
@@ -809,10 +838,13 @@ fn measured_box<'a>(
     found: &mut Vec<Diagnostic>,
 ) -> Option<MeasuredBox<'a>> {
     let item = ItemRef::Box(decl.name.value.clone());
-    let mut unknown = |kind: &str, name: &Located<Name>| {
+    let mut unknown = |kind: &str, name: &Located<Name>, ending: String| {
         let mut diagnostic = Diagnostic::new(
             Code::K003,
-            format!("The kit '{}' has no {kind} '{}'.", kit.name, name.value),
+            format!(
+                "The kit '{}' has no {kind} '{}'{ending}",
+                kit.name, name.value
+            ),
         );
         diagnostic
             .subjects
@@ -827,7 +859,8 @@ fn measured_box<'a>(
     };
     let style = match &decl.style {
         Some(name) => kit.box_style(name.value.as_str()).or_else(|| {
-            unknown("box style", name);
+            let ending = kit.box_style_ending(name.value.as_str());
+            unknown("box style", name, ending);
             None
         }),
         None => Some(default_style),
@@ -836,7 +869,7 @@ fn measured_box<'a>(
         Some(name) => match kit.colors.get(&name.value) {
             Some(color) => Some(Some(*color)),
             None => {
-                unknown("colour", name);
+                unknown("colour", name, kit.color_ending(name.value.as_str()));
                 None
             }
         },
@@ -849,7 +882,8 @@ fn measured_box<'a>(
     };
     let text = match &decl.text {
         Some(name) => kit.text_style(name.value.as_str()).or_else(|| {
-            unknown("text role", name);
+            let ending = near::ending(name.value.as_str(), kit.text_style_names());
+            unknown("text role", name, ending);
             None
         }),
         None => Some(default_text),
@@ -858,7 +892,8 @@ fn measured_box<'a>(
         Some(name) => match kit.symbols.get(&name.value) {
             Some(symbol) => Some(Some(symbol)),
             None => {
-                unknown("symbol", name);
+                let symbols = kit.symbols.keys().map(Name::as_str);
+                unknown("symbol", name, near::ending(name.value.as_str(), symbols));
                 None
             }
         },

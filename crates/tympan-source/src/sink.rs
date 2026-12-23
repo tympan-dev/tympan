@@ -1,6 +1,7 @@
 //! Collecting diagnostics, and the words they share.
 
 use tympan_model::diag::{Code, Diagnostic, Location, Subject};
+use tympan_model::near::closest;
 use tympan_model::span::{LineIndex, Span};
 
 use crate::MAX_DIAGNOSTICS;
@@ -119,60 +120,7 @@ pub(crate) fn list<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
     }
 }
 
-/// The candidate most likely meant: at most a third of the word's letters differ (at least one,
-/// at most three), where a swap of neighbours counts once and case not at all.
-pub(crate) fn closest<'a>(
-    word: &str,
-    candidates: impl IntoIterator<Item = &'a str>,
-) -> Option<&'a str> {
-    const LONGEST: usize = 64;
-    if word.len() > LONGEST {
-        return None;
-    }
-    let word: Vec<char> = word.to_lowercase().chars().collect();
-    let limit = word.len().saturating_div(3).clamp(1, 3);
-    let mut best: Option<(usize, &'a str)> = None;
-    for candidate in candidates {
-        if candidate.len() > LONGEST || candidate.len().abs_diff(word.len()) > limit {
-            continue;
-        }
-        let other: Vec<char> = candidate.to_lowercase().chars().collect();
-        let d = distance(&word, &other);
-        // A suggestion that keeps no letter of the word says nothing.
-        if d <= limit && d < word.len() && best.is_none_or(|(least, _)| d < least) {
-            best = Some((d, candidate));
-        }
-    }
-    best.map(|(_, candidate)| candidate)
-}
-
 /// `; did you mean `x`?`, or nothing.
 pub(crate) fn meant<'a>(word: &str, candidates: impl IntoIterator<Item = &'a str>) -> String {
     closest(word, candidates).map_or_else(String::new, |c| format!("; did you mean `{c}`?"))
-}
-
-/// Optimal string alignment distance.
-fn distance(a: &[char], b: &[char]) -> usize {
-    let mut before: Vec<usize> = Vec::new();
-    let mut previous: Vec<usize> = (0..=b.len()).collect();
-    let mut last_x = None;
-    for (i, &x) in a.iter().enumerate() {
-        let mut row = vec![i.saturating_add(1)];
-        let mut last_y = None;
-        for (j, &y) in b.iter().enumerate() {
-            let at = |v: &[usize], k: usize| v.get(k).copied().unwrap_or(usize::MAX);
-            let mut d = at(&previous, j)
-                .saturating_add(usize::from(x != y))
-                .min(at(&previous, j.saturating_add(1)).saturating_add(1))
-                .min(at(&row, j).saturating_add(1));
-            if last_x == Some(y) && last_y == Some(x) {
-                d = d.min(at(&before, j.saturating_sub(1)).saturating_add(1));
-            }
-            row.push(d);
-            last_y = Some(y);
-        }
-        before = std::mem::replace(&mut previous, row);
-        last_x = Some(x);
-    }
-    previous.last().copied().unwrap_or_default()
 }

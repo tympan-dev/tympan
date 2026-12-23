@@ -102,7 +102,7 @@ description = "The command line cannot be used: an unknown command or option, a 
 [S020]
 slug = "data-unreadable"
 severity = "error"
-description = "A data file of a chart cannot be read: there is no such file beside the figure, it is not a CSV file, or it is too large."
+description = "A data file of a chart cannot be read: there is no such file beside the figure, it is not a CSV file or JSON columns, or it is too large."
 
 [S021]
 slug = "bad-data-value"
@@ -132,7 +132,7 @@ description = "A font file does not match the SHA-256 in kit.toml. Restore the f
 [K003]
 slug = "unknown-role"
 severity = "error"
-description = "A figure or kit names a role that the kit does not define. Use a role the kit has, or add it to the kit."
+description = "A figure or kit names a role that the kit does not define. Use a role the kit has, or add it to the kit. A misspelt name with one close name is offered as a fix."
 
 [K004]
 slug = "bad-colour"
@@ -147,7 +147,7 @@ description = "The kit file is not a kit this Tympan reads: a TOML syntax error,
 [K006]
 slug = "unknown-theme"
 severity = "error"
-description = "The kit has no theme of this name. Use one of its themes, such as light."
+description = "The kit has no theme of this name. Use one of its themes, such as light. A misspelt name with one close name is offered as a fix."
 
 [K007]
 slug = "unsafe-symbol"
@@ -227,7 +227,7 @@ description = "A label of a chart touches a line or a point. Shorten the label; 
 [G014]
 slug = "value-outside-axis"
 severity = "error"
-description = "A value lies outside the range the axis states. Widen the range or remove from and to; no value is cut off."
+description = "A value lies outside the range the axis states. Widen the range or remove from and to; no value is cut off. A log scale also has no place for a value that is not above zero."
 
 [G016]
 slug = "leader-over-data"
@@ -313,3 +313,13 @@ description = "Shown 1000 pixels wide, the smallest label is under 10 pixels hig
 slug = "needless-bend"
 severity = "warning"
 description = "An edge steps aside although aligning or nudging one of its boxes would draw it straight. The fix offered was tried."
+
+[W008]
+slug = "series-alike"
+severity = "warning"
+description = "Two series are given the same colour, or two colours that look nearly alike. Change one, or remove color so that Tympan picks colours that differ. This check is tested and not proved."
+
+[W009]
+slug = "points-share-pixels"
+severity = "warning"
+description = "Neighbouring data points of a chart fall in one column of pixels at the width being drawn: all are drawn, but not all can be seen. Export wider, or give the data at coarser steps. This check is tested and not proved."

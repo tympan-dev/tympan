@@ -102,7 +102,9 @@ fn steps(figure: &Figure, placed: &Placed, drawing: &Drawing) -> Vec<Step> {
         match placed.items().get(op.item) {
             Some(ItemRef::Edge(n)) => steps.get_mut(*n).map(|s| s.lines.push(at)),
             Some(ItemRef::EdgeMark(n)) => steps.get_mut(*n).map(|s| s.heads.push(at)),
-            Some(ItemRef::EdgeLabel(n)) => steps.get_mut(*n).map(|s| s.labels.push(at)),
+            Some(ItemRef::EdgeLabel(n) | ItemRef::EndLabel(n, _)) => {
+                steps.get_mut(*n).map(|s| s.labels.push(at))
+            }
             _ => None,
         };
     }
@@ -417,6 +419,11 @@ fn named(figure: &Figure, item: &ItemRef) -> String {
         ItemRef::BoxNote(name) => format!("the note of box '{name}'"),
         ItemRef::Edge(_) => format!("the line of '{id}'"),
         ItemRef::EdgeLabel(n) => format!("the label of '{}'", figure.report_id(&ItemRef::Edge(*n))),
+        ItemRef::EndLabel(n, to) => format!(
+            "the {} of '{}'",
+            if *to { "to_label" } else { "from_label" },
+            figure.report_id(&ItemRef::Edge(*n))
+        ),
         ItemRef::EdgeMark(n) => format!(
             "the arrowhead of '{}'",
             figure.report_id(&ItemRef::Edge(*n))
@@ -440,9 +447,10 @@ fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subjec
             let decl = figure.box_named(name)?;
             (decl.name.path.clone(), decl.name.span)
         }
-        ItemRef::Edge(n) | ItemRef::EdgeLabel(n) | ItemRef::EdgeMark(n) => {
-            (format!("edge[{n}]"), figure.edges.get(*n)?.span)
-        }
+        ItemRef::Edge(n)
+        | ItemRef::EdgeLabel(n)
+        | ItemRef::EndLabel(n, _)
+        | ItemRef::EdgeMark(n) => (format!("edge[{n}]"), figure.edges.get(*n)?.span),
     };
     Some(figure.subject(Some(item), &path, span))
 }

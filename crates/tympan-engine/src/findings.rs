@@ -284,6 +284,7 @@ fn own_label(item: &ItemRef) -> ItemRef {
     match item {
         ItemRef::Edge(n) | ItemRef::EdgeMark(n) | ItemRef::EdgeLabel(n) => ItemRef::EdgeLabel(*n),
         ItemRef::Figure
+        | ItemRef::EndLabel(..)
         | ItemRef::Box(_)
         | ItemRef::BoxLabel(_)
         | ItemRef::BoxNote(_)
@@ -520,6 +521,24 @@ impl Run<'_> {
                 let name = format!("{what}{}", self.edge_name(*n)?);
                 let mut party = new(name, &format!("edge[{n}]"), decl.span);
                 route_override(&mut party, decl, &self.edge_id(*n)?);
+                Some(party)
+            }
+            ItemRef::EndLabel(n, to) => {
+                let decl = self.figure.edges.get(*n)?;
+                let label = if *to {
+                    decl.to_label.as_ref()?
+                } else {
+                    decl.from_label.as_ref()?
+                };
+                let key = if *to { "to_label" } else { "from_label" };
+                let name = format!(
+                    "the {key} {} of {}",
+                    quoted(&label.value),
+                    self.edge_name(*n)?
+                );
+                let mut party = new(name, &label.path, label.span);
+                party.quoted = quoted(&label.value);
+                self.fixed_gap(&mut party, &decl.from.value, &decl.to.value);
                 Some(party)
             }
             ItemRef::EdgeLabel(n) => {

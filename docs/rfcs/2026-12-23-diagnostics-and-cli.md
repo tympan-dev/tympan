@@ -98,7 +98,7 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
   | `T` | Text: missing glyph, unshapeable run | error, exit 2 |
   | `G` | Geometry: the checker's rules G001 to G009, track misfit G010, declared type size not met G011, no route without a lane G012 | error, exit 1 |
   | `A` | Exceptions: an `[[allow]]` that matches nothing (A001) | error, exit 1 |
-  | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006 (W002 to W004 are not given yet) | warning |
+  | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006 | warning |
   | `X` | Export: output too large, snapping made a finding at this size, an embedded image out of date (X003) | error, exit 1 |
   | `M` | Markdown embedding: a marker, a path or a file that cannot be used (M001 to M003) | error, exit 2 |
   | `I` | Internal: Tympan could not finish. Never treat a missing report as clean | error, exit 2 |
@@ -108,7 +108,14 @@ edges that cross. W005: shown 1000 pixels wide, the smallest label other than a 
 10 pixels high; a figure with `[figure.target]` states its own requirement instead (G011). W006: an
 edge with two bends, alone on both of its box sides and not routed by hand, that aligning or nudging
 one of its boxes draws straight with nothing else bent more, no larger canvas and no more crossings.
-Its fix is the move that was tried. G011 is `em * width_mm * 720 >= min_pt * canvas * 254` in exact
+Its fix is the move that was tried. W002: a text's WCAG 2 contrast with the fill painted behind it (or the paper) is under 4.5 to 1,
+or under 3 to 1 for text of 24 units and more, in the light or the dark theme whichever the run
+asks for. W003: three boxes in a row or column, spaced by two gaps that differ by 6 units or more
+but by at most a quarter, neither holding an edge label, in a grid that states no gap on that
+axis, when pinning the gap was tried and makes them equal. W004: an edge over twice the distance between its ends that a tried
+change (without its `lane` or `via`, or with a lane when it has neither) draws in two thirds of
+the length with nothing else worse.
+G011 is `em * width_mm * 720 >= min_pt * canvas * 254` in exact
 integers; it is computed in the engine until the kernel has `print` (theorem T6).
 
 - **Measurements are exact.** Numbers are scene units. Sub-units are 1/1024, so every value is an
@@ -148,7 +155,8 @@ offered is the very bytes that were run.
   Nothing is hidden: `ok` and `counts` are those of every error. Where the message of the first
   does not name the override, a sentence and a subject are added, so that an edge's broken
   waypoint says which `offset` broke it. A misspelt key or id is the cause of what it breaks.
-- **A fix** removes every error of its group and adds none. `result` is what the figure then is:
+- **A fix** removes every error of its group and adds none, save as under **Not found**.
+  `result` is what the figure then is:
   `ok`, the `errors` left, and the `canvas`, `null` if there is no scene. At most two are listed.
 - **An edit** is `{ path, op, old, value, line, span, text }`. To apply it, replace the bytes
   `span` of the source with `text`; the spans of one fix do not overlap. `op` is `set`, `add`
@@ -160,6 +168,15 @@ offered is the very bytes that were run.
   lane: another side or lane. A waypoint: moved by the distance the message gives. Then removing
   the override. An edge that no override explains may be given a lane, or another leg for its
   label. A misspelt key, id, lane or port that does not parse: the one the message means.
+- **Another word for a thing.** A word people write that is no name, listed by the kit under
+  `[color_words]` for its colours, or by Tympan for its shapes (`database` for `cylinder`): the
+  message says `; its purple is` and the name, and that name is the fix. It is a suggestion and
+  never an alias, so a source has one way to say a thing. Where no name is an honest match, no
+  word is listed.
+- **A misspelt name.** A colour, box or edge style, text role, symbol, theme or shape that does
+  not exist, with exactly one close name (at most a third of the letters differ, a swap of
+  neighbours counts once, case not at all): that name. With none or with several close, no fix:
+  a guess between two is not offered. The message ends `; did you mean` with the name.
 - **Never offered**: removing a box or an edge, changing a text a reader sees, an `[[allow]]`,
   or anything for a warning.
 - **The bound.** At most 64 candidate runs for one report, of which at most 12 look for causes
@@ -172,9 +189,12 @@ offered is the very bytes that were run.
   the lattice a route is searched on is one, and every edge on every pass is 64), about a second.
   A figure that needs more is S016, with the edges known by then to have no route.
 - **Not found.** A parse error or a layout error (a misfit, no route) stops the run before the
-  rest is looked at. A fix that lets the run go further and meet another fault of the figure
-  counts as adding an error, and is not offered. Two overrides that must change together are not
-  searched for.
+  rest is looked at. When the run stopped like that, a fix may let it go further and meet a fault
+  that was there already. Such a fix is offered, with `result.ok` false and the errors counted:
+  for a suggested name (of a key, an id, a colour, a style, a shape or a theme), unless the edit
+  itself caused a new error, one at the value it wrote or a fault of the source in the table it
+  wrote to; and for an override when nothing else mends the group and no new error is about the
+  items the group is about. Two overrides that must change together are not searched for.
 
 
 ### What changed since an earlier version
@@ -295,6 +315,9 @@ the faulted figures that failed.
 
 A single injected override can always be repaired by removing it, so the first seven rows say
 that the search works, not that any figure can be repaired. No first fix there was a removal.
+Letting a stopped run go further (#81), the same seed, before and after: of 60 two-fault
+figures, first fix `ok` 37 and 37, repeated 49 and 51, nothing offered 10 and 8.
+
 The gallery records how many edit turns an agent needs to reach `ok` on each figure.
 
 ## Unresolved questions

@@ -75,6 +75,18 @@ const NAMES: [(&str, BoxShape); 11] = [
     ("cloud", BoxShape::Cloud),
 ];
 
+/// Words people write for a shape that are not its name. They are suggested, never read as it.
+const MEANT: [(&str, BoxShape); 8] = [
+    ("database", BoxShape::Cylinder),
+    ("db", BoxShape::Cylinder),
+    ("ellipse", BoxShape::Oval),
+    ("rhombus", BoxShape::Diamond),
+    ("decision", BoxShape::Diamond),
+    ("actor", BoxShape::Person),
+    ("user", BoxShape::Person),
+    ("stadium", BoxShape::Pill),
+];
+
 /// A side of a box.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Edge {
@@ -177,6 +189,15 @@ impl BoxShape {
             .iter()
             .find(|(_, s)| *s == self)
             .map_or("rectangle", |&(n, _)| n)
+    }
+
+    /// The shape a word that is no name stands for.
+    #[must_use]
+    pub fn meant_by(word: &str) -> Option<BoxShape> {
+        MEANT
+            .iter()
+            .find(|(w, _)| w.eq_ignore_ascii_case(word))
+            .map(|&(_, s)| s)
     }
 
     /// Every name, for a message.

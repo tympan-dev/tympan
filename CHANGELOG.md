@@ -9,14 +9,25 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- `from_label` and `to_label` on an edge: a short text beside the line next to that end, placed
+  clear of the head and checked like any label
+  ([#124](https://github.com/tympan-dev/tympan/issues/124)).
 - `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
   read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
 
 ### Changed
 
+- A word that is no misspelling but names a thing the kit calls otherwise is told that name, with
+  the tried fix: `purple` and `violet` are `iris`, `teal` is `cyan`, `navy` is `blue`, `grey` and
+  `gray` are `slate`, `database` and `db` are a `cylinder`. A kit lists its own words under
+  `[color_words]`; they are not aliases ([#81](https://github.com/tympan-dev/tympan/issues/81)).
 - Lines keep to the outlines of shaped boxes: ports are spread along what a side offers, a side
   with one point takes one line and the others go to another side, so far fewer figures with
   shapes are refused as G017 ([#124](https://github.com/tympan-dev/tympan/issues/124)).
+- A misspelt colour, style, text role, symbol, theme or shape with exactly one close name is
+  offered that name as a tried fix, and a fix is no longer withheld only because it lets a
+  stopped run go on and find another fault
+  ([#81](https://github.com/tympan-dev/tympan/issues/81)).
 - Return lines look as a person would draw them
   ([#111](https://github.com/tympan-dev/tympan/issues/111)): `lane = "below"` (and `above`,
   `left`, `right`) takes the nearest free gap beyond the two ends instead of going round the
@@ -76,6 +87,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 - `[figure.target]` is checked: type smaller than `min_pt` at `width_mm` is G011. Before, such a
   figure was refused ([#35](https://github.com/tympan-dev/tympan/issues/35)).
+- Warnings for text with little contrast against what is behind it, in either theme (W002), two
+  nearly equal spaces in a run of boxes (W003), and an edge that a tried change draws far
+  shorter (W004) ([#35](https://github.com/tympan-dev/tympan/issues/35)).
 - Warnings, which never block a render: edges that cross (W001), labels too small on a page (W005),
   and a bend that moving one box would remove, with the tried move as a fix (W006)
   ([#35](https://github.com/tympan-dev/tympan/issues/35)).
@@ -99,7 +113,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 - A marked point's name prefers a place whose leader crosses no line of data and lies along no
   gridline, that is nearer its own point than another, and that no band's edge runs through. A
   chart with long numbers separates four-digit ones too.
+- Chart data may be a `.json` file: an object of arrays or an array of objects, `null` for a gap.
+- W008: two series given colours that look alike. W009: neighbouring data points that share a
+  column of pixels at the width drawn.
 - W007: two reference lines, or a line and a band's edge, too close to tell apart.
+- `y = { scale = "log" }` gives a chart a logarithmic value axis, between round numbers.
 - `md render`, `md check` and `render --themes` read a chart's data files, inside the Markdown
   file's repository only, and an embedded image is stale when its data changes.
 - Lines can be `style = "dashed"`, `"dotted"` or `"thick"`; `from_head` and `to_head` choose an

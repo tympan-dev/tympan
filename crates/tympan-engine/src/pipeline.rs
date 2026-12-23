@@ -260,7 +260,12 @@ fn carried_out(
     let kit = match kit_of(&figure, kit_files, options.theme) {
         Ok(kit) => kit,
         Err(more) => {
-            return unlaid(info, more, also);
+            let mut found = more;
+            if let Ok(text) = std::str::from_utf8(source) {
+                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, options.theme);
+                fixes::offer_for_source(text, &pipeline, &mut found);
+            }
+            return unlaid(info, found, also);
         }
     };
     info.kit = Some(KitInfo {
@@ -283,7 +288,8 @@ fn carried_out(
             Err(found) => unplaced(found),
         };
         let boxes = placed.as_ref().map(box_sizes).unwrap_or_default();
-        fixes::offer(&figure, text, &pipeline, &boxes, work, &mut found);
+        let stopped = placed.is_none();
+        fixes::offer(&figure, text, &pipeline, &boxes, work, stopped, &mut found);
     }
     let Some(placed) = placed else {
         return unlaid(info, found, also);
@@ -294,12 +300,38 @@ fn carried_out(
             let clean = judged.found.iter().all(|d| d.severity() != Severity::Error);
             judged.placed.filter(|_| clean)
         };
+        // Another theme may colour what the run's own does not.
+        let themed = |theme: &str| {
+            let kit = kit_of(&figure, kit_files, theme).ok()?;
+            judged(&figure, &kit, &Fonts::new(&kit.fonts)).placed
+        };
         found.extend(taste::warnings(
             &figure,
             text.as_bytes(),
             &placed,
+            &kit.theme,
+            &themed,
             &pipeline,
             work,
+        ));
+    }
+
+    if passed && let Some(chart) = figure.chart() {
+        let natural = info.canvas.as_ref().map_or(0, |c| {
+            u32::try_from(c.width.0.saturating_add(512) >> 10).unwrap_or(0)
+        });
+        let pixels = match options.want {
+            Want::Png { width, scale } | Want::Gif { width, scale } => {
+                width.unwrap_or(natural).saturating_mul(scale)
+            }
+            Want::SnappedSvg { width } => width,
+            Want::Svg | Want::ReportOnly => natural,
+        };
+        found.extend(tympan_chart::crowded(
+            &figure,
+            chart,
+            placed.drawing(),
+            pixels,
         ));
     }
 
@@ -402,6 +434,7 @@ fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
             | ItemRef::BoxNote(_)
             | ItemRef::Edge(_)
             | ItemRef::EdgeLabel(_)
+            | ItemRef::EndLabel(..)
             | ItemRef::EdgeMark(_)
             | ItemRef::Chart(..) => None,
         })
@@ -542,7 +575,9 @@ fn themed(figure: &Figure, mut found: Vec<Diagnostic>) -> Vec<Diagnostic> {
     for diagnostic in found.iter_mut().filter(|d| d.code() == Code::K006) {
         let mut letters = diagnostic.message.chars();
         if let Some(first) = letters.next() {
-            diagnostic.message = format!("{}{}.", first.to_uppercase(), letters.as_str());
+            let rest = letters.as_str();
+            let stop = if rest.ends_with('?') { "" } else { "." };
+            diagnostic.message = format!("{}{rest}{stop}", first.to_uppercase());
         }
         if let Some(subject) = fixes::theme_subject(figure) {
             diagnostic.subjects.insert(0, subject);

@@ -87,6 +87,15 @@ features = ["kern", "case"]
 
 # ---------------------------------------------------------------- shapes
 
+# Words people write for a colour. A figure that writes one is told the role's name, with a fix:
+# a source has one way to say a thing, so they are not aliases. No word is listed where no hue is
+# an honest match (gold, yellow).
+[color_words]
+iris = ["purple", "violet"]
+cyan = ["teal"]
+blue = ["navy"]
+slate = ["grey", "gray"]
+
 [box.plain]
 radius = 8
 stroke = 1

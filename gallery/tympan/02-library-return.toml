@@ -29,7 +29,7 @@ label = "Sorting cart"
 color = "jade"
 
 [box.shelves]
-symbol = "store"
+shape = "cylinder"
 label = "Shelves"
 color = "jade"
 

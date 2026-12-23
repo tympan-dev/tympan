@@ -3,6 +3,7 @@
 //! box's border (#104) are X002.
 
 use tympan_engine::{Options, Outcome, Want, run};
+use tympan_model::diag::Severity;
 
 fn snapped(source: &str, width: u32) -> Outcome {
     let options = Options {
@@ -13,11 +14,15 @@ fn snapped(source: &str, width: u32) -> Outcome {
     run("figure.toml", source.as_bytes(), None, &options)
 }
 
-/// The one message of a refusal, which must be X002, and the width it names.
+/// The one error of a refusal, which must be X002, and the width it names.
 fn refusal(source: &str, width: u32) -> (String, u32) {
     let outcome = snapped(source, width);
     assert!(outcome.artifact.is_none());
-    let [diagnostic] = outcome.report.diagnostics() else {
+    // A warning of taste comes with the refusal of a figure forced into an odd shape.
+    let errors: Vec<_> = (outcome.report.diagnostics().iter())
+        .filter(|d| d.severity() == Severity::Error)
+        .collect();
+    let [diagnostic] = errors[..] else {
         panic!("{:?}", outcome.report);
     };
     assert_eq!(diagnostic.code().to_string(), "X002");
