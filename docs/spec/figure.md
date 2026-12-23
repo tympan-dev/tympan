@@ -65,7 +65,7 @@ A figure of boxes has these too. A chart figure takes none of them.
 | `gap` | `"fit"` or size | the kit's | Every gap |
 | `column_gap`, `row_gap` | `"fit"`, size, or array of one per gap | `gap` | Gaps of one direction |
 | `padding` | size, or `[v, h]`, or `[top, right, bottom, left]` | the kit's margin | Room inside the edge |
-| `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's. A line of math counts at the size of its words: scripts are not counted |
+| `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's. On paper and on a screen alike, a line of math counts at the size of its words: scripts are not counted |
 
 ### `areas`
 

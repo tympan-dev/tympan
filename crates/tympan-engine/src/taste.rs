@@ -45,7 +45,8 @@ impl Tries<'_> {
     }
 }
 
-/// The size of the smallest text in sub-units; headings and the title only when `all`.
+/// The size of the smallest text in sub-units; headings and the title only when `all`. A line
+/// counts at the size it is set in, as on a screen: its scripts are not counted.
 fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i64> {
     let heading = |what: Option<&ItemRef>| {
         let container = |name: &Name| {
@@ -65,7 +66,7 @@ fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i64> {
                 return None;
             };
             let counted = all || !heading(placed.items().get(op.item));
-            counted.then(|| line.runs().map(|run| i64::from(run.size)).min())?
+            counted.then(|| i64::from(line.em))
         })
         .min()
 }

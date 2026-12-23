@@ -121,7 +121,8 @@ W014: shown at the width asked for, on the command line or as the figure's `widt
 smallest type is under the kit's `min_px`; a fix, where one is offered, was tried.
 G011 is `em * width_mm * 720 >= min_pt * canvas * 254`, or for a stated `min_px`
 `em * min(width_px, canvas) >= min_px * canvas`, in exact integers; it is computed in the engine
-until the kernel has `print` (theorem T6).
+until the kernel has `print` (theorem T6). For W005, W014 and G011 alike a line counts at the size
+it is set in: the scripts and fraction parts of math are not counted.
 
 - **Measurements are exact.** Numbers are scene units. Sub-units are 1/1024, so every value is an
   exact binary fraction and prints without rounding. **Messages are for reading**: a computed

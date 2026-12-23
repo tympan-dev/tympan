@@ -163,3 +163,31 @@ fn a_script_is_not_small_type() {
     let note = under["artifacts"][0]["type_px"]["note"].as_f64().unwrap();
     assert!((6.5..7.5).contains(&note), "{under}");
 }
+
+/// The same on paper: G011 is about the note's own size, not its script's.
+#[test]
+fn a_script_is_not_small_type_on_paper() {
+    let figure = "[figure]\nmath = true\nareas = \"a b\"\n\n\
+                  [box.a]\nlabel = \"Sluice\"\nnote = \"$x_i$\"\n\n[box.b]\nlabel = \"Weir\"\n";
+    let dir = scratch("legible-paper", figure);
+    let own = tympan(&dir, &["check", "f.toml"]);
+    let canvas = own["canvas"]["width"].as_f64().unwrap();
+    // The width in millimetres at which a note of 14 units is `points` high, where 6 are asked
+    // for: a script of 9 units would be under 6 at either.
+    let placed = |points: f64| {
+        // Lengths are held in 1024ths: an eighth of a millimetre is one.
+        let mm = (points * canvas * 25.4 / (14.0 * 72.0) * 8.0).round() / 8.0;
+        let target = format!("[figure]\ntarget = {{ width_mm = {mm}, min_pt = 6 }}");
+        fs::write(dir.join("f.toml"), figure.replacen("[figure]", &target, 1)).unwrap();
+        tympan(&dir, &["check", "f.toml"])
+    };
+    let over = placed(7.0);
+    assert_eq!(over["ok"], true, "{over}");
+    assert!(!codes(&over).contains(&"G011"), "{over}");
+    let under = placed(5.0);
+    assert_eq!(codes(&under), ["G011"], "{under}");
+    let message = under["diagnostics"][0]["message"].as_str().unwrap();
+    let said = message.split("smallest type is ").nth(1).unwrap();
+    let points: f64 = said.split(' ').next().unwrap().parse().unwrap();
+    assert!((4.8..5.2).contains(&points), "{message}");
+}

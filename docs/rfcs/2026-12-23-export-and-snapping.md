@@ -132,7 +132,7 @@ The report's entry for a file whose size is in pixels (PNG, GIF, snapped SVG) sa
 type of each kind drawn (`type_px`: `title`, `heading`, `label`, `note`, `edge`, `chart`) and the
 thinnest border and route (`border_px`, `route_px`), in device pixels. A line counts at the size it is set in: the
 scripts, limits and fraction parts of math are not counted, being smaller by design and read with
-their base. When a width was asked for
+their base. The rule is the same on paper: G011 against `min_pt`, and W005, count a line so too. When a width was asked for
 (`--width`, `--snap-width`) and the smallest type, at that width before `--scale`, is under the
 kit's `min_px`, W014 says so, with the widest canvas and the least width that would hold it. A
 figure shown at its own size is not judged: its type is the size the kit drew it. Routes coming
