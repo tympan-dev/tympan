@@ -19,6 +19,7 @@ use tympan_model::text::{Line, Measure, TextError};
 
 use crate::block::{add, air, drop_for, floor_whole, half, rect, sub, to_i32, up_whole};
 use crate::draw;
+use crate::place::Sides;
 use crate::scene::Out;
 
 /// One edge label, shaped.
@@ -118,6 +119,7 @@ impl Leg {
 }
 
 /// What one label needs to be placed.
+#[derive(Clone, Copy)]
 pub(crate) struct Wanted<'a> {
     pub text: &'a Text,
     pub color: Rgb8,
@@ -140,6 +142,11 @@ pub(crate) struct Wanted<'a> {
     pub head: i64,
     /// The length of the head at the start of the first leg.
     pub tail: i64,
+    /// The margin and padding round the figure, which a label keeps out of.
+    pub border: Sides,
+    /// The only side of the line to stand on, and then not in the padding: true for above a
+    /// level leg and right of an upright one.
+    pub side: Option<bool>,
 }
 
 /// A place beside a leg: the start along the leg, and which side.
@@ -150,6 +157,8 @@ struct Spot {
     first_side: bool,
     start: i64,
     length: i64,
+    /// Whether nothing is in the way there.
+    clear: bool,
 }
 
 impl Wanted<'_> {
@@ -189,6 +198,14 @@ impl Wanted<'_> {
             (add(a, start), sub(b, end))
         } else {
             (add(b, end), sub(a, start))
+        }
+    }
+
+    fn sides(&self) -> &'static [bool] {
+        match self.side {
+            Some(true) => &[true],
+            Some(false) => &[false],
+            None => &[true, false],
         }
     }
 
@@ -248,7 +265,13 @@ fn forbidden(
         let (seen, pad, clear) = match item.role {
             Role::Box => (item.rect, wanted.gap, wanted.gap),
             Role::Label => {
-                let pad = add(wanted.gap, wanted.gap);
+                // The three labels of one line, on one side of it, may stand closer to one
+                // another than to a stranger's.
+                let pad = if own && wanted.side.is_some() {
+                    wanted.gap
+                } else {
+                    add(wanted.gap, wanted.gap)
+                };
                 (item.slot, pad, pad)
             }
             // Another edge is farther away than the label's own, and one that crosses the leg
@@ -379,14 +402,16 @@ fn end_spot(
             (free.0, free)
         }
     };
-    let open = opened(canvas, wanted);
+    let inner = within(canvas, wanted.border);
+    let open = opened(canvas, inner, wanted);
     for &leg in all.iter().take(2) {
         let (start, free) = near(leg);
         let length = wanted.along(leg);
         let low = free.0.max(sub(start, length));
         let high = sub(free.1, length).min(add(start, length));
-        for canvas in [canvas, open] {
-            for first_side in [true, false] {
+        let padding = wanted.side.is_none().then_some(canvas);
+        for canvas in [Some(inner), padding, Some(open)].into_iter().flatten() {
+            for &first_side in wanted.sides() {
                 let blocked = forbidden(out, containers, canvas, wanted, leg, first_side);
                 if let Some(start) = nearest_start(start, low, high, &blocked) {
                     return Some(Spot {
@@ -394,6 +419,7 @@ fn end_spot(
                         first_side,
                         start,
                         length,
+                        clear: true,
                     });
                 }
             }
@@ -406,14 +432,25 @@ fn end_spot(
         first_side: true,
         start: floor_whole(near(leg).0),
         length: wanted.along(leg),
+        clear: false,
     })
 }
 
-/// The canvas widened or deepened by a label's size.
-fn opened(canvas: Rect, wanted: &Wanted<'_>) -> Rect {
+/// The canvas without its margin and padding.
+fn within(canvas: Rect, border: Sides) -> Rect {
     rect(
-        i64::from(canvas.x0),
-        i64::from(canvas.y0),
+        add(i64::from(canvas.x0), border.left),
+        add(i64::from(canvas.y0), border.top),
+        sub(i64::from(canvas.x1), border.right),
+        sub(i64::from(canvas.y1), border.bottom),
+    )
+}
+
+/// The room inside the padding, widened or deepened past the canvas by a label's size.
+fn opened(canvas: Rect, inner: Rect, wanted: &Wanted<'_>) -> Rect {
+    rect(
+        i64::from(inner.x0),
+        i64::from(inner.y0),
         add(i64::from(canvas.x1), wanted.text.width),
         add(i64::from(canvas.y1), wanted.text.height()),
     )
@@ -449,19 +486,24 @@ fn spot(
         sub(half(add(a, b)), half(wanted.along(leg)))
     };
     // The full margins first; then only the gap off each end; then a canvas that may be
-    // widened or deepened, which a label beside a line at its edge needs.
-    let open = opened(canvas, wanted);
-    for (margin, canvas) in [
-        (wanted.margin, canvas),
-        (wanted.gap, canvas),
-        (wanted.gap, open),
-    ] {
+    // widened or deepened, which a label beside a line at its edge needs. The padding is
+    // used only where nothing inside it has a place, and the figure is then given room there.
+    let inner = within(canvas, wanted.border);
+    let open = opened(canvas, inner, wanted);
+    let padding = wanted.side.is_none().then_some(canvas);
+    let passes = [
+        Some((wanted.margin, inner)),
+        Some((wanted.gap, inner)),
+        padding.map(|canvas| (wanted.gap, canvas)),
+        Some((wanted.gap, open)),
+    ];
+    for (margin, canvas) in passes.into_iter().flatten() {
         for &i in &order {
             let Some(&leg) = all.get(i) else { continue };
             let margin = if leg.level() { margin } else { wanted.gap };
             let free = wanted.free(leg, margin);
             let length = wanted.along(leg);
-            for first_side in [true, false] {
+            for &first_side in wanted.sides() {
                 let blocked = forbidden(out, containers, canvas, wanted, leg, first_side);
                 let at = clear_start(centre(leg, i, free), free.0, sub(free.1, length), &blocked);
                 if let Some(start) = at {
@@ -470,6 +512,7 @@ fn spot(
                         first_side,
                         start,
                         length,
+                        clear: true,
                     });
                 }
             }
@@ -488,7 +531,51 @@ fn spot(
         first_side: true,
         start: floor_whole(start),
         length,
+        clear: false,
     })
+}
+
+/// How a line's own label and those of its ends all find a place: the one side of the line
+/// they all fit on, else any, and whether the ends must go in first. Nothing is added.
+pub(crate) fn together(
+    out: &mut Out,
+    containers: &dyn Fn(usize) -> bool,
+    canvas: Rect,
+    label: &Wanted<'_>,
+    ends: &[Wanted<'_>],
+) -> (Option<bool>, bool) {
+    let before = out.items.len();
+    for (side, ends_first) in [
+        (Some(true), false),
+        (Some(false), false),
+        (Some(true), true),
+        (Some(false), true),
+        (None, false),
+        (None, true),
+    ] {
+        let mut order: Vec<&Wanted<'_>> = ends.iter().collect();
+        order.insert(if ends_first { order.len() } else { 0 }, label);
+        let all = order.into_iter().all(|wanted| {
+            let wanted = Wanted { side, ..*wanted };
+            let Some(spot) = spot(out, containers, canvas, &wanted).filter(|s| s.clear) else {
+                return false;
+            };
+            let slot = wanted.room(spot);
+            out.items.push(Item {
+                role: Role::Label,
+                rect: slot,
+                slot,
+                parent: None,
+                edge: Some(wanted.edge),
+            });
+            true
+        });
+        out.items.truncate(before);
+        if all {
+            return (side, ends_first);
+        }
+    }
+    (None, false)
 }
 
 /// Appends the label and its glyphs. `containers` says which box items hold other boxes.
@@ -498,7 +585,13 @@ pub(crate) fn place(
     canvas: &mut Rect,
     wanted: &Wanted<'_>,
 ) {
-    let Some(spot) = spot(out, containers, *canvas, wanted) else {
+    let chosen =
+        spot(out, containers, *canvas, wanted).filter(|s| wanted.side.is_none() || s.clear);
+    let free = Wanted {
+        side: None,
+        ..*wanted
+    };
+    let Some(spot) = chosen.or_else(|| spot(out, containers, *canvas, &free)) else {
         return;
     };
     let text = wanted.text;
@@ -571,7 +664,11 @@ pub(crate) fn place(
     } else {
         slot
     };
-    widen(canvas, slot, wanted.margin);
+    if wanted.border == Sides::default() {
+        widen(canvas, slot, wanted.margin);
+    } else {
+        keep_border(canvas, slot, wanted.border);
+    }
     let parent = holder(out, containers, slot, ink);
     let index = out.push(
         Item {
@@ -592,8 +689,20 @@ pub(crate) fn place(
     }
 }
 
-/// Grows the canvas for a label past its right or lower edge: room there as much as the label
-/// keeps from the ends of a leg twice.
+/// Grows the canvas for a label past the padding on its right or lower side, so that the
+/// padding stays whole.
+fn keep_border(canvas: &mut Rect, slot: Rect, border: Sides) {
+    let inner = within(*canvas, border);
+    if slot.x1 > inner.x1 {
+        canvas.x1 = rect(0, 0, up_whole(add(i64::from(slot.x1), border.right)), 0).x1;
+    }
+    if slot.y1 > inner.y1 {
+        canvas.y1 = rect(0, 0, 0, up_whole(add(i64::from(slot.y1), border.bottom))).y1;
+    }
+}
+
+/// Grows the canvas for a label the author moved, or one placed with no border to keep, its right or lower edge: room there as
+/// much as the label keeps from the ends of a leg twice.
 fn widen(canvas: &mut Rect, slot: Rect, margin: i64) {
     let edge = add(margin, margin);
     if slot.x1 > canvas.x1 {
