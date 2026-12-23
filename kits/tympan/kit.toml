@@ -173,6 +173,12 @@ radius = 0
 stroke = 1
 padding = [46, 20, 14, 20]
 
+[box.cloud]
+shape = "cloud"
+radius = 0
+stroke = 1
+padding = [6, 8, 6, 8]
+
 [edge.default]
 stroke = 2
 corner = 8

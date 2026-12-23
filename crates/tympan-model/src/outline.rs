@@ -8,6 +8,7 @@
 
 use tympan_kernel::Rect;
 
+use crate::cloud;
 use crate::geom::{Insets, PathCommand, Point};
 use crate::kit::{Paint, Rgb8, Shape, Stroke};
 
@@ -53,10 +54,12 @@ pub enum BoxShape {
     Circle,
     /// A head over a body.
     Person,
+    /// Lobes on a flat foot: somebody else's machines.
+    Cloud,
 }
 
 /// Every shape by the name a figure and a kit write.
-const NAMES: [(&str, BoxShape); 10] = [
+const NAMES: [(&str, BoxShape); 11] = [
     ("rectangle", BoxShape::Rectangle),
     ("cylinder", BoxShape::Cylinder),
     ("document", BoxShape::Document),
@@ -67,6 +70,7 @@ const NAMES: [(&str, BoxShape); 10] = [
     ("oval", BoxShape::Oval),
     ("circle", BoxShape::Circle),
     ("person", BoxShape::Person),
+    ("cloud", BoxShape::Cloud),
 ];
 
 /// Words people write for a shape that are not its name. They are suggested, never read as it.
@@ -210,6 +214,7 @@ impl BoxShape {
             BoxShape::Diamond => (plus(w, twice(h)), plus(h, half_up(w))),
             BoxShape::Pill => (plus(w, h), h),
             BoxShape::Oval => (root_two(w), root_two(h)),
+            BoxShape::Cloud => cloud::size(content),
             BoxShape::Circle => {
                 let across = diagonal(w, h);
                 (across, across)
@@ -241,6 +246,7 @@ impl BoxShape {
                 across.saturating_add(down) <= square(wide).saturating_mul(square(tall))
             }
             BoxShape::Pill => less(wide, tall) >= w && tall >= h,
+            BoxShape::Cloud => cloud::holds(size, content),
             BoxShape::Rectangle
             | BoxShape::Cylinder
             | BoxShape::Document
@@ -255,7 +261,10 @@ impl BoxShape {
     /// more from its flat part.
     #[must_use]
     pub fn stretches(self) -> bool {
-        !matches!(self, BoxShape::Pill | BoxShape::Circle | BoxShape::Person)
+        !matches!(
+            self,
+            BoxShape::Pill | BoxShape::Circle | BoxShape::Person | BoxShape::Cloud
+        )
     }
 
     /// How much of a box of this shape stands above its body: a person's head. The body is
@@ -272,7 +281,8 @@ impl BoxShape {
             | BoxShape::Diamond
             | BoxShape::Pill
             | BoxShape::Oval
-            | BoxShape::Circle => 0,
+            | BoxShape::Circle
+            | BoxShape::Cloud => 0,
         }
     }
 
@@ -282,7 +292,11 @@ impl BoxShape {
     pub fn swells(self) -> bool {
         matches!(
             self,
-            BoxShape::Diamond | BoxShape::Oval | BoxShape::Circle | BoxShape::Person
+            BoxShape::Diamond
+                | BoxShape::Oval
+                | BoxShape::Circle
+                | BoxShape::Person
+                | BoxShape::Cloud
         )
     }
 
@@ -300,7 +314,11 @@ impl BoxShape {
             // The words may stand between the shoulders, which the padding at the sides clears.
             BoxShape::Person => (plus(plus(HEAD, NECK), SHOULDER.1 >> 1), 0, 0, 0),
             // Their room is in their size.
-            BoxShape::Diamond | BoxShape::Pill | BoxShape::Oval | BoxShape::Circle => (0, 0, 0, 0),
+            BoxShape::Diamond
+            | BoxShape::Pill
+            | BoxShape::Oval
+            | BoxShape::Circle
+            | BoxShape::Cloud => (0, 0, 0, 0),
         };
         Insets {
             top: narrow(top),
@@ -323,7 +341,7 @@ impl BoxShape {
         let middle = Span::Point(narrow(mid(low, high)));
         let end = less(y1, y0) >> 1;
         match (self, side) {
-            (BoxShape::Diamond | BoxShape::Oval | BoxShape::Circle, _)
+            (BoxShape::Diamond | BoxShape::Oval | BoxShape::Circle | BoxShape::Cloud, _)
             | (BoxShape::Pill, Edge::Left | Edge::Right)
             | (BoxShape::Person, Edge::Top) => middle,
             (BoxShape::Pill, Edge::Top | Edge::Bottom) => {
@@ -500,6 +518,7 @@ impl BoxShape {
                 ],
                 Vec::new(),
             ),
+            BoxShape::Cloud => (cloud::outline(x0, y0, x1, y1), Vec::new()),
             BoxShape::Pill => {
                 let end = (tall >> 1).min(wide >> 1);
                 let (left, right) = (plus(x0, end), less(x1, end));

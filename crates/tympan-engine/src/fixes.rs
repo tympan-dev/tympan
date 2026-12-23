@@ -478,6 +478,55 @@ fn widen(
     }
 }
 
+/// A label too long for its cloud is offered broken at the space nearest its middle.
+fn broken(figure: &Figure, source: &str, pipeline: &Pipeline<'_>, found: &mut [Diagnostic]) {
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: budget(figure),
+        most: budget(figure),
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    for diagnostic in found.iter_mut().filter(|d| d.code() == Code::G010) {
+        let Some(decl) = figure.boxes.iter().find(|decl| {
+            diagnostic
+                .subjects
+                .iter()
+                .any(|s| s.path.as_deref() == Some(&decl.label.path))
+        }) else {
+            continue;
+        };
+        let text = &decl.label.value;
+        let middle = text.len() >> 1;
+        let Some((at, _)) = text
+            .match_indices(' ')
+            .min_by_key(|(at, _)| at.abs_diff(middle))
+        else {
+            continue;
+        };
+        let (Some(first), Some(rest)) = (text.get(..at), text.get(at.saturating_add(1)..)) else {
+            continue;
+        };
+        let value = format!("{first}\n{rest}")
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n");
+        let target = [key(diagnostic)];
+        let edits = vec![trial.set(&decl.label.path, decl.label.span, format!("\"{value}\""))];
+        if let Some(outcome) = trial.solved(&edits, &target) {
+            let name = title(&edits);
+            diagnostic
+                .fixes
+                .push(Fix::tried(name, edits, outcome.errors, outcome.canvas));
+        }
+    }
+}
+
 /// An override the figure states.
 #[derive(Clone)]
 struct Knob {
@@ -1474,6 +1523,8 @@ pub fn offer(
             }
         }
     }
+    // Last: no override accounts for a label, so what the groups found for it is nothing.
+    broken(figure, source, pipeline, found);
 }
 
 /// The word a message offers: what is between the backticks after `lead`.

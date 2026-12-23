@@ -17,7 +17,10 @@ on Linux x86_64 only.
   math (W012) and a forgotten switch (W013) are warnings. `tympan guide math` is the guide to it,
   and a kit names its math font in `[math]`
   ([#95](https://github.com/tympan-dev/tympan/issues/95)).
-- Five more box shapes, sized from their words: diamond, pill, oval, circle and person
+- Six more box shapes, sized from their words: diamond, pill, oval, circle, person and cloud
+  ([#124](https://github.com/tympan-dev/tympan/issues/124)).
+- A cloud keeps its proportion: it grows with its words, then grows wider with one more lobe,
+  and a label too long for that is refused with a tried fix that breaks it
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
 - Layout sizes a diamond, pill, oval or circle from its words, centres its neighbours in a row
   instead of stretching them to its height, seats a person's body on the middle of its row so
