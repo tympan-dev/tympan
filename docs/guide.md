@@ -266,7 +266,7 @@ numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00`.
 (`nan`, an empty cell) leaves a gap. `y` takes `from`, `to`, `title` and `unit`, written in
 labels; a series takes `end_label = false`; a mark's `x` is a value, `"max"` or `"min"` (with
 `series` if several); `size = [width, height]`. Up to 8 series. Labels place themselves. Not yet:
-several charts, `[[allow]]`, data files under `md` or `--themes`, log axes.
+several charts, `[[allow]]`, log axes.
 
 ## In Markdown
 
