@@ -152,6 +152,9 @@ pub struct Line {
     pub parts: Vec<Part>,
     /// Width of the line for placing it.
     pub advance: i32,
+    /// The size the line is set in: that of its words, not of a script or a part of a fraction,
+    /// which are smaller by design and read with their base.
+    pub em: i32,
     /// Above the baseline.
     pub ascent: i32,
     /// Below the baseline.
@@ -207,6 +210,7 @@ impl From<Run> for Line {
     fn from(run: Run) -> Line {
         Line {
             advance: run.advance,
+            em: run.size,
             ascent: run.ascent,
             descent: run.descent,
             ink: run.ink,

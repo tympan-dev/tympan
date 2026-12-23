@@ -206,7 +206,8 @@ reported), and `label_offset` moves its label alone.
 | anywhere a style applies | `color`, `style`, `text` | A kit role by name; never a raw font or hex in the figure |
 | a container | `heading` | Corner or edge that carries its label: `"nw"` (default), `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`. Routes keep clear of it |
 | `[figure]` | `kit`, `theme` | Which kit and which of its themes (`light`, `dark`) |
-| `[figure.target]` | `width_mm`, `min_pt` | The size the figure will be placed at and the smallest type allowed there |
+| `[figure.target]` | `width_mm`, `min_pt` | The size the figure will be placed at on paper and the smallest type allowed there |
+| `[figure.target]` | `width_px`, `min_px` | The pixels a screen page gives the figure (a figure narrower than it is shown at its own size) and the smallest type allowed there. `min_px` may be left out: the kit's `min_px` (8) then gives a warning, W014, and no error. Either pair, or both |
 
 Sizes are decimal scene units with at most three decimal places in the source; they convert to
 sub-units exactly or the value is refused.

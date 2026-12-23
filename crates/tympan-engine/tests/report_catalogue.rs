@@ -131,6 +131,7 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
         format: Format::Svg,
         width: Units(1024),
         height: Units(512),
+        shown: None,
     }));
     let bounds = Bounds {
         x: Units(0),

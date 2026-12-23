@@ -106,6 +106,7 @@ Unknown keys and tables are faults. "Req." means that a kit without `extends` mu
 | `extends` | `"tympan"` | no | Start from the built-in kit |
 | `colors` | table of name = colour | no | Colours by one value each, in every theme |
 | `color_words` | table of role = array of strings | no | Words people write for a colour. A figure that writes one is told the role, with a fix; they are not aliases |
+| `min_px` | length, above 0 | no; 8 | The smallest type that reads where a figure is shown, in pixels (W014) |
 
 ### `[font.<name>]`
 
@@ -134,7 +135,7 @@ for with `text = "<name>"`.
 | `size` | length, above 0 | yes | | The em size |
 | `weight` | integer, 1 to 1000 | yes | | The variable font's weight |
 | `optical_size` | length, above 0 | no | follows `size` | The variable font's optical size |
-| `tracking` | length, may be negative | no | 0 | Added after every glyph |
+| `tracking` | length, may be negative | no | 0 | Added after every glyph. Above 0, no optional ligature (`liga`, `clig`) is formed, whatever `features` say |
 | `line_height` | length, above 0 | yes | | Between baselines |
 | `uppercase` | boolean | no | `false` | Set in capitals |
 | `features` | array of feature | no | none | OpenType features that depart from the defaults of the shaper; stating a default changes nothing |
