@@ -31,6 +31,7 @@ pub mod diag;
 pub mod drawing;
 pub mod figure;
 pub mod geom;
+pub mod head;
 pub mod id;
 pub mod kit;
 pub mod placed;

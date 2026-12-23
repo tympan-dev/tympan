@@ -123,6 +123,7 @@ fn bent(width: i32) -> Image {
             radius: 9 * PX,
             width: width * PX,
             color: INK,
+            dash: None,
         }],
     ))
 }
@@ -189,6 +190,7 @@ fn arrow(line: i32) -> Drawing {
                 radius: 0,
                 width: line,
                 color: INK,
+                dash: None,
             },
             OpKind::Polygon {
                 points: vec![tip, wing(1), wing(-1)],
