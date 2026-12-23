@@ -7,7 +7,7 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::figure::{StatedColor, Figure, FigureError, FigureParts, Grid, Lane};
+use tympan_model::figure::{Figure, FigureError, FigureParts, Grid, Lane, StatedColor};
 use tympan_model::id::Name;
 use tympan_model::span::{LineIndex, Located, Span};
 

@@ -11,8 +11,8 @@ use tympan_model::diag::{Code, Diagnostic, Location, Subject};
 use tympan_model::geom::{Insets, Point, Rect};
 use tympan_model::id::Name;
 use tympan_model::kit::{
-    ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, Moved, Ports,
-    Rgb8, Spacing, Symbol, TextRoles, TextStyle,
+    ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, Moved,
+    Ports, Rgb8, Spacing, Symbol, TextRoles, TextStyle,
 };
 use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
@@ -301,9 +301,7 @@ fn length_of(faults: &mut Faults, path: &str, key: &str, value: &Value, least: i
         };
         faults.shape(
             path,
-            format!(
-                "`{key}` must be {range} in scene units that is a multiple of 0.125"
-            ),
+            format!("`{key}` must be {range} in scene units that is a multiple of 0.125"),
         );
     }
     length
@@ -805,11 +803,7 @@ fn colour(faults: &mut Faults, node: Node<'_>, key: &str) -> Option<Color> {
     let text = node.text(faults, key)?;
     let parsed = color::parse(text);
     if parsed.is_none() {
-        faults.add(
-            Code::K004,
-            &node.path_of(key),
-            color::why_not(text),
-        );
+        faults.add(Code::K004, &node.path_of(key), color::why_not(text));
     }
     parsed
 }
@@ -908,7 +902,10 @@ fn kit_colors(faults: &mut Faults, root: Node<'_>, roles: &BTreeSet<&str>) -> Ve
         }
     };
     if table.len() > MOST_COLORS {
-        faults.shape("colors", format!("`colors` has at most {MOST_COLORS} entries"));
+        faults.shape(
+            "colors",
+            format!("`colors` has at most {MOST_COLORS} entries"),
+        );
         return out;
     }
     let node = Node {

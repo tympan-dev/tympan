@@ -1560,7 +1560,11 @@ fn named_edits(trial: &Trial<'_>, diagnostic: &Diagnostic) -> Option<Vec<Edit>> 
             Some(after) => trial.add(&entry, after, quoted)?,
             None => {
                 let end = trial.source.len();
-                let gap = if trial.source.ends_with('\n') { "\n" } else { "\n\n" };
+                let gap = if trial.source.ends_with('\n') {
+                    "\n"
+                } else {
+                    "\n\n"
+                };
                 let text = format!("{gap}[colors]\n{name} = {quoted}\n");
                 trial.edit(&entry, EditOp::Add, Span::new(end, end), Some(quoted), text)
             }

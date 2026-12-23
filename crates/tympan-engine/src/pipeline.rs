@@ -608,7 +608,11 @@ fn kit_of(
         .into_iter()
         .filter_map(|(at, why)| colors::refused(figure, figure.colors.get(at)?, &why))
         .collect();
-    if found.is_empty() { Ok(kit) } else { Err(found) }
+    if found.is_empty() {
+        Ok(kit)
+    } else {
+        Err(found)
+    }
 }
 
 /// An unknown theme that the figure names is pointed at in the figure.
