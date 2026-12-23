@@ -56,6 +56,21 @@ does and does not do is in the [release notes](docs/releases/0.1.0.md).
 - The lines and points of a chart are judged by the kernel's proved rules (G001, G002, G013),
   at the chart's size and on the snapped grid. A line chart no longer lists G013 as tested only
   ([#91](https://github.com/tympan-dev/tympan/issues/91)).
+- Labels are set with the marks a compositor would choose: `'` and `"` become ’ ‘ “ ”, and
+  `...` becomes …, in every label, note, title and heading. After a digit they stay as typed,
+  hyphens are never changed, and nothing inside a formula is. A figure whose label holds one
+  of them may grow by a unit or two, since the marks are wider
+  ([#190](https://github.com/tympan-dev/tympan/issues/190)).
+- Letters of a role that is tracked apart (notes, edge labels) are no longer joined into
+  ligatures ([#190](https://github.com/tympan-dev/tympan/issues/190)).
+- In a PNG or GIF, text lighter than its ground carries the weight of its outline from 14
+  pixels of type up, where it is mixed as light. At 9 pixels and under it is drawn as before,
+  since its letters would run together, and between the two sizes in proportion. Dark text on
+  light is unchanged, and so is every SVG
+  ([#187](https://github.com/tympan-dev/tympan/issues/187)).
+- A PNG states its pixel density (`pHYs`), so that a program which places images by their
+  density shows a `--scale 2` image at the size of the figure, or as wide as `[figure.target]`
+  says ([#193](https://github.com/tympan-dev/tympan/issues/193)).
 - Charts write every number of four digits or more with its separators, on axes, at values and in
   labels alike ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - Charts write negative numbers with the minus sign (U+2212), not a hyphen
