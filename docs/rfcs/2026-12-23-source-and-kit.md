@@ -139,8 +139,9 @@ to = "forecasts"
 
 Every override is still checked. An override that causes a misfit is an error with the exact
 shortfall, never a silent clip. An override changes only what it names: gaps and box sizes are
-settled before any `offset`, so a nudge moves its box, what that box holds and the lines that
-end on it, and `label_offset` moves its label alone.
+settled before any `offset`, and so is the way each edge takes, so a nudge moves its box, what
+that box holds and the lines that end on it (an edge that no longer fits takes another way or is
+reported), and `label_offset` moves its label alone.
 
 | Where | Key | Meaning |
 |---|---|---|

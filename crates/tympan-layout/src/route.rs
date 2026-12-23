@@ -2574,40 +2574,42 @@ fn label(
 pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, Vec<Diagnostic>> {
     let mut plans = plans(measured)?;
     let mut lost = Vec::new();
-    // Every turn of the loop either returns or moves one plan on to its next way.
+    // The ways are chosen, and the gaps and box sizes settled, with no box nudged; then the
+    // offsets are applied with those sizes held, so that a nudge moves nothing it does not
+    // name. Only an edge that no longer fits takes another way.
+    let mut held: Option<Demand> = None;
+    // Every turn of the loop returns, moves one plan on to its next way, or holds the sizes.
     loop {
-        let mut demand = Demand::default();
-        let mut round = 0_usize;
-        let (mut arrangement, mut found) = loop {
-            let arrangement = measured.arrange(&demand, false)?;
-            steer(measured, &arrangement, &mut plans, false)?;
+        let (arrangement, found, demand) = if let Some(demand) = &held {
+            let arrangement = measured.arrange(demand, true)?;
+            steer(measured, &arrangement, &mut plans, true)?;
             let found = geometry(measured, &arrangement, &plans, work);
-            if *work > ROUTING_LIMIT {
-                return Err(over_limit(measured, lost));
+            (arrangement, found, demand.clone())
+        } else {
+            let mut demand = Demand::default();
+            let mut round = 0_usize;
+            loop {
+                let arrangement = measured.arrange(&demand, false)?;
+                steer(measured, &arrangement, &mut plans, false)?;
+                let found = geometry(measured, &arrangement, &plans, work);
+                let mut more = demand.clone();
+                more.cover(&found.need);
+                round = round.saturating_add(1);
+                if more == demand || round >= ROUNDS || *work > ROUTING_LIMIT {
+                    break (arrangement, found, demand);
+                }
+                demand = more;
             }
-            let mut more = demand.clone();
-            more.cover(&found.need);
-            round = round.saturating_add(1);
-            if more == demand || round >= ROUNDS {
-                break (arrangement, found);
-            }
-            demand = more;
         };
-        // Offsets move their boxes and the lines on them, and nothing else: what the gaps
-        // need was settled without them.
-        if nudged(measured) {
-            arrangement = measured.arrange(&demand, true)?;
+        if *work > ROUTING_LIMIT {
+            return Err(over_limit(measured, lost));
         }
-        steer(measured, &arrangement, &mut plans, true)?;
-        if nudged(measured) {
-            let misfits = std::mem::take(&mut found.misfits);
-            found = geometry(measured, &arrangement, &plans, work);
-            if *work > ROUTING_LIMIT {
-                return Err(over_limit(measured, lost));
-            }
-            found.misfits = misfits;
+        // A waypoint may meet only the nudged box, so those are judged with the offsets.
+        let waits = held.is_none() && nudged(measured);
+        if !waits && held.is_none() {
+            steer(measured, &arrangement, &mut plans, true)?;
         }
-        if !found.misfits.is_empty() {
+        if held.is_none() && !found.misfits.is_empty() {
             return Err(found
                 .misfits
                 .iter()
@@ -2616,13 +2618,15 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
                 })
                 .collect());
         }
+        let judged = |plan: &Plan<'_>| {
+            plan.way()
+                .is_some_and(|w| !(waits && w.shape == Shape::Via))
+        };
 
         let stuck: Vec<usize> = plans
             .iter()
             .enumerate()
-            .filter(|(p, plan)| {
-                plan.way().is_some() && found.points.get(*p).is_some_and(Option::is_none)
-            })
+            .filter(|(p, plan)| judged(plan) && found.points.get(*p).is_some_and(Option::is_none))
             .map(|(p, _)| p)
             .collect();
         if !stuck.is_empty() {
@@ -2666,7 +2670,18 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
                 };
                 advance(measured, &mut plans, which, &mut lost);
             }
+            None if waits => {
+                // An offset may open a way that was shut.
+                for plan in &mut plans {
+                    if plan.way().is_none() {
+                        plan.chosen = 0;
+                    }
+                }
+                lost.clear();
+                held = Some(demand);
+            }
             None if lost.is_empty() => {
+                let mut arrangement = arrangement;
                 label(
                     measured,
                     &mut arrangement,
