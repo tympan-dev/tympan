@@ -8,12 +8,12 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use tympan_model::chart::DataFiles;
-use tympan_model::diag::{Code, Diagnostic, Subject};
+use tympan_model::diag::{Code, Diagnostic, Report, RunInfo, Subject};
 use tympan_model::kit::{ColorRole, Kit, Rgb8};
 
 use crate::contrast::{LARGE, hex, ratio};
 use crate::embed::{Embedded, embed};
-use crate::{KitFiles, Want};
+use crate::{KitFiles, VERSION, Want, catalogue};
 
 /// The name of the specimen where no other is given.
 pub const SPECIMEN: &str = "specimen.toml";
@@ -70,7 +70,15 @@ pub fn check(name: &str, files: &dyn KitFiles, want: Want) -> Checked {
     let mut pairs = BTreeSet::new();
     for kit in &kits {
         let found = colours(kit, &files.name_of(tympan_kit::KIT_FILE), &mut pairs);
-        drawn.report.add_warnings(&found, &kit.theme);
+        // A report of their own names them from the catalogue.
+        let run = RunInfo {
+            tympan: VERSION.to_owned(),
+            figure: name.to_owned(),
+            kit: None,
+            canvas: None,
+        };
+        let named = Report::new(run, found, |code| catalogue::slug(code).to_owned());
+        drawn.report.add_warnings(named.diagnostics(), &kit.theme);
     }
     // The specimen's own W002 says again, of a box, what was said of the kit.
     drawn.report.retain_warnings(|d| {
@@ -92,7 +100,7 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
     };
     let paper = kit.paper;
     let mut found = Vec::new();
-    let mut measure = |path: String, what: &str, on: (Rgb8, Rgb8), least: u64| {
+    let mut measure = |path: String, ground: String, what: &str, on: (Rgb8, Rgb8), least: u64| {
         let have = ratio(on.0, on.1);
         if have >= least {
             return;
@@ -107,27 +115,29 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
         );
         pairs.insert(pair);
         let mut diagnostic = Diagnostic::new(Code::W002, message);
-        diagnostic.subjects.push(Subject {
-            id: None,
-            path: Some(path),
-            file: file.to_owned(),
-            location: None,
-        });
+        diagnostic.subjects = [path, ground]
+            .into_iter()
+            .map(|path| Subject {
+                id: None,
+                path: Some(path),
+                file: file.to_owned(),
+                location: None,
+            })
+            .collect();
         found.push(diagnostic);
     };
     let base = format!("theme.{theme}");
-    measure(
-        format!("{base}.ink"),
-        "`ink` on paper",
-        (kit.ink, paper),
-        text_least,
-    );
-    measure(
-        format!("{base}.muted"),
-        "`muted` on paper",
-        (kit.muted, paper),
-        450,
-    );
+    let sheet = format!("{base}.paper");
+    for (key, colour, least) in [("ink", kit.ink, text_least), ("muted", kit.muted, 450)] {
+        let what = format!("`{key}` on paper");
+        measure(
+            format!("{base}.{key}"),
+            sheet.clone(),
+            &what,
+            (colour, paper),
+            least,
+        );
+    }
     for (name, role) in &kit.colors {
         let name = name.as_str();
         let path = format!("{base}.color.{name}");
@@ -139,18 +149,21 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
         } = *role;
         measure(
             format!("{path}.text"),
+            format!("{path}.fill"),
             &format!("The text of `{name}` on its fill"),
             (text, fill),
             text_least,
         );
         measure(
             format!("{path}.text"),
+            sheet.clone(),
             &format!("The text of `{name}` on paper"),
             (text, paper),
             text_least,
         );
         measure(
             format!("{path}.solid"),
+            sheet.clone(),
             &format!("Paper on the solid of `{name}`"),
             (paper, solid),
             text_least,
@@ -158,6 +171,7 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
         if name != GRIDLINES {
             measure(
                 format!("{path}.line"),
+                sheet.clone(),
                 &format!("The line of `{name}` on paper"),
                 (line, paper),
                 300,

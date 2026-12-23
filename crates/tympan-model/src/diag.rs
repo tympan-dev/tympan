@@ -1107,6 +1107,13 @@ impl Report {
         self.charts = Some(charts);
     }
 
+    /// Drops the warnings that `keep` does not; errors stay.
+    pub fn retain_warnings(&mut self, keep: impl Fn(&Diagnostic) -> bool) {
+        self.diagnostics
+            .retain(|d| d.severity() == Severity::Error || keep(d));
+        self.counts.warning = self.diagnostics.len().saturating_sub(self.counts.error);
+    }
+
     /// Adds the warnings of the same figure in another theme, each one that no diagnostic here
     /// is about already: by its code and subjects. `theme` is named in a message that names none.
     /// Errors are left to the report of their own theme.
