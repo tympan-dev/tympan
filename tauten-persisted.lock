@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "7972a8cae50162d5",
+        "item:crates/tympan-model/src/diag.rs": "6a1da04a931e8e3e",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -40,6 +40,17 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Unreleased: diagnostics gain cause, an edit is a span of source to replace, a fix result counts errors left. Reports are written afresh by each run and none is read back."
+        },
+        {
+          "disposition": "rewritten",
+          "to": "2aa7632f8e282065",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Unreleased: the report gains the optional key changes, written only for check --before, and the code S023. Reports are written afresh by each run and none is read back.",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
         }
       ]
     }
