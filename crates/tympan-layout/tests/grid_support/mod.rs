@@ -12,7 +12,7 @@ use tympan_model::kit::{
 };
 use tympan_model::placed::Placed;
 use tympan_model::span::{LineIndex, Located, Span};
-use tympan_model::text::{FontInstance, Glyph, Line, Measure, Run, TextError};
+use tympan_model::text::{FontInstance, Glyph, Line, Measure, Run, Takes, TextError};
 
 pub const U: i32 = 1024;
 
@@ -69,6 +69,10 @@ impl Measure for Fake {
                 x: n * 500,
                 y: 0,
                 cluster,
+                takes: Takes {
+                    x: false,
+                    cap: true,
+                },
             })
             .collect();
         Ok(Run {
@@ -85,6 +89,8 @@ impl Measure for Fake {
             ascent,
             descent,
             ink,
+            unfitted: ink,
+            heights: None,
         }
         .into())
     }

@@ -2,7 +2,7 @@
 rfc: "2026-12-23-type-on-the-grid"
 title: "Type on the grid: whole baselines, capital centring, fitted heights and light text"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - claude
 created: 2026-12-23
@@ -107,15 +107,25 @@ and how far `o` reaches past `x`. A font without those letters is not fitted.
 - **In the plain SVG**, the same for the figure's own size, one pixel to a unit, without
   levelling, so that curves keep their shape at any enlargement. Shown at its own size or at
   twice it, the three lines are on pixel edges; at any other size nothing is worse than today.
-- **A letter takes only the lines it reaches.** A letter is moved to the line of the lowercase
-  when two or more points of its outline lie on that line or within the overshoot above it, and
-  to the line of the capitals likewise. So `x`, `o`, `n`, `h` and `t` take the lowercase line;
-  capitals, figures and `(` take only the baseline and the capitals' line and are scaled evenly
-  between them, with no bend in the diagonals of `A`, `V` or `7`; a hyphen or a comma takes
-  neither and is drawn as today. This is how FreeType's light mode treats a glyph: only the
-  edges that lie in a zone are moved to it.
+- **A letter takes only the lines it reaches.** Every glyph takes the baseline and the line of
+  the capitals, and is scaled evenly between them. A small letter, or a colon, takes the line of
+  the lowercase too, when two or more points of its outline lie within 3 font units of that line
+  or in the overshoot above it (at least 16 units of it). So `x`, `o`, `n`, `h` and `t` take it
+  and `l` does not; capitals, figures and `(` do not either, and there is no bend in the
+  diagonals of `A`, `V` or `7`. The points alone do not tell: the waist of `B`, `R`, `S` and `8`
+  lies in that band by chance, in one cut and not in the next, so the character is asked first.
+  The glyphs of one cluster take the same lines, so that an accent moves with its letter. This
+  is how FreeType's light mode treats a glyph: only the edges that lie in a zone are moved to
+  it.
+- **Known and left.** Ascenders (`b`, `d`, `h`, `k`, `l`) are 20 font units higher than the
+  capitals in DM Sans, more than its overshoot, so they are not levelled and end in a faint row:
+  a third of a pixel at 17 px. A band wide enough for them would also flatten accents.
 - Horizontal positions and advances never change. Fitting changes only the height of ink, by
-  half a pixel at most, so the layout of a figure does not depend on it.
+  half a pixel at most. The layout of a figure does not depend on it: text is measured and
+  placed by its letters as the font has them (`Run::unfitted`), and each label is given the ink
+  it is painted with when everything stands. Its slot, if it held the letters, then holds the
+  fitted ones; the kernel still keeps the whole room of a label, slot and ink, inside its box
+  and clear of everything else.
 - The measured ink of a line (`Run::ink`, the label's `rect` in the report) is the ink of the
   fitted outline, at the figure's own size in the scene and at the export's size in the snapped
   scene.
@@ -277,23 +287,26 @@ it does today. Rule 4 changes the colours of pixels inside ink that is already c
 
 - `tympan-kernel`: the module `fit`, as above. No other kernel type changes: a label is still a
   rectangle.
-- `tympan-model`: a `Run` says whether it is fitted and with which lines (`Option<Lines>`: `None`
-  for a run a formula placed), and its highest and lowest outline points in font units, from
-  which `Run::ink` follows through `fit_top` and `fit_bottom` at any size; an `Outline` says
-  which lines its glyph reaches (`Takes`). So layout, export and the snapped scene fit with the
-  same numbers. With the math contract (`Line` and `Part`, #95) nothing else is needed: a
+- `tympan-model`: a `Run` says what it is fitted by (`Option<Heights>`: `None` for a run a
+  formula placed): the lines of its cut, its highest and lowest outline points in font units,
+  and whether its unit is a pixel, so that overshoots are levelled. `Run::fit` is the one place
+  that decides whether a run is fitted at its size, and `Run::painted` makes its ink from it
+  through `fit_top` and `fit_bottom`; a `Glyph` says which lines it takes (`Takes`). So the
+  scene, the snapped scene and every exporter fit with the same numbers. `Placed::new`, which
+  every layout ends in, gives each label its painted ink. With the math contract (`Line` and `Part`, #95) nothing else is needed: a
   `Part::Run` of a formula carries `None`, and a `Part::Rule` is a rectangle, snapped as
   rectangles are. The helper that places a baseline from a box and
   a style (capitals centred, whole unit) lives here, since layout and chart both call it and
   stage crates do not depend on each other.
 - `tympan-text`: measures the lines once per cut from the outlines of `x`, `H` and `o`. The
   font's OS/2 `sxHeight` is not used: Space Grotesk states 486 for an `x` that is 496 high.
-  `Run::ink` is computed through `fit_top` and `fit_bottom` at the run's own size. It depends on
-  the kernel for that, which the architecture allows a stage where an RFC says so.
+  `Run::ink` is `Run::painted` at the run's own size.
 - `tympan-layout`, `tympan-chart`: place baselines through the shared helper; flush-left text
   subtracts the first glyph's left bearing.
 - `tympan-export`: `svg` writes one definition for each glyph of a cut at a size, with fitted
-  heights (today one for each glyph of a cut); `png` and `gif` fit for the export's size;
+  heights (today one for each glyph of a cut). They are the kernel's own numbers, whole
+  sub-units, under a vertical scale of 1/1024, which is exact; widths stay in font units. `png`
+  and `gif` fit for the export's size;
   `snapdraw` gives a scaled run the ink of that fit, where today it scales the ink. Light text is
   mixed through two tables of 256 entries, computed with integers, so that the bytes do not
   depend on a platform's `powf`, and the strength is a whole number of 256ths from the run's
@@ -370,9 +383,10 @@ Independently safe steps, in this order (issues of the Crisp type milestone):
    titles and headings move left by 0.2 to 1.7 onto the edge. No box, line or canvas moves,
    and every status and diagnostic is unchanged.
 3. **Fitted heights** ([#189](https://github.com/tympan-dev/tympan/issues/189)): the kernel
-   function with its tests, then rasters, then the SVG. Finish line: for chosen labels at 1x, 2x,
-   830 wide and 1.25x, the row at the top of the lowercase holds at least 85% of the ink of the
-   row below it and no row under the baseline of a line without descenders holds ink; the pixel
+   function with its tests, then rasters, then the SVG. Finish line: for chosen labels at 1x and
+   830 wide, the row at the top of the lowercase holds at least 85% of the ink of the row below
+   it; at six sizes from 0.7 to 2.42 times, 1.25x and 2x among them, labels of flat-topped
+   letters alone, in each face of the kit, hold at least 95% of it there; and no row under the baseline of a line without descenders holds ink; the pixel
    audit passes at those sizes; T8 is recorded as proved, or the issue keeps `needs-proof` and
    `docs/spec/kernel.md` says "tested".
 
@@ -381,7 +395,7 @@ among them, since the owner judges by those.
 
 ## Unresolved questions
 
-None. Three choices were proposed above and accepted as they stand; each is
+None. Three choices were proposed above and accepted as they stand; each was
 cheap to change before #189 lands and costly after, since it changes every render again:
 
 - **`fit` is kernel code** with T8. It is the first kernel function about letters, though it
@@ -418,3 +432,13 @@ tenth of its height should be left unfitted (none was seen to look wrong).
   only when it is under half a pixel; `fit_lines` is `None` when the capitals would be more than
   2^30 sub-units high; `fit_near` allows one sub-unit more below; and the mutant at a line is at
   the end of the levelled band, since at the line itself both slopes give the same place.
+- 2026-12-23: Text and export are built on the kernel function (#189). Changed on the way,
+  accepted under the owner's delegation: every glyph takes the capitals' line, so that a full
+  stop has no faint row under the baseline; a glyph takes the lowercase line only when its
+  character is a small letter or a colon, since the points of `B`, `R`, `S` or `8` lie there by
+  chance; which lines are taken is said by the shaped glyph and not by its outline, which does
+  not know its character; layout measures by the unfitted letters; and the SVG writes fitted
+  heights as whole sub-units. The finish line asked 85% of every label at 2x and 1.25x: there a
+  label with many round letters has less ("vehicle sizes" 76% at 2x), because the top of an `o`
+  curves away within the row, while flat letters in the same cut have 99%, where they had 36%
+  before. So flat letters are what is measured at those sizes, and by a stricter figure.

@@ -7,18 +7,22 @@
 //! - rules are paths with sides on pixel edges, so they come out as one solid colour;
 //! - a border is its whole shape with the inside painted over it, as in the SVG, and a route is
 //!   one outline, both sides of each bend being arcs about one centre;
-//! - text is greyscale, unhinted, at its measured horizontal positions on a whole-pixel
-//!   baseline. Coverage is blended on the sRGB values, which gives dark text on light its
-//!   weight. Light text on dark would look thin that way, so it is mixed as light, where it
-//!   covers what its outline covers, from [`FULL`] pixels of type up. At [`SMALL`] pixels and
-//!   under, where that would close the gaps between letters, its coverage is raised a little
-//!   instead, and between the two sizes it is in proportion ([type RFC, "Light text"]).
+//! - text is greyscale, at its measured horizontal positions on a whole-pixel baseline. The
+//!   heights its letters share are fitted to pixel edges ([type RFC, "Fitted heights"]), by the
+//!   kernel's integers, and nothing else of it is hinted. Coverage is blended on the sRGB values,
+//!   which gives dark text on light its weight. Light text on dark would look thin that way, so
+//!   it is mixed as light, where it covers what its outline covers, from [`FULL`] pixels of type
+//!   up. At [`SMALL`] pixels and under, where that would close the gaps between letters, its
+//!   coverage is raised a little instead, and between the two sizes it is in proportion ([type
+//!   RFC, "Light text"]).
 //!
 //! Floating point starts here, at the rasteriser. The bytes are promised on Linux x86_64 only.
 //!
 //! [export RFC, "PNG"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#png
+//! [type RFC, "Fitted heights"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#fitted-heights
 //! [type RFC, "Light text"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#light-text
 
+use tympan_kernel::fit;
 use tympan_model::drawing::{Bend, Drawing, OpKind, Stretch, bends, dashes, parted};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stop};
@@ -686,6 +690,7 @@ fn glyphs(
     // Pixels in one font unit.
     let scale = pixels(run.size) / f32::from(run.upem.max(1));
     let (left, baseline) = (pixels(origin.x), pixels(origin.y));
+    let fitted = run.fit();
     for glyph in &run.glyphs {
         let outline =
             outlines
@@ -694,11 +699,17 @@ fn glyphs(
                     instance: run.instance,
                     glyph: glyph.id,
                 })?;
-        // Font units have y upwards.
+        // Font units have y upwards. A fitted height is a whole number of sub-units, the very
+        // one the ink that was checked is made from, and exact as a float.
         let place = |p: Point| {
+            let height = glyph.y.saturating_add(p.y);
+            let above = match &fitted {
+                Some(on) => pixels(fit(height, on, glyph.takes)),
+                None => float(height) * scale,
+            };
             vector(
                 left + float(glyph.x.saturating_add(p.x)) * scale,
-                baseline - float(glyph.y.saturating_add(p.y)) * scale,
+                baseline - above,
             )
         };
         path.extend(outline.commands.iter().map(|c| command(*c, place)));

@@ -15,7 +15,7 @@ changes only when the facts change.
 | `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported. Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is tested only |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | **Proved** (T5, below). Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
-| `fit`: `fit_lines`, `fit`, `fit_top`, `fit_bottom` | **Proved** (T8, below). Also tested: every height of the kit faces at every size from 4 to 200 pixels of the em. That anything is drawn through them is not yet so: no exporter calls them |
+| `fit`: `fit_lines`, `fit`, `fit_top`, `fit_bottom` | **Proved** (T8, below). Also tested: every height of the kit faces at every size from 4 to 200 pixels of the em. Every exporter draws words through them |
 | Everything else | Not written yet |
 
 ## Proved
@@ -124,7 +124,9 @@ sub-units high), and every `i32` height:
 `fit_covers` is about heights and these functions. That the outline points of a letter are all
 put through `fit`, that the rectangle given to the checker is `fit_top` of its highest point and
 `fit_bottom` of its lowest, and that both are rounded outward, is the callers' to hold and to
-test.
+test. It is tested: `tympan-text` for every glyph of the kit's two faces, at seven sizes, and the
+audit (`tests/audit`) by the numbers in the SVG as written and as snapped for several widths, to
+the last sub-unit, and by the pixels of each line of text painted alone.
 
 ### Geometry
 

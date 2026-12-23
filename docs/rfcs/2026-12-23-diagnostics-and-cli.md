@@ -39,6 +39,8 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
 - The report is written to stdout as one JSON object. `--format text` prints a human rendering
   of the same data. Nothing else is written to stdout. `md` prints `tympan.md-report/v1`, which
   holds a `tympan.report/v1` for each figure ([export RFC, "Markdown"](2026-12-23-export-and-snapping.md#markdown-020)).
+- `tympan COMMAND --help`, or `-h`, prints that command's options and their defaults, one
+  example and the exit statuses, as plain text, and exits `0`.
 - **Exit status**: `0` the figure passed (warnings allowed unless `--deny-warnings`); `1` a scene
   was computed and has findings; `2` the input could not be used (unreadable file, invalid TOML,
   unknown key, missing glyph, bad arguments).
@@ -98,7 +100,7 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
   | `T` | Text: missing glyph, unshapeable run | error, exit 2 |
   | `G` | Geometry: the checker's rules G001 to G009, track misfit G010, declared type size not met G011, no route without a lane G012 | error, exit 1 |
   | `A` | Exceptions: an `[[allow]]` that matches nothing (A001) | error, exit 1 |
-  | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006 | warning |
+  | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006, a straight line off the middle of a box W017 | warning |
   | `X` | Export: output too large, snapping made a finding at this size, an embedded image out of date (X003) | error, exit 1 |
   | `M` | Markdown embedding: a marker, a path or a file that cannot be used (M001 to M003) | error, exit 2 |
   | `I` | Internal: Tympan could not finish. Never treat a missing report as clean | error, exit 2 |

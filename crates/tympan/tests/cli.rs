@@ -458,3 +458,16 @@ fn a_data_file_of_both_versions_is_said_to_be_one() {
     );
     assert!(!said.contains("same file"), "{said}");
 }
+
+#[test]
+fn a_command_prints_its_help_and_succeeds() {
+    let (status, out) = tympan(&root(), &["render", "--help"]);
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(status, 0);
+    assert!(out.starts_with("usage: tympan render FIGURE"), "{out}");
+    let (status, out) = tympan(&root(), &["check", "--width", "830"]);
+    let report = report(&out);
+    assert_eq!(status, 2);
+    let message = report["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(message.contains("an option of render"), "{message}");
+}

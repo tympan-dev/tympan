@@ -7,6 +7,9 @@ on Linux x86_64 only.
 
 ### Added
 
+- `tympan COMMAND --help` and `-h` print what a command does, its options and their defaults,
+  one example and the exit statuses; an option a command does not take is refused naming the
+  command that has it ([#236](https://github.com/tympan-dev/tympan/issues/236)).
 - The report of a PNG, GIF or snapped SVG says how large the type is in the file's pixels, and
   how wide a border and a route are. A width asked for that brings type under 8 pixels (the kit's
   `min_px`) is warned of (W014). `[figure.target]` takes a screen page, `width_px` with `min_px`
@@ -57,6 +60,17 @@ on Linux x86_64 only.
 
 ### Changed
 
+- Straight lines that run on through a box stand at one height, the middle of the row that
+  most of their ends share, where all the sides allow it: two lines could meet one box a few
+  units apart. A straight line that is left off the middle of a box is a new warning, W017,
+  which offers the move that brings the boxes into line, tried
+  ([#164](https://github.com/tympan-dev/tympan/issues/164)).
+- A figure renders faster: the kit's digest is computed without allocating or copying the fonts, and
+  the fonts compiled into the binary are no longer hashed a second time to be checked
+  ([#211](https://github.com/tympan-dev/tympan/issues/211)).
+- The released static binary draws far faster: it takes its memory through `dlmalloc`, written in
+  Rust, in place of musl's allocator
+  ([#211](https://github.com/tympan-dev/tympan/issues/211)).
 - Letters that are spaced apart are no longer joined: a role with tracking above 0 (notes and
   edge labels in the built-in kit) forms no optional ligature, so a label holding `fi`, `ffl` or
   `ft` may grow by a unit or two ([#213](https://github.com/tympan-dev/tympan/issues/213)).
@@ -78,6 +92,13 @@ on Linux x86_64 only.
   container's heading set flush left starts with its ink on the edge, in line with what stands
   under it. Text moves by less than a unit and no figure changes size
   ([#188](https://github.com/tympan-dev/tympan/issues/188)).
+
+- Small text is crisp: the top of the lowercase and the top of the capitals stand on pixel
+  edges, as baselines do, in a PNG, a GIF and an SVG with `--snap-width` at the size exported,
+  and in the plain SVG at the figure's own size. Only heights move, by half a pixel at most;
+  widths, places and the size of every box and canvas stay. Formulas, and type whose capitals
+  are under four pixels, are drawn as before. The `rect` of a label in `--geometry` is that of
+  the fitted letters ([#189](https://github.com/tympan-dev/tympan/issues/189)).
 
 ### Fixed
 

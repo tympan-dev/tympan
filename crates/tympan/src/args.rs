@@ -5,37 +5,7 @@ use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 use crate::markdown::{self, MdJob};
-
-/// The help text.
-pub const USAGE: &str = "\
-usage:
-  tympan check FIGURE [options]            report only
-  tympan render FIGURE -o OUT.svg|OUT.png|OUT.gif [options]
-  tympan md render FILE.md...              write the figures Markdown files name
-  tympan md check FILE.md...               exit 1 if any of them is out of date
-  tympan explain CODE                      the catalogue entry for a diagnostic code
-  tympan guide [TOPIC]                     how to write and refine a figure; read it first
-  tympan kit check DIR [-o OUT.svg|.png]   read a kit alone, and draw its specimen
-  tympan schema figure|kit                 the JSON Schema of a figure or a kit
-  tympan --version | --help
-
-options:
-  --theme NAME        the kit theme (default: the figure's theme, else light)
-  --kit DIR           use the kit in DIR instead of the built-in one
-  --format json|text  how the report is printed (default: json)
-  --geometry          add where every item was placed (json only)
-  --before OLD        check: what changed since OLD, an earlier source; - is standard input
-  --deny-warnings     warnings fail the run
-  --width PX          png, gif: the width in pixels (default: one to a scene unit)
-  --scale N           png, gif: device pixels to one of --width (default: 1)
-  --snap-width PX     svg: put the rules on whole pixels at this width
-  --themes light,dark render: OUT.light.svg and OUT.dark.svg (or .png, .gif)
-
-A Markdown file names a figure with <!-- tympan: path/figure.toml --> on a line of its own.
-md takes only --format and --deny-warnings.
-
-exit status: 0 the figure passed, 1 it has findings, 2 the input could not be used.
-";
+use crate::options::{self, Cmd, Flag, Given, Read};
 
 /// How the report is printed.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -78,7 +48,8 @@ pub struct Job {
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
-    Help,
+    /// The help that was asked for, of the program or of a command.
+    Help(String),
     Version,
     /// The guide, or the part of it that is named.
     Guide(Option<String>),
@@ -108,75 +79,142 @@ pub fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
         return Err("No command was given; try 'tympan --help'.".to_owned());
     };
     match first.to_str() {
-        Some("--help" | "-h" | "help") => alone(Command::Help, arguments.next()),
+        Some("--help" | "-h" | "help") => alone(Command::Help(options::usage()), arguments.next()),
         Some("--version" | "-V") => alone(Command::Version, arguments.next()),
-        Some("guide") => match (arguments.next(), arguments.next()) {
-            (topic, None) => Ok(Command::Guide(
-                topic.map(|t| t.to_string_lossy().into_owned()),
-            )),
-            _ => Err("'guide' takes at most one topic, such as charts.".to_owned()),
-        },
+        Some("check") => command(&options::CHECK, arguments, |operands, given| {
+            job(false, operands, given)
+        }),
+        Some("render") => command(&options::RENDER, arguments, |operands, given| {
+            job(true, operands, given)
+        }),
+        Some("md") => markdown::parse(arguments),
         Some("kit") => match arguments.next().as_deref().and_then(OsStr::to_str) {
-            Some("check") => kit_check(arguments).map(Command::KitCheck),
+            Some("check") => command(&options::KIT_CHECK, arguments, kit_check),
+            Some("--help" | "-h") => Ok(Command::Help(options::help(&options::KIT_CHECK))),
             _ => Err("'kit' has one command: 'tympan kit check DIR'.".to_owned()),
         },
-        Some("schema") => match (arguments.next(), arguments.next()) {
-            (Some(format), None) => Ok(Command::Schema(format.to_string_lossy().into_owned())),
-            _ => Err("'schema' takes one format: figure or kit.".to_owned()),
-        },
-        Some("explain") => match (arguments.next(), arguments.next()) {
-            (Some(code), None) => Ok(Command::Explain(code.to_string_lossy().into_owned())),
-            _ => Err("'explain' takes one diagnostic code, such as G004.".to_owned()),
-        },
-        Some("md") => markdown::parse(arguments).map(Command::Md),
-        Some("check") => job(false, arguments),
-        Some("render") => job(true, arguments),
-        _ => Err(format!(
-            "'{}' is not a command of this version; try 'tympan --help'.",
-            first.to_string_lossy()
-        )),
+        Some("explain") => command(&options::EXPLAIN, arguments, |operands, _| {
+            one(operands)
+                .map(Command::Explain)
+                .ok_or_else(|| "'explain' takes one diagnostic code, such as G004.".to_owned())
+        }),
+        Some("schema") => command(&options::SCHEMA, arguments, |operands, _| {
+            one(operands)
+                .map(Command::Schema)
+                .ok_or_else(|| "'schema' takes one format: figure or kit.".to_owned())
+        }),
+        Some("guide") => command(&options::GUIDE, arguments, |operands, _| {
+            if operands.len() > 1 {
+                return Err("'guide' takes at most one topic, such as charts.".to_owned());
+            }
+            Ok(Command::Guide(one(operands)))
+        }),
+        _ => Err(unknown(&first.to_string_lossy())),
     }
 }
 
-fn kit_check(mut arguments: impl Iterator<Item = OsString>) -> Result<KitJob, String> {
-    let (mut kit, mut out, mut format) = (None, None, None);
-    let mut deny_warnings = false;
-    while let Some(argument) = arguments.next() {
-        match argument.to_str() {
-            Some(name @ ("-o" | "--output")) => {
-                let value = arguments.next().filter(|v| !v.is_empty());
-                let value = value.ok_or_else(|| format!("'{name}' needs a value."))?;
-                once(name, &mut out, PathBuf::from(value))?;
-            }
-            Some(name @ "--format") => {
-                let given = match arguments.next().as_deref().and_then(OsStr::to_str) {
-                    Some("json") => Format::Json,
-                    Some("text") => Format::Text,
-                    _ => return Err("'--format' is json or text.".to_owned()),
-                };
-                once(name, &mut format, given)?;
-            }
-            Some("--deny-warnings") => deny_warnings = true,
-            Some(option) if option.starts_with('-') => {
-                return Err(format!("'{option}' is not an option of 'kit check'."));
-            }
-            _ if kit.is_none() => kit = Some(PathBuf::from(argument)),
-            _ => return Err("'kit check' takes one kit directory.".to_owned()),
+/// Why the first argument is nothing tympan knows.
+fn unknown(first: &str) -> String {
+    let typed = first.split_once('=').map_or(first, |(name, _)| name);
+    match options::owners(typed) {
+        Some(owners) => {
+            format!("'{typed}' is an option of {owners}, and goes after the command.")
         }
+        None => format!("'{first}' is not a command of this version; try 'tympan --help'."),
     }
-    let kit = kit.ok_or("No kit directory was given.")?;
-    let drawable = out
+}
+
+/// Reads what follows a command's name: its help, or what `build` makes of the rest.
+pub fn command(
+    named: &Cmd,
+    arguments: impl Iterator<Item = OsString>,
+    build: impl FnOnce(Vec<OsString>, Vec<Given>) -> Result<Command, String>,
+) -> Result<Command, String> {
+    match options::read(named, arguments)? {
+        Read::Help => Ok(Command::Help(options::help(named))),
+        Read::Arguments { operands, options } => build(operands, options),
+    }
+}
+
+/// The only operand, if there is exactly one.
+fn one(operands: Vec<OsString>) -> Option<String> {
+    match operands.as_slice() {
+        [only] => Some(only.to_string_lossy().into_owned()),
+        _ => None,
+    }
+}
+
+/// The values of the options that were given; which of them a command takes is in
+/// [`crate::options`].
+#[derive(Default)]
+pub struct Settings {
+    out: Option<PathBuf>,
+    kit: Option<PathBuf>,
+    before: Option<PathBuf>,
+    theme: Option<String>,
+    themes: Option<Vec<String>>,
+    format: Option<Format>,
+    width: Option<u32>,
+    scale: Option<u32>,
+    snap_width: Option<u32>,
+    geometry: bool,
+    pub deny_warnings: bool,
+}
+
+impl Settings {
+    pub fn of(given: Vec<Given>) -> Result<Self, String> {
+        let mut all = Settings::default();
+        for Given { flag, name, value } in given {
+            let text = || value.to_string_lossy().into_owned();
+            match flag {
+                Flag::Out => once(name, &mut all.out, PathBuf::from(value))?,
+                Flag::Kit => once(name, &mut all.kit, PathBuf::from(value))?,
+                Flag::Before => once(name, &mut all.before, PathBuf::from(value))?,
+                Flag::Theme => once(name, &mut all.theme, text())?,
+                Flag::Themes => once(name, &mut all.themes, theme_list(&value)?)?,
+                Flag::Format => {
+                    let given = match value.to_str() {
+                        Some("json") => Format::Json,
+                        Some("text") => Format::Text,
+                        _ => return Err("'--format' is json or text.".to_owned()),
+                    };
+                    once(name, &mut all.format, given)?;
+                }
+                Flag::Width => once(name, &mut all.width, count(name, &value)?)?,
+                Flag::Scale => once(name, &mut all.scale, count(name, &value)?)?,
+                Flag::SnapWidth => once(name, &mut all.snap_width, count(name, &value)?)?,
+                Flag::Geometry => all.geometry = true,
+                Flag::DenyWarnings => all.deny_warnings = true,
+            }
+        }
+        Ok(all)
+    }
+
+    pub fn format(&self) -> Format {
+        self.format.unwrap_or_default()
+    }
+}
+
+fn kit_check(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, String> {
+    let settings = Settings::of(given)?;
+    let mut operands = operands.into_iter();
+    let kit = operands.next().ok_or("No kit directory was given.")?;
+    if operands.next().is_some() {
+        return Err("'kit check' takes one kit directory.".to_owned());
+    }
+    let drawable = settings
+        .out
         .as_deref()
         .is_none_or(|o: &Path| o.extension().is_some_and(|e| e == "svg" || e == "png"));
     if !drawable {
         return Err("The specimen is written as OUT.svg or OUT.png.".to_owned());
     }
-    Ok(KitJob {
-        kit,
-        out,
-        format: format.unwrap_or(Format::Json),
-        deny_warnings,
-    })
+    Ok(Command::KitCheck(KitJob {
+        kit: PathBuf::from(kit),
+        format: settings.format(),
+        deny_warnings: settings.deny_warnings,
+        out: settings.out,
+    }))
 }
 
 fn alone(command: Command, next: Option<OsString>) -> Result<Command, String> {
@@ -189,96 +227,48 @@ fn alone(command: Command, next: Option<OsString>) -> Result<Command, String> {
     }
 }
 
-fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Command, String> {
-    let mut figure: Option<PathBuf> = None;
-    let mut out = None;
-    let mut kit = None;
-    let mut theme = None;
-    let mut themes = None;
-    let mut format = None;
-    let (mut width, mut scale, mut snap_width) = (None, None, None);
-    let mut geometry = false;
-    let mut deny_warnings = false;
-    let mut before = None;
-    let mut options = true;
-    while let Some(argument) = arguments.next() {
-        let text = argument.to_str().unwrap_or_default();
-        if !options || !argument.as_encoded_bytes().starts_with(b"-") {
-            if let Some(first) = &figure {
-                return Err(format!(
-                    "This command takes one figure, and '{}' follows '{}'.",
-                    argument.to_string_lossy(),
-                    first.display()
-                ));
-            }
-            figure = Some(PathBuf::from(argument));
-            continue;
-        }
-        let (name, joined) = match text.split_once('=') {
-            Some((name, value)) if name.starts_with("--") => (name, Some(OsString::from(value))),
-            _ => (text, None),
-        };
-        let mut value = || {
-            joined
-                .clone()
-                .or_else(|| arguments.next())
-                .filter(|v| !v.is_empty())
-                .ok_or_else(|| format!("'{name}' needs a value."))
-        };
-        match name {
-            "--" if joined.is_none() => options = false,
-            "-o" | "--output" if render => once(name, &mut out, PathBuf::from(value()?))?,
-            "--kit" => once(name, &mut kit, PathBuf::from(value()?))?,
-            "--before" if !render => once(name, &mut before, PathBuf::from(value()?))?,
-            "--theme" => once(name, &mut theme, value()?.to_string_lossy().into_owned())?,
-            "--themes" if render => once(name, &mut themes, theme_list(&value()?)?)?,
-            "--format" => {
-                let given = match value()?.to_str() {
-                    Some("json") => Format::Json,
-                    Some("text") => Format::Text,
-                    _ => return Err("'--format' is json or text.".to_owned()),
-                };
-                once(name, &mut format, given)?;
-            }
-            "--width" if render => once(name, &mut width, count(name, &value()?)?)?,
-            "--scale" if render => once(name, &mut scale, count(name, &value()?)?)?,
-            "--snap-width" if render => once(name, &mut snap_width, count(name, &value()?)?)?,
-            "--geometry" if joined.is_none() => geometry = true,
-            "--deny-warnings" if joined.is_none() => deny_warnings = true,
-            _ => {
-                return Err(format!(
-                    "'{}' is not an option of this command in this version; try 'tympan --help'.",
-                    argument.to_string_lossy()
-                ));
-            }
-        }
-    }
+fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, String> {
+    let settings = Settings::of(given)?;
+    let mut operands = operands.into_iter();
+    let figure = operands.next().map(PathBuf::from);
     let figure = figure.ok_or("No figure file was given.")?;
-    if render && out.is_none() {
+    if let Some(next) = operands.next() {
+        return Err(format!(
+            "This command takes one figure, and '{}' follows '{}'.",
+            next.to_string_lossy(),
+            figure.display()
+        ));
+    }
+    if render && settings.out.is_none() {
         return Err("'render' needs the file to write: -o OUT.svg, OUT.png or OUT.gif.".to_owned());
     }
-    let output = match &out {
-        Some(out) => Some(output_of(out, width, scale, snap_width)?),
+    let output = match &settings.out {
+        Some(out) => Some(output_of(
+            out,
+            settings.width,
+            settings.scale,
+            settings.snap_width,
+        )?),
         None => None,
     };
-    let format = format.unwrap_or_default();
-    if geometry && format == Format::Text {
+    let format = settings.format();
+    if settings.geometry && format == Format::Text {
         return Err("'--geometry' is part of the JSON report only.".to_owned());
     }
-    if themes.is_some() && theme.is_some() {
+    if settings.themes.is_some() && settings.theme.is_some() {
         return Err("Give '--theme' or '--themes', not both.".to_owned());
     }
     Ok(Command::Run(Job {
         figure,
-        out,
+        out: settings.out,
         output,
-        kit,
-        theme: theme.unwrap_or_default(),
-        themes: themes.unwrap_or_default(),
+        kit: settings.kit,
+        theme: settings.theme.unwrap_or_default(),
+        themes: settings.themes.unwrap_or_default(),
         format,
-        geometry,
-        deny_warnings,
-        before,
+        geometry: settings.geometry,
+        deny_warnings: settings.deny_warnings,
+        before: settings.before,
     }))
 }
 

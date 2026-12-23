@@ -9,7 +9,7 @@ use tympan_engine::{
     Want, catalogue, failure, report, run_against_with, run_with,
 };
 
-use crate::args::{self, Command, Format, Job, Output, USAGE};
+use crate::args::{self, Command, Format, Job, Output};
 use crate::files::{self, DirData, DirKit};
 use crate::human;
 use crate::{kit, markdown, themes};
@@ -61,7 +61,7 @@ fn refused(file_name: &str, code: Code, message: String) -> Printed {
 
 pub fn execute(arguments: Vec<OsString>) -> Printed {
     match args::parse(arguments) {
-        Ok(Command::Help) => text(USAGE.to_owned()),
+        Ok(Command::Help(help)) => text(help),
         Ok(Command::Version) => text(format!(
             "tympan {VERSION}{}\n",
             env!("TYMPAN_COMMIT_SUFFIX")

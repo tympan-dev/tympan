@@ -10,20 +10,24 @@
 //!   [`tympan_model::drawing::bends`], whose ink the scene holds as marks. A segment item is
 //!   exactly as wide as its stroke ([kernel RFC, "The segment convention"]), so an odd width in
 //!   sub-units is drawn one sub-unit thinner;
-//! - a glyph's outline is defined once and placed with `<use>`, in font units, under one exact
-//!   transform for its line.
+//! - a glyph's outline is defined once and placed with `<use>`, under one exact transform for
+//!   its line. Its widths are in font units. Its heights are too where the text is not fitted;
+//!   where it is ([type RFC, "Fitted heights"]), they are the sub-units the kernel's fit gives,
+//!   whole numbers, and a glyph is defined once for each size.
 //!
 //! [export RFC, "SVG"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#svg
+//! [type RFC, "Fitted heights"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#fitted-heights
 //! [kernel RFC, "The segment convention"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#the-segment-convention
 
 use std::collections::BTreeMap;
 use std::fmt;
 
+use tympan_kernel::fit;
 use tympan_kernel::geom::{height, width};
 use tympan_model::drawing::{Bend, Drawing, Op, OpKind, Stretch, bends, dashes, parted};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
-use tympan_model::text::{FontInstance, Line, Outlines, Part, Run};
+use tympan_model::text::{FontInstance, Glyph, Line, Outlines, Part, Run};
 
 use crate::decimal::{decimal, font_scale};
 
@@ -105,6 +109,13 @@ pub fn svg(
     Ok(out.into_bytes())
 }
 
+/// What tells one definition of a glyph from another: its cut, itself, and where it is fitted
+/// the size, its height over the baseline, and whether it takes the lowercase line.
+type Defined = (FontInstance, u16, Option<(i32, i32, bool)>);
+
+/// One sub-unit in scene units, `1 / 1024`, which is exact.
+const SUBUNIT: &str = "0.0009765625";
+
 /// The file being written.
 struct Writer<'a> {
     outlines: &'a dyn Outlines,
@@ -112,7 +123,7 @@ struct Writer<'a> {
     defs: String,
     body: String,
     /// The id of each glyph already defined; `None` for a blank one.
-    glyphs: BTreeMap<(FontInstance, u16), Option<String>>,
+    glyphs: BTreeMap<Defined, Option<String>>,
     /// The gradients already defined; a gradient's id is its place here.
     gradients: Vec<Paint<Rgb8>>,
 }
@@ -372,21 +383,24 @@ impl Writer<'_> {
 
     fn run(&mut self, run: &Run, origin: Point, color: Rgb8) -> Result<(), SvgError> {
         let mut uses = String::new();
+        let fitted = run.fit().is_some();
         for glyph in &run.glyphs {
-            let Some(id) = self.glyph(run.instance, glyph.id)? else {
+            let Some(id) = self.glyph(run, glyph)? else {
                 continue;
             };
             uses.push_str(&format!("<use href=\"#{id}\" x=\"{}\"", glyph.x));
-            if glyph.y != 0 {
+            // A fitted definition stands at its height already.
+            if glyph.y != 0 && !fitted {
                 uses.push_str(&format!(" y=\"{}\"", glyph.y));
             }
             uses.push_str("/>");
         }
         if !uses.is_empty() {
             let scale = font_scale(run.size, run.upem);
+            let upright = if fitted { SUBUNIT } else { &scale };
             // Glyphs have y upwards, the drawing downwards: the second factor flips them.
             self.body.push_str(&format!(
-                "<g transform=\"translate({}) scale({scale} -{scale})\" fill=\"{}\">{uses}</g>\n",
+                "<g transform=\"translate({}) scale({scale} -{upright})\" fill=\"{}\">{uses}</g>\n",
                 pair(origin),
                 hex(color)
             ));
@@ -395,22 +409,34 @@ impl Writer<'_> {
     }
 
     /// The id of a glyph's definition, written on first use; `None` for a blank glyph.
-    fn glyph(&mut self, instance: FontInstance, glyph: u16) -> Result<Option<String>, SvgError> {
-        if let Some(known) = self.glyphs.get(&(instance, glyph)) {
+    fn glyph(&mut self, run: &Run, glyph: &Glyph) -> Result<Option<String>, SvgError> {
+        let fitted = run.fit();
+        let apart = fitted.map(|_| (run.size, glyph.y, glyph.takes.x));
+        let defined = (run.instance, glyph.id, apart);
+        if let Some(known) = self.glyphs.get(&defined) {
             return Ok(known.clone());
         }
-        let outline = self
-            .outlines
-            .outline(instance, glyph)
-            .ok_or(SvgError::MissingOutline { instance, glyph })?;
+        let outline =
+            self.outlines
+                .outline(run.instance, glyph.id)
+                .ok_or(SvgError::MissingOutline {
+                    instance: run.instance,
+                    glyph: glyph.id,
+                })?;
         let id = (!outline.commands.is_empty())
             .then(|| format!("{}-g{}", self.prefix, self.glyphs.len()));
         if let Some(id) = &id {
-            let d = path_data(&outline.commands, |p| format!("{} {}", p.x, p.y));
+            let d = path_data(&outline.commands, |p| {
+                let y = match &fitted {
+                    Some(on) => fit(glyph.y.saturating_add(p.y), on, glyph.takes),
+                    None => p.y,
+                };
+                format!("{} {y}", p.x)
+            });
             self.defs
                 .push_str(&format!("<path id=\"{id}\" d=\"{d}\"/>\n"));
         }
-        self.glyphs.insert((instance, glyph), id.clone());
+        self.glyphs.insert(defined, id.clone());
         Ok(id)
     }
 

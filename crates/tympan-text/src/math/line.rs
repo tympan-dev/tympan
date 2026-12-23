@@ -3,10 +3,11 @@
 
 use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::{MathFace, TextStyle};
-use tympan_model::text::{FontInstance, Glyph, Line, Part, Run, TextError};
+use tympan_model::text::{FontInstance, Glyph, Line, Part, Run, Takes, TextError};
 
 use super::{Formula, MathError, MathStyle, Piece, split};
-use crate::{Fonts, to_i32};
+use crate::face::Located;
+use crate::{Fonts, ink_box, to_i32};
 
 /// A label at least this heavy is bold, and its math takes the font's heavier forms.
 const BOLD: u16 = 600;
@@ -17,7 +18,19 @@ struct Pieces {
     pen: i32,
     ascent: i32,
     descent: i32,
+    /// As it is painted, and as the font has it.
     ink: Option<Rect>,
+    unfitted: Option<Rect>,
+}
+
+/// The smallest rectangle containing `all` and `rect`.
+fn with(all: Option<Rect>, rect: Rect) -> Rect {
+    all.map_or(rect, |all| Rect {
+        x0: all.x0.min(rect.x0),
+        y0: all.y0.min(rect.y0),
+        x1: all.x1.max(rect.x1),
+        y1: all.y1.max(rect.y1),
+    })
 }
 
 impl Pieces {
@@ -31,17 +44,12 @@ impl Pieces {
         })
     }
 
-    fn cover(&mut self, rect: Rect) -> Result<(), TextError> {
-        if rect.x0 >= rect.x1 || rect.y0 >= rect.y1 {
+    fn cover(&mut self, ink: Rect, unfitted: Rect) -> Result<(), TextError> {
+        if unfitted.x0 >= unfitted.x1 || unfitted.y0 >= unfitted.y1 {
             return Ok(());
         }
-        let rect = self.moved(rect)?;
-        self.ink = Some(self.ink.map_or(rect, |ink| Rect {
-            x0: ink.x0.min(rect.x0),
-            y0: ink.y0.min(rect.y0),
-            x1: ink.x1.max(rect.x1),
-            y1: ink.y1.max(rect.y1),
-        }));
+        self.ink = Some(with(self.ink, self.moved(ink)?));
+        self.unfitted = Some(with(self.unfitted, self.moved(unfitted)?));
         Ok(())
     }
 
@@ -51,7 +59,7 @@ impl Pieces {
     }
 
     fn words(&mut self, run: Run) -> Result<(), TextError> {
-        self.cover(run.ink)?;
+        self.cover(run.ink, run.unfitted)?;
         let advance = run.advance;
         let at = Point { x: self.pen, y: 0 };
         self.parts.push(Part::Run { at, run });
@@ -64,9 +72,10 @@ impl Pieces {
         source: &str,
         at: usize,
         font: &FontInstance,
-        upem: u16,
+        located: &Located<'_>,
     ) -> Result<(), TextError> {
-        self.cover(formula.ink)?;
+        let upem = located.upem();
+        self.cover(formula.ink, formula.ink)?;
         // The whole formula is the text of its first glyph, so that no reader meets it twice.
         let mut text = Some(source.to_owned());
         for set in &formula.glyphs {
@@ -74,6 +83,10 @@ impl Pieces {
                 x: to_i32(i128::from(set.x).saturating_add(i128::from(self.pen)))?,
                 y: set.y,
             };
+            let (_, bounds) = located
+                .draw(set.glyph)
+                .ok_or(TextError::BadFont(font.font))?;
+            let ink = ink_box(bounds.unwrap_or_default(), set.size.into(), upem.into())?;
             let run = Run {
                 text: text.take().unwrap_or_default(),
                 instance: FontInstance {
@@ -87,16 +100,18 @@ impl Pieces {
                     x: 0,
                     y: 0,
                     cluster: at,
+                    takes: Takes {
+                        x: false,
+                        cap: false,
+                    },
                 }],
                 advance: 0,
                 ascent: 0,
                 descent: 0,
-                ink: Rect {
-                    x0: 0,
-                    y0: 0,
-                    x1: 0,
-                    y1: 0,
-                },
+                ink,
+                unfitted: ink,
+                // Its places come from the math font's constants, which must keep agreeing.
+                heights: None,
             };
             self.parts.push(Part::Run { at: start, run });
         }
@@ -133,6 +148,7 @@ impl Fonts {
             ascent: plain.ascent,
             descent: plain.descent,
             ink: None,
+            unfitted: None,
         };
         let math = MathStyle {
             font: face.font,
@@ -160,8 +176,8 @@ impl Fonts {
                         MathError::NoMathTable => TextError::BadFont(face.font),
                         MathError::Refused(_) => TextError::Math,
                     })?;
-                    let upem = self.located(font)?.upem();
-                    made.formula(&formula, source, at, &font, upem)?;
+                    let located = self.located(font)?;
+                    made.formula(&formula, source, at, &font, &located)?;
                     // Tracking follows the last glyph of a formula as of a word.
                     made.advance(style.tracking)?;
                 }
@@ -174,6 +190,7 @@ impl Fonts {
             ascent: made.ascent,
             descent: made.descent,
             ink: made.ink.unwrap_or(plain.ink),
+            unfitted: made.unfitted.unwrap_or(plain.unfitted),
             over: made.ascent.saturating_sub(plain.ascent),
             under: made.descent.saturating_sub(plain.descent),
         })
