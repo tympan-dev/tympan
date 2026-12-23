@@ -65,14 +65,18 @@ pub enum Role {
 pub struct Item {
     pub role: Role,
     pub rect: Rect,
-    pub slot: Rect,        // Label only; equal to `rect` otherwise
-    pub parent: u32,       // index of the enclosing Box, or NONE; must be smaller than own index
-    pub edge: u32,         // owning edge for Segment, Mark and edge Label, or NONE
+    pub slot: Rect,              // Label only; equal to `rect` otherwise
+    pub parent: Option<usize>,   // the enclosing Box; smaller than own index
+    pub edge: Option<usize>,     // owning edge: required for Segment and Mark, optional for Label
 }
 
-pub struct Edge { pub from: u32, pub to: u32, pub first: u32, pub count: u32 }  // endpoint boxes; its segments in order
+pub struct Edge {
+    pub from: usize, pub to: usize,       // endpoint boxes; equal for a self-loop
+    pub first: usize, pub count: usize,   // its segments, in order; at least one
+    pub trunk: Option<u32>,               // edges that asked to share a line
+}
 
-pub struct Allow { pub rule: Rule, pub a: u32, pub b: u32 }   // a declared exception; b is NONE for one-item rules
+pub struct Allow { pub rule: Rule, pub a: usize, pub b: Option<usize> }   // a declared exception
 
 pub struct Scene {
     pub canvas: Rect,
@@ -82,7 +86,7 @@ pub struct Scene {
     pub allows: Vec<Allow>,
 }
 
-pub struct Finding { pub rule: Rule, pub a: u32, pub b: u32, pub dx: i32, pub dy: i32 }
+pub struct Finding { pub rule: Rule, pub a: usize, pub b: Option<usize>, pub dx: i32, pub dy: i32 }
 
 pub fn admit(scene: Scene) -> Result<Admitted, Refusal>;   // bounds, well-formed rects, valid indexes, parent < child
 pub fn check(scene: &Admitted) -> Vec<Finding>;            // empty means ok; order is by (rule, a, b)
@@ -107,7 +111,7 @@ Write `anc(i)` for the set of ancestors of item `i` through `parent`, and say tw
 | `LabelOverflow` | G004 | a label's ink `rect` is not inside its `slot` |
 | `LabelCollision` | G005 | two labels' slots intersect, or a label slot intersects a box that is not its owner or an ancestor of its owner |
 | `EdgeThroughBox` | G006 | a segment or mark intersects a box that is not an ancestor of either endpoint of its edge. The endpoints themselves count: a route stops at the border |
-| `EdgeOverlap` | G007 | segments of two different edges intersect in a rectangle longer than both stroke widths (they run along each other). A perpendicular crossing is not this rule |
+| `EdgeOverlap` | G007 | segments of two different edges intersect in a rectangle longer than both stroke widths (they run along each other). A perpendicular crossing is not this rule, and neither are two edges of the same `trunk` that share a `from` or a `to` |
 | `EdgeOverLabel` | G008 | a segment or mark intersects a label slot, its own edge's label included |
 | `RouteBroken` | G009 | an edge's segments are not a chain: consecutive segments do not share a corner square, the first does not touch the `from` box border or the last the `to` box border |
 
@@ -118,6 +122,10 @@ print and what a fix needs.
 Perpendicular crossings of two edges are counted by a separate total function
 `crossings(&Admitted) -> Vec<(u32, u32)>` and reported as a warning (W001), because a crossing
 is a matter of taste (D4).
+
+Admission also ties edges and segments together: every segment lies in the run of the edge it
+names, and every item in a run is a segment of that edge. A stray segment cannot escape the
+route rules.
 
 An `Allow` that matches no violation is itself a finding (`UnusedAllow`, A001). An exception
 must name what it excuses and stay true, the way `#[expect]` does.
@@ -181,7 +189,7 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
 ## Alternatives
 
 - **1/64 sub-units** (FreeType's 26.6). Enough for half-pixels but coarse for text advances at
-  small sizes; 1/1024 costs nothing with the canvas cap and gives exact tenths of a percent.
+  small sizes; 1/1024 costs nothing with the canvas cap.
   Superseded by the owner's decision D1.
 - **Exact rationals.** Unbounded growth and harder proofs for no visible gain.
 - **A Lean specification mirrored in Rust and tied by vectors** (deburr's approach). Weaker:
@@ -213,3 +221,7 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
 - 2026-12-23: The coordinate limit, the item cap, the rectangle-only scene, the rule list and
   codes, `UnusedAllow` as an error, crossings as a warning, the theorem list and its schedule
   were accepted under the owner's delegation, 2026-12-23. Open to the owner's revision.
+- 2026-12-23, amended before any code consumed the types: indexes are `usize` and absence is
+  `Option`, not a sentinel; edges carry a `trunk` that G007 respects; admission ties segments to
+  their edge. The gallery briefs (#15) showed that shared trunks are needed. Accepted under the
+  owner's delegation.

@@ -52,3 +52,4 @@ Proposals by the founding agent. Each is open to the owner's revision.
 | P11 | Third parties: `toml` 1.x, `harfrust` and `skrifa` for text, `resvg` and `tiny-skia` for rasters, `serde` and `serde_json`. None in the kernel. | architecture |
 | P12 | The built-in kit starts from DM Sans and Space Grotesk (SIL Open Font License) and the prototype's four-hue palette. | source and kit |
 | P13 | A declared type-size target that is not met is an error (G011), since the author stated the requirement. | diagnostics |
+| P14 | Edges may share a line by naming a `trunk`; lanes can name an inner gap (`row:2`, `column:3`); a self-loop is an edge from a box to itself; containers choose where their `heading` sits. Added after the gallery baselines (#15). | kernel, source and kit |

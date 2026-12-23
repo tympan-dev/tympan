@@ -1,0 +1,521 @@
+//! The scene the checker judges, and admission: the one way to obtain an [`Admitted`] scene.
+//!
+//! Admission establishes the facts every later function relies on: rectangles are well formed
+//! and in range, every index names an item of the right kind, parents come before children, and
+//! an edge and its segments name each other.
+
+use alloc::vec::Vec;
+
+use crate::geom::{self, Rect};
+use crate::{CANVAS_LIMIT_UNITS, SUBUNITS_PER_UNIT};
+
+/// The most items a scene may hold. It bounds the pairwise rules at about 2^24 tests.
+pub const ITEM_LIMIT: usize = 4096;
+
+/// The largest canvas side in sub-units.
+pub const CANVAS_LIMIT: i32 = CANVAS_LIMIT_UNITS * SUBUNITS_PER_UNIT;
+
+/// What an item is.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Role {
+    /// A node or a container.
+    Box,
+    /// A text block: `rect` is its ink, `slot` the room reserved for it.
+    Label,
+    /// One straight stroked piece of a route, stroke width included.
+    Segment,
+    /// An arrowhead, a start dot, anything else an edge paints.
+    Mark,
+}
+
+/// One painted thing, as the checker sees it: a rectangle that contains all of its ink.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Item {
+    /// What the item is.
+    pub role: Role,
+    /// A rectangle containing all of the item's ink.
+    pub rect: Rect,
+    /// The room reserved for a label; equal to `rect` for every other role.
+    pub slot: Rect,
+    /// The enclosing box, which comes earlier in the item list.
+    pub parent: Option<usize>,
+    /// The owning edge. Required for segments and marks, optional for labels, absent for boxes.
+    pub edge: Option<usize>,
+}
+
+/// A connection: its two boxes and the run of segments that draws it, in order.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Edge {
+    /// The box the route leaves. Equal to `to` for a self-loop.
+    pub from: usize,
+    /// The box the route enters.
+    pub to: usize,
+    /// Index of the first segment.
+    pub first: usize,
+    /// Number of segments, at least one.
+    pub count: usize,
+    /// The trunk this edge belongs to, if the author asked for one. Two edges of one trunk that
+    /// share a `from` or a `to` may run along each other.
+    pub trunk: Option<u32>,
+}
+
+/// A rule of the checker. The diagnostic codes are in the kernel RFC.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Rule {
+    /// G001: outside the canvas.
+    OutsideCanvas,
+    /// G002: outside the enclosing box.
+    OutsideParent,
+    /// G003: two unrelated boxes closer than the clearance.
+    BoxOverlap,
+    /// G004: ink outside the label's slot.
+    LabelOverflow,
+    /// G005: a label slot meets another slot or a foreign box.
+    LabelCollision,
+    /// G006: a route meets a box it does not belong in.
+    EdgeThroughBox,
+    /// G007: two routes run along each other.
+    EdgeOverlap,
+    /// G008: a route meets a label slot.
+    EdgeOverLabel,
+    /// G009: a route is not a chain from its first box to its second.
+    RouteBroken,
+    /// A001: a declared exception that excuses nothing.
+    UnusedAllow,
+}
+
+/// An exception the author declared.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Allow {
+    /// The rule it excuses.
+    pub rule: Rule,
+    /// The item it is about.
+    pub a: usize,
+    /// The second item, for rules about pairs.
+    pub b: Option<usize>,
+}
+
+/// Everything the checker judges.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Scene {
+    /// The drawing area.
+    pub canvas: Rect,
+    /// The least distance between unrelated boxes, at least zero.
+    pub clearance: i32,
+    /// The painted items, parents before children.
+    pub items: Vec<Item>,
+    /// The connections.
+    pub edges: Vec<Edge>,
+    /// The declared exceptions.
+    pub allows: Vec<Allow>,
+}
+
+/// One violation, with the exact amount per axis in sub-units.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Finding {
+    /// The rule that was violated.
+    pub rule: Rule,
+    /// The item it is about; for [`Rule::UnusedAllow`], the index of the exception.
+    pub a: usize,
+    /// The second item, for rules about pairs.
+    pub b: Option<usize>,
+    /// The horizontal amount.
+    pub dx: i32,
+    /// The vertical amount.
+    pub dy: i32,
+}
+
+/// Why a scene was not admitted. The index names the offending item, edge or exception.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Refusal {
+    /// More than [`ITEM_LIMIT`] items.
+    TooManyItems,
+    /// A negative clearance.
+    NegativeClearance,
+    /// The canvas is malformed, out of range or larger than [`CANVAS_LIMIT`] on a side.
+    BadCanvas,
+    /// An item has a coordinate beyond [`crate::COORD_LIMIT`].
+    OutOfRange(usize),
+    /// An item's `rect` or `slot` has its sides out of order, or a slot that is not a label's
+    /// differs from the `rect`.
+    MalformedRect(usize),
+    /// An item's parent is not an earlier box.
+    BadParent(usize),
+    /// An item's edge is missing, unwanted or does not exist, or a segment is outside its
+    /// edge's run.
+    BadItemEdge(usize),
+    /// An edge names something other than two boxes and a non-empty run of its own segments.
+    BadEdge(usize),
+    /// An exception names an item that does not exist.
+    BadAllow(usize),
+}
+
+/// A scene that passed [`admit`]. There is no other way to make one.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Admitted {
+    scene: Scene,
+}
+
+impl Admitted {
+    /// The admitted scene.
+    #[must_use]
+    pub fn scene(&self) -> &Scene {
+        &self.scene
+    }
+}
+
+/// Admits a scene, or names the first thing wrong with it.
+///
+/// # Errors
+///
+/// A [`Refusal`] when the scene breaks a structural rule. This is a fault in the program that
+/// built the scene, not in the figure: placement mistakes are findings, not refusals.
+pub fn admit(scene: Scene) -> Result<Admitted, Refusal> {
+    match first_refusal(&scene) {
+        Some(refusal) => Err(refusal),
+        None => Ok(Admitted { scene }),
+    }
+}
+
+fn first_refusal(scene: &Scene) -> Option<Refusal> {
+    if scene.items.len() > ITEM_LIMIT {
+        return Some(Refusal::TooManyItems);
+    }
+    if scene.clearance < 0 {
+        return Some(Refusal::NegativeClearance);
+    }
+    if !canvas_ok(scene.canvas) {
+        return Some(Refusal::BadCanvas);
+    }
+    if let Some(refusal) = refused_item(scene) {
+        return Some(refusal);
+    }
+    if let Some(refusal) = refused_edge(scene) {
+        return Some(refusal);
+    }
+    refused_allow(scene)
+}
+
+fn canvas_ok(canvas: Rect) -> bool {
+    geom::in_range(canvas)
+        && geom::ordered(canvas)
+        && geom::width(canvas) <= CANVAS_LIMIT
+        && geom::height(canvas) <= CANVAS_LIMIT
+}
+
+fn refused_item(scene: &Scene) -> Option<Refusal> {
+    let mut i: usize = 0;
+    while i < scene.items.len() {
+        if let Some(item) = scene.items.get(i) {
+            let refusal = item_refusal(scene, i, *item);
+            if refusal.is_some() {
+                return refusal;
+            }
+        }
+        i = i.saturating_add(1);
+    }
+    None
+}
+
+fn item_refusal(scene: &Scene, i: usize, item: Item) -> Option<Refusal> {
+    if !geom::in_range(item.rect) || !geom::in_range(item.slot) {
+        return Some(Refusal::OutOfRange(i));
+    }
+    if !geom::ordered(item.rect) || !geom::ordered(item.slot) || !slot_ok(item) {
+        return Some(Refusal::MalformedRect(i));
+    }
+    if !parent_ok(scene, i, item.parent) {
+        return Some(Refusal::BadParent(i));
+    }
+    if !item_edge_ok(scene, i, item) {
+        return Some(Refusal::BadItemEdge(i));
+    }
+    None
+}
+
+fn slot_ok(item: Item) -> bool {
+    match item.role {
+        Role::Label => true,
+        Role::Box | Role::Segment | Role::Mark => item.slot == item.rect,
+    }
+}
+
+fn parent_ok(scene: &Scene, i: usize, parent: Option<usize>) -> bool {
+    match parent {
+        Some(p) => p < i && is_box(scene, p),
+        None => true,
+    }
+}
+
+fn is_box(scene: &Scene, i: usize) -> bool {
+    match scene.items.get(i) {
+        Some(item) => item.role == Role::Box,
+        None => false,
+    }
+}
+
+fn item_edge_ok(scene: &Scene, i: usize, item: Item) -> bool {
+    match item.role {
+        Role::Box => item.edge.is_none(),
+        Role::Label => match item.edge {
+            Some(e) => e < scene.edges.len(),
+            None => true,
+        },
+        Role::Segment => match item.edge {
+            Some(e) => in_run(scene, e, i),
+            None => false,
+        },
+        Role::Mark => match item.edge {
+            Some(e) => e < scene.edges.len(),
+            None => false,
+        },
+    }
+}
+
+/// Whether item `i` lies in the segment run of edge `e`.
+fn in_run(scene: &Scene, e: usize, i: usize) -> bool {
+    match scene.edges.get(e) {
+        Some(edge) => match edge.first.checked_add(edge.count) {
+            Some(end) => edge.first <= i && i < end,
+            None => false,
+        },
+        None => false,
+    }
+}
+
+fn refused_edge(scene: &Scene) -> Option<Refusal> {
+    let mut e: usize = 0;
+    while e < scene.edges.len() {
+        if let Some(edge) = scene.edges.get(e)
+            && !edge_ok(scene, e, *edge)
+        {
+            return Some(Refusal::BadEdge(e));
+        }
+        e = e.saturating_add(1);
+    }
+    None
+}
+
+fn edge_ok(scene: &Scene, e: usize, edge: Edge) -> bool {
+    if !is_box(scene, edge.from) || !is_box(scene, edge.to) || edge.count == 0 {
+        return false;
+    }
+    match edge.first.checked_add(edge.count) {
+        Some(end) => end <= scene.items.len() && run_ok(scene, e, edge.first, end),
+        None => false,
+    }
+}
+
+/// Whether every item in `[first, end)` is a segment of edge `e`.
+fn run_ok(scene: &Scene, e: usize, first: usize, end: usize) -> bool {
+    let mut i = first;
+    while i < end {
+        if !is_segment_of(scene, i, e) {
+            return false;
+        }
+        i = i.saturating_add(1);
+    }
+    true
+}
+
+fn is_segment_of(scene: &Scene, i: usize, e: usize) -> bool {
+    match scene.items.get(i) {
+        Some(item) => item.role == Role::Segment && item.edge == Some(e),
+        None => false,
+    }
+}
+
+fn refused_allow(scene: &Scene) -> Option<Refusal> {
+    let mut k: usize = 0;
+    while k < scene.allows.len() {
+        if let Some(allow) = scene.allows.get(k)
+            && !allow_ok(scene, *allow)
+        {
+            return Some(Refusal::BadAllow(k));
+        }
+        k = k.saturating_add(1);
+    }
+    None
+}
+
+fn allow_ok(scene: &Scene, allow: Allow) -> bool {
+    let second = match allow.b {
+        Some(b) => b < scene.items.len(),
+        None => true,
+    };
+    allow.a < scene.items.len() && second
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::COORD_LIMIT;
+    use alloc::vec;
+
+    fn r(x0: i32, y0: i32, x1: i32, y1: i32) -> Rect {
+        Rect { x0, y0, x1, y1 }
+    }
+
+    fn item(role: Role, rect: Rect, parent: Option<usize>, edge: Option<usize>) -> Item {
+        Item {
+            role,
+            rect,
+            slot: rect,
+            parent,
+            edge,
+        }
+    }
+
+    /// Two boxes joined by one segment, a mark and an edge label.
+    fn good() -> Scene {
+        Scene {
+            canvas: r(0, 0, 100, 40),
+            clearance: 4,
+            items: vec![
+                item(Role::Box, r(0, 0, 20, 20), None, None),
+                item(Role::Box, r(60, 0, 80, 20), None, None),
+                item(Role::Segment, r(20, 9, 60, 11), None, Some(0)),
+                item(Role::Mark, r(55, 7, 60, 13), None, Some(0)),
+                item(Role::Label, r(30, 0, 50, 6), None, Some(0)),
+                item(Role::Label, r(2, 2, 18, 18), Some(0), None),
+            ],
+            edges: vec![Edge {
+                from: 0,
+                to: 1,
+                first: 2,
+                count: 1,
+                trunk: None,
+            }],
+            allows: vec![Allow {
+                rule: Rule::BoxOverlap,
+                a: 0,
+                b: Some(1),
+            }],
+        }
+    }
+
+    fn refusal(change: impl FnOnce(&mut Scene)) -> Option<Refusal> {
+        let mut scene = good();
+        change(&mut scene);
+        admit(scene).err()
+    }
+
+    #[test]
+    fn a_good_scene_is_admitted_unchanged() {
+        assert_eq!(admit(good()).map(|a| a.scene().clone()), Ok(good()));
+        // A self-loop is an ordinary edge, and ink outside its slot is a finding, not a refusal.
+        assert_eq!(refusal(|s| s.edges[0].to = 0), None);
+        assert_eq!(refusal(|s| s.items[5].slot = r(5, 5, 6, 6)), None);
+        assert_eq!(refusal(|s| s.edges[0].trunk = Some(7)), None);
+    }
+
+    #[test]
+    fn whole_scene_refusals() {
+        let extra = item(Role::Box, r(0, 0, 1, 1), None, None);
+        assert_eq!(refusal(|s| s.items.resize(ITEM_LIMIT, extra)), None);
+        assert_eq!(
+            refusal(|s| s.items.resize(ITEM_LIMIT + 1, extra)),
+            Some(Refusal::TooManyItems)
+        );
+        assert_eq!(
+            refusal(|s| s.clearance = -1),
+            Some(Refusal::NegativeClearance)
+        );
+        assert_eq!(refusal(|s| s.canvas = r(0, 0, CANVAS_LIMIT, 1)), None);
+        assert_eq!(
+            refusal(|s| s.canvas = r(-1, 0, CANVAS_LIMIT, 1)),
+            Some(Refusal::BadCanvas)
+        );
+        assert_eq!(
+            refusal(|s| s.canvas = r(5, 0, 4, 1)),
+            Some(Refusal::BadCanvas)
+        );
+    }
+
+    #[test]
+    fn item_refusals() {
+        let far = r(0, 0, COORD_LIMIT + 1, 1);
+        assert_eq!(
+            refusal(|s| s.items[1].rect = far),
+            Some(Refusal::OutOfRange(1))
+        );
+        assert_eq!(
+            refusal(|s| s.items[4].slot = far),
+            Some(Refusal::OutOfRange(4))
+        );
+        assert_eq!(
+            refusal(|s| s.items[4].slot = r(9, 0, 8, 1)),
+            Some(Refusal::MalformedRect(4))
+        );
+        assert_eq!(
+            refusal(|s| s.items[0].slot = r(0, 0, 9, 9)),
+            Some(Refusal::MalformedRect(0))
+        );
+        assert_eq!(
+            refusal(|s| s.items[1].parent = Some(1)),
+            Some(Refusal::BadParent(1))
+        );
+        assert_eq!(
+            refusal(|s| s.items[0].parent = Some(1)),
+            Some(Refusal::BadParent(0))
+        );
+        assert_eq!(
+            refusal(|s| s.items[5].parent = Some(2)),
+            Some(Refusal::BadParent(5))
+        );
+        assert_eq!(
+            refusal(|s| s.items[0].edge = Some(0)),
+            Some(Refusal::BadItemEdge(0))
+        );
+        assert_eq!(
+            refusal(|s| s.items[2].edge = None),
+            Some(Refusal::BadItemEdge(2))
+        );
+        assert_eq!(
+            refusal(|s| s.items[3].edge = None),
+            Some(Refusal::BadItemEdge(3))
+        );
+        assert_eq!(
+            refusal(|s| s.items[3].edge = Some(1)),
+            Some(Refusal::BadItemEdge(3))
+        );
+        assert_eq!(
+            refusal(|s| s.items[4].edge = Some(1)),
+            Some(Refusal::BadItemEdge(4))
+        );
+        let stray = item(Role::Segment, r(0, 30, 9, 31), None, Some(0));
+        assert_eq!(
+            refusal(|s| s.items.push(stray)),
+            Some(Refusal::BadItemEdge(6))
+        );
+    }
+
+    #[test]
+    fn edge_and_allow_refusals() {
+        assert_eq!(refusal(|s| s.edges[0].from = 2), Some(Refusal::BadEdge(0)));
+        assert_eq!(refusal(|s| s.edges[0].to = 99), Some(Refusal::BadEdge(0)));
+        assert_eq!(refusal(|s| s.edges[0].count = 2), Some(Refusal::BadEdge(0)));
+        let empty = Edge {
+            from: 0,
+            to: 1,
+            first: 0,
+            count: 0,
+            trunk: None,
+        };
+        assert_eq!(refusal(|s| s.edges.push(empty)), Some(Refusal::BadEdge(1)));
+        let wild = Edge {
+            from: 0,
+            to: 1,
+            first: usize::MAX,
+            count: 2,
+            trunk: None,
+        };
+        assert_eq!(refusal(|s| s.edges.push(wild)), Some(Refusal::BadEdge(1)));
+        assert_eq!(refusal(|s| s.allows[0].a = 6), Some(Refusal::BadAllow(0)));
+        assert_eq!(
+            refusal(|s| s.allows[0].b = Some(6)),
+            Some(Refusal::BadAllow(0))
+        );
+        assert_eq!(refusal(|s| s.allows[0].b = None), None);
+    }
+}
