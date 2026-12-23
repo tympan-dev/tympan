@@ -88,6 +88,8 @@ pub enum OpKind {
         color: Rgb8,
         /// What it is part of: one number for a series, a set of gridlines or a mark.
         group: usize,
+        /// The pattern of a rule that is not solid, as of a route.
+        dash: Option<Dash>,
     },
     /// A line through data, with round joins and ends. Snapping scales its points and never
     /// moves them to a pixel.

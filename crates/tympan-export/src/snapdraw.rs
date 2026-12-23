@@ -780,6 +780,7 @@ fn snapped_op(
             width,
             color,
             group,
+            dash,
         } => {
             // Across the rule its sides go to pixel edges; along it, its ends do.
             let level = from.y == to.y;
@@ -806,6 +807,12 @@ fn snapped_op(
                 width: high.saturating_sub(low),
                 color: *color,
                 group: *group,
+                // Dash ends on whole pixels, as a route's are.
+                dash: dash.map(|d| Dash {
+                    on: scale.near(d.on),
+                    off: scale.near(d.off),
+                    grid: PIXEL,
+                }),
             }
         }
         // Data is scaled and not moved: a point put on a pixel would show another value.

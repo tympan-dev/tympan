@@ -79,6 +79,14 @@ pub enum ChartPart {
     SeriesName(usize),
     /// The last value beside that name.
     SeriesValue(usize),
+    /// The name of a reference line.
+    Line(usize),
+    /// The name of a band.
+    Band(usize),
+    /// The name of a marked point.
+    Mark(usize),
+    /// The note under that name.
+    MarkNote(usize),
 }
 
 impl fmt::Display for ItemRef {
@@ -99,6 +107,10 @@ impl fmt::Display for ItemRef {
                 ChartPart::YTick(n) => write!(f, "{name}.y[{n}]"),
                 ChartPart::SeriesName(n) => write!(f, "{name}.series[{n}].label"),
                 ChartPart::SeriesValue(n) => write!(f, "{name}.series[{n}].value"),
+                ChartPart::Line(n) => write!(f, "{name}.line[{n}].label"),
+                ChartPart::Band(n) => write!(f, "{name}.band[{n}].label"),
+                ChartPart::Mark(n) => write!(f, "{name}.mark[{n}].label"),
+                ChartPart::MarkNote(n) => write!(f, "{name}.mark[{n}].note"),
             },
         }
     }

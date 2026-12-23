@@ -226,6 +226,11 @@ slug = "value-outside-axis"
 severity = "error"
 description = "A value lies outside the range the axis states. Widen the range or remove from and to; no value is cut off."
 
+[G016]
+slug = "leader-over-data"
+severity = "error"
+description = "The line from a series to its name at the right runs over a point of another series or crosses another such line. Set end_label = false on that series and name it in the subtitle, or give the chart a larger size. This check is tested and not proved."
+
 [A001]
 slug = "unused-allow"
 severity = "error"

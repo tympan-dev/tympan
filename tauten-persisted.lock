@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "61b8469d6226f2d4",
+        "item:crates/tympan-model/src/diag.rs": "68a048c0f0d0f01f",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -73,11 +73,22 @@
         },
         {
           "disposition": "rewritten",
-          "to": "7419df239ec30758",
+          "to": "3fb330b669b829b9",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],
-          "reason": "geometry gains grids: the sizes of tracks and gaps; no report is stored by the tool and readers ignore nothing they need",
+          "reason": "Unreleased: a new diagnostic code, G016, and tested_only lists it; no field or key changed.",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
+        },
+        {
+          "disposition": "rewritten",
+          "to": "ee3209b519203979",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "geometry gains grids: the sizes of tracks and gaps; a report is not stored by the tool",
           "evidence": [
             "schema/report-v1.json"
           ]

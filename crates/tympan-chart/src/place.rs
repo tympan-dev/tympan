@@ -7,12 +7,12 @@
 //! [charts RFC, "Axes, labels and looks"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#axes-labels-and-looks
 
 use tympan_kernel::{Item, Role, Scene};
-use tympan_model::chart::{Chart, Number};
+use tympan_model::chart::{Chart, Number, Series};
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::drawing::{Dash, Drawing, Op, OpKind};
 use tympan_model::figure::Figure;
 use tympan_model::geom::{Point, Rect};
-use tympan_model::id::{ChartPart, ItemRef, ItemTable};
+use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
 use tympan_model::kit::{ColorRole, Feature, Kit, Rgb8, TextStyle};
 use tympan_model::placed::Placed;
 use tympan_model::span::{Located, Span};
@@ -20,6 +20,7 @@ use tympan_model::text::{Measure, Run, TextError};
 
 use crate::digits::Digits;
 use crate::scale::{self, Tick};
+use crate::stroke;
 
 /// An empty rectangle, before the chart's box is measured.
 const NOWHERE: Rect = Rect {
@@ -33,9 +34,18 @@ const U: i32 = 1024;
 /// The chart box of a figure that states no size: with the kit's margins, 830 wide.
 const SIZE: (i32, i32) = (774 * U, 360 * U);
 /// Kit colour roles in the order series take them.
-const HUES: [&str; 5] = ["blue", "jade", "orange", "iris", "slate"];
+const HUES: [&str; 8] = [
+    "blue", "red", "cyan", "orange", "jade", "iris", "pink", "green",
+];
 /// Between the baselines of two names at line ends, at least.
 const NAME_PITCH: i32 = 20 * U;
+/// The least radius of an end dot; series whose ends are closer than two of these have none.
+const LEAST_DOT: i32 = 2560;
+/// From the plot to the names, with one name and with several, whose leaders need room to fan.
+const GAP_ONE: i32 = 13 * U;
+const GAP_FAN: i32 = 22 * U;
+/// A series that ends this far short of the right edge is named beside its last point.
+const SHORT: i32 = 24 * U;
 /// A line, and a line of a series with many points.
 const LINE: i32 = 2560;
 const FINE_LINE: i32 = 1792;
@@ -43,12 +53,32 @@ const FINE_LINE: i32 = 1792;
 const DENSE: usize = 200;
 const END_DOT: i32 = 4608;
 const GAP_DOT: i32 = 3584;
+/// A reference line: its width, its dash and its gap.
+const LEVEL: i32 = 2 * U;
+const LEVEL_DASH: Dash = Dash {
+    on: 6 * U,
+    off: 4 * U,
+    grid: 1,
+};
+/// The colour role of a reference line or band that names none.
+const QUIET: &str = "slate";
+/// Between a label and any line, where there is a choice: more than the rule asks.
+const EASE: i32 = 2 * U;
 
 /// The group of the gridlines and tick stubs; series `n` is group `n + 1`.
 pub(crate) const GRID: usize = 0;
 
 pub(crate) fn series_group(n: usize) -> usize {
     n.saturating_add(1)
+}
+
+/// Reference lines follow the series, and marks follow them.
+fn level_group(chart: &Chart, n: usize) -> usize {
+    series_group(chart.series.len()).saturating_add(n)
+}
+
+fn mark_group(chart: &Chart, n: usize) -> usize {
+    level_group(chart, chart.lines.len()).saturating_add(n)
 }
 
 /// The nearest whole unit from below, and from above.
@@ -139,16 +169,7 @@ impl Sheet<'_> {
         parent: Option<usize>,
         what: ItemRef,
     ) {
-        let start = match at {
-            At::Left => x,
-            At::Centre => x.saturating_sub(set.width() >> 1),
-            At::Right => x.saturating_sub(set.width()),
-        };
-        // Whole units, so that the text sits the same at 1x and 2x.
-        let origin = Point {
-            x: down(start.saturating_add(U >> 1)),
-            y: down(y.saturating_add(U >> 1)),
-        };
+        let origin = origin(&set, at, x, y);
         let ink = set.run.ink;
         if ink.x0 >= ink.x1 || ink.y0 >= ink.y1 {
             return;
@@ -177,6 +198,22 @@ impl Sheet<'_> {
         });
     }
 
+    /// Whether these labels stay in `area`, keep `clearance` from the labels already placed and
+    /// stand clear of every line drawn.
+    fn free(&self, texts: &[Spot<'_>], area: Rect, clearance: i32) -> bool {
+        let strokes = stroke::strokes_of(&self.ops);
+        texts.iter().map(Spot::ink).all(|r| {
+            let inside = r.x0 >= area.x0 && r.y0 >= area.y0 && r.x1 <= area.x1 && r.y1 <= area.y1;
+            let apart = self
+                .items
+                .iter()
+                .filter(|i| i.role == Role::Label)
+                .all(|i| !overlap(grown(r, clearance), i.rect));
+            let eased = grown(r, EASE);
+            inside && apart && !strokes.iter().any(|&s| stroke::meets(s, eased))
+        })
+    }
+
     fn draw(&mut self, kind: OpKind) {
         // Every line and point belongs to the chart's box, item 0.
         self.ops.push(Op { item: 0, kind });
@@ -192,7 +229,65 @@ impl Sheet<'_> {
             width: U,
             color,
             group: GRID,
+            dash: None,
         });
+    }
+}
+
+/// A label where it might stand.
+struct Spot<'a> {
+    set: &'a Set,
+    at: At,
+    x: i32,
+    y: i32,
+}
+
+impl Spot<'_> {
+    /// Where the ink would be: as [`Sheet::label`] places it.
+    fn ink(&self) -> Rect {
+        let origin = origin(self.set, self.at, self.x, self.y);
+        let ink = self.set.run.ink;
+        Rect {
+            x0: origin.x.saturating_add(ink.x0),
+            y0: origin.y.saturating_add(ink.y0),
+            x1: origin.x.saturating_add(ink.x1),
+            y1: origin.y.saturating_add(ink.y1),
+        }
+    }
+}
+
+/// Where a label's baseline starts: on whole units, so that the text sits the same at 1x and 2x.
+fn origin(set: &Set, at: At, x: i32, y: i32) -> Point {
+    let start = match at {
+        At::Left => x,
+        At::Centre => x.saturating_sub(set.width() >> 1),
+        At::Right => x.saturating_sub(set.width()),
+    };
+    Point {
+        x: down(start.saturating_add(U >> 1)),
+        y: down(y.saturating_add(U >> 1)),
+    }
+}
+
+fn grown(r: Rect, by: i32) -> Rect {
+    Rect {
+        x0: r.x0.saturating_sub(by),
+        y0: r.y0.saturating_sub(by),
+        x1: r.x1.saturating_add(by),
+        y1: r.y1.saturating_add(by),
+    }
+}
+
+fn overlap(a: Rect, b: Rect) -> bool {
+    a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+}
+
+/// Where a label centred at `x` stands so as not to leave `frame` on the right.
+fn within_box(set: &Set, x: i32, frame: Rect) -> (At, i32) {
+    if x.saturating_add(set.width() >> 1) > frame.x1 {
+        (At::Right, frame.x1)
+    } else {
+        (At::Centre, x)
     }
 }
 
@@ -238,48 +333,60 @@ enum Side {
     To,
 }
 
-/// The values past one end of the stated range: how many, and the furthest with its series and
-/// row.
-struct Past {
-    count: usize,
-    value: Number,
-    series: usize,
-    row: usize,
+/// Every value the y axis must hold, with what names it in a message: the data, the reference
+/// lines and both ends of each band.
+fn shown(chart: &Chart) -> impl Iterator<Item = (Number, Shown<'_>)> {
+    let data = chart.series.iter().flat_map(|s| {
+        let name = s.label.as_ref().unwrap_or(&s.column).value.as_str();
+        let rows = s.values.iter().enumerate();
+        rows.filter_map(move |(row, v)| Some(((*v)?, Shown::Row(name, row))))
+    });
+    let lines = chart.lines.iter().map(|l| l.y.value).enumerate();
+    let lines = lines.map(|(n, v)| (v, Shown::Line(n)));
+    let bands = chart.bands.iter().enumerate().flat_map(|(n, b)| {
+        let (low, high) = b.y.value;
+        [(low, Shown::Band(n)), (high, Shown::Band(n))]
+    });
+    data.chain(lines).chain(bands)
 }
 
-fn past(chart: &Chart, side: Side) -> Option<Past> {
+#[derive(Clone, Copy)]
+enum Shown<'a> {
+    Row(&'a str, usize),
+    Line(usize),
+    Band(usize),
+}
+
+/// The values past one end of the stated range: how many, and the furthest.
+struct Past<'a> {
+    count: usize,
+    value: Number,
+    what: Shown<'a>,
+}
+
+fn past(chart: &Chart, side: Side) -> Option<Past<'_>> {
     let bound = match side {
         Side::From => chart.y.from.as_ref(),
         Side::To => chart.y.to.as_ref(),
     }?
     .value;
-    let mut found: Option<Past> = None;
-    for (series, s) in chart.series.iter().enumerate() {
-        for (row, value) in s.values.iter().enumerate() {
-            let Some(value) = *value else { continue };
-            let beyond = match side {
-                Side::From => value < bound,
-                Side::To => value > bound,
-            };
-            if !beyond {
-                continue;
-            }
-            let count = found.as_ref().map_or(0, |p| p.count).saturating_add(1);
-            let further = found.as_ref().is_none_or(|p| match side {
-                Side::From => value < p.value,
-                Side::To => value > p.value,
-            });
-            match &mut found {
-                Some(p) if !further => p.count = count,
-                _ => {
-                    found = Some(Past {
-                        count,
-                        value,
-                        series,
-                        row,
-                    });
-                }
-            }
+    let mut found: Option<Past<'_>> = None;
+    for (value, what) in shown(chart) {
+        let beyond = match side {
+            Side::From => value < bound,
+            Side::To => value > bound,
+        };
+        if !beyond {
+            continue;
+        }
+        let count = found.as_ref().map_or(0, |p| p.count).saturating_add(1);
+        let further = found.as_ref().is_none_or(|p| match side {
+            Side::From => value < p.value,
+            Side::To => value > p.value,
+        });
+        match &mut found {
+            Some(p) if !further => p.count = count,
+            _ => found = Some(Past { count, value, what }),
         }
     }
     found
@@ -292,8 +399,11 @@ fn outside(figure: &Figure, chart: &Chart, side: Side) -> Option<Diagnostic> {
         Side::From => ("from", chart.y.from.as_ref()?, "below", "least"),
         Side::To => ("to", chart.y.to.as_ref()?, "above", "greatest"),
     };
-    let series = chart.series.get(past.series)?;
-    let name = series.label.as_ref().unwrap_or(&series.column);
+    let what = match past.what {
+        Shown::Row(name, row) => format!("{name}, row {}", row.saturating_add(1)),
+        Shown::Line(n) => format!("lines[{n}]"),
+        Shown::Band(n) => format!("bands[{n}]"),
+    };
     let (values, are) = if past.count == 1 {
         ("value", "is")
     } else {
@@ -302,14 +412,12 @@ fn outside(figure: &Figure, chart: &Chart, side: Side) -> Option<Diagnostic> {
     let mut diagnostic = Diagnostic::new(
         Code::G014,
         format!(
-            "{} {values} of the chart {are} {beyond} {} = {}; the {furthest} is {} ({}, row {}). \
+            "{} {values} of the chart {are} {beyond} {} = {}; the {furthest} is {} ({what}). \
              Every value must be shown: widen `{key}` or remove it.",
             past.count,
             bound.path,
             bound.value.written(bound.value.places()),
             past.value.written(past.value.places()),
-            name.value,
-            past.row.saturating_add(1),
         ),
     );
     diagnostic
@@ -333,12 +441,7 @@ pub struct Widening {
 /// candidate: whoever offers it runs it first.
 #[must_use]
 pub fn widenings(chart: &Chart) -> Vec<Widening> {
-    let values = || {
-        chart
-            .series
-            .iter()
-            .flat_map(|s| s.values.iter().flatten().map(|v| v.parts()))
-    };
+    let values = || shown(chart).map(|(v, _)| v.parts());
     let (Some(least), Some(greatest)) = (values().min(), values().max()) else {
         return Vec::new();
     };
@@ -375,12 +478,7 @@ pub fn widenings(chart: &Chart) -> Vec<Widening> {
 
 /// The range that holds every value, or the stated one when every value is inside it.
 fn range(figure: &Figure, chart: &Chart) -> Result<Range, Vec<Diagnostic>> {
-    let values = || {
-        chart
-            .series
-            .iter()
-            .flat_map(|s| s.values.iter().flatten().map(|v| v.parts()))
-    };
+    let values = || shown(chart).map(|(v, _)| v.parts());
     let (mut low, mut high) = (values().min().unwrap_or(0), values().max().unwrap_or(0));
     if low == high {
         let one = Number::ONE.parts();
@@ -454,8 +552,9 @@ fn colors(figure: &Figure, chart: &Chart, kit: &Kit) -> Result<Vec<ColorRole>, D
                 let message = match name {
                     Some(name) => format!("{path}: the kit has no colour `{name}`."),
                     None => format!(
-                        "{path}: there are more series than colours to give them; name a \
-                         `color` for each."
+                        "{path}: there are {} series colours, all taken; name a `color` for \
+                         this series.",
+                        HUES.len()
                     ),
                 };
                 let mut diagnostic = Diagnostic::new(Code::K003, message);
@@ -467,16 +566,57 @@ fn colors(figure: &Figure, chart: &Chart, kit: &Kit) -> Result<Vec<ColorRole>, D
 }
 
 /// One series as it will be drawn.
+/// The colours of a reference line or band.
+#[expect(
+    clippy::result_large_err,
+    reason = "a diagnostic is what a run returns"
+)]
+fn role(
+    figure: &Figure,
+    chart: &Chart,
+    kit: &Kit,
+    color: Option<&Located<Name>>,
+) -> Result<ColorRole, Diagnostic> {
+    let name = color.map_or(QUIET, |c| c.value.as_str());
+    let found = kit.colors.iter().find(|(n, _)| n.as_str() == name);
+    found.map(|(_, role)| *role).ok_or_else(|| {
+        let (path, span) = color.map_or((chart.name.path.as_str(), chart.span), |c| {
+            (c.path.as_str(), c.span)
+        });
+        let message = format!("{path}: the kit has no colour `{name}`.");
+        let mut diagnostic = Diagnostic::new(Code::K003, message);
+        diagnostic.subjects.push(figure.subject(None, path, span));
+        diagnostic
+    })
+}
+
+/// The most decimals any value of a series is written with.
+fn places(series: &Series) -> u32 {
+    let all = series.values.iter().flatten();
+    all.map(|v| v.places()).max().unwrap_or(0)
+}
+
+/// A value as a label writes it: with at least `least` decimals and never fewer than it has, so
+/// that nothing is rounded, and the unit of the axis.
+fn worded(chart: &Chart, value: Number, least: u32) -> String {
+    let written = value.written(least.max(value.places()));
+    match chart.y.unit.as_ref().map(|u| u.value.as_str()) {
+        Some(unit) if unit.starts_with(['%', '\u{b0}']) => format!("{written}{unit}"),
+        Some(unit) => format!("{written} {unit}"),
+        None => written,
+    }
+}
+
 struct Trace {
     /// The unbroken runs of points.
     runs: Vec<Vec<Point>>,
     color: ColorRole,
-    name: Set,
-    value: Set,
+    /// The name and the last value, unless the series asks for none.
+    end: Option<(Set, Set)>,
 }
 
 impl Trace {
-    fn end(&self) -> Point {
+    fn last(&self) -> Point {
         self.runs
             .last()
             .and_then(|r| r.last())
@@ -485,27 +625,45 @@ impl Trace {
     }
 }
 
-/// Where the names at line ends stand: as near their lines as they can be, `NAME_PITCH` apart
-/// and within `[low, high]`.
+/// Where the names at line ends stand, `NAME_PITCH` apart and within `[low, high]`, in the
+/// order of their lines: names that would collide form a group centred on the ends it names,
+/// so that no leader leans further than it must and no two cross.
 fn spread(ends: &[i32], low: i32, high: i32) -> Vec<i32> {
     let mut order: Vec<usize> = (0..ends.len()).collect();
     order.sort_by_key(|&i| ends.get(i).copied());
-    let mut at: Vec<i32> = order.iter().filter_map(|&i| ends.get(i).copied()).collect();
-    // Down from the top, then up from the bottom.
-    let mut floor = low;
-    for y in &mut at {
-        *y = (*y).max(floor);
-        floor = y.saturating_add(NAME_PITCH);
-    }
-    let mut ceiling = high;
-    for y in at.iter_mut().rev() {
-        *y = (*y).min(ceiling);
-        ceiling = y.saturating_sub(NAME_PITCH);
+    let pitch = i64::from(NAME_PITCH);
+    // Each group: how many names, and the sum of the first position each of them asks for.
+    let mut groups: Vec<(i64, i64)> = Vec::new();
+    let start = |(count, sum): (i64, i64)| {
+        let room = i64::from(high).saturating_sub(count.saturating_sub(1).saturating_mul(pitch));
+        let mean = sum.checked_div_euclid(count).unwrap_or(0);
+        mean.min(room).max(i64::from(low))
+    };
+    for &i in &order {
+        let mut group = (1, ends.get(i).map_or(0, |&y| i64::from(y)));
+        while let Some(&above) = groups.last() {
+            let foot = start(above).saturating_add(above.0.saturating_mul(pitch));
+            if foot <= start(group) {
+                break;
+            }
+            groups.pop();
+            let shift = group.0.saturating_mul(above.0).saturating_mul(pitch);
+            group = (
+                above.0.saturating_add(group.0),
+                above.1.saturating_add(group.1).saturating_sub(shift),
+            );
+        }
+        groups.push(group);
     }
     let mut out = vec![0; ends.len()];
-    for (&i, &y) in order.iter().zip(&at) {
-        if let Some(slot) = out.get_mut(i) {
-            *slot = y;
+    let mut next = order.iter();
+    for group in groups {
+        let mut y = start(group);
+        for _ in 0..group.0 {
+            if let Some(slot) = next.next().and_then(|&i| out.get_mut(i)) {
+                *slot = i32::try_from(y).unwrap_or(high);
+            }
+            y = y.saturating_add(pitch);
         }
     }
     out
@@ -611,6 +769,7 @@ pub fn place(
     };
 
     let y = range(figure, chart)?;
+    let axis_places = y.places;
     let points = scale::points(&chart.x);
     let (first, last) = (
         points.first().copied().unwrap_or(0),
@@ -620,8 +779,13 @@ pub fn place(
     // Room to the left for the y labels, to the right for the names, below for the x labels.
     let mut y_labels = Vec::new();
     let mut y_width = 0;
-    for &tick in &y.ticks {
-        let written = Number::from_parts(tick).map_or_else(String::new, |n| n.written(y.places));
+    let mut written: Vec<String> = y
+        .ticks
+        .iter()
+        .map(|&t| Number::from_parts(t).map_or_else(String::new, |n| n.written(y.places)))
+        .collect();
+    scale::alike(&mut written);
+    for (&tick, written) in y.ticks.iter().zip(written) {
         let mut set = sheet
             .set(&written, &note, &chart.name.path, chart.span)
             .map_err(one)?;
@@ -633,26 +797,23 @@ pub fn place(
     let mut names = Vec::new();
     let mut end_width = 0;
     for series in &chart.series {
+        if !series.end_label {
+            names.push(None);
+            continue;
+        }
         let shown = series.label.as_ref().unwrap_or(&series.column);
         let name_set = sheet
             .set(&shown.value, &strong, &shown.path, shown.span)
             .map_err(one)?;
-        let places = series
-            .values
-            .iter()
-            .flatten()
-            .map(|v| v.places())
-            .max()
-            .unwrap_or(0);
         let end = series.values.iter().rev().flatten().next();
-        let written = end.map_or_else(String::new, |v| v.written(places));
+        let written = end.map_or_else(String::new, |v| v.written(places(series)));
         // A single number keeps the font's own spacing: only a column of them is evened.
         let value_set = sheet
             .set(&written, &edge, &series.column.path, series.column.span)
             .map_err(one)?;
         let pair = name_set.width().saturating_add(6 * U);
         end_width = end_width.max(pair.saturating_add(value_set.width()));
-        names.push((name_set, value_set));
+        names.push(Some((name_set, value_set)));
     }
 
     let mut plot_top = frame.y0.saturating_add(8 * U);
@@ -677,10 +838,21 @@ pub fn place(
     // Gridlines are centred on the half unit, so that at 1x one fills one pixel.
     let after = frame.x0.saturating_add(y_width).saturating_add(11 * U - 1);
     let x0 = down(after).saturating_add(U >> 1);
-    let before = frame.x1.saturating_sub(end_width).saturating_sub(13 * U);
+    let gap = if chart.series.iter().filter(|s| s.end_label).count() > 1 {
+        GAP_FAN
+    } else {
+        GAP_ONE
+    };
+    // With no names the plot takes the box, less a dot's radius.
+    let beside = if end_width > 0 {
+        end_width.saturating_add(gap)
+    } else {
+        6 * U
+    };
+    let before = frame.x1.saturating_sub(beside);
     let x1 = down(before).saturating_add(U >> 1);
     let room = x1.saturating_sub(x0).max(U);
-    let widest = if points.len() > 1 { 56 * U } else { U };
+    let widest = if points.len() > 1 { 72 * U } else { U };
     let most = usize::try_from(room.checked_div(widest.max(U)).unwrap_or(1))
         .unwrap_or(1)
         .saturating_add(1);
@@ -701,6 +873,25 @@ pub fn place(
     let wide = x1.saturating_sub(x0);
     let place_x = |v: i128| scale::along(v, first, last, wide).map_or(x0, |d| x0.saturating_add(d));
 
+    // Bands lie under everything.
+    let mut bands = Vec::new();
+    for band in &chart.bands {
+        let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
+        let (low, high) = band.y.value;
+        let (top, foot) = (place_y(high.parts()), place_y(low.parts()));
+        let corner = |x: i32, y: i32| Point { x, y };
+        sheet.draw(OpKind::Polygon {
+            points: vec![
+                corner(x0, top),
+                corner(x1, top),
+                corner(x1, foot),
+                corner(x0, foot),
+            ],
+            fill: mix(kit.paper, color.line, 14),
+        });
+        bands.push((top, foot, color));
+    }
+
     for (n, (tick, set)) in y_labels.into_iter().enumerate() {
         let at = place_y(tick);
         let color = if at == bottom { base } else { grid };
@@ -719,14 +910,17 @@ pub fn place(
             .map_err(one)?;
         let what = ItemRef::Chart(name.clone(), ChartPart::XTick(n));
         let y = bottom.saturating_add(22 * U);
-        sheet.label(set, At::Centre, at, y, kit.muted, Some(0), what);
+        // A label that would leave the box ends at its edge.
+        let (side, x) = within_box(&set, at, frame);
+        sheet.label(set, side, x, y, kit.muted, Some(0), what);
         if let Some(period) = &tick.period {
             let set = sheet
                 .set(period, &strong, &chart.name.path, chart.span)
                 .map_err(one)?;
             let what = ItemRef::Chart(name.clone(), ChartPart::XPeriod(n));
             let y = bottom.saturating_add(40 * U);
-            sheet.label(set, At::Centre, at, y, kit.ink, Some(0), what);
+            let (side, x) = within_box(&set, at, frame);
+            sheet.label(set, side, x, y, kit.ink, Some(0), what);
         }
     }
 
@@ -735,7 +929,7 @@ pub fn place(
         .iter()
         .zip(hues)
         .zip(names)
-        .map(|((series, color), (name, value))| {
+        .map(|((series, color), end)| {
             let mut runs: Vec<Vec<Point>> = vec![Vec::new()];
             for (at, v) in points.iter().zip(&series.values) {
                 match v {
@@ -752,14 +946,24 @@ pub fn place(
                 }
             }
             runs.retain(|r| !r.is_empty());
-            Trace {
-                runs,
-                color,
-                name,
-                value,
-            }
+            Trace { runs, color, end }
         })
         .collect();
+
+    let mut levels = Vec::new();
+    for (n, level) in chart.lines.iter().enumerate() {
+        let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
+        let y = place_y(level.y.value.parts());
+        sheet.draw(OpKind::Rule {
+            from: Point { x: x0, y },
+            to: Point { x: x1, y },
+            width: LEVEL,
+            color: color.line,
+            group: level_group(chart, n),
+            dash: Some(LEVEL_DASH),
+        });
+        levels.push((y, color));
+    }
 
     let width = if points.len() > DENSE {
         FINE_LINE
@@ -803,74 +1007,295 @@ pub fn place(
             }
         }
     }
-    // An end dot, unless it would hide or be hidden by another series' end.
-    let ends: Vec<Point> = traces.iter().map(Trace::end).collect();
+    // End dots, all of one size: small enough that the closest two stay apart. Ends closer
+    // than the smallest dots are one place, and neither is marked.
+    let ends: Vec<Point> = traces.iter().map(Trace::last).collect();
+    let apart = |n: usize, m: usize| {
+        let (a, b) = (ends.get(n)?, ends.get(m)?);
+        let (dx, dy) = (a.x.saturating_sub(b.x), a.y.saturating_sub(b.y));
+        Some(dx.saturating_abs().max(dy.saturating_abs()))
+    };
+    let others = |n: usize| {
+        let count = ends.len();
+        (0..count)
+            .filter(move |&m| m != n)
+            .filter_map(move |m| apart(n, m))
+    };
+    let closest = (0..ends.len())
+        .flat_map(others)
+        .filter(|&d| d >= 2 * LEAST_DOT)
+        .min();
+    let radius = closest.map_or(END_DOT, |d| (d >> 1).min(END_DOT));
     for (n, (trace, end)) in traces.iter().zip(&ends).enumerate() {
-        let near = ends.iter().enumerate().any(|(m, other)| {
-            let dx = i64::from(end.x.saturating_sub(other.x));
-            let dy = i64::from(end.y.saturating_sub(other.y));
-            let reach = i64::from(2 * END_DOT);
-            let apart = dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy));
-            m != n && apart < reach.saturating_mul(reach)
-        });
-        if !near {
+        if trace.end.is_some() && others(n).all(|d| d >= 2 * LEAST_DOT) {
             sheet.draw(OpKind::Dot {
                 centre: *end,
-                radius: END_DOT,
+                radius,
                 color: trace.color.line,
                 group: series_group(n),
             });
         }
     }
-    let rows: Vec<i32> = ends.iter().map(|e| e.y).collect();
+    // A series that stops short is named beside its last point where there is room; the others,
+    // and those with none, in a column at the right.
+    let area = Rect {
+        x0,
+        y0: frame.y0,
+        x1: frame.x1,
+        y1: bottom.saturating_sub(2 * U),
+    };
+    let mut named = Vec::new();
+    let mut short = Vec::new();
+    for (n, (trace, end)) in traces.into_iter().zip(ends).enumerate() {
+        if let Some(pair) = trace.end {
+            let entry = (n, end, trace.color, pair);
+            if x1.saturating_sub(end.x) > SHORT {
+                short.push(entry);
+            } else {
+                named.push(entry);
+            }
+        }
+    }
+    let mut column = Vec::new();
+    for (n, end, color, (shown, value)) in short {
+        let wide = shown
+            .width()
+            .saturating_add(6 * U)
+            .saturating_add(value.width());
+        let level = end.y.saturating_add(value.run.ink.y0.saturating_abs() >> 1);
+        let middle = end.x.saturating_sub(wide >> 1);
+        let choices = [
+            (end.x.saturating_add(10 * U), level),
+            (middle, end.y.saturating_sub(10 * U)),
+            (middle, end.y.saturating_add(20 * U)),
+            (end.x.saturating_sub(wide.saturating_add(10 * U)), level),
+        ];
+        let after = |x: i32| x.saturating_add(shown.width()).saturating_add(6 * U);
+        let found = choices.iter().copied().find(|&(x, y)| {
+            let spot = |set, x| Spot {
+                set,
+                at: At::Left,
+                x,
+                y,
+            };
+            let pair = [spot(&shown, x), spot(&value, after(x))];
+            sheet.free(&pair, area, kit.spacing.clearance)
+        });
+        match found {
+            Some((x, y)) => {
+                let second = after(x);
+                let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
+                sheet.label(shown, At::Left, x, y, color.text, Some(0), what);
+                let what = ItemRef::Chart(name.clone(), ChartPart::SeriesValue(n));
+                sheet.label(value, At::Left, second, y, kit.muted, Some(0), what);
+            }
+            None => column.push((n, end, color, (shown, value))),
+        }
+    }
+    named.extend(column);
+    let rows: Vec<i32> = named.iter().map(|(_, end, ..)| end.y).collect();
     let at = spread(&rows, y0, bottom);
-    for (n, ((trace, y), end)) in traces.into_iter().zip(at).zip(ends).enumerate() {
+    let x = x1.saturating_add(gap).saturating_sub(U);
+    for ((n, end, color, _), &y) in named.iter().zip(&at) {
         // A leader, where the name has left the end of its line.
         if y.saturating_sub(end.y).saturating_abs() > 3 * U || x1.saturating_sub(end.x) > U {
-            let bend = Point {
-                x: x1.saturating_add(5 * U),
+            let from = Point {
+                x: end.x.saturating_add(5 * U),
                 y: end.y,
             };
+            let bend = Point {
+                x: x1.saturating_add(7 * U),
+                y: end.y,
+            };
+            let to = Point {
+                x: x.saturating_sub(3 * U),
+                y,
+            };
             sheet.draw(OpKind::Line {
-                points: vec![
-                    Point {
-                        x: end.x.saturating_add(5 * U),
-                        y: end.y,
-                    },
-                    bend,
-                    Point {
-                        x: x1.saturating_add(9 * U),
-                        y,
-                    },
-                ],
+                points: vec![from, bend, to],
                 width: U,
-                color: trace.color.line,
-                group: series_group(n),
+                color: color.line,
+                group: series_group(*n),
             });
         }
-        let baseline = y.saturating_add(trace.value.run.ink.y0.saturating_abs() >> 1);
-        let x = x1.saturating_add(12 * U);
-        let after = x.saturating_add(trace.name.width()).saturating_add(6 * U);
+    }
+    for ((n, _, color, (shown, value)), y) in named.into_iter().zip(at) {
+        let baseline = y.saturating_add(value.run.ink.y0.saturating_abs() >> 1);
+        let after = x.saturating_add(shown.width()).saturating_add(6 * U);
         let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
-        sheet.label(
-            trace.name,
-            At::Left,
-            x,
-            baseline,
-            trace.color.text,
-            Some(0),
-            what,
-        );
+        sheet.label(shown, At::Left, x, baseline, color.text, Some(0), what);
         let what = ItemRef::Chart(name.clone(), ChartPart::SeriesValue(n));
-        sheet.label(
-            trace.value,
-            At::Left,
-            after,
-            baseline,
-            kit.muted,
-            Some(0),
-            what,
-        );
+        sheet.label(value, At::Left, after, baseline, kit.muted, Some(0), what);
+    }
+
+    let area = Rect {
+        x0: x0.saturating_add(2 * U),
+        y0: frame.y0,
+        x1: x1.saturating_sub(2 * U),
+        y1: bottom.saturating_sub(2 * U),
+    };
+    let clearance = kit.spacing.clearance;
+
+    // Marked points are tied to a place, so they are placed first.
+    let hues = colors(figure, chart, kit).map_err(one)?;
+    for (n, mark) in chart.marks.iter().enumerate() {
+        let series = chart.series.get(mark.series);
+        let value = series.and_then(|s| s.values.get(mark.row).copied().flatten());
+        let (Some(series), Some(value), Some(&along)) = (series, value, points.get(mark.row))
+        else {
+            continue;
+        };
+        let at = Point {
+            x: place_x(along),
+            y: place_y(value.parts()),
+        };
+        let color = hues.get(mark.series).map_or(kit.ink, |c| c.line);
+        let group = mark_group(chart, n);
+        sheet.draw(OpKind::Dot {
+            centre: at,
+            radius: END_DOT,
+            color,
+            group,
+        });
+        let word = |text: &str| {
+            text.replace("{x}", &scale::moment(&chart.x, mark.row))
+                .replace("{y}", &worded(chart, value, places(series)))
+        };
+        let text = word(&mark.label.value);
+        let label = sheet
+            .set(&text, &strong, &mark.label.path, mark.label.span)
+            .map_err(one)?;
+        let second = match &mark.note {
+            Some(t) => {
+                let set = sheet.set(&word(&t.value), &note, &t.path, t.span);
+                Some(set.map_err(one)?)
+            }
+            None => None,
+        };
+        let (under, over) = if second.is_some() {
+            (18 * U, 34 * U)
+        } else {
+            (0, 14 * U)
+        };
+        let up_over = over.saturating_neg();
+        // From the point to the first baseline: near it, then further with a leader.
+        let choices = [
+            (At::Left, 14 * U, up_over, false),
+            (At::Right, -14 * U, up_over, false),
+            (At::Left, 14 * U, -4 * U, false),
+            (At::Right, -14 * U, -4 * U, false),
+            (At::Left, 14 * U, 24 * U, false),
+            (At::Right, -14 * U, 24 * U, false),
+            (At::Centre, 0, up_over.saturating_add(2 * U), false),
+            (At::Centre, 0, 26 * U, false),
+            (At::Left, 22 * U, -64 * U, true),
+            (At::Right, -22 * U, -64 * U, true),
+            (At::Left, 22 * U, 56 * U, true),
+            (At::Right, -22 * U, 56 * U, true),
+        ];
+        let fits = |&(side, dx, dy, _): &(At, i32, i32, bool)| {
+            let x = at.x.saturating_add(dx);
+            let y = at.y.saturating_add(dy);
+            let mut all = vec![Spot {
+                set: &label,
+                at: side,
+                x,
+                y,
+            }];
+            if let Some(set) = &second {
+                let y = y.saturating_add(under);
+                all.push(Spot {
+                    set,
+                    at: side,
+                    x,
+                    y,
+                });
+            }
+            sheet.free(&all, area, clearance)
+        };
+        let fallback = (At::Left, 14 * U, up_over, false);
+        let (side, dx, dy, led) = choices.iter().copied().find(fits).unwrap_or(fallback);
+        let x = at.x.saturating_add(dx);
+        let y = at.y.saturating_add(dy);
+        if led {
+            let (across, down_to) = (dx.signum(), dy.signum());
+            let from = Point {
+                x: at.x.saturating_add(across.saturating_mul(5 * U)),
+                y: at.y.saturating_add(down_to.saturating_mul(5 * U)),
+            };
+            let to = Point {
+                x: x.saturating_sub(across.saturating_mul(6 * U)),
+                y: y.saturating_sub(4 * U),
+            };
+            sheet.draw(OpKind::Line {
+                points: vec![from, to],
+                width: U,
+                color,
+                group,
+            });
+        }
+        let what = ItemRef::Chart(name.clone(), ChartPart::Mark(n));
+        sheet.label(label, side, x, y, kit.ink, Some(0), what);
+        if let Some(set) = second {
+            let what = ItemRef::Chart(name.clone(), ChartPart::MarkNote(n));
+            let y = y.saturating_add(under);
+            sheet.label(set, side, x, y, kit.muted, Some(0), what);
+        }
+    }
+
+    // A level's name is at one side or the other of its line; a band's at an edge of its tint.
+    let across = [
+        (At::Left, x0.saturating_add(8 * U)),
+        (At::Right, x1.saturating_sub(8 * U)),
+        (At::Centre, x0.saturating_add(wide >> 1)),
+        (At::Centre, x0.saturating_add(wide >> 2)),
+        (At::Centre, x1.saturating_sub(wide >> 2)),
+    ];
+    let mut named_levels = Vec::new();
+    for (n, (level, &(y, color))) in chart.lines.iter().zip(&levels).enumerate() {
+        let Some(label) = &level.label else { continue };
+        let value = worded(chart, level.y.value, axis_places);
+        let text = label.value.replace("{y}", &value);
+        let rows = vec![y.saturating_sub(9 * U), y.saturating_add(20 * U)];
+        named_levels.push((ChartPart::Line(n), label, text, rows, color));
+    }
+    for (n, (band, &(top, foot, color))) in chart.bands.iter().zip(&bands).enumerate() {
+        let Some(label) = &band.label else { continue };
+        let (low, high) = band.y.value;
+        let low = low.written(axis_places.max(low.places()));
+        let range = format!("{low} to {}", worded(chart, high, axis_places));
+        let text = label.value.replace("{y}", &range);
+        let rows = vec![
+            top.saturating_sub(9 * U),
+            top.saturating_add(18 * U),
+            foot.saturating_add(20 * U),
+            foot.saturating_sub(9 * U),
+        ];
+        named_levels.push((ChartPart::Band(n), label, text, rows, color));
+    }
+    for (part, label, text, rows, color) in named_levels {
+        let set = sheet
+            .set(&text, &strong, &label.path, label.span)
+            .map_err(one)?;
+        let first = rows.first().copied().unwrap_or(y0);
+        let fallback = (At::Left, x0.saturating_add(8 * U), first);
+        let spots = across
+            .iter()
+            .flat_map(|&(side, x)| rows.iter().map(move |&y| (side, x, y)));
+        let (side, x, y) = spots
+            .into_iter()
+            .find(|&(at, x, y)| {
+                let spot = Spot {
+                    set: &set,
+                    at,
+                    x,
+                    y,
+                };
+                sheet.free(&[spot], area, clearance)
+            })
+            .unwrap_or(fallback);
+        let what = ItemRef::Chart(name.clone(), part);
+        sheet.label(set, side, x, y, color.text, Some(0), what);
     }
 
     let scene = Scene {
