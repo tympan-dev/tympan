@@ -1,0 +1,250 @@
+# Tympan: a guide for agents
+
+You write a small TOML file that says what the boxes are, how they sit on a grid and what joins
+them. Tympan sizes everything, routes the edges, places the labels, checks the result and draws
+it. You never give coordinates and nothing places boxes for you (no sequence diagrams, charts
+or text wrapping yet). A report says `ok` only when the checker passed the finished geometry:
+no overlaps, nothing off the canvas, every label inside its room. It does not judge taste.
+
+## A figure
+
+```toml figure.toml
+[figure]
+title = "Orders through a print shop"
+alt = "Orders come in, are proofed, printed and sent out. A bad proof goes back."
+areas = """
+intake  proof  press  dispatch
+.       .      paper  .
+"""
+[box.intake]
+label = "Orders"
+note = "by mail or in person"
+color = "blue"
+[box.proof]
+label = "Proof"
+[box.paper]
+label = "Paper"
+symbol = "store"
+color = "jade"
+[box.press]
+label = "Press"
+color = "iris"
+[box.dispatch]
+label = "Dispatch"
+[[edge]]
+from = "intake"
+to = "proof"
+label = "files"
+[[edge]]
+from = "proof"
+to = "press"
+label = "signed off"
+[[edge]]
+from = "paper"
+to = "press"
+[[edge]]
+from = "press"
+to = "dispatch"
+[[edge]]
+from = "proof"
+to = "intake"
+label = "needs changes"
+lane = "below"
+```
+
+- `areas` is a picture of the grid: one line per row, one word per cell, `.` for empty. A name
+  repeated over a rectangle spans it. Every `[box.<id>]` is named in exactly one `areas`. Ids
+  match `[a-z][a-z0-9_-]*`. A **container** is a box with its own `areas`.
+- Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. An edge
+  takes the colour of the box it enters, if that box has a `color`, else grey. Symbols: `store`, `queue`, `service`,
+  `document`, `screen`. `\n` in a text breaks the line; nothing wraps by itself.
+
+Every key there is (an unknown one is an error):
+
+| Table | Keys |
+|---|---|
+| `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (refused for now) |
+| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `style`, `text` |
+| a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
+| `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `color`, `lane`, `from_port`, `to_port`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
+
+`style` and `text` name kit roles, rarely needed. An edge without an `id` is `edge[n]`, from 0.
+
+## The loop: write, check, fix, look, refine
+
+```console
+$ tympan check figure.toml --format text
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 289
+$ tympan render figure.toml -o figure.png
+```
+
+Without `--format text` you get JSON. Exit status 0: passed. 1: findings. 2: the input could
+not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. Then **open
+the PNG and look**: the checker does not report crossings yet, nor detours, needless bends or
+small type. `--theme dark` draws the dark theme; `--themes light,dark` draws
+`figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
+
+## Choosing an arrangement
+
+Put joined boxes in neighbouring cells:
+
+| What you have | Arrange it as |
+|---|---|
+| A pipeline | One row, in order |
+| A side branch or a store | A second row, under the box it belongs to |
+| Several sources, one sink | A column of sources; the sink beside them, spanning their rows |
+| One source, several sinks, or a hub | Mirrored or centred, spanning rows; or a container of the sinks |
+| A way back (retry, feedback) | An edge with `lane = "below"` or `"above"`, so it goes round |
+| Parts of one thing | A container, with one edge to the whole rather than one per part |
+
+**Aiming for a width.** Box text is 16 canvas units and edge labels 14. Placed narrower than
+the `canvas` width that `check` prints, type shrinks in proportion. For 1000 px keep the canvas
+near 1100 at most: fewer columns (stack a container's children, bend a pipeline into a second
+row), `\n` in long labels; then `render --width 1000` and look.
+
+## Refining without disturbing the rest
+
+Keep the version you are changing, edit, and ask what the edit did:
+
+```console
+$ cp figure.toml before.toml
+```
+```toml into figure.toml
+[[edge]]
+from = "proof"
+to = "press"
+label = "signed off by the client"
+```
+
+```console
+$ tympan check figure.toml --before before.toml --format text
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 858 x 289
+
+changes against before.toml:
+  source: edge[1].label "signed off" -> "signed off by the client"
+  canvas: 770 x 289 -> 858 x 289
+  what the edit names:
+    resized edge[1].label: 66.04 x 13.48 -> 154.04 x 13.48, its corner 0.07 left
+    same path, new lengths: edge[1]
+  what followed:
+    moved 88 right: edge[2], edge[3], press, dispatch, paper
+  unmoved: 7 other(s)
+```
+
+Read it as: did only what I meant happen? Here what is right of the label moved 88 to make room,
+and nothing else. In JSON this is `changes`; an unusable old version is the error S023. With
+`-` it is read from standard input: `git show HEAD:figure.toml | tympan check figure.toml --before -`.
+
+**Look hard at `rerouted`.** Edges are routed afresh on every run, so an edit elsewhere (even a
+longer title) can send one another way. Pin it with `lane`, `from_port` or `to_port`.
+
+**A longer edge label with nothing else moving.** Take the gap as it is now (the next box's
+`x` minus this box's `x + width`, from `check --geometry`), pin it in `column_gap`, and break
+the label with `\n` until `check` passes (G004 says by how much it is too wide; a gap holds a
+label about 20 narrower than itself). The gap above was 104 before the edit:
+
+```toml into figure.toml
+[figure]
+column_gap = ["fit", 104, "fit"]
+[[edge]]
+from = "proof"
+to = "press"
+label = "signed off\nby the client"
+```
+
+```console
+$ tympan check figure.toml --before before.toml --format text
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 289
+
+changes against before.toml:
+  source: figure.column_gap added ["fit", 104, "fit"]
+  source: edge[1].label "signed off" -> "signed off\nby the client"
+  what the edit names:
+    resized edge[1].label: 66.04 x 13.48 -> 82.7 x 31.31, its corner 8.21 left, 18 up
+  unmoved: 13 other(s)
+```
+
+What moves what: a longer text widens its column or gap, and what is right of or below it moves.
+A box fills its column, so one wide neighbour stretches it (`align = "start"` or `"center"`
+keeps its own size), and boxes in one row are equally tall. `label_offset` moves its label
+alone. `offset` moves its box and the lines that end on it, **but can move more**: if the nudge
+straightens or bends an edge, the gap that held the bend is resized and everything beyond moves
+([#115](https://github.com/tympan-dev/tympan/issues/115)). Check with `--before`.
+
+### Which override for which wish
+
+Take the first row that can say it.
+
+| The wish | Write |
+|---|---|
+| "These belong together / in one line" | Change `areas` |
+| "A bit more room between these columns" | `column_gap = ["fit", 96, "fit"]`, one per gap (rows: `row_gap`); gaps are 48 and 36 unless labels need more |
+| "That column should be wider / all alike" | `columns = ["fit", 240, "fit"]` (rows: `rows`) |
+| "This box bigger" | `min_width`, `min_height` (or `width`, `height`, which can be too small) |
+| "Top of the cell / fill the cell" | `align = "start"`, `"end"`, `"center"`, `"stretch"`, or `["start", "center"]` for x and y |
+| "Go round the other way" | `lane = "above"`, `"below"`, `"left"`, `"right"`, `"row:1"` (the gap after row 1), `"column:2"` |
+| "Leave from that side" | `from_port = "s"`, `to_port = "w:1/3"` or `"n:+12"` |
+| "Two edges as one line" | the same `trunk = "name"` on both, which share a `from` or a `to` |
+| "Label on the other stretch / a bit lower" | `label_at = 2` (leg, from 1), `label_offset = [0, -4]` |
+| "Just nudge it" | `offset = [dx, dy]` on a box |
+| "Route exactly here" | `via = [[x, y], ...]`, last resort: it does not follow later edits |
+
+## Reading a failing report
+
+```toml broken.toml
+[figure]
+areas = "desk loan"
+[box.desk]
+label = "Front desk of the library"
+width = 180
+[box.loan]
+label = "Loan"
+[[edge]]
+from = "desk"
+to = "loan"
+```
+
+```console
+$ tympan check broken.toml --format text
+broken.toml: failed, 2 error(s), 0 warning(s), canvas 366 x 106
+
+error G004 label-overflow at broken.toml:5:9
+  The label "Front desk of the library" of box 'desk' is 57.08 units wider than the room reserved for it (195.08 x 16.07 against 138 x 24) and sticks out by 28.11 units on the left and 28.98 units on the right (set here: width = 180 on 'desk').
+  fix: Set box.desk.width from 180 to 238 (line 5): tried, ok
+  fix: Remove box.desk.width = 180 (line 5): tried, ok
+
+error G002 outside-parent at broken.toml:5:9
+  The label "Front desk of the library" of box 'desk' reaches outside its enclosing box 'desk' by 7.11 units on the left and 7.98 units on the right (set here: width = 180 on 'desk').
+  follows from the G004 at line 5: fix that one
+```
+
+```json broken.toml
+{ "ok": false, "diagnostics": [ { "code": "G004", "severity": "error", "cause": null,
+  "fixes": [ { "title": "Set box.desk.width from 180 to 238", "tried": true,
+    "edits": [ { "path": "box.desk.width", "op": "set", "line": 5, "text": "238" } ] } ] } ] }
+```
+
+**Apply the first fix** unless you have a reason not to (`edits` give `span`, the bytes, and
+`text`; no command applies them). It was run, but `ok` is not the same as good: look. A
+diagnostic with `cause` follows from another: fix that one. `tympan explain CODE` says more.
+Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004,
+G005, a wider box or gap, `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or
+neighbouring cells; G010, a larger size or `"fit"`.
+
+If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code`
+(G001 to G009), `items` (one or two ids, such as `["badge", "shelf"]`) and `reason`. One that
+matches nothing is an error (A001), so never add one ahead of time.
+
+## In Markdown
+
+Name a figure's source in a comment on its own line. `md render` draws it light and dark with
+its `alt`; `md check` exits 1 when an image is stale.
+
+```markdown page.md
+<!-- tympan: figure.toml -->
+```
+
+```console
+$ tympan md render page.md
+$ tympan md check page.md
+```

@@ -14,6 +14,7 @@ usage:
   tympan md render FILE.md...              write the figures Markdown files name
   tympan md check FILE.md...               exit 1 if any of them is out of date
   tympan explain CODE                      the catalogue entry for a diagnostic code
+  tympan guide                             how to write and refine a figure; read it first
   tympan --version | --help
 
 options:
@@ -21,6 +22,7 @@ options:
   --kit DIR           use the kit in DIR instead of the built-in one
   --format json|text  how the report is printed (default: json)
   --geometry          add where every item was placed (json only)
+  --before OLD        check: what changed since OLD, an earlier source; - is standard input
   --deny-warnings     warnings fail the run
   --width PX          png, gif: the width in pixels (default: one to a scene unit)
   --scale N           png, gif: device pixels to one of --width (default: 1)
@@ -68,12 +70,15 @@ pub struct Job {
     pub format: Format,
     pub geometry: bool,
     pub deny_warnings: bool,
+    /// The earlier version of `--before`; `-` is standard input.
+    pub before: Option<PathBuf>,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
     Help,
     Version,
+    Guide,
     Explain(String),
     Run(Job),
     Md(MdJob),
@@ -88,6 +93,7 @@ pub fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
     match first.to_str() {
         Some("--help" | "-h" | "help") => alone(Command::Help, arguments.next()),
         Some("--version" | "-V") => alone(Command::Version, arguments.next()),
+        Some("guide") => alone(Command::Guide, arguments.next()),
         Some("explain") => match (arguments.next(), arguments.next()) {
             (Some(code), None) => Ok(Command::Explain(code.to_string_lossy().into_owned())),
             _ => Err("'explain' takes one diagnostic code, such as G004.".to_owned()),
@@ -122,6 +128,7 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
     let (mut width, mut scale, mut snap_width) = (None, None, None);
     let mut geometry = false;
     let mut deny_warnings = false;
+    let mut before = None;
     let mut options = true;
     while let Some(argument) = arguments.next() {
         let text = argument.to_str().unwrap_or_default();
@@ -151,6 +158,7 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
             "--" if joined.is_none() => options = false,
             "-o" | "--output" if render => once(name, &mut out, PathBuf::from(value()?))?,
             "--kit" => once(name, &mut kit, PathBuf::from(value()?))?,
+            "--before" if !render => once(name, &mut before, PathBuf::from(value()?))?,
             "--theme" => once(name, &mut theme, value()?.to_string_lossy().into_owned())?,
             "--themes" if render => once(name, &mut themes, theme_list(&value()?)?)?,
             "--format" => {
@@ -199,6 +207,7 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
         format,
         geometry,
         deny_warnings,
+        before,
     }))
 }
 
@@ -349,6 +358,8 @@ mod tests {
             "check a.toml --format xml",
             "check a.toml --geometry --format text",
             "check a.toml --width 800",
+            "check a.toml --before",
+            "render a.toml -o b.svg --before c.toml",
             "render a.toml",
             "render a.toml -o b.apng",
             "render a.toml -o b.gif --snap-width 800",
@@ -370,6 +381,7 @@ mod tests {
             "md check a.md --kit k",
             "explain",
             "--version extra",
+            "guide figure",
         ] {
             assert!(parsed(line).is_err(), "{line}");
         }

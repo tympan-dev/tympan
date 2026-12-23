@@ -24,6 +24,7 @@
 
 mod areas;
 mod boxes;
+mod diff;
 mod edges;
 mod number;
 mod read;
@@ -35,6 +36,7 @@ use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::Figure;
 use tympan_model::span::Span;
 
+pub use crate::diff::differences;
 use crate::sink::Sink;
 
 /// The largest source accepted, in bytes: 1 MiB.

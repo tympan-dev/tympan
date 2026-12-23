@@ -44,43 +44,103 @@ impl Ground {
             .any(|&(left, top, right, bottom)| x0 < right && x1 > left && y0 < bottom && y1 > top)
     }
 
-    /// What passing along a leg costs beyond its length; `None` when it may not be taken.
-    fn charge(&self, a: Point, b: Point) -> Option<i64> {
-        if self.blocked(a, b) {
-            return None;
+    /// What each step of the lattice `xs` by `ys` costs beyond its length, worked out once: an
+    /// obstacle, wall or route is looked up among the lines it can bear on, not asked again of
+    /// every step of every search.
+    fn steps<'a>(&self, xs: &'a [i64], ys: &'a [i64]) -> (Steps<'a>, Steps<'a>) {
+        let mut level = Steps::new(ys, xs);
+        let mut upright = Steps::new(xs, ys);
+        for &(left, top, right, bottom) in &self.obstacles {
+            level.block((top, bottom), (left, right));
+            upright.block((left, right), (top, bottom));
         }
-        let level = a.1 == b.1;
-        let split = |p: Point, q: Point| {
-            if level {
-                (p.1, (p.0.min(q.0), p.0.max(q.0)))
+        let drawn = self.walls.iter().map(|w| (w, false));
+        for (&(p, q), route) in drawn.chain(self.routes.iter().map(|r| (r, true))) {
+            let flat = p.1 == q.1;
+            let (along, across) = if flat {
+                (&mut level, &mut upright)
             } else {
-                (p.0, (p.1.min(q.1), p.1.max(q.1)))
+                (&mut upright, &mut level)
+            };
+            let (at, (start, end)) = split_across(p, q, !flat);
+            along.block((sub(at, self.near), add(at, self.near)), (start, end));
+            if route {
+                across.cross(at, (start, end));
             }
-        };
-        let (at, (from, to)) = split(a, b);
-        let along = |&(p, q): &(Point, Point)| {
-            if (p.1 == q.1) != level {
-                return false;
-            }
-            let (other, (start, end)) = split(p, q);
-            sub(other, at).saturating_abs() < self.near && from < end && start < to
-        };
-        if self.walls.iter().any(along) || self.routes.iter().any(along) {
-            return None;
         }
-        let crossed = self
-            .routes
-            .iter()
-            .filter(|&&(p, q)| {
-                if (p.1 == q.1) == level {
-                    return false;
+        (level, upright)
+    }
+}
+
+/// The cost of each step along one of the two directions of a lattice; `None` where it may not
+/// be taken.
+struct Steps<'a> {
+    /// The lines the steps lie on.
+    lines: &'a [i64],
+    /// The points along each line.
+    stops: &'a [i64],
+    cost: Vec<Option<i64>>,
+}
+
+impl<'a> Steps<'a> {
+    fn new(lines: &'a [i64], stops: &'a [i64]) -> Steps<'a> {
+        let count = lines.len().saturating_mul(stops.len().saturating_sub(1));
+        Steps {
+            lines,
+            stops,
+            cost: vec![Some(0); count],
+        }
+    }
+
+    fn index(&self, line: usize, step: usize) -> usize {
+        line.saturating_mul(self.stops.len().saturating_sub(1))
+            .saturating_add(step)
+    }
+
+    fn get(&self, line: usize, step: usize) -> Option<i64> {
+        self.cost.get(self.index(line, step)).copied().flatten()
+    }
+
+    /// Closes the steps of the lines strictly between `lines` that overlap `along`.
+    fn block(&mut self, lines: (i64, i64), along: (i64, i64)) {
+        let first = self.lines.partition_point(|&at| at <= lines.0);
+        let beyond = self.lines.partition_point(|&at| at < lines.1);
+        // A step from stop `i` to `i + 1` overlaps when it starts before the end of `along`
+        // and ends after its start.
+        let from = self
+            .stops
+            .partition_point(|&at| at <= along.0)
+            .saturating_sub(1);
+        let to = self
+            .stops
+            .partition_point(|&at| at < along.1)
+            .min(self.stops.len().saturating_sub(1));
+        for line in first..beyond {
+            for step in from..to {
+                let i = self.index(line, step);
+                if let Some(cost) = self.cost.get_mut(i) {
+                    *cost = None;
                 }
-                let (other, (start, end)) = split_across(p, q, level);
-                // Half open, so that a path through a point counts a crossing once.
-                from < other && other <= to && start <= at && at <= end
-            })
-            .count();
-        Some(CROSSING.saturating_mul(i64::try_from(crossed).unwrap_or(0)))
+            }
+        }
+    }
+
+    /// Charges the step that passes `at` on every line within `span`. Half open, so that a path
+    /// through a point counts a crossing once.
+    fn cross(&mut self, at: i64, span: (i64, i64)) {
+        let reached = self.stops.partition_point(|&stop| stop < at);
+        if reached == 0 || reached >= self.stops.len() {
+            return;
+        }
+        let step = reached.saturating_sub(1);
+        let first = self.lines.partition_point(|&line| line < span.0);
+        let beyond = self.lines.partition_point(|&line| line <= span.1);
+        for line in first..beyond {
+            let i = self.index(line, step);
+            if let Some(Some(cost)) = self.cost.get_mut(i) {
+                *cost = cost.saturating_add(CROSSING);
+            }
+        }
     }
 }
 
@@ -144,6 +204,7 @@ pub(crate) fn path(
         )
     };
     let at = |x: usize, y: usize| Some((*xs.get(x)?, *ys.get(y)?));
+    let (level, upright) = ground.steps(xs, ys);
     while let Some(Reverse((cost, s))) = queue.pop() {
         if best.get(s).is_some_and(|&b| cost > b) {
             continue;
@@ -193,7 +254,12 @@ pub(crate) fn path(
                 continue;
             };
             let Some(to) = at(tx, ty) else { continue };
-            let Some(charge) = ground.charge(from, to) else {
+            let charge = if dy == 0 {
+                level.get(y, x.min(tx))
+            } else {
+                upright.get(x, y.min(ty))
+            };
+            let Some(charge) = charge else {
                 continue;
             };
             let length = sub(to.0, from.0)
