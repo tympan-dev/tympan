@@ -79,8 +79,14 @@ fn went(dx: Units, dy: Units) -> String {
 
 /// `changes` for a person: the source, the canvas, what the edit names and what followed.
 fn compared(changes: &Changes) -> String {
+    let shared: String = changes
+        .chart
+        .iter()
+        .flat_map(|chart| &chart.shared_files)
+        .map(|file| format!("  data: {file} is the same file for both versions, as it is now\n"))
+        .collect();
     if changes.same {
-        return format!("\nno changes against {}\n", changes.before);
+        return format!("\nno changes against {}\n{shared}", changes.before);
     }
     let mut out = format!("\nchanges against {}:\n", changes.before);
     let mut line = |text: String| {
@@ -120,6 +126,7 @@ fn compared(changes: &Changes) -> String {
             short(canvas.after.height)
         ));
     }
+    shared.lines().map(str::to_owned).for_each(&mut line);
     if let Some(chart) = &changes.chart {
         data(chart).into_iter().for_each(&mut line);
     }

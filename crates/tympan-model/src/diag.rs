@@ -896,6 +896,9 @@ pub struct ChartChanges {
     pub y: Option<AxisChange>,
     /// Marked points that are now at another x or value.
     pub marks: Vec<MarkChange>,
+    /// Data files that both versions read, as the later one names them: the earlier data is
+    /// not known, only what the file holds now.
+    pub shared_files: Vec<String>,
 }
 
 impl ChartChanges {

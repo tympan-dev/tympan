@@ -587,6 +587,12 @@
               ],
               "additionalProperties": false
             },
+            "shared_files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "marks": {
               "type": "array",
               "items": {
@@ -646,7 +652,8 @@
             "series_same",
             "x",
             "y",
-            "marks"
+            "marks",
+            "shared_files"
           ],
           "additionalProperties": false
         },

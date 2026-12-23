@@ -40,6 +40,9 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- `check --before` reads the data files and the kit that the earlier figure names beside that
+  figure, not beside the new one, and says when both versions read one data file
+  ([#128](https://github.com/tympan-dev/tympan/issues/128)).
 - Subscripts, superscripts and limits in a label of ordinary weight no longer look bold beside
   their base: they are the plain glyphs shrunk, never thicker on paper than the letters they
   stand on ([#220](https://github.com/tympan-dev/tympan/issues/220)).

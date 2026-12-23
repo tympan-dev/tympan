@@ -212,8 +212,10 @@ know whether the edit did what was meant, and nothing else.
 - **OLD is an earlier source file**, `-` for standard input, so that a version that only git has
   needs no temporary file: `git show HEAD:figure.toml | tympan check figure.toml --before -`.
   Tympan never calls git. A saved report is not accepted (see [Alternatives](#alternatives)).
-- **Both versions are laid out by this run**, with the same kit, `--theme` and Tympan. What a
-  change of kit or of Tympan itself did to a figure is therefore not shown.
+- **Both versions are laid out by this run**, with the same `--theme` and Tympan, and the same
+  kit where `--kit` gives one. Each reads the data files and the kit it names relative to
+  itself; standard input is in no folder, so it reads them relative to FIGURE. What a change of
+  Tympan itself did to a figure is not shown.
 - **The comparison says nothing about the figure.** It never changes `ok`, `counts`,
   `diagnostics` of the figure or the exit status. An earlier version with findings is compared
   as long as it could be laid out.
@@ -267,7 +269,8 @@ know whether the edit did what was meant, and nothing else.
   differ, and each marked point that is now at another x or value. The settings of a chart,
   its lines, bands and marks are in `source`; the rows of a data table are not. Tick labels and
   the values written at bars are told by the axes and the data and are not listed as things that
-  moved. A data file is read as it is at the time of the run, for both versions.
+  moved. Where both versions read one data file, `shared_files` names it, and the text form
+  says so: what the file held before is not known.
 - `same` is true when neither the source nor the drawing differs; all lists are then empty.
   `unmoved` counts the things that are exactly where and as they were.
 

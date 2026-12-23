@@ -6,6 +6,7 @@
 //!
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use tympan_export::{SvgOptions, svg};
@@ -150,10 +151,13 @@ pub fn run_against(
     kit_files: Option<&dyn KitFiles>,
     options: &Options,
 ) -> Outcome {
-    run_against_with(file_name, source, before, kit_files, &NoData, options)
+    run_against_with(
+        file_name, source, before, kit_files, &NoData, &NoData, options,
+    )
 }
 
-/// [`run_against`], reading the data files a chart names through `data`.
+/// [`run_against`], reading the data files a chart names, and the kit a figure names, through
+/// `data` for this version and through `data_before` for the earlier one.
 #[must_use]
 pub fn run_against_with(
     file_name: &str,
@@ -161,12 +165,16 @@ pub fn run_against_with(
     before: Before,
     kit_files: Option<&dyn KitFiles>,
     data: &dyn DataFiles,
+    data_before: &dyn DataFiles,
     options: &Options,
 ) -> Outcome {
-    let charted = tympan_source::parse_with(file_name, source, data)
+    let reading = Recording::of(data);
+    let charted = tympan_source::parse_with(file_name, source, &reading)
         .ok()
         .map(|figure| figure.chart().is_some());
-    let earlier = earlier(before, charted, kit_files, data, options.theme);
+    let reading_before = Recording::of(data_before);
+    let earlier = earlier(before, charted, kit_files, &reading_before, options.theme);
+    let shared = reading.shared_with(&reading_before);
     let mut also = Vec::new();
     let earlier = match earlier {
         Ok(earlier) => Some(earlier),
@@ -189,12 +197,68 @@ pub fn run_against_with(
                 placed: &at,
                 source,
             };
-            Comparison::Made(Box::new(changes::compare(before.name, old, new, routes)))
+            let mut changes = changes::compare(before.name, old, new, routes);
+            if let Some(chart) = &mut changes.chart {
+                chart.shared_files = shared;
+            }
+            Comparison::Made(Box::new(changes))
         }
         _ => Comparison::Impossible,
     };
     outcome.report.set_changes(changes);
     outcome
+}
+
+/// Files read through `files`, noting which file each data path is.
+struct Recording<'a> {
+    files: &'a dyn DataFiles,
+    read: RefCell<Vec<(String, String)>>,
+}
+
+impl<'a> Recording<'a> {
+    fn of(files: &'a dyn DataFiles) -> Recording<'a> {
+        Recording {
+            files,
+            read: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// The data files of `self`, as it names them, that `other` read too.
+    fn shared_with(&self, other: &Recording<'_>) -> Vec<String> {
+        let theirs = other.read.borrow();
+        self.read
+            .borrow()
+            .iter()
+            .filter(|(_, file)| theirs.iter().any(|(_, f)| f == file))
+            .map(|(path, _)| path.clone())
+            .collect()
+    }
+}
+
+impl DataFiles for Recording<'_> {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let bytes = self.files.read(path);
+        if let (Some(_), Some(file)) = (&bytes, self.files.identity(path)) {
+            self.read.borrow_mut().push((path.to_owned(), file));
+        }
+        bytes
+    }
+
+    fn identity(&self, path: &str) -> Option<String> {
+        self.files.identity(path)
+    }
+
+    fn kit(&self, directory: &str) -> Result<(), String> {
+        self.files.kit(directory)
+    }
+
+    fn kit_file(&self, directory: &str, path: &str) -> Option<Vec<u8>> {
+        self.files.kit_file(directory, path)
+    }
+
+    fn kit_file_name(&self, directory: &str, path: &str) -> String {
+        self.files.kit_file_name(directory, path)
+    }
 }
 
 /// The earlier version laid out, or the end of the sentence that says why it cannot be.

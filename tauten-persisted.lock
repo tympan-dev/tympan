@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "6cfdd81ee53bdcc7",
+        "item:crates/tympan-model/src/diag.rs": "a2881d15c8ca6d63",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -216,6 +216,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "changes gains the key chart, null for a figure of boxes; no key is removed or altered, and no report is read back by tympan"
+        },
+        {
+          "disposition": "identical",
+          "to": "6e30d436e812e36e",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "the chart changes gain shared_files, additive; no key is removed or altered, and no report is read back by tympan"
         }
       ]
     }
