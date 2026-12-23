@@ -206,14 +206,14 @@ property of it.
 ```rust
 // tympan-kernel, module `fit`. Heights are font units above the baseline; results are
 // sub-units of the grid fitted to (1024 to a unit of the scene, or to a device pixel).
-pub struct Lines { pub x: i32, pub cap: i32, pub over: i32 }     // 0 < x < cap, 0 <= over
+pub struct Lines { pub x: i32, pub cap: i32, pub over: i32 }     // 0 < x, 0 <= over, x + over < cap
 pub struct Takes { pub x: bool, pub cap: bool }                  // the lines a letter reaches
 pub struct Fit { /* the lines, their fitted places, the scale as a ratio */ }
 
 pub fn fit_lines(lines: &Lines, size: i32, upem: i32, level: bool) -> Option<Fit>;
-pub fn fit(height: i32, by: &Fit, takes: Takes) -> i32;
-pub fn fit_top(height: i32, by: &Fit) -> i32;      // the highest of `fit` over every `Takes`
-pub fn fit_bottom(height: i32, by: &Fit) -> i32;   // the lowest
+pub fn fit(height: i32, on: &Fit, takes: Takes) -> i32;
+pub fn fit_top(height: i32, on: &Fit) -> i32;      // the highest of `fit` over every `Takes`
+pub fn fit_bottom(height: i32, on: &Fit) -> i32;   // the lowest
 ```
 
 | # | Theorem | Statement |
@@ -222,12 +222,12 @@ pub fn fit_bottom(height: i32, by: &Fit) -> i32;   // the lowest
 | T8 | `fit_monotone` | for every `Takes`, `h1 <= h2` implies `fit h1 <= fit h2`; the same for `fit_top` and `fit_bottom` |
 | T8 | `fit_bounds` | for every `Takes` and every `h`, `fit_bottom h <= fit h <= fit_top h`. With `fit_monotone`: every point of a line whose heights lie between `lo` and `hi` is drawn between `fit_bottom lo` and `fit_top hi`, which is the rectangle the checker is given |
 | T8 | `fit_on_grid` | `fit 0 = 0`; with the line taken, `fit x` and `fit cap` are whole pixels; `0 < fit x < fit cap` |
-| T8 | `fit_near` | `fit h` differs from the unfitted `h * size / upem` by at most half a pixel, plus the levelled overshoot, itself under half a pixel, where the lowercase is at least a pixel and the capitals a pixel more; nothing below the baseline moves |
+| T8 | `fit_near` | where neither line needed its floor of a pixel, `fit h` is at most half a pixel above the unfitted `h * size / upem`, and less than half a pixel, the levelled overshoot (itself under half a pixel) and one sub-unit below it; nothing under the levelled band moves |
 | T8 | `fit_level` | with `level`, every height from `x` to `x + over` lands on `fit x`, from `cap` to `cap + over` on `fit cap`, and from `-over` to `0` on `0` |
 
 Mutants that must each break a theorem: the nearest pixel replaced by the one below; the floor
-of one pixel for the lowercase dropped; `<` for `<=` at a line, so that a height on the line
-takes the slope of the wrong side; the overshoot band applied without `level`; `fit_top`
+of one pixel for the lowercase dropped; `<` for `<=` at the end of a levelled band, so that the
+last height of the band takes the slope above it; the overshoot band applied without `level`; `fit_top`
 returning the three-line fit alone.
 
 A lemma about `snap` that rule 1 relies on and T5 should state: at a whole ratio, a coordinate
@@ -380,3 +380,8 @@ tenth of its height should be left unfitted (none was seen to look wrong).
 - 2026-12-23: Light text is built (#187). The small end of the rule is today's raised coverage
   and not a strength of a half, which measured worse for the gaps between small letters; the
   rule's promise that nothing changes at 9 pixels and under now holds pixel for pixel.
+- 2026-12-23: The kernel function is built and T8 proved (#189). Corrected on the way, accepted
+  under the owner's delegation: the lines must satisfy `x + over < cap`; an overshoot is levelled
+  only when it is under half a pixel; `fit_lines` is `None` when the capitals would be more than
+  2^30 sub-units high; `fit_near` allows one sub-unit more below; and the mutant at a line is at
+  the end of the levelled band, since at the line itself both slopes give the same place.

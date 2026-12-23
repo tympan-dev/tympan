@@ -607,3 +607,102 @@ name = "snap-span-not-kept-in-range"
 file = "crates/tympan-kernel/src/snap.rs"
 before = "if low > last { last } else { low }"
 after = "if low > last { low } else { low }"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/fit.rs"
+function = "fit_lines"
+lean = "tympan_kernel.fit.fit_lines"
+theorems = ["Tympan.Kernel.fit_lines_spec", "Tympan.Kernel.nearest_pixel_spec", "Tympan.Kernel.higher_spec", "Tympan.Kernel.fit_total"]
+total = "Tympan.Kernel.fit_total"
+mutants = ["fit-takes-the-pixel-below", "fit-lowercase-may-vanish", "fit-levels-without-being-asked", "fit-levels-any-overshoot", "fit-lines-may-meet"]
+
+[[mutant]]
+name = "fit-takes-the-pixel-below"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "floor_div(v.saturating_add(512), 1024)"
+after = "floor_div(v, 1024)"
+
+[[mutant]]
+name = "fit-lowercase-may-vanish"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "let x_to = higher(x_near, 1024);"
+after = "let x_to = x_near;"
+
+[[mutant]]
+name = "fit-levels-without-being-asked"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "if level && under_half { over }"
+after = "if under_half { over }"
+
+[[mutant]]
+name = "fit-levels-any-overshoot"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "times(floor_div(times(over, em), per_em), 2) < 1024"
+after = "times(floor_div(times(over, em), per_em), 2) < 4096"
+
+[[mutant]]
+name = "fit-lines-may-meet"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "x.saturating_add(over) < cap"
+after = "x.saturating_add(over) <= cap"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/fit.rs"
+function = "fit"
+lean = "tympan_kernel.fit.fit"
+theorems = ["Tympan.Kernel.fit_spec", "Tympan.Kernel.fit_monotone", "Tympan.Kernel.fit_bounds", "Tympan.Kernel.fit_covers", "Tympan.Kernel.fit_on_grid", "Tympan.Kernel.fit_level", "Tympan.Kernel.fit_near", "Tympan.Kernel.value_mono", "Tympan.Kernel.scaled_spec", "Tympan.Kernel.between_spec", "Tympan.Kernel.under_spec", "Tympan.Kernel.past_spec", "Tympan.Kernel.one_line_spec", "Tympan.Kernel.both_lines_spec"]
+mutants = ["fit-band-end-takes-the-slope-above", "fit-lowercase-band-end-takes-the-slope-above", "fit-levels-far-below-the-baseline", "fit-proportion-starts-from-the-top"]
+
+[[mutant]]
+name = "fit-band-end-takes-the-slope-above"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "if h <= line.saturating_add(on.band) {"
+after = "if h < line.saturating_add(on.band) {"
+
+[[mutant]]
+name = "fit-lowercase-band-end-takes-the-slope-above"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "} else if h <= on.x.saturating_add(on.band) {"
+after = "} else if h < on.x.saturating_add(on.band) {"
+
+[[mutant]]
+name = "fit-levels-far-below-the-baseline"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "0_i64.saturating_sub(on.band)"
+after = "0_i64.saturating_sub(on.upem)"
+
+[[mutant]]
+name = "fit-proportion-starts-from-the-top"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "low_to.saturating_add(floor_div("
+after = "high_to.saturating_add(floor_div("
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/fit.rs"
+function = "fit_top"
+lean = "tympan_kernel.fit.fit_top"
+theorems = ["Tympan.Kernel.fit_top_spec", "Tympan.Kernel.fit_top_monotone", "Tympan.Kernel.fit_bounds", "Tympan.Kernel.fit_covers", "Tympan.Kernel.fit_greater_spec"]
+mutants = ["fit-top-is-the-three-line-fit-alone"]
+
+[[mutant]]
+name = "fit-top-is-the-three-line-fit-alone"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "greater(greater(neither, lowercase), greater(capital, all))"
+after = "greater(all, all)"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/fit.rs"
+function = "fit_bottom"
+lean = "tympan_kernel.fit.fit_bottom"
+theorems = ["Tympan.Kernel.fit_bottom_spec", "Tympan.Kernel.fit_bottom_monotone", "Tympan.Kernel.fit_bounds", "Tympan.Kernel.fit_covers", "Tympan.Kernel.fit_lesser_spec"]
+mutants = ["fit-bottom-is-the-three-line-fit-alone"]
+
+[[mutant]]
+name = "fit-bottom-is-the-three-line-fit-alone"
+file = "crates/tympan-kernel/src/fit.rs"
+before = "lesser(lesser(neither, lowercase), lesser(capital, all))"
+after = "lesser(all, all)"
