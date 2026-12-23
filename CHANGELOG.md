@@ -33,6 +33,8 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Changed
 
+- Charts write every number of four digits or more with its separators, on axes, at values and in
+  labels alike ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - Charts write negative numbers with the minus sign (U+2212), not a hyphen
   ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - A word that is no misspelling but names a thing the kit calls otherwise is told that name, with

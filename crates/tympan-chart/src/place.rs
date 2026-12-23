@@ -1071,8 +1071,8 @@ fn places(series: &Series) -> u32 {
 
 /// A value as a label writes it: with at least `least` decimals and never fewer than it has, so
 /// that nothing is rounded, and the unit of the axis.
-fn worded(chart: &Chart, value: Number, least: u32, grouped: bool) -> String {
-    let written = styled(value, least.max(value.places()), grouped);
+fn worded(chart: &Chart, value: Number, least: u32) -> String {
+    let written = styled(value, least.max(value.places()));
     match chart.y.unit.as_ref().map(|u| u.value.as_str()) {
         Some(unit) if unit.starts_with(['%', '\u{b0}']) => format!("{written}{unit}"),
         Some(unit) => format!("{written} {unit}"),
@@ -1080,12 +1080,10 @@ fn worded(chart: &Chart, value: Number, least: u32, grouped: bool) -> String {
     }
 }
 
-/// A number in the style of its chart: `grouped` when any of its values has a separator.
-fn styled(value: Number, places: u32, grouped: bool) -> String {
+/// A number as a label of a chart writes it.
+fn styled(value: Number, places: u32) -> String {
     let mut written = value.written(places);
-    if grouped {
-        scale::group_four(&mut written);
-    }
+    scale::group_four(&mut written);
     scale::minus(&written)
 }
 
@@ -1293,15 +1291,6 @@ fn drawn(
 
     let y = range(figure, chart, need)?;
     let axis_places = y.places;
-    // One number style for the chart: 7,742 beside 10,250.
-    let long = Number::whole(10_000).parts();
-    let grouped = shown(chart)
-        .map(|(v, _)| v.parts())
-        .chain(y.ticks.iter().copied())
-        .any(|v| v.saturating_abs() >= long);
-    // A log axis that reaches a thousand writes 1,000, as the powers above it are written.
-    let thousand = Number::whole(1_000).parts();
-    let grouped = grouped || (y.log && y.ticks.iter().any(|&t| t >= thousand));
     let points = scale::points(&chart.x);
     let (first, last) = (
         points.first().copied().unwrap_or(0),
@@ -1321,9 +1310,7 @@ fn drawn(
             })
         })
         .collect();
-    if grouped {
-        written.iter_mut().for_each(scale::group_four);
-    }
+    written.iter_mut().for_each(scale::group_four);
     for (&tick, written) in y.ticks.iter().zip(written) {
         let written = scale::minus(&written);
         let mut set = sheet
@@ -1346,7 +1333,7 @@ fn drawn(
             .set(&shown.value, &strong, &shown.path, shown.span)
             .map_err(one)?;
         let end = series.values.iter().rev().flatten().next();
-        let written = end.map_or_else(String::new, |v| styled(*v, places(series), grouped));
+        let written = end.map_or_else(String::new, |v| styled(*v, places(series)));
         // A single number keeps the font's own spacing: only a column of them is evened.
         let value_set = sheet
             .set(&written, &edge, &series.column.path, series.column.span)
@@ -1360,7 +1347,7 @@ fn drawn(
     let mut levels_named = Vec::new();
     for (n, level) in chart.lines.iter().enumerate() {
         let Some(label) = &level.label else { continue };
-        let value = worded(chart, level.y.value, axis_places, grouped);
+        let value = worded(chart, level.y.value, axis_places);
         levels_named.push(Level {
             key: (false, n),
             label,
@@ -1372,8 +1359,8 @@ fn drawn(
     for (n, band) in chart.bands.iter().enumerate() {
         let Some(label) = &band.label else { continue };
         let (low, high) = band.y.value;
-        let low = styled(low, axis_places.max(low.places()), grouped);
-        let range = format!("{low} to {}", worded(chart, high, axis_places, grouped));
+        let low = styled(low, axis_places.max(low.places()));
+        let range = format!("{low} to {}", worded(chart, high, axis_places));
         levels_named.push(Level {
             key: (true, n),
             label,
@@ -1842,7 +1829,7 @@ fn drawn(
         let group = mark_group(chart, n);
         let word = |text: &str| {
             text.replace("{x}", &scale::moment(&chart.x, mark.row))
-                .replace("{y}", &worded(chart, value, places(series), grouped))
+                .replace("{y}", &worded(chart, value, places(series)))
         };
         let text = word(&mark.label.value);
         let label = sheet
@@ -2097,12 +2084,11 @@ mod tests {
     use super::styled;
 
     #[test]
-    fn a_chart_with_long_numbers_separates_those_of_four_digits_too() {
-        let written = |n: &str, grouped| styled(Number::parse(n).unwrap(), 0, grouped);
-        assert_eq!(written("7742", true), "7,742");
-        assert_eq!(written("7742", false), "7742");
-        assert_eq!(written("10250", true), "10,250");
-        assert_eq!(written("-7742", true), "\u{2212}7,742");
-        assert_eq!(written("900", true), "900");
+    fn a_number_of_four_digits_or_more_has_its_separators() {
+        let written = |n: &str| styled(Number::parse(n).unwrap(), 0);
+        assert_eq!(written("7742"), "7,742");
+        assert_eq!(written("10250"), "10,250");
+        assert_eq!(written("-7742"), "\u{2212}7,742");
+        assert_eq!(written("900"), "900");
     }
 }

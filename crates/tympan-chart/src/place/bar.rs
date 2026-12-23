@@ -429,14 +429,12 @@ fn drawn(
 
     // Every text, before any place is chosen.
     let places_of = chart.series.iter().map(places).max().unwrap_or(0);
-    let long = Number::whole(10_000).parts();
-    let grouped = low.saturating_abs() >= long || high.saturating_abs() >= long;
     // Zero is written `0`, however many decimals the others take.
     let word = |v: Number| {
         if v.parts() == 0 {
-            worded(chart, Number::whole(0), 0, grouped)
+            worded(chart, Number::whole(0), 0)
         } else {
-            worded(chart, v, places_of, grouped)
+            worded(chart, v, places_of)
         }
     };
     let set = |sheet: &Sheet<'_>, text: &str, style: &TextStyle| {
@@ -496,7 +494,7 @@ fn drawn(
     let mut level_width = 0;
     for (n, level) in chart.lines.iter().enumerate() {
         let Some(label) = &level.label else { continue };
-        let value = worded(chart, level.y.value, places_of, grouped);
+        let value = worded(chart, level.y.value, places_of);
         let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
         let text = label.value.replace("{y}", &value);
         let written = sheet
@@ -508,8 +506,8 @@ fn drawn(
     for (n, band) in chart.bands.iter().enumerate() {
         let Some(label) = &band.label else { continue };
         let (a, b) = band.y.value;
-        let a_text = styled(a, places_of.max(a.places()), grouped);
-        let range = format!("{a_text} to {}", worded(chart, b, places_of, grouped));
+        let a_text = styled(a, places_of.max(a.places()));
+        let range = format!("{a_text} to {}", worded(chart, b, places_of));
         let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
         let text = label.value.replace("{y}", &range);
         let written = sheet
