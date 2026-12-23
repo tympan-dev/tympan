@@ -16,6 +16,8 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- Two loops from a box to itself take corners of their own, and a box whose side holds two ends
+  grows to keep them apart; before, many such pairs had no route.
 - A route or an edge label could be drawn over the symbol in a container's heading and the
   report said `ok`. The symbol is now kept clear like a text, and `--geometry` lists it as
   `NAME.symbol` ([#75](https://github.com/tympan-dev/tympan/issues/75)).

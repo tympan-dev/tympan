@@ -306,9 +306,69 @@ fn loop_way(lane: Option<Lane>) -> Way {
     }
 }
 
+/// Corners of boxes that a loop holds.
+type Corners<'a> = BTreeSet<(&'a Name, (u8, u8))>;
+
+/// A corner of a box, as something to keep a set of.
+fn corner_key(way: Way) -> (u8, u8) {
+    (side_key(way.leave), side_key(way.enter))
+}
+
+/// The two corners a self-loop into a lane may take, the usual one first.
+fn lane_corners(lane: Lane) -> [Way; 2] {
+    let other = |(leave, enter)| Way {
+        shape: Shape::Loop,
+        leave,
+        enter,
+    };
+    let usual = loop_way(Some(lane));
+    let second = match lane {
+        Lane::Below => (Side::S, Side::W),
+        Lane::Left => (Side::S, Side::W),
+        Lane::Right => (Side::S, Side::E),
+        Lane::Above | Lane::Row(_) | Lane::Column(_) => (Side::N, Side::W),
+    };
+    [usual, other(second)]
+}
+
+/// The corners of the self-loops with a lane, by edge, and the corners they hold, by box. They
+/// are dealt before the free loops take theirs, each the first of its two that is left.
+fn loop_corners<'a>(measured: &Measured<'a>) -> (BTreeMap<usize, Way>, Corners<'a>) {
+    let (mut ways, mut taken) = (BTreeMap::new(), BTreeSet::new());
+    for (number, edge) in measured.figure.edges.iter().enumerate() {
+        let Some(lane) = edge
+            .lane
+            .as_ref()
+            .filter(|_| edge.from.value == edge.to.value)
+        else {
+            continue;
+        };
+        let fits = |port: &Option<tympan_model::span::Located<Port>>, side: Side| {
+            port.as_ref().is_none_or(|p| p.value.side == side)
+        };
+        let name = &edge.from.value;
+        let [usual, second] = lane_corners(lane.value);
+        let asked = |w: &Way| fits(&edge.from_port, w.leave) && fits(&edge.to_port, w.enter);
+        let way = [usual, second]
+            .into_iter()
+            .filter(asked)
+            .min_by_key(|w| taken.contains(&(name, corner_key(*w))));
+        if let Some(way) = way {
+            taken.insert((name, corner_key(way)));
+            ways.insert(number, way);
+        }
+    }
+    (ways, taken)
+}
+
 /// The corner for a self-loop whose lane names none: of those its ports allow, the first, from
-/// the top right, on whose two sides the fewest straight lines end.
-fn free_corner(claimed: impl Fn(Side, Side) -> usize, asked: impl Fn(&Way) -> bool) -> Option<Way> {
+/// the top right, that no other loop of the box holds and on whose two sides the fewest
+/// straight lines end.
+fn free_corner(
+    claimed: impl Fn(Side, Side) -> usize,
+    held: impl Fn(Side, Side) -> bool,
+    asked: impl Fn(&Way) -> bool,
+) -> Option<Way> {
     let corners = [
         (Side::N, Side::E),
         (Side::N, Side::W),
@@ -323,7 +383,7 @@ fn free_corner(claimed: impl Fn(Side, Side) -> usize, asked: impl Fn(&Way) -> bo
             enter,
         })
         .filter(asked)
-        .min_by_key(|w| claimed(w.leave, w.enter))
+        .min_by_key(|w| (held(w.leave, w.enter), claimed(w.leave, w.enter)))
 }
 
 const SIDES: [Side; 4] = [Side::N, Side::E, Side::S, Side::W];
@@ -539,6 +599,7 @@ fn plans<'a>(measured: &Measured<'a>) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> 
             straight.insert((&edge.to.value, side_key(opposite(side))));
         }
     }
+    let (lane_loops, mut taken) = loop_corners(measured);
     let mut found = Vec::new();
     let mut plans = Vec::new();
     for (number, decl) in edges.iter().enumerate() {
@@ -638,11 +699,17 @@ fn plans<'a>(measured: &Measured<'a>) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> 
             }]
         } else if from == to {
             match lane {
-                Some(lane) => Some(loop_way(Some(lane)))
-                    .filter(asked)
-                    .into_iter()
-                    .collect(),
-                None => free_corner(claimed, asked).into_iter().collect(),
+                Some(_) => lane_loops.get(&number).copied().into_iter().collect(),
+                None => {
+                    let held =
+                        |leave, enter| taken.contains(&(from, (side_key(leave), side_key(enter))));
+                    let found = free_corner(claimed, held, asked);
+                    // The next loop of this box takes another.
+                    if let Some(way) = found {
+                        taken.insert((from, corner_key(way)));
+                    }
+                    found.into_iter().collect()
+                }
             }
         } else if let Some(lane) = lane {
             lane_ways(a, b, lane).into_iter().filter(asked).collect()
@@ -1364,29 +1431,15 @@ fn set_loops(
             continue;
         };
         let r = frame(arrangement, &plan.decl.from.value);
-        let pen = plan.pen;
-        let inset = add(
-            measured
-                .boxes
-                .get(&plan.decl.from.value)
-                .map_or(0, |b| i64::from(b.style.radius.max(b.style.stroke))),
-            add(pen.head_width, pen.width),
-        );
         let (x0, x1) = (i64::from(r.x0), i64::from(r.x1));
         let (y0, y1) = (i64::from(r.y0), i64::from(r.y1));
-        // The leg beyond the box is as long as the label over it needs.
-        let label = measured
-            .labels
-            .get(&plan.number)
-            .map_or(0, |t| add(t.width, add(pen.label_margin, pen.label_margin)));
-        let back = sub(label.max(add(pen.lead(), pen.lead())), pen.lead());
-        let along = up_whole(back.max(inset)).min(half(sub(x1, x0)));
+        let (along, down) = loop_ends(measured, plan);
+        let along = along.min(half(sub(x1, x0)));
         let x = if way.enter == Side::E {
             sub(x1, along)
         } else {
             add(x0, along)
         };
-        let down = up_whole(inset);
         let y = if way.leave == Side::S {
             sub(y1, down)
         } else {
@@ -1400,6 +1453,26 @@ fn set_loops(
             sides.set(p, true, floor_whole(y));
         }
     }
+}
+
+/// How far the ends of a self-loop stand from the corner of the box it is on: along the top or
+/// bottom, and down the side.
+fn loop_ends(measured: &Measured<'_>, plan: &Plan<'_>) -> (i64, i64) {
+    let pen = plan.pen;
+    let inset = add(
+        measured
+            .boxes
+            .get(&plan.decl.from.value)
+            .map_or(0, |b| i64::from(b.style.radius.max(b.style.stroke))),
+        add(pen.head_width, pen.width),
+    );
+    // The leg beyond the box is as long as the label over it needs.
+    let label = measured
+        .labels
+        .get(&plan.number)
+        .map_or(0, |t| add(t.width, add(pen.label_margin, pen.label_margin)));
+    let back = sub(label.max(add(pen.lead(), pen.lead())), pen.lead());
+    (up_whole(back.max(inset)), up_whole(inset))
 }
 
 /// The index of the longest level leg, or of the first leg.
@@ -1529,6 +1602,7 @@ fn around(
                 reach,
             );
             loop_room(measured, plan, way, need);
+            loops_apart(measured, plans, p, need);
             if let Some(slot) = points.get_mut(p) {
                 *slot = long_enough(pen, way, corners);
             }
@@ -1625,6 +1699,31 @@ fn loop_reach(measured: &Measured<'_>, plan: &Plan<'_>, vertical: bool) -> i64 {
         .filter(|_| vertical)
         .map_or(0, |t| add(t.height(), add(pen.label_gap, pen.label_gap)));
     up_whole(add(pen.lead(), label))
+}
+
+/// Two loops that end on one side of their box need it long enough to keep their ends apart.
+fn loops_apart(measured: &Measured<'_>, plans: &[Plan<'_>], p: usize, need: &mut Demand) {
+    let Some((plan, way)) = plans.get(p).and_then(|plan| Some((plan, plan.way()?))) else {
+        return;
+    };
+    let name = &plan.decl.from.value;
+    let shares = |side: Side| {
+        plans.iter().enumerate().any(|(q, other)| {
+            q != p
+                && &other.decl.from.value == name
+                && other
+                    .way()
+                    .is_some_and(|w| w.shape == Shape::Loop && (w.leave == side || w.enter == side))
+        })
+    };
+    let (along, down) = loop_ends(measured, plan);
+    let least = |from_corner| to_i32(even_up(add(add(from_corner, from_corner), plan.pen.apart)));
+    if shares(way.leave) {
+        need.require_box(name, least(along), 0);
+    }
+    if shares(way.enter) {
+        need.require_box(name, 0, least(down));
+    }
 }
 
 /// The room a self-loop needs beside its box: a wider gap, or a lane at the edge of its grid.
