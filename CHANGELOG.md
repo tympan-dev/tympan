@@ -32,6 +32,9 @@ The first render: figures of boxes, containers and edges between neighbours.
   G012 ([#76](https://github.com/tympan-dev/tympan/issues/76)).
 - A container's room is the inside of its border: a box or label drawn onto the border is G002
   or G005 ([#82](https://github.com/tympan-dev/tympan/issues/82)).
+- Iris and blue are a shade further apart, iris darker and more violet, blue lighter, so they can
+  be told apart, also with colour blindness. Only colour changes
+  ([#86](https://github.com/tympan-dev/tympan/issues/86)).
 - Figures with many edges route far faster, and draw the same. A figure whose routes would take
   more than a fixed amount of work to find is refused with S016 within about a second instead of
   running for minutes, and tried fixes are not run again for it
@@ -39,6 +42,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- A line with waypoints beside a nudged box could be given up and taken back for ever, so that
+  `check` answered with tens of thousands of copies of one G012
+  ([#145](https://github.com/tympan-dev/tympan/issues/145)).
 - A line or edge label going over the top row ran against the title; the grid now moves down so
   that it keeps the title's gap, as a `lane = "above"` does
   ([#123](https://github.com/tympan-dev/tympan/issues/123)).
@@ -95,6 +101,7 @@ The first render: figures of boxes, containers and edges between neighbours.
   chart with long numbers separates four-digit ones too.
 - Chart data may be a `.json` file: an object of arrays or an array of objects, `null` for a gap.
 - W007: two reference lines, or a line and a band's edge, too close to tell apart.
+- `y = { scale = "log" }` gives a chart a logarithmic value axis, between round numbers.
 - `md render`, `md check` and `render --themes` read a chart's data files, inside the Markdown
   file's repository only, and an embedded image is stale when its data changes.
 - Lines can be `style = "dashed"`, `"dotted"` or `"thick"`; `from_head` and `to_head` choose an

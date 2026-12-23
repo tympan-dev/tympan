@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor};
 use serde_json::value::RawValue;
 
-use crate::csv::Column;
+use crate::csv::{Column, MOST_COLUMNS};
 
 /// The members of an object in the order written, repeats kept so that they can be refused.
 struct Members<'a>(Vec<(String, &'a RawValue)>);
@@ -58,7 +58,11 @@ pub(crate) fn columns(bytes: &[u8], most: usize) -> Result<Vec<Column>, String> 
     Ok(columns)
 }
 
+/// The name, if another column may have it.
 fn once<'a>(columns: &[Column], name: &'a str) -> Result<&'a str, String> {
+    if columns.len() >= MOST_COLUMNS {
+        return Err(format!("it has more than {MOST_COLUMNS} columns."));
+    }
     if columns.iter().any(|(n, _)| n == name) {
         return Err(format!("it names `{name}` twice."));
     }
@@ -171,5 +175,10 @@ mod tests {
         assert!(refused("{").contains("not JSON"));
         assert!(refused("[]").contains("no column"));
         assert!(columns(br#"{"a": [1, 2, 3]}"#, 1).is_err());
+        let wide: Vec<String> = (0..1001).map(|n| format!(r#""c{n}": 1"#)).collect();
+        let refused = |text: &str| columns(text.as_bytes(), 65536).expect_err("refused");
+        assert!(refused(&format!("[{{{}}}]", wide.join(","))).contains("1000 columns"));
+        let arrays = wide.join(",").replace(": 1", ": [1]");
+        assert!(refused(&format!("{{{arrays}}}")).contains("1000 columns"));
     }
 }
