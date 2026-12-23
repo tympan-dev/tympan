@@ -27,6 +27,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- `tympan check FIGURE --before OLD`: the report's `changes` says what differs from an earlier
+  source of the figure (`-` reads it from standard input): the values that changed, what moved,
+  one entry per displacement, what changed size, came or went, and which routes now run another
+  way or cross something else. It never changes the verdict. An earlier version that cannot be
+  used is S023 ([#44](https://github.com/tympan-dev/tympan/issues/44)).
 - The checker is proved sound for boxes and labels: when it reports nothing, every box and label
   is placed as the rules say, except where an `[[allow]]` names the pair. A scene now holds at
   most 65,536 exceptions, one for each violation an `[[allow]]` covers; past that nothing is

@@ -22,6 +22,16 @@ pub fn read_source(path: &Path) -> io::Result<Vec<u8>> {
     read(path)
 }
 
+/// The bytes of the earlier version: a file, or standard input for `-`.
+pub fn read_earlier(path: &Path) -> io::Result<Vec<u8>> {
+    if path != Path::new("-") {
+        return read(path);
+    }
+    let mut bytes = Vec::new();
+    io::stdin().lock().take(MOST).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 /// A kit in a directory.
 pub struct DirKit(pub PathBuf);
 
