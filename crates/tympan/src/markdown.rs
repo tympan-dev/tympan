@@ -19,10 +19,11 @@ use tympan_engine::{
     Artifact, Code, Diagnostic, Format as ArtifactFormat, KitFiles, LineIndex, Severity, Span, Want,
 };
 
-use crate::args::Format;
+use crate::args::{self, Command, Format, Settings};
 use crate::command::Printed;
 use crate::files::{self, DirData, DirKit};
 use crate::human;
+use crate::options;
 
 /// The themes of an embedded figure.
 const THEMES: [&str; 2] = ["light", "dark"];
@@ -39,50 +40,27 @@ pub struct MdJob {
 }
 
 /// Parses what follows `md`.
-pub fn parse(mut arguments: impl Iterator<Item = OsString>) -> Result<MdJob, String> {
-    let render = match arguments.next().as_ref().and_then(|a| a.to_str()) {
-        Some("check") => false,
-        Some("render") => true,
+pub fn parse(mut arguments: impl Iterator<Item = OsString>) -> Result<Command, String> {
+    let (render, named) = match arguments.next().as_ref().and_then(|a| a.to_str()) {
+        Some("check") => (false, &options::MD_CHECK),
+        Some("render") => (true, &options::MD_RENDER),
+        Some("--help" | "-h") => {
+            let both = [&options::MD_RENDER, &options::MD_CHECK].map(options::help);
+            return Ok(Command::Help(both.join("\n")));
+        }
         _ => return Err("'md' is followed by check or render.".to_owned()),
     };
-    let mut files = Vec::new();
-    let mut format = Format::Json;
-    let mut deny_warnings = false;
-    let mut options = true;
-    while let Some(argument) = arguments.next() {
-        if !options || !argument.as_encoded_bytes().starts_with(b"-") {
-            files.push(PathBuf::from(argument));
-            continue;
+    args::command(named, arguments, |operands, given| {
+        let settings = Settings::of(given)?;
+        if operands.is_empty() {
+            return Err("No Markdown file was given.".to_owned());
         }
-        let given = |value: Option<OsString>| match value.as_ref().and_then(|v| v.to_str()) {
-            Some("json") => Ok(Format::Json),
-            Some("text") => Ok(Format::Text),
-            _ => Err("'--format' is json or text.".to_owned()),
-        };
-        match argument.to_str() {
-            Some("--") => options = false,
-            Some("--deny-warnings") => deny_warnings = true,
-            Some("--format") => format = given(arguments.next())?,
-            Some(joined) if joined.starts_with("--format=") => {
-                format = given(joined.split_once('=').map(|(_, v)| v.into()))?;
-            }
-            _ => {
-                return Err(format!(
-                    "'{}' is not an option of 'md'; try 'tympan --help'. A kit is named in the \
-                     marker, as kit=DIR.",
-                    argument.to_string_lossy()
-                ));
-            }
-        }
-    }
-    if files.is_empty() {
-        return Err("No Markdown file was given.".to_owned());
-    }
-    Ok(MdJob {
-        render,
-        files,
-        format,
-        deny_warnings,
+        Ok(Command::Md(MdJob {
+            render,
+            files: operands.into_iter().map(PathBuf::from).collect(),
+            format: settings.format(),
+            deny_warnings: settings.deny_warnings,
+        }))
     })
 }
 

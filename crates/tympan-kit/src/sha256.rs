@@ -30,11 +30,15 @@ const ROUND: [u32; 64] = [
     0xc671_78f2,
 ];
 
-/// A running SHA-256 over the bytes given to [`Sha256::update`].
+/// A running SHA-256 over the bytes given to [`Sha256::update`]. It allocates only for the
+/// digest it writes: whole blocks are read where they lie ([#211]).
+///
+/// [#211]: https://github.com/tympan-dev/tympan/issues/211
 pub(crate) struct Sha256 {
     state: [u32; 8],
-    /// Bytes not yet making a whole 64-byte block.
-    pending: Vec<u8>,
+    /// Bytes not yet making a whole block: the first `held` of these.
+    pending: [u8; 64],
+    held: usize,
     /// Bytes taken so far, modulo 2^64 as the standard's length field is.
     length: u64,
 }
@@ -43,7 +47,8 @@ impl Sha256 {
     pub(crate) fn new() -> Sha256 {
         Sha256 {
             state: INITIAL,
-            pending: Vec::new(),
+            pending: [0; 64],
+            held: 0,
             length: 0,
         }
     }
@@ -51,24 +56,47 @@ impl Sha256 {
     pub(crate) fn update(&mut self, bytes: &[u8]) {
         let count = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
         self.length = self.length.wrapping_add(count);
-        self.pending.extend_from_slice(bytes);
-        let (blocks, rest) = self.pending.as_chunks::<64>();
+        let mut rest = bytes;
+        if self.held > 0 {
+            let room = self.pending.iter_mut().skip(self.held);
+            let mut taken = 0_usize;
+            for (slot, &byte) in room.zip(rest) {
+                *slot = byte;
+                taken = taken.saturating_add(1);
+            }
+            self.held = self.held.saturating_add(taken);
+            rest = rest.get(taken..).unwrap_or_default();
+            if self.held < 64 {
+                return;
+            }
+            compress(&mut self.state, &self.pending);
+        }
+        let (blocks, tail) = rest.as_chunks::<64>();
         for block in blocks {
             compress(&mut self.state, block);
         }
-        self.pending = rest.to_vec();
+        for (slot, &byte) in self.pending.iter_mut().zip(tail) {
+            *slot = byte;
+        }
+        self.held = tail.len();
     }
 
     /// The digest as 64 lowercase hexadecimal digits.
     pub(crate) fn finish(mut self) -> String {
         let bits = self.length.wrapping_mul(8);
-        let mut tail = std::mem::take(&mut self.pending);
-        tail.push(0x80);
-        while tail.len().checked_rem(64) != Some(56) {
-            tail.push(0);
+        // What is left, a one bit, zeros and the length: one block, or two when the length
+        // does not fit behind what is left.
+        let mut tail = [0_u8; 128];
+        let (blocks, end) = if self.held < 56 { (1, 64) } else { (2, 128) };
+        let left = self.pending.iter().take(self.held).copied();
+        for (slot, byte) in tail.iter_mut().zip(left.chain([0x80])) {
+            *slot = byte;
         }
-        tail.extend_from_slice(&bits.to_be_bytes());
-        for block in tail.as_chunks::<64>().0 {
+        let length = tail.iter_mut().take(end).rev().zip(bits.to_le_bytes());
+        for (slot, byte) in length {
+            *slot = byte;
+        }
+        for block in tail.as_chunks::<64>().0.iter().take(blocks) {
             compress(&mut self.state, block);
         }
         let mut hex = String::with_capacity(64);
@@ -86,32 +114,22 @@ pub(crate) fn hex_digest(bytes: &[u8]) -> String {
     hash.finish()
 }
 
-fn word(schedule: &[u32], index: usize, back: usize) -> u32 {
-    index
-        .checked_sub(back)
-        .and_then(|i| schedule.get(i))
-        .copied()
-        .unwrap_or(0)
-}
-
 fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
-    let mut schedule: Vec<u32> = block
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|&bytes| u32::from_be_bytes(bytes))
-        .collect();
+    let mut schedule = [0_u32; 64];
+    for (slot, &bytes) in schedule.iter_mut().zip(block.as_chunks::<4>().0) {
+        *slot = u32::from_be_bytes(bytes);
+    }
     for i in 16..64 {
-        let w15 = word(&schedule, i, 15);
-        let w2 = word(&schedule, i, 2);
+        let (done, rest) = schedule.split_at_mut(i);
+        // The sixteen words before this one: the first is 16 back, the last 1 back.
+        let (Some(&[w16, w15, _, _, _, _, _, _, _, w7, _, _, _, _, w2, _]), Some(slot)) =
+            (done.last_chunk::<16>(), rest.first_mut())
+        else {
+            continue;
+        };
         let s0 = w15.rotate_right(7) ^ w15.rotate_right(18) ^ (w15 >> 3);
         let s1 = w2.rotate_right(17) ^ w2.rotate_right(19) ^ (w2 >> 10);
-        schedule.push(
-            word(&schedule, i, 16)
-                .wrapping_add(s0)
-                .wrapping_add(word(&schedule, i, 7))
-                .wrapping_add(s1),
-        );
+        *slot = w16.wrapping_add(s0).wrapping_add(w7).wrapping_add(s1);
     }
     let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = *state;
     for (&k, &w) in ROUND.iter().zip(&schedule) {
@@ -158,6 +176,66 @@ mod tests {
             hex_digest(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
         );
+    }
+
+    /// Lengths on both sides of where the padding takes one block more, and of a block; the
+    /// digests are those of another implementation.
+    #[test]
+    fn around_the_edges_of_a_block() {
+        for (length, digest) in [
+            (
+                55,
+                "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318",
+            ),
+            (
+                56,
+                "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a",
+            ),
+            (
+                63,
+                "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34",
+            ),
+            (
+                64,
+                "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb",
+            ),
+            (
+                65,
+                "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0",
+            ),
+            (
+                119,
+                "31eba51c313a5c08226adf18d4a359cfdfd8d2e816b13f4af952f7ea6584dcfb",
+            ),
+            (
+                120,
+                "2f3d335432c70b580af0e8e1b3674a7c020d683aa5f73aaaedfdc55af904c21c",
+            ),
+            (
+                128,
+                "6836cf13bac400e9105071cd6af47084dfacad4e5e302c94bfed24e013afb73e",
+            ),
+        ] {
+            assert_eq!(hex_digest(&vec![b'a'; length]), digest, "{length} bytes");
+        }
+    }
+
+    /// Two updates cut anywhere, and three around a block's edge, give the digest of one.
+    #[test]
+    fn pieces_that_meet_anywhere() {
+        let bytes: Vec<u8> = (0..=255).cycle().take(200).collect();
+        let whole = hex_digest(&bytes);
+        for first in 0..=bytes.len() {
+            for second in [0, 1, 55, 63, 64, 65] {
+                let (a, rest) = bytes.split_at(first);
+                let (b, c) = rest.split_at(second.min(rest.len()));
+                let mut hash = Sha256::new();
+                hash.update(a);
+                hash.update(b);
+                hash.update(c);
+                assert_eq!(hash.finish(), whole, "cut at {first} and {second} on");
+            }
+        }
     }
 
     #[test]

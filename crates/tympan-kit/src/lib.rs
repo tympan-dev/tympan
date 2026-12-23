@@ -98,6 +98,36 @@ const BUILTIN_FILES: &[(&str, &[u8])] = &[
     ),
 ];
 
+/// The digest of each embedded font, which a test holds true.
+const BUILTIN_DIGESTS: &[(&str, &str)] = &[
+    (
+        "fonts/DMSans-Variable.ttf",
+        "8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d",
+    ),
+    (
+        "fonts/SpaceGrotesk-Variable.ttf",
+        "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72",
+    ),
+    (
+        "fonts/NotoSansMath-subset.ttf",
+        "7026fb4a7b277bb1694b151ffec3c3c574c03ce88b628d7ece78d6ff7809c3e6",
+    ),
+];
+
+/// Whether `bytes` are the embedded file at `path` and `digest` is its SHA-256, so that there
+/// is nothing left to find by hashing them: both are fixed when tympan is built. Any other
+/// bytes or digest, from a kit on disk too, are hashed ([#211]).
+///
+/// [#211]: https://github.com/tympan-dev/tympan/issues/211
+fn known_good(path: &str, bytes: &[u8], digest: &str) -> bool {
+    BUILTIN_DIGESTS
+        .iter()
+        .any(|(name, known)| *name == path && known.eq_ignore_ascii_case(digest))
+        && BUILTIN_FILES
+            .iter()
+            .any(|(name, embedded)| *name == path && *embedded == bytes)
+}
+
 impl KitFiles for Builtin {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
         BUILTIN_FILES
@@ -158,41 +188,30 @@ pub fn resolve_with(
 
 #[cfg(test)]
 mod tests {
-    use super::{BUILTIN_FILES, Builtin, KIT_FILE, KitFiles};
+    use super::{BUILTIN_DIGESTS, BUILTIN_FILES, Builtin, KIT_FILE, KitFiles, known_good};
     use crate::sha256::hex_digest;
 
-    /// The files as fetched from google/fonts at ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9, and
-    /// last the math font, which is a cut of upstream's made as `NOTICE.md` says.
-    const UPSTREAM: &[(&str, &str)] = &[
-        (
-            "fonts/DMSans-Variable.ttf",
-            "8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d",
-        ),
-        (
-            "fonts/SpaceGrotesk-Variable.ttf",
-            "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72",
-        ),
-        (
-            "fonts/NotoSansMath-subset.ttf",
-            "7026fb4a7b277bb1694b151ffec3c3c574c03ce88b628d7ece78d6ff7809c3e6",
-        ),
-    ];
+    // `BUILTIN_DIGESTS` are those of the files as fetched from google/fonts at
+    // ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9, and last of the math font, which is a cut of
+    // upstream's made as `NOTICE.md` says.
 
     #[test]
     fn the_digests_in_kit_toml_are_those_of_the_committed_fonts() {
         let text = String::from_utf8(Builtin.read(KIT_FILE).expect("kit.toml")).expect("UTF-8");
         let kit: toml::Table = text.parse().expect("TOML");
         let fonts = kit["font"].as_table().expect("fonts");
-        assert_eq!(fonts.len(), UPSTREAM.len());
+        assert_eq!(fonts.len(), BUILTIN_DIGESTS.len());
         for font in fonts.values() {
             let file = font["file"].as_str().expect("file");
             let stated = font["sha256"].as_str().expect("sha256");
             let bytes = Builtin.read(file).expect("the font is embedded");
             assert_eq!(hex_digest(&bytes), stated, "{file}");
+            // What `known_good` takes for granted.
             assert!(
-                UPSTREAM.contains(&(file, stated)),
+                BUILTIN_DIGESTS.contains(&(file, stated)),
                 "{file} is the upstream file"
             );
+            assert!(known_good(file, &bytes, stated), "{file}");
         }
     }
 

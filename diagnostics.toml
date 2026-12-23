@@ -403,3 +403,8 @@ description = "A bar chart with values = true has values or totals with no room 
 slug = "unix-time-as-numbers"
 severity = "warning"
 description = "Every x of a line chart is a whole number, rising, that is a time of the years 2001 to 2100 counted in seconds or in milliseconds from 1970. It is drawn as the number it is. If it is a time, say so with the key time on x, unix for seconds or unix-ms for milliseconds, and it is drawn as UTC; if it is not, a unit on x says that it is a number."
+
+[W017]
+slug = "off-centre-line"
+severity = "warning"
+description = "A straight line between two boxes meets one of them in the middle and the other off it, because their middles are a few units apart, which reads as a mistake. The offset the message gives brings them into line; it is offered as a fix only when it was tried and left no edge with more bends, the canvas no larger and no more crossings."

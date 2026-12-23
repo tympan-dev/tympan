@@ -22,7 +22,7 @@ use toml::de::{DeTable, DeValue};
 use crate::color::{self, Color, Rule};
 use crate::sha256::{Sha256, hex_digest};
 use crate::symbol;
-use crate::{BUILTIN_NAME, Builtin, KIT_FILE, KIT_VERSION, KitFiles};
+use crate::{BUILTIN_NAME, Builtin, KIT_FILE, KIT_VERSION, KitFiles, known_good};
 
 /// Sub-units in one scene unit ([kernel RFC, "Numbers"]): the kernel's `SUBUNITS_PER_UNIT`,
 /// repeated because a stage crate does not depend on the kernel.
@@ -383,8 +383,10 @@ fn fonts(faults: &mut Faults, root: Node<'_>, files: &dyn KitFiles, hash: &mut S
             );
             continue;
         };
-        let found = hex_digest(&bytes);
-        if !found.eq_ignore_ascii_case(digest) {
+        if !known_good(file, &bytes, digest)
+            && let found = hex_digest(&bytes)
+            && !found.eq_ignore_ascii_case(digest)
+        {
             faults.add(
                 Code::K002,
                 &node.path_of("sha256"),

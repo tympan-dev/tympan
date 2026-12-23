@@ -97,15 +97,21 @@ fn path_points(commands: &[PathCommand]) -> Vec<Point> {
     points
 }
 
-/// Asserts that the run's rectangle holds both the font's points and the path export draws,
-/// and is no looser than a font unit and a sub-unit on any side.
+/// Asserts that the run's rectangle holds both the font's points and the path export draws
+/// before its heights are fitted (`tests/heights.rs` has the fitted ones), and is no looser than
+/// a font unit and a sub-unit on any side.
 fn assert_contains_ink(fonts: &Fonts, run: &Run, label: &str) {
     // Both sides are multiplied by upem, so nothing is divided. Every value is an f32 point
     // plus a small integer times an integer below 2^24, which f64 holds exactly.
     let size = f64::from(run.size);
     let upem = f64::from(run.upem);
-    let [x0, y0, x1, y1] =
-        [run.ink.x0, run.ink.y0, run.ink.x1, run.ink.y1].map(|v| f64::from(v) * upem);
+    let [x0, y0, x1, y1] = [
+        run.unfitted.x0,
+        run.unfitted.y0,
+        run.unfitted.x1,
+        run.unfitted.y1,
+    ]
+    .map(|v| f64::from(v) * upem);
     let mut hull: Option<[f64; 4]> = None;
     for glyph in &run.glyphs {
         let (gx, gy) = (f64::from(glyph.x), f64::from(glyph.y));
@@ -128,7 +134,7 @@ fn assert_contains_ink(fonts: &Fonts, run: &Run, label: &str) {
                 "{label}: {:?} glyph {} point ({px}, {py}) is outside {:?}",
                 run.text,
                 glyph.id,
-                run.ink
+                run.unfitted
             );
             let h = hull.get_or_insert([x, y, x, y]);
             *h = [h[0].min(x), h[1].min(y), h[2].max(x), h[3].max(y)];
@@ -140,7 +146,7 @@ fn assert_contains_ink(fonts: &Fonts, run: &Run, label: &str) {
             hx0 - x0 < slack && hy0 - y0 < slack && x1 - hx1 < slack && y1 - hy1 < slack,
             "{label}: {:?} rectangle {:?} is loose",
             run.text,
-            run.ink
+            run.unfitted
         );
     }
 }
