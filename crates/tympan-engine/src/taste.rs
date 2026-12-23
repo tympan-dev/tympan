@@ -4,6 +4,7 @@
 //!
 //! [diagnostics RFC, "Diagnostic codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#diagnostic-codes
 
+use tympan_layout::ROUTING_LIMIT;
 use tympan_model::diag::{Code, Diagnostic, Fix, Severity, Size, Units};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::{Align, Figure};
@@ -21,8 +22,9 @@ use crate::pipeline::{canvas_of, routes};
 const PAGE: i64 = 1000;
 const LEGIBLE: i64 = 10;
 
-/// The most candidates laid out in looking for bends that need not be there.
-const TRIALS: usize = 24;
+/// The most candidates laid out in looking for bends that need not be there. A figure whose
+/// routes are costly gets fewer, so that the search never costs more than one routing limit.
+const TRIALS: u64 = 24;
 
 /// The most W001 diagnostics of one run.
 const SHOWN: usize = 10;
@@ -221,9 +223,11 @@ fn needless_bends(
     source: &str,
     placed: &Placed,
     pipeline: &dyn Fn(&[u8]) -> Option<Placed>,
+    work: u64,
 ) -> Vec<Diagnostic> {
     let mut found = Vec::new();
-    let mut left = TRIALS;
+    let affordable = ROUTING_LIMIT.checked_div(work).unwrap_or(TRIALS);
+    let mut left = TRIALS.min(affordable);
     let all = routes(placed);
     let ends_of = |n: usize, points: &[[Units; 2]]| {
         let edge = figure.edges.get(n)?;
@@ -359,11 +363,12 @@ pub(crate) fn warnings(
     source: &[u8],
     placed: &Placed,
     pipeline: &dyn Fn(&[u8]) -> Option<Placed>,
+    work: u64,
 ) -> Vec<Diagnostic> {
     let mut found = crossings(figure, placed);
     found.extend(small_type(figure, placed));
     if let Ok(source) = std::str::from_utf8(source) {
-        found.extend(needless_bends(figure, source, placed, pipeline));
+        found.extend(needless_bends(figure, source, placed, pipeline, work));
     }
     debug_assert!(found.iter().all(|d| d.severity() == Severity::Warning));
     found

@@ -298,6 +298,7 @@ fn carried_out(
             text.as_bytes(),
             &placed,
             &pipeline,
+            work,
         ));
     }
 
