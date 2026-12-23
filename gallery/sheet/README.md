@@ -177,11 +177,11 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | the `replants` edge is short and its label sits close |
+| Tympan | none seen |
 | D2 | the store dwarfs the other boxes |
 | Typst | none seen |
 
-**Verdict:** Typst, narrowly: its `replants` edge has room. All three read well.
+**Verdict:** even with Typst: all three read well, and the `replants` edge of ours now has room.
 
 [Tympan source](../tympan/09-seed-library.toml).
 
