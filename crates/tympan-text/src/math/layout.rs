@@ -138,12 +138,15 @@ struct Setter<'a> {
     bold: bool,
     /// The formula has a sign with no heavier form, so none of its signs takes one.
     plain_signs: bool,
+    /// The heaviest of the script forms whose stems are light enough for this formula's
+    /// scripts in a label of ordinary weight; 0 is the plain glyph.
+    script_form: u8,
 }
 
-/// Where a formula's first scripts are set at this em or larger, twelve scene units, all its
-/// scripts are the plain glyph shrunk: the heavier forms hold up small print and look bold
-/// beside it at a title's size.
-const HEAVY_BELOW: i64 = 12 * 1024;
+/// The heaviest a script form's stem may be on paper, in hundredths of the stem of the letters
+/// it stands beside. A script is smaller than its base, so a stem as thick as the base's
+/// reads as bold.
+const SCRIPT_STEM: i128 = 85;
 
 /// The bold letters and digits of `\mathbf`, which are heavy as they are.
 fn bold_alphabet(c: char) -> bool {
@@ -217,15 +220,49 @@ impl Setter<'_> {
     }
 
     /// Which of the font's script forms sets `style` in a label of ordinary weight: 0 is the
-    /// plain glyph, 1 and 2 are drawn for scripts, each heavier than the last. One choice
-    /// holds for a whole formula, by the size its first scripts are really set at
-    /// ([`HEAVY_BELOW`]), so no deeper script is heavier than the one it hangs from.
+    /// plain glyph, 1 and 2 are drawn for scripts, each heavier than the last
+    /// ([`Setter::heaviest_form`]).
     fn regular(&self, style: Style) -> u8 {
-        let first = Style { level: 1, ..style };
-        if self.em(first) < HEAVY_BELOW {
-            style.level
-        } else {
+        style.level.min(self.script_form)
+    }
+
+    /// The stem of an upright `l` in a script form, in font units; `None` where the font has
+    /// no `l` to measure. That letter is one upright bar, as wide as its ink.
+    fn stem(&self, form: u8) -> Option<i64> {
+        let shaped = self.shape("l", form).ok()?;
+        let glyph = u16::try_from(shaped.glyph_infos().first()?.glyph_id).ok()?;
+        let (_, bounds) = self.font.draw(glyph)?;
+        bounds.map(|b| b.x_max.saturating_sub(b.x_min))
+    }
+
+    /// The heaviest script form whose stem, at the size the first scripts are really set at,
+    /// is no more than [`SCRIPT_STEM`] hundredths of the plain stem at the label's size. One
+    /// measure holds for a whole formula, so no deeper script is heavier than the one it
+    /// hangs from.
+    fn heaviest_form(&self) -> u8 {
+        let first = Style {
+            level: 1,
+            cramped: false,
+            display: false,
+        };
+        let Some(base) = self.stem(0) else { return 0 };
+        let most = i128::from(base)
+            .saturating_mul(i128::from(self.size))
+            .saturating_mul(SCRIPT_STEM);
+        let fits = |form| {
+            self.stem(form).is_some_and(|stem| {
+                i128::from(stem)
+                    .saturating_mul(i128::from(self.em(first)))
+                    .saturating_mul(100)
+                    <= most
+            })
+        };
+        if !fits(1) {
             0
+        } else if fits(2) {
+            2
+        } else {
+            1
         }
     }
 
@@ -728,7 +765,9 @@ pub(super) fn set(fonts: &Fonts, nodes: &[Node], style: &MathStyle) -> Result<Fo
         smallest: i64::from(smallest.min(size)),
         bold,
         plain_signs: false,
+        script_form: 0,
     };
+    setter.script_form = setter.heaviest_form();
     setter.plain_signs = bold && setter.has_slim_sign(nodes)?;
     let block = setter.list(
         nodes,
