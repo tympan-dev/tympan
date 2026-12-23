@@ -1,0 +1,71 @@
+[figure]
+title = "Watering the greenhouse"
+alt = "On the bench a moisture probe opens a drip valve fed by the rain tank. The probe also reports to the climate unit, which alerts the gardener, who can water by hand."
+areas = """
+site phone
+"""
+
+[box.site]
+label = "Allotment site"
+areas = """
+tank house
+"""
+
+[box.tank]
+label = "Rain tank"
+color = "blue"
+
+[box.house]
+label = "Greenhouse"
+areas = """
+climate
+bench
+"""
+
+[box.climate]
+label = "Climate unit"
+color = "iris"
+
+[box.bench]
+label = "Bench A"
+areas = """
+valve probe
+"""
+
+[box.probe]
+label = "Moisture probe"
+color = "jade"
+
+[box.valve]
+label = "Drip valve"
+color = "jade"
+
+[box.phone]
+label = "Gardener's phone"
+color = "orange"
+
+[[edge]]
+from = "probe"
+to = "valve"
+label = "dry soil"
+
+[[edge]]
+from = "tank"
+to = "valve"
+label = "water"
+
+[[edge]]
+from = "probe"
+to = "climate"
+label = "readings"
+
+[[edge]]
+from = "climate"
+to = "phone"
+label = "alerts"
+
+[[edge]]
+from = "phone"
+to = "valve"
+label = "water now"
+lane = "below"

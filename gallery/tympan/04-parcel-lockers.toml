@@ -1,0 +1,55 @@
+[figure]
+title = "A parcel and its locker"
+alt = "The depot gives a courier the route. The courier fills a locker, the recipient gets a code and collects. Unclaimed parcels return to the depot."
+areas = """
+depot courier locker message collected
+"""
+
+[box.depot]
+label = "Depot"
+note = "sorts at 05:00"
+color = "blue"
+
+[box.courier]
+label = "Courier"
+color = "iris"
+
+[box.locker]
+label = "Locker"
+note = "24 doors"
+color = "iris"
+
+[box.message]
+label = "Message"
+note = "text or email"
+color = "iris"
+
+[box.collected]
+label = "Collected"
+color = "jade"
+
+[[edge]]
+from = "depot"
+to = "courier"
+label = "route"
+
+[[edge]]
+from = "courier"
+to = "locker"
+label = "parcel"
+
+[[edge]]
+from = "locker"
+to = "message"
+label = "door shut"
+
+[[edge]]
+from = "message"
+to = "collected"
+label = "code"
+
+[[edge]]
+from = "locker"
+to = "depot"
+label = "unclaimed after 3 days"
+lane = "below"

@@ -2,14 +2,12 @@
 
 mod grid_support;
 
-use std::num::NonZeroUsize;
-
 use grid_support::*;
 use tympan_kernel::{Rect, Rule};
 use tympan_layout::{Demand, arrange, layout};
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::OpKind;
-use tympan_model::figure::{Align, Alignment, EdgeDecl, FigureParts, Heading, Lane, TrackSpec};
+use tympan_model::figure::{Align, Alignment, EdgeDecl, FigureParts, Heading, TrackSpec};
 use tympan_model::figure::{BoxDecl, Container};
 use tympan_model::geom::{Insets, Point};
 use tympan_model::id::ItemRef;
@@ -390,7 +388,7 @@ fn a_figure_with_edges_is_not_drawn_without_them() {
         at(name("a"), "edge[0].from"),
         at(name("b"), "edge[0].to"),
     );
-    edge.lane = Some(at(Lane::Row(NonZeroUsize::MIN), "edge[0].lane"));
+    edge.via = Some(at(vec![Point { x: U, y: U }], "edge[0].via"));
     with.edges.push(edge);
     let found = refused(with.clone());
     assert_eq!(codes(&found), [Code::I001]);

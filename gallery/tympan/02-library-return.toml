@@ -1,0 +1,64 @@
+[figure]
+title = "A returned book"
+alt = "A scanned return is checked for damage and for waiting holds. Both results meet at the sorting cart, which fills the shelves."
+areas = """
+slot scan condition cart shelves
+slot scan holds cart shelves
+"""
+
+[box.slot]
+label = "Return slot"
+color = "blue"
+
+[box.scan]
+label = "Scan"
+color = "iris"
+
+[box.condition]
+label = "Condition"
+note = "pages, spine"
+color = "orange"
+
+[box.holds]
+label = "Holds"
+note = "anyone waiting?"
+color = "iris"
+
+[box.cart]
+label = "Sorting cart"
+color = "jade"
+
+[box.shelves]
+symbol = "store"
+label = "Shelves"
+color = "jade"
+
+[[edge]]
+from = "slot"
+to = "scan"
+label = "book"
+
+[[edge]]
+from = "scan"
+to = "condition"
+label = "the copy"
+
+[[edge]]
+from = "scan"
+to = "holds"
+label = "the title"
+
+[[edge]]
+from = "condition"
+to = "cart"
+label = "grade"
+
+[[edge]]
+from = "holds"
+to = "cart"
+label = "shelf or desk"
+
+[[edge]]
+from = "cart"
+to = "shelves"
+label = "by number"

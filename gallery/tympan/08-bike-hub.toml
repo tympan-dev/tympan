@@ -1,0 +1,67 @@
+[figure]
+title = "A city bike scheme"
+alt = "Stations, weather and the help desk report to the control room; it sends figures to the rider app and street signs and jobs to the repair van."
+areas = """
+stations control app
+weather control signs
+help control van
+"""
+
+[box.control]
+label = "Control room"
+color = "iris"
+
+[box.stations]
+label = "Stations"
+note = "40 docks"
+color = "blue"
+
+[box.weather]
+label = "Weather feed"
+color = "slate"
+
+[box.help]
+label = "Help desk"
+color = "orange"
+
+[box.app]
+label = "Rider app"
+color = "blue"
+
+[box.signs]
+label = "Street signs"
+color = "jade"
+
+[box.van]
+label = "Repair van"
+color = "orange"
+
+[[edge]]
+from = "stations"
+to = "control"
+label = "dock counts"
+
+[[edge]]
+from = "weather"
+to = "control"
+label = "rain forecast"
+
+[[edge]]
+from = "help"
+to = "control"
+label = "fault reports"
+
+[[edge]]
+from = "control"
+to = "app"
+label = "free bikes"
+
+[[edge]]
+from = "control"
+to = "signs"
+label = "space totals"
+
+[[edge]]
+from = "control"
+to = "van"
+label = "repair jobs"

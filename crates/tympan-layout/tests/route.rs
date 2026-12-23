@@ -8,7 +8,7 @@ use tympan_layout::layout;
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::{
-    BoxDecl, Container, EdgeDecl, FigureParts, Lane, Port, PortAt, Side, TrackSpec,
+    BoxDecl, Container, EdgeDecl, FigureParts, Port, PortAt, Side, TrackSpec,
 };
 use tympan_model::geom::Point;
 use tympan_model::id::ItemRef;
@@ -314,33 +314,22 @@ fn codes(found: &[Diagnostic]) -> Vec<Code> {
 }
 
 #[test]
-fn a_box_two_tracks_away_asks_for_a_lane() {
-    let found = refused(with(&["a x b"], boxes("abx"), &[("a", "b")]));
-    assert_eq!(codes(&found), [Code::G012]);
-    assert_eq!(found[0].subjects[0].id.as_deref(), Some("edge[0]"));
-    assert_eq!(
-        found[0].message,
-        "No route from 'a' to 'b' without a lane: every way through the gaps meets a box, a \
-         heading or another edge. Arrange the areas so that they are neighbours, or give it \
-         lane = \"above\" or \"below\"."
-    );
+fn a_box_two_tracks_away_is_gone_round() {
+    let placed = place(with(&["a x b"], boxes("abx"), &[("a", "b")]));
+    let found = &routes(&placed)[0];
+    // Out of the top, past x, and down into b.
+    assert_eq!(found.len(), 4, "{found:?}");
+    assert_eq!((found[0].1, found[1].1 < 24), (24, true), "{found:?}");
+    assert_eq!(found[1].1, found[2].1);
 }
 
 #[test]
 fn what_has_no_way_is_said_and_nothing_is_drawn() {
-    let found = refused(with(&["a b"], boxes("ab"), &[("a", "a")]));
-    assert_eq!(codes(&found), [Code::G012]);
+    // Every lost edge is named, not only the first.
     let found = refused(with(
         &["g"],
         vec![container("g", &["a"]), leaf("a", "ab")],
-        &[("a", "g")],
-    ));
-    assert_eq!(codes(&found), [Code::G012]);
-    // Every lost edge is named, not only the first.
-    let found = refused(with(
-        &["a x b", "c y d"],
-        boxes("abcdxy"),
-        &[("a", "b"), ("a", "x"), ("c", "d")],
+        &[("a", "g"), ("g", "a")],
     ));
     assert_eq!(codes(&found), [Code::G012; 2]);
 }
@@ -358,9 +347,9 @@ fn a_fixed_gap_too_small_to_turn_in_is_a_misfit() {
 #[test]
 fn what_is_not_drawn_yet_is_refused() {
     let mut parts = with(&["a b"], boxes("ab"), &[("a", "b")]);
-    parts.edges[0].lane = Some(at(Lane::Above, "edge[0].lane"));
+    parts.edges[0].via = Some(at(vec![Point { x: U, y: U }], "edge[0].via"));
     assert_eq!(codes(&refused(parts.clone())), [Code::I001]);
-    parts.edges[0].lane = None;
+    parts.edges[0].via = None;
     parts.edges[0].style = Some(at(name("bold"), "edge[0].style"));
     assert_eq!(codes(&refused(parts)), [Code::K003]);
 }

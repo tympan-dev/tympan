@@ -1,0 +1,51 @@
+[figure]
+title = "Bread, order to shelf"
+alt = "Orders become tickets for the mixer. Dough proofs cold overnight, is baked before dawn and reaches the shelf."
+areas = """
+orders mixer proofer oven shelf
+"""
+
+[box.orders]
+label = "Order book"
+note = "closes 18:00"
+color = "blue"
+
+[box.mixer]
+label = "Mixer"
+note = "by 22:00"
+color = "iris"
+
+[box.proofer]
+label = "Proofer"
+note = "12 h, cold"
+color = "iris"
+
+[box.oven]
+label = "Oven"
+note = "from 04:00"
+color = "orange"
+
+[box.shelf]
+label = "Shelf"
+note = "by 07:00"
+color = "jade"
+
+[[edge]]
+from = "orders"
+to = "mixer"
+label = "tickets"
+
+[[edge]]
+from = "mixer"
+to = "proofer"
+label = "dough"
+
+[[edge]]
+from = "proofer"
+to = "oven"
+label = "risen"
+
+[[edge]]
+from = "oven"
+to = "shelf"
+label = "loaves"
