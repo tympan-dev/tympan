@@ -40,6 +40,9 @@ on Linux x86_64 only.
 
 ### Changed
 
+- Letters that are spaced apart are no longer joined: a role with tracking above 0 (notes and
+  edge labels in the built-in kit) forms no optional ligature, so a label holding `fi`, `ffl` or
+  `ft` may grow by a unit or two ([#213](https://github.com/tympan-dev/tympan/issues/213)).
 - Lines of different colours that share a stem no longer paint over each other: the shared
   stretch is drawn in the kit's neutral line colour, up to where the lines part
   ([#173](https://github.com/tympan-dev/tympan/issues/173)).
