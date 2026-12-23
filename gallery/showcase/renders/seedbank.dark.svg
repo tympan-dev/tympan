@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="864" height="577" viewBox="0 0 864 577" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="889" height="577" viewBox="0 0 889 577" role="img">
 <title>What the seed bank keeps</title>
 <desc>Records of a seed bank. A donor gives many accessions, each of one species. An accession is split into jars on vault shelves and is tested for germination from time to time.</desc>
 <metadata>tympan-digest: fnv1a128:c52a3e33d726a041d4295cf684014598</metadata>
@@ -87,7 +87,7 @@
 <path id="t7063b1844caf07b1-g85" d="M110 -5Q82 -5 64 14Q45 32 45 58Q45 85 64 104Q82 122 110 122Q139 122 157 104Q175 85 175 58Q175 32 157 14Q139 -5 110 -5Z"/>
 <path id="t7063b1844caf07b1-g86" d="M211 360L225 509L106 421L66 491L201 549L66 605L104 672L226 585L210 734L287 734L270 585L391 672L428 606L293 548L429 490L390 422L270 509L286 360Z"/>
 </defs>
-<rect width="864" height="577" fill="#0e1322"/>
+<rect width="889" height="577" fill="#0e1322"/>
 <g transform="translate(28 46.5849609375) scale(0.026 -0.026)" fill="#eceef7"><use href="#t7063b1844caf07b1-g0" x="0"/><use href="#t7063b1844caf07b1-g1" x="888"/><use href="#t7063b1844caf07b1-g2" x="1495"/><use href="#t7063b1844caf07b1-g3" x="2027"/><use href="#t7063b1844caf07b1-g3" x="2718"/><use href="#t7063b1844caf07b1-g1" x="3164"/><use href="#t7063b1844caf07b1-g5" x="3771"/><use href="#t7063b1844caf07b1-g6" x="4582"/><use href="#t7063b1844caf07b1-g5" x="5097"/><use href="#t7063b1844caf07b1-g5" x="5664"/><use href="#t7063b1844caf07b1-g7" x="6232"/><use href="#t7063b1844caf07b1-g8" x="7104"/><use href="#t7063b1844caf07b1-g2" x="7733"/><use href="#t7063b1844caf07b1-g9" x="8301"/><use href="#t7063b1844caf07b1-g10" x="8908"/><use href="#t7063b1844caf07b1-g10" x="9706"/><use href="#t7063b1844caf07b1-g5" x="10231"/><use href="#t7063b1844caf07b1-g5" x="10798"/><use href="#t7063b1844caf07b1-g11" x="11365"/><use href="#t7063b1844caf07b1-g6" x="11994"/></g>
 <rect x="380" y="79" width="128" height="104" rx="8" fill="#7caeff"/>
 <rect x="381" y="80" width="126" height="102" rx="7" fill="#112544"/>
@@ -143,8 +143,8 @@
 <g transform="translate(669.1123046875 312) scale(0.014 -0.014)" fill="#a4dcc9"><use href="#t7063b1844caf07b1-g83" x="0"/></g>
 <g transform="translate(371.1123046875 312) scale(0.014 -0.014)" fill="#ffbd9b"><use href="#t7063b1844caf07b1-g83" x="0"/></g>
 <g transform="translate(214.3076171875 312) scale(0.014 -0.014)" fill="#ffbd9b"><use href="#t7063b1844caf07b1-g84" x="0"/><use href="#t7063b1844caf07b1-g85" x="648"/><use href="#t7063b1844caf07b1-g85" x="877"/><use href="#t7063b1844caf07b1-g86" x="1106"/></g>
-<g transform="translate(434.2255859375 404) scale(0.014 -0.014)" fill="#ccc6ff"><use href="#t7063b1844caf07b1-g83" x="0"/></g>
-<g transform="translate(420.7880859375 453) scale(0.014 -0.014)" fill="#ccc6ff"><use href="#t7063b1844caf07b1-g83" x="0"/><use href="#t7063b1844caf07b1-g85" x="350"/><use href="#t7063b1844caf07b1-g85" x="579"/><use href="#t7063b1844caf07b1-g86" x="808"/></g>
+<g transform="translate(449 404) scale(0.014 -0.014)" fill="#ccc6ff"><use href="#t7063b1844caf07b1-g83" x="0"/></g>
+<g transform="translate(449 453) scale(0.014 -0.014)" fill="#ccc6ff"><use href="#t7063b1844caf07b1-g83" x="0"/><use href="#t7063b1844caf07b1-g85" x="350"/><use href="#t7063b1844caf07b1-g85" x="579"/><use href="#t7063b1844caf07b1-g86" x="808"/></g>
 <g transform="translate(512.3076171875 495) scale(0.014 -0.014)" fill="#ccc6ff"><use href="#t7063b1844caf07b1-g84" x="0"/><use href="#t7063b1844caf07b1-g85" x="648"/><use href="#t7063b1844caf07b1-g85" x="877"/><use href="#t7063b1844caf07b1-g86" x="1106"/></g>
 <g transform="translate(669.1123046875 495) scale(0.014 -0.014)" fill="#ccc6ff"><use href="#t7063b1844caf07b1-g83" x="0"/></g>
 <g transform="translate(747.3076171875 232) scale(0.014 -0.014)" fill="#a4dcc9"><use href="#t7063b1844caf07b1-g84" x="0"/><use href="#t7063b1844caf07b1-g85" x="648"/><use href="#t7063b1844caf07b1-g85" x="877"/><use href="#t7063b1844caf07b1-g86" x="1106"/></g>
