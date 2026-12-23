@@ -64,6 +64,28 @@ pub fn up(n: i128, d: i128) -> i128 {
         .saturating_neg()
 }
 
+/// The ticks of a linear value axis: the multiples of `step` within `[low, high]`, and an end the
+/// author stated that is none of them, so that the plot never runs on past its last label. An end
+/// nearer than half a step to a multiple is left unlabelled: the two labels would crowd.
+#[must_use]
+pub fn value_ticks(
+    low: i128,
+    high: i128,
+    step: i128,
+    stated_low: bool,
+    stated_high: bool,
+) -> Vec<i128> {
+    let mut all = multiples(low, high, step);
+    let far = |a: i128, b: i128| a.saturating_sub(b).saturating_mul(2) >= step;
+    if stated_low && all.first().is_some_and(|&first| far(first, low)) {
+        all.insert(0, low);
+    }
+    if stated_high && all.last().is_some_and(|&last| far(high, last)) {
+        all.push(high);
+    }
+    all
+}
+
 /// The multiples of `step` within `[low, high]`.
 #[must_use]
 pub fn multiples(low: i128, high: i128, step: i128) -> Vec<i128> {
@@ -611,6 +633,17 @@ mod tests {
         assert_eq!(labels(super::SECOND)[1], "00:00:00.5");
         assert_eq!(labels(6)[1], "00:00:00.000002");
         assert_eq!(labels(3600 * super::SECOND)[1], "00:10");
+    }
+
+    #[test]
+    fn a_stated_end_between_two_steps_is_labelled_itself() {
+        use super::value_ticks;
+
+        assert_eq!(value_ticks(0, 35, 10, true, true), [0, 10, 20, 30, 35]);
+        assert_eq!(value_ticks(5, 30, 10, true, true), [5, 10, 20, 30]);
+        // Too near a step, or not stated.
+        assert_eq!(value_ticks(0, 32, 10, true, true), [0, 10, 20, 30]);
+        assert_eq!(value_ticks(0, 35, 10, true, false), [0, 10, 20, 30]);
     }
 
     #[test]

@@ -756,12 +756,13 @@ fn drawn(
         low_end = from.unwrap_or_else(|| low.div_euclid(step.max(1)).saturating_mul(step));
         high_end = to.unwrap_or_else(|| scale::up(high, step).saturating_mul(step));
         let decimals = Number::from_parts(step).map_or(0, Number::places);
-        let mut all = scale::multiples(low_end, high_end, step)
+        let mut all = scale::value_ticks(low_end, high_end, step, from.is_some(), to.is_some())
             .into_iter()
             .peekable();
         while let Some(tick) = all.next() {
-            let text = Number::from_parts(tick)
-                .map_or_else(String::new, |v| scale::minus(&v.written(decimals)));
+            let text = Number::from_parts(tick).map_or_else(String::new, |v| {
+                scale::minus(&v.written(decimals.max(v.places())))
+            });
             // A unit is seen at least once: on the last label of the axis.
             let shown = if all.peek().is_none() {
                 with_unit(chart, text.clone())
@@ -1292,7 +1293,8 @@ fn drawn(
         }
     }
 
-    // Value ticks.
+    // Value ticks, and a gridline at each.
+    let gridded: Vec<i128> = ticks.iter().map(|(tick, _)| *tick).collect();
     for (n, (tick, written)) in ticks.into_iter().enumerate() {
         let at = values_at.at(tick);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTick(n));
@@ -1732,15 +1734,16 @@ fn drawn(
         let lines: Vec<i32> = if turn.across {
             Vec::new()
         } else {
-            scale_lines(&values_at, low_end, high_end, low, high)
-                .into_iter()
+            gridded
+                .iter()
+                .map(|&v| values_at.at(v))
                 .map(|v| down(v).saturating_add(half))
                 .filter(|&v| v != foot_line)
                 .collect()
         };
         let mut under = sheet.broken(ends, &lines, grid);
         if turn.across {
-            let marks = scale_lines(&values_at, low_end, high_end, low, high);
+            let marks: Vec<i32> = gridded.iter().map(|&v| values_at.at(v)).collect();
             for x in marks {
                 let x = down(x).saturating_add(half);
                 if x == foot_line {
@@ -1774,13 +1777,4 @@ fn drawn(
         )]
     })?;
     Ok((placed.with_axis(axis), missed))
-}
-
-/// The coordinates of the value axis's gridlines.
-fn scale_lines(at: &Scale, low_end: i128, high_end: i128, low: i128, high: i128) -> Vec<i32> {
-    let step = scale::step(low, high.max(low.saturating_add(1)), true, true, 6);
-    scale::multiples(low_end, high_end, step)
-        .into_iter()
-        .map(|v| at.at(v))
-        .collect()
 }

@@ -102,6 +102,10 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- A chart's stated `y.from` or `y.to` between two ticks is labelled, where half a step or more
+  off; before, the plot ran on past its last label.
+- A name in a line chart no longer lies across the edge of a span's tint where another place is
+  as good.
 - A line refused for want of a place on an outline (G017) says which side, and which edge holds
   it; a diamond, pill, oval, circle or cloud fixed too small at both sizes is offered both at
   once, and the size the message asks for holds the words

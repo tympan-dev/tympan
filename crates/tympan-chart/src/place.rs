@@ -124,6 +124,11 @@ struct Sheet<'a> {
     ops: Vec<Op>,
 }
 
+/// Whether the edge of a span's tint, at one of `edges`, runs through `block`.
+fn crossed(edges: &[i32], block: Rect) -> bool {
+    edges.iter().any(|&x| block.x0 < x && x < block.x1)
+}
+
 /// The `label_offset` of a chart's label.
 fn moved(figure: &Figure, what: &ItemRef) -> Option<Point> {
     let ItemRef::Chart(_, part) = what else {
@@ -1035,7 +1040,7 @@ fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagn
     Ok(Range {
         low,
         high,
-        ticks: scale::multiples(low, high, step),
+        ticks: scale::value_ticks(low, high, step, from.is_some(), to.is_some()),
         places: Number::from_parts(step).map_or(0, Number::places),
         log: false,
     })
@@ -1404,7 +1409,11 @@ fn drawn(
         .map(|&t| {
             let n = Number::from_parts(t);
             n.map_or_else(String::new, |n| {
-                n.written(if y.log { n.places() } else { y.places })
+                n.written(if y.log {
+                    n.places()
+                } else {
+                    y.places.max(n.places())
+                })
             })
         })
         .collect();
@@ -1600,8 +1609,13 @@ fn drawn(
         .max(1);
     let tall = down(bottom.saturating_sub(plot_top)).max(U);
     let each = tall.div_euclid(U).checked_div(steps).unwrap_or(1).max(1);
-    // The steps of a log axis are not all of one size.
-    let tall = if y.log {
+    // The steps of a log axis are not all of one size, nor are those of an axis with a stated end
+    // between two steps.
+    let between = |w: &[i128]| w.last().zip(w.first()).map(|(b, a)| b.saturating_sub(*a));
+    let mut gaps = y.ticks.windows(2).map(between);
+    let first_gap = gaps.next().flatten();
+    let uneven = y.log || gaps.any(|g| g != first_gap);
+    let tall = if uneven {
         tall
     } else {
         each.saturating_mul(steps).saturating_mul(U)
@@ -1616,9 +1630,12 @@ fn drawn(
     let place_x = |v: i128| scale::along(v, first, last, wide).map_or(x0, |d| x0.saturating_add(d));
 
     // Spans lie under everything, then bands.
+    // Where a span's tint starts or ends inside the plot: a name reads better on one side.
+    let mut edges = Vec::new();
     for (span, fill) in chart.spans.iter().zip(span::tints(figure, chart, kit)?) {
         let (from, to) = span.x.value;
         let (near, far) = (place_x(from), place_x(to));
+        edges.extend([near, far].into_iter().filter(|&x| x0 < x && x < x1));
         let corner = |x: i32, y: i32| Point { x, y };
         sheet.draw(OpKind::Polygon {
             points: vec![
@@ -1663,7 +1680,7 @@ fn drawn(
     for (n, (tick, set)) in y_labels.into_iter().enumerate() {
         let mut at = place_y(tick);
         // A gridline on a half unit fills one pixel; the data keeps its exact place.
-        if y.log && at != bottom {
+        if uneven && at != bottom {
             at = down(at).saturating_add(U >> 1);
         }
         let color = if at == bottom { base } else { grid };
@@ -2091,7 +2108,7 @@ fn drawn(
             }
         });
         let mut chosen = None;
-        let mut least = u32::MAX;
+        let mut least = (u32::MAX, true, true);
         let mut tried = 0_usize;
         for (side, x, y, may_have_leader) in beside.chain(far) {
             let all = spots(side, x, y);
@@ -2115,13 +2132,17 @@ fn drawn(
             if lead.is_some_and(|(from, to)| !sheet.may_lead(from, to, group)) {
                 continue;
             }
+            // Among places otherwise equal, beside the point or away from it, one that no
+            // span's edge runs through.
             let against = surroundings.against(block, lead);
-            if against < least {
-                least = against;
+            let score = (against, may_have_leader, crossed(&edges, block));
+            if score < least {
+                least = score;
                 chosen = Some((side, x, y, lead));
             }
             tried = tried.saturating_add(1);
-            if against == 0 || tried >= MOST_PLACES {
+            let settled = least.0 == 0 && (!least.2 || may_have_leader);
+            if settled || tried >= MOST_PLACES {
                 break;
             }
         }
@@ -2201,11 +2222,16 @@ fn drawn(
             y,
         };
         let free = |place: &&(At, i32, i32)| sheet.free(&lines, &[spot(place)], inner, clearance);
-        // Wholly on one side of every band's edge, where some free place is.
+        // Wholly on one side of every band's edge, and then of every span's, where some free
+        // place is.
+        let level_with =
+            |place: &&(At, i32, i32)| !Surroundings::straddles(&bands, spot(place).ink());
         let found = places
             .iter()
             .filter(free)
-            .find(|place| !Surroundings::straddles(&bands, spot(place).ink()))
+            .filter(level_with)
+            .find(|place| !crossed(&edges, spot(place).ink()))
+            .or_else(|| places.iter().filter(free).find(level_with))
             .or_else(|| places.iter().find(free))
             .copied();
         if found.is_none() {
