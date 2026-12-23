@@ -1,0 +1,15 @@
+[figure]
+title = "Orders"
+alt = "Orders go from the till to the kitchen."
+areas = "till kitchen"
+theme = "sepia"
+[box.till]
+label = "Till"
+
+[box.kitchen]
+label = "Kitchen"
+
+[[edge]]
+from = "till"
+to = "kitchen"
+

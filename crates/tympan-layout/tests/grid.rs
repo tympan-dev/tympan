@@ -7,13 +7,12 @@ use tympan_kernel::{Rect, Rule};
 use tympan_layout::{Demand, arrange, layout};
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::OpKind;
-use tympan_model::figure::{Align, Alignment, EdgeDecl, FigureParts, Heading, TrackSpec};
 use tympan_model::figure::{BoxDecl, Container};
-use tympan_model::geom::{Insets, Point};
+use tympan_model::figure::{FigureParts, Heading, TrackSpec};
+use tympan_model::geom::Insets;
 use tympan_model::id::ItemRef;
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
-use tympan_model::span::Span;
 
 fn kit() -> Kit {
     Kit::new(kit_parts()).expect("a kit")
@@ -363,38 +362,6 @@ fn a_label_longer_than_its_fixed_box_overflows_its_slot() {
     // 64 of ink, centred in 2 of room; it also leaves the box, which is found first.
     let overflow = found.iter().find(|f| f.rule == Rule::LabelOverflow);
     assert_eq!(overflow.map(|f| (f.dx, f.dy)), Some((31 * U, 0)));
-}
-
-#[test]
-fn alignment_and_offset_are_refused_rather_than_ignored() {
-    let mut a = leaf("a", "a");
-    a.align = Some(at(
-        Alignment {
-            x: Align::Start,
-            y: Align::Center,
-        },
-        "box.a.align",
-    ));
-    a.offset = Some(at(Point { x: U, y: 0 }, "box.a.offset"));
-    let found = refused(parts(&["a"], vec![a]));
-    assert_eq!(codes(&found), [Code::I001; 2]);
-}
-
-#[test]
-fn a_figure_with_edges_is_not_drawn_without_them() {
-    let mut with = three();
-    let mut edge = EdgeDecl::new(
-        Span::new(0, 0),
-        at(name("a"), "edge[0].from"),
-        at(name("b"), "edge[0].to"),
-    );
-    edge.via = Some(at(vec![Point { x: U, y: U }], "edge[0].via"));
-    with.edges.push(edge);
-    let found = refused(with.clone());
-    assert_eq!(codes(&found), [Code::I001]);
-    assert_eq!(found[0].subjects[0].id.as_deref(), Some("edge[0]"));
-    // Arranging does not look at edges: a router starts from it.
-    assert!(arrange(&figure(with), &kit(), &Fake, &Demand::default()).is_ok());
 }
 
 #[test]

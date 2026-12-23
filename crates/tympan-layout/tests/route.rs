@@ -345,11 +345,8 @@ fn a_fixed_gap_too_small_to_turn_in_is_a_misfit() {
 }
 
 #[test]
-fn what_is_not_drawn_yet_is_refused() {
+fn an_unknown_edge_style_is_refused() {
     let mut parts = with(&["a b"], boxes("ab"), &[("a", "b")]);
-    parts.edges[0].via = Some(at(vec![Point { x: U, y: U }], "edge[0].via"));
-    assert_eq!(codes(&refused(parts.clone())), [Code::I001]);
-    parts.edges[0].via = None;
     parts.edges[0].style = Some(at(name("bold"), "edge[0].style"));
     assert_eq!(codes(&refused(parts)), [Code::K003]);
 }

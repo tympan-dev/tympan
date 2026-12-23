@@ -1,0 +1,15 @@
+[figure]
+title = "Orders"
+alt = "Orders go from the till to the kitchen."
+areas = "till kitchen"
+columns = [100, "fit"]
+[box.till]
+label = "Till"
+min_width = 140
+[box.kitchen]
+label = "Kitchen"
+
+[[edge]]
+from = "till"
+to = "kitchen"
+

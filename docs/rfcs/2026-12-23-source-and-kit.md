@@ -138,7 +138,9 @@ to = "forecasts"
 ### Overrides
 
 Every override is still checked. An override that causes a misfit is an error with the exact
-shortfall, never a silent clip.
+shortfall, never a silent clip. An override changes only what it names: gaps and box sizes are
+settled before any `offset`, so a nudge moves its box, what that box holds and the lines that
+end on it, and `label_offset` moves its label alone.
 
 | Where | Key | Meaning |
 |---|---|---|
@@ -146,12 +148,12 @@ shortfall, never a silent clip.
 | `[figure]` or a container | `gap`, `column_gap`, `row_gap` | A size, or one entry per gap. A gap smaller than what its routes and labels need is an error |
 | `[figure]` or a container | `padding` | Room between a container's border and its grid |
 | `[box.<id>]` | `width`, `height`, `min_width`, `min_height` | Fixed or minimum size |
-| `[box.<id>]` | `align` | Where a box sits in a larger cell: `center` (default), `start`, `end`, `stretch`, per axis |
+| `[box.<id>]` | `align` | Where a box sits in its cell, per axis: `center`, `start` or `end` put it there at its own size, `stretch` fills the cell. Without `align` a box fills its column and is centred in its row at the row's height |
 | `[box.<id>]` | `offset = [dx, dy]` | Exact displacement from the aligned position, in scene units |
 | `[[edge]]` | `from_port`, `to_port` | A side and optionally a position: `"e"`, `"s"`, `"e:1/3"`, `"n:+12"` |
 | `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the grid that holds both ends; or through an inner gap: `"row:2"` is the gap after row 2, `"column:3"` the gap after column 3, counted from 1 in that grid. For a self-loop, the side the loop is on; the default is the first corner, from the top right, whose sides no straight edge uses, or else the top right with the loop beside the straight edge |
 | `[[edge]]` | `trunk` | A name. Edges with the same `trunk` that share a `from` or a `to` leave (or arrive) as one line and may run along each other |
-| `[[edge]]` | `via = [[x, y], ...]` | Explicit waypoints in scene units; the route must still be orthogonal |
+| `[[edge]]` | `via = [[x, y], ...]` | Explicit waypoints in scene units from the canvas's top left corner; the route must still be orthogonal. The first waypoint is level with, above or below the box the edge leaves, and the last likewise for the box it enters; with `from_port` or `to_port` it is level with that port. Not with `lane` |
 | `[[edge]]` | `label_at`, `label_offset = [dx, dy]` | Which segment of the route carries the label, counted from 1 at `from`, and an exact nudge |
 | anywhere a style applies | `color`, `style`, `text` | A kit role by name; never a raw font or hex in the figure |
 | a container | `heading` | Corner or edge that carries its label: `"nw"` (default), `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`. Routes keep clear of it |
@@ -306,4 +308,6 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
 - 2026-12-23: Boxes in one row are equally tall, a box over an odd number of rows is centred on
   the middle one, a self-loop spares straight edges, and a route keeps the kit's clearance from a
   heading it passes. Accepted under the owner's delegation.
+- 2026-12-23: With layout (#26): what `align` and `via` mean in detail, and that an override
+  changes only what it names. Accepted under the owner's delegation.
 

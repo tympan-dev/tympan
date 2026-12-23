@@ -1,0 +1,26 @@
+[figure]
+title = "Orders"
+alt = "Orders go from the till to the kitchen and the bar."
+areas = """
+till kitchen
+till bar
+"""
+
+[box.till]
+label = "Till"
+
+[box.kitchen]
+label = "Kitchen"
+
+[box.bar]
+label = "Bar"
+
+[[edge]]
+from = "till"
+to = "kitchen"
+trunk = "Big Orders"
+
+[[edge]]
+from = "till"
+to = "bar"
+trunk = "Big Orders"

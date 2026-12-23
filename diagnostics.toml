@@ -84,7 +84,7 @@ description = "The source is over 1 MiB or declares more than 4096 items. Split 
 [S017]
 slug = "bad-via"
 severity = "error"
-description = "The waypoints of via make a route that is not orthogonal. Each step between waypoints must change x or y, not both."
+description = "The waypoints of via make a route that is not orthogonal. Each step between waypoints must change x or y, not both, and the first and last waypoints are level with, above or below the box, or the port, they join."
 
 [K001]
 slug = "missing-file"
@@ -169,12 +169,12 @@ description = "An edge runs through a label. Usually fixed by moving the label w
 [G009]
 slug = "route-broken"
 severity = "error"
-description = "A route is not one line from its first box to its second. With via, correct the waypoints so that they join both boxes without doubling back; without via this is a bug in Tympan."
+description = "A route is not one line from its first box to its second. With via, correct the waypoints so that they join both boxes without doubling back, clear of the corners; a from_port or to_port must lie on its side, clear of the corners. Otherwise this is a bug in Tympan."
 
 [G010]
 slug = "track-misfit"
 severity = "error"
-description = "A fixed track or gap is smaller than what it has to hold. Raise the size in columns, rows or gap to at least the content, or write fit."
+description = "A fixed track, gap or container size is smaller than what it has to hold, or the last leg of via is too short for its arrowhead. Raise the size in columns, rows, gap, width or height to at least the content, write fit or remove it, or move the waypoint."
 
 [G011]
 slug = "type-size-not-met"
