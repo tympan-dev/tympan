@@ -162,6 +162,16 @@ breathe, and its label on the longest quiet stretch.
   at one height, or at one x in a column, where the sides of all their boxes allow it: at the
   middle of the row, which is the middle most of their ends share. A tall box beside the row
   does not pull them off it.
+- Two or more edges that leave one box are a fork, drawn as one stem that parts, where every
+  target stands on one side of the box and all of them start in one row (or column) of its grid,
+  none inside another container; none of the edges states a port, lane, waypoints or a trunk;
+  and all have one style and the same heads. An edge that states one is left out and the others
+  may still fork. Each branch enters the side facing the stem, and its label stands on its
+  drop. Branches of one colour give the stem that colour, otherwise it is grey. The stem says
+  that one thing goes to several places or that one of several ways is taken, so edges with
+  labels and in different colours are not a fork, except from a diamond. Where
+  the checker refuses the figure with a fork, that whole fork is given up, never one branch.
+  `--geometry` gives each route that shares a line the `stem` it shares.
 - A box with room in its row, placed by neither `offset` nor `align`, stands level with what it
   is joined to. A box that could not move is followed first, and a fork or a hub stays evenly
   between its partners. A line between two boxes then no longer level turns once. All of this
@@ -373,3 +383,5 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
   built-in colour role within `kit = 1`. A figure may now state a colour value, in `[colors]` only,
   which amends "a figure names roles, never raw values". Accepted under the owner's delegation
   (#175, #39, #178).
+- 2026-12-23: Forks: bare edges from one box to a row of boxes share a stem, as under a `trunk`
+  nobody wrote. Accepted under the owner's delegation (#174).

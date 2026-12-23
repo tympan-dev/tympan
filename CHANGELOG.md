@@ -63,6 +63,12 @@ on Linux x86_64 only.
 
 ### Changed
 
+- A tree draws as a tree with no keys: edges from one box to the boxes of one row (or column)
+  on one side of it leave as one stem and part, and a label stands on its branch's drop.
+  Labelled edges in different colours stay apart, except from a diamond. A stated `from_port`
+  (or lane, waypoints, trunk) takes an edge out. `--geometry` names the `stem` a route shares,
+  and `tympan guide trees` is the guide to it
+  ([#174](https://github.com/tympan-dev/tympan/issues/174)).
 - A size the report names is a size the figure accepts: a row or column pinned at what
   `--geometry` gives for it could be refused (G010), because it was judged by the room that
   lines asked for while ways were tried that were then given up

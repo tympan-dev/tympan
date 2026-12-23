@@ -21,11 +21,12 @@ use serde_json::Value;
 const GUIDE: &str = include_str!("../../../docs/guide.md");
 
 /// The main guide and each topic: the name that prints it, its text and the most lines it has.
-const PARTS: [(&str, &str, usize); 4] = [
+const PARTS: [(&str, &str, usize); 5] = [
     ("", GUIDE, 270),
     ("charts", include_str!("../../../docs/guide/charts.md"), 150),
     ("kit", include_str!("../../../docs/guide/kit.md"), 150),
     ("math", include_str!("../../../docs/guide/math.md"), 150),
+    ("trees", include_str!("../../../docs/guide/trees.md"), 150),
 ];
 
 struct Block {

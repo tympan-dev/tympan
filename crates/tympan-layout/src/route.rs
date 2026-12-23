@@ -37,10 +37,12 @@ use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{ColorRole, EdgeStyle, Rgb8};
 use tympan_model::near;
+use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
 
 use crate::block::{add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
 use crate::channel::{Run, tracks};
+use crate::fork::{self, Fork};
 use crate::grid::Demand;
 use crate::labels;
 use crate::lanes;
@@ -202,6 +204,9 @@ struct Plan<'a> {
     met: Option<(overrides::Met, overrides::Met)>,
     number: usize,
     decl: &'a EdgeDecl,
+    /// The line this one leaves or arrives as: the trunk the figure names, or (true) the
+    /// fork it is a branch of, named after the box the fork leaves.
+    trunk: Option<(bool, Name)>,
     grid: Option<&'a Name>,
     /// The boxes of that grid that are or hold the two ends.
     outer: (&'a Area, &'a Area),
@@ -732,8 +737,27 @@ fn no_route(measured: &Measured<'_>, plan: &Plan<'_>, blocked: bool) -> Diagnost
     )
 }
 
+/// The colour of an edge: the one it names, else that of the box it enters; `None` when it
+/// names one the kit does not have.
+fn edge_color(measured: &Measured<'_>, decl: &EdgeDecl) -> Option<ColorRole> {
+    let kit = measured.kit;
+    match &decl.color {
+        Some(name) => kit.colors.get(&name.value).copied(),
+        // A container's quiet style colour is for its border, so only one the figure names
+        // counts.
+        None => Some(measured.boxes.get(&decl.to.value).map_or(kit.neutral, |b| {
+            let own = b.decl.color.is_some() || (b.decl.container.is_none() && b.coloured);
+            if own { b.color } else { kit.neutral }
+        })),
+    }
+}
+
 /// The kit roles and the ways of every edge.
-fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> {
+fn plans<'a>(
+    measured: &Measured<'a>,
+    plain: bool,
+    forks: &[Fork],
+) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> {
     let kit = measured.kit;
     let edges = &measured.figure.edges;
     let mut degree: BTreeMap<&Name, usize> = BTreeMap::new();
@@ -776,19 +800,13 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
             }),
             None => Some(&kit.edge),
         };
-        let color = match &decl.color {
-            Some(name) => kit.colors.get(&name.value).copied().or_else(|| {
-                let ending = kit.color_ending(name.value.as_str());
-                unknown("colour", &name.value, ending, &name.path, name.span);
-                None
-            }),
-            // The colour of the box it enters. A container's quiet style colour is for its
-            // border, so only one the figure names counts.
-            None => Some(measured.boxes.get(to).map_or(kit.neutral, |b| {
-                let own = b.decl.color.is_some() || (b.decl.container.is_none() && b.coloured);
-                if own { b.color } else { kit.neutral }
-            })),
-        };
+        let color = edge_color(measured, decl);
+        if color.is_none()
+            && let Some(name) = &decl.color
+        {
+            let ending = kit.color_ending(name.value.as_str());
+            unknown("colour", &name.value, ending, &name.path, name.span);
+        }
         let (Some(style), Some(color)) = (style, color) else {
             continue;
         };
@@ -845,6 +863,7 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
             ));
             continue;
         }
+        let fork_of = forks.iter().find(|f| f.edges.contains(&number));
         let asked = |w: &Way| fits(&decl.from_port, w.leave) && fits(&decl.to_port, w.enter);
         let ways: Vec<Way> = if decl.via.is_some() {
             // The sides follow from where the boxes are; see `steer`.
@@ -901,6 +920,14 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
         // Only the sides where the outlines take a line; a loop, whose ends stand by a
         // corner, only those that take one anywhere along them.
         let mut ways = ways;
+        // A branch of a fork runs on from the stem, straight or by one turn in the gap.
+        if let Some(fork) = fork_of {
+            ways.retain(|w| {
+                matches!(w.shape, Shape::Straight | Shape::Channel(_))
+                    && w.leave == fork.side
+                    && w.enter == opposite(fork.side)
+            });
+        }
         let routed = !ways.is_empty();
         let tried: Vec<(Side, Side)> = ways.iter().map(|w| (w.leave, w.enter)).collect();
         ways.retain(|w| {
@@ -920,6 +947,11 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
             met: None,
             number,
             decl,
+            trunk: match (&decl.trunk, fork_of) {
+                (Some(t), _) => Some((false, t.value.clone())),
+                (None, Some(fork)) => Some((true, fork.from.clone())),
+                (None, None) => None,
+            },
             grid,
             outer: (a, b),
             pen: Pen::new(style, kit.spacing.lane_pitch, decl, &kit.edge),
@@ -1506,17 +1538,17 @@ fn sides(
             apart
         };
         // Edges of one trunk share a port.
-        let mut shared: BTreeMap<&Name, usize> = BTreeMap::new();
+        let mut shared: BTreeMap<&(bool, Name), usize> = BTreeMap::new();
         let mut at = Vec::with_capacity(ends.len());
         let mut single = Vec::with_capacity(ends.len());
         for end in &ends {
-            let trunk = plans.get(end.plan).and_then(|p| p.decl.trunk.as_ref());
-            let known = trunk.and_then(|t| shared.get(&t.value).copied());
+            let trunk = plans.get(end.plan).and_then(|p| p.trunk.as_ref());
+            let known = trunk.and_then(|t| shared.get(t).copied());
             let i = known.unwrap_or(single.len());
             if known.is_none() {
                 single.push(*end);
                 if let Some(t) = trunk {
-                    shared.insert(&t.value, i);
+                    shared.insert(t, i);
                 }
             }
             at.push(i);
@@ -2448,11 +2480,14 @@ fn geometry(
             };
             let count = sides.counts.get(p).copied().unwrap_or_default();
             // A straight line has its label at the end a Z would.
-            let target = label_end(way, count).unwrap_or(count[0] > count[1]);
+            // A branch of a fork is labelled on its drop, where it is by itself.
+            let branch = plan.trunk.as_ref().is_some_and(|(fork, _)| *fork);
+            let target = branch || label_end(way, count).unwrap_or(count[0] > count[1]);
             let pen = plan.pen;
             // The source is on the low side when the route leaves east or south.
             let low = target != matches!(way.leave, Side::E | Side::S);
             let level_middle = !columns
+                && !branch
                 && run.is_some_and(|run| {
                     sub(run.low, run.high).saturating_abs() >= label_need(pen, text, true, false)
                 });
@@ -2514,16 +2549,16 @@ fn geometry(
             homes.insert(p, (leg, Some(home)));
         }
         // Edges of one trunk that share an end turn on one line.
-        let mut trunks: BTreeMap<(&Name, &Name, bool), i64> = BTreeMap::new();
+        let mut trunks: BTreeMap<(&(bool, Name), &Name, bool), i64> = BTreeMap::new();
         for ((p, _), t) in routes.iter().zip(track) {
             let t = i64::try_from(t).unwrap_or(0);
             let mut turn = floor_whole(add(first, pitch.saturating_mul(t)));
-            if let Some(decl) = plans.get(*p).map(|p| p.decl)
-                && let Some(trunk) = &decl.trunk
+            if let Some(plan) = plans.get(*p)
+                && let Some(trunk) = &plan.trunk
             {
                 let keys = [
-                    (&trunk.value, &decl.from.value, false),
-                    (&trunk.value, &decl.to.value, true),
+                    (trunk, &plan.decl.from.value, false),
+                    (trunk, &plan.decl.to.value, true),
                 ];
                 if let Some(&known) = keys.iter().find_map(|k| trunks.get(k)) {
                     turn = known;
@@ -2840,9 +2875,9 @@ fn draw(
         for bend in bends(&drawn, radius, width).into_iter().flatten() {
             out.push(item(Role::Mark, bend.ink), ItemRef::Edge(plan.number));
         }
-        if let Some(trunk) = &plan.decl.trunk {
+        if let Some(trunk) = &plan.trunk {
             branches.push(Branch {
-                trunk: &trunk.value,
+                trunk,
                 ends: [&plan.decl.from.value, &plan.decl.to.value],
                 op: out.ops.len(),
                 color: plan.color.line,
@@ -2914,12 +2949,10 @@ fn draw(
             to,
             first,
             count: legs,
-            trunk: plan.decl.trunk.as_ref().and_then(|t| {
-                let named: BTreeSet<&Name> = plans
-                    .iter()
-                    .filter_map(|p| p.decl.trunk.as_ref().map(|t| &t.value))
-                    .collect();
-                let at = named.iter().position(|&n| n == &t.value)?;
+            trunk: plan.trunk.as_ref().and_then(|t| {
+                let named: BTreeSet<&(bool, Name)> =
+                    plans.iter().filter_map(|p| p.trunk.as_ref()).collect();
+                let at = named.iter().position(|&n| n == t)?;
                 u32::try_from(at).ok()
             }),
         });
@@ -2930,7 +2963,7 @@ fn draw(
 
 /// A route of a trunk, as drawn.
 struct Branch<'a> {
-    trunk: &'a Name,
+    trunk: &'a (bool, Name),
     /// The boxes it leaves and enters.
     ends: [&'a Name; 2],
     /// Its entry in the drawing; its heads follow it.
@@ -3540,11 +3573,49 @@ fn label(
 /// figure is placed without. Then boxes with room in their rows are moved level with what
 /// they are joined to, when that costs no crossing and no bend.
 pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, Vec<Diagnostic>> {
+    let grids: Vec<_> = measured
+        .grids
+        .iter()
+        .map(|&(container, grid)| (container, grid.areas.value.areas()))
+        .collect();
+    let mut forks = fork::find(
+        measured.figure,
+        &grids,
+        |edge| edge_color(measured, edge).map(|c| c.line),
+        |name| outline::shape_of(measured, name) == BoxShape::Diamond,
+    );
+    // A fork shares its stem or does not: where the checker refuses the figure with all of
+    // them, one is given up as a whole, and then all.
+    for given_up in std::iter::once(None).chain((0..forks.len()).map(Some)) {
+        if forks.is_empty() || (forks.len() == 1 && given_up.is_some()) {
+            break;
+        }
+        let out = given_up.map(|i| forks.remove(i));
+        // What a refused attempt took is not held against the next.
+        let mut spent = *work;
+        let placed = choose(measured, &forks, &mut spent);
+        if let (Some(i), Some(out)) = (given_up, out) {
+            forks.insert(i, out);
+        }
+        if placed.as_ref().is_ok_and(passes) {
+            *work = spent;
+            return placed;
+        }
+    }
+    choose(measured, &[], work)
+}
+
+/// The layout of a figure with these forks.
+fn choose(
+    measured: &Measured<'_>,
+    forks: &[Fork],
+    work: &mut u64,
+) -> Result<Placed, Vec<Diagnostic>> {
     // Each way of choosing is tried with room and care for labels (air beside upright ones, the
     // padding kept, one side for the three of a line) and, where the checker refuses that,
     // without: none of these refuses a figure.
     let mut kind = Kind::default();
-    let mut placed = place_as(measured, kind, None, work);
+    let mut placed = place_as(measured, forks, kind, None, work);
     let labelled = measured
         .figure
         .edges
@@ -3559,7 +3630,7 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
             if other == Kind::default() || (tight && !labelled) {
                 continue;
             }
-            match place_as(measured, other, None, work) {
+            match place_as(measured, forks, other, None, work) {
                 Ok(found) if passes(&found) => (placed, kind) = (Ok(found), other),
                 _ => {}
             }
@@ -3572,7 +3643,7 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
     // it is tried whether or not the other passes.
     let first = placed.as_ref().ok().filter(|p| passes(p));
     let mut moved = false;
-    match place_as(measured, kind, Some(&mut moved), work) {
+    match place_as(measured, forks, kind, Some(&mut moved), work) {
         Ok(level) if moved && passes(&level) && first.is_none_or(|f| no_worse(&level, f)) => {
             Ok(level)
         }
@@ -3660,11 +3731,12 @@ fn passes(placed: &Placed) -> bool {
 
 fn place_as(
     measured: &Measured<'_>,
+    forks: &[Fork],
     Kind { plain, hugs, tight }: Kind,
     level: Option<&mut bool>,
     work: &mut u64,
 ) -> Result<Placed, Vec<Diagnostic>> {
-    let mut plans = plans(measured, plain)?;
+    let mut plans = plans(measured, plain, forks)?;
     for plan in &mut plans {
         plan.hugs = hugs;
         plan.tight = tight;
@@ -4115,11 +4187,8 @@ fn crowded<'a>(
                 continue;
             }
             let first = *taken.entry((name, side_key(side))).or_insert(p);
-            let trunk = |q: usize| plans.get(q).and_then(|plan| plan.decl.trunk.as_ref());
-            let shared = matches!(
-                (trunk(first), trunk(p)),
-                (Some(a), Some(b)) if a.value == b.value
-            );
+            let trunk = |q: usize| plans.get(q).and_then(|plan| plan.trunk.as_ref());
+            let shared = matches!((trunk(first), trunk(p)), (Some(a), Some(b)) if a == b);
             if first != p && !shared {
                 return Some((first, p, name, side));
             }
