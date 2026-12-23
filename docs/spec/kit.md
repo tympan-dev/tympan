@@ -192,7 +192,8 @@ A colour that sRGB cannot show keeps its lightness and hue and loses chroma unti
 
 ### `[symbol.<name>]`
 
-At most 256. A box asks with `symbol = "<name>"`.
+At most 256. A box asks with `symbol = "<name>"`. It stands half the box's side padding from the
+words, and never less than 4.
 
 | Key | Type | Req. | Meaning |
 |---|---|---|---|

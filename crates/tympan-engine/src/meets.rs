@@ -4,11 +4,11 @@
 
 use std::collections::BTreeSet;
 
+use tympan_export::symbol_ink;
 use tympan_kernel::geom::{contains, gap_x, gap_y};
 use tympan_kernel::{Rect, Role, Scene};
-use tympan_model::drawing::{Drawing, Op, OpKind};
-use tympan_model::geom::{Insets, PathCommand, Point};
-use tympan_model::kit::{Rgb8, Shape};
+use tympan_model::drawing::{Drawing, OpKind};
+use tympan_model::geom::Insets;
 
 fn apart(a: Rect, b: Rect) -> bool {
     gap_x(a, b) > 0 || gap_y(a, b) > 0
@@ -39,7 +39,9 @@ pub(crate) fn heads(drawing: &Drawing, scene: &Scene, on_grid: &Scene) -> Vec<us
     heads.iter().copied().filter(met).collect()
 }
 
-/// The boxes whose symbol comes onto the border or onto a caption of the box.
+/// The symbols that come onto the border of their box or touch a caption of it, by their item:
+/// the box itself, or for a container the item its symbol has. Touching counts whether or not
+/// the two were apart before: a symbol and words are never meant to meet.
 pub(crate) fn symbols(
     scene: &Scene,
     drawing: &Drawing,
@@ -49,19 +51,24 @@ pub(crate) fn symbols(
     let mut found = Vec::new();
     for (was, now) in drawing.ops.iter().zip(&snapped.ops) {
         let item = was.item;
-        // A container's symbol is an item of its own, which the checker judges.
-        if scene.items.get(item).map(|i| i.role) != Some(Role::Box) {
-            continue;
-        }
         let (Some(before), Some(after)) = (symbol_ink(was), symbol_ink(now)) else {
             continue;
         };
-        let over_border = inside(drawing, item).is_some_and(|r| contains(r, before))
-            && !inside(snapped, item).is_some_and(|r| contains(r, after));
+        let Some(symbol) = scene.items.get(item) else {
+            continue;
+        };
+        // A box paints its own symbol; a container's symbol is an item inside the container.
+        let owner = match symbol.role {
+            Role::Box => Some(item),
+            Role::Label | Role::Segment | Role::Mark => symbol.parent,
+        };
+        let Some(owner) = owner else { continue };
+        let over_border = inside(drawing, owner).is_some_and(|r| contains(r, before))
+            && !inside(snapped, owner).is_some_and(|r| contains(r, after));
         let over_caption = scene.items.iter().enumerate().any(|(i, caption)| {
-            caption.role == Role::Label
-                && caption.parent == Some(item)
-                && apart(before, caption.rect)
+            i != item
+                && caption.role == Role::Label
+                && caption.parent == Some(owner)
                 && on_grid.items.get(i).is_some_and(|c| !apart(after, c.rect))
         });
         if over_border || over_caption {
@@ -119,50 +126,4 @@ fn scaled(room: Insets, unit: i32) -> Insets {
         bottom: one(room.bottom),
         left: one(room.left),
     }
-}
-
-/// A rectangle containing the ink of a symbol: its points, control points included, and half of
-/// each stroke beyond them.
-fn symbol_ink(op: &Op) -> Option<Rect> {
-    let OpKind::Symbol { origin, shapes } = &op.kind else {
-        return None;
-    };
-    shapes
-        .iter()
-        .filter_map(|shape| shape_ink(*origin, shape))
-        .reduce(|a, b| Rect {
-            x0: a.x0.min(b.x0),
-            y0: a.y0.min(b.y0),
-            x1: a.x1.max(b.x1),
-            y1: a.y1.max(b.y1),
-        })
-}
-
-fn shape_ink(origin: Point, shape: &Shape<Rgb8>) -> Option<Rect> {
-    let reach = shape.stroke.map_or(0, |s| s.width.saturating_add(1) >> 1);
-    shape
-        .path
-        .iter()
-        .flat_map(|command| match *command {
-            PathCommand::MoveTo(p) | PathCommand::LineTo(p) => [Some(p), None, None],
-            PathCommand::QuadTo(c, p) => [Some(c), Some(p), None],
-            PathCommand::CubicTo(a, b, p) => [Some(a), Some(b), Some(p)],
-            PathCommand::Close => [None, None, None],
-        })
-        .flatten()
-        .map(|p| {
-            let (x, y) = (origin.x.saturating_add(p.x), origin.y.saturating_add(p.y));
-            Rect {
-                x0: x.saturating_sub(reach),
-                y0: y.saturating_sub(reach),
-                x1: x.saturating_add(reach),
-                y1: y.saturating_add(reach),
-            }
-        })
-        .reduce(|a, b| Rect {
-            x0: a.x0.min(b.x0),
-            y0: a.y0.min(b.y0),
-            x1: a.x1.max(b.x1),
-            y1: a.y1.max(b.y1),
-        })
 }
