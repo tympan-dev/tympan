@@ -2726,7 +2726,7 @@ def check.check
   check.unused_allows whole s1 findings
 
 /-- [tympan_kernel::fit::Lines]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 18:0-22:1
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 18:0-25:1
     Visibility: public -/
 structure fit.Lines where
   x : Std.I32
@@ -2796,42 +2796,42 @@ def fit.Lines.Insts.CoreCmpEq : core.cmp.Eq fit.Lines := {
 }
 
 /-- [tympan_kernel::fit::Takes]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 26:0-29:1
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 29:0-34:1
     Visibility: public -/
 structure fit.Takes where
   x : Bool
   cap : Bool
 
 /-- [tympan_kernel::fit::{impl core::clone::Clone for tympan_kernel::fit::Takes}::clone]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 25:9-25:14
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 28:9-28:14
     Visibility: public -/
 def fit.Takes.Insts.CoreCloneClone.clone
   (self : fit.Takes) : Result fit.Takes := do
   ok self
 
 /-- Trait implementation: [tympan_kernel::fit::{impl core::clone::Clone for tympan_kernel::fit::Takes}]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 25:9-25:14 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 28:9-28:14 -/
 @[reducible]
 def fit.Takes.Insts.CoreCloneClone : core.clone.Clone fit.Takes := {
   clone := fit.Takes.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::fit::{impl core::marker::Copy for tympan_kernel::fit::Takes}]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 25:16-25:20 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 28:16-28:20 -/
 @[reducible]
 def fit.Takes.Insts.CoreMarkerCopy : core.marker.Copy fit.Takes := {
   cloneInst := fit.Takes.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tympan_kernel::fit::{impl core::marker::StructuralPartialEq for tympan_kernel::fit::Takes}]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 25:22-25:31 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 28:22-28:31 -/
 @[reducible]
 def fit.Takes.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq fit.Takes := {
 }
 
 /-- [tympan_kernel::fit::{impl core::cmp::PartialEq<tympan_kernel::fit::Takes> for tympan_kernel::fit::Takes}::eq]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 25:22-25:31
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 28:22-28:31
     Visibility: public -/
 def fit.Takes.Insts.CoreCmpPartialEqTakes.eq
   (self : fit.Takes) (other : fit.Takes) : Result Bool := do
@@ -2840,7 +2840,7 @@ def fit.Takes.Insts.CoreCmpPartialEqTakes.eq
   else ok false
 
 /-- Trait implementation: [tympan_kernel::fit::{impl core::cmp::PartialEq<tympan_kernel::fit::Takes> for tympan_kernel::fit::Takes}]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 25:22-25:31 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 28:22-28:31 -/
 @[reducible]
 def fit.Takes.Insts.CoreCmpPartialEqTakes : core.cmp.PartialEq fit.Takes
   fit.Takes := {
@@ -2848,14 +2848,14 @@ def fit.Takes.Insts.CoreCmpPartialEqTakes : core.cmp.PartialEq fit.Takes
 }
 
 /-- [tympan_kernel::fit::{impl core::cmp::Eq for tympan_kernel::fit::Takes}::assert_fields_are_eq]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 25:33-25:35
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 28:33-28:35
     Visibility: public -/
 def fit.Takes.Insts.CoreCmpEq.assert_fields_are_eq
   (self : fit.Takes) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [tympan_kernel::fit::{impl core::cmp::Eq for tympan_kernel::fit::Takes}]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 25:33-25:35 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 28:33-28:35 -/
 @[reducible]
 def fit.Takes.Insts.CoreCmpEq : core.cmp.Eq fit.Takes := {
   partialEqInst := fit.Takes.Insts.CoreCmpPartialEqTakes
@@ -2863,7 +2863,7 @@ def fit.Takes.Insts.CoreCmpEq : core.cmp.Eq fit.Takes := {
 }
 
 /-- [tympan_kernel::fit::Fit]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 33:0-48:1
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 38:0-53:1
     Visibility: public -/
 structure fit.Fit where
   x : Std.I64
@@ -2875,34 +2875,34 @@ structure fit.Fit where
   cap_to : Std.I64
 
 /-- [tympan_kernel::fit::{impl core::clone::Clone for tympan_kernel::fit::Fit}::clone]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 32:9-32:14
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 37:9-37:14
     Visibility: public -/
 def fit.Fit.Insts.CoreCloneClone.clone (self : fit.Fit) : Result fit.Fit := do
   ok self
 
 /-- Trait implementation: [tympan_kernel::fit::{impl core::clone::Clone for tympan_kernel::fit::Fit}]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 32:9-32:14 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 37:9-37:14 -/
 @[reducible]
 def fit.Fit.Insts.CoreCloneClone : core.clone.Clone fit.Fit := {
   clone := fit.Fit.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::fit::{impl core::marker::Copy for tympan_kernel::fit::Fit}]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 32:16-32:20 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 37:16-37:20 -/
 @[reducible]
 def fit.Fit.Insts.CoreMarkerCopy : core.marker.Copy fit.Fit := {
   cloneInst := fit.Fit.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tympan_kernel::fit::{impl core::marker::StructuralPartialEq for tympan_kernel::fit::Fit}]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 32:22-32:31 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 37:22-37:31 -/
 @[reducible]
 def fit.Fit.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq fit.Fit := {
 }
 
 /-- [tympan_kernel::fit::{impl core::cmp::PartialEq<tympan_kernel::fit::Fit> for tympan_kernel::fit::Fit}::eq]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 32:22-32:31
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 37:22-37:31
     Visibility: public -/
 def fit.Fit.Insts.CoreCmpPartialEqFit.eq
   (self : fit.Fit) (other : fit.Fit) : Result Bool := do
@@ -2926,21 +2926,21 @@ def fit.Fit.Insts.CoreCmpPartialEqFit.eq
   else ok false
 
 /-- Trait implementation: [tympan_kernel::fit::{impl core::cmp::PartialEq<tympan_kernel::fit::Fit> for tympan_kernel::fit::Fit}]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 32:22-32:31 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 37:22-37:31 -/
 @[reducible]
 def fit.Fit.Insts.CoreCmpPartialEqFit : core.cmp.PartialEq fit.Fit fit.Fit := {
   eq := fit.Fit.Insts.CoreCmpPartialEqFit.eq
 }
 
 /-- [tympan_kernel::fit::{impl core::cmp::Eq for tympan_kernel::fit::Fit}::assert_fields_are_eq]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 32:33-32:35
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 37:33-37:35
     Visibility: public -/
 def fit.Fit.Insts.CoreCmpEq.assert_fields_are_eq
   (self : fit.Fit) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [tympan_kernel::fit::{impl core::cmp::Eq for tympan_kernel::fit::Fit}]
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 32:33-32:35 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 37:33-37:35 -/
 @[reducible]
 def fit.Fit.Insts.CoreCmpEq : core.cmp.Eq fit.Fit := {
   partialEqInst := fit.Fit.Insts.CoreCmpPartialEqFit
@@ -2963,21 +2963,21 @@ def snap.floor_div (n : Std.I64) (d : Std.I64) : Result Std.I64 := do
       else ok quotient
 
 /-- [tympan_kernel::fit::higher]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 231:0-233:1 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 236:0-238:1 -/
 def fit.higher (a : Std.I64) (b : Std.I64) : Result Std.I64 := do
   if a < b
   then ok b
   else ok a
 
 /-- [tympan_kernel::fit::nearest_pixel]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 227:0-229:1 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 232:0-234:1 -/
 def fit.nearest_pixel (v : Std.I64) : Result Std.I64 := do
   let i ← lift (core.num.I64.saturating_add v 512#i64)
   let i1 ← snap.floor_div i 1024#i64
   snap.times i1 1024#i64
 
 /-- [tympan_kernel::fit::fit_lines]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 57:0-89:1
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 62:0-94:1
     Visibility: public -/
 def fit.fit_lines
   (lines : fit.Lines) (size : Std.I32) (upem : Std.I32) (level : Bool) :
@@ -3064,7 +3064,7 @@ def snap.narrow (v : Std.I64) : Result Std.I32 := do
       ok (core.num.I32.from_le_bytes (Array.make 4#usize [ a1, b, c, d ]))
 
 /-- [tympan_kernel::fit::between]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 221:0-224:1 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 226:0-229:1 -/
 def fit.between
   (h : Std.I64) (low : Std.I64) (high : Std.I64) (low_to : Std.I64)
   (high_to : Std.I64) :
@@ -3078,13 +3078,13 @@ def fit.between
   ok (core.num.I64.saturating_add low_to i3)
 
 /-- [tympan_kernel::fit::scaled]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 172:0-174:1 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 177:0-179:1 -/
 def fit.scaled (h : Std.I64) (on : fit.Fit) : Result Std.I64 := do
   let i ← snap.times h on.size
   snap.floor_div i on.upem
 
 /-- [tympan_kernel::fit::past]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 212:0-218:1 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 217:0-223:1 -/
 def fit.past
   (h : Std.I64) (line : Std.I64) («to» : Std.I64) (on : fit.Fit) :
   Result Std.I64
@@ -3098,7 +3098,7 @@ def fit.past
     ok (core.num.I64.saturating_add «to» i2)
 
 /-- [tympan_kernel::fit::under]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 203:0-209:1 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 208:0-214:1 -/
 def fit.under (h : Std.I64) (on : fit.Fit) : Result Std.I64 := do
   let i ← lift (core.num.I64.saturating_sub 0#i64 on.band)
   if h >= i
@@ -3106,7 +3106,7 @@ def fit.under (h : Std.I64) (on : fit.Fit) : Result Std.I64 := do
   else fit.scaled h on
 
 /-- [tympan_kernel::fit::both_lines]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 188:0-200:1 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 193:0-205:1 -/
 def fit.both_lines (h : Std.I64) (on : fit.Fit) : Result Std.I64 := do
   if h <= 0#i64
   then fit.under h on
@@ -3125,7 +3125,7 @@ def fit.both_lines (h : Std.I64) (on : fit.Fit) : Result Std.I64 := do
         else fit.past h on.cap on.cap_to on
 
 /-- [tympan_kernel::fit::one_line]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 177:0-185:1 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 182:0-190:1 -/
 def fit.one_line
   (h : Std.I64) (line : Std.I64) («to» : Std.I64) (on : fit.Fit) :
   Result Std.I64
@@ -3138,7 +3138,7 @@ def fit.one_line
     else fit.past h line «to» on
 
 /-- [tympan_kernel::fit::fit]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 94:0-107:1
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 99:0-112:1
     Visibility: public -/
 def fit.fit
   (height : Std.I32) (on : fit.Fit) (takes : fit.Takes) : Result Std.I32 := do
@@ -3158,14 +3158,14 @@ def fit.fit
          snap.narrow i
 
 /-- [tympan_kernel::fit::greater]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 235:0-237:1 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 240:0-242:1 -/
 def fit.greater (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
   if a < b
   then ok b
   else ok a
 
 /-- [tympan_kernel::fit::fit_top]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 111:0-138:1
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 116:0-143:1
     Visibility: public -/
 def fit.fit_top (height : Std.I32) (on : fit.Fit) : Result Std.I32 := do
   let neither ← fit.fit height on { x := false, cap := false }
@@ -3177,14 +3177,14 @@ def fit.fit_top (height : Std.I32) (on : fit.Fit) : Result Std.I32 := do
   fit.greater i i1
 
 /-- [tympan_kernel::fit::lesser]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 239:0-241:1 -/
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 244:0-246:1 -/
 def fit.lesser (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
   if b < a
   then ok b
   else ok a
 
 /-- [tympan_kernel::fit::fit_bottom]:
-    Source: 'crates/tympan-kernel/src/fit.rs', lines 142:0-169:1
+    Source: 'crates/tympan-kernel/src/fit.rs', lines 147:0-174:1
     Visibility: public -/
 def fit.fit_bottom (height : Std.I32) (on : fit.Fit) : Result Std.I32 := do
   let neither ← fit.fit height on { x := false, cap := false }
