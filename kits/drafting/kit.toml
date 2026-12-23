@@ -63,6 +63,16 @@ fill = "#F5EEDC"
 line = "#C9B99B"
 text = "#6E5F4E"
 
+# On cream these three hues read too faintly as the built-in kit draws them.
+[theme.light.color.jade]
+line = "#009E7F"
+
+[theme.light.color.orange]
+line = "#E26708"
+
+[theme.light.color.pink]
+solid = "#BC3796"
+
 [theme.dark]
 paper = "#10315C"
 ink = "#F2F7FF"

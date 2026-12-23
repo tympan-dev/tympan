@@ -14,6 +14,14 @@ on Linux x86_64 only.
   math (W012) and a forgotten switch (W013) are warnings. `tympan guide math` is the guide to it,
   and a kit names its math font in `[math]`
   ([#95](https://github.com/tympan-dev/tympan/issues/95)).
+- `tympan kit check DIR` reads a kit alone: its faults, the contrast of every colour in every
+  theme, and a specimen figure to look at
+  ([#178](https://github.com/tympan-dev/tympan/issues/178)). `kits/drafting` passes it: two of
+  its lines and one solid tone are darker on cream.
+- The figure format is written down in `docs/spec/figure.md`, beside the kit format, with a JSON
+  Schema of each in `schema/`; `tympan schema figure` and `tympan schema kit` print them. A test
+  holds the schemas to what the readers read. An unknown key of a kit now lists the valid ones
+  ([#178](https://github.com/tympan-dev/tympan/issues/178)).
 - Pixel snapping is now proved: order survives it, nothing moves by more than half a pixel,
   rectangles that were apart do not come to overlap, and no rule disappears
   ([#33](https://github.com/tympan-dev/tympan/issues/33)).

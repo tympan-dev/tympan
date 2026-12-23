@@ -5,10 +5,10 @@
 
 use std::io::Cursor;
 
-use crate::support::overlap::{Subject, render};
+use crate::support::overlap::{Subject, render, render_in};
 use crate::support::svg::{self, B, Shape as Painted};
 use crate::support::{generate, parallel, passing, setting};
-use tympan_engine::Want;
+use tympan_engine::{KitFiles, Want};
 use tympan_export::{per_metre, png, png_at, size, snapped, snapped_scene};
 use tympan_kernel::Role;
 use tympan_model::chart::Kind;
@@ -295,7 +295,7 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
 }
 
 /// Paints each entry alone and looks for ink outside what the kernel checked for it.
-fn alone(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<String>) {
+pub fn alone(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<String>) {
     let scene = subject.placed.scene();
     for (number, op) in subject.placed.drawing().ops.iter().enumerate() {
         let rects: Vec<Rect> = op.items().map(|i| scene.items[i].rect).collect();
@@ -358,7 +358,7 @@ fn units(r: Rect) -> B {
 }
 
 /// The SVG's shapes, by their own numbers, lie inside the checked rectangles.
-fn in_the_svg(name: &str, subject: &Subject, file: &[u8], faults: &mut Vec<String>) {
+pub fn in_the_svg(name: &str, subject: &Subject, file: &[u8], faults: &mut Vec<String>) {
     let picture = svg::read(file, subject.placed.drawing());
     let scene = subject.placed.scene();
     // A sub-unit each way for the odd width the writer draws one thinner and for glyph scales
@@ -402,15 +402,16 @@ fn in_the_svg(name: &str, subject: &Subject, file: &[u8], faults: &mut Vec<Strin
 }
 
 /// The PNG the engine writes is the snapped drawing, and its ink lies in the snapped scene.
-fn at_width(
+pub fn at_width(
     name: &str,
     source: &[u8],
+    files: Option<&dyn KitFiles>,
     subject: &Subject,
     fonts: &Fonts,
     width: Option<u32>,
     faults: &mut Vec<String>,
 ) -> Option<Vec<u8>> {
-    let written = render(source, Want::Png { width, scale: 1 }).artifact?;
+    let written = render_in(source, Want::Png { width, scale: 1 }, files).artifact?;
     let drawing = subject.placed.drawing();
     let natural = u32::try_from((drawing.width + PIXEL / 2) / PIXEL).expect("a width");
     let asked = u64::from(width.unwrap_or(natural));
@@ -496,7 +497,7 @@ fn first_frame(gif_file: &[u8], still: &Image) -> (u8, usize) {
 
 /// A chart's own promises, asked of the drawing: no line or point paints inside a label's
 /// rectangle, and every value the report counts is a corner of a data line.
-fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<String>) {
+pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<String>) {
     let Some(chart) = subject.figure.chart() else {
         return;
     };
@@ -629,14 +630,15 @@ fn ink_stays_inside_what_was_checked() {
         in_the_svg(name, &subject, &file, &mut faults);
         let mut sizes = 0;
         for width in [None, Some(480), Some(830), Some(1245), Some(1660)] {
-            sizes +=
-                usize::from(at_width(name, source, &subject, &fonts, width, &mut faults).is_some());
+            sizes += usize::from(
+                at_width(name, source, None, &subject, &fonts, width, &mut faults).is_some(),
+            );
         }
         // An animation of every edge is slow to make: of the corpus only.
         let mut worst = None;
         if !name.starts_with("generated") {
             let width = Some(830);
-            let still = at_width(name, source, &subject, &fonts, width, &mut faults);
+            let still = at_width(name, source, None, &subject, &fonts, width, &mut faults);
             let gif = render(source, Want::Gif { width, scale: 1 }).artifact;
             if let (Some(still), Some(gif)) = (still, gif) {
                 let (most, far) = first_frame(&gif, &decode(&still));

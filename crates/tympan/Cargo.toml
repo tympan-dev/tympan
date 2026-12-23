@@ -18,3 +18,4 @@ tympan-engine = { workspace = true }
 [dev-dependencies]
 serde_json = { workspace = true }
 png = "0.18"
+toml = { workspace = true }
