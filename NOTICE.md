@@ -9,6 +9,7 @@ that adds the material.
 | DM Sans glyph outlines (labels in the design study) | `docs/studies/*.svg` | SIL Open Font License 1.1, `assets/DMSans-OFL.txt` |
 | DM Sans and Space Grotesk, as glyph outlines and as font subsets embedded by D2 | `gallery/baseline/` | SIL Open Font License 1.1, `assets/DMSans-OFL.txt`, `assets/SpaceGrotesk-OFL.txt` |
 | DM Sans variable font file (test fixture, not shipped) | `crates/tympan-text/tests/fonts/DMSans-Variable.ttf` | SIL Open Font License 1.1, `crates/tympan-text/tests/fonts/DMSans-OFL.txt` |
+| Noto Sans Math, a subset made with fontTools' `pyftsubset` (test fixture, not shipped) | `crates/tympan-text/tests/fonts/NotoSansMath-subset.ttf` | SIL Open Font License 1.1, `crates/tympan-text/tests/fonts/NotoSansMath-OFL.txt` |
 | DM Sans, variable font file (`DMSans[opsz,wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/DMSans-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/DMSans-OFL.txt` |
 | Space Grotesk, variable font file (`SpaceGrotesk[wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/SpaceGrotesk-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/SpaceGrotesk-OFL.txt` |
 
