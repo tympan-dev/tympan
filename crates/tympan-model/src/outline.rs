@@ -19,12 +19,14 @@ const CAP: i64 = 8 * U;
 const WAVE: i64 = 6 * U;
 /// How far a hexagon's points stand out from its flat sides.
 const POINT: i64 = 14 * U;
-/// How far the bumps of a cloud stand out from the room for its words.
-const BUMP: i64 = 14 * U;
-/// The width and height of a person's head.
-const HEAD: i64 = 24 * U;
-/// How far a person's shoulders curve down from the top of the body.
-const DOME: i64 = 16 * U;
+/// How far the lobes of a cloud rise above its body, and its two ends bulge out.
+const PUFF: i64 = 22 * U;
+const FLANK: i64 = 16 * U;
+/// The width and height of a person's head, and the air between it and the body.
+const HEAD: i64 = 28 * U;
+const NECK: i64 = 4 * U;
+/// How far a person's shoulders reach in from each side, and down.
+const SHOULDER: (i64, i64) = (36 * U, 24 * U);
 /// The round of the two lower corners of a person's body.
 const HIP: i64 = 6 * U;
 /// How far off a single point a line may end and still be on the outline.
@@ -243,6 +245,16 @@ impl BoxShape {
         !matches!(self, BoxShape::Pill | BoxShape::Circle | BoxShape::Person)
     }
 
+    /// Whether a box of this shape stands much higher than its words, so that its neighbours
+    /// in a row are not stretched to its height.
+    #[must_use]
+    pub fn swells(self) -> bool {
+        matches!(
+            self,
+            BoxShape::Diamond | BoxShape::Oval | BoxShape::Circle | BoxShape::Person
+        )
+    }
+
     /// The least padding with which no text of the box can touch the outline: a kit's style of
     /// this shape has at least this.
     #[must_use]
@@ -254,8 +266,9 @@ impl BoxShape {
             BoxShape::Document => (0, 0, plus(WAVE, WAVE), 0),
             BoxShape::Hexagon => (0, POINT, 0, POINT),
             BoxShape::Queue => (0, two, 0, CAP),
-            BoxShape::Person => (plus(HEAD, DOME), 0, 0, 0),
-            BoxShape::Cloud => (BUMP, BUMP, BUMP, BUMP),
+            // The words may stand between the shoulders, which the padding at the sides clears.
+            BoxShape::Person => (plus(plus(HEAD, NECK), SHOULDER.1 >> 1), 0, 0, 0),
+            BoxShape::Cloud => (PUFF, FLANK, 0, FLANK),
             // Their room is in their size.
             BoxShape::Diamond | BoxShape::Pill | BoxShape::Oval | BoxShape::Circle => (0, 0, 0, 0),
         };
@@ -280,7 +293,8 @@ impl BoxShape {
         let middle = Span::Point(narrow(mid(low, high)));
         let end = less(y1, y0) >> 1;
         match (self, side) {
-            (BoxShape::Diamond | BoxShape::Oval | BoxShape::Circle | BoxShape::Cloud, _)
+            (BoxShape::Diamond | BoxShape::Oval | BoxShape::Circle, _)
+            | (BoxShape::Cloud, Edge::Top | Edge::Left | Edge::Right)
             | (BoxShape::Pill, Edge::Left | Edge::Right)
             | (BoxShape::Person, Edge::Top) => middle,
             (BoxShape::Pill, Edge::Top | Edge::Bottom) => {
@@ -288,7 +302,12 @@ impl BoxShape {
                 all(plus(x0, end).min(centre), less(x1, end).max(centre))
             }
             (BoxShape::Person, Edge::Left | Edge::Right) => {
-                all(plus(y0, plus(HEAD, DOME)).min(y1), y1)
+                let from = plus(y0, plus(plus(HEAD, NECK), SHOULDER.1)).min(y1);
+                all(from, less(y1, HIP).max(from))
+            }
+            (BoxShape::Cloud, Edge::Bottom) => {
+                let centre = mid(x0, x1);
+                all(plus(x0, FLANK).min(centre), less(x1, FLANK).max(centre))
             }
             (BoxShape::Person, Edge::Bottom) => {
                 let centre = mid(x0, x1);
@@ -476,62 +495,62 @@ impl BoxShape {
                 let head = sized(HEAD).min(wide).min(tall >> 1);
                 let radius = head >> 1;
                 let (left, right) = (less(xm, radius), plus(xm, radius));
-                let neck = plus(y0, head);
-                let waist = mid(y0, neck);
-                let shoulder = plus(neck, sized(DOME)).min(y1);
+                let chin = plus(y0, head);
+                let waist = mid(y0, chin);
+                let neck = plus(chin, sized(NECK)).min(y1);
+                let across = sized(SHOULDER.0).min(wide >> 1);
+                let shoulder = plus(neck, sized(SHOULDER.1)).min(y1);
                 let hip = sized(HIP).min(wide >> 2).min(tall >> 3);
-                // One path: the head, which touches the body at the neck, and the body.
+                let base = less(y1, hip);
+                // The head and the body, each begun and ended where they are nearest.
                 (
                     vec![
-                        from(xm, neck),
-                        quarter((xm, neck), (left, neck), (left, waist)),
+                        from(xm, chin),
+                        quarter((xm, chin), (left, chin), (left, waist)),
                         quarter((left, waist), (left, y0), (xm, y0)),
                         quarter((xm, y0), (right, y0), (right, waist)),
-                        quarter((right, waist), (right, neck), (xm, neck)),
-                        quarter((xm, neck), (x1, neck), (x1, shoulder)),
-                        to(x1, less(y1, hip)),
-                        quarter((x1, less(y1, hip)), (x1, y1), (less(x1, hip), y1)),
+                        quarter((right, waist), (right, chin), (xm, chin)),
+                        PathCommand::Close,
+                        from(xm, neck),
+                        to(less(x1, across), neck),
+                        quarter((less(x1, across), neck), (x1, neck), (x1, shoulder)),
+                        to(x1, base),
+                        quarter((x1, base), (x1, y1), (less(x1, hip), y1)),
                         to(plus(x0, hip), y1),
-                        quarter((plus(x0, hip), y1), (x0, y1), (x0, less(y1, hip))),
+                        quarter((plus(x0, hip), y1), (x0, y1), (x0, base)),
                         to(x0, shoulder),
-                        quarter((x0, shoulder), (x0, neck), (xm, neck)),
+                        quarter((x0, shoulder), (x0, neck), (plus(x0, across), neck)),
                         PathCommand::Close,
                     ],
                     Vec::new(),
                 )
             }
             BoxShape::Cloud => {
-                let bump = sized(BUMP).min(wide >> 2).min(tall >> 2);
-                let (left, right) = (plus(x0, bump), less(x1, bump));
-                let (top, foot) = (plus(y0, bump), less(y1, bump));
-                // The middle bump is the widest.
-                let side = less(right, left).saturating_mul(5) >> 4;
-                let (one, two) = (plus(left, side), less(right, side));
-                let low = bump.saturating_mul(5) >> 3;
-                // Each bump goes out to its furthest point and back, as two quarters.
-                let up = |a: i64, b: i64, base: i64, out: i64| {
-                    let (m, peak) = (mid(a, b), less(base, out));
+                let puff = sized(PUFF).min(tall >> 2);
+                let flank = sized(FLANK).min(wide >> 2);
+                let (left, right) = (plus(x0, flank), less(x1, flank));
+                let brim = plus(y0, puff);
+                // Three lobes: the widest and highest in the middle, the lowest on the left.
+                let reach = less(right, left).saturating_mul(9) >> 5;
+                let (one, two) = (less(xm, reach), plus(xm, reach));
+                let lobe = |a: i64, b: i64, top: i64| {
+                    let m = mid(a, b);
                     [
-                        quarter((a, base), (a, peak), (m, peak)),
-                        quarter((m, peak), (b, peak), (b, base)),
+                        quarter((a, brim), (a, top), (m, top)),
+                        quarter((m, top), (b, top), (b, brim)),
                     ]
                 };
-                let aside = |a: i64, b: i64, base: i64, out: i64| {
-                    let (m, peak) = (mid(a, b), plus(base, out));
-                    [
-                        quarter((base, a), (peak, a), (peak, m)),
-                        quarter((peak, m), (peak, b), (base, b)),
-                    ]
-                };
-                let mut path = vec![from(left, top)];
-                path.extend(up(left, one, top, low));
-                path.extend(up(one, two, top, bump));
-                path.extend(up(two, right, top, low));
-                path.extend(aside(top, foot, right, bump));
-                path.extend(up(right, two, foot, 0_i64.saturating_sub(low)));
-                path.extend(up(two, one, foot, 0_i64.saturating_sub(bump)));
-                path.extend(up(one, left, foot, 0_i64.saturating_sub(low)));
-                path.extend(aside(foot, top, left, 0_i64.saturating_sub(bump)));
+                let mut path = vec![from(left, y1), to(right, y1)];
+                path.push(quarter((right, y1), (x1, y1), (x1, ym)));
+                path.push(quarter((x1, ym), (x1, brim), (right, brim)));
+                // Drawn from the right.
+                let higher = less(brim, puff.saturating_mul(3) >> 2);
+                let lower = less(brim, puff >> 1);
+                for (a, b, top) in [(right, two, higher), (two, one, y0), (one, left, lower)] {
+                    path.extend(lobe(a, b, top));
+                }
+                path.push(quarter((left, brim), (x0, brim), (x0, ym)));
+                path.push(quarter((x0, ym), (x0, y1), (left, y1)));
                 path.push(PathCommand::Close);
                 (path, Vec::new())
             }
