@@ -219,7 +219,8 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
                [text.box]\nzz = 1\n[box.plain]\nzz = 1\n[edge.default]\nzz = 1\n\
                [spacing]\nzz = 1\n[theme.light]\nzz = 1\n[theme.light.derive]\nzz = 1\n\
                [theme.light.derive.fill]\nzz = 1\n[theme.light.color.blue]\nzz = 1\n\
-               [symbol.store]\nzz = 1\nports = { zz = 1 }\n";
+               [symbol.store]\nzz = 1\nports = { zz = 1 }\n\
+               [math]\nzz = 1\n";
     fs::create_dir_all(dir.join("k")).unwrap();
     fs::write(dir.join("k/kit.toml"), kit).unwrap();
     fs::write(
@@ -236,6 +237,7 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
         ("box.plain", "/properties/box/additionalProperties"),
         ("edge.default", "/properties/edge/additionalProperties"),
         ("spacing", "/properties/spacing"),
+        ("math", "/properties/math"),
         ("theme.light", "/properties/theme/additionalProperties"),
         (
             "theme.light.derive",
