@@ -324,7 +324,7 @@ fn carried_out(
                 canvas: Some(canvas_of(placed)),
             })
         };
-        found.extend(colors::warnings(&figure, text, &kit, &kit_in, &drawn));
+        found.extend(colors::warnings(&figure, text, &kit, &drawn));
         // Two stated colours can differ in one theme and come out alike in another.
         if !figure.colors.is_empty() && figure.chart().is_some() {
             for theme in kit.themes.iter().filter(|t| **t != kit.theme) {

@@ -77,62 +77,54 @@ pub(crate) struct Drawn {
     pub(crate) canvas: Option<Size>,
 }
 
-/// W010 for each colour the figure names that a theme of its kit draws other than written, the
-/// run's own theme first. `drawn` draws a source in one theme.
+/// W010 for each colour the figure names that the theme being drawn draws other than written.
+/// `drawn` draws a source in one theme.
 pub(crate) fn warnings(
     figure: &Figure,
     source: &str,
     kit: &Kit,
-    kit_in: &dyn Fn(&str) -> Option<Kit>,
     drawn: &dyn Fn(&[u8], &str) -> Option<Drawn>,
 ) -> Vec<Diagnostic> {
+    // The run's own theme first, for the canvas a fix reports.
     let others = kit.themes.iter().filter(|t| **t != kit.theme);
     let themes: Vec<&str> = std::iter::once(&kit.theme)
         .chain(others)
         .map(String::as_str)
         .collect();
     let mut found = Vec::new();
-    let mut said = BTreeSet::new();
-    for &theme in &themes {
-        let Some(kit) = kit_in(theme) else {
-            continue;
-        };
-        for (name, Moved { from, to }) in moved(figure, &kit) {
-            if !said.insert(name.clone()) {
-                continue;
+    for (name, Moved { from, to }) in moved(figure, kit) {
+        let have = contrast::ratio(from, kit.paper);
+        // Which way the line went says what was wrong with the value.
+        let darker = contrast::ratio(to, BLACK) < contrast::ratio(from, BLACK);
+        let end = if darker { "too pale" } else { "too dark" };
+        let message = format!(
+            "'{name}' ({}) is {end} for a line on the paper of the {} theme, {}.{:02} to 1; its \
+             lines are drawn {}.",
+            hex(from),
+            kit.theme,
+            have.saturating_div(100),
+            have.checked_rem(100).unwrap_or_default(),
+            hex(to),
+        );
+        let mut diagnostic = Diagnostic::new(Code::W010, message);
+        match figure.colors.iter().find(|c| c.name.value == *name) {
+            Some(entry) => {
+                let at = &entry.value;
+                diagnostic
+                    .subjects
+                    .push(figure.subject(None, &at.path, at.span));
+                diagnostic
+                    .fixes
+                    .extend(rewrite(source, entry, to, &themes, drawn));
             }
-            let have = contrast::ratio(from, kit.paper);
-            // Which way the line goes from the paper says what was wrong with the value.
-            let darker = contrast::ratio(to, BLACK) < contrast::ratio(from, BLACK);
-            let end = if darker { "too pale" } else { "too dark" };
-            let message = format!(
-                "'{name}' ({}) is {end} for a line on the paper of the {theme} theme, {}.{:02} \
-                 to 1; its lines are drawn {}.",
-                hex(from),
-                have.saturating_div(100),
-                have.checked_rem(100).unwrap_or_default(),
-                hex(to),
-            );
-            let mut diagnostic = Diagnostic::new(Code::W010, message);
-            match figure.colors.iter().find(|c| c.name.value == *name) {
-                Some(entry) => {
-                    let at = &entry.value;
-                    diagnostic
-                        .subjects
-                        .push(figure.subject(None, &at.path, at.span));
-                    diagnostic
-                        .fixes
-                        .extend(rewrite(source, entry, to, &themes, drawn));
-                }
-                None => diagnostic.subjects.push(Subject {
-                    id: Some(name.to_string()),
-                    path: Some(format!("colors.{name}")),
-                    file: KIT_FILE.to_owned(),
-                    location: None,
-                }),
-            }
-            found.push(diagnostic);
+            None => diagnostic.subjects.push(Subject {
+                id: Some(name.to_string()),
+                path: Some(format!("colors.{name}")),
+                file: KIT_FILE.to_owned(),
+                location: None,
+            }),
         }
+        found.push(diagnostic);
     }
     found
 }

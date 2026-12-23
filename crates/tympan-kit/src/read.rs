@@ -949,8 +949,33 @@ fn kit_colors(faults: &mut Faults, root: Node<'_>, roles: &BTreeSet<&str>) -> Ve
 fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> {
     node.only(
         faults,
-        &["paper", "ink", "muted", "neutral", "derive", "color"],
+        &[
+            "paper",
+            "ink",
+            "muted",
+            "neutral",
+            "derive",
+            "color",
+            "line_contrast",
+        ],
     );
+    let floor = match node.table.get("line_contrast") {
+        None => Some(color::LINE_CONTRAST),
+        Some(value) => {
+            let whole = || value.as_integer().and_then(|w| i32::try_from(w).ok());
+            let number = value
+                .as_float()
+                .or_else(|| whole().map(f64::from))
+                .filter(|n| (1.0..=7.0).contains(n));
+            if number.is_none() {
+                faults.shape(
+                    &node.path_of("line_contrast"),
+                    "`line_contrast` must be a number from 1 to 7".to_owned(),
+                );
+            }
+            number
+        }
+    };
     let paper = colour(faults, node, "paper");
     let ink = colour(faults, node, "ink");
     let muted = colour(faults, node, "muted");
@@ -1034,16 +1059,17 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
         }
     }
     let mut moved = BTreeMap::new();
-    if let (Some(paper), Some(rules)) = (paper, rules) {
+    if let (Some(paper), Some(rules), Some(floor)) = (paper, rules, floor) {
         for Extra { name, value } in extra {
             let tint = |at: usize| {
                 let rule = rules.get(at).copied().flatten().flatten();
                 color::derive(*value, rule)
             };
-            let (fill, written, text) = (tint(0), tint(1), tint(2));
-            let line = color::seen(written, paper.rgb);
-            if line != written {
-                let from = value.rgb;
+            // The theme's rule for lines is for its own hues: a stated value is its own line.
+            let (fill, text) = (tint(0), tint(2));
+            let from = value.rgb;
+            let line = color::seen(from, paper.rgb, floor);
+            if line != from {
                 moved.insert(name.clone(), Moved { from, to: line });
             }
             let solid = color::solid(line, paper.rgb);

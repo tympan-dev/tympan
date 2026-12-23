@@ -129,8 +129,9 @@ fn contrast(a: Rgb8, b: Rgb8) -> f64 {
 
 /// The steps of lightness a tone may move.
 const SOLID_STEPS: u32 = 200;
-/// What a line needs against the paper to be seen, as every built-in hue has.
-const LINE_CONTRAST: f64 = 3.0;
+/// What a `[colors]` line needs against the paper where the theme states no `line_contrast`: as
+/// much as every built-in hue has.
+pub(crate) const LINE_CONTRAST: f64 = 3.0;
 /// What text in the paper's colour needs on a solid tone.
 const SOLID_CONTRAST: f64 = 4.5;
 
@@ -138,7 +139,14 @@ const SOLID_CONTRAST: f64 = 4.5;
 /// at `least` to 1 against the paper.
 fn away(tone: Rgb8, paper: Rgb8, least: f64) -> Rgb8 {
     let lch = from_rgb(tone);
-    let step = if from_rgb(paper).l > lch.l {
+    // Away from the paper: toward black where black stands farther from it than white.
+    let black = Rgb8 { r: 0, g: 0, b: 0 };
+    let white = Rgb8 {
+        r: 255,
+        g: 255,
+        b: 255,
+    };
+    let step = if contrast(paper, black) >= contrast(paper, white) {
         -0.005
     } else {
         0.005
@@ -159,9 +167,10 @@ pub(crate) fn solid(line: Rgb8, paper: Rgb8) -> Rgb8 {
     away(line, paper, SOLID_CONTRAST)
 }
 
-/// The line drawn for a `[colors]` value: the value's own, unless it would not be seen.
-pub(crate) fn seen(line: Rgb8, paper: Rgb8) -> Rgb8 {
-    away(line, paper, LINE_CONTRAST)
+/// The line drawn for a `[colors]` value: the value itself, moved from the paper only as far as
+/// it needs to stand at `least` to 1.
+pub(crate) fn seen(value: Rgb8, paper: Rgb8, least: f64) -> Rgb8 {
+    away(value, paper, least)
 }
 
 /// Why [`parse`] refused a value, with what to write where one thing was surely meant.
