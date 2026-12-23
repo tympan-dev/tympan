@@ -16,15 +16,20 @@ use crate::snap::{floor_div, narrow, times};
 /// capitals, and how far a round letter reaches past the former.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Lines {
+    /// The flat top of the lowercase, in font units above the baseline.
     pub x: i32,
+    /// The flat top of the capitals, in font units above the baseline.
     pub cap: i32,
+    /// How far a round letter reaches past the top of the lowercase, in font units.
     pub over: i32,
 }
 
 /// Which of the two lines a letter reaches, and so is moved to.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Takes {
+    /// The letter reaches the line of the lowercase.
     pub x: bool,
+    /// The letter reaches the line of the capitals.
     pub cap: bool,
 }
 

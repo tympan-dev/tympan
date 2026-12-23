@@ -89,7 +89,7 @@ pub(crate) fn snap(
 /// `[figure.target]` says, or else at one unit to a CSS pixel, 96 to the inch.
 fn density(figure: &Figure, placed: &Placed, pixels: i32) -> u32 {
     let pixels = u64::try_from(pixels).unwrap_or(0);
-    match &figure.target {
+    match figure.target.as_ref().and_then(|t| t.print.as_ref()) {
         // The width is in 1024ths of a millimetre: ten times it, in 1024ths of a tenth.
         Some(target) => per_metre(
             pixels,

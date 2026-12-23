@@ -67,6 +67,7 @@ pub fn carry_out(
                     },
                     width: size.width,
                     height: size.height,
+                    shown: image.shown.clone(),
                 });
                 debug_assert!(recorded);
             }

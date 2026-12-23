@@ -388,6 +388,12 @@ description = "Three or more plain letters in a row inside math are set as a pro
 slug = "math-not-switched-on"
 severity = "warning"
 description = "A label holds a dollar sign followed by a command, and the figure does not say math = true, so it is drawn as written. Add the key to the figure table."
+
+[W014]
+slug = "small-type"
+severity = "warning"
+description = "At the width asked for, on the command line or as the figure's width_px, the smallest type is under the kit's floor (min_px, 8 pixels unless the kit says). Make the canvas narrower, as the message says how wide it may be, or show the figure wider. A figure that states no width is not judged."
+
 [W015]
 slug = "value-left-out"
 severity = "warning"

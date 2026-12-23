@@ -372,6 +372,8 @@ pub struct KitParts {
     pub symbols: BTreeMap<Name, Symbol>,
     /// Gaps, clearance, lane pitch and margins.
     pub spacing: Spacing,
+    /// The smallest type that reads where a figure is shown, in pixels, 1024 to one (W014).
+    pub min_px: i32,
     /// What sets the math of a figure that has it; a kit without one refuses math.
     pub math: Option<MathFace>,
 }

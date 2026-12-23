@@ -543,17 +543,35 @@ pub struct AllowDecl {
     pub reason: Located<String>,
 }
 
-/// `[figure.target]`: the size the figure will be placed at ([source and kit RFC,
-/// "Overrides"]; theorem T6). Both are fixed-point numbers of 1024 to one, so the test
-/// `em * mm * 720 >= min_pt * width * 254` holds them unchanged.
+/// `[figure.target]`: where the figure will be shown ([source and kit RFC, "Overrides"]), a
+/// printed page, a screen, or both. Lengths are fixed-point numbers of 1024 to one, so the tests
+/// of type size hold them unchanged. At least one of the two is there.
 ///
 /// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Target {
+    /// `width_mm` and `min_pt`.
+    pub print: Option<PrintTarget>,
+    /// `width_px` and `min_px`.
+    pub screen: Option<ScreenTarget>,
+}
+
+/// A printed page (theorem T6): `em * mm * 720 >= min_pt * width * 254`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PrintTarget {
     /// The placed width in millimetres.
     pub width_mm: Located<i32>,
     /// The smallest type allowed there, in points.
     pub min_pt: Located<i32>,
+}
+
+/// A page on a screen, a README's column for one.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ScreenTarget {
+    /// The width in pixels that the page gives a figure.
+    pub width_px: Located<i32>,
+    /// The smallest type allowed there, in pixels; without it the kit's is a matter of taste.
+    pub min_px: Option<Located<i32>>,
 }
 
 /// Everything a figure file says, before [`Figure::new`] has checked it ([source and kit RFC,

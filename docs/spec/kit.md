@@ -106,6 +106,7 @@ Unknown keys and tables are faults. "Req." means that a kit without `extends` mu
 | `extends` | `"tympan"` | no | Start from the built-in kit |
 | `colors` | table of name = colour | no | Colours by one value each, in every theme |
 | `color_words` | table of role = array of strings | no | Words people write for a colour. A figure that writes one is told the role, with a fix; they are not aliases |
+| `min_px` | length, above 0 | no; 8 | The smallest type that reads where a figure is shown, in pixels (W014) |
 
 ### `[font.<name>]`
 

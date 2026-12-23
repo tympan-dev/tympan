@@ -376,6 +376,7 @@ mod air_tests {
             Ok(Line {
                 parts: Vec::new(),
                 advance: EM,
+                em: EM,
                 ascent: EM * 3 / 4 + over,
                 descent: EM / 4,
                 ink: Rect {
