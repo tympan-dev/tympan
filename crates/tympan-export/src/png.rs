@@ -83,6 +83,8 @@ pub(crate) struct Canvas {
     pub(crate) data: Vec<u8>,
     /// When given, nothing outside these rectangles of whole pixels is painted.
     pub(crate) clip: Option<Vec<Rect>>,
+    /// Prototype: the em of the text being painted, in pixels.
+    pub(crate) em: f32,
 }
 
 /// The colour of each pixel a shape covers.
@@ -193,6 +195,7 @@ impl Canvas {
             height,
             data: [background.r, background.g, background.b].repeat(count),
             clip: None,
+            em: 0.0,
         })
     }
 
@@ -243,6 +246,7 @@ impl Canvas {
                 self.fill(&polygon(points), Fill::NonZero, *fill);
             }
             OpKind::Glyphs { run, origin, color } => {
+                self.em = pixels(run.size);
                 self.text(&text(run, *origin, outlines)?, *color);
             }
             OpKind::Rule {
@@ -348,9 +352,14 @@ impl Canvas {
                         // its outline covers.
                         // TYMPAN_TEXT_LIGHT=0 mixes on the sRGB values with no raise, 1 as
                         // light, and a value between them that share of the way.
-                        let strength = std::env::var("TYMPAN_TEXT_LIGHT")
-                            .ok()
-                            .and_then(|v| v.parse::<f32>().ok());
+                        // "size" is full from 14 pixels of em up, half at 9 and under.
+                        let strength = std::env::var("TYMPAN_TEXT_LIGHT").ok().and_then(|v| {
+                            if v == "size" {
+                                Some((0.5 + 0.5 * (self.em - 9.0) / 5.0).clamp(0.5, 1.0))
+                            } else {
+                                v.parse::<f32>().ok()
+                            }
+                        });
                         if let Some(strength) = strength.filter(|_| luma(*c) > luma(under)) {
                             *r = mix_light(under.r, c.r, coverage, strength);
                             *g = mix_light(under.g, c.g, coverage, strength);
