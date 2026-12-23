@@ -192,7 +192,7 @@ Take the first row that can say it.
 | "Top of the cell / fill the cell" | `align = "start"`, `"end"`, `"center"`, `"stretch"`, or `["start", "center"]` for x and y |
 | "Go round the other way" | `lane = "above"`, `"below"`, `"left"`, `"right"`, `"row:1"` (the gap after row 1), `"column:2"` |
 | "Leave from that side" | `from_port = "s"`, `to_port = "w:1/3"` or `"n:+12"` |
-| "Two edges as one line" | the same `trunk = "name"` on both, which share a `from` or a `to` |
+| "Two edges as one line" | the same `trunk = "name"` on both, which share a `from` or a `to`; if their colours differ, the shared stretch is grey |
 | "Label on the other stretch / a bit lower" | `label_at = 2` (leg, from 1), `label_offset = [0, -4]` |
 | "Just nudge it" | `offset = [dx, dy]` on a box |
 | "Route exactly here" | `via = [[x, y], ...]`, last resort: it does not follow later edits |

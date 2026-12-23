@@ -80,6 +80,12 @@ fn faded(colour: Rgb8, background: Rgb8) -> Rgb8 {
 /// An entry of an edge in its faded colour.
 fn pale(kind: &OpKind, background: Rgb8) -> OpKind {
     let mut kind = kind.clone();
+    if let OpKind::Route {
+        stem: Some(stem), ..
+    } = &mut kind
+    {
+        stem.color = faded(stem.color, background);
+    }
     match &mut kind {
         OpKind::Route { color, .. }
         | OpKind::Head { color, .. }
@@ -225,8 +231,11 @@ fn own_colours(drawing: &Drawing, steps: &[Step]) -> Vec<[u8; 3]> {
                 own.push(*fill);
                 own.extend(stroke.map(|s| s.color));
             }
-            OpKind::Route { color, .. }
-            | OpKind::Head { color, .. }
+            OpKind::Route { color, stem, .. } => {
+                own.push(*color);
+                own.extend(stem.map(|s| s.color));
+            }
+            OpKind::Head { color, .. }
             | OpKind::Glyphs { color, .. }
             | OpKind::Rule { color, .. }
             | OpKind::Line { color, .. }

@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use tympan_kernel::geom::{height, width};
-use tympan_model::drawing::{Bend, Drawing, Op, OpKind, Stretch, bends, dashes};
+use tympan_model::drawing::{Bend, Drawing, Op, OpKind, Stretch, bends, dashes, parted};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
 use tympan_model::text::{FontInstance, Line, Outlines, Part, Run};
@@ -131,7 +131,28 @@ impl Writer<'_> {
                 radius,
                 width,
                 color,
+                dash,
+                stem: Some(stem),
+            } => {
+                let drawn = half(*width).saturating_mul(2);
+                let whole = match dash {
+                    Some(dash) => dashes(points, *radius, drawn, *dash),
+                    None => vec![Stretch {
+                        points: points.clone(),
+                        bends: bends(points, *radius, drawn),
+                    }],
+                };
+                let (own, shared) = parted(points, &whole, *stem, drawn);
+                self.dashed(&own, *width, *color);
+                self.dashed(&shared, *width, stem.color);
+            }
+            OpKind::Route {
+                points,
+                radius,
+                width,
+                color,
                 dash: None,
+                stem: None,
             } => {
                 let turns = bends(points, *radius, half(*width).saturating_mul(2));
                 self.route(points, &turns, *width, *color);
@@ -142,6 +163,7 @@ impl Writer<'_> {
                 width,
                 color,
                 dash: Some(dash),
+                stem: None,
             } => {
                 let drawn = half(*width).saturating_mul(2);
                 self.dashed(&dashes(points, *radius, drawn, *dash), *width, *color);
