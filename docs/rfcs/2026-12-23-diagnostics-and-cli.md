@@ -2,7 +2,7 @@
 rfc: "2026-12-23-diagnostics-and-cli"
 title: "Diagnostics, the JSON report and the command line"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - claude
 created: 2026-12-23
@@ -103,9 +103,17 @@ $ tympan md check|render FILE.md...                               # Markdown emb
   it targets is gone and no new error appeared; `result` says what the figure would then be. A
   diagnostic with no working candidate has an empty `fixes` array and says which constraints
   block it. Tympan never offers a fix that changes meaning (shortening a label, dropping an edge).
+- **Every key is always there.** A value that does not exist (a kit or canvas the run never got
+  to, the id or line of a fault of a whole file) is `null`. `ok` is true only when there is no
+  error and a scene was computed with a kit.
+- An entry of `artifacts` is `{ "path", "format": "svg" | "png", "width", "height" }`, in scene
+  units for SVG and device pixels for PNG.
 - **Geometry on request.** `--geometry` adds every placed item's rectangle, route and label slot
   with its id, so an agent can reason about positions without rendering. It is off by default to
-  keep reports small.
+  keep reports small, and the one key that is absent unless asked for:
+  `"geometry": { "items": [ { "id", "role", "rect", "slot" } ], "routes": [ { "id", "points" } ] }`,
+  where a rectangle is `{ "x", "y", "width", "height" }`, a point `[x, y]`, `role` one of `box`,
+  `label`, `segment`, `mark`, and `slot` is `null` for all but labels.
 - Diagnostics are sorted by severity, then source position, then code, so reports diff cleanly.
 
 ## Proof obligations
@@ -158,3 +166,6 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
 - 2026-12-23: The command set, exit statuses, the report shape, the code classes and the
   ordering rule were accepted under the owner's delegation, 2026-12-23. Open to the owner's
   revision; the report freezes at 0.1.0.
+- 2026-12-23: With the model (#7): absent values are `null`; `ok` needs a computed scene; the
+  shapes of an `artifacts` entry and of `geometry` are fixed; a diagnostic's slug is filled in
+  from the catalogue when the report is built. Accepted under the owner's delegation.

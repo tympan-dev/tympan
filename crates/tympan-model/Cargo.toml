@@ -14,3 +14,7 @@ layer = "model"
 
 [dependencies]
 tympan-kernel = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

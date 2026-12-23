@@ -1,4 +1,38 @@
-//! Shared contracts of the Tympan pipeline: identifiers, source spans, the figure, the resolved kit, measured text, the drawing, diagnostics and the report.
+//! The contracts between the stages of the pipeline ([architecture RFC, "Pipeline" and
+//! "Crates"]).
 //!
-//! This crate is a skeleton: its contract is in `docs/rfcs/` and its first issues are in the
-//! `0.1.0` milestone. It deliberately contains no code yet.
+//! Every type that crosses a stage boundary is here, so that `source`, `kit`, `text`, `layout`,
+//! `export` and `engine` can be built against one another without depending on one another:
+//!
+//! ```text
+//! TOML --source--> figure::Figure --+
+//! kit  --kit-----> kit::Kit --------+--layout--> placed::Placed --export--> bytes
+//! text --text----> text::Run -------+             |
+//!                                                 +--kernel check--> diag::Report
+//! ```
+//!
+//! # Units
+//!
+//! Lengths are `i32` **sub-units**, 1024 to a scene unit ([kernel RFC, "Numbers"]), with x to
+//! the right and y downwards; the canvas starts at the origin. The exceptions are named where
+//! they occur: glyph positions and outlines are in font units (y upwards, as fonts have it),
+//! and a drawing snapped for a raster counts 1024 to a device pixel.
+//!
+//! # Invariants
+//!
+//! Where it is cheap, a type cannot hold a wrong value: it is built by a constructor that
+//! checks, and its fields are private afterwards ([`id::Name`], [`diag::Code`],
+//! [`figure::Areas`], [`figure::Figure`], [`kit::Kit`], [`placed::Placed`], [`diag::Report`]).
+//!
+//! [architecture RFC, "Pipeline" and "Crates"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#design-and-boundaries
+//! [kernel RFC, "Numbers"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#numbers
+
+pub mod diag;
+pub mod drawing;
+pub mod figure;
+pub mod geom;
+pub mod id;
+pub mod kit;
+pub mod placed;
+pub mod span;
+pub mod text;
