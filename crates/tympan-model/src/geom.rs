@@ -3,6 +3,9 @@
 //!
 //! [kernel RFC, "Types"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#types
 
+/// The kernel's rectangle, so that a stage needs only the model to build one.
+pub use tympan_kernel::Rect;
+
 /// A position, or a displacement ([kernel RFC, "Numbers"]): sub-units, except in a glyph
 /// outline, where it is in font units.
 ///
