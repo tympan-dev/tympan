@@ -1,6 +1,10 @@
-//! The committed gallery: the renders of `gallery/tympan/` in `gallery/out/`, and the comparison
-//! images in `gallery/sheet/` that set them beside the D2 and Typst baselines, are what this
-//! build makes. `gallery/render.sh` writes them; this test, without it, only compares.
+//! The comparison images in `gallery/sheet/`, which set the Tympan renders beside the D2 and
+//! Typst baselines. `gallery/render.sh` writes them; this test, without it, compares what they
+//! were made from with `sheet/inputs.txt`, so that a change inside Tympan asks for no new images
+//! and a changed source, baseline, kit or version does.
+//!
+//! Everything else it renders (SVG and PNG in both themes, the sheet at 2x) goes to
+//! `gallery/out/`, which is not committed.
 
 use std::fs;
 use std::path::PathBuf;
@@ -235,7 +239,7 @@ fn point(report: &serde_json::Value, id: &str, centre: bool) -> (u32, u32) {
     (at("x", "width"), at("y", "height"))
 }
 
-/// Every committed file of one figure, by its path under `gallery/`.
+/// Every file of one figure, by its path under `gallery/`.
 fn made(figure: &Figure) -> Vec<(String, Vec<u8>)> {
     let name = figure.name;
     let gallery = gallery();
@@ -269,10 +273,9 @@ fn made(figure: &Figure) -> Vec<(String, Vec<u8>)> {
             baseline("d2", width),
             baseline("typst", width),
         ];
-        files.push((
-            format!("sheet/{name}.{width}.png"),
-            Image::row(&parts).png(),
-        ));
+        // Only the smaller is committed.
+        let to = if width == 830 { "sheet" } else { "out" };
+        files.push((format!("{to}/{name}.{width}.png"), Image::row(&parts).png()));
     }
     let report = at.expect("a light render");
     let own = Image::read(shown.last().expect("the 1660 px render"));
@@ -297,9 +300,54 @@ fn made(figure: &Figure) -> Vec<(String, Vec<u8>)> {
     files
 }
 
-#[test]
-fn the_committed_gallery_is_current() {
-    let write = std::env::var_os("TYMPAN_GALLERY").is_some_and(|v| v == "write");
+/// What the committed images were made from, and the images themselves, a line each.
+fn manifest() -> String {
+    let gallery = gallery();
+    let digest = |path: String| {
+        // FNV-1a, 64 bits: enough to notice a change.
+        let found = fs::read(gallery.join(&path)).map(|bytes| {
+            let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, &byte| {
+                (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+            });
+            format!("{hash:016x}")
+        });
+        format!("{} {path}\n", found.as_deref().unwrap_or("missing"))
+    };
+    let mut lines = format!("crops {CROP:?} x{ZOOM}, gutter {GUTTER}\n");
+    for figure in &FIGURES {
+        let name = figure.name;
+        let path = format!("tympan/{name}.toml");
+        let source = fs::read(gallery.join(&path)).expect("a source");
+        let options = Options {
+            theme: "",
+            want: Want::ReportOnly,
+            geometry: false,
+        };
+        let report = run(&path, &source, None, &options).report;
+        let report = serde_json::to_value(&report).expect("a report");
+        assert_eq!(report["ok"], true, "{name}: {report}");
+        lines += &format!(
+            "{name}: tympan {}, kit {}, points {:?} {:?} {:?}\n",
+            report["tympan"].as_str().expect("a version"),
+            report["kit"]["digest"].as_str().expect("a digest"),
+            figure.ids,
+            figure.d2,
+            figure.typst
+        );
+        lines += &digest(path);
+        for tool in ["d2", "typst"] {
+            for width in [830, 1660] {
+                lines += &digest(format!("baseline/{name}.{tool}.{width}.png"));
+            }
+        }
+        lines += &digest(format!("sheet/{name}.830.png"));
+        lines += &digest(format!("sheet/{name}.crops.png"));
+    }
+    lines
+}
+
+/// Renders everything and writes it.
+fn write() {
     let files: Vec<(String, Vec<u8>)> = std::thread::scope(|scope| {
         let made: Vec<_> = FIGURES
             .iter()
@@ -309,27 +357,37 @@ fn the_committed_gallery_is_current() {
             .flat_map(|one| one.join().expect("a figure"))
             .collect()
     });
-    let mut stale = Vec::new();
     for (path, bytes) in &files {
         let to = gallery().join(path);
-        if write {
-            fs::create_dir_all(to.parent().expect("a directory")).expect("a directory");
-            fs::write(to, bytes).expect("written");
-        } else if fs::read(to).ok().as_ref() != Some(bytes) {
-            stale.push(path.as_str());
-        }
+        fs::create_dir_all(to.parent().expect("a directory")).expect("a directory");
+        fs::write(to, bytes).expect("written");
     }
+    fs::write(gallery().join("sheet/inputs.txt"), manifest()).expect("written");
+}
+
+#[test]
+fn the_committed_sheet_is_current() {
+    if std::env::var_os("TYMPAN_GALLERY").is_some_and(|v| v == "write") {
+        write();
+    }
+    let made = manifest();
+    let committed = fs::read_to_string(gallery().join("sheet/inputs.txt")).unwrap_or_default();
+    let stale: Vec<&str> = made
+        .lines()
+        .filter(|line| !committed.lines().any(|c| c == *line))
+        .collect();
     assert!(
-        stale.is_empty(),
-        "run gallery/render.sh; these are out of date: {stale:#?}"
+        made == committed,
+        "run gallery/render.sh; these changed since the sheet was made: {stale:#?}"
     );
     // Nothing is left from a figure that is gone.
-    for directory in ["out", "sheet"] {
-        for entry in fs::read_dir(gallery().join(directory)).expect("rendered once") {
-            let file = entry.expect("an entry").file_name();
-            let path = format!("{directory}/{}", file.to_string_lossy());
-            let known = path.ends_with(".md") || files.iter().any(|(made, _)| *made == path);
-            assert!(known, "gallery/{path} belongs to no figure; remove it");
-        }
+    for entry in fs::read_dir(gallery().join("sheet")).expect("rendered once") {
+        let file = entry.expect("an entry").file_name();
+        let path = format!("sheet/{}", file.to_string_lossy());
+        let known = path.ends_with(".md") || path.ends_with("inputs.txt");
+        assert!(
+            known || made.contains(&path),
+            "gallery/{path} belongs to no figure; remove it"
+        );
     }
 }

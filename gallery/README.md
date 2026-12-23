@@ -10,10 +10,10 @@ was to continue). **The side-by-side comparison is [the sheet](sheet/README.md).
 | `tympan/` | The Tympan sources |
 | `d2/`, `typst/` | One source per figure per tool, and a shared kit file for each |
 | `baseline/` | SVG, PNG at 830 and 1660 px, `d2 validate --json` output, defect crops |
-| `out/` | Tympan's renders: SVG and PNG at 830 and 1660 px, light and dark |
 | `sheet/` | The comparison images and their verdicts |
+| `out/` | Not committed: Tympan's SVG and PNG renders in both themes, the sheet at 2x |
 | `render-baselines.sh` | Regenerates `baseline/`; pinned versions are at its top |
-| `render.sh` | Regenerates `out/` and `sheet/`; `cargo test` fails while they are out of date |
+| `render.sh` | Regenerates `sheet/` and `out/`; `cargo test` fails when the sheet's inputs have changed |
 
 ```console
 $ D2=/path/to/d2-0.12.0 gallery/render-baselines.sh
@@ -91,7 +91,7 @@ D2 and Typst counts are the hand-set boxes (and waypoints) of the table above.
 | 03 museum ticket | 0 | 5 | 5 + 4 |
 | 04 parcel lockers | 1 | 5 | 5 + 2 |
 | 05 school timetable | 1 | 9 | 7 + 2 |
-| 06 greenhouse | 1 | 8 | 5 + 0 |
+| 06 greenhouse | 0 | 8 | 5 + 0 |
 | 07 book loan | 2 | 0 | 4 + 6 |
 | 08 bike scheme | 0 | 0 | 7 + 8 |
 | 09 seed library | 1 | 5 | 5 + 2 |
