@@ -1,4 +1,4 @@
-import Proofs.Geom
+import Proofs.Arith
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -61,43 +61,6 @@ theorem pixel_whole {u k P W : Int} (hW : 0 < W) (whole : 1024 * P = k * W) :
 
 /-! ## The helpers -/
 
-theorem times_spec (a b : I64) (low : -9223372036854775808 ≤ a.val * b.val)
-    (high : a.val * b.val ≤ 9223372036854775807) :
-    snap.times a b ⦃ p => p.val = a.val * b.val ⦄ := by
-  unfold snap.times
-  have h := I64.checked_mul_bv_spec a b
-  cases e : core.num.checked_mul_IScalar a b with
-  | none =>
-    rw [e] at h
-    exact absurd ⟨by scalar_tac, by scalar_tac⟩ h
-  | some z =>
-    rw [e] at h
-    have e' : I64.checked_mul a b = some z := e
-    simp only [lift, Std.bind_ok, e', WP.spec_ok]
-    exact h.2.2.1
-
-theorem i64_sat_sub (x y : I64) (low : -9223372036854775808 ≤ x.val - y.val)
-    (high : x.val - y.val ≤ 9223372036854775807) :
-    (core.num.I64.saturating_sub x y).val = x.val - y.val := by
-  unfold core.num.I64.saturating_sub IScalar.saturating_sub
-  show (BitVec.ofInt 64
-    (max (IScalar.min .I64) (min (IScalar.max .I64) (x.val - y.val)))).toInt = _
-  have hmin : IScalar.min .I64 = -9223372036854775808 := by scalar_tac
-  have hmax : IScalar.max .I64 = 9223372036854775807 := by scalar_tac
-  rw [hmin, hmax, BitVec.toInt_ofInt, Int.max_eq_right (by omega), Int.min_eq_right high]
-  exact Int.bmod_eq_of_le (by omega) (by omega)
-
-theorem i64_sat_add (x y : I64) (low : -9223372036854775808 ≤ x.val + y.val)
-    (high : x.val + y.val ≤ 9223372036854775807) :
-    (core.num.I64.saturating_add x y).val = x.val + y.val := by
-  unfold core.num.I64.saturating_add IScalar.saturating_add
-  show (BitVec.ofInt 64
-    (max (IScalar.min .I64) (min (IScalar.max .I64) (x.val + y.val)))).toInt = _
-  have hmin : IScalar.min .I64 = -9223372036854775808 := by scalar_tac
-  have hmax : IScalar.max .I64 = 9223372036854775807 := by scalar_tac
-  rw [hmin, hmax, BitVec.toInt_ofInt, Int.max_eq_right (by omega), Int.min_eq_right high]
-  exact Int.bmod_eq_of_le (by omega) (by omega)
-
 /-- A product of a number of magnitude at most `A` and one from zero to `B`. -/
 theorem product_bound {a b A B : Int} (low : -A ≤ a) (high : a ≤ A) (nonneg : 0 ≤ b)
     (top : b ≤ B) (hA : 0 ≤ A) : -(A * B) ≤ a * b ∧ a * b ≤ A * B := by
@@ -106,17 +69,6 @@ theorem product_bound {a b A B : Int} (low : -A ≤ a) (high : a ≤ A) (nonneg 
   have h3 := Int.mul_le_mul_of_nonneg_left top hA
   rw [Int.neg_mul] at h2
   omega
-
-theorem i32_sat_add (x y : I32) (low : -2147483648 ≤ x.val + y.val)
-    (high : x.val + y.val ≤ 2147483647) :
-    (core.num.I32.saturating_add x y).val = x.val + y.val := by
-  unfold core.num.I32.saturating_add IScalar.saturating_add
-  show (BitVec.ofInt 32
-    (max (IScalar.min .I32) (min (IScalar.max .I32) (x.val + y.val)))).toInt = _
-  have hmin : IScalar.min .I32 = -2147483648 := by scalar_tac
-  have hmax : IScalar.max .I32 = 2147483647 := by scalar_tac
-  rw [hmin, hmax, BitVec.toInt_ofInt, Int.max_eq_right (by omega), Int.min_eq_right high]
-  exact Int.bmod_eq_of_le (by omega) (by omega)
 
 /-- For a positive divisor, rounding down is rounding toward zero, less one where that rounded
 up. -/
@@ -492,7 +444,7 @@ theorem snap_span_spec (centre width : I32) (r : snap.Ratio) (v : Valid r) :
     have top : x.val + n.val ≤ 2147483647 := by omega
     have bottom : -2147483648 ≤ x.val + n.val := by
       rw [hx]; omega
-    rw [i32_sat_add x n bottom top]
+    rw [i32_sat_add, clamp_id bottom top]
   split
   · have : (core.num.I32.saturating_sub core.num.I32.MAX n).val < low.val := by scalar_tac
     simp only [Std.bind_ok]

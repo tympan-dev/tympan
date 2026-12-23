@@ -5,6 +5,7 @@ import Proofs.TautenAssumption
 import Proofs.TautenMachine
 import Proofs.TautenTotal
 import Proofs.Admit
+import Proofs.Arith
 import Proofs.Check
 import Proofs.Geom
 import Proofs.Route
