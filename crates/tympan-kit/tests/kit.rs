@@ -1,5 +1,10 @@
 //! The built-in kit and the fixture kits, one for each `K` code.
 
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the reference arithmetic here is compared within a tolerance, and draws nothing"
+)]
+
 use std::path::PathBuf;
 
 use tympan_kit::{Builtin, KitFiles, builtin, resolve};

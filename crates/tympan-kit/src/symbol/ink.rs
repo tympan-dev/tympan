@@ -107,7 +107,7 @@ pub(super) fn extent(steps: &[Step], half: f64) -> Box2 {
 fn direction(from: P, to: &[P]) -> Option<P> {
     to.iter().find_map(|q| {
         let (x, y) = (q.x - from.x, q.y - from.y);
-        let length = x.hypot(y);
+        let length = libm::hypot(x, y);
         (length > 1e-9).then(|| p(x / length, y / length))
     })
 }
@@ -121,7 +121,7 @@ fn miter(out: &mut Box2, at: P, into: P, out_of: P, half: f64) {
     let inside = -(into.x * out_of.x + into.y * out_of.y);
     let sine = ((1.0 - inside) / 2.0).max(0.0).sqrt();
     let (x, y) = (into.x - out_of.x, into.y - out_of.y);
-    let length = x.hypot(y);
+    let length = libm::hypot(x, y);
     if sine * MITER_LIMIT < 1.0 || length < 1e-9 {
         return;
     }

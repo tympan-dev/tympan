@@ -92,6 +92,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- Float arithmetic in the output path is pure Rust (the `libm` crate), so a statically linked
+  build and an ordinary one write the same bytes; a round join of a chart line could differ by
+  one level in two pixels before ([#183](https://github.com/tympan-dev/tympan/issues/183)).
 - A line with waypoints beside a nudged box could be given up and taken back for ever, so that
   `check` answered with tens of thousands of copies of one G012
   ([#145](https://github.com/tympan-dev/tympan/issues/145)).

@@ -46,6 +46,8 @@ tympan-chart = { path = "crates/tympan-chart" }
 tympan-export = { path = "crates/tympan-export" }
 tympan-engine = { path = "crates/tympan-engine" }
 
+# Pure Rust float math: the same bytes whatever the C library (clippy.toml bans the std calls).
+libm = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }

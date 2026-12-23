@@ -465,6 +465,7 @@ version = "0.0.0"
 name = "tympan-kit"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "tiny-skia",
  "toml",
  "tympan-model",
@@ -553,6 +554,9 @@ name = "zeno"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6df3dc4292935e51816d896edcd52aa30bc297907c26167fec31e2b0c6a32524"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "zerofrom"
