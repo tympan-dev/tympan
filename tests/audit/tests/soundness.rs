@@ -540,10 +540,9 @@ fn in_padding(source: &[u8]) -> Option<Vec<String>> {
 }
 
 /// Layout promises that the label of an edge keeps out of the padding wherever a placement that
-/// keeps it there passes the checker. Two shortcomings are counted over generated figures, so
-/// that they cannot grow unseen; neither is part of the promise. Some labels still stand in the
-/// padding where the promise excuses them, and a line round the outside of a figure may run
-/// into the margin (#196), which should reach none. No committed figure has either.
+/// keeps it there passes the checker, and that a line round the outside keeps the margin (#196).
+/// The promise excuses a label that has no such placement, but no committed and no generated
+/// figure needs that excuse, so neither may show one.
 #[test]
 fn labels_and_lines_keep_out_of_the_padding() {
     let mut committed = corpus();
@@ -582,11 +581,6 @@ fn labels_and_lines_keep_out_of_the_padding() {
         labels.len(),
         lines.len()
     );
-    assert!(labels.len() <= LABELS_IN_PADDING, "{labels:?}");
-    assert!(lines.len() <= LINES_IN_PADDING, "{lines:?}");
+    assert!(labels.is_empty(), "{labels:?}");
+    assert!(lines.is_empty(), "{lines:?}");
 }
-
-/// Known shortcomings, to be lowered and never raised: generated figures with a label, or a
-/// line, in the padding.
-const LABELS_IN_PADDING: usize = 0;
-const LINES_IN_PADDING: usize = 0;
