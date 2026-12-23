@@ -114,7 +114,7 @@ here.
 | `crates/tympan-source`, `-kit`, `-text`, `-layout`, `-chart`, `-export` | The stages (core), independent of each other |
 | `crates/tympan-engine` | The pipeline and the report (core) |
 | `crates/tympan` | `main` (edge) |
-| `docs/guide.md` | How an agent writes and refines a figure; `tympan guide` prints it and `crates/tympan/tests/guide.rs` runs every example, so a change of behaviour or output changes it too |
+| `docs/guide.md`, `docs/guide/` | How an agent writes and refines a figure, and its topics; `tympan guide [TOPIC]` prints them and `crates/tympan/tests/guide.rs` runs every example and limits each file, so a change of behaviour or output changes them too |
 | `docs/rfcs/` | Accepted designs; `docs/spec/decisions.md` the decision log; `docs/spec/kernel.md` what is proved |
 | `docs/prior/` | Notes and sources carried over from the Plate prototype |
 | `gallery/` | Ten invented figures as Tympan sources, with D2 and Typst baselines to compare against |

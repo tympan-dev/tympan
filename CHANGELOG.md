@@ -9,6 +9,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- `tympan guide charts`: charts have their own guide, and the main guide stays short enough to
+  load whole ([#167](https://github.com/tympan-dev/tympan/issues/167)).
+- A crossing of two edges (W001) comes with a tried fix when exchanging two boxes in `areas`, a
+  lane or another side parts them and makes nothing worse
+  ([#160](https://github.com/tympan-dev/tympan/issues/160)).
 - `from_label` and `to_label` on an edge: a short text beside the line next to that end, placed
   clear of the head and checked like any label
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
@@ -21,6 +26,9 @@ The first render: figures of boxes, containers and edges between neighbours.
   the tried fix: `purple` and `violet` are `iris`, `teal` is `cyan`, `navy` is `blue`, `grey` and
   `gray` are `slate`, `database` and `db` are a `cylinder`. A kit lists its own words under
   `[color_words]`; they are not aliases ([#81](https://github.com/tympan-dev/tympan/issues/81)).
+- A labelled upright line between two rows has as much clear line above and below its label as a
+  level one has before and after its own
+  ([#166](https://github.com/tympan-dev/tympan/issues/166)); gaps the author pins stay.
 - Lines meet the middle of a side, not its corner
   ([#155](https://github.com/tympan-dev/tympan/issues/155)): a line made straight keeps further
   from the corners; a box with room in its row moves to stand level with what it is joined to,

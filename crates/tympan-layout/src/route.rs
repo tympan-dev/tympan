@@ -197,6 +197,8 @@ struct Plan<'a> {
     /// A straight line may leave from as near a corner as a port may be: asked for only where
     /// keeping further off leaves a figure the checker refuses.
     hugs: bool,
+    /// Whether an upright label gets no more room than keeps it clear.
+    tight: bool,
     /// Where a route through waypoints meets its two boxes.
     met: Option<(overrides::Met, overrides::Met)>,
     number: usize,
@@ -914,6 +916,7 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
         let plan = Plan {
             plain,
             hugs: false,
+            tight: false,
             met: None,
             number,
             decl,
@@ -1139,6 +1142,21 @@ fn label_need(pen: Pen, text: &labels::Text, level: bool, head: bool) -> i64 {
         add(body, if head { pen.head_length } else { 0 }),
         pen.tail_length,
     )
+}
+
+/// What a row gap has for a label beside an upright leg over what keeps it clear: as much
+/// line above and below the label as a level line has before and after its own. Nothing in a
+/// gap the author pinned.
+fn air(measured: &Measured<'_>, plan: &Plan<'_>, gap: usize) -> i64 {
+    if fixed_gap(measured, plan.grid, false, gap).is_some() {
+        return 0;
+    }
+    if plan.tight {
+        return 0;
+    }
+    let pen = plan.pen;
+    let more = sub(pen.label_margin, pen.label_gap).max(0);
+    add(more, more)
 }
 
 /// Level legs that leave one box, or enter one, carry their labels in one column: each is
@@ -2362,7 +2380,8 @@ fn geometry(
             } else {
                 sub(port, edge).saturating_abs()
             };
-            let need = sub(label_need(pen, text, columns, target), outside);
+            let air = if columns { 0 } else { air(measured, plan, gap) };
+            let need = sub(add(label_need(pen, text, columns, target), air), outside);
             if low {
                 leads.0 = leads.0.max(up_whole(need));
             } else {
@@ -2481,7 +2500,11 @@ fn geometry(
             );
         }
         let head = leg.saturating_add(1) == legs;
-        let wanted = label_need(plan.pen, text, level, head);
+        let air = match gap_between(plan, level) {
+            Some(gap) if !level => air(measured, plan, gap),
+            _ => 0,
+        };
+        let wanted = add(label_need(plan.pen, text, level, head), air);
         let (longest, middle) = stretches(measured, arrangement, plan, a, b);
         let short = if longest >= wanted {
             0
@@ -3155,15 +3178,24 @@ fn label(
 /// figure is placed without. Then boxes with room in their rows are moved level with what
 /// they are joined to, when that costs no crossing and no bend.
 pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, Vec<Diagnostic>> {
-    let mut kind = (false, false);
+    // Each way of choosing is tried with air beside upright labels and, where the checker
+    // refuses that, without: air never refuses a figure.
+    let mut kind = Kind::default();
     let mut placed = place_as(measured, kind, None, work);
-    for other in [(false, true), (true, true)] {
-        if placed.as_ref().is_ok_and(passes) || *work > ROUTING_LIMIT {
-            break;
-        }
-        match place_as(measured, other, None, work) {
-            Ok(found) if passes(&found) => (placed, kind) = (Ok(found), other),
-            _ => {}
+    let labelled = measured.figure.edges.iter().any(|e| e.label.is_some());
+    for (plain, hugs) in [(false, false), (false, true), (true, true)] {
+        for tight in [false, true] {
+            if placed.as_ref().is_ok_and(passes) || *work > ROUTING_LIMIT {
+                break;
+            }
+            let other = Kind { plain, hugs, tight };
+            if other == Kind::default() || (tight && !labelled) {
+                continue;
+            }
+            match place_as(measured, other, None, work) {
+                Ok(found) if passes(&found) => (placed, kind) = (Ok(found), other),
+                _ => {}
+            }
         }
     }
     if *work > ROUTING_LIMIT {
@@ -3179,6 +3211,17 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
         }
         _ => placed,
     }
+}
+
+/// How the ways of a figure are chosen.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+struct Kind {
+    /// Without the preference for the side a line comes from.
+    plain: bool,
+    /// Straight lines may come as near a corner as a port may.
+    hugs: bool,
+    /// Upright labels get the room that keeps them clear, and no more.
+    tight: bool,
 }
 
 /// Whether `a` has no more crossings than `b`, and no more legs.
@@ -3250,13 +3293,14 @@ fn passes(placed: &Placed) -> bool {
 
 fn place_as(
     measured: &Measured<'_>,
-    (plain, hugs): (bool, bool),
+    Kind { plain, hugs, tight }: Kind,
     level: Option<&mut bool>,
     work: &mut u64,
 ) -> Result<Placed, Vec<Diagnostic>> {
     let mut plans = plans(measured, plain)?;
     for plan in &mut plans {
         plan.hugs = hugs;
+        plan.tight = tight;
     }
     // The boxes a straight level line could join, and whether any box is to move for it.
     let level_lines: Vec<settle::Joined<'_>> = plans

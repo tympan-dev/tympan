@@ -32,7 +32,7 @@ $ tympan check FIGURE [--kit DIR] [--theme NAME] [--width PX]...   # report only
 $ tympan check FIGURE --before OLD                                 # and what changed since OLD
 $ tympan render FIGURE -o OUT.svg|OUT.png [--width PX] [--scale N] [--theme NAME] [--selectable-text]
 $ tympan explain CODE                                             # the catalogue entry for a code
-$ tympan guide                                                     # docs/guide.md, how to write a figure
+$ tympan guide [TOPIC]                                             # docs/guide.md, how to write a figure, or docs/guide/TOPIC.md
 $ tympan md check|render FILE.md... [--format json|text]          # Markdown embedding (0.2.0)
 ```
 
@@ -104,7 +104,9 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
   | `I` | Internal: Tympan could not finish. Never treat a missing report as clean | error, exit 2 |
 
 Warnings are few and sure, and are given only for a figure with no error. W001 names each pair of
-edges that cross. W005: shown 1000 pixels wide, the smallest label other than a heading is under
+edges that cross. Its fix, when one is found, is a change that was tried, parts the two, leaves
+fewer crossings and no more bends, no longer lines and no larger canvas: two boxes of one size in a
+row or column of `areas` exchanged, a `lane` given or removed, or a side for an end. W005: shown 1000 pixels wide, the smallest label other than a heading is under
 10 pixels high; a figure with `[figure.target]` states its own requirement instead (G011). W006: an
 edge with two bends, alone on both of its box sides and not routed by hand, that aligning or nudging
 one of its boxes draws straight with nothing else bent more, no larger canvas and no more crossings.
