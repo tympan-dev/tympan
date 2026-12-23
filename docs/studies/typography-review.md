@@ -296,7 +296,7 @@ are things it should do by itself.
 |---|---|---|
 | Axes | `opsz` 9 to 40, `wght` 100 to 1000 | `wght` 300 to 700 |
 | Ascender, descender, capitals (of 1000) | 992, 310, 700 | 984, 292, 700 |
-| Flat top of the lowercase | 504 at opsz 14, 513 at opsz 12 | 496 (OS/2 says 486) |
+| Flat top of the lowercase | 504 at opsz 14, 513 at opsz 12, at every weight | 493 to 496 by weight (OS/2 says 486) |
 | Round overshoot | 12 | 14 |
 | Figures | proportional only; a 0 is 679, a 1 is 341 | `tnum`, `lnum`, `onum`, `zero` |
 | Ligatures | `liga`: fi, fl | `liga` |
