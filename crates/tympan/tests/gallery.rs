@@ -6,6 +6,9 @@
 //!
 //! Everything else it renders (SVG and PNG in both themes, the sheet at 2x) goes to
 //! `gallery/out/`, which is not committed.
+//!
+//! The figures of `gallery/showcase/` are committed with their renders, which
+//! `gallery/showcase/render.sh` writes; a test here says when one is out of date.
 
 use std::fs;
 use std::path::PathBuf;
@@ -451,4 +454,91 @@ fn the_committed_sheet_is_current() {
             "gallery/{path} belongs to no figure; remove it"
         );
     }
+}
+
+/// A file as the CLI wrote it, without the line that records what an SVG was made from: the
+/// engine's own bytes have none.
+fn unstamped(bytes: Vec<u8>) -> Vec<u8> {
+    if !bytes.starts_with(b"<svg") {
+        return bytes;
+    }
+    bytes
+        .split_inclusive(|&b| b == b'\n')
+        .filter(|line| !line.starts_with(b"<metadata>tympan-digest:"))
+        .flatten()
+        .copied()
+        .collect()
+}
+
+/// The committed renders of one showcase figure that no longer match its source: both SVGs, which
+/// hold everything drawn, and the small light PNG, which also sees a change of the rasteriser.
+fn outdated(name: &str) -> Vec<String> {
+    let showcase = gallery().join("showcase");
+    let source = fs::read(showcase.join(format!("{name}.toml"))).expect("a source");
+    let small = Want::Png {
+        width: Some(830),
+        scale: 1,
+    };
+    let made = [
+        ("light.svg", "light", Want::Svg),
+        ("dark.svg", "dark", Want::Svg),
+        ("light.png", "light", small),
+    ];
+    made.into_iter()
+        .filter_map(|(end, theme, want)| {
+            let file = format!("{name}.{end}");
+            let (bytes, _) = render(name, &source, theme, want);
+            let kept = fs::read(showcase.join("renders").join(&file)).ok();
+            (kept.map(unstamped) != Some(bytes)).then_some(file)
+        })
+        .collect()
+}
+
+#[test]
+fn the_committed_showcase_is_current() {
+    let showcase = gallery().join("showcase");
+    let files = |dir: &PathBuf| -> Vec<String> {
+        let entries = fs::read_dir(dir).expect("a directory");
+        let mut names: Vec<String> = entries
+            .map(|e| {
+                e.expect("an entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        names.sort();
+        names
+    };
+    let sources = files(&showcase);
+    let names: Vec<&str> = sources
+        .iter()
+        .filter_map(|f| f.strip_suffix(".toml"))
+        .collect();
+    assert!(!names.is_empty(), "no showcase figure");
+    let stale: Vec<String> = std::thread::scope(|scope| {
+        let running: Vec<_> = names
+            .iter()
+            .map(|&name| scope.spawn(move || outdated(name)))
+            .collect();
+        running
+            .into_iter()
+            .flat_map(|one| one.join().expect("a figure"))
+            .collect()
+    });
+    assert!(
+        stale.is_empty(),
+        "these renders are out of date; run gallery/showcase/render.sh: {stale:?}"
+    );
+    // Each figure has all its sizes, and nothing is left from one that is gone.
+    let mut expected: Vec<String> = names
+        .iter()
+        .flat_map(|name| {
+            ["light", "dark"].into_iter().flat_map(move |theme| {
+                [".svg", ".png", "@2x.png"].map(|end| format!("{name}.{theme}{end}"))
+            })
+        })
+        .collect();
+    expected.sort();
+    assert_eq!(files(&showcase.join("renders")), expected);
 }
