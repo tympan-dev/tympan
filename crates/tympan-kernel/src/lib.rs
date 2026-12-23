@@ -16,6 +16,7 @@ pub mod check;
 pub mod geom;
 pub mod route;
 pub mod scene;
+pub mod snap;
 pub mod tracks;
 
 pub use check::check;

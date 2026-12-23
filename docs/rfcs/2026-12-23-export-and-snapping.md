@@ -2,7 +2,7 @@
 rfc: "2026-12-23-export-and-snapping"
 title: "Export: SVG, PNG and pixel snapping"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - claude
 created: 2026-12-23
