@@ -3,16 +3,18 @@ title = "A night at the observatory"
 alt = "Astronomers ask for targets, which wait in a queue. The scheduler picks one the sky allows and points the telescope; the camera's frames are stored, calibrated and measured into a catalogue the astronomers read. A clouded frame goes back to the scheduler for another try."
 areas = """
 people  desk     dome
-.       archive  archive
+archive archive  archive
 """
 
 [box.people]
 label = "Astronomers"
+offset = [36, 11]
 note = "anywhere"
 color = "blue"
 
 [box.dome]
 label = "In the dome"
+align = ["center", "start"]
 areas = """
 mast
 scope
@@ -20,10 +22,12 @@ camera
 """
 [box.mast]
 label = "Weather mast"
+min_height = 68
 note = "cloud, wind, damp"
 color = "orange"
 [box.scope]
 label = "Telescope"
+min_height = 68
 color = "iris"
 [box.camera]
 label = "Camera"
@@ -31,36 +35,40 @@ color = "iris"
 
 [box.desk]
 label = "Night desk"
-align = "stretch"
+offset = [0, 104]
+align = ["center", "start"]
 areas = """
-requests
-scheduler
+requests scheduler
 """
 [box.requests]
 label = "Requests"
+min_height = 68
 shape = "queue"
 color = "blue"
 [box.scheduler]
 label = "Scheduler"
+min_height = 68
 note = "what can be seen now"
 color = "iris"
 [box.reducer]
 label = "Calibration"
-offset = [-10, 0]
+offset = [12, 0]
 color = "jade"
 
 [box.archive]
 label = "Data room"
+align = ["stretch", "center"]
 areas = """
 catalogue  reducer  frames
 """
 [box.frames]
 label = "Raw frames"
-offset = [-20, 0]
+offset = [168, 0]
 shape = "cylinder"
 color = "jade"
 [box.catalogue]
 label = "Star catalogue"
+offset = [-171, 0]
 shape = "cylinder"
 color = "jade"
 
@@ -74,7 +82,9 @@ to = "scheduler"
 [[edge]]
 from = "mast"
 to = "scheduler"
+to_port = "n"
 label = "sky now"
+from_port = "w"
 [[edge]]
 from = "scheduler"
 to = "scope"

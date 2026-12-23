@@ -12,13 +12,12 @@ agent that cannot see the figure still knows exactly what does not fit.
 
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/studies/readings.dark.svg">
-    <img src="docs/studies/readings.light.svg" alt="A design study: weather stations send readings through ingest and validation to an archive that feeds four forecast views; rejected readings wait in quarantine and can be replayed.">
+    <source media="(prefers-color-scheme: dark)" srcset="gallery/showcase/renders/observatory.dark.svg">
+    <img src="gallery/showcase/renders/observatory.light.svg" alt="A night at the observatory: astronomers send targets to a queue on the night desk; a scheduler, told by the weather mast what the sky allows, points the telescope; the camera's frames are stored, calibrated and measured into a star catalogue the astronomers read, and a clouded frame goes back for another try.">
   </picture>
 </p>
 
-<sub>A design study of the kit and placement rules, drawn by a stand-in script, not by Tympan
-(source: <a href="docs/studies/readings.toml">docs/studies/readings.toml</a>).</sub>
+<sub>Drawn by Tympan from <a href="gallery/showcase/observatory.toml">gallery/showcase/observatory.toml</a>.</sub>
 
 **An agent writing figures should start with [the guide](docs/guide.md)**, one page that the
 binary also prints: `tympan guide`. Charts have their own: `tympan guide charts`.

@@ -1,0 +1,16 @@
+# Showcase
+
+Larger invented figures, with their committed renders in `renders/`. `./render.sh` draws them and
+`cargo test` fails when one is out of date. A chart's numbers are in the `.csv` file beside it.
+
+## Charts
+
+| Figure | Shows | The same in Typst with Lilaq |
+|---|---|---|
+| [Tides](renders/tides.light.png), [source](tides.toml) | timestamps over two days, the nights shaded, a level line, the highest and lowest points | [picture](typst/tides.png), [source](typst/tides.typ) |
+| [Bakery Saturday](renders/saturday.light.png), [source](saturday.toml) | three counts over a morning, named at their ends | [picture](typst/saturday.png), [source](typst/saturday.typ) |
+| [Greenhouse](renders/greenhouse.light.png), [source](greenhouse.toml) | a year by month, with a band for the range that is wanted | [picture](typst/greenhouse.png), [source](typst/greenhouse.typ) |
+| [Cup of tea](renders/tea.light.png), [source](tea.toml) | measurements beside a fitted curve, with math | [picture](typst/tea.png), [source](typst/tea.typ) |
+
+In the Typst sources every name and note in the plot is placed by hand, in data coordinates.
+`typst/render.sh` draws them.

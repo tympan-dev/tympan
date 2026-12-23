@@ -73,6 +73,8 @@ on Linux x86_64 only.
   `--geometry` gives for it could be refused (G010), because it was judged by the room that
   lines asked for while ways were tried that were then given up
   ([#135](https://github.com/tympan-dev/tympan/issues/135)).
+- A figure with many routes is drawn faster: a path search asked again unchanged is answered from
+  memory ([#240](https://github.com/tympan-dev/tympan/issues/240)).
 - Straight lines that run on through a box stand at one height, the middle of the row that
   most of their ends share, where all the sides allow it: two lines could meet one box a few
   units apart. A straight line that is left off the middle of a box is a new warning, W017,
@@ -115,6 +117,13 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- A box of a pointed shape keeps its border inside its box at every proportion: a diamond flatter
+  than twice as wide as high drew its left and right points past it. Outline joins are round
+  ([#92](https://github.com/tympan-dev/tympan/issues/92)).
+- A chart's stated `y.from` or `y.to` that the usual ticks miss takes a finer step that holds
+  it, where the labels fit; before, the plot ran on past its last label.
+- A name in a line chart no longer lies across the edge of a span's tint where another place is
+  as good.
 - A line refused for want of a place on an outline (G017) says which side, and which edge holds
   it; a diamond, pill, oval, circle or cloud fixed too small at both sizes is offered both at
   once, and the size the message asks for holds the words
