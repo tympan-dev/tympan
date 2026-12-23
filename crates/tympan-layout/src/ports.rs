@@ -1,0 +1,177 @@
+//! Where routes meet a box. The ports of one side are kept in the order their routes head, so
+//! that they need not cross on the way out, spread evenly along the side, and then moved, in
+//! that order, wherever that makes a line straight.
+
+use tympan_kernel::Rect;
+use tympan_model::figure::{PortAt, Side};
+
+use crate::block::{add, floor_whole, half, quotient, sub};
+
+/// The side of a box as a number, for keys.
+pub(crate) fn side_key(side: Side) -> u8 {
+    match side {
+        Side::N => 0,
+        Side::E => 1,
+        Side::S => 2,
+        Side::W => 3,
+    }
+}
+
+pub(crate) fn opposite(side: Side) -> Side {
+    match side {
+        Side::N => Side::S,
+        Side::E => Side::W,
+        Side::S => Side::N,
+        Side::W => Side::E,
+    }
+}
+
+/// Whether a route leaving this side runs left or right.
+pub(crate) fn sideways(side: Side) -> bool {
+    matches!(side, Side::E | Side::W)
+}
+
+/// The extent of a side along its own direction: top to bottom, or left to right.
+pub(crate) fn extent(rect: Rect, side: Side) -> (i64, i64) {
+    if sideways(side) {
+        (i64::from(rect.y0), i64::from(rect.y1))
+    } else {
+        (i64::from(rect.x0), i64::from(rect.x1))
+    }
+}
+
+/// The coordinate of the side's line: x for a side port, y otherwise.
+pub(crate) fn border(rect: Rect, side: Side) -> i64 {
+    i64::from(match side {
+        Side::N => rect.y0,
+        Side::E => rect.x1,
+        Side::S => rect.y1,
+        Side::W => rect.x0,
+    })
+}
+
+/// Where the other box lies as seen from one side: how far out, and how far along. Ports are
+/// sorted by the angle these make.
+#[derive(Clone, Copy)]
+pub(crate) struct Bearing {
+    out: i64,
+    along: i64,
+}
+
+impl Bearing {
+    pub(crate) fn new(from: Rect, side: Side, to: Rect) -> Bearing {
+        let centre = |r: Rect| {
+            (
+                half(add(i64::from(r.x0), i64::from(r.x1))),
+                half(add(i64::from(r.y0), i64::from(r.y1))),
+            )
+        };
+        let ((fx, fy), (tx, ty)) = (centre(from), centre(to));
+        let (out, along) = match side {
+            Side::E => (sub(tx, fx), sub(ty, fy)),
+            Side::W => (sub(fx, tx), sub(ty, fy)),
+            Side::S => (sub(ty, fy), sub(tx, fx)),
+            Side::N => (sub(fy, ty), sub(tx, fx)),
+        };
+        Bearing {
+            out: out.max(1),
+            along,
+        }
+    }
+
+    pub(crate) fn order(self, other: Bearing) -> std::cmp::Ordering {
+        let wide = |a: i64, b: i64| i128::from(a).saturating_mul(i128::from(b));
+        wide(self.along, other.out).cmp(&wide(other.along, self.out))
+    }
+}
+
+/// One port while it is being placed.
+#[derive(Clone, Copy)]
+pub(crate) struct Port {
+    pub at: i64,
+    /// The author chose the place, or a straight line has taken it.
+    pub fixed: bool,
+}
+
+/// The ports of one side, in order.
+pub(crate) struct SidePorts {
+    /// The whole side.
+    pub side: (i64, i64),
+    /// The part ports may use: clear of the rounded corners.
+    pub usable: (i64, i64),
+    pub ports: Vec<Port>,
+    /// The least distance between two ports.
+    apart: i64,
+}
+
+impl SidePorts {
+    /// `wanted` holds what the author asked for each port, in port order.
+    pub(crate) fn spread(
+        side: (i64, i64),
+        inset: i64,
+        apart: i64,
+        wanted: &[Option<PortAt>],
+    ) -> SidePorts {
+        let (start, end) = side;
+        let length = sub(end, start);
+        let middle = floor_whole(add(start, half(length)));
+        let mut usable = (add(start, inset), sub(end, inset));
+        if usable.0 > usable.1 {
+            usable = (middle, middle);
+        }
+        let count = i64::try_from(wanted.len()).unwrap_or(i64::MAX);
+        let slots = add(count, 1);
+        let crowded = quotient(length, slots) < apart;
+        let ports = wanted
+            .iter()
+            .zip(0_i64..)
+            .map(|(want, i)| {
+                let even = if crowded && count > 1 {
+                    let room = sub(usable.1, usable.0);
+                    add(usable.0, quotient(room.saturating_mul(i), sub(count, 1)))
+                } else {
+                    add(start, quotient(length.saturating_mul(add(i, 1)), slots))
+                };
+                let asked = match want {
+                    Some(PortAt::Fraction(f)) => Some(add(
+                        start,
+                        quotient(
+                            length.saturating_mul(i64::from(f.numerator())),
+                            i64::from(f.denominator()),
+                        ),
+                    )),
+                    Some(PortAt::Offset(by)) => Some(add(middle, i64::from(*by))),
+                    Some(PortAt::Auto) | None => None,
+                };
+                Port {
+                    at: floor_whole(asked.unwrap_or(even)),
+                    fixed: asked.is_some(),
+                }
+            })
+            .collect();
+        SidePorts {
+            side,
+            usable,
+            ports,
+            apart,
+        }
+    }
+
+    /// Where port `i` may move to without passing or crowding its neighbours.
+    pub(crate) fn room(&self, i: usize) -> Option<(i64, i64)> {
+        let port = self.ports.get(i)?;
+        if port.fixed {
+            return Some((port.at, port.at));
+        }
+        let (mut low, mut high) = self.usable;
+        if let Some(before) = i.checked_sub(1).and_then(|j| self.ports.get(j)) {
+            let apart = self.apart.min(sub(port.at, before.at)).max(0);
+            low = low.max(add(before.at, apart));
+        }
+        if let Some(after) = self.ports.get(i.saturating_add(1)) {
+            let apart = self.apart.min(sub(after.at, port.at)).max(0);
+            high = high.min(sub(after.at, apart));
+        }
+        (low <= high).then_some((low, high))
+    }
+}

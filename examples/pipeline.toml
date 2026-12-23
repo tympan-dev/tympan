@@ -1,0 +1,45 @@
+# Orders through a workshop: a pipeline with one branch to returns, which needs an elbow.
+[figure]
+title = "Orders through the workshop"
+alt = "Orders are taken in, sorted, packed and shipped. Sorting sends faulty ones to returns."
+areas = """
+intake  sort  pack     ship
+.       .     returns  .
+"""
+
+[box.intake]
+label = "Intake"
+note = "every morning"
+color = "blue"
+
+[box.sort]
+label = "Sort"
+color = "iris"
+
+[box.pack]
+label = "Pack"
+color = "jade"
+
+[box.ship]
+label = "Ship"
+color = "jade"
+
+[box.returns]
+label = "Returns"
+color = "orange"
+
+[[edge]]
+from = "intake"
+to = "sort"
+
+[[edge]]
+from = "sort"
+to = "pack"
+
+[[edge]]
+from = "pack"
+to = "ship"
+
+[[edge]]
+from = "sort"
+to = "returns"
