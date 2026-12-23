@@ -127,27 +127,62 @@ fn contrast(a: Rgb8, b: Rgb8) -> f64 {
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
-/// The steps of lightness a solid tone may move.
+/// The steps of lightness a tone may move.
 const SOLID_STEPS: u32 = 200;
+/// What a line needs against the paper to be seen, as every built-in hue has.
+const LINE_CONTRAST: f64 = 3.0;
+/// What text in the paper's colour needs on a solid tone.
+const SOLID_CONTRAST: f64 = 4.5;
 
-/// `line`, darker on a light paper and lighter on a dark one, only as far as text in the colour
-/// of the paper needs to read on it at 4.5 to 1.
-pub(crate) fn solid(line: Rgb8, paper: Rgb8) -> Rgb8 {
-    let lch = from_rgb(line);
+/// `tone`, darker on a light paper and lighter on a dark one, only as far as it needs to stand
+/// at `least` to 1 against the paper.
+fn away(tone: Rgb8, paper: Rgb8, least: f64) -> Rgb8 {
+    let lch = from_rgb(tone);
     let step = if from_rgb(paper).l > lch.l {
         -0.005
     } else {
         0.005
     };
-    let mut tone = line;
+    let mut moved = tone;
     for n in 1..=SOLID_STEPS {
-        if contrast(paper, tone) >= 4.5 {
+        if contrast(paper, moved) >= least {
             break;
         }
         let l = (lch.l + step * f64::from(n)).clamp(0.0, 1.0);
-        tone = to_rgb(Oklch { l, ..lch });
+        moved = to_rgb(Oklch { l, ..lch });
     }
-    tone
+    moved
+}
+
+/// An area that holds text in the colour of the paper, made from a line.
+pub(crate) fn solid(line: Rgb8, paper: Rgb8) -> Rgb8 {
+    away(line, paper, SOLID_CONTRAST)
+}
+
+/// The line drawn for a `[colors]` value: the value's own, unless it would not be seen.
+pub(crate) fn seen(line: Rgb8, paper: Rgb8) -> Rgb8 {
+    away(line, paper, LINE_CONTRAST)
+}
+
+/// Why [`parse`] refused a value, with what to write where one thing was surely meant.
+pub(crate) fn why_not(text: &str) -> String {
+    let digits = text
+        .strip_prefix('#')
+        .filter(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit()));
+    match digits.map(str::len) {
+        Some(3) => {
+            let long: String = text.chars().skip(1).flat_map(|c| [c, c]).collect();
+            format!(
+                "`{text}` is not a colour: a hex colour has six digits; write `#{}`",
+                long.to_ascii_uppercase()
+            )
+        }
+        Some(4 | 8) => format!(
+            "`{text}` is not a colour: colours are opaque, so a hex colour has six digits and \
+             no alpha"
+        ),
+        _ => format!("`{text}` is not a colour: write #RRGGBB or oklch(L C H)"),
+    }
 }
 
 fn decode(channel: u8) -> f64 {

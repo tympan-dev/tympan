@@ -169,6 +169,7 @@ codes! {
     S021 = Source 21 "A value of the data that cannot be used.";
     S022 = Source 22 "A column that the data does not have.";
     S023 = Source 23 "An earlier version that cannot be compared with.";
+    S024 = Source 24 "A colour name the kit already has.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -204,6 +205,7 @@ codes! {
     W007 = Taste 7 "Two reference levels of a chart too close to tell apart.";
     W008 = Taste 8 "Two series given colours that look alike.";
     W009 = Taste 9 "More data points than pixels to show them.";
+    W010 = Taste 10 "A stated colour drawn other than written.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";

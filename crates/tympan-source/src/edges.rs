@@ -182,7 +182,7 @@ pub(crate) fn edge(
     let label = table.string(sink, "label");
     let from_label = table.string(sink, "from_label");
     let to_label = table.string(sink, "to_label");
-    let color = table.optional_name(sink, "color");
+    let color = table.color(sink);
     let style = table.optional_name(sink, "style");
     let text = table.optional_name(sink, "text");
     let ports = "a side n, e, s or w, optionally with a share (\"e:1/3\") or a signed offset \

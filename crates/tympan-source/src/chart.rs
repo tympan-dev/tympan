@@ -424,7 +424,7 @@ fn lines(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Level>> {
     let mut all = Vec::new();
     for inner in each(sink, table, "lines", &["y", "label", "color"])? {
         let label = level_label(sink, &inner);
-        let color = inner.optional_name(sink, "color");
+        let color = inner.color(sink);
         let field = inner.require(sink, "y", "the level on the y axis")?;
         let y = number(sink, &inner, &field)?;
         all.push(Level { y, label, color });
@@ -436,7 +436,7 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Band>> {
     let mut all = Vec::new();
     for inner in each(sink, table, "bands", &["y", "label", "color"])? {
         let label = level_label(sink, &inner);
-        let color = inner.optional_name(sink, "color");
+        let color = inner.color(sink);
         let field = inner.require(sink, "y", "the range, as [low, high]")?;
         let ends = inner.array(sink, &field, "[low, high]")?;
         let [low, high] = ends.as_slice() else {
@@ -618,7 +618,7 @@ fn series(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Asked>> {
             None
         });
         let label = inner.string(sink, "label");
-        let color = inner.optional_name(sink, "color");
+        let color = inner.color(sink);
         if inner
             .require(sink, "column", "the column to draw")
             .is_some()

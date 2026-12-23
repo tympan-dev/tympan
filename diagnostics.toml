@@ -119,6 +119,11 @@ slug = "earlier-version-unusable"
 severity = "error"
 description = "The earlier version given with --before cannot be read, is not a figure or cannot be laid out, so nothing was compared. The message says why. Give the figure's source as it was; in git, git show HEAD:path/figure.toml piped into --before -."
 
+[S024]
+slug = "colour-name-taken"
+severity = "error"
+description = "A name in [colors] is a colour the kit already has, such as blue, so it would have two meanings. Give yours another name; to change what a kit calls blue, write its theme table."
+
 [K001]
 slug = "missing-file"
 severity = "error"
@@ -137,7 +142,7 @@ description = "A figure or kit names a role that the kit does not define. Use a 
 [K004]
 slug = "bad-colour"
 severity = "error"
-description = "A colour is neither a hex nor an OKLCH value. Correct it in the kit."
+description = "A colour of a kit or of [colors] is neither #RRGGBB nor oklch(L C H), or a kit role has no way to get one of its tones. A short hex such as #F60 has a fix that writes all six digits; colours are opaque, so there is no alpha."
 
 [K005]
 slug = "unsupported-kit-version"
@@ -328,3 +333,8 @@ description = "Two series are given the same colour, or two colours that look ne
 slug = "points-share-pixels"
 severity = "warning"
 description = "Neighbouring data points of a chart fall in one column of pixels at the width being drawn: all are drawn, but not all can be seen. Export wider, or give the data at coarser steps. This check is tested and not proved."
+
+[W010]
+slug = "colour-adjusted"
+severity = "warning"
+description = "A line made from a [colors] value would not be seen on the paper of a theme, with less than 3 to 1 of contrast, so it is drawn darker or lighter in the same hue. Write a value that is seen in every theme. A fix that writes the drawn colour is offered only when no theme warns about it."
