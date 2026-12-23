@@ -57,6 +57,8 @@ on Linux x86_64 only.
 
 ### Changed
 
+- A figure with many routes is drawn faster: a path search asked again unchanged is answered from
+  memory ([#240](https://github.com/tympan-dev/tympan/issues/240)).
 - Letters that are spaced apart are no longer joined: a role with tracking above 0 (notes and
   edge labels in the built-in kit) forms no optional ligature, so a label holding `fi`, `ffl` or
   `ft` may grow by a unit or two ([#213](https://github.com/tympan-dev/tympan/issues/213)).
