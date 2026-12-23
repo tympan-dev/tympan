@@ -174,13 +174,18 @@ fn attempt(
     let heads = meets::heads(placed.drawing(), &scene, &on_grid);
     problems.extend(heads.into_iter().map(Problem::Head));
     let symbols = meets::symbols(&scene, placed.drawing(), &drawing, &on_grid);
-    problems.extend(symbols.into_iter().map(Problem::Symbol));
+    problems.extend(symbols.iter().copied().map(Problem::Symbol));
     match admit(on_grid) {
         Ok(admitted) => problems.extend(
             check(&admitted)
                 .into_iter()
                 // An exception that snapping leaves nothing to excuse hides nothing new.
                 .filter(|f| f.rule != Rule::UnusedAllow)
+                // A symbol over its border is said once, as a symbol.
+                .filter(|f| {
+                    let held = matches!(f.rule, Rule::OutsideParent | Rule::LabelOverflow);
+                    !(held && symbols.contains(&f.a))
+                })
                 .map(Problem::Finding),
         ),
         Err(_) => return Err(ExportError::TooSmall),
@@ -214,7 +219,10 @@ fn merged(scene: &Scene, on_grid: &Scene) -> Vec<(usize, usize)> {
             .enumerate()
             .skip(i.saturating_add(1))
         {
-            let apart = gap_x(a.rect, b.rect) > 0 || gap_y(a.rect, b.rect) > 0;
+            // Two texts that touch are never what was meant, whether or not they were apart.
+            let apart = gap_x(a.rect, b.rect) > 0
+                || gap_y(a.rect, b.rect) > 0
+                || (a.role == Role::Label && b.role == Role::Label);
             let (p, q) = (snapped_a.rect, snapped_b.rect);
             let touching = gap_x(p, q) <= 0 && gap_y(p, q) <= 0 && !intersects(p, q);
             if apart && touching && must_part(scene, (i, a), (j, b)) && !excused(scene, i, j) {
@@ -511,6 +519,9 @@ fn internal(figure: &Figure, message: String) -> Diagnostic {
 mod tests {
     use super::*;
     use tympan_kernel::Rect;
+    use tympan_model::drawing::{Op, OpKind};
+    use tympan_model::geom::{PathCommand, Point};
+    use tympan_model::kit::{Rgb8, Shape};
 
     /// The charts of `examples/`, which are the goldens, and four that put other text at the
     /// edges: a value axis with a title, lines and bands with names, long series names, lying
@@ -615,5 +626,61 @@ mod tests {
         assert_eq!(merged(&scene(11), &scene(10)), [(0, 1)]);
         // Flush before is nothing new.
         assert_eq!(merged(&scene(10), &scene(10)), []);
+    }
+
+    /// A symbol against words is found whether or not the two were apart before, and so are
+    /// two texts; #208 was a pair that the check passed over because it was not apart.
+    #[test]
+    fn a_symbol_or_a_text_that_touches_words_is_found_though_it_already_did() {
+        let rect = |x0: i32, x1: i32| Rect {
+            x0,
+            y0: 0,
+            x1,
+            y1: 10,
+        };
+        let item = |role, at: Rect, parent| Item {
+            role,
+            rect: at,
+            slot: at,
+            parent,
+            edge: None,
+        };
+        let scene = |items: Vec<Item>| Scene {
+            canvas: rect(0, 100),
+            clearance: 0,
+            items,
+            edges: Vec::new(),
+            allows: Vec::new(),
+            strokes: Vec::new(),
+        };
+        let texts = scene(vec![
+            item(Role::Label, rect(0, 10), None),
+            item(Role::Label, rect(10, 20), None),
+        ]);
+        assert_eq!(merged(&texts, &texts), [(0, 1)]);
+
+        // A box, its words from 10, and a symbol it paints that ends where they begin.
+        let boxed = scene(vec![
+            item(Role::Box, rect(0, 40), None),
+            item(Role::Label, rect(10, 20), Some(0)),
+        ]);
+        let end = |x: i32| PathCommand::LineTo(Point { x, y: 0 });
+        let drawing = Drawing {
+            width: 100,
+            height: 100,
+            background: Rgb8 { r: 0, g: 0, b: 0 },
+            ops: vec![Op {
+                item: 0,
+                kind: OpKind::Symbol {
+                    origin: Point { x: 0, y: 0 },
+                    shapes: vec![Shape {
+                        path: vec![PathCommand::MoveTo(Point { x: 2, y: 0 }), end(10)],
+                        fill: None,
+                        stroke: None,
+                    }],
+                },
+            }],
+        };
+        assert_eq!(meets::symbols(&boxed, &drawing, &drawing, &boxed), [0]);
     }
 }

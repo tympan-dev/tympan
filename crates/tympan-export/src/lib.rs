@@ -13,7 +13,7 @@ mod svg;
 pub use decimal::decimal;
 pub use gif::{GIF_PIXEL_LIMIT, Step, gif};
 pub use png::png;
-pub use snapdraw::{AREA_LIMIT, ExportError, SIDE_LIMIT, size, snapped, snapped_scene};
+pub use snapdraw::{AREA_LIMIT, ExportError, SIDE_LIMIT, size, snapped, snapped_scene, symbol_ink};
 pub use svg::{SvgError, SvgOptions, svg};
 
 /// The size a PNG is asked for ([export RFC, "PNG"]).

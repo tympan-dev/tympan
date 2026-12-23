@@ -635,6 +635,53 @@ fn text_ink(ops: &[Op]) -> BTreeMap<usize, Rect> {
     ink
 }
 
+/// A rectangle containing the ink of a symbol: its points, control points included, and half of
+/// each stroke beyond them.
+#[must_use]
+pub fn symbol_ink(op: &Op) -> Option<Rect> {
+    let OpKind::Symbol { origin, shapes } = &op.kind else {
+        return None;
+    };
+    shapes
+        .iter()
+        .filter_map(|shape| shape_ink(*origin, shape))
+        .reduce(|a, b| Rect {
+            x0: a.x0.min(b.x0),
+            y0: a.y0.min(b.y0),
+            x1: a.x1.max(b.x1),
+            y1: a.y1.max(b.y1),
+        })
+}
+
+fn shape_ink(origin: Point, shape: &Shape<Rgb8>) -> Option<Rect> {
+    let reach = shape.stroke.map_or(0, |s| s.width.saturating_add(1) >> 1);
+    shape
+        .path
+        .iter()
+        .flat_map(|command| match *command {
+            PathCommand::MoveTo(p) | PathCommand::LineTo(p) => [Some(p), None, None],
+            PathCommand::QuadTo(c, p) => [Some(c), Some(p), None],
+            PathCommand::CubicTo(a, b, p) => [Some(a), Some(b), Some(p)],
+            PathCommand::Close => [None, None, None],
+        })
+        .flatten()
+        .map(|p| {
+            let (x, y) = (origin.x.saturating_add(p.x), origin.y.saturating_add(p.y));
+            Rect {
+                x0: x.saturating_sub(reach),
+                y0: y.saturating_sub(reach),
+                x1: x.saturating_add(reach),
+                y1: y.saturating_add(reach),
+            }
+        })
+        .reduce(|a, b| Rect {
+            x0: a.x0.min(b.x0),
+            y0: a.y0.min(b.y0),
+            x1: a.x1.max(b.x1),
+            y1: a.y1.max(b.y1),
+        })
+}
+
 /// How far each text block moves to put its left side on a pixel edge, by its item.
 fn shifts(drawing: &Drawing, scale: &Scale) -> BTreeMap<usize, i32> {
     let mut left: BTreeMap<usize, i32> = BTreeMap::new();
@@ -964,6 +1011,8 @@ fn scaled_shape(shape: &Shape<Rgb8>, scale: &Scale) -> Shape<Rgb8> {
 
 /// What the text and the box of each item paint, on the grid.
 struct Painted {
+    /// The ink of each symbol, by its item.
+    symbols: BTreeMap<usize, Rect>,
     /// The ink of each label, by item.
     ink: BTreeMap<usize, Rect>,
     /// The inside of the border of each box, by item.
@@ -1011,8 +1060,14 @@ fn painted(drawing_px: &Drawing) -> Painted {
                 .or_insert_with(|| grown(*rect, border.saturating_neg()));
         }
     }
+    let symbols = drawing_px
+        .ops
+        .iter()
+        .filter_map(|op| symbol_ink(op).map(|ink| (op.item, ink)))
+        .collect();
     Painted {
         ink: text_ink(&drawing_px.ops),
+        symbols,
         inside,
     }
 }
@@ -1021,7 +1076,7 @@ fn painted(drawing_px: &Drawing) -> Painted {
 /// own; `drawing_px` is [`snapped`] of that drawing for the same size.
 ///
 /// - A box is its snapped rectangle, and every segment, bend and arrowhead what the snapped
-///   drawing paints.
+///   drawing paints; a container's symbol is its rectangle and whatever it paints past it.
 /// - A label's `rect` is the ink of its moved and scaled text, rounded outward. Its room is its
 ///   snapped slot, widened by the up to one pixel the two roundings can part ink and slot by,
 ///   and never past the inside of its box's border, so text pushed onto a border is G004.
@@ -1057,7 +1112,13 @@ pub fn snapped_scene(
                     ..*item
                 };
             }
-            let ink = painted.ink.get(&n).copied().unwrap_or(rect);
+            // A symbol's strokes are snapped to whole pixels and its origin moved to one, so
+            // it may paint past its rectangle scaled.
+            let ink = match (painted.ink.get(&n), painted.symbols.get(&n)) {
+                (Some(&text), _) => text,
+                (None, Some(&symbol)) => union(rect, symbol),
+                (None, None) => rect,
+            };
             let slot = scale.rect(item.slot);
             let mut room = union(slot, clipped(ink, grown(slot, PIXEL)));
             if let Some(inner) = item.parent.and_then(|p| painted.inside.get(&p)) {
