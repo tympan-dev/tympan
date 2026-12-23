@@ -63,3 +63,19 @@ fn a_fixed_diamond_grows_its_free_side_or_is_refused() {
     let found = report(&both);
     assert_eq!(found["diagnostics"][0]["code"], "G010", "{found}");
 }
+
+/// A line runs level from a person to the box beside it, whatever that box's shape.
+#[test]
+fn a_person_stands_level_with_its_neighbour() {
+    for shape in ["rectangle", "pill", "cylinder"] {
+        let source = format!(
+            "[figure]\nareas = \"who what\"\n[box.who]\nlabel = \"Gardener\"\nshape = \"person\"\n\
+             [box.what]\nlabel = \"Ask\"\nshape = \"{shape}\"\n[[edge]]\nfrom = \"who\"\n\
+             to = \"what\"\n"
+        );
+        let found = report(&source);
+        assert_eq!(found["ok"], true, "{found}");
+        let warned = found["diagnostics"].as_array().map_or(0, Vec::len);
+        assert_eq!(warned, 0, "{shape}: {found}");
+    }
+}

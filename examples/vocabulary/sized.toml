@@ -11,6 +11,8 @@ gardener  ask    stock   lend    done
 label = "Gardener"
 shape = "person"
 color = "blue"
+# Up, so that the middle of the body meets the line of the row.
+offset = [0, -24]
 
 [box.ask]
 label = "Ask for seed"

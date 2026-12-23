@@ -8,7 +8,7 @@ use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
 use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
 use tympan_model::diag::{Code, Diagnostic, Units};
-use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, TrackSpec};
+use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, Side, TrackSpec};
 use tympan_model::geom::Insets;
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
@@ -17,10 +17,12 @@ use tympan_model::outline::BoxShape;
 use tympan_model::span::{Located, Span};
 use tympan_model::text::{Measure, TextError};
 
-use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
+use crate::block::{
+    Caption, Flush, UNIT, add, even_up, floor_whole, half, rect, sub, to_i32, up_whole,
+};
 use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps, open_gaps};
 use crate::labels::Text;
-use crate::{of_file, overrides};
+use crate::{of_file, outline, overrides};
 
 /// Where one box is.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -458,6 +460,49 @@ impl<'a> Measured<'a> {
             if let (Some(size), Some(&height)) = (sizes.get_mut(&area.name), tallest.get(&area.row))
             {
                 size.height = height;
+            }
+        }
+        self.seat_persons(grid, sizes);
+    }
+
+    /// A line stands level from a person to what is beside it only where the person's body is
+    /// as tall as that neighbour: the line meets the middle of the body's side, under the
+    /// head, and the neighbour centred there must end within the row.
+    fn seat_persons<'n>(&self, grid: &'n Grid, sizes: &mut BTreeMap<&'n Name, Size>)
+    where
+        'a: 'n,
+    {
+        let areas = grid.areas.value.areas();
+        let shape = |name: &Name| self.boxes.get(name).map(|b| b.style.shape);
+        for person in areas {
+            let free = self
+                .boxes
+                .get(&person.name)
+                .is_some_and(|b| b.style.shape == BoxShape::Person && b.decl.height.is_none());
+            let Some(&Size { width, height }) = sizes.get(&person.name).filter(|_| free) else {
+                continue;
+            };
+            let joined = |other: &Name| {
+                self.figure.edges.iter().any(|e| {
+                    (e.from.value == person.name && e.to.value == *other)
+                        || (e.to.value == person.name && e.from.value == *other)
+                })
+            };
+            let beside = areas
+                .iter()
+                .filter(|a| a.row == person.row && a.rows == 1 && joined(&a.name))
+                .filter(|a| shape(&a.name).is_some_and(|s| !s.swells()))
+                .filter_map(|a| sizes.get(&a.name).map(|size| size.height))
+                .max();
+            let Some(beside) = beside else {
+                continue;
+            };
+            let frame = rect(0, 0, width, height);
+            let (low, high) = outline::within(self, &person.name, Side::E, frame);
+            // What the body's side does not reach at its two ends, and a unit for rounding.
+            let needed = add(beside, add(sub(low, sub(height, high)), UNIT));
+            if let Some(size) = sizes.get_mut(&person.name) {
+                size.height = size.height.max(up_whole(needed));
             }
         }
     }

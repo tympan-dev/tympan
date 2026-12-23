@@ -142,7 +142,7 @@ for with `text = "<name>"`.
 | `padding` | insets, 0 or more | yes | | Between border and content. A shape asks a least padding, which the fault names |
 | `color` | colour role | no | the theme's `neutral` | The colour of a box that names none |
 | `heading_gap` | length, 0 or more | no | 0 | Between a container's heading and its grid |
-| `shape` | `rectangle`, `cylinder`, `document`, `hexagon`, `queue` | no | `rectangle` | The outline. A container is a rectangle |
+| `shape` | `rectangle`, `cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud` | no | `rectangle` | The outline. A container is a rectangle |
 
 ### `[edge.<name>]`
 
