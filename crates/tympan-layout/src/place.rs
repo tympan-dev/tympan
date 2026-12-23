@@ -859,7 +859,7 @@ fn measured_box<'a>(
     };
     let style = match &decl.style {
         Some(name) => kit.box_style(name.value.as_str()).or_else(|| {
-            let ending = near::ending(name.value.as_str(), kit.box_style_names());
+            let ending = kit.box_style_ending(name.value.as_str());
             unknown("box style", name, ending);
             None
         }),
@@ -869,8 +869,7 @@ fn measured_box<'a>(
         Some(name) => match kit.colors.get(&name.value) {
             Some(color) => Some(Some(*color)),
             None => {
-                let colors = kit.colors.keys().map(Name::as_str);
-                unknown("colour", name, near::ending(name.value.as_str(), colors));
+                unknown("colour", name, kit.color_ending(name.value.as_str()));
                 None
             }
         },

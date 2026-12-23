@@ -70,6 +70,11 @@ Tests hold these, in both themes:
 - **iris and blue**, neighbours in hue, are at least 15 apart in normal vision and 8 under each
   dichromacy.
 
+What that does not give, for a reader with protanopia or deuteranopia: iris and blue both read as
+blue and are told apart by lightness alone (8.2 apart in the light theme under deuteranopia, the
+closest), and their two pale fills look alike (under 2 apart). A box in either is told by its
+outline and its words, a chart series by its name at the line end.
+
 This does not make hue safe as the only channel: no set of eight hues stays far apart for every
 reader, and pairs among the older hues are held to no floor but the one above. Every box and line
 can carry text, and the line styles give a second channel.

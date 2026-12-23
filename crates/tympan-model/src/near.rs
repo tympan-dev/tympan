@@ -25,6 +25,12 @@ pub fn ending<'a>(word: &str, candidates: impl IntoIterator<Item = &'a str>) -> 
     only(word, candidates).map_or_else(|| ".".to_owned(), |c| format!("; did you mean `{c}`?"))
 }
 
+/// `; its word is `x`.`: what a kit or Tympan calls the thing another word names.
+#[must_use]
+pub fn its(word: &str, name: &str) -> String {
+    format!("; its {word} is `{name}`.")
+}
+
 /// The candidates close to the word, each with its distance, a name listed twice taken once.
 fn within<'a>(word: &str, candidates: impl IntoIterator<Item = &'a str>) -> Vec<(usize, &'a str)> {
     const LONGEST: usize = 64;
