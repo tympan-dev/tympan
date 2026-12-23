@@ -20,6 +20,9 @@ agent that cannot see the figure still knows exactly what does not fit.
 <sub>A design study of the kit and placement rules, drawn by a stand-in script, not by Tympan
 (source: <a href="docs/studies/readings.toml">docs/studies/readings.toml</a>).</sub>
 
+**An agent writing figures should start with [the guide](docs/guide.md)**, one page that the
+binary also prints: `tympan guide`.
+
 ## Status
 
 **Diagrams draw end to end; nothing is released.** `tympan render figure.toml -o

@@ -14,6 +14,7 @@ usage:
   tympan md render FILE.md...              write the figures Markdown files name
   tympan md check FILE.md...               exit 1 if any of them is out of date
   tympan explain CODE                      the catalogue entry for a diagnostic code
+  tympan guide                             how to write and refine a figure; read it first
   tympan --version | --help
 
 options:
@@ -77,6 +78,7 @@ pub struct Job {
 pub enum Command {
     Help,
     Version,
+    Guide,
     Explain(String),
     Run(Job),
     Md(MdJob),
@@ -91,6 +93,7 @@ pub fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
     match first.to_str() {
         Some("--help" | "-h" | "help") => alone(Command::Help, arguments.next()),
         Some("--version" | "-V") => alone(Command::Version, arguments.next()),
+        Some("guide") => alone(Command::Guide, arguments.next()),
         Some("explain") => match (arguments.next(), arguments.next()) {
             (Some(code), None) => Ok(Command::Explain(code.to_string_lossy().into_owned())),
             _ => Err("'explain' takes one diagnostic code, such as G004.".to_owned()),
@@ -378,6 +381,7 @@ mod tests {
             "md check a.md --kit k",
             "explain",
             "--version extra",
+            "guide figure",
         ] {
             assert!(parsed(line).is_err(), "{line}");
         }
