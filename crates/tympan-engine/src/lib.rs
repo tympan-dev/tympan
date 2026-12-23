@@ -21,6 +21,7 @@ mod pipeline;
 mod raster;
 pub mod report;
 pub mod stamp;
+mod taste;
 
 pub use pipeline::{
     Before, Options, Outcome, VERSION, Want, failure, judge, run, run_against, run_against_with,

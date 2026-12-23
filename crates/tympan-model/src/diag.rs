@@ -198,6 +198,8 @@ codes! {
     W002 = Taste 2 "Low contrast.";
     W003 = Taste 3 "Uneven gaps.";
     W004 = Taste 4 "A long detour.";
+    W005 = Taste 5 "Type too small on a page.";
+    W006 = Taste 6 "A bend that a move removes.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";

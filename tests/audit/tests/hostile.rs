@@ -228,7 +228,13 @@ fn mutate(rng: &mut Rng, source: &[u8]) -> Vec<u8> {
 }
 
 /// What is wrong with how a run went, or nothing.
-fn judge(ran: &Ran, dir: &Scratch, out: Option<&str>, kept: Option<&[u8]>) -> Vec<String> {
+fn judge(
+    ran: &Ran,
+    dir: &Scratch,
+    out: Option<&str>,
+    kept: Option<&[u8]>,
+    deny: bool,
+) -> Vec<String> {
     let mut faults = Vec::new();
     if ran.timed_out {
         return vec![format!("ran past {:?}", ran.took)];
@@ -250,7 +256,10 @@ fn judge(ran: &Ran, dir: &Scratch, out: Option<&str>, kept: Option<&[u8]>) -> Ve
     if report["schema"] != "tympan.report/v1" {
         faults.push("not a report".to_owned());
     }
-    if report["ok"].as_bool() != Some(status == 0) {
+    // A figure that passed with warnings still fails a run that denies them.
+    let warned = report["counts"]["warning"].as_u64().is_some_and(|n| n > 0);
+    let denied = deny && warned && status == 1;
+    if report["ok"].as_bool() != Some(status == 0 || denied) {
         faults.push(format!("exit {status} with ok = {}", report["ok"]));
     }
     // A panic is caught and reported; it is still a panic.
@@ -304,7 +313,13 @@ fn feed(
     };
     arguments.extend_from_slice(options);
     let ran = tympan(&dir.0, &arguments, limit, &[]);
-    let faults = judge(&ran, &dir, out, kept);
+    let faults = judge(
+        &ran,
+        &dir,
+        out,
+        kept,
+        arguments.contains(&"--deny-warnings"),
+    );
     (ran.status, faults)
 }
 
