@@ -183,10 +183,11 @@ offered is the very bytes that were run.
   A figure that needs more is S016, with the edges known by then to have no route.
 - **Not found.** A parse error or a layout error (a misfit, no route) stops the run before the
   rest is looked at. When the run stopped like that, a fix may let it go further and meet a fault
-  that was there already. Such a fix is offered, with `result.ok` false and the errors counted,
-  for a misspelt name; and for an override when nothing else mends the group and no new error is
-  about the items the group is about. Two overrides that must change together are not searched
-  for.
+  that was there already. Such a fix is offered, with `result.ok` false and the errors counted:
+  for a suggested name (of a key, an id, a colour, a style, a shape or a theme), unless the edit
+  itself caused a new error, one at the value it wrote or a fault of the source in the table it
+  wrote to; and for an override when nothing else mends the group and no new error is about the
+  items the group is about. Two overrides that must change together are not searched for.
 
 
 ### What changed since an earlier version
