@@ -1,0 +1,27 @@
+# Pointed shapes far from their usual proportion: a flat diamond and a slim one, and a flat
+# hexagon. Their corners are sharp, and their borders stay inside their boxes.
+[figure]
+title = "Sharp corners"
+alt = "A very flat diamond, a slim tall one, and a wide flat hexagon."
+areas = """
+flat
+slim
+wide
+"""
+
+[box.flat]
+label = "Has the ferry for the far island left the harbour yet today?"
+shape = "diamond"
+color = "orange"
+
+[box.slim]
+label = "Go"
+shape = "diamond"
+width = 100
+height = 320
+color = "iris"
+
+[box.wide]
+label = "Wait on the long bench by the ticket window until the bell"
+shape = "hexagon"
+color = "jade"

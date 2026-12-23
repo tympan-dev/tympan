@@ -210,7 +210,7 @@ impl Writer<'_> {
                 decimal(*radius),
                 hex(*color)
             )),
-            OpKind::Symbol { origin, shapes } => self.symbol(*origin, shapes),
+            OpKind::Symbol { origin, shapes } => self.symbol(*origin, shapes, ""),
             OpKind::Outline {
                 rect,
                 shape,
@@ -219,7 +219,9 @@ impl Writer<'_> {
                 stroke,
             } => {
                 let shapes = shape.paint(*rect, *unit, *fill, *stroke);
-                self.symbol(Point { x: 0, y: 0 }, &shapes);
+                // Round, so that a sharp corner inks no further than half the border.
+                let joins = " stroke-linejoin=\"round\"";
+                self.symbol(Point { x: 0, y: 0 }, &shapes, joins);
             }
         }
         Ok(())
@@ -412,7 +414,7 @@ impl Writer<'_> {
         Ok(id)
     }
 
-    fn symbol(&mut self, origin: Point, shapes: &[Shape<Rgb8>]) {
+    fn symbol(&mut self, origin: Point, shapes: &[Shape<Rgb8>], joins: &str) {
         if shapes.is_empty() {
             return;
         }
@@ -429,7 +431,7 @@ impl Writer<'_> {
             ));
             if let Some(stroke) = shape.stroke.filter(|s| s.width > 0) {
                 group.push_str(&format!(
-                    " stroke=\"{}\" stroke-width=\"{}\"",
+                    " stroke=\"{}\" stroke-width=\"{}\"{joins}",
                     hex(stroke.color),
                     decimal(stroke.width)
                 ));

@@ -9,7 +9,7 @@ use tympan_model::figure::{
 };
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::id::{ItemRef, ItemTable, Name};
-use tympan_model::kit::{Feature, Rgb8};
+use tympan_model::kit::{Feature, Rgb8, Stroke};
 use tympan_model::outline::{BoxShape, Edge, Span as Reach};
 use tympan_model::placed::{Placed, PlacedError};
 use tympan_model::span::{LineIndex, Located, Position, Span};
@@ -352,6 +352,61 @@ fn a_dashed_line_keeps_its_ends_and_bends() {
             let (a, b) = (pair[0].points[pair[0].points.len() - 1], pair[1].points[0]);
             let gap = (b.x - a.x).abs() + (b.y - a.y).abs();
             assert!(gap > 0 && gap <= 9 * U, "{length}: {gap}");
+        }
+    }
+}
+
+/// Its joins being round, the ink of an outline is what lies within half the border of its path:
+/// every point and control of every shape keeps that far inside its box, however flat or tall
+/// the box, at the kit's border widths and at widths and units as snapping leaves them.
+#[test]
+fn a_border_stays_in_its_box_whatever_the_box() {
+    const U: i32 = 1024;
+    let sides = [24, 40, 70, 108, 176, 270, 600, 1400];
+    // The kit's widths, and two that are no whole number of units.
+    let strokes = [U, 2 * U, 3 * U, 1331, 2585];
+    let units = [U, 621, 1613];
+    let fill = Rgb8 { r: 0, g: 0, b: 0 };
+    for name in BoxShape::names() {
+        let shape = BoxShape::from_name(name).expect("a name");
+        for (width, height) in sides.iter().flat_map(|&w| sides.map(|h| (w, h))) {
+            for (stroke, unit) in strokes.iter().flat_map(|&s| units.map(|u| (s, u))) {
+                // Off the whole unit, as a snapped box is.
+                let rect = Rect {
+                    x0: 77,
+                    y0: 301,
+                    x1: 77 + width * U + 13,
+                    y1: 301 + height * U + 5,
+                };
+                let half = (stroke + 1) / 2;
+                for painted in shape.paint(
+                    rect,
+                    unit,
+                    fill,
+                    Some(Stroke {
+                        color: fill,
+                        width: stroke,
+                    }),
+                ) {
+                    for command in painted.path {
+                        let points = match command {
+                            PathCommand::MoveTo(a) | PathCommand::LineTo(a) => vec![a],
+                            PathCommand::CubicTo(a, b, c) => vec![a, b, c],
+                            PathCommand::QuadTo(a, b) => vec![a, b],
+                            PathCommand::Close => Vec::new(),
+                        };
+                        for p in points {
+                            assert!(
+                                p.x - half >= rect.x0
+                                    && p.x + half <= rect.x1
+                                    && p.y - half >= rect.y0
+                                    && p.y + half <= rect.y1,
+                                "{name} {width}x{height} stroke {stroke} unit {unit}: {p:?}"
+                            );
+                        }
+                    }
+                }
+            }
         }
     }
 }

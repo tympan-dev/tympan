@@ -395,8 +395,9 @@ impl BoxShape {
         stroke: Option<Stroke<Rgb8>>,
     ) -> Vec<Shape<Rgb8>> {
         let sized = |length: i64| length.saturating_mul(i64::from(unit)) >> 10;
-        // The border is centred on a path half its width inside the box.
-        let inset = stroke.map_or(0, |s| i64::from(s.width) >> 1);
+        // The border is centred on a path half its width, rounded up, inside the box. Its joins
+        // are round in both writers, so no corner, however sharp, inks further than that.
+        let inset = stroke.map_or(0, |s| i64::from(s.width).saturating_add(1) >> 1);
         let x0 = plus(i64::from(rect.x0), inset);
         let y0 = plus(i64::from(rect.y0), inset);
         let x1 = less(i64::from(rect.x1), inset);
@@ -491,22 +492,16 @@ impl BoxShape {
                     Vec::new(),
                 )
             }
-            BoxShape::Diamond => {
-                // A mitred corner reaches further than half the border: by these, for the
-                // points of a diamond twice as wide as high.
-                let width = stroke.map_or(0, |s| i64::from(s.width));
-                let (across, down) = (width.saturating_mul(5) >> 3, width >> 4);
-                (
-                    vec![
-                        from(plus(x0, across), ym),
-                        to(xm, plus(y0, down)),
-                        to(less(x1, across), ym),
-                        to(xm, less(y1, down)),
-                        PathCommand::Close,
-                    ],
-                    Vec::new(),
-                )
-            }
+            BoxShape::Diamond => (
+                vec![
+                    from(x0, ym),
+                    to(xm, y0),
+                    to(x1, ym),
+                    to(xm, y1),
+                    PathCommand::Close,
+                ],
+                Vec::new(),
+            ),
             BoxShape::Oval | BoxShape::Circle => (
                 vec![
                     from(x0, ym),
