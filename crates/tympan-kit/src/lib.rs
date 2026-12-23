@@ -121,6 +121,9 @@ pub fn resolve(files: &dyn KitFiles, theme: &str) -> Result<Kit, Vec<Diagnostic>
     read::resolve(files, theme, &[], &mut Vec::new())
 }
 
+/// A kit, and which of the stated colours it refused, by their place in the list.
+pub type Resolved = (Kit, Vec<(usize, Refused)>);
+
 /// [`resolve`] with a figure's `[colors]`, each a name and a value, added to every theme. The
 /// entries that are not used are given back by their place in `stated`, in order.
 ///
@@ -131,7 +134,7 @@ pub fn resolve_with(
     files: &dyn KitFiles,
     theme: &str,
     stated: &[(&Name, &str)],
-) -> Result<(Kit, Vec<(usize, Refused)>), Vec<Diagnostic>> {
+) -> Result<Resolved, Vec<Diagnostic>> {
     let mut refused = Vec::new();
     let kit = read::resolve(files, theme, stated, &mut refused)?;
     Ok((kit, refused))

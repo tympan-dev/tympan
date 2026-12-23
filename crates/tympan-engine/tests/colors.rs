@@ -59,9 +59,23 @@ fn a_stated_colour_is_drawn_in_both_themes() {
     let light = check(OWN, "light");
     assert_eq!(codes(&light), []);
     assert!(svg(&light).contains("#B4530F"));
+    assert_eq!(light.report.colors(), []);
     let dark = check(OWN, "dark");
-    assert_eq!(codes(&dark), [Code::W010]);
     assert!(!svg(&dark).contains("#B4530F"));
+    // A shade brighter is still the colour: stated, and nothing to warn about.
+    assert_eq!(codes(&dark), []);
+    let [moved] = dark.report.colors() else {
+        panic!("one colour moved: {:?}", dark.report);
+    };
+    assert_eq!(
+        (
+            moved.name.as_str(),
+            moved.written.as_str(),
+            moved.theme.as_str()
+        ),
+        ("brand", "#B4530F", "dark")
+    );
+    assert!(svg(&dark).contains(&moved.drawn));
 }
 
 /// A colour that reads as written is drawn as written, whichever the theme.
@@ -95,8 +109,8 @@ b = [3, 4, 5]
     assert!(drawn.contains("#B4530F") && drawn.contains("#1E79FF"));
 }
 
-/// A value nobody could see on the paper is drawn in a shade that can be, said for the theme
-/// drawn, and the fix that writes the shade leaves no theme to warn about it.
+/// A value drawn as another colour than it was written, to be seen on the paper, is warned about
+/// for the theme drawn, and the fix that writes the shade leaves no theme to warn about it.
 #[test]
 fn a_line_that_would_not_be_seen_is_moved_and_said() {
     for (value, theme, other, end) in [

@@ -42,7 +42,7 @@ use tympan_model::span::Span;
 
 pub use crate::diff::differences;
 use crate::sink::Sink;
-pub use crate::structure::stated_colors;
+pub use crate::structure::{Written, stated_colors};
 
 /// The largest source accepted, in bytes: 1 MiB.
 pub const MAX_BYTES: usize = 1 << 20;

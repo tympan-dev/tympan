@@ -386,14 +386,22 @@ fn colors(sink: &mut Sink, section: Option<Node<'_, '_>>) -> Vec<StatedColor> {
     out
 }
 
-/// The entries of `[colors]` as written, and the byte after which another one goes; `None`
-/// after it for a source without the table. `None` for a source that is not TOML.
+/// `[colors]` as a source writes it.
+#[derive(Default)]
+pub struct Written {
+    /// Each name and value.
+    pub entries: Vec<(String, String)>,
+    /// The byte after which another entry goes; `None` for a source without the table.
+    pub after: Option<usize>,
+}
+
+/// The `[colors]` of a source. `None` for a source that is not TOML.
 #[must_use]
-pub fn stated_colors(source: &str) -> Option<(Vec<(String, String)>, Option<usize>)> {
+pub fn stated_colors(source: &str) -> Option<Written> {
     let root = DeTable::parse(source).ok()?;
     let top = entries(root.get_ref());
     let Some((_, _, node)) = top.iter().find(|(k, _, _)| *k == "colors") else {
-        return Some((Vec::new(), None));
+        return Some(Written::default());
     };
     let table = entries(node.value.as_table()?);
     let last = table.iter().map(|(_, _, value)| value.span.end()).max();
@@ -402,7 +410,10 @@ pub fn stated_colors(source: &str) -> Option<(Vec<(String, String)>, Option<usiz
         .iter()
         .filter_map(|(key, _, value)| Some(((*key).to_owned(), value.value.as_str()?.to_owned())))
         .collect();
-    Some((pairs, Some(after)))
+    Some(Written {
+        entries: pairs,
+        after: Some(after),
+    })
 }
 
 /// A figure that is one chart: a `[figure]` without a grid, and one `[chart.<id>]`.

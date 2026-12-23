@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use tympan_kit::{KIT_FILE, Refused};
-use tympan_model::diag::{Code, Diagnostic, Fix, Size, Subject};
+use tympan_model::diag::{Code, ColorMove, Diagnostic, Fix, Size, Subject};
 use tympan_model::figure::{Figure, StatedColor};
 use tympan_model::id::Name;
 use tympan_model::kit::{Kit, Moved, Rgb8};
@@ -93,6 +93,11 @@ pub(crate) fn warnings(
         .collect();
     let mut found = Vec::new();
     for (name, Moved { from, to }) in moved(figure, kit) {
+        // A move that leaves the colour what it was asks nothing of anyone; the report's
+        // `colors` states it.
+        if tympan_chart::alike_to_the_eye(from, to) {
+            continue;
+        }
         let have = contrast::ratio(from, kit.paper);
         // Which way the line went says what was wrong with the value.
         let darker = contrast::ratio(to, BLACK) < contrast::ratio(from, BLACK);
@@ -127,6 +132,19 @@ pub(crate) fn warnings(
         found.push(diagnostic);
     }
     found
+}
+
+/// Every colour the figure names that the theme draws other than written, for the report.
+pub(crate) fn moves(figure: &Figure, kit: &Kit) -> Vec<ColorMove> {
+    moved(figure, kit)
+        .into_iter()
+        .map(|(name, Moved { from, to })| ColorMove {
+            name: name.to_string(),
+            written: hex(from),
+            drawn: hex(to),
+            theme: kit.theme.clone(),
+        })
+        .collect()
 }
 
 /// The W008s of another theme that the report does not have yet, saying which theme.

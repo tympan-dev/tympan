@@ -335,6 +335,12 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
 /// series. The kit's own hues are at least 150 apart.
 const APART: u32 = 100;
 
+/// Whether two colours look nearly alike: nearer than W008 lets two series be.
+#[must_use]
+pub fn alike_to_the_eye(a: Rgb8, b: Rgb8) -> bool {
+    apart::tenths(a, b) < APART
+}
+
 /// W008: two series whose colours the author stated, and which are the same or look nearly so.
 /// The colours Tympan gives never warn.
 fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {

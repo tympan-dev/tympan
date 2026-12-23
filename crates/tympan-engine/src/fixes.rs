@@ -1540,7 +1540,7 @@ fn named_edits(trial: &Trial<'_>, diagnostic: &Diagnostic) -> Option<Vec<Edit>> 
         None if value.starts_with("oklch(") => value.to_owned(),
         None => return None,
     };
-    let (entries, after) = tympan_source::stated_colors(trial.source)?;
+    let tympan_source::Written { entries, after } = tympan_source::stated_colors(trial.source)?;
     let known = entries
         .iter()
         .find(|(_, had)| had.eq_ignore_ascii_case(&value))

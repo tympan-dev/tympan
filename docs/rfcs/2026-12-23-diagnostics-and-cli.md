@@ -199,6 +199,10 @@ offered is the very bytes that were run.
   items the group is about. Two overrides that must change together are not searched for.
 
 
+The report also carries `colors`, left out when empty: each colour of `[colors]` whose line the
+theme draws other than written, as `name`, `written`, `drawn` and `theme`. It is a statement, not
+a finding; W010 is the finding, for a move far enough that the colour is no longer the same one.
+
 ### What changed since an earlier version
 
 `check FIGURE --before OLD` adds the key `changes` to the report: what differs between the
@@ -344,5 +348,6 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
   command applies fixes yet. Accepted under the owner's delegation.
 - 2026-12-23: With Markdown embedding (#37): the class `M`, the code X003 and the report
   `tympan.md-report/v1`. Accepted under the owner's delegation.
+- 2026-12-23: the report gains `colors`, the stated colours drawn other than written (#175).
 - 2026-12-23: `check --before` (#44): OLD is an earlier source, the report's `changes`, and the
   code S023. Accepted under the owner's delegation.

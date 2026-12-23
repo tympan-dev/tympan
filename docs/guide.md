@@ -56,7 +56,9 @@ lane = "below"
   repeated over a rectangle spans it. Every `[box.<id>]` is named in exactly one `areas`. Ids
   match `[a-z][a-z0-9_-]*`. A **container** is a box with its own `areas`.
 - Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. An edge
-  takes the colour of the box it enters, if that box has a `color`, else grey. Symbols: `store`,
+  takes the colour of the box it enters, if that box has a `color`, else grey. Own colours:
+  `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`.
+  A line that would not be seen is drawn lighter or darker (dark lifts near-black). Symbols: `store`,
   `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps. Every key:
 
 | Table | Keys |

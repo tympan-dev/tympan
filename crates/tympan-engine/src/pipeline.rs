@@ -377,6 +377,7 @@ fn carried_out(
     if let Some(chart) = figure.chart() {
         report.set_charts(vec![tympan_chart::summary(chart)]);
     }
+    report.set_colors(colors::moves(&figure, &kit));
     if options.geometry {
         report.set_geometry(geometry(&figure, &placed));
     }
