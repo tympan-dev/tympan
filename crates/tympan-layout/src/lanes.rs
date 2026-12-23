@@ -175,6 +175,43 @@ pub(crate) fn looped(from: Point, to: Point, leave: Side, enter: Side, reach: i6
     vec![from, (from.0, y), (x, y), (x, to.1), to]
 }
 
+/// What a column or a row counts for in the length of a route, and a gap between two.
+const COLUMN: (i64, i64) = (128 * 1024, 64 * 1024);
+const ROW: (i64, i64) = (64 * 1024, 48 * 1024);
+
+/// The places `at` by the grid rather than by size: every track of the figure's grid counts the
+/// same, and every gap, so that which way is shorter follows from the arrangement and not from
+/// how long a label is. `ends` are the starts and ends of the tracks, in order; beyond them,
+/// and without them, distances count as they are.
+fn measure(ends: &[i64], at: &[i64], (track, gap): (i64, i64)) -> Vec<i64> {
+    // Where each end stands by the grid.
+    let mut stands = Vec::with_capacity(ends.len());
+    let mut here = 0;
+    for i in 0..ends.len() {
+        stands.push(here);
+        here = add(here, if i % 2 == 0 { track } else { gap });
+    }
+    at.iter()
+        .map(|&v| {
+            let next = ends.partition_point(|&end| end <= v);
+            let before = next.checked_sub(1);
+            let low = before.and_then(|i| Some((*ends.get(i)?, *stands.get(i)?)));
+            let high = ends.get(next).copied().zip(stands.get(next).copied());
+            match (low, high) {
+                (Some((a, sa)), Some((b, sb))) => add(
+                    sa,
+                    sub(v, a)
+                        .saturating_mul(sub(sb, sa))
+                        .checked_div(sub(b, a))
+                        .unwrap_or(0),
+                ),
+                (Some((end, stand)), None) | (None, Some((end, stand))) => add(stand, sub(v, end)),
+                (None, None) => v,
+            }
+        })
+        .collect()
+}
+
 /// The boxes that hold `name`, inside out.
 fn holders<'a>(measured: &Measured<'a>, name: &'a Name) -> impl Iterator<Item = &'a Name> {
     std::iter::successors(measured.figure.parent_of(name), |n| {
@@ -208,6 +245,11 @@ pub(crate) struct Around {
     /// Lines a path may take, sideways positions and heights.
     xs: Vec<i64>,
     ys: Vec<i64>,
+    /// The strip of the figure's title, which no route enters.
+    title: Option<(i64, i64, i64, i64)>,
+    /// Where the figure's columns and rows start and end, for [`Around::measure`].
+    columns: Vec<i64>,
+    rows: Vec<i64>,
     /// How far a route keeps from a box.
     clear: i64,
     near: i64,
@@ -238,6 +280,9 @@ impl Around {
             headings: Vec::new(),
             xs: Vec::new(),
             ys: Vec::new(),
+            title: None,
+            columns: Vec::new(),
+            rows: Vec::new(),
             clear,
             near,
         };
@@ -280,7 +325,18 @@ impl Around {
             around.xs.extend(middles(&tracks.columns));
             around.ys.extend(middles(&tracks.rows));
         }
+        if let Some(root) = arrangement.grids.get(&None) {
+            let ends = |list: &[tympan_kernel::tracks::Placed]| {
+                list.iter()
+                    .flat_map(|t| [i64::from(t.start), i64::from(t.end)])
+                    .collect::<Vec<_>>()
+            };
+            (around.columns, around.rows) = (ends(&root.columns), ends(&root.rows));
+        }
         let (_, _, width, height) = sides_of(arrangement.canvas);
+        if arrangement.title > 0 {
+            around.title = Some((0, 0, width, arrangement.title));
+        }
         around.xs.extend([clear, sub(width, clear)]);
         around.ys.extend([clear, sub(height, clear)]);
         Some(around)
@@ -342,6 +398,7 @@ impl Around {
                 .chain([sides_of(self.own.0), sides_of(self.own.1)])
                 .map(|r| grown(r, self.clear))
                 .chain(self.headings.iter().map(|&h| grown(sides_of(h), 4 * 1024)))
+                .chain(self.title)
                 .collect(),
             walls: self.walls.clone(),
             routes: routes.to_vec(),
@@ -379,7 +436,11 @@ impl Around {
             via,
         };
         *work = work.saturating_add(count(xs.len().saturating_mul(ys.len())));
-        let (path, _) = search::path(&ground, &xs, &ys, &wanted)?;
+        let measures = (
+            measure(&self.columns, &xs, COLUMN),
+            measure(&self.rows, &ys, ROW),
+        );
+        let (path, _) = search::path(&ground, &xs, &ys, (&measures.0, &measures.1), &wanted)?;
         let all: Vec<Point> = std::iter::once(from)
             .chain(path)
             .chain(std::iter::once(to))
