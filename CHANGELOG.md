@@ -31,6 +31,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- A line or edge label going over the top row ran against the title; the grid now moves down so
+  that it keeps the title's gap, as a `lane = "above"` does
+  ([#123](https://github.com/tympan-dev/tympan/issues/123)).
 - A self-loop with no lane whose preferred corner is shut takes another one
   ([#82](https://github.com/tympan-dev/tympan/issues/82)).
 - A label nudged into a container that holds neither end of its edge was reported `ok`; it is
