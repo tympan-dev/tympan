@@ -400,6 +400,7 @@ impl<'a> Surroundings<'a> {
                 | OpKind::Head { .. }
                 | OpKind::Polygon { .. }
                 | OpKind::Glyphs { .. }
+                | OpKind::Outline { .. }
                 | OpKind::Rule { .. }
                 | OpKind::Dot { .. }
                 | OpKind::Symbol { .. } => {}

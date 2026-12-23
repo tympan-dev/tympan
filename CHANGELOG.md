@@ -87,6 +87,7 @@ The first render: figures of boxes, containers and edges between neighbours.
 - A marked point's name prefers a place whose leader crosses no line of data and lies along no
   gridline, that is nearer its own point than another, and that no band's edge runs through. A
   chart with long numbers separates four-digit ones too.
+- W007: two reference lines, or a line and a band's edge, too close to tell apart.
 - `md render`, `md check` and `render --themes` read a chart's data files, inside the Markdown
   file's repository only, and an embedded image is stale when its data changes.
 - Lines can be `style = "dashed"`, `"dotted"` or `"thick"`; `from_head` and `to_head` choose an

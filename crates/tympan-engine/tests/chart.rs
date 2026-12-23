@@ -423,3 +423,28 @@ fn ordinary_charts_read_well() {
         "{all:?}"
     );
 }
+
+#[test]
+fn reference_lines_that_read_as_one_are_a_warning() {
+    let lines = "lines = [{ y = 100 }, { y = 100.2 }, { y = 140 }]";
+    let (ok, json, drawn) = report(&figure(lines), Want::Svg);
+    assert!(ok && drawn, "{json}");
+    assert_eq!(json.matches("\"code\": \"W007\"").count(), 1, "{json}");
+    assert!(
+        json.contains("lines[0].y (100) and chart.visits.lines[1].y (100.2)"),
+        "{json}"
+    );
+    let edge = "lines = [{ y = 100 }]\nbands = [{ y = [80, 100] }]";
+    let (ok, json, drawn) = report(
+        &figure(edge),
+        Want::Png {
+            width: None,
+            scale: 1,
+        },
+    );
+    assert!(ok && drawn, "a warning does not stop a raster: {json}");
+    assert!(
+        json.contains("an edge of chart.visits.bands[0].y"),
+        "{json}"
+    );
+}

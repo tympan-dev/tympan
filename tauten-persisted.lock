@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "10f62cd399d2ca76",
+        "item:crates/tympan-model/src/diag.rs": "daf0496f75eb8b50",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -100,6 +100,17 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "New diagnostic code G017 only; no field or key of the report changed."
+        },
+        {
+          "disposition": "rewritten",
+          "to": "0ae6a5005f1f1c4e",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "W007 is a new warning code; the report shape gains one code value and nothing else.",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
         }
       ]
     }

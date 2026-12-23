@@ -264,6 +264,11 @@ slug = "long-detour"
 severity = "warning"
 description = "An edge takes a much longer way than needed. Try another lane or port, or rearrange the areas."
 
+[W007]
+slug = "levels-merge"
+severity = "warning"
+description = "Two reference lines, or a line and an edge of a band, are drawn with less than a unit of paper between them and read as one. Keep one of them, or give them one label. This check is tested and not proved."
+
 [X001]
 slug = "output-too-large"
 severity = "error"
