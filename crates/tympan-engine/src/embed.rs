@@ -3,10 +3,14 @@
 //!
 //! [export RFC, "Light and dark"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#light-and-dark
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
 use tympan_kit::KitFiles;
+use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, Report, Size};
 
-use crate::pipeline::{Options, Want, failure, run};
+use crate::pipeline::{Options, Want, failure, run_with};
 use crate::stamp::{digest, stamp};
 
 /// The image of one theme.
@@ -33,6 +37,36 @@ pub struct Embedded {
     pub alt: Option<String>,
 }
 
+/// The data files of a figure, keeping what was read: the digest of an image is of these too.
+struct Reading<'a> {
+    files: &'a dyn DataFiles,
+    read: RefCell<BTreeMap<String, Vec<u8>>>,
+}
+
+impl DataFiles for Reading<'_> {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let bytes = self.files.read(path)?;
+        self.read
+            .borrow_mut()
+            .insert(path.to_owned(), bytes.clone());
+        Some(bytes)
+    }
+}
+
+impl Reading<'_> {
+    /// What an image is drawn from: the source, then each data file read, with its length. A
+    /// figure without data files is its source alone.
+    fn drawn_from(&self, source: &[u8]) -> Vec<u8> {
+        let mut all = source.to_vec();
+        for bytes in self.read.borrow().values() {
+            let length = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+            all.extend(length.to_le_bytes());
+            all.extend(bytes);
+        }
+        all
+    }
+}
+
 /// Runs a figure once to a theme. Either every image has bytes or the report is not `ok`.
 /// `want` is what each image is. A plain SVG and a PNG are stamped, since those are what
 /// Markdown embeds.
@@ -41,6 +75,7 @@ pub fn embed(
     file_name: &str,
     source: &[u8],
     kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
     themes: &[&str],
     want: Want,
     geometry: bool,
@@ -51,6 +86,10 @@ pub fn embed(
         Want::Png { width, scale } => Some(format!("png {} {scale}", width.unwrap_or(0))),
         Want::ReportOnly | Want::Gif { .. } | Want::SnappedSvg { .. } => None,
     };
+    let data = Reading {
+        files: data,
+        read: RefCell::default(),
+    };
     let mut images = Vec::new();
     let mut first: Option<Report> = None;
     let mut failed: Option<Report> = None;
@@ -60,12 +99,12 @@ pub fn embed(
             want,
             geometry,
         };
-        let outcome = run(file_name, source, kit_files, &options);
+        let outcome = run_with(file_name, source, kit_files, &data, &options);
         let digest = outcome
             .report
             .kit()
             .zip(kind.as_deref())
-            .map(|(kit, kind)| digest(source, &kit.digest, theme, kind));
+            .map(|(kit, kind)| digest(&data.drawn_from(source), &kit.digest, theme, kind));
         let bytes = match (&outcome.artifact, &digest) {
             (Some(image), Some(digest)) => stamp(image, digest),
             (artifact, _) if kind.is_none() => artifact.clone(),
@@ -94,12 +133,12 @@ pub fn embed(
     Embedded {
         images,
         report,
-        alt: alt(file_name, source),
+        alt: alt(file_name, source, &data),
     }
 }
 
-fn alt(file_name: &str, source: &[u8]) -> Option<String> {
-    let figure = tympan_source::parse(file_name, source).ok()?;
+fn alt(file_name: &str, source: &[u8], data: &dyn DataFiles) -> Option<String> {
+    let figure = tympan_source::parse_with(file_name, source, data).ok()?;
     [&figure.alt, &figure.title]
         .into_iter()
         .flatten()
