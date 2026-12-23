@@ -13,4 +13,4 @@ series = [{ column = "rain_mm" }]
 panels = true
 y = { from = 0, unit = "mm" }
 lines = [{ y = 75, label = "Mean, {y}", color = "slate" }]
-marks = [{ x = "min", series = "Saltmarsh", label = "Driest {y}", note = "June 2025" }]
+marks = [{ x = "min", series = "Saltmarsh", label = "Driest {y}", note = "{x}" }]

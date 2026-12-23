@@ -1263,7 +1263,14 @@ fn gathered(
             );
             return None;
         }
-        let name = name.as_deref().unwrap_or_default().trim();
+        // An export with stray spaces would split one series in two, or join two: say so.
+        let name = name.as_deref().unwrap_or_default();
+        if name.is_empty() || name != name.trim() {
+            let why = "is empty or has a space before or after it: a series is named by its \
+                       value as written, so take the space out where the data is made";
+            bad_cell(sink, table, data, by, row, name, why);
+            return None;
+        }
         let text = cell.as_deref().unwrap_or_default().trim();
         let key = (data.number(text).ok(), text.replacen(' ', "T", 1));
         order.entry(key.clone()).or_insert(row);

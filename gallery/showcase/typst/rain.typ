@@ -42,7 +42,7 @@
       ..if name == "Saltmarsh" {
         (
           dot(17, readings.at("17"), blue),
-          lq.place(16.5, 160, align: center, [#text(fill: ink, weight: 600)[Driest #readings.at("17") mm] \ June 2025]),
+          lq.place(16.5, 160, align: center, [#text(fill: ink, weight: 600)[Driest #readings.at("17") mm] \ Jun 2025]),
           lq.line((17, 130), (17, readings.at("17") + 8), stroke: 1pt + blue),
         )
       },

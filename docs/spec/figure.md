@@ -155,7 +155,7 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 | `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end |
 | `subtitle` | string | none | Under the title |
 | `y` | `{ title, unit, from, to, scale }` | from the data | The value axis; `from` below `to`; `scale` is `"linear"` or `"log"` |
-| `by` | a column | none | Line charts: the column that names each row's series, one value a row; `series` then names the column of values, and the rows may come in any order |
+| `by` | a column | none | Line charts: the column that names each row's series, one value a row; `series` then names the column of values, and the rows may come in any order. Series stand in the order their names first appear; one of them cannot be named or coloured by itself yet (#251). A name with a space before or after it is refused; an empty value is a gap |
 | `panels` | true or false | false | Line charts: each series in its own plot on shared scales, up to 16 |
 | `columns` | 1 to 16 | chosen | The columns of panels |
 | `size` | `[width, height]` | `[774, 360]`, taller for three rows of panels or more | The chart's size |

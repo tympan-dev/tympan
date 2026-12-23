@@ -190,16 +190,30 @@ fn what_long_form_and_panels_refuse_is_said() {
         "",
     );
     let columns = source("columns = 2", "");
+    let spaced = source(PANELS, "").replacen("\"east\"", "\"east \"", 1);
     for (source, said) in [
         (twice, "Rows 1 and 2"),
         (two, "series is one entry"),
         (span, "a span of x is not drawn in panels yet"),
         (columns, "is for a chart with panels = true"),
+        (spaced, "has a space before or after it"),
     ] {
         let (ok, report) = checked(&source);
         let text = report.to_string();
         assert!(!ok && text.contains(said), "{said}: {text}");
     }
+}
+
+#[test]
+fn series_are_in_the_order_their_names_first_appear_and_an_empty_value_is_a_gap() {
+    let held = source(PANELS, "").replacen("mm = [40, ", "mm = [nan, ", 1);
+    let (ok, report) = checked(&held);
+    assert!(ok, "{report}");
+    let series = report["charts"][0]["series"].as_array().expect("series");
+    let names: Vec<_> = series.iter().map(|s| s["column"].as_str()).collect();
+    let first = ["north", "east", "south", "west", "hill", "vale"].map(Some);
+    assert_eq!(names, first);
+    assert_eq!(series[0]["missing"], 1);
 }
 
 /// `TYMPAN_BLESS=1 cargo test -p tympan-engine --test panels` rewrites them.
