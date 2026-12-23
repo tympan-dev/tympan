@@ -15,6 +15,12 @@ layer = "main"
 [dependencies]
 tympan-engine = { workspace = true }
 
+# musl's allocator gives memory back to the kernel as soon as a size group empties, which made
+# the static binary draw far slower than an ordinary build (#211). Rust, no C. The version is
+# here and not in the workspace table because the proof record moves with the root manifest.
+[target.'cfg(target_env = "musl")'.dependencies]
+dlmalloc = { version = "0.2", features = ["global"] }
+
 [dev-dependencies]
 serde_json = { workspace = true }
 png = "0.18"

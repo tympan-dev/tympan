@@ -13,6 +13,7 @@ that adds the material.
 | DM Sans, variable font file (`DMSans[opsz,wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/DMSans-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/DMSans-OFL.txt` |
 | Space Grotesk, variable font file (`SpaceGrotesk[wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/SpaceGrotesk-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/SpaceGrotesk-OFL.txt` |
 | musl's copyright notice; musl is linked into the released static binary | `licenses/musl-COPYRIGHT` | MIT, `licenses/musl-COPYRIGHT` |
+| `dlmalloc`, the Rust port of Doug Lea's public-domain allocator; linked into the released static binary | `licenses/dlmalloc-LICENSE-MIT` | MIT or Apache-2.0, taken under MIT, `licenses/dlmalloc-LICENSE-MIT` |
 
 The release archive carries in `licenses/` this file's font licences, musl's notice, the Rust
 standard library's notices and the licence files of every third-party crate linked into the

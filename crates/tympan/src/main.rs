@@ -19,6 +19,15 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::process::ExitCode;
 
+/// In the static binary, in place of musl's allocator, which returns memory to the kernel as
+/// soon as a size group empties and so pays an `mmap` and a `munmap` for many an allocation
+/// made and freed in a loop ([#211]).
+///
+/// [#211]: https://github.com/tympan-dev/tympan/issues/211
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static ALLOCATOR: dlmalloc::GlobalDlmalloc = dlmalloc::GlobalDlmalloc;
+
 use crate::command::{Printed, guarded};
 
 fn main() -> ExitCode {
