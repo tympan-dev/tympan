@@ -1,17 +1,25 @@
-//! The text between two dollars, as a tree. Letters are mapped to the code points of the math
-//! italic alphabet here, so that layout only ever asks a font for a character.
+//! The text between two dollars, as a tree. Letters are mapped to the code points of their
+//! alphabet here, so that layout only ever asks a font for a character.
+
+use std::ops::Range;
+
+use tympan_model::near;
+
+use super::symbols::{self, Alphabet, OPERATORS, SPACES, SYMBOLS, TAKING, Unsupported};
 
 /// How many groups, scripts and fractions may sit inside one another.
 const DEPTH: usize = 16;
 /// How many symbols one formula may hold.
 const ATOMS: usize = 512;
+/// How many plain letters in a row read as a word.
+const WORD: usize = 3;
 
 /// The kind of an atom, which decides the space beside it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Class {
     /// A variable, a digit, a constant.
     Ord,
-    /// A named or large operator, such as `sin`.
+    /// A named operator, such as `sin`.
     Op,
     /// A binary operator.
     Bin,
@@ -23,7 +31,7 @@ pub(crate) enum Class {
     Close,
     /// A comma or semicolon.
     Punct,
-    /// A fraction.
+    /// A fraction or dots.
     Inner,
 }
 
@@ -32,7 +40,7 @@ pub(crate) enum Class {
 pub(crate) enum Node {
     /// One character, as the font is asked for it.
     Symbol { c: char, class: Class },
-    /// Upright letters shaped as a word: `\mathrm{..}` and the named operators.
+    /// Characters shaped together: a named operator or `\text{..}`.
     Word { text: String, class: Class },
     /// A space, in eighteenths of an em.
     Space(i32),
@@ -48,49 +56,187 @@ pub(crate) enum Node {
     Frac { num: Vec<Node>, den: Vec<Node> },
 }
 
-/// Why a formula could not be read.
+/// Why a label's math was refused.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Fault {
-    /// A `\name` that is not in the subset.
+    /// A `\name` that is no command.
     UnknownCommand,
+    /// Something LaTeX has and the subset has not.
+    Unsupported(Unsupported),
     /// A `{` without its `}`, or the reverse.
     Unbalanced,
-    /// A `^` or `_` with nothing after it, or a second one on the same base.
-    Script,
-    /// A command without the argument it needs.
+    /// A second `^` or `_` on one base.
+    DoubleScript,
+    /// A `^`, a `_` or a command without the argument it needs.
     Argument,
-    /// A control character, usually a TOML escape inside a basic string.
+    /// A `#`, `%`, `&` or `$` that is not escaped.
+    Bare,
+    /// A control character or a line break, usually a TOML escape inside a basic string.
     Control,
     /// Nested deeper, or longer, than a formula may be.
     TooLarge,
+    /// A `$` with no partner.
+    Unpaired,
+    /// `$$..$$`.
+    Display,
 }
 
-/// A [`Fault`] and the byte of the formula it is at.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct ParseError {
-    /// The byte offset in the formula.
-    pub at: usize,
+/// A [`Fault`] and the bytes it is at.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Refusal {
+    /// The offending bytes of the text that was read.
+    pub span: Range<usize>,
     /// What is wrong there.
     pub fault: Fault,
 }
 
-pub(crate) fn parse(source: &str) -> Result<Vec<Node>, ParseError> {
+impl Refusal {
+    pub(crate) fn new(start: usize, end: usize, fault: Fault) -> Refusal {
+        Refusal {
+            span: start..end,
+            fault,
+        }
+    }
+
+    /// The sentence to report, about `text`, the string the span is in.
+    #[must_use]
+    pub fn message(&self, text: &str) -> String {
+        let at = text.get(self.span.clone()).unwrap_or_default();
+        match self.fault {
+            Fault::UnknownCommand => {
+                let name = at.trim_start_matches('\\');
+                if let Some(meant) = meant(name) {
+                    format!(
+                        "`{at}` is not a command of the subset{}",
+                        near::its("word", meant)
+                    )
+                } else if let Some(close) = near::only(name, commands_like(name)) {
+                    format!("`{at}` is not a command; did you mean `\\{close}`?")
+                } else {
+                    format!("`{at}` is not a command.")
+                }
+            }
+            Fault::Unsupported(why) => match why {
+                Unsupported::NotYet => format!("`{at}` is not supported yet."),
+                Unsupported::Environment => {
+                    format!("`{at}` (matrices and environments) is not supported.")
+                }
+                Unsupported::Colour => format!("`{at}` (colour) is not supported."),
+                Unsupported::Macro => format!("`{at}` (macros) is not supported."),
+                Unsupported::Chemistry => format!("`{at}` (chemistry) is not supported."),
+            },
+            Fault::Unbalanced if at.starts_with('{') => "this `{` has no `}`.".to_owned(),
+            Fault::Unbalanced => "this `}` has no `{`.".to_owned(),
+            Fault::DoubleScript => {
+                format!("a second `{at}` on one base; group them with braces.")
+            }
+            Fault::Argument if at.is_empty() => "the formula ends where an argument is due.".into(),
+            Fault::Argument => format!("`{at}` lacks its argument."),
+            Fault::Bare => format!("`{at}` means something else in LaTeX; write `\\{at}`."),
+            Fault::Control => "a control character or line break between dollars, which a TOML \
+                \"..\" string makes of `\\f`, `\\n` or `\\t`; write the label in single quotes, or \
+                `\\$` for a dollar sign."
+                .to_owned(),
+            Fault::TooLarge => {
+                format!("more than {DEPTH} levels or {ATOMS} symbols in one formula.")
+            }
+            Fault::Unpaired => "this `$` has no partner; `\\$` is a dollar sign.".to_owned(),
+            Fault::Display => "`$$` is not supported; write `$..$`.".to_owned(),
+        }
+    }
+
+    /// `text` with the one repair worth trying, where there is one.
+    #[must_use]
+    pub fn fix(&self, text: &str) -> Option<String> {
+        let at = text.get(self.span.clone())?;
+        let with = match self.fault {
+            Fault::UnknownCommand => {
+                let name = at.trim_start_matches('\\');
+                meant(name).map(str::to_owned).or_else(|| {
+                    near::only(name, commands_like(name)).map(|close| format!("\\{close}"))
+                })?
+            }
+            Fault::Bare | Fault::Unpaired => format!("\\{at}"),
+            Fault::Display => "$".to_owned(),
+            Fault::Unsupported(_)
+            | Fault::Unbalanced
+            | Fault::DoubleScript
+            | Fault::Argument
+            | Fault::Control
+            | Fault::TooLarge => return None,
+        };
+        let mut fixed = text.to_owned();
+        fixed.replace_range(self.span.clone(), &with);
+        Some(fixed)
+    }
+}
+
+fn meant(name: &str) -> Option<&'static str> {
+    symbols::MEANT
+        .iter()
+        .find(|(word, _)| *word == name)
+        .map(|(_, meant)| *meant)
+}
+
+/// The commands that start with a letter of the same case: `\Delta` is no misspelling of
+/// `\delta`.
+fn commands_like(name: &str) -> impl Iterator<Item = &'static str> {
+    let capital = name.starts_with(|c: char| c.is_ascii_uppercase());
+    SYMBOLS
+        .iter()
+        .map(|(name, ..)| *name)
+        .chain(SPACES.iter().map(|(name, _)| *name))
+        .chain(OPERATORS.iter().copied())
+        .chain(TAKING.iter().copied())
+        .filter(move |known| {
+            !known.is_empty() && known.starts_with(|c: char| c.is_ascii_uppercase()) == capital
+        })
+}
+
+/// A formula as read: its tree, and the runs of plain letters that look like words.
+#[derive(Debug)]
+pub(crate) struct Parsed {
+    pub(crate) nodes: Vec<Node>,
+    pub(crate) words: Vec<Range<usize>>,
+}
+
+/// Reads a formula; `bold` sets its letters and digits from the bold alphabets.
+pub(crate) fn parse(source: &str, bold: bool) -> Result<Parsed, Refusal> {
     let mut reader = Reader {
         source,
         at: 0,
         atoms: 0,
+        alphabet: Alphabet::Italic,
+        bold,
+        letters: Vec::new(),
     };
-    let nodes = reader.list(0)?;
-    match reader.peek() {
-        None => Ok(nodes),
-        Some(_) => Err(reader.fault(Fault::Unbalanced)),
+    if let Some((at, c)) = source.char_indices().find(|(_, c)| c.is_control()) {
+        return Err(Refusal::new(
+            at,
+            at.saturating_add(c.len_utf8()),
+            Fault::Control,
+        ));
     }
+    let nodes = reader.list(0)?;
+    if reader.peek().is_some() {
+        return Err(reader.here(Fault::Unbalanced));
+    }
+    let words = reader
+        .letters
+        .into_iter()
+        .filter(|run| run.len() >= WORD)
+        .collect();
+    Ok(Parsed { nodes, words })
 }
 
 struct Reader<'a> {
     source: &'a str,
     at: usize,
     atoms: usize,
+    alphabet: Alphabet,
+    bold: bool,
+    /// The runs of letters typed side by side and set as variables.
+    letters: Vec<Range<usize>>,
 }
 
 impl Reader<'_> {
@@ -104,8 +250,10 @@ impl Reader<'_> {
         Some(c)
     }
 
-    fn fault(&self, fault: Fault) -> ParseError {
-        ParseError { at: self.at, fault }
+    /// A refusal of the character about to be read.
+    fn here(&self, fault: Fault) -> Refusal {
+        let width = self.peek().map_or(0, char::len_utf8);
+        Refusal::new(self.at, self.at.saturating_add(width), fault)
     }
 
     fn blanks(&mut self) {
@@ -114,8 +262,16 @@ impl Reader<'_> {
         }
     }
 
+    fn alphabet(&self) -> Alphabet {
+        if self.bold {
+            self.alphabet.bold()
+        } else {
+            self.alphabet
+        }
+    }
+
     /// Atoms up to the end or an unopened `}`.
-    fn list(&mut self, depth: usize) -> Result<Vec<Node>, ParseError> {
+    fn list(&mut self, depth: usize) -> Result<Vec<Node>, Refusal> {
         let mut nodes: Vec<Node> = Vec::new();
         loop {
             self.blanks();
@@ -123,10 +279,7 @@ impl Reader<'_> {
                 None | Some('}') => return Ok(nodes),
                 Some('^' | '_' | '\'') => {
                     // A script with no base hangs on an empty group, as in LaTeX.
-                    let base = match nodes.pop() {
-                        Some(node) => node,
-                        None => Node::Group(Vec::new()),
-                    };
+                    let base = nodes.pop().unwrap_or(Node::Group(Vec::new()));
                     nodes.push(self.scripts(base, depth)?);
                 }
                 Some(_) => nodes.push(self.atom(depth)?),
@@ -134,12 +287,15 @@ impl Reader<'_> {
         }
     }
 
-    fn scripts(&mut self, base: Node, depth: usize) -> Result<Node, ParseError> {
+    fn scripts(&mut self, base: Node, depth: usize) -> Result<Node, Refusal> {
         let (mut sub, mut sup) = (None, None);
-        let mut primes = String::new();
+        let mut primes = Vec::new();
         while self.peek() == Some('\'') {
             self.bump();
-            primes.push('\u{2032}');
+            primes.push(Node::Symbol {
+                c: '\u{2032}',
+                class: Class::Ord,
+            });
         }
         loop {
             self.blanks();
@@ -149,21 +305,15 @@ impl Reader<'_> {
                 _ => break,
             };
             if slot.is_some() {
-                return Err(self.fault(Fault::Script));
+                return Err(self.here(Fault::DoubleScript));
             }
+            let start = self.at;
             self.bump();
-            *slot = Some(Box::new(self.argument(depth, Fault::Script)?));
+            *slot = Some(Box::new(self.argument(depth, start)?));
         }
         if !primes.is_empty() {
-            let mut raised: Vec<Node> = primes
-                .chars()
-                .map(|c| Node::Symbol {
-                    c,
-                    class: Class::Ord,
-                })
-                .collect();
-            raised.extend(sup.take().map(|node| *node));
-            sup = Some(Box::new(Node::Group(raised)));
+            primes.extend(sup.take().map(|node| *node));
+            sup = Some(Box::new(Node::Group(primes)));
         }
         Ok(Node::Script {
             base: Box::new(base),
@@ -172,49 +322,68 @@ impl Reader<'_> {
         })
     }
 
-    /// A braced group or one atom, as `^`, `_` and `\frac` take.
-    fn argument(&mut self, depth: usize, missing: Fault) -> Result<Node, ParseError> {
+    /// A braced group or one atom, as `^`, `_` and the commands that start at `asked` take.
+    fn argument(&mut self, depth: usize, asked: usize) -> Result<Node, Refusal> {
+        let end = self.at;
         self.blanks();
         match self.peek() {
-            None | Some('}' | '^' | '_' | '\'') => Err(self.fault(missing)),
+            None | Some('}' | '^' | '_' | '\'') => Err(Refusal::new(asked, end, Fault::Argument)),
             Some(_) => self.atom(depth.saturating_add(1)),
         }
     }
 
-    fn atom(&mut self, depth: usize) -> Result<Node, ParseError> {
+    fn atom(&mut self, depth: usize) -> Result<Node, Refusal> {
         self.atoms = self.atoms.saturating_add(1);
-        if depth > DEPTH || self.atoms > ATOMS {
-            return Err(self.fault(Fault::TooLarge));
-        }
         let start = self.at;
+        if depth > DEPTH || self.atoms > ATOMS {
+            return Err(self.here(Fault::TooLarge));
+        }
         let Some(c) = self.bump() else {
-            return Err(self.fault(Fault::Argument));
+            return Err(Refusal::new(start, start, Fault::Argument));
         };
         match c {
             '{' => {
                 let nodes = self.list(depth.saturating_add(1))?;
                 if self.bump() != Some('}') {
-                    return Err(ParseError {
-                        at: start,
-                        fault: Fault::Unbalanced,
-                    });
+                    return Err(Refusal::new(
+                        start,
+                        start.saturating_add(1),
+                        Fault::Unbalanced,
+                    ));
                 }
                 Ok(Node::Group(nodes))
             }
             '\\' => self.command(start, depth),
-            c if c.is_control() => Err(ParseError {
-                at: start,
-                fault: Fault::Control,
-            }),
-            c => Ok(character(c)),
+            '#' | '%' | '&' | '$' => Err(Refusal::new(start, self.at, Fault::Bare)),
+            '~' => Ok(Node::Space(6)),
+            c => Ok(self.character(c, start)),
         }
     }
 
-    fn command(&mut self, start: usize, depth: usize) -> Result<Node, ParseError> {
-        let unknown = ParseError {
-            at: start,
-            fault: Fault::UnknownCommand,
+    /// A character typed as it is.
+    fn character(&mut self, c: char, start: usize) -> Node {
+        if c.is_ascii_alphabetic() && self.alphabet == Alphabet::Italic {
+            match self.letters.last_mut() {
+                Some(run) if run.end == start => run.end = self.at,
+                Some(_) | None => self.letters.push(start..self.at),
+            }
+        }
+        let c = match c {
+            '-' => '\u{2212}',
+            '*' => '\u{2217}',
+            c => c,
         };
+        let class = SYMBOLS
+            .iter()
+            .find(|(_, known, _)| *known == c)
+            .map_or(Class::Ord, |(.., class)| *class);
+        Node::Symbol {
+            c: symbols::styled(c, self.alphabet()),
+            class,
+        }
+    }
+
+    fn command(&mut self, start: usize, depth: usize) -> Result<Node, Refusal> {
         let from = self.at;
         while self.peek().is_some_and(|c| c.is_ascii_alphabetic()) {
             self.bump();
@@ -226,41 +395,102 @@ impl Reader<'_> {
                 Some(':') => Ok(Node::Space(4)),
                 Some(';') => Ok(Node::Space(5)),
                 Some(' ') => Ok(Node::Space(6)),
-                Some(c @ ('{' | '}')) => Ok(Node::Symbol {
-                    c,
-                    class: if c == '{' { Class::Open } else { Class::Close },
+                Some('{') => Ok(Node::Symbol {
+                    c: '{',
+                    class: Class::Open,
+                }),
+                Some('}') => Ok(Node::Symbol {
+                    c: '}',
+                    class: Class::Close,
                 }),
                 Some(c @ ('$' | '%' | '#' | '&' | '_')) => Ok(Node::Symbol {
                     c,
                     class: Class::Ord,
                 }),
-                _ => Err(unknown),
+                _ => Err(Refusal::new(start, self.at, Fault::UnknownCommand)),
             };
         }
-        let name = self.source.get(from..self.at).unwrap_or_default();
-        match name {
-            "frac" => {
-                let num = self.group(depth)?;
-                let den = self.group(depth)?;
-                Ok(Node::Frac { num, den })
-            }
-            "mathrm" => self.upright(),
-            "quad" => Ok(Node::Space(18)),
-            "qquad" => Ok(Node::Space(36)),
-            "sin" | "cos" | "tan" | "exp" | "log" | "ln" | "max" | "min" | "lim" => {
-                Ok(Node::Word {
-                    text: name.to_owned(),
-                    class: Class::Op,
-                })
-            }
-            _ => named(name)
-                .map(|(c, class)| Node::Symbol { c, class })
-                .ok_or(unknown),
+        let end = self.at;
+        let name = self.source.get(from..end).unwrap_or_default();
+        let alphabet = match name {
+            "mathrm" => Some(Alphabet::Roman),
+            "mathit" => Some(Alphabet::Italic),
+            "mathbf" => Some(Alphabet::Bold),
+            "mathbb" => Some(Alphabet::Blackboard),
+            "mathcal" => Some(Alphabet::Script),
+            _ => None,
+        };
+        if let Some(alphabet) = alphabet {
+            return self.in_alphabet(alphabet, start, depth);
         }
+        if name == "frac" {
+            let num = self.group(depth, start)?;
+            let den = self.group(depth, start)?;
+            return Ok(Node::Frac { num, den });
+        }
+        if name == "text" || name == "operatorname" {
+            let text = self.literal(start)?;
+            let text = if self.bold {
+                text.chars()
+                    .map(|c| symbols::styled(c, Alphabet::Bold))
+                    .collect()
+            } else {
+                text
+            };
+            let class = if name == "text" {
+                Class::Ord
+            } else {
+                Class::Op
+            };
+            return Ok(Node::Word { text, class });
+        }
+        if OPERATORS.contains(&name) {
+            let text = name
+                .chars()
+                .map(|c| {
+                    if self.bold {
+                        symbols::styled(c, Alphabet::Bold)
+                    } else {
+                        c
+                    }
+                })
+                .collect();
+            return Ok(Node::Word {
+                text,
+                class: Class::Op,
+            });
+        }
+        if let Some((_, mu)) = SPACES.iter().find(|(known, _)| *known == name) {
+            return Ok(Node::Space(*mu));
+        }
+        if let Some((_, c, class)) = SYMBOLS.iter().find(|(known, ..)| *known == name) {
+            // TeX leans the small Greek letters and the partial sign, and stands the capitals.
+            return Ok(Node::Symbol {
+                c: symbols::styled(*c, self.alphabet()),
+                class: *class,
+            });
+        }
+        let fault = symbols::unsupported(name).map_or(Fault::UnknownCommand, Fault::Unsupported);
+        Err(Refusal::new(start, end, fault))
     }
 
-    fn group(&mut self, depth: usize) -> Result<Vec<Node>, ParseError> {
-        Ok(match self.argument(depth, Fault::Argument)? {
+    fn in_alphabet(
+        &mut self,
+        alphabet: Alphabet,
+        start: usize,
+        depth: usize,
+    ) -> Result<Node, Refusal> {
+        let outer = std::mem::replace(&mut self.alphabet, alphabet);
+        // `\mathit` says the letters are meant to stand together.
+        let letters = self.letters.len();
+        let node = self.argument(depth, start);
+        self.letters.truncate(letters);
+        self.alphabet = outer;
+        node
+    }
+
+    fn group(&mut self, depth: usize, asked: usize) -> Result<Vec<Node>, Refusal> {
+        Ok(match self.argument(depth, asked)? {
             Node::Group(nodes) => nodes,
             node @ (Node::Symbol { .. }
             | Node::Word { .. }
@@ -270,155 +500,37 @@ impl Reader<'_> {
         })
     }
 
-    /// The braces of `\mathrm`, whose letters stand upright and whose blanks are kept out.
-    fn upright(&mut self) -> Result<Node, ParseError> {
+    /// The braces of `\text` and `\operatorname`, taken as written.
+    fn literal(&mut self, asked: usize) -> Result<String, Refusal> {
+        let end = self.at;
         self.blanks();
-        if self.peek() != Some('{') {
-            return Err(self.fault(Fault::Argument));
+        let open = self.at;
+        if self.bump() != Some('{') {
+            return Err(Refusal::new(asked, end, Fault::Argument));
         }
-        self.bump();
-        let mut parts = Vec::new();
-        let mut word = String::new();
+        let mut text = String::new();
         loop {
             let start = self.at;
-            let Some(c) = self.peek() else {
-                return Err(self.fault(Fault::Unbalanced));
-            };
-            if c.is_alphanumeric() || c == '.' || c == '-' {
-                self.bump();
-                word.push(c);
-                continue;
+            self.atoms = self.atoms.saturating_add(1);
+            if self.atoms > ATOMS {
+                return Err(self.here(Fault::TooLarge));
             }
-            if !word.is_empty() {
-                parts.push(Node::Word {
-                    text: std::mem::take(&mut word),
-                    class: Class::Ord,
-                });
-            }
-            match c {
-                '}' => {
-                    self.bump();
-                    return Ok(Node::Group(parts));
+            match self.bump() {
+                None => {
+                    return Err(Refusal::new(
+                        open,
+                        open.saturating_add(1),
+                        Fault::Unbalanced,
+                    ));
                 }
-                ' ' => {
-                    self.bump();
-                }
-                '\\' => {
-                    self.bump();
-                    let node = self.command(start, DEPTH)?;
-                    parts.push(node);
-                }
-                '^' | '_' => {
-                    let base = parts.pop().unwrap_or(Node::Group(Vec::new()));
-                    parts.push(self.scripts(base, 1)?);
-                }
-                _ => parts.push(self.atom(1)?),
+                Some('}') => return Ok(text),
+                Some('\\') => match self.bump() {
+                    Some(c @ ('{' | '}' | '$' | '%' | '#' | '&' | '_' | ' ')) => text.push(c),
+                    _ => return Err(Refusal::new(start, self.at, Fault::UnknownCommand)),
+                },
+                Some(c) => text.push(c),
             }
         }
-    }
-}
-
-/// A character typed as it is.
-fn character(c: char) -> Node {
-    let (c, class) = match c {
-        'a'..='z' | 'A'..='Z' => (italic(c), Class::Ord),
-        '-' => ('\u{2212}', Class::Bin),
-        '*' => ('\u{2217}', Class::Bin),
-        '+' | '\u{2212}' | '\u{b1}' | '\u{d7}' | '\u{b7}' | '\u{f7}' => (c, Class::Bin),
-        '=' | '<' | '>' | ':' | '\u{2264}' | '\u{2265}' | '\u{2260}' | '\u{2248}' | '\u{2192}' => {
-            (c, Class::Rel)
-        }
-        '(' | '[' => (c, Class::Open),
-        ')' | ']' => (c, Class::Close),
-        ',' | ';' => (c, Class::Punct),
-        '\u{3b1}'..='\u{3c9}' => (italic(c), Class::Ord),
-        c => (c, Class::Ord),
-    };
-    Node::Symbol { c, class }
-}
-
-/// The math italic form of a Latin or small Greek letter.
-fn italic(c: char) -> char {
-    let moved = |from: char, to: u32| {
-        u32::from(c)
-            .checked_sub(u32::from(from))
-            .and_then(|offset| to.checked_add(offset))
-            .and_then(char::from_u32)
-    };
-    match c {
-        // Its place in the italic alphabet was taken by the Planck constant.
-        'h' => Some('\u{210e}'),
-        'a'..='z' => moved('a', 0x1D44E),
-        'A'..='Z' => moved('A', 0x1D434),
-        '\u{3b1}'..='\u{3c9}' => moved('\u{3b1}', 0x1D6FC),
-        _ => None,
-    }
-    .unwrap_or(c)
-}
-
-/// The character and class of a `\name`.
-fn named(name: &str) -> Option<(char, Class)> {
-    use Class::{Bin, Op, Ord, Rel};
-    let small = |c: char| Some((italic(c), Ord));
-    let plain = |c: char, class: Class| Some((c, class));
-    match name {
-        "alpha" => small('\u{3b1}'),
-        "beta" => small('\u{3b2}'),
-        "gamma" => small('\u{3b3}'),
-        "delta" => small('\u{3b4}'),
-        "epsilon" => plain('\u{1d716}', Ord),
-        "varepsilon" => small('\u{3b5}'),
-        "zeta" => small('\u{3b6}'),
-        "eta" => small('\u{3b7}'),
-        "theta" => small('\u{3b8}'),
-        "iota" => small('\u{3b9}'),
-        "kappa" => small('\u{3ba}'),
-        "lambda" => small('\u{3bb}'),
-        "mu" => small('\u{3bc}'),
-        "nu" => small('\u{3bd}'),
-        "xi" => small('\u{3be}'),
-        "pi" => small('\u{3c0}'),
-        "rho" => small('\u{3c1}'),
-        "sigma" => small('\u{3c3}'),
-        "tau" => small('\u{3c4}'),
-        "upsilon" => small('\u{3c5}'),
-        "phi" => plain('\u{1d719}', Ord),
-        "varphi" => small('\u{3c6}'),
-        "chi" => small('\u{3c7}'),
-        "psi" => small('\u{3c8}'),
-        "omega" => small('\u{3c9}'),
-        "Gamma" => plain('\u{393}', Ord),
-        "Delta" => plain('\u{394}', Ord),
-        "Theta" => plain('\u{398}', Ord),
-        "Lambda" => plain('\u{39b}', Ord),
-        "Pi" => plain('\u{3a0}', Ord),
-        "Sigma" => plain('\u{3a3}', Ord),
-        "Phi" => plain('\u{3a6}', Ord),
-        "Psi" => plain('\u{3a8}', Ord),
-        "Omega" => plain('\u{3a9}', Ord),
-        "infty" => plain('\u{221e}', Ord),
-        "partial" => plain('\u{1d715}', Ord),
-        "nabla" => plain('\u{2207}', Ord),
-        "degree" => plain('\u{b0}', Ord),
-        "pm" => plain('\u{b1}', Bin),
-        "mp" => plain('\u{2213}', Bin),
-        "times" => plain('\u{d7}', Bin),
-        "cdot" => plain('\u{22c5}', Bin),
-        "div" => plain('\u{f7}', Bin),
-        "le" | "leq" => plain('\u{2264}', Rel),
-        "ge" | "geq" => plain('\u{2265}', Rel),
-        "ne" | "neq" => plain('\u{2260}', Rel),
-        "approx" => plain('\u{2248}', Rel),
-        "equiv" => plain('\u{2261}', Rel),
-        "sim" => plain('\u{223c}', Rel),
-        "propto" => plain('\u{221d}', Rel),
-        "in" => plain('\u{2208}', Rel),
-        "to" | "rightarrow" => plain('\u{2192}', Rel),
-        "leftarrow" => plain('\u{2190}', Rel),
-        "Rightarrow" => plain('\u{21d2}', Rel),
-        "sum" => plain('\u{2211}', Op),
-        "int" => plain('\u{222b}', Op),
-        _ => None,
     }
 }
 
@@ -426,56 +538,148 @@ fn named(name: &str) -> Option<(char, Class)> {
 mod tests {
     use super::*;
 
-    fn symbol(c: char, class: Class) -> Node {
-        Node::Symbol { c, class }
+    fn nodes(source: &str) -> Vec<Node> {
+        parse(source, false).expect(source).nodes
     }
 
-    fn fault(source: &str) -> (usize, Fault) {
-        let error = parse(source).expect_err(source);
-        (error.at, error.fault)
+    fn symbols_of(source: &str, bold: bool) -> String {
+        fn walk(nodes: &[Node], out: &mut String) {
+            for node in nodes {
+                match node {
+                    Node::Symbol { c, .. } => out.push(*c),
+                    Node::Word { text, .. } => out.push_str(text),
+                    Node::Group(nodes) => walk(nodes, out),
+                    Node::Space(_) | Node::Script { .. } | Node::Frac { .. } => {}
+                }
+            }
+        }
+        let mut out = String::new();
+        walk(&parse(source, bold).expect(source).nodes, &mut out);
+        out
+    }
+
+    fn refused(source: &str) -> (&str, Fault) {
+        let refusal = parse(source, false).expect_err(source);
+        (&source[refusal.span], refusal.fault)
     }
 
     #[test]
-    fn letters_are_italic_and_h_is_the_planck_constant() {
+    fn letters_take_their_alphabet() {
+        assert_eq!(symbols_of("ah-2", false), "\u{1d44e}\u{210e}\u{2212}2");
         assert_eq!(
-            parse("ah - 2"),
-            Ok(vec![
-                symbol('\u{1d44e}', Class::Ord),
-                symbol('\u{210e}', Class::Ord),
-                symbol('\u{2212}', Class::Bin),
-                symbol('2', Class::Ord),
-            ])
+            symbols_of("\\mathbb{R} \\mathcal{L} \\mathrm{m s} \\mathbf{v1}", false),
+            "\u{211d}\u{2112}ms\u{1d42f}\u{1d7cf}"
+        );
+        // Small Greek leans, capitals stand.
+        assert_eq!(
+            symbols_of("\\alpha\\Delta\\partial\\phi", false),
+            "\u{1d6fc}\u{394}\u{1d715}\u{1d719}"
+        );
+        assert_eq!(
+            symbols_of("x2\\alpha\\sin", true),
+            "\u{1d499}\u{1d7d0}\u{1d736}\u{1d42c}\u{1d422}\u{1d427}"
         );
     }
 
     #[test]
+    fn every_name_is_read() {
+        for (name, ..) in SYMBOLS.iter().filter(|(name, ..)| !name.is_empty()) {
+            assert_eq!(nodes(&format!("\\{name}")).len(), 1, "{name}");
+        }
+        for name in OPERATORS {
+            assert_eq!(nodes(&format!("\\{name}")).len(), 1, "{name}");
+        }
+        assert_eq!(symbols_of("\\text{per day}", false), "per day");
+    }
+
+    #[test]
     fn scripts_take_one_atom_or_a_group_in_either_order() {
-        assert_eq!(parse("x_i^2"), parse("x^2_i"));
-        assert_eq!(parse("x'"), parse("x^{\u{2032}}"));
-        let Ok(nodes) = parse("x^12") else {
-            panic!("x^12");
-        };
-        assert_eq!(nodes.len(), 2, "only the 1 is raised: {nodes:?}");
+        assert_eq!(nodes("x_i^2"), nodes("x^2_i"));
+        assert_eq!(nodes("x'"), nodes("x^{\\prime}"));
+        assert_eq!(nodes("x^12").len(), 2, "only the 1 is raised");
     }
 
     #[test]
     fn what_is_wrong_is_said_where_it_is() {
-        assert_eq!(fault("a + \\frc{1}{2}"), (4, Fault::UnknownCommand));
-        assert_eq!(fault("{a"), (0, Fault::Unbalanced));
-        assert_eq!(fault("a}"), (1, Fault::Unbalanced));
-        assert_eq!(fault("x^"), (2, Fault::Script));
-        assert_eq!(fault("x^1^2"), (3, Fault::Script));
-        assert_eq!(fault("\\frac{1}"), (8, Fault::Argument));
-        assert_eq!(fault("a\u{c}rac"), (1, Fault::Control));
+        use Fault::{Argument, Bare, Control, DoubleScript, Unbalanced, UnknownCommand};
+        assert_eq!(refused("a + \\frc{1}{2}"), ("\\frc", UnknownCommand));
+        assert_eq!(refused("{a"), ("{", Unbalanced));
+        assert_eq!(refused("a}"), ("}", Unbalanced));
+        assert_eq!(refused("x^"), ("^", Argument));
+        assert_eq!(refused("x^1^2"), ("^", DoubleScript));
+        assert_eq!(refused("\\frac{1}"), ("\\frac{1}", Argument));
+        assert_eq!(refused("50%"), ("%", Bare));
+        assert_eq!(refused("a\u{c}rac"), ("\u{c}", Control));
+        assert_eq!(
+            refused("\\sqrt{x}"),
+            ("\\sqrt", Fault::Unsupported(Unsupported::NotYet))
+        );
+        assert_eq!(
+            refused("\\begin{matrix}"),
+            ("\\begin", Fault::Unsupported(Unsupported::Environment))
+        );
+    }
+
+    #[test]
+    fn a_close_name_is_offered_and_tried() {
+        let said = |source: &str| {
+            let refusal = parse(source, false).expect_err(source);
+            (refusal.message(source), refusal.fix(source))
+        };
+        assert_eq!(
+            said("2\\lamda"),
+            (
+                "`\\lamda` is not a command; did you mean `\\lambda`?".to_owned(),
+                Some("2\\lambda".to_owned())
+            )
+        );
+        assert_eq!(said("\\Dleta").1.as_deref(), Some("\\Delta"));
+        assert_eq!(said("p\\land q").1.as_deref(), Some("p\\wedge q"));
+        assert_eq!(said("9%").1.as_deref(), Some("9\\%"));
+        assert_eq!(said("\\zzzzz").1, None);
+        // Every word offered in place of another is itself read.
+        for (word, meant) in symbols::MEANT {
+            let tried = if TAKING.contains(&meant.trim_start_matches('\\')) {
+                format!("{meant}{{a}}")
+            } else {
+                (*meant).to_owned()
+            };
+            assert!(parse(&tried, false).is_ok(), "{word}: {meant}");
+        }
+    }
+
+    #[test]
+    fn three_plain_letters_in_a_row_are_a_word() {
+        let words = |source: &str| {
+            let parsed = parse(source, false).expect(source);
+            parsed
+                .words
+                .into_iter()
+                .map(|run| source[run].to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(words("rate = 5"), ["rate"]);
+        assert_eq!(words("5 and "), ["and"]);
+        assert_eq!(words("x_{max}"), ["max"]);
+        assert_eq!(words("abc^2"), ["abc"]);
+        for fine in [
+            "ab",
+            "a b c",
+            "\\mathrm{rate}",
+            "\\mathit{rate}",
+            "\\text{rate}",
+            "\\max_i",
+            "x_{\\mathrm{max}}",
+        ] {
+            assert!(words(fine).is_empty(), "{fine}");
+        }
     }
 
     #[test]
     fn depth_and_length_are_bounded() {
         let deep = format!("{}x{}", "{".repeat(64), "}".repeat(64));
-        assert_eq!(parse(&deep).map_err(|e| e.fault), Err(Fault::TooLarge));
-        assert_eq!(
-            parse(&"x".repeat(600)).map_err(|e| e.fault),
-            Err(Fault::TooLarge)
-        );
+        let fault = |source: &str| parse(source, false).map(|_| ()).map_err(|e| e.fault);
+        assert_eq!(fault(&deep), Err(Fault::TooLarge));
+        assert_eq!(fault(&"x".repeat(600)), Err(Fault::TooLarge));
     }
 }
