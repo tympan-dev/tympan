@@ -15,6 +15,7 @@ pub mod findings;
 pub mod fixes;
 pub mod markdown;
 pub mod mdreport;
+mod meets;
 mod pipeline;
 mod raster;
 pub mod report;

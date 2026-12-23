@@ -589,13 +589,14 @@ pub fn snapped(drawing: &Drawing, canvas_width: i32, pixels: i32) -> Result<Draw
     let scale = Scale::new(canvas_width, drawing.height, pixels)?;
     let plan = plan(drawing, &scale)?;
     let shifts = shifts(drawing, &scale);
+    let baselines = baselines(drawing, &scale);
     let ops = drawing
         .ops
         .iter()
         .enumerate()
         .map(|(n, op)| Op {
             item: op.item,
-            kind: snapped_op(n, op, &plan, &shifts, &scale),
+            kind: snapped_op(n, op, &plan, (&shifts, &baselines), &scale),
         })
         .collect();
     Ok(Drawing {
@@ -644,11 +645,46 @@ fn shifts(drawing: &Drawing, scale: &Scale) -> BTreeMap<usize, i32> {
         .collect()
 }
 
+/// The baseline of each line of text, by its entry: its own on a pixel edge. A line that the
+/// rounding would bring onto the line of its block above, though their inks were apart, goes
+/// down by the whole pixels that part them again.
+fn baselines(drawing: &Drawing, scale: &Scale) -> BTreeMap<usize, i32> {
+    let mut baselines = BTreeMap::new();
+    // By item, where the last line's ink ended: in the figure and on the grid.
+    let mut above: BTreeMap<usize, (i32, i32)> = BTreeMap::new();
+    for (n, op) in drawing.ops.iter().enumerate() {
+        let OpKind::Glyphs { run, origin, .. } = &op.kind else {
+            continue;
+        };
+        if run.ink.x0 >= run.ink.x1 || run.ink.y0 >= run.ink.y1 {
+            continue;
+        }
+        let ink = scaled_run(run, scale).ink;
+        let mut y = scale.edge(origin.y);
+        if let Some(&(end, snapped_end)) = above.get(&op.item)
+            && end < origin.y.saturating_add(run.ink.y0)
+        {
+            let over = snapped_end.saturating_sub(y.saturating_add(ink.y0));
+            if over >= 0 {
+                let pixels = over.checked_div(PIXEL).unwrap_or(0).saturating_add(1);
+                y = y.saturating_add(pixels.saturating_mul(PIXEL));
+            }
+        }
+        baselines.insert(n, y);
+        let ends = (
+            origin.y.saturating_add(run.ink.y1),
+            y.saturating_add(ink.y1),
+        );
+        above.insert(op.item, ends);
+    }
+    baselines
+}
+
 fn snapped_op(
     n: usize,
     op: &Op,
     plan: &Plan,
-    shifts: &BTreeMap<usize, i32>,
+    (shifts, baselines): (&BTreeMap<usize, i32>, &BTreeMap<usize, i32>),
     scale: &Scale,
 ) -> OpKind {
     match &op.kind {
@@ -728,7 +764,10 @@ fn snapped_op(
                     .near(origin.x)
                     .saturating_add(shifts.get(&op.item).copied().unwrap_or(0)),
                 // Every baseline on a pixel edge.
-                y: scale.edge(origin.y),
+                y: baselines
+                    .get(&n)
+                    .copied()
+                    .unwrap_or_else(|| scale.edge(origin.y)),
             },
             color: *color,
         },
