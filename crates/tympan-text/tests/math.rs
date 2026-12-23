@@ -492,3 +492,23 @@ fn what_cannot_be_set_is_named() {
     assert_eq!(error("x", 1), MathError::NoMathTable);
     assert!(matches!(error("\\no", 0), MathError::Refused(_)));
 }
+
+/// A bold label's solidus takes the form its digits take, not the heavier one of its signs.
+#[test]
+fn a_bold_solidus_weighs_as_the_digits_beside_it() {
+    let slash = |source: &str| {
+        let formula = fonts()
+            .formula(
+                source,
+                &MathStyle {
+                    size: 14 * 1024,
+                    bold: true,
+                    ..style(0)
+                },
+            )
+            .expect(source);
+        formula.glyphs.last().expect(source).glyph
+    };
+    // As a script the solidus is one form on: in the signs' form on the line, both were one.
+    assert_ne!(slash("/"), slash("x_{/}"));
+}

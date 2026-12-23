@@ -211,8 +211,8 @@ codes! {
     W008 = Taste 8 "Two series given colours that look alike.";
     W009 = Taste 9 "More data points than pixels to show them.";
     W010 = Taste 10 "A series of a chart hidden under another.";
-    W011 = Taste 11 "Letters of a word set as math.";
-    W012 = Taste 12 "Math in a figure that does not say it has math.";
+    W012 = Taste 12 "Letters of a word set as math.";
+    W013 = Taste 13 "Math in a figure that does not say it has math.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";

@@ -1525,7 +1525,7 @@ pub(crate) fn offer_math(
         }
         let code = diagnostic.code();
         let path = diagnostic.subjects.first().and_then(|s| s.path.as_deref());
-        let edits: Vec<Edit> = if code == Code::W012 {
+        let edits: Vec<Edit> = if code == Code::W013 {
             last.and_then(|last| trial.add("figure.math", last, "true".to_owned()))
                 .into_iter()
                 .collect()

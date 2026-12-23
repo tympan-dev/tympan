@@ -364,12 +364,12 @@ slug = "series-hidden"
 severity = "warning"
 description = "A series of a line chart lies under later ones along more than half of its length, so that it cannot be seen there. Chart them apart, or draw one only where they differ. This check is tested and not proved."
 
-[W011]
+[W012]
 slug = "word-in-math"
 severity = "warning"
 description = "Three or more plain letters in a row inside math are set as a product of variables. Write a word as mathrm, and a dollar sign that is money with a backslash. A product of variables is good math, and then the warning stands."
 
-[W012]
+[W013]
 slug = "math-not-switched-on"
 severity = "warning"
 description = "A label holds a dollar sign followed by a command, and the figure does not say math = true, so it is drawn as written. Add the key to the figure table."

@@ -91,7 +91,7 @@ fn what_cannot_be_set_is_refused_and_the_repair_was_tried() {
 #[test]
 fn letters_in_a_row_are_a_warning_with_both_readings() {
     let outcome = report(&one_box("'$rate = 5$'"));
-    assert_eq!(codes(&outcome), ["W011"]);
+    assert_eq!(codes(&outcome), ["W012"]);
     assert!(outcome.report.ok());
     assert_eq!(
         repairs(&outcome),
@@ -107,7 +107,7 @@ fn without_the_switch_a_dollar_is_a_dollar() {
     let plain = "[figure]\ntitle = \"t\"\nareas = \"a\"\n\n[box.a]\n";
     assert!(codes(&report(&format!("{plain}label = 'costs $5 and $x_1$'\n"))).is_empty());
     let forgotten = report(&format!("{plain}label = '$\\alpha$ decay'\n"));
-    assert_eq!(codes(&forgotten), ["W012"]);
+    assert_eq!(codes(&forgotten), ["W013"]);
     assert_eq!(repairs(&forgotten), ["\nmath = true"]);
 }
 

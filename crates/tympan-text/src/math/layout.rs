@@ -232,7 +232,8 @@ impl Setter<'_> {
     /// Which of the font's script forms draws `text`. A bold label takes them at every size,
     /// where the first matches its letters' weight and the second its signs'.
     fn form(&self, text: &str, style: Style) -> u8 {
-        let sign = !text.starts_with(char::is_alphanumeric);
+        // A solidus is one long stroke, and in the signs' form outweighs the digits beside it.
+        let sign = !text.starts_with(char::is_alphanumeric) && text != "/";
         let step = if !self.bold || text.starts_with(bold_alphabet) || sign && self.plain_signs {
             0
         } else if sign {

@@ -14,7 +14,7 @@ series = [
 ]
 lines = [{ y = 50, label = '$N_0/2$' }]
 bands = [{ x = [0, 3], label = 'first $t_{1/2}$' }]
-marks = [{ series = "measured", x = 3, label = '$t_{1/2} \approx$ {x} s', note = 'half of $N_0$ is {y}' }]
+marks = [{ series = "measured", x = 3, label = '$t_{1/2} \approx$ {x} s', note = '{y} of $N_0 = 100$ left' }]
 
 [chart.decay.data]
 t = [0, 1, 2, 3, 4, 5, 6]

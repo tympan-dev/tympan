@@ -183,7 +183,7 @@ fn read(label: &str) -> Vec<(Code, String, Vec<String>)> {
                     fixed.reverse();
                 }
                 found.push((
-                    Code::W011,
+                    Code::W012,
                     format!(
                         "{} is set as a product of variables; write a word as `\\mathrm{{..}}`, \
                          or `\\$` for a dollar sign that is money.",
@@ -222,7 +222,7 @@ pub(crate) fn check(figure: &Figure, kit: &Kit) -> (Vec<Diagnostic>, Vec<Repair>
             read(value)
         } else if value.contains("$\\") {
             vec![(
-                Code::W012,
+                Code::W013,
                 "holds `$\\` and is drawn as written; `math = true` in [figure] sets math."
                     .to_owned(),
                 Vec::new(),
