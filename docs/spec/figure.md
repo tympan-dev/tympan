@@ -155,7 +155,9 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 | `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end |
 | `subtitle` | string | none | Under the title |
 | `y` | `{ title, unit, from, to, scale }` | from the data | The value axis; `from` below `to`; `scale` is `"linear"` or `"log"` |
-| `size` | `[width, height]` | `[774, 360]` | The chart's size |
+| `panels` | true or false | false | Line charts: each series in its own plot on shared scales, up to 16 |
+| `columns` | 1 to 16 | chosen | The columns of panels |
+| `size` | `[width, height]` | `[774, 360]`, taller for three rows of panels or more | The chart's size |
 | `lines` | up to 16 of `{ y, label, color, label_offset }` | none | Reference levels |
 | `bands` | up to 16 of `{ y = [low, high] }` or `{ x = [from, to] }`, with `label`, `color`, and on `y` `label_offset` | none | A range of values, or a span of x |
 | `marks` | up to 16 of `{ x, series, label, note, label_offset }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |

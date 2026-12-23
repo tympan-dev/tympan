@@ -79,6 +79,12 @@ pub enum ChartPart {
     XPeriod(usize),
     /// A tick label of the y axis.
     YTick(usize),
+    /// A tick label of the x axis under one panel: the panel and the tick.
+    PanelXTick(usize, usize),
+    /// The year or day under such a label.
+    PanelXPeriod(usize, usize),
+    /// A tick label of the y axis beside one panel: the panel and the tick.
+    PanelYTick(usize, usize),
     /// The name at the end of a series.
     SeriesName(usize),
     /// The last value beside that name.
@@ -133,6 +139,9 @@ impl fmt::Display for ItemRef {
                 ChartPart::XTick(n) => write!(f, "{name}.x[{n}]"),
                 ChartPart::XPeriod(n) => write!(f, "{name}.x[{n}].period"),
                 ChartPart::YTick(n) => write!(f, "{name}.y[{n}]"),
+                ChartPart::PanelXTick(p, n) => write!(f, "{name}.panel[{p}].x[{n}]"),
+                ChartPart::PanelXPeriod(p, n) => write!(f, "{name}.panel[{p}].x[{n}].period"),
+                ChartPart::PanelYTick(p, n) => write!(f, "{name}.panel[{p}].y[{n}]"),
                 ChartPart::SeriesName(n) => write!(f, "{name}.series[{n}].label"),
                 ChartPart::SeriesValue(n) => write!(f, "{name}.series[{n}].value"),
                 ChartPart::Line(n) => write!(f, "{name}.line[{n}].label"),

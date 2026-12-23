@@ -7,6 +7,9 @@ on Linux x86_64 only.
 
 ### Added
 
+- `panels = true` gives each series of a line chart its own plot, on shared scales, headed by
+  its name and last value; up to 16 series
+  ([#229](https://github.com/tympan-dev/tympan/issues/229)).
 - `tympan COMMAND --help` and `-h` print what a command does, its options and their defaults,
   one example and the exit statuses; an option a command does not take is refused naming the
   command that has it ([#236](https://github.com/tympan-dev/tympan/issues/236)).

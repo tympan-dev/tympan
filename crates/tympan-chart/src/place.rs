@@ -25,7 +25,10 @@ use crate::scale::{self, Tick};
 use crate::stroke::{self, Stroke};
 
 mod bar;
+mod panels;
 mod span;
+
+pub use panels::default_size;
 
 pub(crate) use bar::{fills, totalled};
 
@@ -994,7 +997,13 @@ pub(crate) fn steps_that_fit(chart: &Chart) -> i128 {
 }
 
 /// The range that holds every value, or the stated one when every value is inside it.
-fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagnostic>> {
+fn range(
+    figure: &Figure,
+    chart: &Chart,
+    need: &Need,
+    most: i128,
+    fit: i128,
+) -> Result<Range, Vec<Diagnostic>> {
     let values = || shown(chart).map(|(v, _)| v.parts());
     if chart.y.log
         && let Some(found) = not_positive(figure, chart)
@@ -1033,13 +1042,7 @@ fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagn
             .push(figure.subject(None, &chart.name.path, chart.name.span));
         return Err(vec![diagnostic]);
     }
-    let step = scale::axis_step(
-        low,
-        high,
-        from.is_some(),
-        to.is_some(),
-        steps_that_fit(chart),
-    );
+    let step = scale::axis_step(low, high, from.is_some(), to.is_some(), most, fit);
     let below = low.div_euclid(step.max(1)).saturating_mul(step);
     let low = from.unwrap_or(below);
     // A step more where a marked point found no room above it.
@@ -1330,6 +1333,9 @@ pub fn place(
         Kind::Bar => return bar::place(figure, chart, kit, measure),
         Kind::Line => {}
     }
+    if chart.panels {
+        return panels::place(figure, chart, kit, measure);
+    }
     let mut need = Need::default();
     loop {
         let (placed, short) = drawn(figure, chart, kit, measure, &need)?;
@@ -1337,6 +1343,324 @@ pub fn place(
             return Ok(placed);
         }
     }
+}
+
+/// One plot of a chart, as its names are placed in it.
+struct Plot<'a> {
+    x0: i32,
+    x1: i32,
+    /// Where a mark's name may stand.
+    inner: Rect,
+    bands: &'a [(i32, i32, ColorRole)],
+    /// Where a span's tint starts or ends inside the plot.
+    edges: &'a [i32],
+    /// The width of the canvas, and of the chart's box.
+    canvas: i32,
+    across: i32,
+}
+
+/// A marked point.
+struct Marked<'a> {
+    n: usize,
+    mark: &'a Mark,
+    series: &'a Series,
+    value: Number,
+    at: Point,
+    color: Rgb8,
+}
+
+/// Places the name of a marked point, and its note; whether it found no place beside its point.
+fn name_mark(
+    sheet: &mut Sheet<'_>,
+    chart: &Chart,
+    kit: &Kit,
+    plot: &Plot<'_>,
+    point: &Marked<'_>,
+) -> Result<bool, Vec<Diagnostic>> {
+    let &Marked {
+        n,
+        mark,
+        series,
+        value,
+        at,
+        color,
+    } = point;
+    let figure = sheet.figure;
+    let one = |d: Diagnostic| vec![d];
+    let note = tabular(&kit.text.note);
+    let mut strong = tabular(&kit.text.edge);
+    strong.weight = 700;
+    let name = chart.name.value.clone();
+    let clearance = kit.spacing.clearance;
+    let group = mark_group(chart, n);
+    let word = |text: &str| {
+        let x = along_x(chart, mark.row);
+        let y = worded(chart, value, places(series));
+        let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
+        if figure.math {
+            // Between dollars a brace is math's, and a category's dollar sign is money.
+            outside_math(text, |words| put(words, &literal(&x)))
+        } else {
+            put(text, &x)
+        }
+    };
+    let text = word(&mark.label.value);
+    let label = sheet
+        .set(&text, &strong, &mark.label.path, mark.label.span)
+        .map_err(one)?;
+    let second = match &mark.note {
+        Some(t) => {
+            let set = sheet.set(&word(&t.value), &note, &t.path, t.span);
+            Some(set.map_err(one)?)
+        }
+        None => None,
+    };
+    let wide = label.width().max(second.as_ref().map_or(0, Set::width));
+    if wide > plot.inner.x1.saturating_sub(plot.inner.x0) {
+        let at = &mark.label;
+        return Err(vec![too_wide(
+            figure,
+            (&at.path, at.span),
+            wide,
+            plot.across,
+            false,
+        )]);
+    }
+    // A tall formula parts the two lines, and keeps them off the point.
+    let tail = label.line.under;
+    let (under, over) = if let Some(set) = &second {
+        let mut apart = tail.saturating_add(set.line.over);
+        // Two lines of one style's height leave a formula's ink no room to spare.
+        if apart > 0 {
+            apart = apart.saturating_add(U);
+        }
+        let below = apart.saturating_add(set.line.under);
+        (
+            (18 * U).saturating_add(apart),
+            (34 * U).saturating_add(below),
+        )
+    } else {
+        (0, (14 * U).saturating_add(tail))
+    };
+    let up_over = over.saturating_neg();
+    let spots = |side: At, x: i32, y: i32| {
+        let mut all = vec![Spot {
+            set: &label,
+            at: side,
+            x,
+            y,
+        }];
+        if let Some(set) = &second {
+            let y = y.saturating_add(under);
+            all.push(Spot {
+                set,
+                at: side,
+                x,
+                y,
+            });
+        }
+        all
+    };
+    let block = |all: &[Spot<'_>]| {
+        let inks = all.iter().map(Spot::ink);
+        inks.reduce(|a, b| Rect {
+            x0: a.x0.min(b.x0),
+            y0: a.y0.min(b.y0),
+            x1: a.x1.max(b.x1),
+            y1: a.y1.max(b.y1),
+        })
+    };
+    let lines = Obstacles::of(&sheet.ops, plot.canvas);
+    // Beside the point first, on every side of it.
+    let near = [
+        (At::Left, 14 * U, up_over),
+        (At::Right, -14 * U, up_over),
+        (At::Left, 14 * U, -4 * U),
+        (At::Right, -14 * U, -4 * U),
+        (At::Left, 14 * U, 24 * U),
+        (At::Right, -14 * U, 24 * U),
+        (At::Centre, 0, up_over.saturating_add(2 * U)),
+        (At::Centre, 0, 26 * U),
+    ];
+    let surroundings = Surroundings::of(&sheet.ops, plot.bands, at);
+    // The places beside the point, then anywhere in the plot, the nearest first. The first
+    // with nothing against it is taken; else the one with least against it.
+    let beside = near.iter().map(|&(side, dx, dy)| {
+        let (x, y) = (at.x.saturating_add(dx), at.y.saturating_add(dy));
+        (side, x, y, false)
+    });
+    let mut far = Vec::new();
+    let step = usize::try_from(6 * U).unwrap_or(1);
+    let lowest = plot.inner.y1.saturating_sub(under.saturating_add(4 * U));
+    for left in (plot.inner.x0..=plot.inner.x1.saturating_sub(wide)).step_by(step) {
+        for y in (plot.inner.y0.saturating_add(12 * U)..=lowest).step_by(step) {
+            let right = left.saturating_add(wide);
+            let dx = left.saturating_sub(at.x).max(at.x.saturating_sub(right));
+            let top = y.saturating_sub(12 * U);
+            let foot = y.saturating_add(under).saturating_add(4 * U);
+            let dy = top.saturating_sub(at.y).max(at.y.saturating_sub(foot));
+            let (dx, dy) = (i64::from(dx.max(0)), i64::from(dy.max(0)));
+            let squared = dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy));
+            far.push((squared, left, y));
+        }
+    }
+    far.sort_unstable();
+    let far = far.into_iter().map(|(_, left, y)| {
+        if left.saturating_add(wide >> 1) >= at.x {
+            (At::Left, left, y, true)
+        } else {
+            (At::Right, left.saturating_add(wide), y, true)
+        }
+    });
+    let mut chosen = None;
+    let mut least = (u32::MAX, true, true);
+    let mut tried = 0_usize;
+    for (side, x, y, may_have_leader) in beside.chain(far) {
+        let all = spots(side, x, y);
+        if !sheet.free(&lines, &all, plot.inner, clearance) {
+            continue;
+        }
+        let Some(block) = block(&all) else {
+            continue;
+        };
+        // A moved name has its leader to where it goes.
+        let by = mark.offset.as_ref().map(|o| o.value);
+        let block = by.map_or(block, |by| Rect {
+            x0: block.x0.saturating_add(by.x),
+            y0: block.y0.saturating_add(by.y),
+            x1: block.x1.saturating_add(by.x),
+            y1: block.y1.saturating_add(by.y),
+        });
+        let lead = (may_have_leader || by.is_some())
+            .then(|| Sheet::leader(at, block))
+            .flatten();
+        if lead.is_some_and(|(from, to)| !sheet.may_lead(from, to, group)) {
+            continue;
+        }
+        // Among places otherwise equal, beside the point or away from it, one that no
+        // span's edge runs through.
+        let against = surroundings.against(block, lead);
+        let score = (against, may_have_leader, crossed(plot.edges, block));
+        if score < least {
+            least = score;
+            chosen = Some((side, x, y, lead));
+        }
+        tried = tried.saturating_add(1);
+        let settled = least.0 == 0 && (!least.2 || may_have_leader);
+        if settled || tried >= MOST_PLACES {
+            break;
+        }
+    }
+    let crowded = chosen.as_ref().is_none_or(|c| c.3.is_some());
+    let (side, x, y, lead) = chosen.unwrap_or((
+        At::Left,
+        at.x.saturating_add(14 * U),
+        at.y.saturating_add(up_over),
+        None,
+    ));
+    if let Some((from, to)) = lead {
+        sheet.draw(OpKind::Line {
+            points: vec![from, to],
+            width: U,
+            color,
+            group,
+        });
+    }
+    let what = ItemRef::Chart(name.clone(), ChartPart::Mark(n));
+    sheet.label(label, side, x, y, kit.ink, Some(0), what);
+    if let Some(set) = second {
+        let what = ItemRef::Chart(name.clone(), ChartPart::MarkNote(n));
+        let y = y.saturating_add(under);
+        sheet.label(set, side, x, y, kit.muted, Some(0), what);
+    }
+    Ok(crowded)
+}
+
+/// Where the name of a line or band can stand in a plot, at one of the heights `rows`: first at
+/// the usual places, then anywhere along.
+fn level_place(
+    sheet: &Sheet<'_>,
+    lines: &Obstacles,
+    set: &Set,
+    rows: &[i32],
+    plot: &Plot<'_>,
+    clearance: i32,
+) -> Option<(At, i32, i32)> {
+    let (x0, x1) = (plot.x0, plot.x1);
+    let wide = x1.saturating_sub(x0);
+    let usual = [
+        (At::Left, x0.saturating_add(8 * U)),
+        (At::Right, x1.saturating_sub(8 * U)),
+        (At::Centre, x0.saturating_add(wide >> 1)),
+        (At::Centre, x0.saturating_add(wide >> 2)),
+        (At::Centre, x1.saturating_sub(wide >> 2)),
+    ];
+    let along = (x0.saturating_add(8 * U)..x1.saturating_sub(set.width()))
+        .step_by(usize::try_from(8 * U).unwrap_or(1))
+        .map(|x| (At::Left, x));
+    let places: Vec<(At, i32, i32)> = usual
+        .iter()
+        .copied()
+        .chain(along)
+        .flat_map(|(side, x)| rows.iter().map(move |&y| (side, x, y)))
+        .collect();
+    let spot = |&(at, x, y): &(At, i32, i32)| Spot { set, at, x, y };
+    // A mark's area is inset from the plot's sides; a level's name may reach them.
+    let area = Rect {
+        x0,
+        x1,
+        ..plot.inner
+    };
+    let free = |place: &&(At, i32, i32)| sheet.free(lines, &[spot(place)], area, clearance);
+    // Wholly on one side of every band's edge, and then of every span's, where some free
+    // place is.
+    let level_with =
+        |place: &&(At, i32, i32)| !Surroundings::straddles(plot.bands, spot(place).ink());
+    places
+        .iter()
+        .filter(free)
+        .filter(level_with)
+        .find(|place| !crossed(plot.edges, spot(place).ink()))
+        .or_else(|| places.iter().filter(free).find(level_with))
+        .or_else(|| places.iter().find(free))
+        .copied()
+}
+
+/// The rows a name is tried at: over and under a line, or at the edges of a band.
+fn level_rows(band: Option<(i32, i32)>, line: i32) -> Vec<i32> {
+    match band {
+        Some((top, foot)) => vec![
+            top.saturating_sub(9 * U),
+            top.saturating_add(18 * U),
+            foot.saturating_add(20 * U),
+            foot.saturating_sub(9 * U),
+        ],
+        None => vec![line.saturating_sub(9 * U), line.saturating_add(20 * U)],
+    }
+}
+
+/// The finished chart: its scene and its drawing.
+fn finished(sheet: Sheet<'_>, canvas: Rect, kit: &Kit) -> Result<Placed, Vec<Diagnostic>> {
+    let drawing = Drawing {
+        width: canvas.x1,
+        height: canvas.y1,
+        background: kit.paper,
+        ops: sheet.ops,
+    };
+    let scene = Scene {
+        canvas,
+        clearance: kit.spacing.clearance,
+        items: sheet.items,
+        edges: Vec::new(),
+        allows: Vec::new(),
+        strokes: stroke::of_scene(&drawing),
+    };
+    Placed::new(scene, sheet.table, drawing).map_err(|error| {
+        vec![Diagnostic::new(
+            Code::I001,
+            format!("The scene and the drawing of the chart do not fit one another: {error:?}."),
+        )]
+    })
 }
 
 /// One drawing of the chart with the room `need` gives, and what it found no room for.
@@ -1404,7 +1728,7 @@ fn drawn(
         item.slot = item.rect;
     }
 
-    let y = range(figure, chart, need)?;
+    let y = range(figure, chart, need, 6, steps_that_fit(chart))?;
     let axis_places = y.places;
     let points = scale::points(&chart.x);
     let (first, last) = (
@@ -1985,208 +2309,38 @@ fn drawn(
             });
         }
     }
+    let plot = Plot {
+        x0,
+        x1,
+        inner,
+        bands: &bands,
+        edges: &edges,
+        canvas: canvas.x1,
+        across: across_chart,
+    };
     for (n, mark) in chart.marks.iter().enumerate() {
         let Some((series, value, at)) = marked(mark) else {
             continue;
         };
         let color = hues.get(mark.series).map_or(kit.ink, |c| c.line);
-        let group = mark_group(chart, n);
-        let word = |text: &str| {
-            let x = along_x(chart, mark.row);
-            let y = worded(chart, value, places(series));
-            let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
-            if figure.math {
-                // Between dollars a brace is math's, and a category's dollar sign is money.
-                outside_math(text, |words| put(words, &literal(&x)))
-            } else {
-                put(text, &x)
-            }
+        let point = Marked {
+            n,
+            mark,
+            series,
+            value,
+            at,
+            color,
         };
-        let text = word(&mark.label.value);
-        let label = sheet
-            .set(&text, &strong, &mark.label.path, mark.label.span)
-            .map_err(one)?;
-        let second = match &mark.note {
-            Some(t) => {
-                let set = sheet.set(&word(&t.value), &note, &t.path, t.span);
-                Some(set.map_err(one)?)
-            }
-            None => None,
-        };
-        let wide = label.width().max(second.as_ref().map_or(0, Set::width));
-        if wide > inner.x1.saturating_sub(inner.x0) {
-            let at = &mark.label;
-            return Err(vec![too_wide(
-                figure,
-                (&at.path, at.span),
-                wide,
-                across_chart,
-                false,
-            )]);
-        }
-        // A tall formula parts the two lines, and keeps them off the point.
-        let tail = label.line.under;
-        let (under, over) = if let Some(set) = &second {
-            let mut apart = tail.saturating_add(set.line.over);
-            // Two lines of one style's height leave a formula's ink no room to spare.
-            if apart > 0 {
-                apart = apart.saturating_add(U);
-            }
-            let below = apart.saturating_add(set.line.under);
-            (
-                (18 * U).saturating_add(apart),
-                (34 * U).saturating_add(below),
-            )
-        } else {
-            (0, (14 * U).saturating_add(tail))
-        };
-        let up_over = over.saturating_neg();
-        let spots = |side: At, x: i32, y: i32| {
-            let mut all = vec![Spot {
-                set: &label,
-                at: side,
-                x,
-                y,
-            }];
-            if let Some(set) = &second {
-                let y = y.saturating_add(under);
-                all.push(Spot {
-                    set,
-                    at: side,
-                    x,
-                    y,
-                });
-            }
-            all
-        };
-        let block = |all: &[Spot<'_>]| {
-            let inks = all.iter().map(Spot::ink);
-            inks.reduce(|a, b| Rect {
-                x0: a.x0.min(b.x0),
-                y0: a.y0.min(b.y0),
-                x1: a.x1.max(b.x1),
-                y1: a.y1.max(b.y1),
-            })
-        };
-        let lines = Obstacles::of(&sheet.ops, canvas.x1);
-        // Beside the point first, on every side of it.
-        let near = [
-            (At::Left, 14 * U, up_over),
-            (At::Right, -14 * U, up_over),
-            (At::Left, 14 * U, -4 * U),
-            (At::Right, -14 * U, -4 * U),
-            (At::Left, 14 * U, 24 * U),
-            (At::Right, -14 * U, 24 * U),
-            (At::Centre, 0, up_over.saturating_add(2 * U)),
-            (At::Centre, 0, 26 * U),
-        ];
-        let surroundings = Surroundings::of(&sheet.ops, &bands, at);
-        // The places beside the point, then anywhere in the plot, the nearest first. The first
-        // with nothing against it is taken; else the one with least against it.
-        let beside = near.iter().map(|&(side, dx, dy)| {
-            let (x, y) = (at.x.saturating_add(dx), at.y.saturating_add(dy));
-            (side, x, y, false)
-        });
-        let mut far = Vec::new();
-        let step = usize::try_from(6 * U).unwrap_or(1);
-        let lowest = inner.y1.saturating_sub(under.saturating_add(4 * U));
-        for left in (inner.x0..=inner.x1.saturating_sub(wide)).step_by(step) {
-            for y in (inner.y0.saturating_add(12 * U)..=lowest).step_by(step) {
-                let right = left.saturating_add(wide);
-                let dx = left.saturating_sub(at.x).max(at.x.saturating_sub(right));
-                let top = y.saturating_sub(12 * U);
-                let foot = y.saturating_add(under).saturating_add(4 * U);
-                let dy = top.saturating_sub(at.y).max(at.y.saturating_sub(foot));
-                let (dx, dy) = (i64::from(dx.max(0)), i64::from(dy.max(0)));
-                let squared = dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy));
-                far.push((squared, left, y));
-            }
-        }
-        far.sort_unstable();
-        let far = far.into_iter().map(|(_, left, y)| {
-            if left.saturating_add(wide >> 1) >= at.x {
-                (At::Left, left, y, true)
-            } else {
-                (At::Right, left.saturating_add(wide), y, true)
-            }
-        });
-        let mut chosen = None;
-        let mut least = (u32::MAX, true, true);
-        let mut tried = 0_usize;
-        for (side, x, y, may_have_leader) in beside.chain(far) {
-            let all = spots(side, x, y);
-            if !sheet.free(&lines, &all, inner, clearance) {
-                continue;
-            }
-            let Some(block) = block(&all) else {
-                continue;
-            };
-            // A moved name has its leader to where it goes.
-            let by = mark.offset.as_ref().map(|o| o.value);
-            let block = by.map_or(block, |by| Rect {
-                x0: block.x0.saturating_add(by.x),
-                y0: block.y0.saturating_add(by.y),
-                x1: block.x1.saturating_add(by.x),
-                y1: block.y1.saturating_add(by.y),
-            });
-            let lead = (may_have_leader || by.is_some())
-                .then(|| Sheet::leader(at, block))
-                .flatten();
-            if lead.is_some_and(|(from, to)| !sheet.may_lead(from, to, group)) {
-                continue;
-            }
-            // Among places otherwise equal, beside the point or away from it, one that no
-            // span's edge runs through.
-            let against = surroundings.against(block, lead);
-            let score = (against, may_have_leader, crossed(&edges, block));
-            if score < least {
-                least = score;
-                chosen = Some((side, x, y, lead));
-            }
-            tried = tried.saturating_add(1);
-            let settled = least.0 == 0 && (!least.2 || may_have_leader);
-            if settled || tried >= MOST_PLACES {
-                break;
-            }
-        }
+        let crowded = name_mark(&mut sheet, chart, kit, &plot, &point)?;
         // A point at the top with no room beside it is given more above.
-        let crowded = chosen.as_ref().is_none_or(|c| c.3.is_some());
         if crowded && chart.y.to.is_none() && at.y < y0.saturating_add(60 * U) {
             short.higher = true;
-        }
-        let (side, x, y, lead) = chosen.unwrap_or((
-            At::Left,
-            at.x.saturating_add(14 * U),
-            at.y.saturating_add(up_over),
-            None,
-        ));
-        if let Some((from, to)) = lead {
-            sheet.draw(OpKind::Line {
-                points: vec![from, to],
-                width: U,
-                color,
-                group,
-            });
-        }
-        let what = ItemRef::Chart(name.clone(), ChartPart::Mark(n));
-        sheet.label(label, side, x, y, kit.ink, Some(0), what);
-        if let Some(set) = second {
-            let what = ItemRef::Chart(name.clone(), ChartPart::MarkNote(n));
-            let y = y.saturating_add(under);
-            sheet.label(set, side, x, y, kit.muted, Some(0), what);
         }
     }
 
     // A level's name is along its line, a band's at an edge of its tint: first at the usual
     // places, then anywhere along, and where neither is clear, outside at the right.
     let lines = Obstacles::of(&sheet.ops, canvas.x1);
-    let usual = [
-        (At::Left, x0.saturating_add(8 * U)),
-        (At::Right, x1.saturating_sub(8 * U)),
-        (At::Centre, x0.saturating_add(wide >> 1)),
-        (At::Centre, x0.saturating_add(wide >> 2)),
-        (At::Centre, x1.saturating_sub(wide >> 2)),
-    ];
     for level in inside {
         let (band, n) = level.key;
         let rows = if band {
@@ -2209,34 +2363,7 @@ fn drawn(
             .set(&level.text, &strong, &level.label.path, level.label.span)
             .map_err(one)?;
         let first = rows.first().copied().unwrap_or(y0);
-        let along = (x0.saturating_add(8 * U)..x1.saturating_sub(set.width()))
-            .step_by(usize::try_from(8 * U).unwrap_or(1))
-            .map(|x| (At::Left, x));
-        let places: Vec<(At, i32, i32)> = usual
-            .iter()
-            .copied()
-            .chain(along)
-            .flat_map(|(side, x)| rows.iter().map(move |&y| (side, x, y)))
-            .collect();
-        let spot = |&(at, x, y): &(At, i32, i32)| Spot {
-            set: &set,
-            at,
-            x,
-            y,
-        };
-        let free = |place: &&(At, i32, i32)| sheet.free(&lines, &[spot(place)], inner, clearance);
-        // Wholly on one side of every band's edge, and then of every span's, where some free
-        // place is.
-        let level_with =
-            |place: &&(At, i32, i32)| !Surroundings::straddles(&bands, spot(place).ink());
-        let found = places
-            .iter()
-            .filter(free)
-            .filter(level_with)
-            .find(|place| !crossed(&edges, spot(place).ink()))
-            .or_else(|| places.iter().filter(free).find(level_with))
-            .or_else(|| places.iter().find(free))
-            .copied();
+        let found = level_place(&sheet, &lines, &set, &rows, &plot, clearance);
         if found.is_none() {
             short.outside.push(level.key);
         }
@@ -2253,26 +2380,7 @@ fn drawn(
         sheet.between((x0, x1), &heights, mix(kit.paper, panel, 30));
     }
 
-    let drawing = Drawing {
-        width: canvas.x1,
-        height: canvas.y1,
-        background: kit.paper,
-        ops: sheet.ops,
-    };
-    let scene = Scene {
-        canvas,
-        clearance: kit.spacing.clearance,
-        items: sheet.items,
-        edges: Vec::new(),
-        allows: Vec::new(),
-        strokes: stroke::of_scene(&drawing),
-    };
-    let placed = Placed::new(scene, sheet.table, drawing).map_err(|error| {
-        vec![Diagnostic::new(
-            Code::I001,
-            format!("The scene and the drawing of the chart do not fit one another: {error:?}."),
-        )]
-    })?;
+    let placed = finished(sheet, canvas, kit)?;
     Ok((placed.with_axis(axis), short))
 }
 

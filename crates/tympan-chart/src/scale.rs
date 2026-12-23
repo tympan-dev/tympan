@@ -64,13 +64,20 @@ pub fn up(n: i128, d: i128) -> i128 {
         .saturating_neg()
 }
 
-/// The step of a linear value axis: [`step`] into six, unless a stated end is no multiple of that.
+/// The step of a linear value axis: [`step`] into `most`, unless a stated end is no multiple of that.
 /// Then the largest smaller one of 1, 2, 2.5 and 5 times a power of ten that both stated ends are
 /// multiples of, in no more steps than `fit`, so that the last label is at the plot's edge. Where
 /// there is none, the usual step stands, and the plot runs on past its last label.
 #[must_use]
-pub fn axis_step(low: i128, high: i128, stated_low: bool, stated_high: bool, fit: i128) -> i128 {
-    let usual = step(low, high, !stated_low, !stated_high, 6);
+pub fn axis_step(
+    low: i128,
+    high: i128,
+    stated_low: bool,
+    stated_high: bool,
+    most: i128,
+    fit: i128,
+) -> i128 {
+    let usual = step(low, high, !stated_low, !stated_high, most);
     let holds = |step: i128| {
         let on = |stated: bool, end: i128| !stated || end.checked_rem(step) == Some(0);
         on(stated_low, low) && on(stated_high, high)
@@ -658,12 +665,12 @@ mod tests {
     #[test]
     fn a_stated_end_takes_a_finer_step_where_one_fits() {
         use super::axis_step;
-        assert_eq!(axis_step(0, 35, true, true, 8), 5);
+        assert_eq!(axis_step(0, 35, true, true, 6, 8), 5);
         // Already a multiple.
-        assert_eq!(axis_step(0, 40, true, true, 8), 10);
+        assert_eq!(axis_step(0, 40, true, true, 6, 8), 10);
         // No room for seven steps, or no step that holds the end.
-        assert_eq!(axis_step(0, 35, true, true, 6), 10);
-        assert_eq!(axis_step(0, 37, true, true, 8), 10);
+        assert_eq!(axis_step(0, 35, true, true, 6, 6), 10);
+        assert_eq!(axis_step(0, 37, true, true, 6, 8), 10);
     }
 
     #[test]

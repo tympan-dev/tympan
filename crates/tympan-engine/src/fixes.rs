@@ -295,9 +295,6 @@ impl Trial<'_> {
     }
 }
 
-/// The size of a chart that states none, in scene units.
-const CHART_SIZE: (i32, i32) = (774, 360);
-
 /// Standing bars whose names or values have no room are tried lying down.
 fn lie_down(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [Diagnostic]) {
     let crowded = |d: &Diagnostic| matches!(d.code(), Code::G002 | Code::G005);
@@ -362,10 +359,13 @@ fn enlarge(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [Di
         uncovering: false,
     };
     let units = |v: i32| v.checked_div(1024).unwrap_or(0);
-    let (width, height) = chart
-        .size
-        .as_ref()
-        .map_or(CHART_SIZE, |s| (units(s.value.0), units(s.value.1)));
+    let (width, height) = chart.size.as_ref().map_or_else(
+        || {
+            let (width, height) = tympan_chart::default_size(chart);
+            (units(width), units(height))
+        },
+        |s| (units(s.value.0), units(s.value.1)),
+    );
     let path = format!("chart.{}.size", chart.name.value);
     for quarters in [5, 6] {
         let larger = |v: i32| v.saturating_mul(quarters) >> 2;
@@ -423,10 +423,13 @@ pub fn offer_left_out(
         candidates.push((format!("Set {path} to true"), edit));
     }
     let units = |v: i32| v.checked_div(1024).unwrap_or(0);
-    let (width, height) = chart
-        .size
-        .as_ref()
-        .map_or(CHART_SIZE, |s| (units(s.value.0), units(s.value.1)));
+    let (width, height) = chart.size.as_ref().map_or_else(
+        || {
+            let (width, height) = tympan_chart::default_size(chart);
+            (units(width), units(height))
+        },
+        |s| (units(s.value.0), units(s.value.1)),
+    );
     let path = format!("chart.{}.size", chart.name.value);
     for quarters in [5, 6] {
         let larger = |v: i32| v.saturating_mul(quarters) >> 2;

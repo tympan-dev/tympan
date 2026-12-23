@@ -5,8 +5,8 @@
 
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{
-    Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_SERIES, MAX_VALUES, Mark,
-    Number, NumberError, Series, Stretch, TimeForm, ValueAxis, XColumn, civil_from_days,
+    Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_PANELS, MAX_SERIES, MAX_VALUES,
+    Mark, Number, NumberError, Series, Stretch, TimeForm, ValueAxis, XColumn, civil_from_days,
     days_from_civil,
 };
 use tympan_model::diag::Code;
@@ -149,6 +149,9 @@ pub(crate) fn chart(
     if kind == Some(Kind::Bar) {
         keys.extend(["stack", "horizontal", "values"]);
     }
+    if kind == Some(Kind::Line) {
+        keys.extend(["panels", "columns"]);
+    }
     table.known_keys(sink, &keys, |_, _| None);
     let mut bars = Bars::default();
     if kind == Some(Kind::Bar) {
@@ -166,7 +169,9 @@ pub(crate) fn chart(
     } = x_column(sink, &table);
     let y = value_axis(sink, &table);
     let size = size(sink, &table);
-    let series = series(sink, &table);
+    let panels = kind == Some(Kind::Line) && flag(sink, &table, "panels").unwrap_or(false);
+    let columns = columns(sink, &table, panels);
+    let series = series(sink, &table, if panels { MAX_PANELS } else { MAX_SERIES });
     let lines = lines(sink, &table);
     let bands = bands(sink, &table);
     let marks = marks(sink, &table);
@@ -238,6 +243,8 @@ pub(crate) fn chart(
     let (lines, (bands, asked), marks) = (lines?, bands?, marks?);
     let spans = placed_spans(sink, &table, &data, (&x, time), asked)?;
     whole.then(|| Chart {
+        panels,
+        columns,
         kind,
         bars,
         name: Located::new(name, key_span, path),
@@ -890,13 +897,45 @@ type Asked = (
     bool,
 );
 
-fn series(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Asked>> {
+/// `columns`, which only small multiples have.
+fn columns(sink: &mut Sink, table: &Table<'_, '_>, panels: bool) -> Option<Located<usize>> {
+    let field = table.get("columns")?;
+    let found = match field.node.value {
+        DeValue::Integer(n) if n.radix() == 10 => n.as_str().parse::<usize>().ok(),
+        DeValue::Integer(_)
+        | DeValue::String(_)
+        | DeValue::Float(_)
+        | DeValue::Boolean(_)
+        | DeValue::Datetime(_)
+        | DeValue::Array(_)
+        | DeValue::Table(_) => None,
+    };
+    let found = found.filter(|n| (1..=MAX_PANELS).contains(n));
+    let wrong = if !panels {
+        Some(format!("{} is for a chart with panels = true.", field.path))
+    } else if found.is_none() {
+        Some(format!(
+            "{} must be a whole number from 1 to {MAX_PANELS}.",
+            field.path
+        ))
+    } else {
+        None
+    };
+    if let Some(message) = wrong {
+        table.error(sink, Code::S013, &field, || message);
+        return None;
+    }
+    found.map(|n| Located::new(n, field.node.span, field.path))
+}
+
+fn series(sink: &mut Sink, table: &Table<'_, '_>, most: usize) -> Option<Vec<Asked>> {
     let field = table.require(sink, "series", "the columns to draw, in order")?;
     let elements = table.array(sink, &field, "an array of { column = \"...\" }")?;
-    if elements.is_empty() || elements.len() > MAX_SERIES {
+    if elements.is_empty() || elements.len() > most {
         table.error(sink, Code::S013, &field, || {
             format!(
-                "{} has {} series; a chart draws 1 to {MAX_SERIES}.",
+                "{} has {} series; this chart draws 1 to {most}, and {MAX_PANELS} with a \
+                 panel each.",
                 field.path,
                 elements.len()
             )
