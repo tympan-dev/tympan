@@ -219,8 +219,9 @@ pub enum TimeForm {
     Month,
     /// `2026-09-01`: a point is a count of days from 1970-01-01.
     Day,
-    /// `2026-09-01T14:00`: a point is a count of minutes from 1970-01-01T00:00.
-    Minute,
+    /// `2026-09-01T14:00`, with seconds and a fraction of them if written: a point is a count
+    /// of microseconds from 1970-01-01T00:00, on the clock the column is written by.
+    Clock,
 }
 
 /// The x column.
@@ -232,6 +233,9 @@ pub enum XColumn {
     Times {
         /// Their form.
         form: TimeForm,
+        /// The offset from UTC every row is written with, in minutes; `None` without one.
+        /// Nothing is converted by it.
+        offset: Option<i16>,
         /// The points, in the unit the form says.
         at: Vec<i64>,
     },
@@ -433,6 +437,10 @@ pub struct Chart {
     pub bars: Bars,
     /// The x column: strictly increasing, or for bars the categories as written.
     pub x: XColumn,
+    /// Set under the x axis.
+    pub x_title: Option<Located<String>>,
+    /// Written after an x in a label.
+    pub x_unit: Option<Located<String>>,
     /// The y axis.
     pub y: ValueAxis,
     /// The lines, in source order.

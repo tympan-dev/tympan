@@ -628,7 +628,7 @@ fn drawn(
             .and_then(|s| s.values.get(mark.row).copied().flatten());
         let Some(value) = value else { continue };
         let fill = |t: &str| {
-            let (x, y) = (scale::moment(&chart.x, mark.row), word(value));
+            let (x, y) = (super::along_x(chart, mark.row), word(value));
             let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
             if figure.math {
                 outside_math(t, |words| put(words, &literal(&x)))
@@ -714,6 +714,25 @@ fn drawn(
         let what = ItemRef::Chart(name.clone(), ChartPart::YTitle);
         sheet.label(written, At::Left, left, y, kit.muted, Some(0), what);
         plot_top = plot_top.saturating_add(up(deep).saturating_add(8 * U));
+    }
+    // The title of the category axis heads the names of lying bars and stands under those of
+    // standing ones.
+    let mut under_title = None;
+    let mut title_room = 0;
+    if let Some(title) = &chart.x_title {
+        let written = sheet
+            .set(&title.value, &note, &title.path, title.span)
+            .map_err(one)?;
+        let deep = up(line_box(&written, &note)).saturating_add(4 * U);
+        if turn.across {
+            let y = plot_top.saturating_add(baseline(&written, &note));
+            let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
+            sheet.label(written, At::Left, left, y, kit.muted, Some(0), what);
+            plot_top = plot_top.saturating_add(deep);
+        } else {
+            title_room = deep;
+            under_title = Some(written);
+        }
     }
     // The category axis's labels.
     let categories: &[String] = match &chart.x {
@@ -919,7 +938,8 @@ fn drawn(
             0
         });
         let height = up(chart.size.as_ref().map_or(SIZE.1, |s| s.value.1));
-        let foot = top.saturating_add(height);
+        let frame_foot = top.saturating_add(height);
+        let foot = frame_foot.saturating_sub(title_room);
         bottom_labels = line.saturating_mul(lines_of).saturating_add(6 * U);
         let room = down(x1.saturating_sub(x0).checked_div(count).unwrap_or(0));
         let middle = |n: usize| {
@@ -960,7 +980,15 @@ fn drawn(
             let under = if plan.axis { line >> 1 } else { U };
             v1 = foot.saturating_sub(tail.max(under));
         }
-        (c_start, c_end, v_start, v_end, frame_bottom) = (x0, x1, v0, v1, foot);
+        (c_start, c_end, v_start, v_end, frame_bottom) = (x0, x1, v0, v1, frame_foot);
+        if let Some(written) = under_title.take() {
+            let middle = x0.saturating_add(x1) >> 1;
+            let y = foot
+                .saturating_add(2 * U)
+                .saturating_add(baseline(&written, &note));
+            let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
+            sheet.label(written, At::Centre, middle, y, kit.muted, Some(0), what);
+        }
         span_bounds = (under_names, v0.max(v1));
     }
     let frame = Rect {

@@ -12,6 +12,9 @@ on Linux x86_64 only.
   `min_px`) is warned of (W014). `[figure.target]` takes a screen page, `width_px` with `min_px`
   or without, beside the print pair
   ([#191](https://github.com/tympan-dev/tympan/issues/191)).
+- A chart's x takes timestamps as exports write them: seconds, fractions to a microsecond, and
+  `Z` or a fixed offset such as `+02:00` when every row has the same one, shown as written.
+  `x = { column, title, unit }` titles the x axis.
 - A figure with a chart takes `[[allow]]` (G001, G002, G004, G005 and G013, naming labels and
   lines), and marks, lines and `y` bands take `label_offset`.
 - A bar chart that cannot write every value says so (W015), naming them, and a fix that was

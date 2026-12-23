@@ -669,6 +669,8 @@ fn boxed(frame: Rect, canvas: Rect, margin: Insets) -> Rect {
 fn within_box(set: &Set, x: i32, frame: Rect) -> (At, i32) {
     if x.saturating_add(set.width() >> 1) > frame.x1 {
         (At::Right, frame.x1)
+    } else if x.saturating_sub(set.width() >> 1) < frame.x0 {
+        (At::Left, frame.x0)
     } else {
         (At::Centre, x)
     }
@@ -1161,6 +1163,16 @@ fn with_unit(chart: &Chart, written: String) -> String {
     }
 }
 
+/// The x of a row as a label writes it, with the unit of the axis.
+pub(crate) fn along_x(chart: &Chart, row: usize) -> String {
+    let written = scale::moment(&chart.x, row);
+    match chart.x_unit.as_ref().map(|u| u.value.as_str()) {
+        Some(unit) if unit.starts_with(['%', '\u{b0}']) => format!("{written}{unit}"),
+        Some(unit) => format!("{written} {unit}"),
+        None => written,
+    }
+}
+
 /// A number as a label of a chart writes it.
 fn styled(value: Number, places: u32) -> String {
     let mut written = value.written(places);
@@ -1554,7 +1566,20 @@ fn drawn(
     plot_top = plot_top.saturating_add(header);
     let ticks: Vec<Tick> = scale::x_ticks(&chart.x, most);
     let periods = ticks.iter().any(|t| t.period.is_some());
+    // The title of the x axis stands under its labels.
+    let titled = match &chart.x_title {
+        Some(title) => Some(
+            sheet
+                .set(&title.value, &note, &title.path, title.span)
+                .map_err(one)?,
+        ),
+        None => None,
+    };
+    let under = titled
+        .as_ref()
+        .map_or(0, |set| up(line_box(set, &note)).saturating_add(4 * U));
     let below = if periods { 46 * U } else { 28 * U };
+    let below = below.saturating_add(under);
     let bottom = down(frame.y1.saturating_sub(below)).saturating_add(U >> 1);
     // A height of a whole number of units to each step puts every tick on a gridline exactly.
     let steps = i32::try_from(y.ticks.len().saturating_sub(1))
@@ -1634,6 +1659,13 @@ fn drawn(
         let y = at.saturating_add(set.line.ink.y0.saturating_abs() >> 1);
         let right = x0.saturating_sub(10 * U);
         sheet.label(set, At::Right, right, y, kit.muted, Some(0), what);
+    }
+    if let Some(set) = titled {
+        let middle = x0.saturating_add(x1) >> 1;
+        let top = frame.y1.saturating_sub(under).saturating_add(2 * U);
+        let y = top.saturating_add(baseline(&set, &note));
+        let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
+        sheet.label(set, At::Centre, middle, y, kit.muted, Some(0), what);
     }
     for (n, tick) in ticks.iter().enumerate() {
         let at = place_x(tick.at);
@@ -1921,7 +1953,7 @@ fn drawn(
         let color = hues.get(mark.series).map_or(kit.ink, |c| c.line);
         let group = mark_group(chart, n);
         let word = |text: &str| {
-            let x = scale::moment(&chart.x, mark.row);
+            let x = along_x(chart, mark.row);
             let y = worded(chart, value, places(series));
             let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
             if figure.math {
