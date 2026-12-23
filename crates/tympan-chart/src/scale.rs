@@ -213,7 +213,7 @@ pub fn moment(x: &XColumn, row: usize) -> String {
             group_four(&mut written);
             return minus(&written);
         }
-        XColumn::Times { form, at } => (*form, at),
+        XColumn::Times { form, at, .. } => (*form, at),
         XColumn::Names(names) => return names.get(row).cloned().unwrap_or_default(),
     };
     let Some(&point) = at.get(row) else {
@@ -226,7 +226,7 @@ pub fn moment(x: &XColumn, row: usize) -> String {
             return format!("{} {}", month_name(month), point.div_euclid(12));
         }
         TimeForm::Day => 1,
-        TimeForm::Minute => 24 * 60,
+        TimeForm::Clock => DAY,
     };
     let day_of = |p: i64| civil_from_days(p.checked_div_euclid(per_day).unwrap_or(0));
     let (year, month, day) = day_of(point);
@@ -235,13 +235,57 @@ pub fn moment(x: &XColumn, row: usize) -> String {
     if ends.is_none_or(|(&a, &b)| day_of(a).0 != day_of(b).0) {
         text = format!("{text} {year}");
     }
-    if form == TimeForm::Minute {
-        let minutes = point.rem_euclid(per_day);
-        let hour = minutes.checked_div_euclid(60).unwrap_or(0);
-        let minute = minutes.rem_euclid(60);
-        text = format!("{text}, {hour:02}:{minute:02}");
+    if form == TimeForm::Clock {
+        // Every row is written as finely as the finest of them needs.
+        let finest = at.iter().map(|&p| places_of(p)).max().unwrap_or(None);
+        text = format!("{text}, {}", clock(point.rem_euclid(per_day), finest));
     }
     text
+}
+
+const SECOND: i64 = 1_000_000;
+const MINUTE: i64 = 60_000_000;
+const DAY: i64 = 86_400_000_000;
+
+/// The steps of an axis of times below a second, in microseconds.
+const FINE_STEPS: [i64; 18] = [
+    1, 2, 5, 10, 20, 50, 100, 200, 500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000,
+    200_000, 500_000,
+];
+const SECOND_STEPS: [i64; 6] = [1, 2, 5, 10, 15, 30];
+const MINUTE_STEPS: [i64; 10] = [1, 5, 10, 15, 30, 60, 120, 180, 360, 720];
+
+/// How finely a time needs writing: `None` to the minute, else the places of its seconds.
+fn places_of(micro: i64) -> Option<u32> {
+    if micro.rem_euclid(MINUTE) == 0 {
+        return None;
+    }
+    let mut fraction = micro.rem_euclid(SECOND);
+    let mut places = 6_u32;
+    while places > 0 && fraction.rem_euclid(10) == 0 {
+        fraction = fraction.div_euclid(10);
+        places = places.saturating_sub(1);
+    }
+    Some(places)
+}
+
+/// A time of day: `17:00`, `17:00:30`, `17:00:30.25`.
+fn clock(of_day: i64, places: Option<u32>) -> String {
+    let minutes = of_day.div_euclid(MINUTE);
+    let text = format!(
+        "{:02}:{:02}",
+        minutes.div_euclid(60),
+        minutes.rem_euclid(60)
+    );
+    let Some(places) = places else { return text };
+    let second = of_day.rem_euclid(MINUTE).div_euclid(SECOND);
+    let text = format!("{text}:{second:02}");
+    if places == 0 {
+        return text;
+    }
+    let fraction = format!("{:06}", of_day.rem_euclid(SECOND));
+    let width = usize::try_from(places).unwrap_or(6);
+    format!("{text}.{}", fraction.get(..width).unwrap_or(&fraction))
 }
 
 /// A number as a chart shows it: with the minus sign, which is as wide as a plus, not a hyphen.
@@ -413,34 +457,46 @@ pub fn x_ticks(x: &XColumn, most: usize) -> Vec<Tick> {
             Some(every) => ticks(days(first, last, every), 1, 0),
             None => month_starts(first, last, 1, most),
         },
-        TimeForm::Minute => {
+        TimeForm::Clock => {
             let span = last.saturating_sub(first);
-            let every = [1, 5, 10, 15, 30, 60, 120, 180, 360, 720]
-                .into_iter()
-                .find(|e| fits(steps_within(0, span, *e)));
+            let fine = FINE_STEPS.into_iter();
+            // Labels of fractions of a second are longer, so fewer of them stand side by side.
+            let few = |e: i64| {
+                if e < SECOND {
+                    most.saturating_mul(2).checked_div(3).unwrap_or(most)
+                } else {
+                    most
+                }
+            };
+            let every = fine
+                .chain(SECOND_STEPS.into_iter().map(|s| s.saturating_mul(SECOND)))
+                .chain(MINUTE_STEPS.into_iter().map(|m| m.saturating_mul(MINUTE)))
+                .find(|&e| {
+                    usize::try_from(steps_within(0, span, e)).is_ok_and(|c| c <= few(e).max(2))
+                });
             let Some(every) = every else {
-                let from = first.saturating_add(1439).div_euclid(1440);
-                let to = last.div_euclid(1440);
+                let from = first.saturating_add(DAY.saturating_sub(1)).div_euclid(DAY);
+                let to = last.div_euclid(DAY);
                 return match [1, 2, 7, 14]
                     .into_iter()
                     .find(|e| fits(steps_within(from, to, *e)))
                 {
-                    Some(every) => ticks(days(from, to, every), 1440, 0),
-                    None => month_starts(from, to, 1440, most),
+                    Some(every) => ticks(days(from, to, every), DAY, 0),
+                    None => month_starts(from, to, DAY, most),
                 };
             };
             let mut at = next_multiple(first, every);
             let mut list = Vec::new();
             let mut shown = None;
+            let places = places_of(every);
             while at <= last {
-                let day = at.div_euclid(1440);
-                let of_day = at.rem_euclid(1440);
+                let day = at.div_euclid(DAY);
                 let starts = shown != Some(day);
                 shown = Some(day);
                 let (_, month, number) = civil_from_days(day);
                 list.push((
                     at,
-                    format!("{:02}:{:02}", of_day.div_euclid(60), of_day.rem_euclid(60)),
+                    clock(at.rem_euclid(DAY), places),
                     starts.then(|| format!("{number} {}", month_name(month))),
                 ));
                 at = at.saturating_add(every);
@@ -541,9 +597,27 @@ mod tests {
     }
 
     #[test]
+    fn times_step_in_seconds_and_fractions_of_them() {
+        let labels = |last: i64| {
+            let x = XColumn::Times {
+                form: TimeForm::Clock,
+                offset: None,
+                at: vec![0, last],
+            };
+            let ticks = x_ticks(&x, 8);
+            ticks.into_iter().map(|t| t.label).collect::<Vec<_>>()
+        };
+        assert_eq!(labels(60 * super::SECOND)[1], "00:00:10");
+        assert_eq!(labels(super::SECOND)[1], "00:00:00.5");
+        assert_eq!(labels(6)[1], "00:00:00.000002");
+        assert_eq!(labels(3600 * super::SECOND)[1], "00:10");
+    }
+
+    #[test]
     fn months_carry_their_year_at_the_start_and_each_january() {
         let x = XColumn::Times {
             form: TimeForm::Month,
+            offset: None,
             at: (2024 * 12..2027 * 12).collect(),
         };
         let ticks = x_ticks(&x, 12);
