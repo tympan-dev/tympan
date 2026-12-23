@@ -16,6 +16,8 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- A label nudged into a container that holds neither end of its edge was reported `ok`; it is
+  G005 ([#118](https://github.com/tympan-dev/tympan/issues/118)).
 - A route or an edge label could be drawn over the symbol in a container's heading and the
   report said `ok`. The symbol is now kept clear like a text, and `--geometry` lists it as
   `NAME.symbol` ([#75](https://github.com/tympan-dev/tympan/issues/75)).

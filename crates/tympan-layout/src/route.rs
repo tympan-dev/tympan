@@ -2532,14 +2532,22 @@ fn misfit(
     diagnostic
 }
 
-/// The items that are boxes holding other boxes.
-fn containers(measured: &Measured<'_>, out: &Out) -> BTreeSet<usize> {
+/// The items that are containers holding an end of `edge`: those its label may stand in, as its
+/// line may run through them. Any other box is in its way.
+fn containers(measured: &Measured<'_>, out: &Out, edge: &EdgeDecl) -> BTreeSet<usize> {
+    let holders: BTreeSet<&Name> = [&edge.from.value, &edge.to.value]
+        .into_iter()
+        .flat_map(|end| {
+            std::iter::successors(measured.figure.parent_of(end), |name| {
+                measured.figure.parent_of(name)
+            })
+        })
+        .collect();
     (0..out.items.len())
         .filter(|&i| {
             // A container's symbol goes by its name too, and holds nothing.
             out.items.get(i).is_some_and(|item| item.role == Role::Box)
-                && matches!(out.what(i), Some(ItemRef::Box(name))
-                    if measured.boxes.get(name).is_some_and(|b| b.decl.container.is_some()))
+                && matches!(out.what(i), Some(ItemRef::Box(name)) if holders.contains(name))
         })
         .collect()
 }
@@ -2634,18 +2642,17 @@ fn label(
             head: pen.head_length,
             tail: pen.tail_length,
         };
-        let containers = containers(measured, out);
+        let containers = containers(measured, out, plan.decl);
         let index = out.items.len();
         labels::place(out, &|i| containers.contains(&i), &mut canvas, &wanted);
         if let Some(offset) = &plan.decl.label_offset
             && out.items.len() > index
         {
             let by = (i64::from(offset.value.x), i64::from(offset.value.y));
-            nudged.push(((index, pen.label_margin), by));
+            nudged.push(((index, pen.label_margin), by, containers));
         }
     }
-    let containers = containers(measured, out);
-    for (label, by) in nudged {
+    for (label, by, containers) in nudged {
         labels::nudge(out, &|i| containers.contains(&i), &mut canvas, label, by);
     }
     arrangement.canvas = canvas;
