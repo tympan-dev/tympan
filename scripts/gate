@@ -2,7 +2,7 @@
 # The local gate: everything that must pass before a commit lands on main. Fails on the first
 # problem and prints GATE OK at the end.
 #
-# Needs: Rust 1.98.0 with rustfmt and clippy, cargo-tauten 0.10.x, cargo-deny, Python 3.11+.
+# Needs: Rust 1.98.0 with rustfmt and clippy, cargo-tauten 0.10.x, cargo-deny, Python 3.11+, curl.
 # Runs offline: fetch crates and the advisory database beforehand (CONTRIBUTING.md).
 #
 # The proof stage only reads the committed record (no Docker): it fails when a recorded claim
@@ -42,6 +42,7 @@ if json.load(open("tauten-baseline.json")).get("entries"):
     sys.exit("tauten-baseline.json is not empty: the baseline never grows")
 PY
 step "proof record (fresh and proved)"; scripts/proofs check
+step "installer against a local release host"; python3 scripts/test_release.py
 step "stage crates stay independent"; python3 scripts/check_star.py
 step "process files"
 python3 scripts/rfc_frontmatter.py --self-test
