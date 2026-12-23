@@ -12,7 +12,7 @@ changes only when the facts change.
 | `scene`: the types and `admit` | **Proved** (below). Also tested: one case per refusal |
 | `check`: the box and label rules (G001 to G005) and exceptions (A001) | **Proved** sound: no violation goes unreported (below). That every finding is a real one, with the right `dx` and `dy`, is tested only (T1c is not proved): unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
 | `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke. Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart reaches it, at its own size and again on the snapped grid. Tested only: that the chart stage hands the kernel every line it draws, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill; and the amounts a G013 message gives |
-| `route`: the route rules (G006 to G009) and `crossings` | Tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. T3 is not proved |
+| `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported. Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is tested only |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | Tested: named ratios with negative coordinates and ties, and its statement (order, half a pixel, width at least one, span width) for every coordinate near zero and near the limit at eleven ratios. T5 is not proved |
 | Everything else | Not written yet |
@@ -55,6 +55,25 @@ order; a group and an item in the order the rule reports them):
 | `check_sound_stroke_canvas` | every point of a stroke's ink is inside the canvas |
 | `check_sound_stroke_parent` | every point of the ink of a stroke that belongs to a box is inside the box's `slot` |
 
+For routes (T3), with the same exception clause. Two rectangles are *parted* (`Parted c`) when
+one of them has no area or at least `c` lies between them on some axis; a segment or mark is
+*painted*; the gap below is `INK_GAP` unless said otherwise.
+
+| Theorem | Then |
+|---|---|
+| `check_sound_joined`, `check_sound_apart` | consecutive segments of an edge join at a corner; the others share no point |
+| `check_sound_start`, `check_sound_end` | the first segment of an edge reaches the box it comes from (`StartsAt`), and the last the box it goes to (`EndsAt`) |
+| `check_sound_marks` | every mark of an edge meets a segment of it |
+| `check_sound_through_box` | a painted item is parted from every box that holds neither end of its edge; the first segment, the last and a mark need only not overlap the box they join |
+| `check_sound_along_border` | a segment is parted from each side of the border of a box that holds an end of its edge, for the sides that run the way it does |
+| `check_sound_over_label` | a painted item is parted from the smallest rectangle around every label's ink and slot |
+| `check_sound_edges` | painted items of different edges are parted, unless they are two segments that cross (`Crossing`) or their edges share a trunk and an end (`SharedTrunk`) |
+
+The words these use (`Joins`, `StartsAt`, `EndsAt`, `RunningSide`, `Crossing`, `SharedTrunk`) are
+defined at the top of [`Route.lean`](../../proofs/Proofs/Route.lean) over items and edges,
+without reference to the code; the theorems that relate each to the kernel's predicate say the
+predicate is exact.
+
 A stroke's ink is the square of its half width swept along its segment, at rational
 coordinates. `stroke_meets_iff` says the predicate is exact for that shape: it is `true` exactly
 when the label's rectangle has area and some such point is within the gap.
@@ -62,8 +81,8 @@ when the label's rectangle has area and some such point is within the gap.
 The statements are about item indexes and do not mention the code. `is_ancestor_spec` says the
 kernel's ancestor test is the transitive closure of `parent` on a well-formed scene.
 
-Not covered: that a finding is never false (T1c); the route rules G006 to G009, of which the
-proofs say only that they return and remove nothing (T3 is not proved); `crossings`.
+Not covered: that a finding is never false, or that its `dx` and `dy` are right (T1c);
+`crossings`.
 
 ### Geometry
 
@@ -81,9 +100,8 @@ is stated.
 | `ordered` | `ordered_spec` | `true` exactly when `x0 <= x1` and `y0 <= y1` |
 | `Rect::new` | `new_spec` | `Some` of the given coordinates exactly when they are in range and ordered |
 
-Nothing else is proved: not the findings of `check_routes`, not `crossings`, `size_tracks` or
-`snap`. The whole crate does translate, without axioms, so those can be claimed as their
-theorems are written (#32, #33). Derived `Debug`, and `PartialEq`/`Eq` of the types holding an
+Nothing else is proved: not `crossings`, `size_tracks` or `snap`. The whole crate does
+translate, without axioms, so those can be claimed as their theorems are written (#33). Derived `Debug`, and `PartialEq`/`Eq` of the types holding an
 `Option`, are left out of the translation (`Cargo.toml`) and are not proved.
 
 ## Planned

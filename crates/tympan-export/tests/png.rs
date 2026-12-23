@@ -1,7 +1,7 @@
 //! The PNG writer on small drawings made by hand: solid rules, concentric bends, symmetric
 //! arrowheads, the limits.
 
-use tympan_export::{ExportError, png, size, snapped};
+use tympan_export::{ExportError, per_metre, png, png_at, size, snapped};
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::{Rgb8, Stroke};
@@ -295,6 +295,41 @@ fn the_limits_are_of_each_side_and_of_the_whole() {
     }
     assert_eq!(size(1000, 1, 100), Err(ExportError::TooSmall));
     assert_eq!(size(100, 100, 0), Err(ExportError::TooSmall));
+}
+
+/// The `pHYs` chunk of a PNG: pixels to a unit each way, and whether the unit is the metre.
+fn density(bytes: &[u8]) -> Option<(u32, u32, bool)> {
+    let reader = png::Decoder::new(std::io::Cursor::new(bytes))
+        .read_info()
+        .unwrap();
+    reader
+        .info()
+        .pixel_dims
+        .map(|d| (d.xppu, d.yppu, matches!(d.unit, png::Unit::Meter)))
+}
+
+#[test]
+fn a_density_is_to_the_nearest_pixel_a_metre() {
+    // One unit of a figure is a CSS pixel, 96 to the inch: 3779.53 to the metre.
+    assert_eq!(per_metre(830, 830, 96), 3780);
+    assert_eq!(per_metre(1660, 830, 96), 7559);
+    assert_eq!(per_metre(2490, 830, 96), 11339);
+    assert_eq!(per_metre(529, 830, 96), 2409);
+    // 1600 pixels across 160 mm, the width in 1024ths of a tenth of a millimetre.
+    assert_eq!(per_metre(1600, 160 * 10 * 1024, 254 * 1024), 10_000);
+    assert_eq!(per_metre(1000, 0, 96), 0);
+    assert_eq!(per_metre(u64::MAX, 1, u64::MAX), u32::MAX);
+}
+
+#[test]
+fn a_png_states_its_density_when_given_one() {
+    let px = snapped(&arrow(2048), 120 * 1024, 240).unwrap();
+    assert_eq!(density(&png(&px, &NoText).unwrap()), None);
+    assert_eq!(density(&png_at(&px, &NoText, Some(0)).unwrap()), None);
+    let stated = png_at(&px, &NoText, Some(7559)).unwrap();
+    assert_eq!(density(&stated), Some((7559, 7559, true)));
+    // The chunk changes no pixel.
+    assert_eq!(decode(&stated).data, drawn(&px).data);
 }
 
 #[test]

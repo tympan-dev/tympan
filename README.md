@@ -49,7 +49,9 @@ layout is not what you want, you can place it by hand: track sizes and gaps, box
 and offsets, ports, lanes, waypoints and label nudges, each still checked. With
 `[figure.target]` the type size at a placed width is checked. A failing report offers fixes it has
 tried, as bytes of the source to replace, and says which errors follow from which.
-The checker is proved sound for boxes and labels; for routes it is tested. Line and bar charts,
+The checker is proved sound for boxes, labels, routes and the lines of charts: when it reports
+nothing, the geometry it was given breaks none of their rules, apart from what an `[[allow]]`
+names. Line and bar charts,
 with bands over a span of x, are drawn from data written in the figure or in a file
 (`tympan guide charts`). Colours of your own go in `[colors]`, and several figures can share a
 look of their own, a kit (`tympan guide kit`). There are no sequence diagrams, math or PDF yet, and Tympan does not
