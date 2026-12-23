@@ -1,0 +1,280 @@
+# The kit format, version 1
+
+A kit says how a figure looks: fonts, colours, the geometry of boxes and edges, spacing and
+symbols. A figure says what is in it and where. This file is the definition of the format.
+
+**Status: a design, accepted under the owner's delegation on 2026-12-23.** Everything not marked _new_ is what `tympan` reads today. _New_ marks what
+[#175](https://github.com/tympan-dev/tympan/issues/175) (`[colors]`),
+[#39](https://github.com/tympan-dev/tympan/issues/39) (`kit = "path"`, fault reports) and
+[#178](https://github.com/tympan-dev/tympan/issues/178) (`kit check`, schema) still have to build.
+
+## Three levels
+
+1. Built-in colour names (`blue`, `iris`, ...). Most figures need nothing else.
+2. `[colors]` in a figure: colours of its own. _New._
+3. A kit directory, for what several figures share.
+
+```toml
+# figure.toml
+[figure]
+kit = "house"              # the directory house/ beside this file (new)
+areas = "api store"
+
+[colors]                   # new
+brand = "#B4530F"
+
+[box.api]
+label = "Our service"
+color = "brand"
+```
+
+```toml
+# house/kit.toml
+kit = 1
+name = "house"
+extends = "tympan"
+
+[colors]                   # the same section, moved by cutting and pasting (new)
+brand = "#B4530F"
+```
+
+## Which kit draws a figure
+
+The first of these that is given:
+
+1. `--kit DIR` on the command line, or `kit=DIR` in a Markdown marker.
+2. `[figure] kit` in the figure. `"tympan"` is the built-in kit. Any other value is the path of a
+   kit directory. _New: today it is K001 without `--kit`._
+3. The built-in kit `tympan`.
+
+The path of `[figure] kit` is relative to the figure's directory, with `/` between parts; it is not
+absolute and has no empty part and no backslash. `..` is allowed, so that figures in different
+folders can share a kit, as long as the directory it leads to, links followed, lies inside the
+figure's repository: the nearest directory at or above the figure's that holds `.git`. Outside a
+repository that is the figure's directory itself, so the kit lies there or below, and K001 says
+why. The rule is the same for a figure drawn alone and for one in Markdown. A path that breaks a
+rule or leads to no kit is K001 at the figure's line. A chart's data file keeps its stricter rule,
+without `..`. _New._
+
+The theme is `--theme`, else `[figure] theme`, else `light`.
+
+The kit's files are part of the figure's digest, so changing `kit.toml`, a font or a symbol makes
+embedded images stale.
+
+## A kit directory
+
+`kit.toml`, and the font and symbol files it names. A path inside a kit is relative to the kit
+directory, with `/` between parts, and no empty, `.` or `..` part: a kit is self-contained.
+
+`extends = "tympan"` starts from the built-in kit. Tables merge key by key; any other value
+replaces what was there. A file is looked for in the kit first, then in the built-in kit. Only
+`tympan` can be extended. Without `extends`, the kit states everything marked required below.
+
+## Values
+
+TOML 1.1 is the syntax. These values have a smaller syntax of their own (EBNF):
+
+```ebnf
+name    = lower, { lower | digit | "_" | "-" } ;
+colour  = hex | oklch ;
+hex     = "#", 6 * hexdigit ;
+oklch   = "oklch(", sp, lightness, ws, number, ws, number, sp, ")" ;
+lightness = number, [ "%" ] ;          (* 0 to 1, or 0% to 100% *)
+                                       (* then chroma 0 to 0.5, then hue in degrees *)
+number  = ( digit, { digit }, [ ".", { digit } ] ) | ( ".", digit, { digit } ) ;
+feature = 4 * printable, [ "=", digit, { digit } ] ;     (* "kern", "liga=0" *)
+path    = part, { "/", part } ;        (* a part is not "", "." or ".." and has no "\" *)
+lower = "a" ... "z" ;  digit = "0" ... "9" ;  ws = space, { space } ;  sp = { space } ;
+```
+
+A colour is opaque. `#F60` is refused with a tried fix that writes `#FF6600`, and eight digits
+such as `#B4530FFF` are refused saying that there is no alpha. _New: today both are only K004._
+
+A **length** is a TOML number of scene units, a multiple of 0.125, at most 16384 either way
+(so it is stored exactly). **Insets** are one length, or an array of one, two or four, in the
+order of CSS: all; vertical and horizontal; top, right, bottom, left.
+
+## Tables
+
+Unknown keys and tables are faults. "Req." means that a kit without `extends` must state it.
+
+### Top level
+
+| Key | Type | Req. | Meaning |
+|---|---|---|---|
+| `kit` | integer, `1` | yes, also with `extends` | The format version, checked before anything else |
+| `name` | name | yes; inherited through `extends` | The kit's name in reports |
+| `extends` | `"tympan"` | no | Start from the built-in kit |
+| `colors` | table of name = colour | no | Colours by one value each, in every theme. _New._ |
+| `color_words` | table of role = array of strings | no | Words people write for a colour. A figure that writes one is told the role, with a fix; they are not aliases |
+
+### `[font.<name>]`
+
+| Key | Type | Req. | Meaning |
+|---|---|---|---|
+| `file` | path | yes | A TrueType or OpenType font in the kit |
+| `sha256` | 64 hex digits | yes | Of the file; a mismatch is K002 |
+
+### `[text.<name>]`
+
+`title`, `box`, `note`, `group` and `edge` are required. Further names are roles a figure may ask
+for with `text = "<name>"`.
+
+| Key | Type | Req. | Default | Meaning |
+|---|---|---|---|---|
+| `font` | name of a `[font]` | yes | | |
+| `size` | length, above 0 | yes | | The em size |
+| `weight` | integer, 1 to 1000 | yes | | The variable font's weight |
+| `optical_size` | length, above 0 | no | follows `size` | The variable font's optical size |
+| `tracking` | length, may be negative | no | 0 | Added after every glyph |
+| `line_height` | length, above 0 | yes | | Between baselines |
+| `uppercase` | boolean | no | `false` | Set in capitals |
+| `features` | array of feature | no | none | OpenType features |
+
+### `[box.<name>]`
+
+`plain` and `container` are required. Further names are styles a figure asks for with
+`style = "<name>"`; a figure's `shape` uses the style of that shape's name.
+
+| Key | Type | Req. | Default | Meaning |
+|---|---|---|---|---|
+| `radius` | length, 0 or more | yes | | Corner radius |
+| `stroke` | length, 0 or more | yes | | Border width, inside the box |
+| `padding` | insets, 0 or more | yes | | Between border and content. A shape asks a least padding, which the fault names |
+| `color` | colour role | no | the theme's `neutral` | The colour of a box that names none |
+| `heading_gap` | length, 0 or more | no | 0 | Between a container's heading and its grid |
+| `shape` | `rectangle`, `cylinder`, `document`, `hexagon`, `queue` | no | `rectangle` | The outline. A container is a rectangle |
+
+### `[edge.<name>]`
+
+`default` is required. Further names are styles a figure asks for with `style = "<name>"`.
+
+| Key | Type | Req. | Default | Meaning |
+|---|---|---|---|---|
+| `stroke` | length, above 0 | yes | | Line width |
+| `corner` | length, 0 or more | yes | | Radius of a bend |
+| `head` | `"arrow"` or `"none"` | yes | | At the `to` end |
+| `head_length`, `head_width` | number from 0, at most three decimals | no | 6, 5 | In strokes. Times the stroke it must be a whole number of 1/1024 |
+| `label_gap` | length, 0 or more | yes | | Between a label and its line |
+| `label_margin` | length, 0 or more | no | 0 | Kept free at each end of the leg under a label |
+| `dash` | two lengths above 0 | no | solid | Dash and gap |
+
+### `[spacing]`
+
+All required: `column_gap`, `row_gap` (lengths, 0 or more; labels and routes widen them),
+`clearance` (0 or more, the least distance between unrelated boxes), `lane_pitch` (above 0,
+between two routes in one channel), `margin` (insets, between drawing and canvas edge),
+`title_gap` (0 or more).
+
+### `[theme.<name>]`
+
+A theme holds every colour. All themes are checked whichever one is drawn.
+
+| Key | Type | Req. | Meaning |
+|---|---|---|---|
+| `paper` | colour | yes | The background |
+| `ink` | colour | yes | Text on paper |
+| `muted` | colour | yes | Notes and headings |
+| `neutral` | colour role | yes | The role of a thing that names none |
+| `derive.fill`, `derive.line`, `derive.text` | `{ lightness = 0..1, chroma = 0..4 }`, each part optional | no | How a tint is made from a base: an absolute OKLCH lightness and a multiple of the base's chroma |
+| `color.<name>` | `{ base, fill, line, text, solid }`, each a colour, each optional | no | A colour role |
+
+A role has four tones: `fill` behind text, `line` for borders and routes, `text` for words, and
+`solid`, an area that holds text in the colour of the paper (a bar). `fill`, `line` and `text`
+are used as written; one that is not written is made from `base` by the theme's rule, or is
+`base` itself where the theme has no rule, and one with neither is K004. `solid` is used as
+written; else it is `line`, moved away from the paper in lightness until paper-coloured text on
+it has 4.5 to 1. (`solid` arrives with #179.) Charts give
+unnamed series the roles `blue`, `red`, `cyan`, `orange`, `jade`, `iris`, `pink`, `green`, and
+draw gridlines from `panel` when there is one.
+
+A colour that sRGB cannot show keeps its lightness and hue and loses chroma until it fits.
+
+### `[symbol.<name>]`
+
+At most 256. A box asks with `symbol = "<name>"`.
+
+| Key | Type | Req. | Meaning |
+|---|---|---|---|
+| `file` | path | yes | An SVG of the subset below |
+| `bounds` | `[x, y, width, height]`, width and height above 0 | yes | Around the symbol's origin; what it paints lies inside |
+| `ports` | `{ n, e, s, w }`, each `[x, y]` inside the bounds | yes | Where edges meet it |
+
+A symbol file is a subset of SVG in scene units; anything outside it is K007, never skipped.
+Elements: `svg` with the SVG `xmlns`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`,
+`polyline`, `polygon`, and `defs` holding `linearGradient` with `stop`. Painting: `fill`,
+`stroke`, `stroke-width`, `transform`, `id`. Colours: `var(--fill)`, `var(--line)`,
+`var(--text)` (the box's role), `var(--paper)`, `var(--ink)`, each with an optional `#RRGGBB`
+fallback; `#RRGGBB`; `none`. Gradients fill only, with 2 to 16 stops. Every shape but `line`
+states its `fill`. Caps are butt and joins miter (limit 4). A stroked shape is not stretched. A
+file is at most 64 KiB, 512 elements, 32 deep and 4096 path steps.
+
+## `[colors]` (new)
+
+One name, one colour, the same in a figure and in a kit:
+
+```toml
+[colors]
+brand = "#B4530F"
+alarm = "oklch(0.60 0.22 25)"
+```
+
+Each entry is a role whose `base` is the value, derived in every theme by that theme's rules,
+exactly as a `color.<name>` with only a `base`, `solid` included. It works wherever a colour name does: boxes,
+containers, edges, chart series, reference lines and marks. It is used only where named: an
+unnamed series never takes it. At most 64 entries. An entry that nothing names is accepted.
+
+**A value is a string.** The table form `brand = { light = "...", dark = "..." }` is reserved and
+not read: it is refused (S004 in a figure, K005 in a kit) with words that point to the theme
+tables of a kit, `[theme.<name>.color.brand]`.
+
+**Names.** A name the kit already has (`blue`, `slate`, `panel`, a role of the local kit, or a
+name in its `[colors]`) is refused, so a name has one meaning: S024 in a figure, K003 in a kit. A
+kit that wants another `blue` writes `[theme.<name>.color.blue]`, which says so.
+
+**A line that would not be seen.** A line made from a `[colors]` value needs a contrast of 3 to 1
+against the theme's paper (what every built-in hue has). Where it has less, its OKLCH lightness
+moves away from the paper's, keeping the hue, until it has that, and W010 says which colour was
+drawn instead. One value serves every theme, so the fix that writes the drawn colour is offered
+only if, with it, no theme warns about that colour. Fill and text already sit at the theme's
+lightnesses; W002 judges their contrast as for any colour. Lines written in a theme table are
+used as written.
+
+**A colour written where a name goes.** `color = "#B4530F"` stays S005, and offers a tried fix
+that adds the value to `[colors]` as `custom` (then `custom-2`, ...) and names it.
+
+## Faults
+
+Every fault of a kit is collected, so one run reports them all.
+
+| Code | Raised when |
+|---|---|
+| K001 | `kit.toml`, a named file or the kit a figure or `extends` names is missing, or a path leaves where it may |
+| K002 | A font's SHA-256 is not the one stated |
+| K003 | A role that is named is not there, a required one is absent, or a `[colors]` name is taken |
+| K004 | A value is not a colour, or a role has no way to get one of its tints |
+| K005 | `kit` is not 1, or the file is not a version 1 kit: syntax, unknown key, wrong type, missing key, a length that is not exact |
+| K006 | No theme of the name asked for |
+| K007 | A symbol outside the subset, or painting outside its bounds |
+
+_New, as for figures:_ each fault gives the file, line and column; an unknown key or name says
+so in its own words and gives the one near name; and where an edit is certain (a misspelt key or
+name, a length to round, a digest that is stale) the fix is applied, checked and offered with the
+file it edits.
+
+## `tympan kit check DIR` (new)
+
+Reads a kit alone: every theme, the contrast of every colour's text on its fill and on paper, of
+paper on its `solid` and of every line on paper, and writes a specimen figure in each theme to look at.
+
+## Compatibility
+
+Within `kit = 1` a new version may add optional keys, tables, shapes and symbol elements whose
+absence means what it meant before. An older `tympan` refuses what it does not know, by name. A
+key that is removed, renamed or given another meaning or default, or a new required key, makes
+`kit = 2`.
+
+The built-in kit gains no colour role within `kit = 1`: a figure or kit may give a new name to a
+colour of its own, and a later release must not take it. Its roles are `blue`, `iris`, `jade`,
+`orange`, `red`, `green`, `pink`, `cyan`, `slate` and `panel`, and a test holds the list. Its
+look may change between releases; a kit that extends it changes with it, and its digest says so.
