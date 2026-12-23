@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use tympan_kit::{Builtin, KitFiles, builtin, resolve};
+use tympan_kit::{Builtin, KIT_FILE, KitFiles, builtin, resolve};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::id::Name;
 use tympan_model::kit::{ArrowHead, ColorRole, FontId, Kit, Rgb8, TextStyle};
@@ -765,4 +765,40 @@ fn k005_a_shape_whose_padding_leaves_its_outline_no_room() {
         "{}",
         faults[0].message
     );
+}
+
+/// The built-in kit with one file changed.
+struct Changed(&'static str, fn(Vec<u8>) -> Vec<u8>);
+
+impl KitFiles for Changed {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let bytes = Builtin.read(path)?;
+        Some(if path == self.0 {
+            (self.1)(bytes)
+        } else {
+            bytes
+        })
+    }
+}
+
+/// A font that the binary also holds is taken unhashed only as it is held: other bytes under
+/// its digest, or another digest for its bytes, are found as before.
+#[test]
+fn k002_holds_for_the_builtin_fonts_too() {
+    let other_bytes = Changed("fonts/DMSans-Variable.ttf", |mut bytes| {
+        if let Some(last) = bytes.last_mut() {
+            *last ^= 1;
+        }
+        bytes
+    });
+    let other_digest = Changed(KIT_FILE, |bytes| {
+        let text = String::from_utf8(bytes).expect("kit.toml is UTF-8");
+        text.replace("8cd08d97e89c24d0", "0000000000000000")
+            .into_bytes()
+    });
+    for kit in [other_bytes, other_digest] {
+        let faults = resolve(&kit, "light").expect_err("a digest that does not match");
+        let first = faults.first().map(summary);
+        assert_eq!(first.as_ref().map(|f| f.0), Some(Code::K002), "{faults:#?}");
+    }
 }
