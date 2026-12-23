@@ -18,6 +18,7 @@ pub mod embed;
 pub mod findings;
 pub mod fixes;
 mod gaps;
+mod kits;
 pub mod markdown;
 mod math;
 pub mod mdreport;

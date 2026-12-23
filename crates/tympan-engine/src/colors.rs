@@ -4,7 +4,7 @@
 //!
 //! [kit format, "[colors]"]: https://github.com/tympan-dev/tympan/blob/main/docs/spec/kit.md#colors
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_kit::{KIT_FILE, Refused};
 use tympan_model::diag::{Code, ColorMove, Diagnostic, Fix, Size, Subject};
@@ -69,6 +69,8 @@ pub(crate) fn moved<'k>(figure: &Figure, kit: &'k Kit) -> Vec<(&'k Name, Moved)>
 pub(crate) struct Drawn {
     /// Whether the check passed.
     pub(crate) passed: bool,
+    /// The line of each colour role in this theme.
+    pub(crate) lines: BTreeMap<Name, Rgb8>,
     /// The figure's colours this theme draws other than written.
     pub(crate) moved: Vec<Name>,
     /// How many texts are low in contrast (W002).
@@ -111,24 +113,24 @@ pub(crate) fn warnings(
             have.checked_rem(100).unwrap_or_default(),
             hex(to),
         );
+        let entry = figure.colors.iter().find(|c| c.name.value == *name);
+        let fix = entry.and_then(|entry| rewrite(source, entry, to, &themes, drawn));
+        // Without a fix there is nothing to do, and the warning says so.
+        let message = match &fix {
+            Some(_) => message,
+            None => format!("{message} {}", left(source, name, from, &themes, drawn)),
+        };
         let mut diagnostic = Diagnostic::new(Code::W011, message);
-        match figure.colors.iter().find(|c| c.name.value == *name) {
-            Some(entry) => {
-                let at = &entry.value;
-                diagnostic
-                    .subjects
-                    .push(figure.subject(None, &at.path, at.span));
-                diagnostic
-                    .fixes
-                    .extend(rewrite(source, entry, to, &themes, drawn));
-            }
-            None => diagnostic.subjects.push(Subject {
+        diagnostic.subjects.push(match entry {
+            Some(entry) => figure.subject(None, &entry.value.path, entry.value.span),
+            None => Subject {
                 id: Some(name.to_string()),
                 path: Some(format!("colors.{name}")),
                 file: KIT_FILE.to_owned(),
                 location: None,
-            }),
-        }
+            },
+        });
+        diagnostic.fixes.extend(fix);
         found.push(diagnostic);
     }
     found
@@ -160,7 +162,28 @@ pub(crate) fn add_alike(found: &mut Vec<Diagnostic>, more: Vec<Diagnostic>, them
     }
 }
 
-/// The drawn line written as the value, offered only if no theme then warns about the colour.
+/// Why a colour that was moved may stay as written: the first theme that draws it so.
+fn left(
+    source: &str,
+    name: &Name,
+    value: Rgb8,
+    themes: &[&str],
+    drawn: &dyn Fn(&[u8], &str) -> Option<Drawn>,
+) -> String {
+    let kept = themes.iter().skip(1).find(|theme| {
+        let line = drawn(source.as_bytes(), theme).and_then(|d| d.lines.get(name).copied());
+        line.is_some_and(|line| tympan_chart::alike_to_the_eye(line, value))
+    });
+    match kept {
+        Some(theme) => format!(
+            "It may be left as it is: the value is kept where it reads, as in the {theme} theme."
+        ),
+        None => "It may be left as it is: the lines are drawn in a shade that is seen.".to_owned(),
+    }
+}
+
+/// The drawn line written as the value, offered only if the theme drawn then keeps it and no
+/// other theme draws the colour noticeably otherwise than before.
 fn rewrite(
     source: &str,
     entry: &StatedColor,
@@ -172,16 +195,20 @@ fn rewrite(
     let at = &entry.value;
     let edit = assign(source, &at.path, Some(at.span), 0, value.clone())?;
     let edited = apply(source, std::slice::from_ref(&edit))?;
+    let name = &entry.name.value;
     let mut canvas = None;
     for (n, &theme) in themes.iter().enumerate() {
         let before = drawn(source.as_bytes(), theme)?;
         let after = drawn(edited.as_bytes(), theme)?;
-        let moved = after.moved.contains(&entry.name.value);
-        if !after.passed || moved || after.faint > before.faint {
-            return None;
-        }
-        if n == 0 {
+        let changed = if n == 0 {
             canvas = after.canvas;
+            after.moved.contains(name)
+        } else {
+            let lines = before.lines.get(name).zip(after.lines.get(name));
+            !lines.is_some_and(|(a, b)| tympan_chart::alike_to_the_eye(*a, *b))
+        };
+        if changed || !after.passed || after.faint > before.faint {
+            return None;
         }
     }
     let old = edit.old.clone().unwrap_or_default();

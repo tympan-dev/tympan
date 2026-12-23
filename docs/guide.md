@@ -58,7 +58,7 @@ lane = "below"
 - Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. An edge
   takes the colour of the box it enters, if that box has a `color`, else grey. Own colours:
   `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`.
-  A line that would not be seen is drawn lighter or darker (dark lifts near-black). Symbols: `store`,
+  A line that would not be seen is drawn lighter or darker. A look of your own: `tympan guide kit`. Symbols: `store`,
   `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps. Every key:
 
 | Table | Keys |

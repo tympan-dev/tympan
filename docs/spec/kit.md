@@ -5,8 +5,7 @@ symbols. A figure says what is in it and where. This file is the definition of t
 
 **Accepted under the owner's delegation on 2026-12-23.** Everything not marked _new_ is what
 `tympan` reads today. _New_ marks what
-[#39](https://github.com/tympan-dev/tympan/issues/39) (`kit = "path"`, fault reports) and
-[#178](https://github.com/tympan-dev/tympan/issues/178) (`kit check`, schema) still have to build.
+[#178](https://github.com/tympan-dev/tympan/issues/178) (`kit check`, schema) still has to build.
 
 ## Three levels
 
@@ -17,7 +16,7 @@ symbols. A figure says what is in it and where. This file is the definition of t
 ```toml
 # figure.toml
 [figure]
-kit = "house"              # the directory house/ beside this file (new)
+kit = "house"              # the directory house/ beside this file
 areas = "api store"
 
 [colors]
@@ -44,7 +43,7 @@ The first of these that is given:
 
 1. `--kit DIR` on the command line, or `kit=DIR` in a Markdown marker.
 2. `[figure] kit` in the figure. `"tympan"` is the built-in kit. Any other value is the path of a
-   kit directory. _New: today it is K001 without `--kit`._
+   kit directory.
 3. The built-in kit `tympan`.
 
 The path of `[figure] kit` is relative to the figure's directory, with `/` between parts; it is not
@@ -54,7 +53,7 @@ figure's repository: the nearest directory at or above the figure's that holds `
 repository that is the figure's directory itself, so the kit lies there or below, and K001 says
 why. The rule is the same for a figure drawn alone and for one in Markdown. A path that breaks a
 rule or leads to no kit is K001 at the figure's line. A chart's data file keeps its stricter rule,
-without `..`. _New._
+without `..`.
 
 The theme is `--theme`, else `[figure] theme`, else `light`.
 
@@ -274,7 +273,7 @@ Every fault of a kit is collected, so one run reports them all.
 | K007 | A symbol outside the subset, or painting outside its bounds |
 | K008 | A figure with `math = true` under a kit without `[math]` |
 
-_New, as for figures:_ each fault gives the file, line and column; an unknown key or name says
+As for figures, each fault gives the file, line and column; an unknown key or name says
 so in its own words and gives the one near name; and where an edit is certain (a misspelt key or
 name, a length to round, a digest that is stale) the fix is applied, checked and offered with the
 file it edits.

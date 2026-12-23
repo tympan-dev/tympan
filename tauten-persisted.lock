@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "4b35d66bf2b78253",
+        "item:crates/tympan-model/src/diag.rs": "535f21e6b7713e71",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -171,7 +171,15 @@
         },
         {
           "disposition": "identical",
-          "to": "0f0e5a7430a7b473",
+          "to": "ebda7381f03bfc5b",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "An edit gains the key file, left out for the figure itself; reports without a kit fix encode to the same bytes."
+        },
+        {
+          "disposition": "identical",
+          "to": "4322e5bc7fcb9382",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

@@ -17,6 +17,8 @@ use tympan_model::kit::{
 use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
 
+use toml::de::{DeTable, DeValue};
+
 use crate::color::{self, Color, Rule};
 use crate::sha256::{Sha256, hex_digest};
 use crate::symbol;
@@ -36,6 +38,8 @@ const HEAD_WIDTH_MILLI: i64 = 5000;
 /// The faults found so far.
 struct Faults {
     out: Vec<Diagnostic>,
+    /// The faults that are about a key itself, not its value, by their place in `out`.
+    keys: BTreeSet<usize>,
 }
 
 impl Faults {
@@ -100,7 +104,9 @@ impl<'a> Node<'a> {
     fn only(&self, faults: &mut Faults, known: &[&str]) {
         for key in self.table.keys() {
             if !known.contains(&key.as_str()) {
-                faults.shape(&self.path_of(key), format!("unknown key `{key}`"));
+                faults.keys.insert(faults.out.len());
+                let meant = near::ending(key, known.iter().copied());
+                faults.shape(&self.path_of(key), format!("unknown key `{key}`{meant}"));
             }
         }
     }
@@ -299,12 +305,34 @@ fn length_of(faults: &mut Faults, path: &str, key: &str, value: &Value, least: i
             0 => "a length of 0 or more",
             _ => "a length above 0",
         };
+        let meant = milli_of(value)
+            .filter(|&m| m >= least && subunits_of(m).is_none())
+            .and_then(rounded)
+            .filter(|&m| m >= least)
+            .map_or_else(|| ".".to_owned(), |m| format!("; write `{}`", decimal(m)));
         faults.shape(
             path,
-            format!("`{key}` must be {range} in scene units that is a multiple of 0.125"),
+            format!("`{key}` must be {range} in scene units that is a multiple of 0.125{meant}"),
         );
     }
     length
+}
+
+/// The multiple of 0.125 nearest to `milli` thousandths, in thousandths.
+fn rounded(milli: i64) -> Option<i64> {
+    milli.checked_add(62)?.div_euclid(125).checked_mul(125)
+}
+
+/// Thousandths written as a TOML number.
+fn decimal(milli: i64) -> String {
+    let sign = if milli < 0 { "-" } else { "" };
+    let milli = milli.unsigned_abs();
+    let whole = milli.checked_div(1000).unwrap_or(0);
+    let part = format!("{:03}", milli.checked_rem(1000).unwrap_or(0));
+    match part.trim_end_matches('0') {
+        "" => format!("{sign}{whole}"),
+        part => format!("{sign}{whole}.{part}"),
+    }
 }
 
 /// A relative path that stays inside the kit.
@@ -353,7 +381,7 @@ fn fonts(faults: &mut Faults, root: Node<'_>, files: &dyn KitFiles, hash: &mut S
             faults.add(
                 Code::K002,
                 &node.path_of("sha256"),
-                format!("`{file}` has SHA-256 {found}, the kit says {digest}"),
+                format!("`{file}` has SHA-256 {found}, the kit says {digest}; write `{found}`."),
             );
             continue;
         }
@@ -396,10 +424,11 @@ fn text_style(faults: &mut Faults, node: Node<'_>, fonts: &Fonts) -> Option<Text
     let font = node.text(faults, "font").and_then(|name| {
         let id = fonts.ids.get(name).copied();
         if id.is_none() {
+            let meant = near::ending(name, fonts.ids.keys().map(String::as_str));
             faults.add(
                 Code::K003,
                 &node.path_of("font"),
-                format!("the kit has no font `{name}`"),
+                format!("the kit has no font `{name}`{meant}"),
             );
         }
         id
@@ -1314,14 +1343,75 @@ fn version(faults: &mut Faults, table: &Table) -> Option<()> {
     }
 }
 
+/// Gives each fault of the kit its place in the kit's own `kit.toml` and that file's name. A
+/// fault at a key the file does not write is put at the nearest table above it that it does.
+fn placed(faults: &mut Faults, files: &dyn KitFiles) {
+    if faults.out.is_empty() {
+        return;
+    }
+    let name = files.name_of(KIT_FILE);
+    let bytes = files.read(KIT_FILE).unwrap_or_default();
+    let text = std::str::from_utf8(&bytes).unwrap_or_default();
+    let root = DeTable::parse(text).ok();
+    let lines = LineIndex::new(text);
+    for (at, diagnostic) in faults.out.iter_mut().enumerate() {
+        for subject in &mut diagnostic.subjects {
+            subject.file.clone_from(&name);
+            if subject.location.is_some() {
+                continue;
+            }
+            let (Some(root), Some(path)) = (&root, &subject.path) else {
+                continue;
+            };
+            let at_key = faults.keys.contains(&at);
+            subject.location =
+                span_of(root.get_ref(), path, at_key).map(|span| Location::new(&lines, span));
+        }
+    }
+}
+
+/// The bytes of the value at the dotted `path`, or with `at_key` of its last key; else of the
+/// deepest table on the way that is written.
+fn span_of(root: &DeTable<'_>, path: &str, at_key: bool) -> Option<Span> {
+    let mut table = root;
+    let mut deepest = None;
+    let mut parts = path.split('.').peekable();
+    while let Some(part) = parts.next() {
+        let Some((key, value)) = table.iter().find(|(k, _)| k.get_ref() == part) else {
+            break;
+        };
+        let range = if at_key && parts.peek().is_none() {
+            key.span()
+        } else {
+            value.span()
+        };
+        deepest = Some(Span::new(range.start, range.end));
+        match value.get_ref() {
+            DeValue::Table(child) => table = child,
+            DeValue::String(_)
+            | DeValue::Integer(_)
+            | DeValue::Float(_)
+            | DeValue::Boolean(_)
+            | DeValue::Datetime(_)
+            | DeValue::Array(_) => break,
+        }
+    }
+    deepest
+}
+
 pub(crate) fn resolve(
     files: &dyn KitFiles,
     wanted: &str,
     stated: &[(&Name, &str)],
     refused: &mut Vec<(usize, Refused)>,
 ) -> Result<Kit, Vec<Diagnostic>> {
-    let mut faults = Faults { out: Vec::new() };
-    match parts(&mut faults, files, wanted, stated, refused) {
+    let mut faults = Faults {
+        out: Vec::new(),
+        keys: BTreeSet::new(),
+    };
+    let parts = parts(&mut faults, files, wanted, stated, refused);
+    placed(&mut faults, files);
+    match parts {
         Some(parts) if faults.out.is_empty() => Kit::new(parts).map_err(|unknown| {
             vec![Diagnostic::new(
                 Code::K003,

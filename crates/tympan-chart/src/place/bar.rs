@@ -19,9 +19,10 @@ use tympan_model::placed::Placed;
 use tympan_model::text::{Measure, literal, outside_math};
 
 use super::{
-    At, LEVEL, LEVEL_DASH, NOWHERE, Obstacles, SIZE, Set, Sheet, Spot, U, baseline, colors, down,
-    grown, level_group, line_box, mix, not_zero, outside, overlap, places, role, series_group,
-    series_name, span, spread, styled, tabular, titles, too_wide, up, with_level, worded,
+    At, LEVEL, LEVEL_DASH, NOWHERE, Obstacles, SIZE, Set, Sheet, Spot, U, baseline, boxed, colors,
+    down, grown, level_group, line_box, mix, not_zero, outside, overlap, places, role,
+    series_group, series_name, span, spread, styled, tabular, titles, too_wide, up, with_level,
+    worded,
 };
 use crate::digits::Digits;
 use crate::scale;
@@ -188,6 +189,96 @@ pub(super) fn place(
             return Ok(placed);
         }
         plan = next;
+    }
+}
+
+/// Where the names over the first group of standing bars go.
+struct Over {
+    line: i32,
+    /// The least clear way between neighbouring names that stand on one level.
+    gap: i32,
+    zero: i32,
+}
+
+/// One name's places, a line each.
+type Lines = Vec<(At, i32, i32)>;
+/// Whether a name may stand at a place.
+type Free<'a> = dyn Fn(&Set, (At, i32, i32)) -> bool + 'a;
+
+impl Over {
+    /// Side by side on one level, each over the middle of its bar, where that leaves `gap`
+    /// between neighbours; else each at the height of its own bar, where that parts them. No
+    /// places at all where neither does, so that the names go to a line of keys.
+    fn names(
+        &self,
+        names: &[Vec<Set>],
+        firsts: &[Option<(Bar, i32)>],
+        free: &Free<'_>,
+    ) -> Vec<Option<Lines>> {
+        let none = || names.iter().map(|_| None).collect();
+        let Some(bars) = firsts.iter().copied().collect::<Option<Vec<_>>>() else {
+            return none();
+        };
+        let tops: Vec<i32> = bars.iter().map(|(b, end)| (*end).min(b.near)).collect();
+        let level = tops.iter().copied().min().unwrap_or(self.zero);
+        let wide: Vec<i32> = names
+            .iter()
+            .map(|rows| rows.iter().map(Set::width).max().unwrap_or(0))
+            .collect();
+        let tall = names.iter().map(Vec::len).max().unwrap_or(1);
+        let apart = self.line.saturating_mul(i32::try_from(tall).unwrap_or(1));
+        for own in [false, true] {
+            let places: Vec<Lines> = names
+                .iter()
+                .zip(&bars)
+                .zip(&tops)
+                .enumerate()
+                .map(|(n, ((rows, (bar, _)), &top))| {
+                    let top = if own { top } else { level };
+                    let at = |side: At, x: i32| -> Lines {
+                        (0..rows.len())
+                            .rev()
+                            .map(|above| {
+                                let above = i32::try_from(above).unwrap_or(0);
+                                let y = top
+                                    .saturating_sub(GAP.saturating_add(8 * U))
+                                    .saturating_sub(above.saturating_mul(self.line));
+                                (side, x, y)
+                            })
+                            .collect()
+                    };
+                    let centred = at(At::Centre, bar.middle());
+                    if !own || rows.iter().zip(&centred).all(|(set, &to)| free(set, to)) {
+                        return centred;
+                    }
+                    // At their own heights a pair of names may reach outwards, over the room
+                    // between the groups.
+                    match (names.len(), n) {
+                        (2, 0) => at(At::Right, bar.c1.saturating_sub(3 * U)),
+                        (2, _) => at(At::Left, bar.c0.saturating_add(3 * U)),
+                        _ => centred,
+                    }
+                })
+                .collect();
+            let parted = if own {
+                tops.windows(2)
+                    .all(|w| matches!(w, [a, b] if a.abs_diff(*b) >= apart.unsigned_abs()))
+            } else {
+                bars.windows(2).zip(wide.windows(2)).all(|(b, w)| {
+                    matches!((b, w), ([(a, _), (b, _)], [wa, wb])
+                        if b.middle().saturating_sub(a.middle())
+                            >= (wa.saturating_add(*wb) >> 1).saturating_add(self.gap))
+                })
+            };
+            let clear = names
+                .iter()
+                .zip(&places)
+                .all(|(rows, places)| rows.iter().zip(places).all(|(set, &at)| free(set, at)));
+            if parted && clear {
+                return places.into_iter().map(Some).collect();
+            }
+        }
+        none()
     }
 }
 
@@ -857,10 +948,6 @@ fn drawn(
         x1: right,
         y1: frame_bottom,
     };
-    if let Some(item) = sheet.items.first_mut() {
-        item.rect = frame;
-        item.slot = frame;
-    }
     let canvas = Rect {
         x0: 0,
         y0: 0,
@@ -870,6 +957,10 @@ fn drawn(
             .saturating_add(margin.right)),
         y1: up(frame.y1.saturating_add(margin.bottom)),
     };
+    if let Some(item) = sheet.items.first_mut() {
+        item.rect = boxed(frame, canvas, margin);
+        item.slot = item.rect;
+    }
 
     // Each category's room, and the bars in it.
     let pitch = down(
@@ -1401,72 +1492,71 @@ fn drawn(
         }
     } else if named {
         let lines = Obstacles::of(&sheet.ops, canvas.x1);
-        for (n, rows) in names.into_iter().enumerate() {
-            let k = all.iter().position(|b| b.series == n && b.row == 0);
-            let Some((k, bar)) = k.and_then(|k| Some((k, all.get(k)?))) else {
-                missed.name = true;
-                continue;
-            };
-            let color = hues.get(n).map_or(kit.ink, |c| c.text);
-            let end = value_ends.get(k).copied().unwrap_or(bar.far);
-            let tall = i32::try_from(rows.len()).unwrap_or(1);
-            for (i, written) in rows.into_iter().enumerate() {
-                let i = i32::try_from(i).unwrap_or(0);
-                let (spot, fits) = if stack {
-                    // Over its part of the first pile, lying.
+        // Each name's bar of the first group, with where its value ends.
+        let firsts: Vec<Option<(Bar, i32)>> = (0..names.len())
+            .map(|n| {
+                let k = all.iter().position(|b| b.series == n && b.row == 0)?;
+                let bar = *all.get(k)?;
+                Some((bar, value_ends.get(k).copied().unwrap_or(bar.far)))
+            })
+            .collect();
+        let free = |set: &Set, (at, x, y): (At, i32, i32)| {
+            let spot = Spot { set, at, x, y };
+            clear_of(&shapes, spot.ink())
+                && sheet.free(&lines, std::slice::from_ref(&spot), plot, U)
+        };
+        let spots: Vec<Option<Vec<(At, i32, i32)>>> = if stack {
+            // Over its part of the first pile, lying.
+            names
+                .iter()
+                .zip(&firsts)
+                .map(|(rows, first)| {
+                    let (bar, _) = (*first)?;
                     let x = bar.near.saturating_add(bar.far) >> 1;
                     let y = bar.c0.saturating_sub((line >> 1).saturating_add(6 * U));
                     let wide = bar.far.saturating_sub(bar.near).saturating_abs();
-                    (centred(&written, At::Centre, x, y), written.width() <= wide)
-                } else if turn.across {
-                    let x = end.saturating_add(GAP.saturating_mul(outward(bar)));
-                    let side = if outward(bar) > 0 {
+                    rows.iter()
+                        .map(|w| {
+                            let spot = centred(w, At::Centre, x, y);
+                            let at = (spot.at, spot.x, spot.y);
+                            (w.width() <= wide && free(w, at)).then_some(at)
+                        })
+                        .collect()
+                })
+                .collect()
+        } else if turn.across {
+            names
+                .iter()
+                .zip(&firsts)
+                .map(|(rows, first)| {
+                    let (bar, end) = (*first)?;
+                    let x = end.saturating_add(GAP.saturating_mul(outward(&bar)));
+                    let side = if outward(&bar) > 0 {
                         At::Left
                     } else {
                         At::Right
                     };
-                    (centred(&written, side, x, bar.middle()), true)
-                } else {
-                    // Over its bar of the first group and its value.
-                    let top = all
-                        .iter()
-                        .zip(&value_ends)
-                        .filter(|(b, _)| b.row == 0)
-                        .map(|(b, &e)| e.min(b.near))
-                        .min()
-                        .unwrap_or(zero);
-                    let slot = thick.saturating_add(inner).saturating_sub(U);
-                    // A pair of names may reach outwards, over the room between the groups.
-                    let (side, x, fits) = match (series, n) {
-                        (2, 0) => (At::Right, bar.c1.saturating_sub(3 * U), true),
-                        (2, _) => (At::Left, bar.c0.saturating_add(3 * U), true),
-                        (1, _) => (At::Centre, bar.middle(), written.width() <= slot),
-                        _ => {
-                            let apart = written.width().saturating_add(8 * U) <= slot;
-                            (At::Centre, bar.middle(), apart)
-                        }
-                    };
-                    let above = tall.saturating_sub(1).saturating_sub(i);
-                    let y = top
-                        .saturating_sub(GAP.saturating_add(4 * U))
-                        .saturating_sub(4 * U)
-                        .saturating_sub(above.saturating_mul(line));
-                    let spot = Spot {
-                        set: &written,
-                        at: side,
-                        x,
-                        y,
-                    };
-                    (spot, fits)
-                };
-                let fits = fits
-                    && clear_of(&shapes, spot.ink())
-                    && sheet.free(&lines, std::slice::from_ref(&spot), plot, U);
-                if !fits {
-                    missed.name = true;
-                    continue;
-                }
-                let (at, x, y) = (spot.at, spot.x, spot.y);
+                    rows.iter()
+                        .map(|w| {
+                            let spot = centred(w, side, x, bar.middle());
+                            let at = (spot.at, spot.x, spot.y);
+                            free(w, at).then_some(at)
+                        })
+                        .collect()
+                })
+                .collect()
+        } else {
+            let gap = strong.size.saturating_mul(3).div_euclid(2);
+            let over = Over { line, gap, zero };
+            over.names(&names, &firsts, &free)
+        };
+        for ((n, rows), spots) in names.into_iter().enumerate().zip(spots) {
+            let Some(spots) = spots else {
+                missed.name = true;
+                continue;
+            };
+            let color = hues.get(n).map_or(kit.ink, |c| c.text);
+            for (written, (at, x, y)) in rows.into_iter().zip(spots) {
                 let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
                 sheet.label(written, at, x, y, color, Some(0), what);
             }
