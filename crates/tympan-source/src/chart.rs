@@ -1332,6 +1332,7 @@ pub(crate) fn named_in_a_chart(text: &str, chart: &Name) -> Option<ItemRef> {
     let part = match rest {
         "subtitle" => ChartPart::Subtitle,
         "y" => ChartPart::Drawn(Drawn::Grid),
+        "x.title" => ChartPart::XTitle,
         "y.title" => ChartPart::YTitle,
         _ => {
             let (kind, rest) = rest.split_once('[')?;

@@ -781,3 +781,17 @@ fn a_moved_name_is_judged_where_it_lands_and_may_be_excused() {
     let (ok, json, _) = report(&format!("{chart}{}", allow("c.nothing")), Want::Svg);
     assert!(!ok && json.contains("\"S013\""), "{json}");
 }
+
+#[test]
+fn an_exception_may_name_each_title_of_the_axes() {
+    for title in ["c.x.title", "c.y.title"] {
+        let source = format!(
+            "{}[[allow]]\ncode = \"G005\"\nitems = [\"{title}\", \"c.x[0]\"]\nreason = \"r\"\n",
+            timed(&["2026-01-01", "2026-01-02"], "\"t\"")
+        );
+        // The name is known, so what is wrong is only that nothing needs the exception.
+        let (ok, json, _) = report(&source, Want::Svg);
+        assert!(!ok && json.contains("\"A001\""), "{title}: {json}");
+        assert!(!json.contains("\"S013\""), "{title}: {json}");
+    }
+}
