@@ -161,6 +161,11 @@ offered is the very bytes that were run.
   lane: another side or lane. A waypoint: moved by the distance the message gives. Then removing
   the override. An edge that no override explains may be given a lane, or another leg for its
   label. A misspelt key, id, lane or port that does not parse: the one the message means.
+- **Another word for a thing.** A word people write that is no name, listed by the kit under
+  `[color_words]` for its colours, or by Tympan for its shapes (`database` for `cylinder`): the
+  message says `; its purple is` and the name, and that name is the fix. It is a suggestion and
+  never an alias, so a source has one way to say a thing. Where no name is an honest match, no
+  word is listed.
 - **A misspelt name.** A colour, box or edge style, text role, symbol, theme or shape that does
   not exist, with exactly one close name (at most a third of the letters differ, a swap of
   neighbours counts once, case not at all): that name. With none or with several close, no fix:

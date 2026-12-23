@@ -1,0 +1,7 @@
+# K003: words for a colour role the themes do not have.
+kit = 1
+name = "words"
+extends = "tympan"
+
+[color_words]
+mauve = ["lilac"]

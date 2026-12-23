@@ -17,6 +17,10 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Changed
 
+- A word that is no misspelling but names a thing the kit calls otherwise is told that name, with
+  the tried fix: `purple` and `violet` are `iris`, `teal` is `cyan`, `navy` is `blue`, `grey` and
+  `gray` are `slate`, `database` and `db` are a `cylinder`. A kit lists its own words under
+  `[color_words]`; they are not aliases ([#81](https://github.com/tympan-dev/tympan/issues/81)).
 - Lines keep to the outlines of shaped boxes: ports are spread along what a side offers, a side
   with one point takes one line and the others go to another side, so far fewer figures with
   shapes are refused as G017 ([#124](https://github.com/tympan-dev/tympan/issues/124)).

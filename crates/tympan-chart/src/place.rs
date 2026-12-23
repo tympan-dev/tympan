@@ -16,7 +16,6 @@ use tympan_model::figure::Figure;
 use tympan_model::geom::{Point, Rect};
 use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
 use tympan_model::kit::{ColorRole, Feature, Kit, Rgb8, TextStyle};
-use tympan_model::near;
 use tympan_model::placed::Placed;
 use tympan_model::span::{Located, Span};
 use tympan_model::text::{Measure, Run, TextError};
@@ -978,8 +977,7 @@ fn role(
 }
 
 fn no_colour(kit: &Kit, path: &str, name: &str) -> String {
-    let ending = near::ending(name, kit.colors.keys().map(Name::as_str));
-    format!("{path}: the kit has no colour `{name}`{ending}")
+    format!("{path}: the kit has no colour `{name}`{}", kit.color_ending(name))
 }
 
 /// The most decimals any value of a series is written with.

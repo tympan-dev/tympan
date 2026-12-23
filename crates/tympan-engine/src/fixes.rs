@@ -1448,7 +1448,12 @@ fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut
             continue;
         }
         let message = &diagnostic.message;
-        let word = suggested(message, "did you mean `").or_else(|| suggested(message, "; write `"));
+        let word = suggested(message, "did you mean `")
+            .or_else(|| suggested(message, "; write `"))
+            .or_else(|| {
+                let its = message.split_once("; its ")?.1;
+                suggested(its, " is `")
+            });
         let span = diagnostic
             .subjects
             .first()
