@@ -17,6 +17,12 @@ on Linux x86_64 only.
   math (W012) and a forgotten switch (W013) are warnings. `tympan guide math` is the guide to it,
   and a kit names its math font in `[math]`
   ([#95](https://github.com/tympan-dev/tympan/issues/95)).
+- Five more box shapes, sized from their words: diamond, pill, oval, circle and person
+  ([#124](https://github.com/tympan-dev/tympan/issues/124)).
+- Layout sizes a diamond, pill, oval or circle from its words, centres its neighbours in a row
+  instead of stretching them to its height, seats a person's body on the middle of its row so
+  that its lines run level, and refuses a fixed size that cannot hold the words
+  ([#124](https://github.com/tympan-dev/tympan/issues/124)).
 - `tympan kit check DIR` reads a kit alone: its faults, the contrast of every colour in every
   theme, and a specimen figure to look at
   ([#178](https://github.com/tympan-dev/tympan/issues/178)). `kits/drafting` passes it: two of

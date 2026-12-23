@@ -143,6 +143,13 @@ fn a_word_for_a_thing_is_told_its_name() {
             "cylinder",
         ),
         (r#"label = "Mix""#, r#"style = "db""#, "db", "cylinder"),
+        (
+            r#"label = "Mix""#,
+            r#"shape = "rhombus""#,
+            "rhombus",
+            "diamond",
+        ),
+        (r#"label = "Mix""#, r#"style = "actor""#, "actor", "person"),
     ] {
         let (_, message, fixed) = said(&with(after, wrong));
         assert!(

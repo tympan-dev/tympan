@@ -184,7 +184,12 @@
             "cylinder",
             "document",
             "hexagon",
-            "queue"
+            "queue",
+            "diamond",
+            "pill",
+            "oval",
+            "circle",
+            "person"
           ]
         },
         "text": {
