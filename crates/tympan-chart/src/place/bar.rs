@@ -19,7 +19,7 @@ use tympan_model::text::Measure;
 
 use super::{
     At, LEVEL, LEVEL_DASH, NOWHERE, Obstacles, SIZE, Set, Sheet, Spot, U, baseline, colors, down,
-    grown, level_group, mix, not_zero, outside, overlap, places, role, series_group, spread,
+    grown, level_group, mix, not_zero, outside, overlap, places, role, series_group, span, spread,
     styled, tabular, titles, too_wide, up, worded,
 };
 use crate::digits::Digits;
@@ -429,14 +429,12 @@ fn drawn(
 
     // Every text, before any place is chosen.
     let places_of = chart.series.iter().map(places).max().unwrap_or(0);
-    let long = Number::whole(10_000).parts();
-    let grouped = low.saturating_abs() >= long || high.saturating_abs() >= long;
     // Zero is written `0`, however many decimals the others take.
     let word = |v: Number| {
         if v.parts() == 0 {
-            worded(chart, Number::whole(0), 0, grouped)
+            worded(chart, Number::whole(0), 0)
         } else {
-            worded(chart, v, places_of, grouped)
+            worded(chart, v, places_of)
         }
     };
     let set = |sheet: &Sheet<'_>, text: &str, style: &TextStyle| {
@@ -496,7 +494,7 @@ fn drawn(
     let mut level_width = 0;
     for (n, level) in chart.lines.iter().enumerate() {
         let Some(label) = &level.label else { continue };
-        let value = worded(chart, level.y.value, places_of, grouped);
+        let value = worded(chart, level.y.value, places_of);
         let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
         let text = label.value.replace("{y}", &value);
         let written = sheet
@@ -508,8 +506,8 @@ fn drawn(
     for (n, band) in chart.bands.iter().enumerate() {
         let Some(label) = &band.label else { continue };
         let (a, b) = band.y.value;
-        let a_text = styled(a, places_of.max(a.places()), grouped);
-        let range = format!("{a_text} to {}", worded(chart, b, places_of, grouped));
+        let a_text = styled(a, places_of.max(a.places()));
+        let range = format!("{a_text} to {}", worded(chart, b, places_of));
         let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
         let text = label.value.replace("{y}", &range);
         let written = sheet
@@ -724,8 +722,17 @@ fn drawn(
         0
     };
 
+    // The names of spans: in rows over standing bars, in a column beside lying ones.
+    let span_names = span::names(&sheet, figure, chart, kit, &strong)?;
+    let span_column = span_names.iter().map(|n| n.set.width()).max().unwrap_or(0);
+    let mut span_places = Vec::new();
+    let mut span_top = 0;
+    // What a span's tint covers from top to bottom under standing bars.
+    let mut span_bounds = (0, 0);
     let bottom_labels;
     let (c_start, c_end, v_start, v_end, frame_bottom);
+    // Where a lying span's tint starts.
+    let names_edge = left.saturating_add(texts.widest).saturating_add(4 * U);
     if turn.across {
         if texts.widest > category_room {
             return Err(too_long(texts.widest));
@@ -742,7 +749,12 @@ fn drawn(
                 // The zero line stands at this end: its ink stays in the chart.
                 (tick_width >> 1).max(U)
             })
-            .saturating_sub(marks_after);
+            .saturating_sub(marks_after)
+            .saturating_sub(if span_column > 0 {
+                span_column.saturating_add(16 * U)
+            } else {
+                0
+            });
         // Names of the lines stand above the plot, a row each.
         let rows = i32::try_from(levels.len()).unwrap_or(0);
         plot_top = plot_top.saturating_add(rows.saturating_mul(line));
@@ -784,6 +796,23 @@ fn drawn(
         let height = up(chart.size.as_ref().map_or(SIZE.1, |s| s.value.1));
         let foot = top.saturating_add(height);
         bottom_labels = line.saturating_mul(lines_of).saturating_add(6 * U);
+        let room = down(x1.saturating_sub(x0).checked_div(count).unwrap_or(0));
+        let middle = |n: usize| {
+            let (from, to) = chart.spans.get(n).map_or((0, 0), |s| s.x.value);
+            let halves = from.saturating_add(to).saturating_add(1);
+            let half = i128::from(room >> 1);
+            x0.saturating_add(i32::try_from(halves.saturating_mul(half)).unwrap_or(0))
+        };
+        let (places, rows) = span::rows(figure, chart, &span_names, middle, (x0, x1))?;
+        span_places = places;
+        span_top = plot_top;
+        if rows > 0 {
+            let rows = i32::try_from(rows).unwrap_or(0);
+            plot_top = plot_top
+                .saturating_add(rows.saturating_mul(up(strong.line_height)))
+                .saturating_add(8 * U);
+        }
+        let under_names = plot_top;
         // Names over the first group stand a line above its values.
         if named && !stack && plan.naming != Naming::Key {
             let tall = if plan.naming == Naming::Wrapped { 2 } else { 1 };
@@ -807,6 +836,7 @@ fn drawn(
             v1 = foot.saturating_sub(tail.max(under));
         }
         (c_start, c_end, v_start, v_end, frame_bottom) = (x0, x1, v0, v1, foot);
+        span_bounds = (under_names, v0.max(v1));
     }
     let frame = Rect {
         x0: left,
@@ -963,6 +993,47 @@ fn drawn(
     let v_rect = |a: i32, b: i32| turn.rect(c_start, c_end, a, b);
 
     // Bands behind the bars, then the bars, the zero line and the reference lines.
+    for (span, fill) in chart.spans.iter().zip(span::tints(figure, chart, kit)?) {
+        // Its categories' whole room, less a hair between neighbouring spans.
+        let at = |v: i128| {
+            let v = i32::try_from(v).unwrap_or(0);
+            c_start.saturating_add(v.saturating_mul(pitch))
+        };
+        let (from, to) = span.x.value;
+        let near = at(from).saturating_add(2 * U);
+        let far = at(to.saturating_add(1)).saturating_sub(2 * U);
+        let shape = if turn.across {
+            turn.rect(near, far, names_edge, right)
+        } else {
+            turn.rect(near, far, span_bounds.0, span_bounds.1)
+        };
+        sheet.draw(OpKind::Polygon {
+            points: corners(shape),
+            fill,
+        });
+    }
+    if turn.across {
+        for name in span_names {
+            let (from, to) = chart.spans.get(name.span).map_or((0, 0), |s| s.x.value);
+            let halves = i32::try_from(from.saturating_add(to).saturating_add(1)).unwrap_or(0);
+            let middle = c_start.saturating_add(halves.saturating_mul(pitch >> 1));
+            let spot = centred(&name.set, At::Right, right.saturating_sub(4 * U), middle);
+            let (side, x, y) = (spot.at, spot.x, spot.y);
+            let at = chart.bands.len().saturating_add(name.span);
+            let what = ItemRef::Chart(chart.name.value.clone(), ChartPart::Band(at));
+            sheet.label(name.set, side, x, y, name.color, Some(0), what);
+        }
+    } else {
+        span::label(
+            &mut sheet,
+            chart,
+            span_names,
+            &span_places,
+            span_top,
+            &strong,
+            |set| baseline(set, &strong),
+        );
+    }
     for band in &chart.bands {
         let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
         let (a, b) = band.y.value;
@@ -1526,7 +1597,7 @@ fn drawn(
                 under.extend(sheet.upright(ends, x, grid));
             }
         }
-        let at = chart.bands.len();
+        let at = chart.bands.len().saturating_add(chart.spans.len());
         sheet.ops.splice(at..at, under);
     }
 

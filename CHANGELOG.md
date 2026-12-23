@@ -9,6 +9,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- A warning, W010, for a series that lies under another along more than half of its length
+  ([#159](https://github.com/tympan-dev/tympan/issues/159)).
+- Charts take bands over a span of x, `bands = [{ x = [from, to], label = "..." }]`: numbers,
+  dates or categories, named once for every span that carries the same label
+  ([#158](https://github.com/tympan-dev/tympan/issues/158)).
 - Bar charts: `kind = "bar"` with grouped, stacked and horizontal bars over categories in the
   order written, values at the bars, stack totals that add up exactly, and names on the bars
   before a key. Bars start at zero (G015). Category names that do not fit are refused with
@@ -30,6 +35,8 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Changed
 
+- Charts write every number of four digits or more with its separators, on axes, at values and in
+  labels alike ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - Charts write negative numbers with the minus sign (U+2212), not a hyphen
   ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - A word that is no misspelling but names a thing the kit calls otherwise is told that name, with
