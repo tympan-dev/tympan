@@ -1,7 +1,7 @@
 ---
 rfc: "2026-12-23-type-on-the-grid"
 title: "Type on the grid: whole baselines, capital centring, fitted heights and light text"
-status: draft
+status: accepted
 implementation: not-started
 authors:
   - claude
@@ -345,7 +345,7 @@ among them, since the owner judges by those.
 
 ## Unresolved questions
 
-None that blocks. Three choices are proposed above and are the acceptor's to change; each is
+None. Three choices were proposed above and accepted as they stand; each is
 cheap to change before #189 lands and costly after, since it changes every render again:
 
 - **`fit` is kernel code** with T8. It is the first kernel function about letters, though it
@@ -366,3 +366,6 @@ tenth of its height should be left unfitted (none was seen to look wrong).
   tested and looked at; a letter takes only the lines it reaches; formulas are not fitted. The
   three choices above are proposed, not decided: acceptance is the coordinator's, under the
   owner's delegation.
+- 2026-12-23: Accepted under the owner's delegation (#186), with the three choices as proposed: `fit`
+  is kernel code with T8, the plain SVG is fitted for its own size, and light text is mixed by the
+  size of the type. Open to the owner's revision, who sees figures 05 and 10 before and after.

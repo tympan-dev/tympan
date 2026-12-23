@@ -328,7 +328,7 @@ and #189 change every render: land them between two releases, not across one, an
 gallery once at the end.
 
 The RFC (#186, [Type on the grid](../rfcs/2026-12-23-type-on-the-grid.md)) covers #187, #188 and
-#189. It is a draft; it proposes three choices and leaves none open.
+#189. It was accepted on 2026-12-23 with the three choices it proposes.
 
 ## Not checked
 
