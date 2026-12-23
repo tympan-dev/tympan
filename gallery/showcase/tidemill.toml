@@ -1,0 +1,20 @@
+[figure]
+title = "A tide mill grinds while the sea is out"
+alt = "Sea and mill pond height over a day. The pond fills with the tide, holds while the sea falls, then drains through the wheel."
+
+[chart.tide]
+subtitle = "Height of water, metres"
+x = "time"
+y = { from = 0 }
+bands = [{ y = [0, 1.2], label = "Mud showing" }]
+series = [
+  { column = "sea", label = "Sea", color = "blue" },
+  { column = "pond", label = "Mill pond", color = "jade" },
+]
+marks = [
+  { x = "2026-03-01T04:30", series = "pond", label = "Gates shut", note = "the pond is full" },
+  { x = "2026-03-01T06:30", series = "pond", label = "Wheel turns", note = "grinding begins" },
+  { x = "2026-03-01T12:30", series = "pond", label = "Wheel stops", note = "too little fall" },
+]
+data = "tidemill.csv"
+size = [900, 400]
