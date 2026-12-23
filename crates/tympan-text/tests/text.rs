@@ -294,6 +294,49 @@ fn capitals_and_clusters() {
 }
 
 #[test]
+fn typewriter_marks_are_set_as_a_compositor_sets_them() {
+    let fonts = fonts_of(SANS);
+    let plain = style(16, 400);
+    let set = |line: &str| fonts.run(line, &plain).unwrap().text;
+    assert_eq!(set("Ship's log"), "Ship\u{2019}s log");
+    assert_eq!(set("\"quoted\""), "\u{201C}quoted\u{201D}");
+    assert_eq!(set("'90s"), "\u{2019}90s");
+    assert_eq!(set("wait..."), "wait\u{2026}");
+    // Feet and inches, a range and a typed dash stay as written.
+    for written in ["5' 10\"", "5-7", "a -- b"] {
+        assert_eq!(set(written), written);
+    }
+    // In a role set in capitals too.
+    let upper = TextStyle {
+        uppercase: true,
+        ..plain.clone()
+    };
+    let run = fonts.run("ship's \"log\"", &upper).unwrap();
+    assert_eq!(run.text, "SHIP\u{2019}S \u{201C}LOG\u{201D}");
+    // Words that follow a formula do not open with an apostrophe.
+    let after = fonts.run_after("'s value", &plain, 'x').unwrap();
+    assert_eq!(after.text, "\u{2019}s value");
+    assert_eq!(set("'s value"), "\u{2019}s value");
+    assert_eq!(set("'so' it is"), "\u{2018}so\u{2019} it is");
+    assert_eq!(
+        fonts.run_after("\" she said", &plain, 'x').unwrap().text,
+        "\u{201D} she said"
+    );
+}
+
+#[test]
+fn a_missing_glyph_after_a_mark_is_named_by_its_byte_as_written() {
+    let fonts = fonts_of(SANS);
+    let missing = |line: &str| match fonts.run(line, &style(16, 400)) {
+        Err(TextError::MissingGlyph { cluster }) => cluster,
+        other => panic!("{line:?} gave {other:?}"),
+    };
+    // The apostrophe is one byte as written and three as set; the ellipsis three and three.
+    assert_eq!(missing("it's \u{4e2d}"), 5);
+    assert_eq!(missing("\"it's\"... \u{4e2d}"), 10);
+}
+
+#[test]
 fn blank_lines_paint_nothing() {
     let fonts = fonts_of(SANS);
     for line in ["", "   "] {
