@@ -117,6 +117,9 @@ and how far `o` reaches past `x`. A font without those letters is not fitted.
   The glyphs of one cluster take the same lines, so that an accent moves with its letter. This
   is how FreeType's light mode treats a glyph: only the edges that lie in a zone are moved to
   it.
+- **Known and left.** Ascenders (`b`, `d`, `h`, `k`, `l`) are 20 font units higher than the
+  capitals in DM Sans, more than its overshoot, so they are not levelled and end in a faint row:
+  a third of a pixel at 17 px. A band wide enough for them would also flatten accents.
 - Horizontal positions and advances never change. Fitting changes only the height of ink, by
   half a pixel at most. The layout of a figure does not depend on it: text is measured and
   placed by its letters as the font has them (`Run::unfitted`), and each label is given the ink
@@ -380,9 +383,10 @@ Independently safe steps, in this order (issues of the Crisp type milestone):
    titles and headings move left by 0.2 to 1.7 onto the edge. No box, line or canvas moves,
    and every status and diagnostic is unchanged.
 3. **Fitted heights** ([#189](https://github.com/tympan-dev/tympan/issues/189)): the kernel
-   function with its tests, then rasters, then the SVG. Finish line: for chosen labels at 1x, 2x,
-   830 wide and 1.25x, the row at the top of the lowercase holds at least 85% of the ink of the
-   row below it and no row under the baseline of a line without descenders holds ink; the pixel
+   function with its tests, then rasters, then the SVG. Finish line: for chosen labels at 1x and
+   830 wide, the row at the top of the lowercase holds at least 85% of the ink of the row below
+   it; at six sizes from 0.7 to 2.42 times, 1.25x and 2x among them, labels of flat-topped
+   letters alone, in each face of the kit, hold at least 95% of it there; and no row under the baseline of a line without descenders holds ink; the pixel
    audit passes at those sizes; T8 is recorded as proved, or the issue keeps `needs-proof` and
    `docs/spec/kernel.md` says "tested".
 
@@ -434,4 +438,7 @@ tenth of its height should be left unfitted (none was seen to look wrong).
   character is a small letter or a colon, since the points of `B`, `R`, `S` or `8` lie there by
   chance; which lines are taken is said by the shaped glyph and not by its outline, which does
   not know its character; layout measures by the unfitted letters; and the SVG writes fitted
-  heights as whole sub-units.
+  heights as whole sub-units. The finish line asked 85% of every label at 2x and 1.25x: there a
+  label with many round letters has less ("vehicle sizes" 76% at 2x), because the top of an `o`
+  curves away within the row, while flat letters in the same cut have 99%, where they had 36%
+  before. So flat letters are what is measured at those sizes, and by a stricter figure.

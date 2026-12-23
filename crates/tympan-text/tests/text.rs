@@ -98,7 +98,8 @@ fn path_points(commands: &[PathCommand]) -> Vec<Point> {
 }
 
 /// Asserts that the run's rectangle holds both the font's points and the path export draws
-/// before its heights are fitted (`tests/heights.rs` has the fitted ones), and is no looser than a font unit and a sub-unit on any side.
+/// before its heights are fitted (`tests/heights.rs` has the fitted ones), and is no looser than
+/// a font unit and a sub-unit on any side.
 fn assert_contains_ink(fonts: &Fonts, run: &Run, label: &str) {
     // Both sides are multiplied by upem, so nothing is divided. Every value is an f32 point
     // plus a small integer times an integer below 2^24, which f64 holds exactly.
