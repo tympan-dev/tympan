@@ -204,6 +204,8 @@ pub enum XColumn {
         /// The points, in the unit the form says.
         at: Vec<i64>,
     },
+    /// The categories of a bar chart, each once, in the order written.
+    Names(Vec<String>),
 }
 
 impl XColumn {
@@ -213,6 +215,7 @@ impl XColumn {
         match self {
             XColumn::Numbers(values) => values.len(),
             XColumn::Times { at, .. } => at.len(),
+            XColumn::Names(names) => names.len(),
         }
     }
 
@@ -335,6 +338,37 @@ pub struct ValueAxis {
     pub to: Option<Located<Number>>,
 }
 
+/// What a chart draws its values as.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Kind {
+    /// A line through each series.
+    #[default]
+    Line,
+    /// A bar for each value, from zero.
+    Bar,
+}
+
+/// How a bar chart is laid out.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Bars {
+    /// The series pile from zero instead of standing side by side.
+    pub stack: bool,
+    /// Categories down the left and values across.
+    pub horizontal: bool,
+    /// Each value is written by its bar.
+    pub values: bool,
+}
+
+impl Default for Bars {
+    fn default() -> Bars {
+        Bars {
+            stack: false,
+            horizontal: false,
+            values: true,
+        }
+    }
+}
+
 /// One `[chart.<id>]`, its data included.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Chart {
@@ -344,7 +378,11 @@ pub struct Chart {
     pub span: Span,
     /// A line under the figure's title.
     pub subtitle: Option<Located<String>>,
-    /// The x column, strictly increasing.
+    /// What the values are drawn as.
+    pub kind: Kind,
+    /// How bars are laid out; read only for [`Kind::Bar`].
+    pub bars: Bars,
+    /// The x column: strictly increasing, or for bars the categories as written.
     pub x: XColumn,
     /// The y axis.
     pub y: ValueAxis,

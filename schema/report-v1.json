@@ -123,6 +123,9 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "type": "string"
+          },
           "rows": {
             "type": "integer"
           },
@@ -158,6 +161,7 @@
         },
         "required": [
           "id",
+          "kind",
           "rows",
           "series",
           "tested_only"

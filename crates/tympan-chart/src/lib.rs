@@ -17,12 +17,13 @@ pub mod stroke;
 use std::collections::BTreeMap;
 
 use tympan_kernel::{Role, Scene};
-use tympan_model::chart::Chart;
+use tympan_model::chart::{Chart, Kind};
 use tympan_model::diag::{ChartSummary, Code, Diagnostic, SeriesSummary};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
 use tympan_model::geom::Rect;
-use tympan_model::id::ItemTable;
+use tympan_model::id::{ChartPart, ItemRef, ItemTable};
+use tympan_model::kit::Rgb8;
 use tympan_model::span::Span;
 
 pub use place::{Widening, place, widenings};
@@ -143,6 +144,104 @@ pub fn findings(
             touching = touching.saturating_add(1);
         }
     }
+    found.extend(on_bars(figure, chart, scene, items, drawing));
+    found
+}
+
+/// The fill of each bar, in drawing order, with its series and row.
+fn bars<'a>(
+    chart: &'a Chart,
+    drawing: &'a Drawing,
+) -> impl Iterator<Item = ((usize, usize), Rect, Rgb8)> + 'a {
+    let which = match chart.kind {
+        Kind::Bar => place::fills(chart),
+        Kind::Line => Vec::new(),
+    };
+    let fills = drawing.ops.iter().filter_map(|op| match &op.kind {
+        OpKind::Polygon { points, fill } => {
+            let (a, b) = (points.first()?, points.get(2)?);
+            let rect = Rect {
+                x0: a.x.min(b.x),
+                y0: a.y.min(b.y),
+                x1: a.x.max(b.x),
+                y1: a.y.max(b.y),
+            };
+            Some((rect, *fill))
+        }
+        OpKind::Rule { .. }
+        | OpKind::Line { .. }
+        | OpKind::Dot { .. }
+        | OpKind::Rect { .. }
+        | OpKind::Route { .. }
+        | OpKind::Head { .. }
+        | OpKind::Glyphs { .. }
+        | OpKind::Outline { .. }
+        | OpKind::Symbol { .. } => None,
+    });
+    which
+        .into_iter()
+        .zip(fills.skip(chart.bands.len()))
+        .map(|(of, (rect, fill))| (of, rect, fill))
+}
+
+/// G013 for a label that touches a bar: it stands wholly outside every bar, or wholly inside
+/// the one whose value it is.
+fn on_bars(
+    figure: &Figure,
+    chart: &Chart,
+    scene: &Scene,
+    items: &ItemTable,
+    drawing: &Drawing,
+) -> Vec<Diagnostic> {
+    let fills: Vec<_> = bars(chart, drawing).collect();
+    let mut found = Vec::new();
+    for (n, item) in scene.items.iter().enumerate() {
+        if item.role != Role::Label || found.len() >= SHOWN {
+            continue;
+        }
+        let Some(what) = items.get(n) else { continue };
+        let r = item.rect;
+        let own = match what {
+            ItemRef::Chart(_, ChartPart::Value(series, row)) => Some((*series, *row)),
+            ItemRef::Chart(..)
+            | ItemRef::Figure
+            | ItemRef::Box(_)
+            | ItemRef::BoxLabel(_)
+            | ItemRef::BoxNote(_)
+            | ItemRef::Edge(_)
+            | ItemRef::EdgeLabel(_)
+            | ItemRef::EndLabel(..)
+            | ItemRef::EdgeMark(_) => None,
+        };
+        let touched = fills.iter().find(|(of, f, _)| {
+            let gap = stroke::INK_GAP;
+            let meets = r.x0.saturating_sub(gap) < f.x1
+                && f.x0 < r.x1.saturating_add(gap)
+                && r.y0.saturating_sub(gap) < f.y1
+                && f.y0 < r.y1.saturating_add(gap);
+            let inside = r.x0 >= f.x0.saturating_add(gap)
+                && r.x1 <= f.x1.saturating_sub(gap)
+                && r.y0 >= f.y0.saturating_add(gap)
+                && r.y1 <= f.y1.saturating_sub(gap);
+            meets && !(inside && own == Some(*of))
+        });
+        if let Some(((series, row), _, _)) = touched {
+            let mut diagnostic = Diagnostic::new(
+                Code::G013,
+                format!(
+                    "The label {} touches the bar of {}.series[{series}] at {}. Shorten the \
+                     label, or give the chart a larger `size`.",
+                    figure.report_id(what),
+                    chart.name.value,
+                    scale::moment(&chart.x, *row),
+                ),
+            );
+            diagnostic
+                .subjects
+                .push(figure.subject(Some(what), &chart.name.path, chart.name.span));
+            found.push(diagnostic);
+        }
+    }
     found
 }
 
@@ -165,7 +264,8 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
                 let n = group.saturating_sub(chart.series.len().saturating_add(1));
                 lines.push((from.y, *width >> 1, n));
             }
-            OpKind::Polygon { points, .. } => {
+            // The bands are the first fills; bars and keys follow.
+            OpKind::Polygon { points, .. } if bands < chart.bands.len() => {
                 edges.extend(points.first().map(|p| (p.y, bands)));
                 edges.extend(points.get(2).map(|p| (p.y, bands)));
                 bands = bands.saturating_add(1);
@@ -176,6 +276,7 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
             | OpKind::Rect { .. }
             | OpKind::Route { .. }
             | OpKind::Head { .. }
+            | OpKind::Polygon { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Outline { .. }
             | OpKind::Symbol { .. } => {}
@@ -257,11 +358,18 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
             | OpKind::Symbol { .. } => None,
         })
     };
+    let filled: Vec<_> = bars(chart, drawing).collect();
     let stated: Vec<_> = chart
         .series
         .iter()
         .enumerate()
-        .filter_map(|(n, s)| Some((s.color.as_ref()?, drawn(n)?)))
+        .filter_map(|(n, s)| {
+            let color = drawn(n).or_else(|| {
+                let bar = filled.iter().find(|(of, _, _)| of.0 == n);
+                bar.map(|b| b.2)
+            });
+            Some((s.color.as_ref()?, color?))
+        })
         .collect();
     let mut found = Vec::new();
     for (n, (second, color)) in stated.iter().enumerate() {
@@ -386,6 +494,11 @@ fn group_name(chart: &Chart, group: usize) -> String {
 pub fn summary(chart: &Chart) -> ChartSummary {
     ChartSummary {
         id: chart.name.value.to_string(),
+        kind: match chart.kind {
+            Kind::Line => "line",
+            Kind::Bar => "bar",
+        }
+        .to_owned(),
         rows: chart.x.len(),
         series: chart
             .series

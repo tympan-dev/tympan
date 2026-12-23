@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "55cc78108daf9db5",
+        "item:crates/tympan-model/src/diag.rs": "38a93ffc071e3df3",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -130,6 +130,17 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "W008 and W009 are new warning codes; the report shape gains two code values and nothing else.",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
+        },
+        {
+          "disposition": "rewritten",
+          "to": "7833e8f17e215b54",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "A chart's entry in the report gains kind, line or bar; the schema is updated to require it.",
           "evidence": [
             "schema/report-v1.json"
           ]

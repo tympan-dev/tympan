@@ -254,6 +254,8 @@ ink = "oklch(24% 0.04 270)"
 [theme.light.color.jade]   # a colour role: one hue, derived tints
 base = "oklch(66% 0.15 170)"
 # fill, stroke and label tints are derived by the kit's rules unless given
+# `solid`, for bars that hold text, is derived from the line unless given: the paper reads on it
+# at 4.5 to 1
 
 [box.plain]
 radius = 8

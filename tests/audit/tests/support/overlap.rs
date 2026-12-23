@@ -302,6 +302,8 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 way.start = Some(*start);
                 way.end = Some(*end);
             }
+            // A chart's fills, bars and bands, are asked about in the pixel audit.
+            Shape::Head { .. } if subject.figure.chart().is_some() => {}
             Shape::Head { corners } => {
                 let (ItemRef::Edge(n) | ItemRef::EdgeMark(n)) = what else {
                     panic!("a head for {what}")

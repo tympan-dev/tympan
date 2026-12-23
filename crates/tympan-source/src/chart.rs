@@ -5,8 +5,8 @@
 
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{
-    Band, Chart, DataFiles, Level, MAX_DATA_BYTES, MAX_SERIES, MAX_VALUES, Mark, Number,
-    NumberError, Series, TimeForm, ValueAxis, XColumn, civil_from_days, days_from_civil,
+    Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_SERIES, MAX_VALUES, Mark,
+    Number, NumberError, Series, TimeForm, ValueAxis, XColumn, civil_from_days, days_from_civil,
 };
 use tympan_model::diag::Code;
 use tympan_model::id::Name;
@@ -110,13 +110,21 @@ pub(crate) fn chart(
         return None;
     };
     let table = Table::new(inner, path.clone(), Some(key.to_owned()), node.span);
-    table.known_keys(
-        sink,
-        &[
-            "subtitle", "data", "x", "y", "series", "size", "lines", "bands", "marks",
-        ],
-        |_, _| None,
-    );
+    let kind = chart_kind(sink, &table);
+    let shared = [
+        "kind", "subtitle", "data", "x", "y", "series", "size", "lines", "bands", "marks",
+    ];
+    let mut keys = shared.to_vec();
+    if kind == Some(Kind::Bar) {
+        keys.extend(["stack", "horizontal", "values"]);
+    }
+    table.known_keys(sink, &keys, |_, _| None);
+    let mut bars = Bars::default();
+    if kind == Some(Kind::Bar) {
+        bars.stack = flag(sink, &table, "stack").unwrap_or(bars.stack);
+        bars.horizontal = flag(sink, &table, "horizontal").unwrap_or(bars.horizontal);
+        bars.values = flag(sink, &table, "values").unwrap_or(bars.values);
+    }
     let subtitle = table.string(sink, "subtitle");
     let data = data(sink, &table, files);
     let x_name = x_column(sink, &table);
@@ -128,8 +136,11 @@ pub(crate) fn chart(
     let marks = marks(sink, &table);
     let data = data?;
     let x_name = x_name?;
-    let x = column(sink, &table, &data, &x_name)
-        .and_then(|cells| x_values(sink, &table, &data, &x_name, cells));
+    let kind = kind?;
+    let x = column(sink, &table, &data, &x_name).and_then(|cells| match kind {
+        Kind::Line => x_values(sink, &table, &data, &x_name, cells),
+        Kind::Bar => categories(sink, &table, &data, &x_name, cells),
+    });
     let mut drawn = Vec::new();
     let mut whole = true;
     for (label, color, named, end_label) in series? {
@@ -164,6 +175,8 @@ pub(crate) fn chart(
     };
     let (lines, bands, marks) = (lines?, bands?, marks?);
     whole.then(|| Chart {
+        kind,
+        bars,
         name: Located::new(name, key_span, path),
         span: node.span,
         subtitle,
@@ -175,6 +188,85 @@ pub(crate) fn chart(
         marks,
         size,
     })
+}
+
+/// `kind = "line"`, the default, or `"bar"`.
+fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
+    let Some(field) = table.get("kind") else {
+        return Some(Kind::Line);
+    };
+    match table.text(sink, &field)? {
+        "line" => Some(Kind::Line),
+        "bar" => Some(Kind::Bar),
+        other => {
+            let message = format!(
+                "{} is {}; it is \"line\" or \"bar\".",
+                field.path,
+                quote(other)
+            );
+            table.error(sink, Code::S013, &field, || message);
+            None
+        }
+    }
+}
+
+/// A `true` or `false` of the chart.
+fn flag(sink: &mut Sink, table: &Table<'_, '_>, key: &str) -> Option<bool> {
+    let field = table.get(key)?;
+    match field.node.value {
+        DeValue::Boolean(value) => Some(*value),
+        DeValue::String(_)
+        | DeValue::Integer(_)
+        | DeValue::Float(_)
+        | DeValue::Datetime(_)
+        | DeValue::Array(_)
+        | DeValue::Table(_) => {
+            table.wrong_type(sink, &field, "true or false");
+            None
+        }
+    }
+}
+
+/// The categories of a bar chart: any text, each once, in the order written.
+fn categories(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    named: &Located<String>,
+    cells: &[Option<String>],
+) -> Option<XColumn> {
+    let mut names: Vec<String> = Vec::with_capacity(cells.len());
+    for (row, cell) in cells.iter().enumerate() {
+        let Some(text) = cell.as_deref().map(str::trim) else {
+            bad_cell(
+                sink,
+                table,
+                data,
+                named,
+                row,
+                "",
+                "is empty; a bar needs a name",
+            );
+            return None;
+        };
+        if names.iter().any(|n| n == text) {
+            let why = "is named twice; give each category one row";
+            bad_cell(sink, table, data, named, row, text, why);
+            return None;
+        }
+        names.push(text.to_owned());
+    }
+    if names.is_empty() {
+        sink.error(
+            Code::S021,
+            table.id.as_deref(),
+            Some(&named.path),
+            named.span,
+            || format!("Column {} has no category.", quote(&named.value)),
+        );
+        return None;
+    }
+    Some(XColumn::Names(names))
 }
 
 /// `x = "month"`, or `x = { column = "month" }`.
@@ -461,6 +553,7 @@ fn placed_marks(
                     XColumn::Numbers(all) => Number::parse(text)
                         .ok()
                         .and_then(|n| all.iter().position(|v| *v == n)),
+                    XColumn::Names(all) => all.iter().position(|v| v == text),
                     XColumn::Times { form, at } => date(text)
                         .filter(|(f, _)| f == form)
                         .and_then(|(_, p)| at.iter().position(|v| *v == p)),

@@ -229,6 +229,11 @@ slug = "value-outside-axis"
 severity = "error"
 description = "A value lies outside the range the axis states. Widen the range or remove from and to; no value is cut off. A log scale also has no place for a value that is not above zero."
 
+[G015]
+slug = "bars-not-from-zero"
+severity = "error"
+description = "A bar chart's axis would leave zero out, or is logarithmic: a bar's length is its value, so bars start at zero. Remove the stated end or the log scale, or draw lines."
+
 [G016]
 slug = "leader-over-data"
 severity = "error"

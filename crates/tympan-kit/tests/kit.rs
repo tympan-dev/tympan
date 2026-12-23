@@ -425,6 +425,35 @@ fn apart(a: Rgb8, b: Rgb8, sight: &[[f64; 3]; 3]) -> f64 {
             .sqrt()
 }
 
+/// The tone under the text of a bar: paper reads on every one, and they stay as far apart as
+/// the lines they come from.
+#[test]
+fn solid_tones_hold_text_and_stay_apart() {
+    for theme in ["light", "dark"] {
+        let kit = builtin(theme).expect(theme);
+        for (n, one) in HUES.iter().enumerate() {
+            let a = role(&kit, one).solid;
+            let read = contrast(kit.paper, a);
+            assert!(
+                read >= 4.5,
+                "{theme} {one}: paper on {} is {read:.2}",
+                hex(a)
+            );
+            for other in HUES.iter().skip(n + 1) {
+                let b = role(&kit, other).solid;
+                for (sight, matrix) in SIGHTS {
+                    let got = apart(a, b, &matrix);
+                    let floor = if sight == "normal" { 9.0 } else { 4.0 };
+                    assert!(
+                        got >= floor,
+                        "{theme} {sight}: {one} and {other} are {got:.1}"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// Iris and blue are neighbours in hue, told apart by lightness too: by 15 in normal vision and
 /// 8 under each dichromacy.
 #[test]

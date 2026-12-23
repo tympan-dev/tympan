@@ -22,7 +22,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_layout::ROUTING_LIMIT;
-use tympan_model::chart::Chart;
+use tympan_model::chart::{Chart, Kind as ChartKind};
 use tympan_model::diag::{Class, Code, Diagnostic, Edit, EditOp, Fix, Severity, Size, Subject};
 use tympan_model::figure::{Figure, Grid, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
@@ -295,6 +295,48 @@ impl Trial<'_> {
 
 /// The size of a chart that states none, in scene units.
 const CHART_SIZE: (i32, i32) = (774, 360);
+
+/// Standing bars whose names or values have no room are tried lying down.
+fn lie_down(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [Diagnostic]) {
+    let crowded = |d: &Diagnostic| matches!(d.code(), Code::G002 | Code::G005);
+    let target: Vec<Key> = found.iter().filter(|d| crowded(d)).map(key).collect();
+    let standing = match chart.kind {
+        ChartKind::Bar => !chart.bars.horizontal,
+        ChartKind::Line => false,
+    };
+    if !standing || target.is_empty() {
+        return;
+    }
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_RUNS,
+        most: MAX_RUNS,
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    let path = format!("chart.{}.horizontal", chart.name.value);
+    let Some(edit) = trial.add(&path, chart.name.span.end(), "true".to_owned()) else {
+        return;
+    };
+    let edits = vec![edit];
+    let Some(outcome) = trial.solved(&edits, &target) else {
+        return;
+    };
+    if let Some(diagnostic) = found.iter_mut().find(|d| crowded(d)) {
+        let fix = Fix::tried(
+            format!("Set {path} to true"),
+            edits,
+            outcome.errors,
+            outcome.canvas,
+        );
+        diagnostic.fixes.push(fix);
+    }
+}
 
 /// A chart whose labels have no room is tried a quarter and a half larger, and the first size
 /// that clears them all is offered.
@@ -1345,6 +1387,7 @@ pub fn offer(
     suggestions(source, pipeline, stopped, found);
     if let Some(chart) = figure.chart() {
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
+        lie_down(source, pipeline, chart, found);
         enlarge(source, pipeline, chart, found);
         return;
     }
