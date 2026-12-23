@@ -1,8 +1,8 @@
 # Gallery
 
-Ten invented figures. They decided whether Tympan goes on: the renderer had to be clearly better
+Eleven invented figures. The first ten decided whether Tympan goes on: the renderer had to be clearly better
 than D2 0.12 with the same kit ([decision D-stop](../docs/spec/decisions.md); the owner's answer
-was to continue). **The side-by-side comparison is [the sheet](sheet/README.md).**
+was to continue); the eleventh, a flowchart, came with the box shapes. **The side-by-side comparison is [the sheet](sheet/README.md).**
 
 | Path | Holds |
 |---|---|
@@ -55,7 +55,7 @@ Where each is weak:
 ## Figures
 
 *Lines* are non-blank, non-comment lines in the figure's own source (kit files not counted: 34
-lines for D2, 61 for Typst). *Placed* and *bends* are hand-set boxes and waypoints. *Rounds* are
+lines for D2, 61 for Typst; in figure 11 the source also holds three more hues and, for Typst, three shapes drawn with CeTZ). *Placed* and *bends* are hand-set boxes and waypoints. *Rounds* are
 render-and-look cycles, counted approximately. *Type* is the size of the 13 px edge label once
 the figure is scaled to 830 px, D2 / Typst.
 
@@ -71,6 +71,7 @@ the figure is scaled to 830 px, D2 / Typst.
 | [08 bike scheme, hub](briefs/08-bike-hub.md) | ELK | 20, 0, 3 | 19, 7 + 8, 4 | 12.2 / 14.0 |
 | [09 seed library, long labels](briefs/09-seed-library.md) | TALA | 24, 5, 3 | 15, 5 + 2, 1 | 9.7 / 9.8 |
 | [10 ferry terminal, dense](briefs/10-ferry-terminal.md) | TALA | 72, 16, 4 | 43, 16 + 22, 9 | 8.0 / 8.1 |
+| [11 taking a kayak out, flowchart shapes](briefs/11-kayak-out.md) | TALA | 49, 9, 4 | 78, 9 + 0, 5 | 12.7 / 16.1 |
 
 For figures 1, 2 and 5 to 10 all three engines were rendered and compared. ELK won only figure 8:
 TALA lands the three incoming arrows on one point there. Figures 3 and 4 kept TALA from the start.
@@ -80,9 +81,9 @@ A figure narrower than 830 px is scaled up to it (figure 3 is about 500 px natur
 
 ## The Tympan versions
 
-Sources in `tympan/`, one per brief, with the kit built in. All ten pass `tympan check`. The
+Sources in `tympan/`, one per brief, with the kit built in. All eleven pass `tympan check`. The
 author chooses the arrangement (`areas`), which is not counted; an
-*override* is a key that corrects what Tympan would do by itself. Here that is only `lane`.
+*override* is a key that corrects what Tympan would do by itself. Here that is `lane`, and in figure 11 one `width`.
 D2 and Typst counts are the hand-set boxes (and waypoints) of the table above.
 
 | Figure | Tympan overrides | D2: placed | Typst: placed + bends |
@@ -97,6 +98,7 @@ D2 and Typst counts are the hand-set boxes (and waypoints) of the table above.
 | 08 bike scheme | 0 | 0 | 7 + 8 |
 | 09 seed library | 1 | 5 | 5 + 2 |
 | 10 ferry terminal | 0 | 16 | 16 + 22 |
+| 11 kayak | 1 | 9 | 9 + 0 |
 
 Edit turns were not recorded while these were written. The renders are compared on
 [the sheet](sheet/README.md).

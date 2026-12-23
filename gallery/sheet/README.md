@@ -1,6 +1,6 @@
 # The comparison sheet
 
-The ten figures side by side: **Tympan, D2 0.12, Typst 0.15 with Fletcher**, left to right in
+The eleven figures side by side: **Tympan, D2 0.12, Typst 0.15 with Fletcher**, left to right in
 every image. The first image is the size a figure has in a page; the second enlarges one corner of a box (top row) and one edge label (bottom row) to 800%.
 
 ## How far to trust it
@@ -202,3 +202,21 @@ At 800%:
 **Verdict:** Split. Tympan needed no positions where the others needed 16 boxes and, in Typst, 22 waypoints, and nothing in it is broken. Typst's hand-placed figure has fewer crossings and more air, and is the calmer one to look at.
 
 [Tympan source](../tympan/10-ferry-terminal.toml).
+
+## 11. Taking a kayak out, a flowchart
+
+![11. Taking a kayak out at 830 px: Tympan, D2, Typst](11-kayak-out.830.png)
+
+At 800%:
+
+![11. Taking a kayak out, a corner and a label at 800%](11-kayak-out.crops.png)
+
+| | Defects seen |
+|---|---|
+| Tympan | the line into the log from the warden stands 3 units below the line out of it ([#164](https://github.com/tympan-dev/tympan/issues/164)) |
+| D2 | a box takes one text style, so second lines are as heavy as names; the person's words stand below it; smallest type of the three |
+| Typst | the dashed line is so short that it reads as dots; heads are large beside the short lines. Fletcher has no document, person or cloud: the three are drawn here with CeTZ |
+
+**Verdict:** all three read well. Tympan and D2 have the shapes built in; Tympan needed one width where the others needed nine positions.
+
+[Tympan source](../tympan/11-kayak-out.toml).
