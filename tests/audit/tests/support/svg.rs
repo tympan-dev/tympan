@@ -69,7 +69,7 @@ pub enum Shape {
         start: (f64, f64),
         end: (f64, f64),
     },
-    /// A filled polygon.
+    /// A filled polygon; for a head drawn as a path, the rectangle around it.
     Head { corners: Vec<(f64, f64)> },
     /// One line of text: the ink of each glyph.
     Text { glyphs: Vec<B> },
@@ -206,6 +206,9 @@ fn outline_bounds(d: &str) -> B {
     ink
 }
 
+/// The longest gap a dashed line may leave, in the file's units.
+const DASH_GAP: f64 = 16.0;
+
 /// The legs and bends of a route's path.
 fn route(element: &str) -> Shape {
     let width = number(element, "stroke-width");
@@ -226,22 +229,50 @@ fn route(element: &str) -> Shape {
         y0: a.1.min(b.1),
         y1: a.1.max(b.1),
     };
+    // A straight stretch from `a` to `b`, joined to the one it runs on from: a dashed line is
+    // read as the whole line it stands for, gaps and all, so it is held to all a solid one is.
+    let straight = |pieces: &mut Vec<Piece>, a: (f64, f64), b: (f64, f64)| {
+        if a == b {
+            return;
+        }
+        let level = a.1 == b.1;
+        assert!(level || a.0 == b.0, "a slanted leg: {element}");
+        let new = if level { across(a, b) } else { down(a, b) };
+        match pieces.last_mut() {
+            Some(Piece::Across(last))
+                if level && last.y0 == new.y0 && last.x0 <= new.x1 && new.x0 <= last.x1 =>
+            {
+                last.union(new);
+            }
+            Some(Piece::Down(last))
+                if !level && last.x0 == new.x0 && last.y0 <= new.y1 && new.y0 <= last.y1 =>
+            {
+                last.union(new);
+            }
+            _ => pieces.push(if level {
+                Piece::Across(new)
+            } else {
+                Piece::Down(new)
+            }),
+        }
+    };
     for (letter, n) in commands(attribute(element, "d").expect("d")) {
         match letter {
             'M' => {
-                here = (n[0], n[1]);
-                start = Some(here);
+                let to = (n[0], n[1]);
+                if start.is_none() {
+                    start = Some(to);
+                } else {
+                    // The gap of a dash: short, and straight on.
+                    let gap = (to.0 - here.0).abs() + (to.1 - here.1).abs();
+                    assert!(gap <= DASH_GAP, "a gap of {gap} in a line: {element}");
+                    straight(&mut pieces, here, to);
+                }
+                here = to;
             }
             'L' => {
                 let to = (n[0], n[1]);
-                if to != here {
-                    if to.1 == here.1 {
-                        pieces.push(Piece::Across(across(here, to)));
-                    } else {
-                        assert!(to.0 == here.0, "a slanted leg: {element}");
-                        pieces.push(Piece::Down(down(here, to)));
-                    }
-                }
+                straight(&mut pieces, here, to);
                 here = to;
             }
             'A' => {
@@ -425,6 +456,18 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                     .map(|(_, n)| (n[0], n[1]))
                     .collect();
                 Shape::Head { corners }
+            }
+            OpKind::Head { .. } => {
+                let element = body.next().expect("a head");
+                let ink = outline_bounds(attribute(element, "d").expect("d"));
+                Shape::Head {
+                    corners: vec![
+                        (ink.x0, ink.y0),
+                        (ink.x1, ink.y0),
+                        (ink.x1, ink.y1),
+                        (ink.x0, ink.y1),
+                    ],
+                }
             }
             // A line of blank glyphs writes nothing, and the next element is another's: a
             // line's element is told by where it starts.

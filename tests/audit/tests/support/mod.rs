@@ -31,7 +31,13 @@ pub fn setting(name: &str, default: u64) -> u64 {
 #[must_use]
 pub fn corpus() -> Vec<(String, Vec<u8>)> {
     let mut found = Vec::new();
-    for dir in ["gallery/tympan", "examples", "examples/overrides"] {
+    let dirs = [
+        "gallery/tympan",
+        "examples",
+        "examples/overrides",
+        "examples/vocabulary",
+    ];
+    for dir in dirs {
         let entries = std::fs::read_dir(root().join(dir)).expect("a corpus directory");
         for entry in entries {
             let path = entry.expect("a directory entry").path();

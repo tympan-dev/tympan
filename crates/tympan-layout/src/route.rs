@@ -29,10 +29,11 @@ use std::num::NonZeroUsize;
 
 use tympan_kernel::{Edge, Item, Rect, Role, Rule, admit, check};
 use tympan_model::diag::{Code, Diagnostic, Units};
-use tympan_model::drawing::{Op, OpKind, bends};
+use tympan_model::drawing::{Dash, Op, OpKind, bends};
 use tympan_model::figure::{Area, EdgeDecl, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Insets;
 use tympan_model::geom::Point;
+use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{ColorRole, EdgeStyle};
 use tympan_model::placed::Placed;
@@ -100,6 +101,14 @@ struct Pen {
     radius: i64,
     head_length: i64,
     head_width: i64,
+    /// The length of the head at `from`; 0 without one.
+    tail_length: i64,
+    /// The heads of the two ends; the box of a head is the style's, or the default edge's.
+    head: Option<HeadKind>,
+    tail: Option<HeadKind>,
+    size: (i64, i64),
+    /// The dash and the gap of a line that is not solid.
+    dash: Option<(i32, i32)>,
     /// Between a label and its line, and between a label and the ends of its leg.
     label_gap: i64,
     label_margin: i64,
@@ -110,13 +119,27 @@ struct Pen {
 }
 
 impl Pen {
-    fn new(style: &EdgeStyle, lane_pitch: i32) -> Pen {
+    fn new(style: &EdgeStyle, lane_pitch: i32, decl: &EdgeDecl, fallback: &EdgeStyle) -> Pen {
         let width = i64::from(style.stroke).max(1);
         let radius = i64::from(style.corner).max(0);
-        let (head_length, head_width) = style
-            .head
-            .filter(|h| h.length > 0 && h.width > 0)
+        let real = |style: &EdgeStyle| style.head.filter(|h| h.length > 0 && h.width > 0);
+        let head = decl
+            .to_head
+            .as_ref()
+            .map_or_else(|| real(style).map(|_| HeadKind::Triangle), |h| h.value);
+        let tail = decl.from_head.as_ref().and_then(|h| h.value);
+        let size = real(style)
+            .or_else(|| real(fallback))
             .map_or((0, 0), |h| (i64::from(h.length), i64::from(h.width)));
+        // A kit without a head anywhere draws none.
+        let (head, tail) = if size.0 > 0 {
+            (head, tail)
+        } else {
+            (None, None)
+        };
+        let head_length = head.map_or(0, |_| size.0);
+        let tail_length = tail.map_or(0, |_| size.0);
+        let head_width = head.or(tail).map_or(0, |_| size.1);
         let apart = up_whole(add(head_width.max(add(width, width)), 4 * UNIT));
         let pitch = i64::from(lane_pitch)
             .max(add(add(radius, width), UNIT))
@@ -126,6 +149,11 @@ impl Pen {
             radius,
             head_length,
             head_width,
+            tail_length,
+            head,
+            tail,
+            size,
+            dash: style.dash,
             label_gap: i64::from(style.label_gap).max(0),
             label_margin: up_whole(i64::from(style.label_margin).max(radius)),
             apart,
@@ -136,7 +164,7 @@ impl Pen {
     /// The room a route would like between a box and its first turn.
     fn lead(self) -> i64 {
         up_whole(add(
-            self.head_length,
+            self.head_length.max(self.tail_length),
             add(self.radius, self.radius).max(add(self.width, 4 * UNIT)),
         ))
     }
@@ -147,9 +175,13 @@ impl Pen {
         add(self.head_length, add(turn, self.width))
     }
 
-    /// The least length of any other end leg.
+    /// The least length of the leg at `from`: with a head there, as for the other end.
     fn tail_leg(self) -> i64 {
-        add(self.radius, self.width)
+        if self.tail_length > 0 {
+            add(self.tail_length, add(self.radius, self.width))
+        } else {
+            add(self.radius, self.width)
+        }
     }
 }
 
@@ -306,9 +338,69 @@ fn loop_way(lane: Option<Lane>) -> Way {
     }
 }
 
+/// Corners of boxes that a loop holds.
+type Corners<'a> = BTreeSet<(&'a Name, (u8, u8))>;
+
+/// A corner of a box, as something to keep a set of.
+fn corner_key(way: Way) -> (u8, u8) {
+    (side_key(way.leave), side_key(way.enter))
+}
+
+/// The two corners a self-loop into a lane may take, the usual one first.
+fn lane_corners(lane: Lane) -> [Way; 2] {
+    let other = |(leave, enter)| Way {
+        shape: Shape::Loop,
+        leave,
+        enter,
+    };
+    let usual = loop_way(Some(lane));
+    let second = match lane {
+        Lane::Below => (Side::S, Side::W),
+        Lane::Left => (Side::S, Side::W),
+        Lane::Right => (Side::S, Side::E),
+        Lane::Above | Lane::Row(_) | Lane::Column(_) => (Side::N, Side::W),
+    };
+    [usual, other(second)]
+}
+
+/// The corners of the self-loops with a lane, by edge, and the corners they hold, by box. They
+/// are dealt before the free loops take theirs, each the first of its two that is left.
+fn loop_corners<'a>(measured: &Measured<'a>) -> (BTreeMap<usize, Way>, Corners<'a>) {
+    let (mut ways, mut taken) = (BTreeMap::new(), BTreeSet::new());
+    for (number, edge) in measured.figure.edges.iter().enumerate() {
+        let Some(lane) = edge
+            .lane
+            .as_ref()
+            .filter(|_| edge.from.value == edge.to.value)
+        else {
+            continue;
+        };
+        let fits = |port: &Option<tympan_model::span::Located<Port>>, side: Side| {
+            port.as_ref().is_none_or(|p| p.value.side == side)
+        };
+        let name = &edge.from.value;
+        let [usual, second] = lane_corners(lane.value);
+        let asked = |w: &Way| fits(&edge.from_port, w.leave) && fits(&edge.to_port, w.enter);
+        let way = [usual, second]
+            .into_iter()
+            .filter(asked)
+            .min_by_key(|w| taken.contains(&(name, corner_key(*w))));
+        if let Some(way) = way {
+            taken.insert((name, corner_key(way)));
+            ways.insert(number, way);
+        }
+    }
+    (ways, taken)
+}
+
 /// The corner for a self-loop whose lane names none: of those its ports allow, the first, from
-/// the top right, on whose two sides the fewest straight lines end.
-fn free_corner(claimed: impl Fn(Side, Side) -> usize, asked: impl Fn(&Way) -> bool) -> Option<Way> {
+/// the top right, that no other loop of the box holds and on whose two sides the fewest
+/// straight lines end.
+fn free_corner(
+    claimed: impl Fn(Side, Side) -> usize,
+    held: impl Fn(Side, Side) -> bool,
+    asked: impl Fn(&Way) -> bool,
+) -> Option<Way> {
     let corners = [
         (Side::N, Side::E),
         (Side::N, Side::W),
@@ -323,7 +415,7 @@ fn free_corner(claimed: impl Fn(Side, Side) -> usize, asked: impl Fn(&Way) -> bo
             enter,
         })
         .filter(asked)
-        .min_by_key(|w| claimed(w.leave, w.enter))
+        .min_by_key(|w| (held(w.leave, w.enter), claimed(w.leave, w.enter)))
 }
 
 const SIDES: [Side; 4] = [Side::N, Side::E, Side::S, Side::W];
@@ -539,6 +631,7 @@ fn plans<'a>(measured: &Measured<'a>) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> 
             straight.insert((&edge.to.value, side_key(opposite(side))));
         }
     }
+    let (lane_loops, mut taken) = loop_corners(measured);
     let mut found = Vec::new();
     let mut plans = Vec::new();
     for (number, decl) in edges.iter().enumerate() {
@@ -638,11 +731,17 @@ fn plans<'a>(measured: &Measured<'a>) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> 
             }]
         } else if from == to {
             match lane {
-                Some(lane) => Some(loop_way(Some(lane)))
-                    .filter(asked)
-                    .into_iter()
-                    .collect(),
-                None => free_corner(claimed, asked).into_iter().collect(),
+                Some(_) => lane_loops.get(&number).copied().into_iter().collect(),
+                None => {
+                    let held =
+                        |leave, enter| taken.contains(&(from, (side_key(leave), side_key(enter))));
+                    let found = free_corner(claimed, held, asked);
+                    // The next loop of this box takes another.
+                    if let Some(way) = found {
+                        taken.insert((from, corner_key(way)));
+                    }
+                    found.into_iter().collect()
+                }
             }
         } else if let Some(lane) = lane {
             lane_ways(a, b, lane).into_iter().filter(asked).collect()
@@ -661,7 +760,7 @@ fn plans<'a>(measured: &Measured<'a>) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> 
             decl,
             grid,
             outer: (a, b),
-            pen: Pen::new(style, kit.spacing.lane_pitch),
+            pen: Pen::new(style, kit.spacing.lane_pitch, decl, &kit.edge),
             color,
             ways,
             chosen: 0,
@@ -861,12 +960,16 @@ fn gap_between(plan: &Plan<'_>, columns: bool) -> Option<usize> {
 
 /// The length a label needs of the leg it is beside.
 fn label_need(pen: Pen, text: &labels::Text, level: bool, head: bool) -> i64 {
+    // A head at `from` is allowed for on whatever leg: the room asked is then never too small.
     let body = if level {
         add(text.width, add(pen.label_margin, pen.label_margin))
     } else {
         add(text.height(), add(pen.label_gap, pen.label_gap))
     };
-    add(body, if head { pen.head_length } else { 0 })
+    add(
+        add(body, if head { pen.head_length } else { 0 }),
+        pen.tail_length,
+    )
 }
 
 /// Level legs that leave one box, or enter one, carry their labels in one column: each is
@@ -916,15 +1019,16 @@ fn align_homes<'a>(
         } else {
             0
         };
+        let tail = if leg == 0 { pen.tail_length } else { 0 };
         let (low, high) = if a.0 <= b.0 {
             (
-                add(a.0, pen.label_margin),
+                add(a.0, add(pen.label_margin, tail)),
                 sub(b.0, add(pen.label_margin, head)),
             )
         } else {
             (
                 add(b.0, add(pen.label_margin, head)),
-                sub(a.0, pen.label_margin),
+                sub(a.0, add(pen.label_margin, tail)),
             )
         };
         groups
@@ -1364,29 +1468,15 @@ fn set_loops(
             continue;
         };
         let r = frame(arrangement, &plan.decl.from.value);
-        let pen = plan.pen;
-        let inset = add(
-            measured
-                .boxes
-                .get(&plan.decl.from.value)
-                .map_or(0, |b| i64::from(b.style.radius.max(b.style.stroke))),
-            add(pen.head_width, pen.width),
-        );
         let (x0, x1) = (i64::from(r.x0), i64::from(r.x1));
         let (y0, y1) = (i64::from(r.y0), i64::from(r.y1));
-        // The leg beyond the box is as long as the label over it needs.
-        let label = measured
-            .labels
-            .get(&plan.number)
-            .map_or(0, |t| add(t.width, add(pen.label_margin, pen.label_margin)));
-        let back = sub(label.max(add(pen.lead(), pen.lead())), pen.lead());
-        let along = up_whole(back.max(inset)).min(half(sub(x1, x0)));
+        let (along, down) = loop_ends(measured, plan);
+        let along = along.min(half(sub(x1, x0)));
         let x = if way.enter == Side::E {
             sub(x1, along)
         } else {
             add(x0, along)
         };
-        let down = up_whole(inset);
         let y = if way.leave == Side::S {
             sub(y1, down)
         } else {
@@ -1400,6 +1490,26 @@ fn set_loops(
             sides.set(p, true, floor_whole(y));
         }
     }
+}
+
+/// How far the ends of a self-loop stand from the corner of the box it is on: along the top or
+/// bottom, and down the side.
+fn loop_ends(measured: &Measured<'_>, plan: &Plan<'_>) -> (i64, i64) {
+    let pen = plan.pen;
+    let inset = add(
+        measured
+            .boxes
+            .get(&plan.decl.from.value)
+            .map_or(0, |b| i64::from(b.style.radius.max(b.style.stroke))),
+        add(pen.head_width, pen.width),
+    );
+    // The leg beyond the box is as long as the label over it needs.
+    let label = measured
+        .labels
+        .get(&plan.number)
+        .map_or(0, |t| add(t.width, add(pen.label_margin, pen.label_margin)));
+    let back = sub(label.max(add(pen.lead(), pen.lead())), pen.lead());
+    (up_whole(back.max(inset)), up_whole(inset))
 }
 
 /// The index of the longest level leg, or of the first leg.
@@ -1529,6 +1639,7 @@ fn around(
                 reach,
             );
             loop_room(measured, plan, way, need);
+            loops_apart(measured, plans, p, need);
             if let Some(slot) = points.get_mut(p) {
                 *slot = long_enough(pen, way, corners);
             }
@@ -1625,6 +1736,31 @@ fn loop_reach(measured: &Measured<'_>, plan: &Plan<'_>, vertical: bool) -> i64 {
         .filter(|_| vertical)
         .map_or(0, |t| add(t.height(), add(pen.label_gap, pen.label_gap)));
     up_whole(add(pen.lead(), label))
+}
+
+/// Two loops that end on one side of their box need it long enough to keep their ends apart.
+fn loops_apart(measured: &Measured<'_>, plans: &[Plan<'_>], p: usize, need: &mut Demand) {
+    let Some((plan, way)) = plans.get(p).and_then(|plan| Some((plan, plan.way()?))) else {
+        return;
+    };
+    let name = &plan.decl.from.value;
+    let shares = |side: Side| {
+        plans.iter().enumerate().any(|(q, other)| {
+            q != p
+                && &other.decl.from.value == name
+                && other
+                    .way()
+                    .is_some_and(|w| w.shape == Shape::Loop && (w.leave == side || w.enter == side))
+        })
+    };
+    let (along, down) = loop_ends(measured, plan);
+    let least = |from_corner| to_i32(even_up(add(add(from_corner, from_corner), plan.pen.apart)));
+    if shares(way.leave) {
+        need.require_box(name, least(along), 0);
+    }
+    if shares(way.enter) {
+        need.require_box(name, 0, least(down));
+    }
 }
 
 /// The room a self-loop needs beside its box: a wider gap, or a lane at the edge of its grid.
@@ -2185,7 +2321,8 @@ fn long_enough(pen: Pen, way: Way, points: Vec<(i64, i64)>) -> Option<Vec<(i64, 
     let legs = points.len().saturating_sub(1);
     let second = *points.get(1)?;
     let before_last = *points.get(legs.checked_sub(1)?)?;
-    let arrives = outward(way.enter, b, before_last) >= pen.head_leg(legs);
+    let both = if legs == 1 { pen.tail_length } else { 0 };
+    let arrives = outward(way.enter, b, before_last) >= add(pen.head_leg(legs), both);
     let leaves = legs == 1 || outward(way.leave, a, second) >= pen.tail_leg();
     let straight = legs > 1 || a.0 == b.0 || a.1 == b.1;
     let middle = points
@@ -2287,33 +2424,42 @@ fn draw(
             let strip = segment(*a, *b, pen.width, turns);
             out.push(item(Role::Segment, strip), ItemRef::Edge(plan.number));
         }
-        // The line stops at the base of the head; its segment runs on to the border.
+        // The line stops short of each head; its segment runs on to the border.
         let mut drawn: Vec<Point> = points.iter().map(|&p| point(p)).collect();
-        let head = (pen.head_length > 0).then(|| {
-            let tip = points.last().copied().unwrap_or_default();
-            // One unit into the box, and one unit across the line.
-            let (ix, iy) = match way.enter {
-                Side::N => (0, 1),
-                Side::E => (-1, 0),
-                Side::S => (0, -1),
-                Side::W => (1, 0),
+        let size = HeadSize {
+            length: to_i32(pen.size.0),
+            width: to_i32(pen.size.1),
+            stroke: to_i32(pen.width),
+        };
+        // The tip of the head at an end and the direction the line arrives in, one unit long.
+        let arrival = |side: Side| match side {
+            Side::N => (0, 1),
+            Side::E => (-1, 0),
+            Side::S => (0, -1),
+            Side::W => (1, 0),
+        };
+        let ends = [
+            (pen.head, points.last().copied(), arrival(way.enter)),
+            (pen.tail, points.first().copied(), arrival(way.leave)),
+        ];
+        for (end, &(kind, tip, (dx, dy))) in ends.iter().enumerate() {
+            let (Some(kind), Some(tip)) = (kind, tip) else {
+                continue;
             };
-            let base = (
-                sub(tip.0, pen.head_length.saturating_mul(ix)),
-                sub(tip.1, pen.head_length.saturating_mul(iy)),
+            let inset = i64::from(kind.inset(size));
+            let stop = (
+                sub(tip.0, inset.saturating_mul(i64::from(dx))),
+                sub(tip.1, inset.saturating_mul(i64::from(dy))),
             );
-            if let Some(end) = drawn.last_mut() {
-                *end = point(base);
-            }
-            let reach = half(pen.head_width);
-            let wing = |sign: i64| {
-                (
-                    add(base.0, reach.saturating_mul(sign).saturating_mul(iy)),
-                    add(base.1, reach.saturating_mul(sign).saturating_mul(ix)),
-                )
+            let slot = if end == 0 {
+                drawn.last_mut()
+            } else {
+                drawn.first_mut()
             };
-            [tip, wing(1), wing(-1)]
-        });
+            if let Some(slot) = slot {
+                *slot = point(stop);
+            }
+        }
         let radius = to_i32(pen.radius);
         let width = to_i32(pen.width);
         for bend in bends(&drawn, radius, width).into_iter().flatten() {
@@ -2326,20 +2472,54 @@ fn draw(
                 radius,
                 width,
                 color: plan.color.line,
+                dash: pen.dash.map(|(on, off)| Dash { on, off, grid: 1 }),
             },
         });
-        if let Some(head) = head {
-            let xs = head.map(|p| p.0);
-            let ys = head.map(|p| p.1);
-            let least = |v: [i64; 3]| v.into_iter().min().unwrap_or(0);
-            let most = |v: [i64; 3]| v.into_iter().max().unwrap_or(0);
-            let bounds = rect(least(xs), least(ys), most(xs), most(ys));
+        for &(kind, tip, (dx, dy)) in &ends {
+            let (Some(kind), Some(tip)) = (kind, tip) else {
+                continue;
+            };
+            // The mark is the head's box, whatever the head.
+            let (length, reach) = (pen.size.0, half(pen.size.1));
+            let back = (
+                sub(tip.0, length.saturating_mul(i64::from(dx))),
+                sub(tip.1, length.saturating_mul(i64::from(dy))),
+            );
+            let wing = |p: (i64, i64), sign: i64| {
+                (
+                    add(
+                        p.0,
+                        reach.saturating_mul(sign).saturating_mul(i64::from(dy)),
+                    ),
+                    add(
+                        p.1,
+                        reach.saturating_mul(sign).saturating_mul(i64::from(dx)),
+                    ),
+                )
+            };
+            let (one, two) = (wing(back, 1), wing(back, -1));
+            let bounds = rect(
+                tip.0.min(one.0).min(two.0),
+                tip.1.min(one.1).min(two.1),
+                tip.0.max(one.0).max(two.0),
+                tip.1.max(one.1).max(two.1),
+            );
             let mark = out.push(item(Role::Mark, bounds), ItemRef::EdgeMark(plan.number));
             out.ops.push(Op {
                 item: mark,
-                kind: OpKind::Polygon {
-                    points: head.iter().map(|&p| point(p)).collect(),
-                    fill: plan.color.line,
+                kind: if kind == HeadKind::Triangle {
+                    OpKind::Polygon {
+                        points: vec![point(tip), point(one), point(two)],
+                        fill: plan.color.line,
+                    }
+                } else {
+                    OpKind::Head {
+                        kind,
+                        tip: point(tip),
+                        direction: (dx, dy),
+                        size,
+                        color: plan.color.line,
+                    }
                 },
             });
         }
@@ -2451,14 +2631,22 @@ fn misfit(
     diagnostic
 }
 
-/// The items that are boxes holding other boxes.
-fn containers(measured: &Measured<'_>, out: &Out) -> BTreeSet<usize> {
+/// The items that are containers holding an end of `edge`: those its label may stand in, as its
+/// line may run through them. Any other box is in its way.
+fn containers(measured: &Measured<'_>, out: &Out, edge: &EdgeDecl) -> BTreeSet<usize> {
+    let holders: BTreeSet<&Name> = [&edge.from.value, &edge.to.value]
+        .into_iter()
+        .flat_map(|end| {
+            std::iter::successors(measured.figure.parent_of(end), |name| {
+                measured.figure.parent_of(name)
+            })
+        })
+        .collect();
     (0..out.items.len())
         .filter(|&i| {
             // A container's symbol goes by its name too, and holds nothing.
             out.items.get(i).is_some_and(|item| item.role == Role::Box)
-                && matches!(out.what(i), Some(ItemRef::Box(name))
-                    if measured.boxes.get(name).is_some_and(|b| b.decl.container.is_some()))
+                && matches!(out.what(i), Some(ItemRef::Box(name)) if holders.contains(name))
         })
         .collect()
 }
@@ -2551,19 +2739,19 @@ fn label(
             gap: pen.label_gap,
             margin: pen.label_margin,
             head: pen.head_length,
+            tail: pen.tail_length,
         };
-        let containers = containers(measured, out);
+        let containers = containers(measured, out, plan.decl);
         let index = out.items.len();
         labels::place(out, &|i| containers.contains(&i), &mut canvas, &wanted);
         if let Some(offset) = &plan.decl.label_offset
             && out.items.len() > index
         {
             let by = (i64::from(offset.value.x), i64::from(offset.value.y));
-            nudged.push(((index, pen.label_margin), by));
+            nudged.push(((index, pen.label_margin), by, containers));
         }
     }
-    let containers = containers(measured, out);
-    for (label, by) in nudged {
+    for (label, by, containers) in nudged {
         labels::nudge(out, &|i| containers.contains(&i), &mut canvas, label, by);
     }
     arrangement.canvas = canvas;

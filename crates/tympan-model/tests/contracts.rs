@@ -2,7 +2,7 @@
 
 use tympan_kernel::{Item, Rect, Role, Rule, Scene};
 use tympan_model::diag::Code;
-use tympan_model::drawing::{Drawing, Op, OpKind, bends};
+use tympan_model::drawing::{Dash, Drawing, Op, OpKind, bends, dashes};
 use tympan_model::figure::{
     AllowedRule, Areas, AreasError, BoxDecl, Container, EdgeDecl, Figure, FigureError, FigureParts,
     Fraction, Grid, TrackSpec,
@@ -251,6 +251,7 @@ fn a_placed_figure_fits_together() {
             radius: 0,
             width: 1,
             color: Rgb8 { r: 0, g: 0, b: 0 },
+            dash: None,
         },
     };
     let drawing = |ops| Drawing {
@@ -304,6 +305,7 @@ fn a_bend_holds_its_curve_and_is_an_item() {
             radius,
             width: 3,
             color: Rgb8 { r: 0, g: 0, b: 0 },
+            dash: None,
         },
     };
     assert_eq!(op(8).items(), 5..10);
@@ -314,4 +316,36 @@ fn a_bend_holds_its_curve_and_is_an_item() {
     }
     let far = [p(i32::MIN, 0), p(i32::MAX, 0), p(i32::MAX, i32::MAX)];
     let _ = bends(&far, i32::MAX, i32::MAX);
+}
+
+/// A dashed line is painted at its ends and round its bends, whatever its length.
+#[test]
+fn a_dashed_line_keeps_its_ends_and_bends() {
+    const U: i32 = 1024;
+    let dash = Dash {
+        on: 6 * U,
+        off: 4 * U,
+        grid: 1,
+    };
+    let at = |x: i32, y: i32| Point { x: x * U, y: y * U };
+    for length in 1..90 {
+        let points = [at(0, 0), at(length, 0), at(length, length)];
+        let stretches = dashes(&points, 8 * U, 2 * U, dash);
+        let first = stretches.first().expect("a stretch");
+        let last = stretches.last().expect("a stretch");
+        assert_eq!(first.points.first(), points.first(), "{length}");
+        assert_eq!(last.points.last(), points.last(), "{length}");
+        // Every bend of the line is in one stretch, whole.
+        let kept: Vec<_> = stretches.iter().flat_map(|s| &s.bends).collect();
+        assert_eq!(kept.len(), 1, "{length}");
+        for stretch in &stretches {
+            assert_eq!(stretch.points.len(), stretch.bends.len() + 2, "{length}");
+        }
+        // No gap is longer than the pattern's own could be fitted to.
+        for pair in stretches.windows(2) {
+            let (a, b) = (pair[0].points[pair[0].points.len() - 1], pair[1].points[0]);
+            let gap = (b.x - a.x).abs() + (b.y - a.y).abs();
+            assert!(gap > 0 && gap <= 9 * U, "{length}: {gap}");
+        }
+    }
 }

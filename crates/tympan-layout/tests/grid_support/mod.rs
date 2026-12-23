@@ -205,6 +205,7 @@ pub fn kit_parts() -> KitParts {
             head: None,
             label_gap: 4 * U,
             label_margin: 8 * U,
+            dash: None,
         },
         edge_styles: BTreeMap::new(),
         symbols: BTreeMap::from([(name("store"), store)]),

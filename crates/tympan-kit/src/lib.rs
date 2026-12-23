@@ -44,6 +44,7 @@
 //! head_width = 5             # optional, in strokes
 //! label_gap = 6              # between a label and its line
 //! label_margin = 12          # optional: kept free at each end of the leg under a label
+//! dash = [6, 4]              # optional: a dash and a gap; absent, the line is solid
 //!
 //! [spacing]
 //! column_gap = 48

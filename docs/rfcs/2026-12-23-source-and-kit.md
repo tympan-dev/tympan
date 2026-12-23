@@ -117,7 +117,8 @@ to = "forecasts"
 - **Unknown keys are errors.** So are duplicate ids, a name in `areas` with no `[box.<id>]`, a
   box that is placed twice or never, and an area that is not a rectangle.
 - **A box** has a `label`, an optional `note` (a second, quieter line), an optional `symbol`,
-  and kit roles (`color`, `style`). A label may contain `\n`.
+  and kit roles (`color`, `style`). A label may contain `\n`. An edge's `style` is solid by default;
+  the built-in kit also has `dashed`, `dotted` and `thick`.
 - **Ids** match `[a-z][a-z0-9_-]*`. They are table keys, so they are stable and diffable.
 - **Areas** (D2). Each line is a grid row; names separated by spaces are cells; `.` is an empty
   cell; a name repeated over a rectangle spans it. Rows must have equal cell counts.
@@ -171,6 +172,7 @@ reported), and `label_offset` moves its label alone.
 | `[box.<id>]` | `align` | Where a box sits in its cell, per axis: `center`, `start` or `end` put it there at its own size, `stretch` fills the cell. Without `align` a box fills its column and is centred in its row at the row's height |
 | `[box.<id>]` | `offset = [dx, dy]` | Exact displacement from the aligned position, in scene units |
 | `[[edge]]` | `from_port`, `to_port` | A side and optionally a position: `"e"`, `"s"`, `"e:1/3"`, `"n:+12"` |
+| `[[edge]]` | `from_head`, `to_head` | The arrowhead at either end, by name, or `"none"`; see the [vocabulary RFC](2026-12-23-vocabulary.md#arrowheads) |
 | `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the grid that holds both ends; or through an inner gap: `"row:2"` is the gap after row 2, `"column:3"` the gap after column 3, counted from 1 in that grid. For a self-loop, the side the loop is on; the default is the first corner, from the top right, whose sides no straight edge uses, or else the top right with the loop beside the straight edge |
 | `[[edge]]` | `trunk` | A name. Edges with the same `trunk` that share a `from` or a `to` leave (or arrive) as one line and may run along each other |
 | `[[edge]]` | `via = [[x, y], ...]` | Explicit waypoints in scene units from the canvas's top left corner; the route must still be orthogonal. The first waypoint is level with, above or below the box the edge leaves, and the last likewise for the box it enters; with `from_port` or `to_port` it is level with that port. The canvas keeps its margin to the right of and below the line; a waypoint outside the canvas is an error. Not with `lane` |

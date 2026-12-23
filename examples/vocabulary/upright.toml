@@ -1,0 +1,54 @@
+# Heads and dashes on upright lines, bends and thick strokes.
+[figure]
+title = "Library of parts"
+alt = "A part, its supplier and its drawings, joined upright and round bends."
+areas = """
+part      .        sheet
+supplier  maker    revision
+"""
+
+[box.part]
+label = "Part"
+color = "iris"
+
+[box.sheet]
+label = "Drawing sheet"
+color = "blue"
+
+[box.supplier]
+label = "Supplier"
+color = "jade"
+
+[box.maker]
+label = "Maker"
+color = "orange"
+
+[box.revision]
+label = "Revision"
+color = "red"
+
+[[edge]]
+from = "part"
+to = "supplier"
+from_head = "cf-many-required"
+to_head = "cf-one-required"
+label = "bought from"
+
+[[edge]]
+from = "sheet"
+to = "revision"
+from_head = "diamond"
+to_head = "hollow-triangle"
+label = "has"
+
+[[edge]]
+from = "part"
+to = "maker"
+style = "dashed"
+to_head = "hollow-diamond"
+
+[[edge]]
+from = "maker"
+to = "sheet"
+style = "thick"
+from_head = "circle"
