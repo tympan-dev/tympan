@@ -69,6 +69,20 @@ impl<'a, 'i> Table<'a, 'i> {
         }
     }
 
+    /// Every entry of the table, in source order.
+    pub(crate) fn fields(&self) -> Vec<(&'a str, Field<'a, 'i>)> {
+        self.entries
+            .iter()
+            .map(|(key, _, node)| {
+                let field = Field {
+                    node: *node,
+                    path: self.path_of(key),
+                };
+                (*key, field)
+            })
+            .collect()
+    }
+
     pub(crate) fn path_of(&self, key: &str) -> String {
         if self.path.is_empty() {
             key.to_owned()

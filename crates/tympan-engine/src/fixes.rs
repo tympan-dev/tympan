@@ -267,6 +267,46 @@ impl Trial<'_> {
     }
 }
 
+/// A chart's one fix: an end of its y axis that leaves values out is moved past them, and
+/// offered if that run has that error gone and nothing new.
+fn widen(
+    source: &str,
+    pipeline: &Pipeline<'_>,
+    candidates: &[tympan_chart::Widening],
+    found: &mut [Diagnostic],
+) {
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_RUNS,
+        most: MAX_RUNS,
+        work: 0,
+    };
+    for candidate in candidates {
+        let Some(diagnostic) = found.iter_mut().find(|d| {
+            d.code() == Code::G014
+                && d.subjects
+                    .iter()
+                    .any(|s| s.path.as_deref() == Some(&candidate.path))
+        }) else {
+            continue;
+        };
+        let target = [key(diagnostic)];
+        let edits = vec![trial.set(&candidate.path, candidate.span, candidate.value.clone())];
+        if let Some(outcome) = trial.solved(&edits, &target) {
+            diagnostic.fixes.push(Fix::tried(
+                format!("Widen {} to {}", candidate.path, candidate.value),
+                edits,
+                outcome.errors,
+                outcome.canvas,
+            ));
+        }
+    }
+}
+
 /// An override the figure states.
 #[derive(Clone)]
 struct Knob {
@@ -1072,6 +1112,10 @@ pub fn offer(
     work: u64,
     found: &mut [Diagnostic],
 ) {
+    if let Some(chart) = figure.chart() {
+        widen(source, pipeline, &tympan_chart::widenings(chart), found);
+        return;
+    }
     // Only what the arrangement causes is worth another run.
     let open: Vec<usize> = found
         .iter()

@@ -20,8 +20,12 @@ mod raster;
 pub mod report;
 pub mod stamp;
 
-pub use pipeline::{Before, Options, Outcome, VERSION, Want, failure, judge, run, run_against};
+pub use pipeline::{
+    Before, Options, Outcome, VERSION, Want, failure, judge, run, run_against, run_against_with,
+    run_with,
+};
 pub use tympan_kit::KitFiles;
+pub use tympan_model::chart::DataFiles;
 pub use tympan_model::diag::{
     Artifact, ChangeOp, ChangedRoute, Changes, Code, Comparison, Diagnostic, Edit, EditOp, Fix,
     Format, Moved, Report, Resized, RouteChange, Severity, SourceChange, Units,

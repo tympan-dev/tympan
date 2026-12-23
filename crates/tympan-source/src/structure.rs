@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
+use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{Figure, FigureError, FigureParts, Grid, Lane};
 use tympan_model::id::Name;
@@ -107,6 +108,7 @@ pub(crate) fn figure(
     source: &str,
     root: &Spanned<DeTable<'_>>,
     file: &str,
+    data: &dyn DataFiles,
 ) -> Result<Figure, Vec<Diagnostic>> {
     // The figure's grid until its own has been read.
     let Some(blank) = areas::nothing(Span::default(), "figure.areas".to_owned()) else {
@@ -131,6 +133,9 @@ pub(crate) fn figure(
     };
     let top = entries(root.get_ref());
     let section = |key: &str| top.iter().find(|(k, _, _)| *k == key).map(|(_, _, n)| *n);
+    if let Some(node) = section("chart") {
+        return chart_figure(sink, parts, root, node, data);
+    }
     let [box_count, edge_count, allow_count] =
         ["box", "edge", "allow"].map(|key| count(section(key).as_ref()));
     let items = box_count
@@ -320,6 +325,61 @@ pub(crate) fn figure(
     }
 
     check(sink, parts, &numbers, &places, hidden, no_boxes)
+}
+
+/// A figure that is one chart: a `[figure]` without a grid, and one `[chart.<id>]`.
+fn chart_figure(
+    mut sink: Sink,
+    mut parts: FigureParts,
+    root: &Spanned<DeTable<'_>>,
+    node: Node<'_, '_>,
+    data: &dyn DataFiles,
+) -> Result<Figure, Vec<Diagnostic>> {
+    let whole = Table::new(root.get_ref(), String::new(), None, Span::default());
+    whole.known_keys(&mut sink, &["figure", "chart"], |key, _| {
+        matches!(key, "box" | "edge" | "allow")
+            .then(|| ": a figure with a chart holds nothing else yet; take this out.".to_owned())
+    });
+    let top = entries(root.get_ref());
+    match top.iter().find(|(k, _, _)| *k == "figure") {
+        Some((_, _, figure)) => match figure.value.as_table() {
+            Some(table) => {
+                let table = Table::new(table, "figure".to_owned(), None, figure.span);
+                table.known_keys(&mut sink, &["title", "alt", "kit", "theme"], |key, _| {
+                    (key == "areas").then(|| {
+                        ": a figure that is one chart has no grid yet; take `areas` out.".to_owned()
+                    })
+                });
+                parts.title = table.string(&mut sink, "title");
+                parts.alt = table.string(&mut sink, "alt");
+                parts.kit = table.string(&mut sink, "kit");
+                parts.theme = table.string(&mut sink, "theme");
+            }
+            None => sink.error(Code::S004, None, Some("figure"), figure.span, || {
+                format!(
+                    "figure must be a table [figure], not {}.",
+                    kind(figure.value)
+                )
+            }),
+        },
+        None => sink.error(Code::S004, None, Some("figure"), Span::default(), || {
+            "The file needs a [figure] table with a `title`.".to_owned()
+        }),
+    }
+    let chart = crate::chart::chart(&mut sink, node.value, node.span, data);
+    match (chart, Figure::new(parts)) {
+        (Some(chart), Ok(figure)) if sink.is_empty() => Ok(figure.with_chart(chart)),
+        (_, built) => {
+            if sink.is_empty() {
+                let why = built.err().map(|e| format!("{e:?}")).unwrap_or_default();
+                sink.whole_file(
+                    Code::I001,
+                    format!("The chart was refused: {why}; this is a bug."),
+                );
+            }
+            Err(sink.finish())
+        }
+    }
 }
 
 /// The end of a sentence about a box that does not exist.

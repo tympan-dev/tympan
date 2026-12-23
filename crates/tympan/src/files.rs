@@ -5,7 +5,7 @@ use std::io::{self, Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-use tympan_engine::KitFiles;
+use tympan_engine::{DataFiles, KitFiles};
 
 /// More than a figure or a kit file may be, so that what is too large is still told apart, and
 /// an endless input ends.
@@ -39,6 +39,24 @@ impl KitFiles for DirKit {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
         let path = self.0.join(path);
         // A kit is a directory of plain files; a device or a pipe in it would never end.
+        path.is_file().then(|| read(&path).ok()).flatten()
+    }
+}
+
+/// The data files beside a figure.
+pub struct DirData(pub PathBuf);
+
+impl DirData {
+    /// The directory of the figure at `figure`.
+    pub fn of(figure: &Path) -> DirData {
+        let parent = figure.parent().filter(|p| !p.as_os_str().is_empty());
+        DirData(parent.unwrap_or(Path::new(".")).to_owned())
+    }
+}
+
+impl DataFiles for DirData {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let path = self.0.join(path);
         path.is_file().then(|| read(&path).ok()).flatten()
     }
 }

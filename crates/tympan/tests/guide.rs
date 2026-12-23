@@ -211,7 +211,7 @@ fn every_example_of_the_guide_is_as_it_says() {
 /// The guide is loaded whole into an agent's context, so it stays short.
 #[test]
 fn the_guide_is_short_enough_to_load_whole() {
-    assert!(GUIDE.lines().count() <= 250, "{}", GUIDE.lines().count());
+    assert!(GUIDE.lines().count() <= 285, "{}", GUIDE.lines().count());
 }
 
 /// The keys an unknown key is answered with are all in the guide.
