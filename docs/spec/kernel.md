@@ -10,6 +10,7 @@ changes only when the facts change.
 | Constants `SUBUNITS_PER_UNIT`, `CANVAS_LIMIT_UNITS`, `COORD_LIMIT`, `SCALE_LIMIT` and the overflow bounds between them | Checked by the compiler (constant assertions in `src/lib.rs`) |
 | `geom`: `Rect` and its predicates | Tested: unit tests, and every predicate against its point-wise definition for all pairs of rectangles on a small grid |
 | `scene`: the types and `admit` | Tested: one case per refusal |
+| `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
 | Everything else | Not written yet |
 
 **No theorem is proved.** There is no `proofs/` directory yet; issue

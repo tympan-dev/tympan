@@ -14,6 +14,7 @@ extern crate alloc;
 
 pub mod geom;
 pub mod scene;
+pub mod tracks;
 
 pub use geom::Rect;
 pub use scene::{Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene, admit};

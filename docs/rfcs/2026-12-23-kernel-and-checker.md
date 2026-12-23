@@ -2,7 +2,7 @@
 rfc: "2026-12-23-kernel-and-checker"
 title: "The kernel: integer geometry, the checker and its theorems"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - claude
 created: 2026-12-23
@@ -96,6 +96,26 @@ Rectangles are half-open, so two boxes that share a border do not overlap. Round
 kernel always goes outward for ink and inward for room: a text advance is rounded up, a slot is
 rounded down. Rounding can therefore cause a false alarm of less than one sub-unit and never a
 false `ok`.
+
+Track sizing has its own types, in `tracks`:
+
+```rust
+pub struct Track { pub content: i32, pub fixed: Option<i32> }   // None: fit the content
+pub struct Placed { pub start: i32, pub end: i32 }
+pub enum TrackError {
+    Misfit { track: usize, content: i32, fixed: i32 },          // fixed < content
+    NegativeContent { track: usize }, NegativeFixed { track: usize },
+    NegativeGap { gap: usize },                                 // gap i follows track i
+    GapCount,                                                   // not one gap per neighbouring pair
+    TooLarge,                                                   // origin or an offset beyond COORD_LIMIT
+}
+
+pub fn size_tracks(origin: i32, tracks: &[Track], gaps: &[i32]) -> Result<Vec<Placed>, TrackError>;
+```
+
+Negative content, fixed sizes and gaps are refused by name rather than clamped: a negative
+value is a fault in the caller, and accepting one could make tracks overlap. The origin is
+checked first, then the gap count, then the tracks and gaps in order along the axis.
 
 ### Checker semantics
 
@@ -225,3 +245,6 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
   `Option`, not a sentinel; edges carry a `trunk` that G007 respects; admission ties segments to
   their edge. The gallery briefs (#15) showed that shared trunks are needed. Accepted under the
   owner's delegation.
+- 2026-12-23: `size_tracks` takes `Option` for a fixed size and `usize` indexes, as the other
+  kernel types do; negative content, fixed sizes and gaps are each a named error; every returned
+  offset is within `COORD_LIMIT`. Accepted under the owner's delegation.
