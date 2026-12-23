@@ -393,3 +393,8 @@ description = "A label holds a dollar sign followed by a command, and the figure
 slug = "small-type"
 severity = "warning"
 description = "At the width asked for, on the command line or as the figure's width_px, the smallest type is under the kit's floor (min_px, 8 pixels unless the kit says). Make the canvas narrower, as the message says how wide it may be, or show the figure wider. A figure that states no width is not judged."
+
+[W017]
+slug = "off-centre-line"
+severity = "warning"
+description = "A straight line between two boxes meets one of them in the middle and the other off it, because their middles are a few units apart, which reads as a mistake. The offset the message gives brings them into line; it is offered as a fix only when it was tried and left no edge with more bends, the canvas no larger and no more crossings."

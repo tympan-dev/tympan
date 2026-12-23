@@ -218,6 +218,7 @@ codes! {
     W012 = Taste 12 "Letters of a word set as math.";
     W013 = Taste 13 "Math in a figure that does not say it has math.";
     W014 = Taste 14 "Type too small at the size shown.";
+    W017 = Taste 17 "A straight line off the middle of a box.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";

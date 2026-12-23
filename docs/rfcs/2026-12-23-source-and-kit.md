@@ -158,6 +158,10 @@ breathe, and its label on the longest quiet stretch.
 - A loop with no lane that cannot be drawn on its preferred corner takes another.
 - A line leaves and enters the middle of a side where it can, and a straight line keeps further
   from a corner than the corner's own size; it turns rather than leave from the corner.
+- Straight lines that run on through a box (the only line on each of two opposite sides) stand
+  at one height, or at one x in a column, where the sides of all their boxes allow it: at the
+  middle of the row, which is the middle most of their ends share. A tall box beside the row
+  does not pull them off it.
 - A box with room in its row, placed by neither `offset` nor `align`, stands level with what it
   is joined to. A box that could not move is followed first, and a fork or a hub stays evenly
   between its partners. A line between two boxes then no longer level turns once. All of this
