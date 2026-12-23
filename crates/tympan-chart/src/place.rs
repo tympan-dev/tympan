@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use tympan_kernel::{Item, Role, Scene};
-use tympan_model::chart::{Chart, Mark, Number, Series};
+use tympan_model::chart::{Chart, Kind, Mark, Number, Series};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Dash, Drawing, Op, OpKind};
 use tympan_model::figure::Figure;
@@ -24,6 +24,10 @@ use crate::digits::Digits;
 use crate::leaders;
 use crate::scale::{self, Tick};
 use crate::stroke::{self, Stroke};
+
+mod bar;
+
+pub(crate) use bar::fills;
 
 /// An empty rectangle, before the chart's box is measured.
 const NOWHERE: Rect = Rect {
@@ -267,10 +271,36 @@ impl Sheet<'_> {
 
     /// Light lines at `heights`, under everything else and broken where a label stands. They
     /// only show how a log scale is spaced, so they are drawn last and give the labels way.
-    fn between(&mut self, (x0, x1): (i32, i32), heights: &[i32], color: Rgb8) {
+    fn between(&mut self, x: (i32, i32), heights: &[i32], color: Rgb8) {
+        let between = self.broken(x, heights, color);
+        let first = self
+            .ops
+            .iter()
+            .position(|op| matches!(op.kind, OpKind::Rule { group, .. } if group == GRID));
+        let first = first.unwrap_or(0);
+        self.ops.splice(first..first, between);
+    }
+
+    /// The stretches of `from..to` that no label stands in, `taken` being their spans.
+    fn open(from: i32, to: i32, mut taken: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
+        taken.sort_unstable();
+        let mut open = Vec::new();
+        let mut at = from;
+        for (start, end) in taken.into_iter().chain([(to, to)]) {
+            let stop = start.min(to);
+            if stop.saturating_sub(at) >= 6 * U {
+                open.push((at, stop));
+            }
+            at = at.max(end);
+        }
+        open
+    }
+
+    /// Level lines at `heights` from `x0` to `x1`, broken where a label stands, not yet drawn.
+    fn broken(&mut self, (x0, x1): (i32, i32), heights: &[i32], color: Rgb8) -> Vec<Op> {
         let drawn = self.ops.len();
         for &y in heights {
-            let mut taken: Vec<(i32, i32)> = self
+            let taken = self
                 .items
                 .iter()
                 .filter(|item| {
@@ -283,23 +313,33 @@ impl Sheet<'_> {
                     (rect.x0.saturating_sub(4 * U), rect.x1.saturating_add(4 * U))
                 })
                 .collect();
-            taken.sort_unstable();
-            let mut from = x0;
-            for (start, end) in taken.into_iter().chain([(x1, x1)]) {
-                let to = start.min(x1);
-                if to.saturating_sub(from) >= 6 * U {
-                    self.rule((from, y), (to, y), color);
-                }
-                from = from.max(end);
+            for (from, to) in Sheet::open(x0, x1, taken) {
+                self.rule((from, y), (to, y), color);
             }
         }
-        let between = self.ops.split_off(drawn);
-        let first = self
-            .ops
+        self.ops.split_off(drawn)
+    }
+
+    /// An upright line at `x` from `y0` to `y1`, broken where a label stands, not yet drawn.
+    fn upright(&mut self, (y0, y1): (i32, i32), x: i32, color: Rgb8) -> Vec<Op> {
+        let drawn = self.ops.len();
+        let taken = self
+            .items
             .iter()
-            .position(|op| matches!(op.kind, OpKind::Rule { group, .. } if group == GRID));
-        let first = first.unwrap_or(0);
-        self.ops.splice(first..first, between);
+            .filter(|item| {
+                matches!(item.role, Role::Label)
+                    && item.rect.x0.saturating_sub(3 * U) < x
+                    && x < item.rect.x1.saturating_add(3 * U)
+            })
+            .map(|item| {
+                let rect = item.rect;
+                (rect.y0.saturating_sub(4 * U), rect.y1.saturating_add(4 * U))
+            })
+            .collect();
+        for (from, to) in Sheet::open(y0, y1, taken) {
+            self.rule((x, from), (x, to), color);
+        }
+        self.ops.split_off(drawn)
     }
 
     fn rule(&mut self, from: (i32, i32), to: (i32, i32), color: Rgb8) {
@@ -844,6 +884,38 @@ fn log_range(chart: &Chart, need: &Need) -> Range {
     }
 }
 
+/// G015 for bars that would not start at zero: a stated end on the wrong side of it, or a
+/// log scale, which has no zero.
+fn not_zero(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
+    let from = chart.y.from.as_ref().filter(|n| n.value.parts() > 0);
+    let to = chart.y.to.as_ref().filter(|n| n.value.parts() < 0);
+    let (message, path, span) = match from.or(to) {
+        Some(end) => (
+            format!(
+                "{} = {} leaves zero out: a bar's length is its value, so bars start at zero. \
+                 Remove it.",
+                end.path,
+                end.value.written(end.value.places())
+            ),
+            &end.path,
+            end.span,
+        ),
+        None if chart.y.log => (
+            format!(
+                "chart.{}.y: bars start at zero and a log scale has none. Use a linear scale, \
+                 or a line chart.",
+                chart.name.value
+            ),
+            &chart.name.path,
+            chart.name.span,
+        ),
+        None => return None,
+    };
+    let mut diagnostic = Diagnostic::new(Code::G015, message);
+    diagnostic.subjects.push(figure.subject(None, path, span));
+    Some(diagnostic)
+}
+
 /// The range that holds every value, or the stated one when every value is inside it.
 fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagnostic>> {
     let values = || shown(chart).map(|(v, _)| v.parts());
@@ -1006,7 +1078,7 @@ fn styled(value: Number, places: u32, grouped: bool) -> String {
     if grouped {
         scale::group_four(&mut written);
     }
-    written
+    scale::minus(&written)
 }
 
 struct Trace {
@@ -1071,6 +1143,55 @@ fn spread(ends: &[i32], low: i32, high: i32) -> Vec<i32> {
     out
 }
 
+/// The figure's title and the chart's subtitle: where the chart's box starts below them, and
+/// how wide they are.
+fn titles(
+    sheet: &mut Sheet<'_>,
+    figure: &Figure,
+    chart: &Chart,
+    kit: &Kit,
+    note: &TextStyle,
+) -> Result<(i32, i32), Vec<Diagnostic>> {
+    let one = |d: Diagnostic| vec![d];
+    let text = &kit.text;
+    let margin = kit.spacing.margin;
+    let left = margin.left;
+    let name = chart.name.value.clone();
+    let mut top = margin.top;
+    let mut title_width = 0;
+    if let Some(title) = figure.title.as_ref().filter(|t| !t.value.is_empty()) {
+        let set = sheet
+            .set(&title.value, &text.title, &title.path, title.span)
+            .map_err(one)?;
+        // The margin ends at the top of the capitals, as in a diagram.
+        let capital = sheet
+            .set("H", &text.title, &title.path, title.span)
+            .map_err(one)?;
+        let reach = baseline(&capital, &text.title).saturating_add(capital.run.ink.y0);
+        let lift = down(reach.clamp(0, margin.top));
+        let line = margin.top.saturating_sub(lift);
+        let y = line.saturating_add(baseline(&set, &text.title));
+        title_width = set.width();
+        sheet.label(set, At::Left, left, y, kit.ink, None, ItemRef::Figure);
+        top = up(line.saturating_add(text.title.line_height));
+    }
+    if let Some(subtitle) = chart.subtitle.as_ref().filter(|t| !t.value.is_empty()) {
+        let set = sheet
+            .set(&subtitle.value, note, &subtitle.path, subtitle.span)
+            .map_err(one)?;
+        let line = top.saturating_add(4 * U);
+        let y = line.saturating_add(baseline(&set, note));
+        title_width = title_width.max(set.width());
+        let what = ItemRef::Chart(name.clone(), ChartPart::Subtitle);
+        sheet.label(set, At::Left, left, y, kit.muted, None, what);
+        top = up(line.saturating_add(note.line_height));
+    }
+    if top > margin.top {
+        top = top.saturating_add(up(kit.spacing.title_gap));
+    }
+    Ok((top, title_width))
+}
+
 /// Places a figure that is one chart.
 ///
 /// # Errors
@@ -1083,6 +1204,10 @@ pub fn place(
     kit: &Kit,
     measure: &dyn Measure,
 ) -> Result<Placed, Vec<Diagnostic>> {
+    match chart.kind {
+        Kind::Bar => return bar::place(figure, chart, kit, measure),
+        Kind::Line => {}
+    }
     let mut need = Need::default();
     loop {
         let (placed, short) = drawn(figure, chart, kit, measure, &need)?;
@@ -1137,38 +1262,7 @@ fn drawn(
     let across_chart = up(width);
     let (width, height) = (up(width), up(height));
     let left = margin.left;
-    let mut top = margin.top;
-    let mut title_width = 0;
-    if let Some(title) = figure.title.as_ref().filter(|t| !t.value.is_empty()) {
-        let set = sheet
-            .set(&title.value, &text.title, &title.path, title.span)
-            .map_err(one)?;
-        // The margin ends at the top of the capitals, as in a diagram.
-        let capital = sheet
-            .set("H", &text.title, &title.path, title.span)
-            .map_err(one)?;
-        let reach = baseline(&capital, &text.title).saturating_add(capital.run.ink.y0);
-        let lift = down(reach.clamp(0, margin.top));
-        let line = margin.top.saturating_sub(lift);
-        let y = line.saturating_add(baseline(&set, &text.title));
-        title_width = set.width();
-        sheet.label(set, At::Left, left, y, kit.ink, None, ItemRef::Figure);
-        top = up(line.saturating_add(text.title.line_height));
-    }
-    if let Some(subtitle) = chart.subtitle.as_ref().filter(|t| !t.value.is_empty()) {
-        let set = sheet
-            .set(&subtitle.value, &note, &subtitle.path, subtitle.span)
-            .map_err(one)?;
-        let line = top.saturating_add(4 * U);
-        let y = line.saturating_add(baseline(&set, &note));
-        title_width = title_width.max(set.width());
-        let what = ItemRef::Chart(name.clone(), ChartPart::Subtitle);
-        sheet.label(set, At::Left, left, y, kit.muted, None, what);
-        top = up(line.saturating_add(note.line_height));
-    }
-    if top > margin.top {
-        top = top.saturating_add(up(kit.spacing.title_gap));
-    }
+    let (top, title_width) = titles(&mut sheet, figure, chart, kit, &note)?;
     let frame = Rect {
         x0: left,
         y0: top,
@@ -1223,6 +1317,7 @@ fn drawn(
         written.iter_mut().for_each(scale::group_four);
     }
     for (&tick, written) in y.ticks.iter().zip(written) {
+        let written = scale::minus(&written);
         let mut set = sheet
             .set(&written, &note, &chart.name.path, chart.span)
             .map_err(one)?;
@@ -1956,7 +2051,7 @@ mod tests {
         assert_eq!(written("7742", true), "7,742");
         assert_eq!(written("7742", false), "7742");
         assert_eq!(written("10250", true), "10,250");
-        assert_eq!(written("-7742", true), "-7,742");
+        assert_eq!(written("-7742", true), "\u{2212}7,742");
         assert_eq!(written("900", true), "900");
     }
 }

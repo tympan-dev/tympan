@@ -9,6 +9,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- Bar charts: `kind = "bar"` with grouped, stacked and horizontal bars over categories in the
+  order written, values at the bars, stack totals that add up exactly, and names on the bars
+  before a key. Bars start at zero (G015). Category names that do not fit are refused with
+  `horizontal = true` as a tried fix. Kit colours gain a `solid` tone for bars that hold text.
+  The report's chart entry gains `kind` ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - `tympan guide charts`: charts have their own guide, and the main guide stays short enough to
   load whole ([#167](https://github.com/tympan-dev/tympan/issues/167)).
 - A crossing of two edges (W001) comes with a tried fix when exchanging two boxes in `areas`, a
@@ -22,6 +27,8 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Changed
 
+- Charts write negative numbers with the minus sign (U+2212), not a hyphen
+  ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - A word that is no misspelling but names a thing the kit calls otherwise is told that name, with
   the tried fix: `purple` and `violet` are `iris`, `teal` is `cyan`, `navy` is `blue`, `grey` and
   `gray` are `slate`, `database` and `db` are a `cylinder`. A kit lists its own words under

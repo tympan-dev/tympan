@@ -89,6 +89,10 @@ pub enum ChartPart {
     Mark(usize),
     /// The note under that name.
     MarkNote(usize),
+    /// The value written at a bar: the series and the row.
+    Value(usize, usize),
+    /// The total written at the end of a stack: the row.
+    Total(usize),
 }
 
 impl fmt::Display for ItemRef {
@@ -115,6 +119,8 @@ impl fmt::Display for ItemRef {
                 ChartPart::Band(n) => write!(f, "{name}.band[{n}].label"),
                 ChartPart::Mark(n) => write!(f, "{name}.mark[{n}].label"),
                 ChartPart::MarkNote(n) => write!(f, "{name}.mark[{n}].note"),
+                ChartPart::Value(s, r) => write!(f, "{name}.series[{s}].value[{r}]"),
+                ChartPart::Total(r) => write!(f, "{name}.x[{r}].total"),
             },
         }
     }

@@ -172,6 +172,9 @@ pub fn points(x: &XColumn) -> Vec<i128> {
     match x {
         XColumn::Numbers(values) => values.iter().map(|v| v.parts()).collect(),
         XColumn::Times { at, .. } => at.iter().map(|&v| i128::from(v)).collect(),
+        XColumn::Names(names) => (0..names.len())
+            .map(|n| i128::try_from(n).unwrap_or(0))
+            .collect(),
     }
 }
 
@@ -205,9 +208,10 @@ pub fn moment(x: &XColumn, row: usize) -> String {
     let (form, at) = match x {
         XColumn::Numbers(all) => {
             let written = all.get(row).map(|v| v.written(v.places()));
-            return written.unwrap_or_default();
+            return minus(&written.unwrap_or_default());
         }
         XColumn::Times { form, at } => (*form, at),
+        XColumn::Names(names) => return names.get(row).cloned().unwrap_or_default(),
     };
     let Some(&point) = at.get(row) else {
         return String::new();
@@ -245,6 +249,12 @@ pub fn alike(labels: &mut [String]) {
     }
 }
 
+/// A number as a chart shows it: with the minus sign, which is as wide as a plus, not a hyphen.
+#[must_use]
+pub fn minus(written: &str) -> String {
+    written.replace('-', "\u{2212}")
+}
+
 /// Gives a written number of four digits its separator.
 pub fn group_four(label: &mut String) {
     let start = usize::from(label.starts_with('-'));
@@ -262,7 +272,7 @@ fn numbers(low: i128, high: i128, most: usize) -> Vec<Tick> {
     let at = multiples(low, high, step);
     let mut labels: Vec<String> = at
         .iter()
-        .map(|&at| Number::from_parts(at).map_or_else(String::new, |v| v.written(places)))
+        .map(|&at| Number::from_parts(at).map_or_else(String::new, |v| minus(&v.written(places))))
         .collect();
     alike(&mut labels);
     at.into_iter()
@@ -354,12 +364,14 @@ pub fn x_ticks(x: &XColumn, most: usize) -> Vec<Tick> {
             let label = all.first().map(|v| v.written(v.places()));
             return vec![Tick {
                 at: low,
-                label: label.unwrap_or_default(),
+                label: minus(&label.unwrap_or_default()),
                 period: None,
             }];
         }
         XColumn::Numbers(_) => return numbers(low, high, most),
         XColumn::Times { form, .. } => *form,
+        // Categories are written by the bars that stand for them.
+        XColumn::Names(_) => return Vec::new(),
     };
     let (Ok(first), Ok(last)) = (i64::try_from(low), i64::try_from(high)) else {
         return Vec::new();

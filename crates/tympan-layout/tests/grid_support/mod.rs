@@ -121,6 +121,7 @@ fn color(n: u8) -> ColorRole {
         fill: rgb(1),
         line: rgb(2),
         text: rgb(3),
+        solid: rgb(4),
     }
 }
 

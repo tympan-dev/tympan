@@ -71,6 +71,18 @@ fn ratio(a: Rgb8, b: Rgb8) -> u64 {
 fn behind(ops: &[Op], at: usize, (x, y): (i32, i32), paper: Rgb8) -> Rgb8 {
     let holds = |r: &tympan_kernel::Rect| r.x0 <= x && x <= r.x1 && r.y0 <= y && y <= r.y1;
     let painted = ops.iter().take(at).rev().find_map(|op| {
+        // A chart's bars and bands are four corners of a rectangle.
+        if let OpKind::Polygon { points, fill } = &op.kind
+            && let [a, _, c, _] = points.as_slice()
+        {
+            let rect = tympan_kernel::Rect {
+                x0: a.x.min(c.x),
+                y0: a.y.min(c.y),
+                x1: a.x.max(c.x),
+                y1: a.y.max(c.y),
+            };
+            return holds(&rect).then_some(*fill);
+        }
         let (rect, fill) = match &op.kind {
             OpKind::Rect { rect, fill, .. } => (rect, *fill),
             OpKind::Outline { rect, fill, .. } => (rect, Some(*fill)),

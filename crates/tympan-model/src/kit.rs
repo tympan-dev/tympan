@@ -131,6 +131,9 @@ pub struct ColorRole {
     pub line: Rgb8,
     /// Text on `fill` or on paper.
     pub text: Rgb8,
+    /// An area that holds text in the colour of the paper: `line`, moved from the paper in
+    /// lightness until that text reads at 4.5 to 1.
+    pub solid: Rgb8,
 }
 
 /// The geometry of a box or container ([source and kit RFC, "A kit"]).

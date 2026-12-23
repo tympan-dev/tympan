@@ -191,6 +191,7 @@ codes! {
     G012 = Geometry 12 "No route without a lane.";
     G013 = Geometry 13 "A label touches a line or a point of a chart.";
     G014 = Geometry 14 "A value outside the stated range of an axis.";
+    G015 = Geometry 15 "Bars that do not start at zero.";
     G016 = Geometry 16 "A leader of a chart runs over a point or another leader.";
     G017 = Geometry 17 "A line ends where the outline of its box is not.";
     A001 = Allow 1 "An exception that matches nothing.";
@@ -725,6 +726,8 @@ pub struct Geometry {
 /// [charts RFC, "Report and codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#report-and-codes
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct ChartSummary {
+    /// `line` or `bar`.
+    pub kind: String,
     /// Its id.
     pub id: String,
     /// The rows of its data.

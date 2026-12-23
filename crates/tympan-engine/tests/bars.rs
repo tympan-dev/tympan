@@ -1,0 +1,178 @@
+//! Bar charts from source to report and drawing.
+
+mod report_schema_support;
+
+use report_schema_support::validate;
+use tympan_engine::{Options, Want, run};
+use tympan_model::drawing::OpKind;
+use tympan_model::geom::{Point, Rect};
+use tympan_model::kit::Rgb8;
+
+fn figure(body: &str, data: &str) -> String {
+    format!(
+        "[figure]\ntitle = \"Repairs\"\nalt = \"Repairs.\"\n\n[chart.c]\nkind = \"bar\"\nx = \
+         \"k\"\n{body}\n[chart.c.data]\n{data}\n"
+    )
+}
+
+fn report(source: &str) -> (bool, String) {
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let outcome = run("bars.toml", source.as_bytes(), None, &options);
+    let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
+    assert_eq!(validate(&json), Ok(()), "{json}");
+    (outcome.report.ok(), json)
+}
+
+/// The filled shapes of the chart, in drawing order, each with its colour.
+fn fills(source: &str) -> Vec<(Rect, Rgb8)> {
+    let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let chart = figure.chart().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
+    placed
+        .drawing()
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Polygon { points, fill } => {
+                let [Point { x: x0, y: y0 }, _, Point { x: x1, y: y1 }, _] = points[..] else {
+                    return None;
+                };
+                Some((Rect { x0, y0, x1, y1 }, *fill))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+const THREE: &str = "series = [{ column = \"a\" }, { column = \"b\" }, { column = \"c\" }]\n";
+
+#[test]
+fn a_pile_reaches_the_height_of_its_total_however_it_is_cut() {
+    // Both categories add to 100; one in three parts, one whole.
+    let source = figure(
+        &format!("stack = true\n{THREE}"),
+        "k = [\"cut\", \"whole\"]\na = [33.3, 100]\nb = [33.3, 0]\nc = [33.4, 0]",
+    );
+    let shapes = fills(&source);
+    let top = |cut: bool| {
+        let middle = shapes.iter().map(|s| s.0.x0).min().expect("bars");
+        shapes
+            .iter()
+            .filter(|s| (s.0.x0 == middle) == cut)
+            .map(|s| s.0.y0)
+            .min()
+            .expect("a pile")
+    };
+    assert_eq!(top(true), top(false), "{shapes:?}");
+    // A hairline of paper, two units, parts each piece from the one under it.
+    let pile: Vec<Rect> = shapes.iter().take(5).map(|s| s.0).collect();
+    let cut: Vec<&Rect> = pile.iter().filter(|r| r.x0 == pile[0].x0).collect();
+    for pair in cut.windows(2) {
+        assert_eq!(pair[0].y0 - pair[1].y1, 2 * 1024, "{pile:?}");
+    }
+}
+
+#[test]
+fn bars_are_vivid_until_a_value_is_written_inside_one() {
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let jade = *kit
+        .colors
+        .get(&tympan_model::id::Name::new("jade").expect("a name"))
+        .expect("jade");
+    let one = "series = [{ column = \"a\", color = \"jade\" }]";
+    let outside = figure(one, "k = [\"p\", \"q\"]\na = [3, 5]");
+    assert!(fills(&outside).iter().all(|s| s.1 == jade.line));
+    let inside = figure(
+        &format!("stack = true\n{one}"),
+        "k = [\"p\", \"q\"]\na = [3, 5]",
+    );
+    assert!(fills(&inside).iter().all(|s| s.1 == jade.solid));
+}
+
+#[test]
+fn an_axis_that_leaves_zero_out_is_refused_for_bars() {
+    let one = "series = [{ column = \"a\" }]\ny = { from = 10 }";
+    let (ok, json) = report(&figure(one, "k = [\"p\", \"q\"]\na = [30, 50]"));
+    assert!(!ok && json.contains("\"code\": \"G015\""), "{json}");
+}
+
+#[test]
+fn too_many_names_to_stand_are_refused_once_and_offered_lying_down() {
+    let names: Vec<String> = (1..=40).map(|n| format!("\"Item {n}\"")).collect();
+    let values: Vec<String> = (1..=40).map(|n| n.to_string()).collect();
+    let data = format!("k = [{}]\na = [{}]", names.join(", "), values.join(", "));
+    let (ok, json) = report(&figure("series = [{ column = \"a\" }]", &data));
+    assert!(!ok, "{json}");
+    assert_eq!(json.matches("\"code\": ").count(), 1, "{json}");
+    assert!(json.contains("Set chart.c.horizontal to true"), "{json}");
+    let (ok, json) = report(&figure(
+        "horizontal = true\nseries = [{ column = \"a\" }]",
+        &data,
+    ));
+    assert!(ok, "{json}");
+}
+
+#[test]
+fn awkward_data_draws_clean_standing_and_lying() {
+    let two = "series = [{ column = \"a\" }, { column = \"b\" }]";
+    let cases = [
+        "k = [\"only\"]\na = [42]\nb = [7]",
+        "k = [\"p\", \"q\", \"r\"]\na = [-5, -12, -7]\nb = [-1, -2, -3]",
+        "k = [\"p\", \"q\", \"r\"]\na = [0, 0, 0]\nb = [0, 0, 0]",
+        "k = [\"p\", \"q\"]\na = [1000000, 3]\nb = [2, 0.5]",
+        "k = [\"p\", \"q\", \"r\"]\na = [30, nan, 50]\nb = [-8, 12, nan]",
+    ];
+    for data in cases {
+        for extra in [
+            "",
+            "stack = true\n",
+            "horizontal = true\n",
+            "values = false\n",
+        ] {
+            let (ok, json) = report(&figure(&format!("{extra}{two}"), data));
+            assert!(ok, "{extra}{data}\n{json}");
+            assert!(
+                !json.contains("\"severity\": \"warning\""),
+                "{extra}{data}\n{json}"
+            );
+        }
+    }
+}
+
+#[test]
+fn hues_given_alike_to_bars_are_a_warning() {
+    let alike =
+        "series = [{ column = \"a\", color = \"blue\" }, { column = \"b\", color = \"blue\" }]";
+    let (_, json) = report(&figure(alike, "k = [\"p\", \"q\"]\na = [3, 5]\nb = [4, 2]"));
+    assert!(json.contains("\"code\": \"W008\""), "{json}");
+}
+
+const EXAMPLE: &str = include_str!("../../../examples/bars.toml");
+
+/// `TYMPAN_BLESS=1 cargo test -p tympan-engine --test bars` rewrites them.
+#[test]
+fn golden_svg_in_both_themes() {
+    for theme in ["light", "dark"] {
+        let options = Options {
+            theme,
+            want: Want::Svg,
+            geometry: false,
+        };
+        let outcome = run("bars.toml", EXAMPLE.as_bytes(), None, &options);
+        let bytes = outcome.artifact.expect("the example passes");
+        let path = format!(
+            "{}/tests/chart_golden/bars-{theme}.svg",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        if std::env::var_os("TYMPAN_BLESS").is_some() {
+            std::fs::write(&path, &bytes).expect("written");
+        }
+        assert_eq!(std::fs::read(&path).expect("a golden"), bytes, "{theme}");
+    }
+}

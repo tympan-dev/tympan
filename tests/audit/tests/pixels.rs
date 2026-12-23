@@ -11,6 +11,7 @@ use crate::support::{generate, parallel, passing, setting};
 use tympan_engine::Want;
 use tympan_export::{png, size, snapped, snapped_scene};
 use tympan_kernel::Role;
+use tympan_model::chart::Kind;
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape};
@@ -497,6 +498,15 @@ fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<Str
             faults.push(format!("{name}: a line paints inside the label {what}"));
         }
     }
+    let values: usize = chart
+        .series
+        .iter()
+        .map(|s| s.values.iter().flatten().count())
+        .sum();
+    if matches!(chart.kind, Kind::Bar) {
+        of_bars(name, subject, chart.bands.len(), values, faults);
+        return;
+    }
     // Data lines are the wide ones: rules and leaders are one unit.
     let corners: usize = drawing
         .ops
@@ -506,15 +516,49 @@ fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<Str
             _ => None,
         })
         .sum();
-    let values: usize = chart
-        .series
-        .iter()
-        .map(|s| s.values.iter().flatten().count())
-        .sum();
     if corners != values {
         faults.push(format!(
             "{name}: {values} values and {corners} corners of data lines"
         ));
+    }
+}
+
+/// A bar chart's own promises: a fill for every value the report counts, and no label half on
+/// a bar.
+fn of_bars(name: &str, subject: &Subject, bands: usize, values: usize, faults: &mut Vec<String>) {
+    let drawing = subject.placed.drawing();
+    let fills: Vec<(i32, i32, i32, i32)> = drawing
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Polygon { points, .. } if points.len() == 4 => {
+                Some((points[0].x, points[0].y, points[2].x, points[2].y))
+            }
+            _ => None,
+        })
+        .skip(bands)
+        .collect();
+    // The squares of a key follow the bars.
+    if fills.len() < values {
+        faults.push(format!(
+            "{name}: {values} values and {} fills of bars",
+            fills.len()
+        ));
+    }
+    let scene = subject.placed.scene();
+    for (n, item) in scene.items.iter().enumerate() {
+        if item.role != Role::Label {
+            continue;
+        }
+        let r = item.rect;
+        let half_on = fills.iter().any(|&(x0, y0, x1, y1)| {
+            let over = r.x0 < x1 && r.x1 > x0 && r.y0 < y1 && r.y1 > y0;
+            over && !(r.x0 >= x0 && r.x1 <= x1 && r.y0 >= y0 && r.y1 <= y1)
+        });
+        if half_on {
+            let what = subject.placed.items().get(n).expect("an item");
+            faults.push(format!("{name}: a bar cuts the label {what}"));
+        }
     }
 }
 
