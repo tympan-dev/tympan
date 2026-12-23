@@ -154,11 +154,11 @@ fn carry_out(job: &Job) -> Printed {
                 out.display()
             ));
         }
-        // The report's format names no GIF yet, so a GIF is written and not listed.
         let format = match job.output {
             Some(Output::Png { .. }) => Some(ArtifactFormat::Png),
             Some(Output::Svg { .. }) => Some(ArtifactFormat::Svg),
-            Some(Output::Gif { .. }) | None => None,
+            Some(Output::Gif { .. }) => Some(ArtifactFormat::Gif),
+            None => None,
         };
         if let (Some(format), Some(size)) = (format, outcome.size) {
             // The report is `ok`, so it takes the artifact.

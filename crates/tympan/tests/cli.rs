@@ -308,11 +308,14 @@ fn a_png_that_cannot_be_snapped_leaves_the_file_as_it_was() {
 }
 
 #[test]
-fn a_gif_is_written_and_not_yet_listed_in_the_report() {
+fn a_gif_is_written_and_listed_in_the_report() {
     let dir = scratch("gif");
     fs::write(dir.join("f.toml"), GOOD).unwrap();
     let (status, stdout) = tympan(&dir, &["render", "f.toml", "-o", "f.gif"]);
     assert_eq!(status, 0);
-    assert_eq!(report(&stdout)["artifacts"], serde_json::json!([]));
+    let artifacts = report(&stdout)["artifacts"].clone();
+    assert_eq!(artifacts.as_array().map(Vec::len), Some(1));
+    assert_eq!(artifacts[0]["path"], "f.gif");
+    assert_eq!(artifacts[0]["format"], "gif");
     assert!(fs::read(dir.join("f.gif")).unwrap().starts_with(b"GIF89a"));
 }

@@ -170,7 +170,6 @@ assertions above, and the pixel audit that ties the drawing to the checked scene
 ## Unresolved questions
 
 - Whether the default PNG width should come from `[figure.target]` when it is declared.
-- Whether the report's `artifacts` names a GIF: its `format` is `svg` or `png` today.
 
 ## Decision log
 
