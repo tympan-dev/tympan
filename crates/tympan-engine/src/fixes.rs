@@ -29,6 +29,7 @@ use tympan_model::id::{ItemRef, Name};
 use tympan_model::span::{LineIndex, Located, Span};
 
 use crate::findings::number;
+use crate::pipeline::unplaced;
 
 /// The most candidate figures run for one report.
 pub const MAX_RUNS: usize = 64;
@@ -264,6 +265,31 @@ impl Trial<'_> {
         // The line the new one becomes.
         edit.line = self.line_of(at).saturating_add(1);
         Some(edit)
+    }
+}
+
+/// The edit that gives `path` the value: in place of the one at `stated`, else as a new line
+/// after the line on which `after` falls.
+pub(crate) fn assign(
+    source: &str,
+    path: &str,
+    stated: Option<Span>,
+    after: usize,
+    value: String,
+) -> Option<Edit> {
+    let trial = Trial {
+        source,
+        pipeline: &|_| unplaced(Vec::new()),
+        before: BTreeMap::new(),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: 0,
+        most: 0,
+        work: 0,
+    };
+    match stated {
+        Some(span) => Some(trial.set(path, span, value)),
+        None => trial.add(path, after, value),
     }
 }
 

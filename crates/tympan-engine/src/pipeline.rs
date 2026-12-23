@@ -30,6 +30,7 @@ use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
 use crate::raster;
 use crate::report::build;
+use crate::taste;
 
 /// The version a report states.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -258,10 +259,7 @@ fn carried_out(
     let kit = match kit_of(&figure, kit_files, options.theme) {
         Ok(kit) => kit,
         Err(more) => {
-            let mut found = Vec::new();
-            unchecked_target(&figure, &mut found);
-            found.extend(more);
-            return unlaid(info, found, also);
+            return unlaid(info, more, also);
         }
     };
     info.kit = Some(KitInfo {
@@ -289,6 +287,19 @@ fn carried_out(
     let Some(placed) = placed else {
         return unlaid(info, found, also);
     };
+    if passed && let Ok(text) = std::str::from_utf8(source) {
+        let pipeline = |text: &[u8]| {
+            let judged = judged(&parse(text).ok()?, &kit, &fonts);
+            let clean = judged.found.iter().all(|d| d.severity() != Severity::Error);
+            judged.placed.filter(|_| clean)
+        };
+        found.extend(taste::warnings(
+            &figure,
+            text.as_bytes(),
+            &placed,
+            &pipeline,
+        ));
+    }
 
     let (mut artifact, mut size) = (None, None);
     if passed && options.want != Want::ReportOnly {
@@ -327,7 +338,6 @@ struct Judged {
 /// Lays the figure out and judges its scene: the whole of a check after the source and the kit.
 fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
     let mut found = Vec::new();
-    unchecked_target(figure, &mut found);
     // A chart is placed by its own stage; a diagram by layout, which counts its work.
     let (placed, work) = match figure.chart() {
         Some(chart) => (tympan_chart::place(figure, chart, kit, fonts), 0),
@@ -344,6 +354,7 @@ fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
             };
         }
     };
+    found.extend(taste::target(figure, &placed));
     found.extend(judge(figure, placed.scene(), placed.items()));
     if let Some(chart) = figure.chart() {
         found.extend(tympan_chart::findings(
@@ -361,7 +372,7 @@ fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
     }
 }
 
-fn canvas_of(placed: &Placed) -> Size {
+pub(crate) fn canvas_of(placed: &Placed) -> Size {
     let canvas = placed.scene().canvas;
     Size {
         width: Units(canvas.x1),
@@ -402,7 +413,7 @@ fn ran(judged: Judged) -> Ran {
     }
 }
 
-fn unplaced(found: Vec<Diagnostic>) -> Ran {
+pub(crate) fn unplaced(found: Vec<Diagnostic>) -> Ran {
     Ran {
         found,
         canvas: None,
@@ -487,24 +498,6 @@ fn of_file(file_name: &str, code: Code, message: String) -> Diagnostic {
         location: None,
     });
     diagnostic
-}
-
-/// `[figure.target]` is a requirement, and it is not checked yet: a report must not say `ok`
-/// for it.
-fn unchecked_target(figure: &Figure, found: &mut Vec<Diagnostic>) {
-    let Some(target) = &figure.target else {
-        return;
-    };
-    let mut diagnostic = Diagnostic::new(
-        Code::I001,
-        "This version of Tympan does not check [figure.target] yet, so it cannot say that the \
-         declared type size is met. Remove the table to check the rest.",
-    );
-    let width = &target.width_mm;
-    diagnostic
-        .subjects
-        .push(figure.subject(None, &width.path, width.span));
-    found.push(diagnostic);
 }
 
 /// The kit of a run: the files given, else the built-in one if the figure names no other.
@@ -695,7 +688,7 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
 }
 
 /// Each edge's corners, from the border it leaves to the border it reaches.
-fn routes(placed: &Placed) -> Vec<(usize, Vec<[Units; 2]>)> {
+pub(crate) fn routes(placed: &Placed) -> Vec<(usize, Vec<[Units; 2]>)> {
     placed
         .drawing()
         .ops
