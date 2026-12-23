@@ -12,8 +12,7 @@ use tympan_model::geom::{Insets, Point, Rect};
 use tympan_model::id::Name;
 use tympan_model::kit::{
     ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, MathFace,
-    Moved,
-    Ports, Rgb8, Spacing, Symbol, TextRoles, TextStyle,
+    Moved, Ports, Rgb8, Spacing, Symbol, TextRoles, TextStyle,
 };
 use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
