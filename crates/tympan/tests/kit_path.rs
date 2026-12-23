@@ -86,12 +86,17 @@ fn a_kit_outside_the_repository_is_not_followed() {
     write(&dir, "repo/up.toml", &figure("../house"));
     write(&dir, "repo/link.toml", &figure("linked"));
     symlink(dir.join("house"), dir.join("repo/linked")).unwrap();
-    // Without a repository a figure's own directory is as far as it goes.
-    write(&dir, "plain/up.toml", &figure("../house"));
+    // Without a repository a figure's own directory is as far as it goes. The build's own
+    // directory lies in one, so this is tried in the system's.
+    let bare = std::env::temp_dir().join(format!("tympan-kit-{}", std::process::id()));
+    write(&bare, "house/kit.toml", HOUSE);
+    write(&bare, "plain/up.toml", &figure("../house"));
+    let found = report(&bare.join("plain"), &["check", "up.toml"]);
+    fs::remove_dir_all(&bare).unwrap();
+    assert_eq!(codes(&found), ["K001"], "{found}");
     for (file, why) in [
         ("repo/up.toml", "leads outside"),
         ("repo/link.toml", "leads outside"),
-        ("plain/up.toml", "leads outside"),
     ] {
         let found = report(
             &dir.join(Path::new(file).parent().unwrap()),
@@ -103,7 +108,7 @@ fn a_kit_outside_the_repository_is_not_followed() {
         assert_eq!(codes(&found), ["K001"], "{found}");
         let fault = &found["diagnostics"][0];
         assert!(fault["message"].as_str().unwrap().contains(why), "{fault}");
-        assert_eq!(fault["subjects"][0]["location"]["line"], 4);
+        assert_eq!(fault["subjects"][0]["line"], 4);
     }
     for (kit, why) in [
         ("missing", "no such directory"),
@@ -134,7 +139,7 @@ fn a_fault_of_a_kit_says_where_it_is_and_is_mended_there() {
         let found = report(&dir, &["check", "f.toml"]);
         let fault = &found["diagnostics"][0];
         assert_eq!(fault["subjects"][0]["file"], "house/kit.toml", "{found}");
-        assert!(fault["subjects"][0]["location"]["line"].is_u64(), "{fault}");
+        assert!(fault["subjects"][0]["line"].is_u64(), "{fault}");
         let edit = &fault["fixes"][0]["edits"][0];
         assert_eq!(edit["file"], "house/kit.toml", "{fault}");
         let text = fs::read_to_string(dir.join("house/kit.toml")).unwrap();
