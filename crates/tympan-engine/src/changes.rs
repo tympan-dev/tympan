@@ -190,9 +190,10 @@ impl Spoken {
                 self.boxes.contains(name)
             }
             ItemRef::Chart(name, _) => self.boxes.contains(name),
-            ItemRef::Edge(n) | ItemRef::EdgeLabel(n) | ItemRef::EdgeMark(n) => {
-                self.edges.contains(n)
-            }
+            ItemRef::Edge(n)
+            | ItemRef::EdgeLabel(n)
+            | ItemRef::EndLabel(n, _)
+            | ItemRef::EdgeMark(n) => self.edges.contains(n),
         }
     }
 }
@@ -427,6 +428,8 @@ impl Comparer<'_> {
             ItemRef::Edge(n) => edge(n, ItemRef::Edge),
             ItemRef::EdgeLabel(n) => edge(n, ItemRef::EdgeLabel),
             ItemRef::EdgeMark(n) => edge(n, ItemRef::EdgeMark),
+            ItemRef::EndLabel(n, false) => edge(n, |j| ItemRef::EndLabel(j, false)),
+            ItemRef::EndLabel(n, true) => edge(n, |j| ItemRef::EndLabel(j, true)),
             ItemRef::Figure
             | ItemRef::Box(_)
             | ItemRef::BoxLabel(_)
@@ -477,8 +480,9 @@ impl Comparer<'_> {
             match displaced(old, *rect) {
                 Some((0, 0)) => self.unmoved = self.unmoved.saturating_add(1),
                 // A label that went as its route did says nothing more.
-                Some(by) if matches!(item, ItemRef::EdgeLabel(n) if routes.get(n) == Some(&by)) => {
-                }
+                Some(by)
+                    if matches!(item, ItemRef::EdgeLabel(n) | ItemRef::EndLabel(n, _)
+                        if routes.get(n) == Some(&by)) => {}
                 Some(by) => self.groups.add(named, by, self.id(thing)),
                 None => self.resized(item, old, *rect),
             }

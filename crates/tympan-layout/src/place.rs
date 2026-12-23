@@ -119,6 +119,8 @@ pub(crate) struct Measured<'a> {
     pub boxes: BTreeMap<&'a Name, MeasuredBox<'a>>,
     /// The label of each edge that has one, by the edge's number.
     pub labels: BTreeMap<usize, Text>,
+    /// The labels next to an end, by edge and whether it is the `to` end.
+    pub ends: BTreeMap<(usize, bool), Text>,
     /// The figure's grid first, and every container's after the grid that holds it.
     pub grids: Vec<(Option<&'a Name>, &'a Grid)>,
 }
@@ -192,7 +194,7 @@ impl<'a> Measured<'a> {
             }
         }
 
-        let labels = edge_labels(figure, kit, measure, &mut found);
+        let (labels, ends) = edge_labels(figure, kit, measure, &mut found);
 
         let title_lift = title
             .as_ref()
@@ -207,6 +209,7 @@ impl<'a> Measured<'a> {
                 title_lift: floor_whole(title_lift).clamp(0, top),
                 boxes,
                 labels,
+                ends,
                 grids,
             })
         } else {
@@ -723,13 +726,28 @@ fn edge_labels(
     kit: &Kit,
     measure: &dyn Measure,
     found: &mut Vec<Diagnostic>,
-) -> BTreeMap<usize, Text> {
+) -> (BTreeMap<usize, Text>, BTreeMap<(usize, bool), Text>) {
     let mut labels = BTreeMap::new();
+    let mut ends = BTreeMap::new();
     for (number, edge) in figure.edges.iter().enumerate() {
-        let Some(label) = edge.label.as_ref().filter(|l| !l.value.trim().is_empty()) else {
+        let said = |text: &&Located<String>| !text.value.trim().is_empty();
+        let texts: Vec<(Option<bool>, &Located<String>)> = [
+            (None, &edge.label),
+            (Some(false), &edge.from_label),
+            (Some(true), &edge.to_label),
+        ]
+        .into_iter()
+        .filter_map(|(end, text)| Some((end, text.as_ref().filter(said)?)))
+        .collect();
+        let item_of = |end: Option<bool>| {
+            end.map_or(ItemRef::EdgeLabel(number), |to| {
+                ItemRef::EndLabel(number, to)
+            })
+        };
+        let Some(&(first, _)) = texts.first() else {
             continue;
         };
-        let item = ItemRef::EdgeLabel(number);
+        let item = item_of(first);
         let style = match &edge.text {
             Some(name) => {
                 let style = kit.text_style(name.value.as_str());
@@ -748,14 +766,19 @@ fn edge_labels(
             None => Some(&kit.text.edge),
         };
         let Some(style) = style else { continue };
-        match Text::shape(&label.value, style, measure) {
-            Ok(text) => {
-                labels.insert(number, text);
+        for (end, label) in texts {
+            match Text::shape(&label.value, style, measure) {
+                Ok(text) => {
+                    match end {
+                        None => labels.insert(number, text),
+                        Some(to) => ends.insert((number, to), text),
+                    };
+                }
+                Err(error) => found.push(text_fault(figure, &item_of(end), label, error)),
             }
-            Err(error) => found.push(text_fault(figure, &item, label, error)),
         }
     }
-    labels
+    (labels, ends)
 }
 
 /// The room between the top of a caption and the top of a capital on its first line. The

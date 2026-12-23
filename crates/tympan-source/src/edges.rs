@@ -16,11 +16,13 @@ use crate::number;
 use crate::read::{Field, Table};
 use crate::sink::{Sink, quote};
 
-const EDGE_KEYS: [&str; 16] = [
+const EDGE_KEYS: [&str; 18] = [
     "id",
     "from",
     "to",
     "label",
+    "from_label",
+    "to_label",
     "color",
     "style",
     "text",
@@ -178,6 +180,8 @@ pub(crate) fn edge(
     let to = end("to", "the box the edge enters");
     let id = table.optional_name(sink, "id");
     let label = table.string(sink, "label");
+    let from_label = table.string(sink, "from_label");
+    let to_label = table.string(sink, "to_label");
     let color = table.optional_name(sink, "color");
     let style = table.optional_name(sink, "style");
     let text = table.optional_name(sink, "text");
@@ -241,6 +245,8 @@ pub(crate) fn edge(
     let mut decl = EdgeDecl::new(table.span, from?, to?);
     decl.id = id;
     decl.label = label;
+    decl.from_label = from_label;
+    decl.to_label = to_label;
     decl.color = color;
     decl.style = style;
     decl.text = text;
@@ -257,7 +263,7 @@ pub(crate) fn edge(
 }
 
 const ITEM_FORMS: &str = "a box id (also <id>.label, <id>.note), an edge id or edge[<n>] (also \
-                          .label, .mark), or figure.title";
+                          .label, .from_label, .to_label, .mark), or figure.title";
 
 /// The item an `[[allow]]` names. A name that matches nothing is left for the check (A001).
 fn item(text: &str, ids: &BTreeMap<Name, usize>) -> Option<ItemRef> {
@@ -278,6 +284,8 @@ fn item(text: &str, ids: &BTreeMap<Name, usize>) -> Option<ItemRef> {
     match (edge, part) {
         (Some(n), None) => Some(ItemRef::Edge(n)),
         (Some(n), Some("label")) => Some(ItemRef::EdgeLabel(n)),
+        (Some(n), Some("from_label")) => Some(ItemRef::EndLabel(n, false)),
+        (Some(n), Some("to_label")) => Some(ItemRef::EndLabel(n, true)),
         (Some(n), Some("mark")) => Some(ItemRef::EdgeMark(n)),
         (None, None) => name.map(ItemRef::Box),
         (None, Some("label")) => name.map(ItemRef::BoxLabel),

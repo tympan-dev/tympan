@@ -431,6 +431,9 @@ pub struct EdgeDecl {
     pub to: Located<Name>,
     /// The text; lines are separated by `\n`.
     pub label: Option<Located<String>>,
+    /// A short text beside the line next to its start, and one next to its end.
+    pub from_label: Option<Located<String>>,
+    pub to_label: Option<Located<String>>,
     /// A kit colour role. Absent, layout chooses.
     pub color: Option<Located<Name>>,
     /// A kit edge style.
@@ -467,6 +470,8 @@ impl EdgeDecl {
             from,
             to,
             label: None,
+            from_label: None,
+            to_label: None,
             color: None,
             style: None,
             text: None,
@@ -744,6 +749,8 @@ impl Figure {
         match item {
             ItemRef::Edge(n) => named(n, ""),
             ItemRef::EdgeLabel(n) => named(n, ".label"),
+            ItemRef::EndLabel(n, false) => named(n, ".from_label"),
+            ItemRef::EndLabel(n, true) => named(n, ".to_label"),
             ItemRef::EdgeMark(n) => named(n, ".mark"),
             ItemRef::Figure
             | ItemRef::Box(_)
