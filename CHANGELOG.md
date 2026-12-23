@@ -10,6 +10,9 @@ on Linux x86_64 only.
 - `tympan COMMAND --help` and `-h` print what a command does, its options and their defaults,
   one example and the exit statuses; an option a command does not take is refused naming the
   command that has it ([#236](https://github.com/tympan-dev/tympan/issues/236)).
+- `tympan explain` says for G001 to G009, G013 and A001 what the measurements of a finding
+  are: which is a move that cures it and which only a size
+  ([#32](https://github.com/tympan-dev/tympan/issues/32)).
 - The report of a PNG, GIF or snapped SVG says how large the type is in the file's pixels, and
   how wide a border and a route are. A width asked for that brings type under 8 pixels (the kit's
   `min_px`) is warned of (W014). `[figure.target]` takes a screen page, `width_px` with `min_px`

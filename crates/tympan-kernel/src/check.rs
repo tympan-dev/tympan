@@ -80,8 +80,9 @@ fn inside_parent(whole: &Scene, i: usize, item: Item, out: &mut Vec<Finding>) {
 }
 
 /// G003: two boxes, neither an ancestor of the other, are closer than the clearance on both
-/// axes. `dx` and `dy` are the missing clearance, which for overlapping boxes is the clearance
-/// plus the depth of the overlap.
+/// axes. On each axis `dx` and `dy` are the clearance less the signed gap between the nearer
+/// sides: the least that one of the two must move along that axis to clear. For one box inside
+/// another that is more than the depth of the overlap.
 fn box_overlap(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
     while i < whole.items.len() {
