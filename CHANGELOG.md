@@ -9,6 +9,8 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- `tympan guide charts`: charts have their own guide, and the main guide stays short enough to
+  load whole ([#167](https://github.com/tympan-dev/tympan/issues/167)).
 - A crossing of two edges (W001) comes with a tried fix when exchanging two boxes in `areas`, a
   lane or another side parts them and makes nothing worse
   ([#160](https://github.com/tympan-dev/tympan/issues/160)).

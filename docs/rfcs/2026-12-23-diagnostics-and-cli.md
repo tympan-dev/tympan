@@ -32,7 +32,7 @@ $ tympan check FIGURE [--kit DIR] [--theme NAME] [--width PX]...   # report only
 $ tympan check FIGURE --before OLD                                 # and what changed since OLD
 $ tympan render FIGURE -o OUT.svg|OUT.png [--width PX] [--scale N] [--theme NAME] [--selectable-text]
 $ tympan explain CODE                                             # the catalogue entry for a code
-$ tympan guide                                                     # docs/guide.md, how to write a figure
+$ tympan guide [TOPIC]                                             # docs/guide.md, how to write a figure, or docs/guide/TOPIC.md
 $ tympan md check|render FILE.md... [--format json|text]          # Markdown embedding (0.2.0)
 ```
 

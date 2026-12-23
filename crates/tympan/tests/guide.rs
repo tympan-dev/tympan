@@ -1,6 +1,7 @@
-//! Every example of `docs/guide.md` is run with the real binary, so the guide cannot go stale.
+//! Every example of `docs/guide.md` and of its topics is run with the real binary, so the guide
+//! cannot go stale.
 //!
-//! The guide's fenced blocks, in order, are one session in an empty directory:
+//! The fenced blocks of each file, in order, are one session in an empty directory:
 //!
 //! * ` ```toml NAME ` and ` ```markdown NAME ` write a file.
 //! * ` ```toml into NAME ` changes a figure: each key replaces that key of the same table, or is
@@ -19,16 +20,22 @@ use serde_json::Value;
 
 const GUIDE: &str = include_str!("../../../docs/guide.md");
 
+/// The main guide and each topic: the name that prints it, its text and the most lines it has.
+const PARTS: [(&str, &str, usize); 2] = [
+    ("", GUIDE, 270),
+    ("charts", include_str!("../../../docs/guide/charts.md"), 150),
+];
+
 struct Block {
     info: &'static str,
     body: String,
     line: usize,
 }
 
-fn blocks() -> Vec<Block> {
+fn blocks(text: &'static str) -> Vec<Block> {
     let mut found = Vec::new();
     let mut open: Option<Block> = None;
-    for (n, line) in GUIDE.lines().enumerate() {
+    for (n, line) in text.lines().enumerate() {
         match (&mut open, line.strip_prefix("```")) {
             (None, Some(info)) => {
                 open = Some(Block {
@@ -167,12 +174,21 @@ fn run(dir: &Path, command: &str, shown: &str, line: usize) {
 
 #[test]
 fn every_example_of_the_guide_is_as_it_says() {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("guide");
+    for (topic, text, _) in PARTS {
+        session(&format!("guide-{topic}"), text);
+    }
+}
+
+/// Runs the blocks of one file.
+fn session(name: &str, text: &'static str) {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     if dir.exists() {
         fs::remove_dir_all(&dir).unwrap();
     }
     fs::create_dir_all(&dir).unwrap();
-    for block in blocks() {
+    let found = blocks(text);
+    assert!(!found.is_empty(), "{name} has no example");
+    for block in found {
         let Block { info, body, line } = block;
         let words: Vec<&str> = info.split(' ').collect();
         match words.as_slice() {
@@ -208,10 +224,13 @@ fn every_example_of_the_guide_is_as_it_says() {
     }
 }
 
-/// The guide is loaded whole into an agent's context, so it stays short.
+/// Each part is loaded whole into an agent's context, so it stays short.
 #[test]
-fn the_guide_is_short_enough_to_load_whole() {
-    assert!(GUIDE.lines().count() <= 285, "{}", GUIDE.lines().count());
+fn every_part_of_the_guide_is_short_enough_to_load_whole() {
+    for (topic, text, most) in PARTS {
+        let lines = text.lines().count();
+        assert!(lines <= most, "{topic}: {lines} lines");
+    }
 }
 
 /// The keys an unknown key is answered with are all in the guide.
@@ -237,7 +256,18 @@ fn the_guide_names_every_key() {
 }
 
 #[test]
-fn the_binary_prints_the_guide() {
-    let (succeeded, printed) = tympan(Path::new(env!("CARGO_MANIFEST_DIR")), &["guide"], None);
-    assert!(succeeded && printed == GUIDE);
+fn the_binary_prints_each_part_and_the_main_guide_names_the_topics() {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for (topic, text, _) in PARTS {
+        let command = format!("guide {topic}");
+        let arguments: Vec<&str> = command.split_whitespace().collect();
+        let (succeeded, printed) = tympan(here, &arguments, None);
+        assert!(succeeded && printed == text, "{topic}");
+        assert!(GUIDE.contains(&format!("`tympan {}`", command.trim_end())) || topic.is_empty());
+    }
+    let (succeeded, printed) = tympan(here, &["guide", "nothing"], None);
+    assert!(
+        !succeeded && printed.contains("Topics: charts."),
+        "{printed}"
+    );
 }
