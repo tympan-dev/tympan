@@ -18,7 +18,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | GIF | yes | no | **yes**, edges in order |
 | Embedding in Markdown with a staleness check | no | no | **yes** |
 | Icons | yes | yes | five symbols; more through a kit (#39) |
-| Box shapes | about 18 | about 13 and custom | ten: rectangle, cylinder, document, hexagon, queue, diamond, pill, oval, circle, person; more wanted (#92) |
+| Box shapes | about 18 | about 13 and custom | eleven: rectangle, cylinder, document, hexagon, queue, diamond, pill, oval, circle, person, cloud; more wanted (#92) |
 | Dashed and two-way lines, arrowhead kinds | yes | yes | **yes**: dashed, dotted, thick; twelve heads at either end |
 | Labels at the ends of a line | yes | yes | wanted (#86) |
 | Hues | themes and any colour | any colour | **eight** and slate, contrast and distinctness tested; a kit adds more |

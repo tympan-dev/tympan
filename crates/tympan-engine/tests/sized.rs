@@ -111,3 +111,34 @@ fn a_person_alone_in_a_first_row_stays_under_the_title() {
     let (top, _, _) = placed(&found, "who");
     assert!(top - (title + title_height) >= 16.0, "{found}");
 }
+
+/// A cloud is never stretched: a wide cell leaves room beside it, and its width stays between
+/// 1.7 and 2.6 times its height whatever the words.
+#[test]
+fn a_cloud_keeps_its_proportion() {
+    for label in ["A", "Public network", "The internet at large"] {
+        let source = format!(
+            "[figure]\nareas = \"\"\"\nnet\nwide\n\"\"\"\n[box.net]\nlabel = \"{label}\"\n\
+             shape = \"cloud\"\n[box.wide]\nlabel = \"A box much wider than any cloud above it here\"\n"
+        );
+        let found = report(&source);
+        assert_eq!(found["ok"], true, "{found}");
+        let (width, height) = size(&found, "net");
+        let times = width / height;
+        assert!((1.65..=2.65).contains(&times), "{label}: {times}");
+    }
+}
+
+/// Words too long for one line of a cloud are refused, with the label broken as a tried fix.
+#[test]
+fn a_cloud_refuses_a_long_line_and_breaks_it() {
+    let source = "[figure]\nareas = \"net\"\n[box.net]\n\
+                  label = \"A very much longer line than any cloud holds\"\nshape = \"cloud\"\n";
+    let found = report(source);
+    let first = &found["diagnostics"][0];
+    assert_eq!(first["code"], "G010", "{found}");
+    let value = first["fixes"][0]["edits"][0]["value"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(value.contains("\\n"), "{found}");
+}

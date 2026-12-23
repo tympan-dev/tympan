@@ -28,6 +28,7 @@
 //! [kernel RFC, "Numbers"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#numbers
 
 pub mod chart;
+pub mod cloud;
 pub mod diag;
 pub mod drawing;
 pub mod figure;

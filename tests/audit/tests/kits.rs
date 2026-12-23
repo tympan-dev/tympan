@@ -75,7 +75,7 @@ fn kit(seed: u64) -> String {
             // Every plain box of a figure may take an outline, which asks for its room.
             let mut shape = String::new();
             if style == "plain" && rng.chance(40) {
-                let name = *rng.pick(&["diamond", "pill", "oval", "circle", "person"]);
+                let name = *rng.pick(&["diamond", "pill", "oval", "circle", "person", "cloud"]);
                 if name == "person" {
                     down = down.max(40.0);
                 }

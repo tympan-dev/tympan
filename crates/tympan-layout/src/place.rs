@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
 use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
+use tympan_model::cloud;
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, TrackSpec};
 use tympan_model::geom::Insets;
@@ -281,6 +282,86 @@ impl<'a> Measured<'a> {
         self.place(&sizes, &sized, nudged)
     }
 
+    /// A cloud keeps its proportion: what the author fixes or raises of one side takes the other
+    /// with it, and words too long for the widest cloud are refused.
+    fn clouded(
+        &self,
+        b: &MeasuredBox<'_>,
+        content: (i64, i64),
+        size: Size,
+        found: &mut Vec<Diagnostic>,
+    ) -> Size {
+        let fixed = (&b.decl.width, &b.decl.height);
+        let (width, tall) = match fixed {
+            (None, None) => {
+                // The least height that is not wider than a cloud gets.
+                let flat = up_whole(size.height.max(cloud::size(content).1).max(
+                    if b.decl.min_width.is_some() {
+                        cloud::tall_for_widest(size.width)
+                    } else {
+                        0
+                    },
+                ));
+                (size.width.max(cloud::width(flat, content.0)), flat)
+            }
+            (Some(_), None) => (size.width, floor_whole(cloud::tall_for_usual(size.width))),
+            (None, Some(_)) => (
+                size.width.max(cloud::width(size.height, content.0)),
+                size.height,
+            ),
+            (Some(_), Some(_)) => (size.width, size.height),
+        };
+        let fits =
+            cloud::holds((width, tall), content) && width <= add(cloud::widest(tall), even_up(1));
+        if fits {
+            return Size {
+                width: up_whole(width),
+                height: tall,
+            };
+        }
+        let name = &b.decl.name.value;
+        let (message, path, span) = match fixed.0.as_ref().or(fixed.1.as_ref()) {
+            Some(at) => {
+                let least = cloud::size(content);
+                (
+                    format!(
+                        "'{name}' is a cloud, 1.7 to 2.6 times as wide as high, and its words do \
+                         not fit one of the size it is fixed at: it needs {} by {} (set here: {} \
+                         = {}).",
+                        needed(least.0),
+                        needed(least.1),
+                        at.path,
+                        written(floor_whole(i64::from(at.value).max(0))),
+                    ),
+                    at.path.clone(),
+                    at.span,
+                )
+            }
+            None => (
+                format!(
+                    "The words of '{name}' are too long for a cloud, which grows no wider than 2.6 \
+                     times its height: break them into more lines."
+                ),
+                b.decl.label.path.clone(),
+                b.decl.label.span,
+            ),
+        };
+        let mut diagnostic = Diagnostic::new(Code::G010, message);
+        let item = ItemRef::Box(name.clone());
+        diagnostic
+            .subjects
+            .push(self.figure.subject(Some(&item), &path, span));
+        let measurements = &mut diagnostic.measurements;
+        measurements.set("content", Units(to_i32(content.0)));
+        measurements.set("fixed", Units(to_i32(width)));
+        measurements.set(
+            "shortfall",
+            Units(to_i32(sub(width, cloud::widest(tall)).max(0))),
+        );
+        found.push(diagnostic);
+        size
+    }
+
     /// The size of a box of a shape that asks more than its words' rectangle: a circle is as
     /// wide as high, a side the author left free grows until the outline holds the words, and
     /// a box whose fixed sides cannot hold them is refused.
@@ -292,6 +373,9 @@ impl<'a> Measured<'a> {
         found: &mut Vec<Diagnostic>,
     ) -> Size {
         let shape = b.style.shape;
+        if shape == BoxShape::Cloud {
+            return self.clouded(b, content, size, found);
+        }
         let fixed = (&b.decl.width, &b.decl.height);
         let mut size = size;
         if shape == BoxShape::Circle {
