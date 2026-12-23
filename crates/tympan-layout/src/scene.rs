@@ -12,7 +12,8 @@ use tympan_kernel::geom::contains;
 use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Edge, Item, Rect, Role, Scene};
 use tympan_model::diag::{Code, Diagnostic, Units};
-use tympan_model::drawing::{Drawing, Op};
+use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::Rgb8;
 use tympan_model::placed::{GridSizes, Placed};
@@ -431,4 +432,49 @@ fn symbol_outside(
     diagnostic.measurements.set("overflow_x", Units(to_i32(dx)));
     diagnostic.measurements.set("overflow_y", Units(to_i32(dy)));
     diagnostic
+}
+
+/// Moves everything but the figure's title right and down, and the canvas's far corner with it,
+/// by whole units. Every distance but those to the title and to the canvas's left and top stays.
+pub(crate) fn moved(arrangement: &mut Arrangement, out: &mut Out, (dx, dy): (i32, i32)) {
+    let point = |p: &mut Point| {
+        p.x = p.x.saturating_add(dx);
+        p.y = p.y.saturating_add(dy);
+    };
+    let rect = |r: &mut Rect| {
+        r.x0 = r.x0.saturating_add(dx);
+        r.y0 = r.y0.saturating_add(dy);
+        r.x1 = r.x1.saturating_add(dx);
+        r.y1 = r.y1.saturating_add(dy);
+    };
+    let title: Vec<bool> = (0..out.items.len())
+        .map(|i| matches!(out.table.get(i), Some(ItemRef::Figure)))
+        .collect();
+    let stays = |i: usize| title.get(i).copied().unwrap_or(false);
+    for (i, item) in out.items.iter_mut().enumerate() {
+        if !stays(i) {
+            rect(&mut item.rect);
+            rect(&mut item.slot);
+        }
+    }
+    for op in &mut out.ops {
+        if stays(op.item) {
+            continue;
+        }
+        match &mut op.kind {
+            OpKind::Rect { rect: r, .. } | OpKind::Outline { rect: r, .. } => rect(r),
+            OpKind::Route { points, .. }
+            | OpKind::Polygon { points, .. }
+            | OpKind::Line { points, .. } => points.iter_mut().for_each(point),
+            OpKind::Head { tip, .. } => point(tip),
+            OpKind::Glyphs { origin, .. } | OpKind::Symbol { origin, .. } => point(origin),
+            OpKind::Rule { from, to, .. } => {
+                point(from);
+                point(to);
+            }
+            OpKind::Dot { centre, .. } => point(centre),
+        }
+    }
+    arrangement.canvas.x1 = arrangement.canvas.x1.saturating_add(dx);
+    arrangement.canvas.y1 = arrangement.canvas.y1.saturating_add(dy);
 }

@@ -350,3 +350,41 @@ fn an_unknown_edge_style_is_refused() {
     parts.edges[0].style = Some(at(name("bold"), "edge[0].style"));
     assert_eq!(codes(&refused(parts)), [Code::K003]);
 }
+
+/// A line that goes round the outside keeps the margin, as a box does: the canvas grows right
+/// of and below it, and everything moves to make room left of and above it.
+#[test]
+fn a_line_round_the_outside_keeps_the_margin() {
+    let margin = Kit::new(kit_with_head()).expect("a kit").spacing.margin;
+    let round = |rows: &[&str], (from, to): (&str, &str), port: Side, at_from: bool| {
+        let mut parts = with(rows, boxes("ab"), &[(from, to)]);
+        let asked = Some(at(
+            Port {
+                side: port,
+                at: PortAt::Auto,
+            },
+            "port",
+        ));
+        if at_from {
+            parts.edges[0].from_port = asked;
+        } else {
+            parts.edges[0].to_port = asked;
+        }
+        let placed = place(parts);
+        let canvas = placed.scene().canvas;
+        for op in &placed.drawing().ops {
+            let OpKind::Route { points, .. } = &op.kind else {
+                continue;
+            };
+            for p in points {
+                assert!(p.x >= margin.left && p.y >= margin.top, "{p:?}");
+                assert!(
+                    p.x <= canvas.x1 - margin.right && p.y <= canvas.y1 - margin.bottom,
+                    "{p:?} in {canvas:?}"
+                );
+            }
+        }
+    };
+    round(&["a b"], ("a", "b"), Side::E, false);
+    round(&["a", "b"], ("b", "a"), Side::S, true);
+}
