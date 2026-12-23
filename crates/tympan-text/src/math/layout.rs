@@ -3,6 +3,7 @@
 //!
 //! Lengths are sub-units, y upwards until [`set`] turns them over.
 
+use harfrust::Buffer;
 use skrifa::raw::TableProvider;
 use skrifa::raw::tables::math::{Math, MathConstants};
 use tympan_model::geom::Rect;
@@ -12,6 +13,7 @@ use tympan_model::text::{FontInstance, TextError};
 use super::parse::{Class, Node};
 use super::{Formula, MathError, MathStyle, Set};
 use crate::face::Located;
+use crate::outline::Bounds;
 use crate::{Fonts, div_ceil, div_floor, first_missing, round_div, shape_buffer, to_i32};
 
 /// Where a formula is being set.
@@ -120,11 +122,33 @@ struct Setter<'a> {
     /// Below this no script shrinks.
     smallest: i64,
     bold: bool,
+    /// The formula has a sign with no heavier form, so none of its signs takes one.
+    plain_signs: bool,
 }
 
 /// The bold letters and digits of `\mathbf`, which are heavy as they are.
 fn bold_alphabet(c: char) -> bool {
     matches!(c, '\u{1d400}'..='\u{1d433}' | '\u{1d6a8}'..='\u{1d6e1}' | '\u{1d7ce}'..='\u{1d7d7}')
+}
+
+/// Where a heavier glyph goes in the room of the plain one, as its shift and advance: what
+/// its ink gains in width comes out of the two side spaces alike, and neither side is left
+/// with less than a fortieth of an em, so the ink of two neighbours never meets.
+fn fit(plain: Bounds, advance: i64, heavy: Bounds, upem: u16) -> (i64, i64) {
+    let floor = i64::from(upem).checked_div(40).unwrap_or(0);
+    let width = heavy.x_max.saturating_sub(heavy.x_min);
+    let gain = width.saturating_sub(plain.x_max.saturating_sub(plain.x_min));
+    let half = gain.checked_div(2).unwrap_or(0);
+    let side = |had: i64, take: i64| had.saturating_sub(take).max(floor);
+    let left = side(plain.x_min, half);
+    let right = side(
+        advance.saturating_sub(plain.x_max),
+        gain.saturating_sub(half),
+    );
+    (
+        left.saturating_sub(heavy.x_min),
+        left.saturating_add(width).saturating_add(right),
+    )
 }
 
 /// A length of the font, at an em of `size`.
@@ -177,12 +201,13 @@ impl Setter<'_> {
     /// for scripts, each heavier than the last. A bold label takes them at full size, where
     /// the first matches its letters' weight and the second its signs'.
     fn form(&self, text: &str, style: Style) -> u8 {
-        let step = if !self.bold || text.starts_with(bold_alphabet) {
+        let sign = !text.starts_with(char::is_alphanumeric);
+        let step = if !self.bold || text.starts_with(bold_alphabet) || sign && self.plain_signs {
             0
-        } else if text.starts_with(char::is_alphanumeric) {
-            1
-        } else {
+        } else if sign {
             2
+        } else {
+            1
         };
         style.level.saturating_add(step).min(2)
     }
@@ -193,7 +218,7 @@ impl Setter<'_> {
             self.constants.fraction_rule_thickness().value().to_i16(),
             style,
         );
-        if !self.bold {
+        if !self.bold || self.plain_signs {
             return Ok(plain.max(1));
         }
         let minus = self.word("\u{2212}", style)?;
@@ -203,10 +228,8 @@ impl Setter<'_> {
         Ok(ink.max(plain).max(1))
     }
 
-    /// Glyphs for `text`, as one box.
-    fn word(&self, text: &str, style: Style) -> Result<Block, MathError> {
-        // The script forms of the font: wider and heavier than the letter merely shrunk.
-        let form = self.form(text, style);
+    /// `text` in one of the font's script forms, every character found.
+    fn shape(&self, text: &str, form: u8) -> Result<Buffer, MathError> {
         let features: Vec<Feature> = (form > 0)
             .then(|| Feature::new("ssty", u32::from(form)))
             .flatten()
@@ -217,14 +240,80 @@ impl Setter<'_> {
             let c = text.get(byte..).and_then(|rest| rest.chars().next());
             return Err(MathError::MissingGlyph(c.unwrap_or_default()));
         }
+        Ok(shaped)
+    }
+
+    /// Whether a sign anywhere in the formula has no heavier form.
+    fn has_slim_sign(&self, nodes: &[Node]) -> Result<bool, MathError> {
+        for node in nodes {
+            let slim = match node {
+                Node::Symbol { c, .. } if !c.is_alphanumeric() => {
+                    let text = c.to_string();
+                    let id = |form| -> Result<_, MathError> {
+                        Ok(self
+                            .shape(&text, form)?
+                            .glyph_infos()
+                            .first()
+                            .map(|g| g.glyph_id))
+                    };
+                    id(0)? == id(2)?
+                }
+                Node::Symbol { .. } | Node::Word { .. } | Node::Space(_) => false,
+                Node::Group(inner) => self.has_slim_sign(inner)?,
+                Node::Script { base, sub, sup } => {
+                    let parts = [Some(base), sub.as_ref(), sup.as_ref()];
+                    let mut found = false;
+                    for part in parts.into_iter().flatten() {
+                        found |= self.has_slim_sign(std::slice::from_ref(part))?;
+                    }
+                    found
+                }
+                Node::Frac { num, den } => self.has_slim_sign(num)? || self.has_slim_sign(den)?,
+            };
+            if slim {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Glyphs for `text`, as one box.
+    fn word(&self, text: &str, style: Style) -> Result<Block, MathError> {
+        // The script forms of the font: wider and heavier than the letter merely shrunk.
+        let form = self.form(text, style);
+        let shaped = self.shape(text, form)?;
+        // A heavier form taken at full size was spaced for small print: it is set in the
+        // room of the plain glyph instead, centred, as `fit` says.
+        let plain = (style.level == 0 && form > 0)
+            .then(|| self.shape(text, 0))
+            .transpose()?;
         let (em, upem) = (self.em(style), self.font.upem());
         let bad = TextError::BadFont(self.font.id());
         let mut block = Block::default();
         let mut pen = 0_i64;
-        for (info, position) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
+        let glyphs = shaped.glyph_infos().iter().zip(shaped.glyph_positions());
+        for (index, (info, position)) in glyphs.enumerate() {
             let glyph = u16::try_from(info.glyph_id).map_err(|_overflow| bad)?;
+            let (_, bounds) = self.font.draw(glyph).ok_or(bad)?;
+            let mut advance = i64::from(position.x_advance);
+            let mut shift = i64::from(position.x_offset);
+            let mut leans = glyph;
+            let like = plain.as_ref().and_then(|p| {
+                p.glyph_infos()
+                    .get(index)
+                    .zip(p.glyph_positions().get(index))
+            });
+            if let Some((info, position)) = like {
+                let id = u16::try_from(info.glyph_id).map_err(|_overflow| bad)?;
+                let (_, slim) = self.font.draw(id).ok_or(bad)?;
+                leans = id;
+                advance = i64::from(position.x_advance);
+                if let (Some(slim), Some(heavy)) = (slim, bounds) {
+                    (shift, advance) = fit(slim, advance, heavy, self.font.upem());
+                }
+            }
             // In font units until here, so that rounding does not build up along the word.
-            let origin = pen.saturating_add(i64::from(position.x_offset));
+            let origin = pen.saturating_add(shift);
             let x = scaled(origin, em, upem);
             let y = scaled(i64::from(position.y_offset), em, upem);
             block.glyphs.push(Placed {
@@ -233,7 +322,6 @@ impl Setter<'_> {
                 y,
                 size: em,
             });
-            let (_, bounds) = self.font.draw(glyph).ok_or(bad)?;
             if let Some(b) = bounds {
                 let out = |units: i64, up: bool| {
                     let n = i128::from(units).saturating_mul(i128::from(em));
@@ -248,9 +336,9 @@ impl Setter<'_> {
                     top: y.saturating_add(out(b.y_max, true)),
                 });
             }
-            pen = pen.saturating_add(i64::from(position.x_advance));
+            pen = pen.saturating_add(advance);
             block.italic = self
-                .italic_correction(glyph)
+                .italic_correction(leans)
                 .map_or(0, |units| self.at(units, style));
         }
         block.width = scaled(pen, em, upem);
@@ -497,14 +585,16 @@ pub(super) fn set(fonts: &Fonts, nodes: &[Node], style: &MathStyle) -> Result<Fo
     let constants = math
         .math_constants()
         .map_err(|_bad| MathError::NoMathTable)?;
-    let setter = Setter {
+    let mut setter = Setter {
         font: located,
         math,
         constants,
         size: i64::from(size),
         smallest: i64::from(smallest.min(size)),
         bold,
+        plain_signs: false,
     };
+    setter.plain_signs = bold && setter.has_slim_sign(nodes)?;
     let block = setter.list(
         nodes,
         Style {

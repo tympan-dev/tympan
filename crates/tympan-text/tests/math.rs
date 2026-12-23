@@ -218,6 +218,75 @@ fn a_bold_label_takes_heavier_forms_at_full_size() {
 }
 
 #[test]
+fn heavier_forms_at_full_size_never_touch_in_an_upright_run() {
+    let bold = MathStyle {
+        bold: true,
+        ..style(0)
+    };
+    // Where the ink of one glyph starts and ends.
+    let span = |g: &tympan_text::math::Set| {
+        points(g.glyph, g.size)
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(low, high), (x, _)| {
+                (low.min(g.x as f32 + x), high.max(g.x as f32 + x))
+            })
+    };
+    let all: Vec<char> = ('a'..='z').chain('A'..='Z').chain('0'..='9').collect();
+    let mut met = Vec::new();
+    for first in &all {
+        let pairs: String = all.iter().flat_map(|second| [*first, *second]).collect();
+        let source = format!("\\text{{{pairs}}}");
+        let heavy = fonts().formula(&source, &bold).expect("a word");
+        let plain = set(&source);
+        let gaps = |f: &Formula| {
+            f.glyphs
+                .windows(2)
+                .map(|pair| span(&pair[1]).0 - span(&pair[0]).1)
+                .collect::<Vec<_>>()
+        };
+        for (at, (heavy, plain)) in gaps(&heavy).into_iter().zip(gaps(&plain)).enumerate() {
+            // Where the plain glyphs keep apart, so do the heavy ones.
+            if heavy <= 0.0 && plain > 0.0 {
+                met.push((pairs.get(at..at + 2).map(str::to_owned), heavy, plain));
+            }
+        }
+    }
+    assert!(met.is_empty(), "{} pairs meet: {:?}", met.len(), met);
+    // A word is set closer than the script forms were spaced for.
+    let wide =
+        |source: &str, bold: &MathStyle| fonts().formula(source, bold).expect(source).advance;
+    assert!(wide("\\log", &bold) < wide("x^{\\log}", &bold) * 100 / 60);
+}
+
+#[test]
+fn a_sign_without_a_heavier_form_keeps_every_sign_of_its_formula_regular() {
+    let of = |source: &str, bold: bool| {
+        fonts()
+            .formula(source, &MathStyle { bold, ..style(0) })
+            .expect(source)
+            .glyphs
+    };
+    let glyphs = |source: &str, bold| of(source, bold).iter().map(|g| g.glyph).collect::<Vec<_>>();
+    // `a = b`: the sign is the second glyph.
+    assert!(glyphs("a = b", true)[1] != glyphs("a = b", false)[1]);
+    for source in [
+        "a = b \\approx c",
+        "a = \\frac{b \\approx c}{2}",
+        "a = x^{\\approx}",
+    ] {
+        assert_eq!(
+            glyphs(source, true)[1],
+            glyphs(source, false)[1],
+            "{source}"
+        );
+        assert!(
+            glyphs(source, true)[0] != glyphs(source, false)[0],
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn a_subscript_sits_as_low_after_a_word_as_after_a_letter() {
     let low = |source: &str| set(source).glyphs.last().map(|g| g.y);
     for word in [
