@@ -28,7 +28,8 @@ pub(crate) struct Ground {
     pub obstacles: Vec<(i64, i64, i64, i64)>,
     /// Borders of containers: crossed freely, never run along.
     pub walls: Vec<(Point, Point)>,
-    /// Legs of other routes: crossed at a cost, never run along.
+    /// Legs of other routes: never run along, and crossed at a cost by a path that is not asked
+    /// to run along a line.
     pub routes: Vec<(Point, Point)>,
     /// How close two parallel strokes may come.
     pub near: i64,
@@ -47,7 +48,7 @@ impl Ground {
     /// What each step of the lattice `xs` by `ys` costs beyond its length, worked out once: an
     /// obstacle, wall or route is looked up among the lines it can bear on, not asked again of
     /// every step of every search.
-    fn steps<'a>(&self, xs: &'a [i64], ys: &'a [i64]) -> (Steps<'a>, Steps<'a>) {
+    fn steps<'a>(&self, xs: &'a [i64], ys: &'a [i64], charged: bool) -> (Steps<'a>, Steps<'a>) {
         let mut level = Steps::new(ys, xs);
         let mut upright = Steps::new(xs, ys);
         for &(left, top, right, bottom) in &self.obstacles {
@@ -64,7 +65,7 @@ impl Ground {
             };
             let (at, (start, end)) = split_across(p, q, !flat);
             along.block((sub(at, self.near), add(at, self.near)), (start, end));
-            if route {
+            if route && charged {
                 across.cross(at, (start, end));
             }
         }
@@ -164,11 +165,13 @@ pub(crate) struct Wanted {
     pub via: Option<(bool, i64)>,
 }
 
-/// The corners of the cheapest path on the lines `xs` by `ys`, ends included, and its cost.
+/// The corners of the cheapest path on the lines `xs` by `ys`, ends included, and its cost. A
+/// leg's length is taken between the `measures` of its lines, one for each x and each y.
 pub(crate) fn path(
     ground: &Ground,
     xs: &[i64],
     ys: &[i64],
+    (mx, my): (&[i64], &[i64]),
     wanted: &Wanted,
 ) -> Option<(Vec<Point>, i64)> {
     let (nx, ny) = (xs.len(), ys.len());
@@ -204,7 +207,8 @@ pub(crate) fn path(
         )
     };
     let at = |x: usize, y: usize| Some((*xs.get(x)?, *ys.get(y)?));
-    let (level, upright) = ground.steps(xs, ys);
+    // Which side of another edge a lane edge passes would follow that edge's every move.
+    let (level, upright) = ground.steps(xs, ys, wanted.via.is_none());
     while let Some(Reverse((cost, s))) = queue.pop() {
         if best.get(s).is_some_and(|&b| cost > b) {
             continue;
@@ -262,9 +266,11 @@ pub(crate) fn path(
             let Some(charge) = charge else {
                 continue;
             };
-            let length = sub(to.0, from.0)
-                .saturating_abs()
-                .saturating_add(sub(to.1, from.1).saturating_abs());
+            let along = |m: &[i64], a: usize, b: usize| {
+                let at = |i: usize| m.get(i).copied().unwrap_or(0);
+                sub(at(b), at(a)).saturating_abs()
+            };
+            let length = along(mx, x, tx).saturating_add(along(my, y, ty));
             let ran = wanted.via.is_some_and(|(level, line)| {
                 if level {
                     from.1 == line && to.1 == line
@@ -302,6 +308,9 @@ pub(crate) fn corners(points: &[Point]) -> Vec<Point> {
 mod tests {
     use super::*;
 
+    const XS: &[i64] = &[0, 5, 25, 30];
+    const YS: &[i64] = &[0, 8];
+
     fn wanted(start: Point, goal: Point) -> Wanted {
         Wanted {
             start,
@@ -319,7 +328,7 @@ mod tests {
             near: 1,
             ..Ground::default()
         };
-        let found = path(&ground, &[0, 5, 25, 30], &[0, 8], &wanted((0, 0), (30, 0)));
+        let found = path(&ground, XS, YS, (XS, YS), &wanted((0, 0), (30, 0)));
         let corners = found.map(|f| f.0);
         assert_eq!(
             corners,
@@ -335,7 +344,7 @@ mod tests {
             near: 1,
             ..Ground::default()
         };
-        let found = path(&ground, &[0, 5, 25, 30], &[0, 8], &ask);
+        let found = path(&ground, XS, YS, (XS, YS), &ask);
         assert_eq!(found.map(|f| f.0.len()), Some(6));
     }
 }

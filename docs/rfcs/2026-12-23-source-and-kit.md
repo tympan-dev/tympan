@@ -136,12 +136,32 @@ to = "forecasts"
   over several rows keeps its own, and an explicit `height` wins. A box over an odd number of rows
   is centred on the middle one, as far as its cell allows.
 
+### Which way a line takes
+
+The author hones a figure through many small edits, and an edit must not make unrelated lines
+jump. So the way a line takes follows from the arrangement (the grid, the declared ends, ports
+and lanes) before it follows from measured sizes, and from the edge's own neighbourhood before
+that of others:
+
+- The shapes an edge may take are tried in an order the arrangement gives. Sizes only decide
+  whether a shape can be drawn.
+- A route that is searched for, in a lane or round what is in its way, is measured by the grid:
+  every column of the figure counts the same, and every row and gap. A longer label does not
+  change which of two ways is shorter.
+- No line runs through or above the title, so a figure with a title and one without route alike.
+- A lane's line is not steered by the crossings of other edges: it does not change sides because
+  another edge moved.
+
+This does not pin a route. One that can no longer be drawn, or that now collides, takes the next
+way.
+
 ### Overrides
 
 Every override is still checked. An override that causes a misfit is an error with the exact
 shortfall, never a silent clip. An override changes only what it names: gaps and box sizes are
-settled before any `offset`, so a nudge moves its box, what that box holds and the lines that
-end on it, and `label_offset` moves its label alone.
+settled before any `offset`, and so is the way each edge takes, so a nudge moves its box, what
+that box holds and the lines that end on it (an edge that no longer fits takes another way or is
+reported), and `label_offset` moves its label alone.
 
 | Where | Key | Meaning |
 |---|---|---|
