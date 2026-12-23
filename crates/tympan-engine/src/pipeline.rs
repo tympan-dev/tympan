@@ -309,6 +309,25 @@ fn carried_out(
         ));
     }
 
+    if passed && let Some(chart) = figure.chart() {
+        let natural = info.canvas.as_ref().map_or(0, |c| {
+            u32::try_from(c.width.0.saturating_add(512) >> 10).unwrap_or(0)
+        });
+        let pixels = match options.want {
+            Want::Png { width, scale } | Want::Gif { width, scale } => {
+                width.unwrap_or(natural).saturating_mul(scale)
+            }
+            Want::SnappedSvg { width } => width,
+            Want::Svg | Want::ReportOnly => natural,
+        };
+        found.extend(tympan_chart::crowded(
+            &figure,
+            chart,
+            placed.drawing(),
+            pixels,
+        ));
+    }
+
     let (mut artifact, mut size) = (None, None);
     if passed && options.want != Want::ReportOnly {
         match output(options.want, &figure, &kit, source, &placed, &fonts) {
