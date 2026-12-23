@@ -79,7 +79,7 @@ description = "An allow without a reason, or with a code that cannot be excused.
 [S016]
 slug = "input-too-large"
 severity = "error"
-description = "The source is over 1 MiB or declares more than 4096 items. Split the figure."
+description = "The source is over 1 MiB or declares more than 4096 items, or finding its routes takes more than the routing limit. Split the figure, or give long edges a lane or waypoints."
 
 [S017]
 slug = "bad-via"

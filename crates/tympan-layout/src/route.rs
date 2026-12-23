@@ -50,6 +50,18 @@ use crate::ports::{
 };
 use crate::scene::{self, Out};
 
+/// The most work spent finding the routes of one figure, in steps: a point of the lattice a
+/// route is searched on is one, and every edge placed on every pass is [`PLAN_STEPS`]. A count,
+/// not a clock, so the same figure is always answered the same way. About a second.
+pub const ROUTING_LIMIT: u64 = 8_000_000;
+/// The steps one edge costs on one pass, without a search.
+const PLAN_STEPS: u64 = 64;
+
+/// A length of a list, as work.
+pub(crate) fn count(n: usize) -> u64 {
+    u64::try_from(n).unwrap_or(u64::MAX)
+}
+
 const UNIT: i64 = 1024;
 /// How often the figure is arranged again before the demand is taken as settled.
 const ROUNDS: usize = 8;
@@ -1415,7 +1427,7 @@ fn around(
     sides: &mut Sides,
     need: &mut Demand,
     points: &mut [Option<Vec<(i64, i64)>>],
-    homes: &mut BTreeMap<usize, Home>,
+    (homes, work): (&mut BTreeMap<usize, Home>, &mut u64),
 ) {
     let mut groups: BTreeMap<LaneOf, (Lane, Vec<lanes::Member>)> = BTreeMap::new();
     for (p, plan) in plans.iter().enumerate() {
@@ -1572,7 +1584,7 @@ fn around(
             })
             .collect();
         let via = lines.get(&p).copied();
-        if matches!(way.shape, Shape::Lane(_)) && via.is_none() {
+        if matches!(way.shape, Shape::Lane(_)) && via.is_none() || *work > ROUTING_LIMIT {
             continue;
         }
         let [a, b] = at;
@@ -1582,6 +1594,7 @@ fn around(
                 (on(to, way.enter, b), way.enter, stubs.1),
                 via,
                 &drawn,
+                work,
             )
             .filter(|c| c.len() <= CORNERS)
             .and_then(|c| long_enough(pen, way, c));
@@ -1832,7 +1845,14 @@ fn room_between_rows(
 }
 
 /// The routes this arrangement gives the chosen ways.
-fn geometry(measured: &Measured<'_>, arrangement: &Arrangement, plans: &[Plan<'_>]) -> Geometry {
+fn geometry(
+    measured: &Measured<'_>,
+    arrangement: &Arrangement,
+    plans: &[Plan<'_>],
+    work: &mut u64,
+) -> Geometry {
+    let routed = plans.iter().filter(|plan| plan.way().is_some()).count();
+    *work = work.saturating_add(count(routed).saturating_mul(PLAN_STEPS));
     let (mut sides, mut need) = sides(measured, arrangement, plans);
     let mut unaligned = BTreeSet::new();
     for (p, plan) in plans.iter().enumerate() {
@@ -2030,7 +2050,7 @@ fn geometry(measured: &Measured<'_>, arrangement: &Arrangement, plans: &[Plan<'_
         &mut sides,
         &mut need,
         &mut points,
-        &mut homes,
+        (&mut homes, work),
     );
 
     // Labels of the other routes: each on one leg, and a gap it crosses grows to hold it.
@@ -2549,7 +2569,7 @@ fn label(
 }
 
 /// Places the figure with its edges.
-pub(crate) fn place(measured: &Measured<'_>) -> Result<Placed, Vec<Diagnostic>> {
+pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, Vec<Diagnostic>> {
     let mut plans = plans(measured)?;
     let mut lost = Vec::new();
     // Every turn of the loop either returns or moves one plan on to its next way.
@@ -2559,7 +2579,10 @@ pub(crate) fn place(measured: &Measured<'_>) -> Result<Placed, Vec<Diagnostic>> 
         let (mut arrangement, mut found) = loop {
             let arrangement = measured.arrange(&demand, false)?;
             steer(measured, &arrangement, &mut plans, false)?;
-            let found = geometry(measured, &arrangement, &plans);
+            let found = geometry(measured, &arrangement, &plans, work);
+            if *work > ROUTING_LIMIT {
+                return Err(over_limit(measured, lost));
+            }
             let mut more = demand.clone();
             more.cover(&found.need);
             round = round.saturating_add(1);
@@ -2576,7 +2599,10 @@ pub(crate) fn place(measured: &Measured<'_>) -> Result<Placed, Vec<Diagnostic>> 
         steer(measured, &arrangement, &mut plans, true)?;
         if nudged(measured) {
             let misfits = std::mem::take(&mut found.misfits);
-            found = geometry(measured, &arrangement, &plans);
+            found = geometry(measured, &arrangement, &plans, work);
+            if *work > ROUTING_LIMIT {
+                return Err(over_limit(measured, lost));
+            }
             found.misfits = misfits;
         }
         if !found.misfits.is_empty() {
@@ -2652,6 +2678,22 @@ pub(crate) fn place(measured: &Measured<'_>) -> Result<Placed, Vec<Diagnostic>> 
             None => return without_edges(measured, &arrangement, lost),
         }
     }
+}
+
+/// The answer when finding the routes takes too long: what had no route by then, and that the
+/// rest was not tried.
+fn over_limit(measured: &Measured<'_>, mut lost: Vec<Diagnostic>) -> Vec<Diagnostic> {
+    lost.push(of_file(
+        measured.figure,
+        Code::S016,
+        format!(
+            "Finding the routes of this figure takes more than the routing limit of {} million \
+             steps, so routing stopped; edges not named here may have no route either. Split \
+             the figure, or give long edges a lane or waypoints.",
+            ROUTING_LIMIT.saturating_div(1_000_000)
+        ),
+    ));
+    lost
 }
 
 /// Whether any box is nudged.

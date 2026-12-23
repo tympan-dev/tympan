@@ -17,6 +17,7 @@ use crate::block::{add, floor_whole, half, sub, to_i32, up_whole};
 use crate::grid::Demand;
 use crate::place::{Arrangement, Measured};
 use crate::ports::sideways;
+use crate::route::count;
 use crate::search::{self, Ground, Point, Wanted};
 
 /// Whether a lane's tracks run level.
@@ -312,6 +313,7 @@ impl Around {
         b: (Point, Side, i64),
         via: Option<(bool, i64)>,
         routes: &[(Point, Point)],
+        work: &mut u64,
     ) -> Option<Vec<Point>> {
         let (from, leave, first) = a;
         let (to, enter, last) = b;
@@ -376,6 +378,7 @@ impl Around {
             }),
             via,
         };
+        *work = work.saturating_add(count(xs.len().saturating_mul(ys.len())));
         let (path, _) = search::path(&ground, &xs, &ys, &wanted)?;
         let all: Vec<Point> = std::iter::once(from)
             .chain(path)

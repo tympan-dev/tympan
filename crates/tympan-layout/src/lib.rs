@@ -63,6 +63,7 @@ use tympan_model::text::Measure;
 
 pub use grid::{Demand, GridDemand, Tracks};
 pub use place::{Arrangement, Frame};
+pub use route::ROUTING_LIMIT;
 
 /// Sizes and places every box, with the gaps and lanes at least as large as `demand` asks.
 /// Edges are not looked at.
@@ -91,13 +92,27 @@ pub fn arrange(
 ///
 /// Every diagnostic found; see [`arrange`]. G012 for an edge with no route, G010 for a fixed
 /// gap smaller than the edges that turn in it, S017 for waypoints that would make a route
-/// slant, and G009 for a port off its side.
+/// slant, G009 for a port off its side, and S016 for a figure whose routes take more than
+/// [`ROUTING_LIMIT`] to find.
 pub fn layout(
     figure: &Figure,
     kit: &Kit,
     measure: &dyn Measure,
 ) -> Result<Placed, Vec<Diagnostic>> {
-    route::place(&place::Measured::new(figure, kit, measure)?)
+    layout_counted(figure, kit, measure).0
+}
+
+/// [`layout`], with the routing work it took, in the units of [`ROUTING_LIMIT`]. The same
+/// figure always takes the same work.
+pub fn layout_counted(
+    figure: &Figure,
+    kit: &Kit,
+    measure: &dyn Measure,
+) -> (Result<Placed, Vec<Diagnostic>>, u64) {
+    let mut work = 0;
+    let placed = place::Measured::new(figure, kit, measure)
+        .and_then(|measured| route::place(&measured, &mut work));
+    (placed, work)
 }
 
 /// A diagnostic about the whole figure file.

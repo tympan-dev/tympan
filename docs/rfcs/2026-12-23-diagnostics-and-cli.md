@@ -153,9 +153,13 @@ offered is the very bytes that were run.
   or anything for a warning.
 - **The bound.** At most 64 candidate runs for one report, of which at most 12 look for causes
   and 24 go to one group. A large figure gets `4000 / (boxes + edges)`, never fewer than 10.
+  Runs also stop once the routing work they took, the first run included, reaches the routing
+  limit, so a figure that is slow to route is not run again and again.
   There is no clock: equal inputs give equal reports. Release builds, 2026-12-23: a failing check
-  of the gallery and example figures with a seeded fault took at most 0.5 s; a failing grid of
-  200 boxes and 250 edges about 6 s.
+  of the gallery and example figures with a seeded fault took at most 0.5 s.
+- **The routing limit.** Finding the routes of one figure may take 8 million steps (a point of
+  the lattice a route is searched on is one, and every edge on every pass is 64), about a second.
+  A figure that needs more is S016, with the edges known by then to have no route.
 - **Not found.** A parse error or a layout error (a misfit, no route) stops the run before the
   rest is looked at. A fix that lets the run go further and meet another fault of the figure
   counts as adding an error, and is not offered. Two overrides that must change together are not

@@ -239,7 +239,11 @@ fn carried_out(
         digest: kit.digest.clone(),
     });
     let fonts = Fonts::new(&kit.fonts);
-    let Judged { placed, mut found } = judged(&figure, &kit, &fonts);
+    let Judged {
+        placed,
+        mut found,
+        work,
+    } = judged(&figure, &kit, &fonts);
     info.canvas = placed.as_ref().map(canvas_of);
     let passed = found.iter().all(|d| d.severity() != Severity::Error);
     if !passed && let Ok(text) = std::str::from_utf8(source) {
@@ -249,7 +253,7 @@ fn carried_out(
             Err(found) => unplaced(found),
         };
         let boxes = placed.as_ref().map(box_sizes).unwrap_or_default();
-        fixes::offer(&figure, text, &pipeline, &boxes, &mut found);
+        fixes::offer(&figure, text, &pipeline, &boxes, work, &mut found);
     }
     let Some(placed) = placed else {
         return unlaid(info, found, also);
@@ -283,13 +287,15 @@ fn carried_out(
 struct Judged {
     placed: Option<Placed>,
     found: Vec<Diagnostic>,
+    work: u64,
 }
 
 /// Lays the figure out and judges its scene: the whole of a check after the source and the kit.
 fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
     let mut found = Vec::new();
     unchecked_target(figure, &mut found);
-    let placed = match tympan_layout::layout(figure, kit, fonts) {
+    let (placed, work) = tympan_layout::layout_counted(figure, kit, fonts);
+    let placed = match placed {
         Ok(placed) => placed,
         Err(mut more) => {
             for diagnostic in &mut more {
@@ -299,6 +305,7 @@ fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
             return Judged {
                 placed: None,
                 found,
+                work,
             };
         }
     };
@@ -306,6 +313,7 @@ fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
     Judged {
         placed: Some(placed),
         found,
+        work,
     }
 }
 
@@ -343,6 +351,7 @@ fn ran(judged: Judged) -> Ran {
         canvas: judged.placed.as_ref().map(canvas_of),
         boxes: judged.placed.as_ref().map(box_sizes).unwrap_or_default(),
         found: judged.found,
+        work: judged.work,
     }
 }
 
@@ -351,6 +360,7 @@ fn unplaced(found: Vec<Diagnostic>) -> Ran {
         found,
         canvas: None,
         boxes: BTreeMap::new(),
+        work: 0,
     }
 }
 
