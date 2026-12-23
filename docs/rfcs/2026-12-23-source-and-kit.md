@@ -151,6 +151,12 @@ breathe, and its label on the longest quiet stretch.
 - These are preferences, not promises: where they would leave a figure the checker refuses and
   going without them does not, the figure is drawn without them.
 - A loop with no lane that cannot be drawn on its preferred corner takes another.
+- A line leaves and enters the middle of a side where it can, and a straight line keeps further
+  from a corner than the corner's own size; it turns rather than leave from the corner.
+- A box with room in its row, placed by neither `offset` nor `align`, stands level with what it
+  is joined to. A box that could not move is followed first, and a fork or a hub stays evenly
+  between its partners. A line between two boxes then no longer level turns once. All of this
+  only where it costs no crossing and no leg.
 
 The author hones a figure through many small edits, and an edit must not make unrelated lines
 jump. So the way a line takes follows from the arrangement (the grid, the declared ends, ports

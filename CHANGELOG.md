@@ -17,6 +17,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Changed
 
+- Lines meet the middle of a side, not its corner
+  ([#155](https://github.com/tympan-dev/tympan/issues/155)): a line made straight keeps further
+  from the corners; a box with room in its row moves to stand level with what it is joined to,
+  unless it is placed by `offset` or `align`; a line between two boxes that are no longer level
+  turns once. Forks and hubs stay evenly between their partners.
 - Lines keep to the outlines of shaped boxes: ports are spread along what a side offers, a side
   with one point takes one line and the others go to another side, so far fewer figures with
   shapes are refused as G017 ([#124](https://github.com/tympan-dev/tympan/issues/124)).
