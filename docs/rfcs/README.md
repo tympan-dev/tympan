@@ -48,7 +48,7 @@ values and that each index row agrees with its file.
 | RFC | Created | Decision | Implementation | Tracking issue |
 |---|---|---|---|---|
 | [Architecture: crates, tiers, the pipeline and what is trusted](2026-12-23-architecture.md) | 2026-12-23 | accepted | in-progress | [#1](https://github.com/tympan-dev/tympan/issues/1) |
-| [The kernel: integer geometry, the checker and its theorems](2026-12-23-kernel-and-checker.md) | 2026-12-23 | accepted | not-started | [#2](https://github.com/tympan-dev/tympan/issues/2) |
+| [The kernel: integer geometry, the checker and its theorems](2026-12-23-kernel-and-checker.md) | 2026-12-23 | accepted | in-progress | [#2](https://github.com/tympan-dev/tympan/issues/2) |
 | [The source format and the kit format](2026-12-23-source-and-kit.md) | 2026-12-23 | accepted | not-started | [#3](https://github.com/tympan-dev/tympan/issues/3) |
 | [Diagnostics, the JSON report and the command line](2026-12-23-diagnostics-and-cli.md) | 2026-12-23 | accepted | not-started | [#4](https://github.com/tympan-dev/tympan/issues/4) |
 | [Export: SVG, PNG and pixel snapping](2026-12-23-export-and-snapping.md) | 2026-12-23 | accepted | not-started | [#5](https://github.com/tympan-dev/tympan/issues/5) |

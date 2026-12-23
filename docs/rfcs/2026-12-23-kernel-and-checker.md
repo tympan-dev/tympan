@@ -2,7 +2,7 @@
 rfc: "2026-12-23-kernel-and-checker"
 title: "The kernel: integer geometry, the checker and its theorems"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - claude
 created: 2026-12-23
@@ -119,6 +119,31 @@ Write `anc(i)` for the set of ancestors of item `i` through `parent`, and say tw
 intersection, or the missing clearance, or the overflow per axis). They are what the diagnostics
 print and what a fix needs.
 
+The rules for boxes and labels are made precise as follows.
+
+- The **room** of an item is the smallest rectangle containing its `rect` and its `slot`; they
+  differ only for a label. G001, G002 and G005 judge the room, so where the table says a label's
+  slot, its ink counts too if it leaves the slot. Otherwise a G004 exception would also hide
+  whatever the stray ink runs into. G002 applies to boxes and labels that have a parent.
+- A box is **foreign** to a label when it is not one of the label's ancestors. A container's
+  label must therefore stay clear of the container's children, and a label without a parent of
+  every box, those its edge joins included: a label inside a container names it as parent.
+  Labels of one owner must also stay clear of each other.
+- `dx` and `dy`: for G001, G002 and G004, how far the thing sticks out on the worse side of each
+  axis (zero on an axis where it does not); for G003, `clearance - gap` per axis, where the gap
+  is the signed distance between the nearer sides (saturating at `i32::MAX`); for G005, the
+  width and height of the common rectangle; zero for A001.
+- A rectangle with no area intersects nothing (it contains no ink), but it can still be outside
+  the canvas, its parent or its slot, and as a box it keeps the clearance.
+- `a` and `b`: G002 names child then parent; G003 and two labels in G005, lower index first; a
+  label and a box in G005, label first. A001 has the index of the exception in `a`. An `Allow`
+  naming a pair matches in either order.
+- Findings are sorted by `(rule, a, b)`, rules in the order of the table, A001 last.
+- Until the route rules are written, `check` reports every edge as `RouteBroken` on its first
+  segment, with zero amounts, which no `Allow` excuses; and while a scene has edges, an `Allow`
+  for a route rule is not judged. A scene without edges cannot break a route rule, so there such
+  an `Allow` is unused.
+
 Perpendicular crossings of two edges are counted by a separate total function
 `crossings(&Admitted) -> Vec<(u32, u32)>` and reported as a warning (W001), because a crossing
 is a matter of taste (D4).
@@ -225,3 +250,7 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
   `Option`, not a sentinel; edges carry a `trunk` that G007 respects; admission ties segments to
   their edge. The gallery briefs (#15) showed that shared trunks are needed. Accepted under the
   owner's delegation.
+- 2026-12-23, with the box and label rules (#8): fixed `dx`/`dy`, item order, ownership and
+  zero-area cases; made G001, G002 and G005 judge a label's ink as well as its slot; and made
+  `check` refuse edges until the route rules exist (#18). Each is at least as strict as before.
+  Accepted under the owner's delegation.
