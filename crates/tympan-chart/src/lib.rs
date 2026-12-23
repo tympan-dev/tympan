@@ -8,7 +8,6 @@
 //! [charts RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#design-and-boundaries
 
 mod apart;
-mod digits;
 mod leaders;
 mod place;
 pub mod scale;

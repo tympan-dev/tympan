@@ -16,6 +16,7 @@
 //! sub-units once, in exact integers, rounding down on the low sides and up on the high ones.
 
 mod face;
+mod figures;
 mod marks;
 pub mod math;
 mod outline;
@@ -28,6 +29,7 @@ use tympan_model::kit::{Feature, FontData, FontId, MathFace, TextStyle};
 use tympan_model::text::{FontInstance, Glyph, Line, Measure, Outline, Outlines, Run, TextError};
 
 use crate::face::{Face, Located};
+use crate::figures::Figures;
 use crate::marks::Set;
 use crate::outline::Bounds;
 
@@ -77,9 +79,42 @@ impl Measure for Fonts {
             None => self.run(line, style).map(Line::from),
         }
     }
+
+    fn shape_figures(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
+        // A number holds no dollar; a line with math keeps the places math gave it.
+        if self.math.is_some() && line.contains('$') {
+            return self.shape(line, style);
+        }
+        self.figures(line, style).map(Line::from)
+    }
 }
 
 impl Fonts {
+    /// As [`Fonts::run`], for a number that stands in a column with others: with the font's own
+    /// tabular figures, or, where it has none, with digits set in cells of one width.
+    ///
+    /// # Errors
+    ///
+    /// A [`TextError`].
+    pub fn figures(&self, line: &str, style: &TextStyle) -> Result<Run, TextError> {
+        let mut style = style.clone();
+        style.features.extend(Feature::new("tnum", 1));
+        let mut run = self.run(line, &style)?;
+        let mut digits = Vec::new();
+        for digit in '0'..='9' {
+            // In a pair, so that the advance is the one between two digits.
+            let pair = self.run(&format!("{digit}{digit}"), &style)?;
+            if let [a, b] = pair.glyphs.as_slice() {
+                digits.push((digit, a.id, b.x.saturating_sub(a.x)));
+            }
+        }
+        let figures = Figures::new(&digits);
+        if !figures.even_already() {
+            figures.set(&mut run);
+        }
+        Ok(run)
+    }
+
     /// Shapes one line of words, which holds no `\n`, in the style's one cut.
     ///
     /// # Errors

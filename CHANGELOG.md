@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Changed
+
+- A 1 on a value axis keeps its own width where other digits follow it, so that "115" no
+  longer reads "1 1 5"; a font with tabular figures sets the axis with its own
+  ([#192](https://github.com/tympan-dev/tympan/issues/192)).
+
 ### Added
 
 - Math in labels: with `math = true` in `[figure]`, what stands between `$` in any text of a

@@ -217,6 +217,16 @@ pub trait Measure {
     /// A [`TextError`].
     fn shape(&self, line: &str, style: &TextStyle) -> Result<Line, TextError>;
 
+    /// As [`Measure::shape`], for a number that stands in a column with others, as at an axis:
+    /// with figures that line up. A measurer without its own way shapes it as any line.
+    ///
+    /// # Errors
+    ///
+    /// A [`TextError`].
+    fn shape_figures(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
+        self.shape(line, style)
+    }
+
     /// Shapes a label, one [`Line`] for each `\n`-separated line. A `cluster` in an error or a
     /// glyph counts from the start of its own line.
     ///

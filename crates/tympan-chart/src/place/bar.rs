@@ -24,7 +24,6 @@ use super::{
     series_group, series_name, span, spread, styled, tabular, titles, too_wide, up, with_level,
     worded,
 };
-use crate::digits::Digits;
 use crate::scale;
 use crate::stroke;
 
@@ -475,7 +474,6 @@ fn drawn(
     let edge = kit.text.edge.clone();
     let mut strong = edge.clone();
     strong.weight = 700;
-    let digits = Digits::of(measure, &note);
     let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
     let panel = panel.map_or(kit.muted, |(_, role)| role.line);
     let grid = mix(kit.paper, panel, 55);
@@ -730,7 +728,7 @@ fn drawn(
             let text = Number::from_parts(tick)
                 .map_or_else(String::new, |v| scale::minus(&v.written(decimals)));
             let mut written = set(&sheet, &text, &note)?;
-            digits.even(&mut written.line);
+            sheet.stacked(&mut written, &text, &note);
             ticks.push((tick, written));
         }
     } else {

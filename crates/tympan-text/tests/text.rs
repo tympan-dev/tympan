@@ -444,3 +444,43 @@ fn damaged_fonts_are_refused_or_measured_but_never_panic() {
         poke(&bytes);
     }
 }
+
+const DISPLAY: &[u8] = include_bytes!("../../../kits/tympan/fonts/SpaceGrotesk-Variable.ttf");
+
+#[test]
+fn a_font_with_tabular_figures_sets_numbers_with_its_own() {
+    let fonts = fonts_of(DISPLAY);
+    let mut tabular = style(14, 500);
+    tabular.features = vec![feature("tnum", 1)];
+    let own = fonts.run("1,015", &tabular).expect("shaped");
+    assert_eq!(fonts.figures("1,015", &style(14, 500)), Ok(own));
+}
+
+#[test]
+fn a_font_without_them_cells_every_digit_but_a_one_that_others_follow() {
+    let fonts = fonts_of(SANS);
+    let plain = |line: &str| fonts.run(line, &style(14, 500)).expect("shaped");
+    let width = |line: &str| {
+        fonts
+            .figures(line, &style(14, 500))
+            .expect("shaped")
+            .advance
+    };
+    // A 1 before another digit is as narrow as the font makes it; the last has a full cell.
+    // Each width is rounded up once, so a difference of two is out by a sub-unit at most.
+    let one = width("115") - width("15");
+    assert!(one.abs_diff(plain("115").advance - plain("15").advance) <= 1);
+    // Set flush right, the last digits stand over each other: the middle of each is as far from
+    // the end of its number, within a hundredth of a pixel.
+    let from_end = |line: &str| {
+        let run = fonts.figures(line, &style(14, 500)).expect("shaped");
+        let last = run.glyphs.last().expect("a digit");
+        let digit = plain(&line[line.len() - 1..]).advance;
+        let x = i64::from(last.x) * i64::from(run.size) / i64::from(run.upem);
+        i64::from(run.advance) - x - i64::from(digit / 2)
+    };
+    for other in ["25", "101", "7", "110"] {
+        let apart = from_end("20").abs_diff(from_end(other));
+        assert!(apart <= 16, "{other}: {apart}");
+    }
+}
