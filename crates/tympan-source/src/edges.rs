@@ -1,0 +1,370 @@
+//! `[[edge]]` and `[[allow]]`.
+
+use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
+
+use tympan_model::diag::Code;
+use tympan_model::figure::{AllowDecl, AllowedRule, EdgeDecl, Fraction, Lane, Port, PortAt, Side};
+use tympan_model::geom::Point;
+use tympan_model::id::{ItemRef, Name};
+use tympan_model::span::{Located, Span};
+
+use crate::MAX_ITEMS;
+use crate::boxes::{located_point, point};
+use crate::number;
+use crate::read::{Field, Table};
+use crate::sink::{Sink, quote};
+
+const EDGE_KEYS: [&str; 14] = [
+    "id",
+    "from",
+    "to",
+    "label",
+    "color",
+    "style",
+    "text",
+    "from_port",
+    "to_port",
+    "lane",
+    "trunk",
+    "via",
+    "label_at",
+    "label_offset",
+];
+
+/// `"e"`, `"e:1/3"`, `"n:+12"`.
+fn port(text: &str) -> Option<Port> {
+    let (side, at) = match text.split_once(':') {
+        Some((side, at)) => (side, Some(at)),
+        None => (text, None),
+    };
+    let side = match side {
+        "n" => Side::N,
+        "e" => Side::E,
+        "s" => Side::S,
+        "w" => Side::W,
+        _ => return None,
+    };
+    let at = match at {
+        None => PortAt::Auto,
+        Some(offset) if offset.starts_with(['+', '-']) => {
+            let digits = offset.get(1..)?;
+            // Only digits and one point: no second sign, exponent or underscore.
+            if !digits.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+                return None;
+            }
+            PortAt::Offset(number::decimal(offset).ok()?)
+        }
+        Some(share) => {
+            let (n, d) = share.split_once('/')?;
+            let part = |s: &str| {
+                let digits = !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+                digits.then(|| s.parse::<u16>().ok()).flatten()
+            };
+            PortAt::Fraction(Fraction::new(part(n)?, part(d)?)?)
+        }
+    };
+    Some(Port { side, at })
+}
+
+/// `above`, `below`, `left`, `right`, `row:n`, `column:n`.
+fn lane(text: &str) -> Option<Lane> {
+    let count = |s: &str| {
+        let digits = s.bytes().all(|b| b.is_ascii_digit());
+        digits.then(|| s.parse::<NonZeroUsize>().ok()).flatten()
+    };
+    match text.split_once(':') {
+        Some(("row", n)) => count(n).map(Lane::Row),
+        Some(("column", n)) => count(n).map(Lane::Column),
+        Some(_) => None,
+        None => match text {
+            "above" => Some(Lane::Above),
+            "below" => Some(Lane::Below),
+            "left" => Some(Lane::Left),
+            "right" => Some(Lane::Right),
+            _ => None,
+        },
+    }
+}
+
+fn parsed<T>(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    key: &str,
+    read: impl Fn(&str) -> Option<T>,
+    valid: &str,
+) -> Option<Located<T>> {
+    let field = table.get(key)?;
+    let text = table.text(sink, &field)?;
+    let value = read(text);
+    if value.is_none() {
+        table.error(sink, Code::S014, &field, || {
+            format!(
+                "{} = {} is not valid; write {valid}.",
+                field.path,
+                quote(text)
+            )
+        });
+    }
+    Some(Located::new(value?, field.node.span, field.path))
+}
+
+/// Waypoints; consecutive ones must differ in exactly one coordinate.
+fn via(sink: &mut Sink, table: &Table<'_, '_>, budget: &mut usize) -> Option<Located<Vec<Point>>> {
+    let field = table.get("via")?;
+    let elements = table.array(sink, &field, "an array of points [[x, y], ...]")?;
+    if elements.is_empty() {
+        table.error(sink, Code::S013, &field, || {
+            format!(
+                "{} is empty; give at least one [x, y] or remove it.",
+                field.path
+            )
+        });
+        return None;
+    }
+    if elements.len() > *budget {
+        table.error(sink, Code::S016, &field, || {
+            format!("The figure has more than {MAX_ITEMS} waypoints in all.")
+        });
+        *budget = 0;
+        return None;
+    }
+    *budget = budget.saturating_sub(elements.len());
+    let points: Vec<Option<Point>> = elements
+        .iter()
+        .map(|element| point(sink, table, element))
+        .collect();
+    let points: Vec<Point> = points.into_iter().collect::<Option<_>>()?;
+    for (element, pair) in elements.iter().skip(1).zip(points.windows(2)) {
+        let [a, b] = pair else { continue };
+        if (a.x == b.x) == (a.y == b.y) {
+            let how = if a == b {
+                "repeats the point before it"
+            } else {
+                "differs from the point before it in both x and y"
+            };
+            table.error(sink, Code::S017, element, || {
+                format!(
+                    "{} {how}; a route runs only across or down, so consecutive points share \
+                     exactly one coordinate.",
+                    element.path
+                )
+            });
+        }
+    }
+    Some(Located::new(points, field.node.span, field.path))
+}
+
+/// One `[[edge]]`. `None` when an end is missing or is not a name.
+pub(crate) fn edge(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    bad: &std::collections::BTreeSet<String>,
+    budget: &mut usize,
+) -> Option<EdgeDecl> {
+    table.known_keys(sink, &EDGE_KEYS, |_, _| None);
+    let mut end = |key: &str, what: &str| {
+        let field = table.require(sink, key, what)?;
+        // A box whose id is not a name has been reported at its table.
+        if field.node.value.as_str().is_some_and(|t| bad.contains(t)) {
+            return None;
+        }
+        table.name(sink, &field)
+    };
+    let from = end("from", "the box the edge leaves");
+    let to = end("to", "the box the edge enters");
+    let id = table.optional_name(sink, "id");
+    let label = table.string(sink, "label");
+    let color = table.optional_name(sink, "color");
+    let style = table.optional_name(sink, "style");
+    let text = table.optional_name(sink, "text");
+    let ports = "a side n, e, s or w, optionally with a share (\"e:1/3\") or a signed offset \
+                 from the middle in multiples of 0.125 (\"n:+12\")";
+    let from_port = parsed(sink, table, "from_port", port, ports);
+    let to_port = parsed(sink, table, "to_port", port, ports);
+    let lanes = "above, below, left, right, row:<n> or column:<n> (n from 1)";
+    let lane = parsed(sink, table, "lane", lane, lanes);
+    let trunk = table.optional_name(sink, "trunk");
+    let via = via(sink, table, budget);
+    let label_at = table.get("label_at").and_then(|field| {
+        let leg = field.node.value.as_integer().and_then(|n| {
+            usize::from_str_radix(n.as_str(), n.radix())
+                .ok()
+                .and_then(NonZeroUsize::new)
+        });
+        if leg.is_none() {
+            table.error(sink, Code::S013, &field, || {
+                format!(
+                    "{} must be a whole number from 1: the leg of the route, counted from \
+                     `from`.",
+                    field.path
+                )
+            });
+        }
+        Some(Located::new(leg?, field.node.span, field.path))
+    });
+    let label_offset = located_point(sink, table, "label_offset");
+    if table.get("label").is_none() {
+        for key in ["label_at", "label_offset"] {
+            if let Some(field) = table.get(key) {
+                table.error(sink, Code::S013, &field, || {
+                    format!("{} has no effect: the edge has no `label`.", field.path)
+                });
+            }
+        }
+    }
+    if let (Some(from), Some(to), Some(lane)) = (&from, &to, &lane)
+        && from.value == to.value
+        && matches!(lane.value, Lane::Row(_) | Lane::Column(_))
+        && let Some(field) = table.get("lane")
+    {
+        table.error(sink, Code::S014, &field, || {
+            format!(
+                "{} is the side of a self-loop, which must be above, below, left or right.",
+                field.path
+            )
+        });
+    }
+    let mut decl = EdgeDecl::new(table.span, from?, to?);
+    decl.id = id;
+    decl.label = label;
+    decl.color = color;
+    decl.style = style;
+    decl.text = text;
+    decl.from_port = from_port;
+    decl.to_port = to_port;
+    decl.lane = lane;
+    decl.trunk = trunk;
+    decl.via = via;
+    decl.label_at = label_at;
+    decl.label_offset = label_offset;
+    Some(decl)
+}
+
+const ITEM_FORMS: &str = "a box id (also <id>.label, <id>.note), an edge id or edge[<n>] (also \
+                          .label, .mark), or figure.title";
+
+/// The item an `[[allow]]` names. A name that matches nothing is left for the check (A001).
+fn item(text: &str, ids: &BTreeMap<Name, usize>) -> Option<ItemRef> {
+    if text == "figure.title" {
+        return Some(ItemRef::Figure);
+    }
+    let (base, part) = match text.split_once('.') {
+        Some((base, part)) => (base, Some(part)),
+        None => (text, None),
+    };
+    let number = base
+        .strip_prefix("edge[")
+        .and_then(|rest| rest.strip_suffix(']'))
+        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|n| n.parse::<usize>().ok());
+    let name = Name::new(base);
+    let edge = number.or_else(|| name.as_ref().and_then(|n| ids.get(n).copied()));
+    match (edge, part) {
+        (Some(n), None) => Some(ItemRef::Edge(n)),
+        (Some(n), Some("label")) => Some(ItemRef::EdgeLabel(n)),
+        (Some(n), Some("mark")) => Some(ItemRef::EdgeMark(n)),
+        (None, None) => name.map(ItemRef::Box),
+        (None, Some("label")) => name.map(ItemRef::BoxLabel),
+        (None, Some("note")) => name.map(ItemRef::BoxNote),
+        (Some(_) | None, Some(_)) => None,
+    }
+}
+
+fn allowed_items(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    ids: &BTreeMap<Name, usize>,
+) -> Option<Vec<Located<ItemRef>>> {
+    let field = table.require(sink, "items", "the one or two things the exception covers")?;
+    let elements = table.array(sink, &field, "an array of one or two strings")?;
+    if !(1..=2).contains(&elements.len()) {
+        table.error(sink, Code::S013, &field, || {
+            format!(
+                "{} has {} entries; it names one or two things.",
+                field.path,
+                elements.len()
+            )
+        });
+        return None;
+    }
+    let items: Vec<_> = elements
+        .iter()
+        .map(|element: &Field<'_, '_>| {
+            let text = table.text(sink, element)?;
+            let found = item(text, ids);
+            if found.is_none() {
+                table.error(sink, Code::S013, element, || {
+                    format!(
+                        "{} = {} names nothing that can be excused; write {ITEM_FORMS}.",
+                        element.path,
+                        quote(text)
+                    )
+                });
+            }
+            Some(Located::new(
+                found?,
+                element.node.span,
+                element.path.clone(),
+            ))
+        })
+        .collect();
+    items.into_iter().collect()
+}
+
+/// One `[[allow]]`. `ids` maps edge ids to their numbers.
+pub(crate) fn allow(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    ids: &BTreeMap<Name, usize>,
+) -> Option<AllowDecl> {
+    table.known_keys(sink, &["code", "items", "reason"], |_, _| None);
+    let codes = "one of the geometry codes G001 to G009";
+    let missing = |sink: &mut Sink, key: &str, what: &str| {
+        let path = table.path_of(key);
+        let span: Span = table.span;
+        sink.error(Code::S015, table.id.as_deref(), Some(&path), span, || {
+            format!("{} needs `{key}`: {what}.", table.path)
+        });
+    };
+    let rule = match table.get("code") {
+        None => {
+            missing(sink, "code", codes);
+            None
+        }
+        Some(field) => table.text(sink, &field).and_then(|text| {
+            let rule = Code::parse(text).and_then(AllowedRule::from_code);
+            if rule.is_none() {
+                table.error(sink, Code::S015, &field, || {
+                    format!(
+                        "{} = {} cannot be excused; it must be {codes}.",
+                        field.path,
+                        quote(text)
+                    )
+                });
+            }
+            Some(Located::new(rule?, field.node.span, field.path))
+        }),
+    };
+    let why = "why the exception is right";
+    let reason = table.string(sink, "reason");
+    if table.get("reason").is_none() {
+        missing(sink, "reason", why);
+    }
+    if let Some(reason) = &reason
+        && reason.value.trim().is_empty()
+        && let Some(field) = table.get("reason")
+    {
+        table.error(sink, Code::S015, &field, || {
+            format!("{} is empty; say {why}.", field.path)
+        });
+    }
+    let mut items = allowed_items(sink, table, ids)?.into_iter();
+    Some(AllowDecl {
+        span: table.span,
+        rule: rule?,
+        first: items.next()?,
+        second: items.next(),
+        reason: reason?,
+    })
+}

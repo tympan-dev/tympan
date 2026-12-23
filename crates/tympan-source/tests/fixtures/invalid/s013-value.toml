@@ -1,0 +1,9 @@
+[figure]
+areas = "a b"
+
+[box.a]
+label = "A"
+
+[box.b]
+label = "B"
+width = 0.001

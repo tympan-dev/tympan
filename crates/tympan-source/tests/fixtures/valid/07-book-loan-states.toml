@@ -1,0 +1,66 @@
+# gallery/briefs/07-book-loan-states.md
+[figure]
+title = "The life of a loan"
+alt = "A copy is available, can be reserved and collected or borrowed directly, can be renewed, can fall overdue, and returns to available from either loan state."
+areas = """
+.          reserved  .     .
+available  .         loan  overdue
+"""
+
+[box.available]
+label = "Available"
+color = "jade"
+
+[box.reserved]
+label = "Reserved"
+color = "iris"
+
+[box.loan]
+label = "On loan"
+color = "blue"
+
+[box.overdue]
+label = "Overdue"
+color = "orange"
+
+[[edge]]
+from = "available"
+to = "reserved"
+label = "reserve"
+from_port = "n"
+to_port = "w"
+
+[[edge]]
+from = "reserved"
+to = "loan"
+label = "collect"
+from_port = "e"
+to_port = "n:-12"
+
+[[edge]]
+from = "available"
+to = "loan"
+label = "borrow"
+
+[[edge]]
+from = "loan"
+to = "loan"
+label = "renew"
+lane = "above"
+
+[[edge]]
+from = "loan"
+to = "overdue"
+label = "date passes"
+
+[[edge]]
+from = "loan"
+to = "available"
+label = "return"
+lane = "below"
+
+[[edge]]
+from = "overdue"
+to = "available"
+label = "return late"
+lane = "below"
