@@ -16,7 +16,7 @@ use crate::pipeline::canvas_of;
 use crate::taste::Tries;
 
 /// The least difference an eye catches, in sub-units.
-const SEEN: i32 = 4 * 1024;
+const SEEN: i32 = 6 * 1024;
 
 /// Three boxes side by side (or one under another) and the two spaces between them.
 struct Uneven {
@@ -71,6 +71,12 @@ fn uneven(figure: &Figure, grid: &Grid, placed: &Placed, down: bool) -> Option<U
             (from == a && to == b) || (from == b && to == a)
         })
     };
+    let labelled = |a: &Name, b: &Name| {
+        figure.edges.iter().any(|e| {
+            let (from, to) = (&e.from.value, &e.to.value);
+            e.label.is_some() && ((from == a && to == b) || (from == b && to == a))
+        })
+    };
     ordered.windows(3).find_map(|run| {
         let [a, b, c] = run else {
             return None;
@@ -90,7 +96,10 @@ fn uneven(figure: &Figure, grid: &Grid, placed: &Placed, down: bool) -> Option<U
                 || from >= end
         });
         let gaps = spaces([a.1, b.1, c.1], down);
-        let alike = joined(&a.0, &b.0) == joined(&b.0, &c.0);
+        // A label in a space is a reason for its size that a reader sees.
+        let alike = joined(&a.0, &b.0) == joined(&b.0, &c.0)
+            && !labelled(&a.0, &b.0)
+            && !labelled(&b.0, &c.0);
         (level && clear && alike && a_little(gaps)).then(|| Uneven {
             names: [a.0.clone(), b.0.clone(), c.0.clone()],
             spaces: gaps,

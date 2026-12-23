@@ -67,6 +67,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 - `[figure.target]` is checked: type smaller than `min_pt` at `width_mm` is G011. Before, such a
   figure was refused ([#35](https://github.com/tympan-dev/tympan/issues/35)).
+- Warnings for text with little contrast against what is behind it, in either theme (W002), two
+  nearly equal spaces in a run of boxes (W003), and an edge that a tried change draws far
+  shorter (W004) ([#35](https://github.com/tympan-dev/tympan/issues/35)).
 - Warnings, which never block a render: edges that cross (W001), labels too small on a page (W005),
   and a bend that moving one box would remove, with the tried move as a fix (W006)
   ([#35](https://github.com/tympan-dev/tympan/issues/35)).
