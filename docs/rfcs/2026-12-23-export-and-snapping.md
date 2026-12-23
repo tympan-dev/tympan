@@ -255,7 +255,8 @@ assertions above, and the pixel audit that ties the drawing to the checked scene
 ## Decision log
 
 - 2026-12-23: A PNG states its density (`pHYs`), and light text on dark is mixed as the type RFC
-  says, in place of a raised coverage (#193, #187). Accepted under the owner's delegation.
+  says: as light from 14 pixels of type up, with the raised coverage kept for 9 pixels and under
+  (#193, #187). Accepted under the owner's delegation.
 
 - 2026-12-23: SVG text is outlined by default; selectable text is an option. Accepted by the
   owner (D5).
