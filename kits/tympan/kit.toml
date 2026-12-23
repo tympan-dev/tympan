@@ -1,0 +1,136 @@
+# The built-in Tympan kit. The format is described in the tympan-kit crate documentation.
+# Lengths are scene units: a figure 830 units wide shown 830 pixels wide is at 1x.
+#
+# The system
+#
+# Rules. Everything that carries structure is a whole number of units, so it is a whole number
+# of pixels at 1x and 2x: a border is 1, a route is 2 and so reads as the stronger of the two.
+# An arrowhead is 6 strokes long and 5 wide, slender enough to point and wide enough to see.
+#
+# Type. Three steps of emphasis: the title (Space Grotesk 26), labels (DM Sans 17, semibold)
+# and annotations (DM Sans 14: notes regular, edge labels medium). Annotations are set at a
+# smaller optical size and slightly open so that they hold when a 1660-unit figure is shown
+# 830 pixels wide, where 14 is 7 pixels. Container headings are small tracked capitals.
+#
+# Colour. A thing that names no colour is slate, so a hue always means something. Every hue
+# gets its fill at one lightness and its text at one lightness (in OKLCH), so no hue shouts,
+# and every text passes WCAG AA on its own fill and on paper. Lines keep the full hue.
+kit = 1
+name = "tympan"
+
+[font.sans]
+file = "fonts/DMSans-Variable.ttf"
+sha256 = "8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d"
+
+[font.display]
+file = "fonts/SpaceGrotesk-Variable.ttf"
+sha256 = "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72"
+
+# ---------------------------------------------------------------- type
+
+[text.title]
+font = "display"
+size = 26
+weight = 700
+tracking = -0.25
+line_height = 32
+features = ["kern", "liga"]
+
+[text.box]
+font = "sans"
+size = 17
+weight = 600
+optical_size = 14
+tracking = 0
+line_height = 22
+features = ["kern", "liga"]
+
+[text.note]
+font = "sans"
+size = 14
+weight = 400
+optical_size = 12
+tracking = 0.125
+line_height = 18
+features = ["kern", "liga"]
+
+[text.edge]
+font = "sans"
+size = 14
+weight = 500
+optical_size = 12
+tracking = 0.125
+line_height = 18
+features = ["kern", "liga"]
+
+[text.group]
+font = "display"
+size = 12
+weight = 600
+tracking = 1
+line_height = 16
+uppercase = true
+features = ["kern", "case"]
+
+# ---------------------------------------------------------------- shapes
+
+[box.plain]
+radius = 8
+stroke = 1
+padding = [12, 20]
+
+[box.container]
+radius = 12
+stroke = 1
+padding = [16, 20, 20, 20]
+heading_gap = 12
+color = "panel"
+
+[edge.default]
+stroke = 2
+corner = 8
+head = "arrow"
+head_length = 6
+head_width = 5
+label_gap = 4
+label_margin = 12
+
+[spacing]
+column_gap = 48
+row_gap = 36
+clearance = 12
+lane_pitch = 16
+margin = 28
+title_gap = 24
+
+# ---------------------------------------------------------------- colour
+
+[theme.light]
+paper = "#FFFFFF"
+ink = "oklch(0.24 0.045 270)"
+muted = "oklch(0.50 0.035 265)"
+neutral = "slate"
+
+[theme.light.derive]
+fill = { lightness = 0.96, chroma = 0.2 }
+text = { lightness = 0.38, chroma = 0.62 }
+
+[theme.light.color.iris]
+base = "#7846ED"
+
+[theme.light.color.orange]
+base = "#ED6F14"
+
+[theme.light.color.jade]
+base = "#00A887"
+
+[theme.light.color.blue]
+base = "#2470FA"
+
+[theme.light.color.slate]
+base = "#5F6B85"
+
+[theme.light.color.panel]
+fill = "oklch(0.975 0.004 265)"
+line = "oklch(0.885 0.012 265)"
+text = "oklch(0.50 0.035 265)"

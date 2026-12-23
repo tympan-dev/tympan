@@ -1,0 +1,86 @@
+# K006: asked for a theme the kit lacks (it has only light).
+kit = 1
+name = "small"
+
+[font.sans]
+file = "fonts/plain.ttf"
+sha256 = "a82bb096fee56d71b5c2700341942f88a55dcdc8f5239d69ec87aa58e921e0f4"
+
+[text.title]
+font = "sans"
+size = 24
+weight = 700
+line_height = 32
+
+[text.box]
+font = "sans"
+size = 16
+weight = 600
+line_height = 22
+
+[text.note]
+font = "sans"
+size = 13
+weight = 400
+line_height = 18
+
+[text.group]
+font = "sans"
+size = 12
+weight = 600
+tracking = 0.875
+line_height = 16
+uppercase = true
+
+[text.edge]
+font = "sans"
+size = 13
+weight = 500
+line_height = 18
+
+[box.plain]
+radius = 8
+stroke = 1
+padding = [12, 20]
+
+[box.container]
+radius = 12
+stroke = 1
+padding = 16
+heading_gap = 12
+color = "panel"
+
+[edge.default]
+stroke = 2
+corner = 8
+head = "arrow"
+label_gap = 6
+
+[spacing]
+column_gap = 48
+row_gap = 36
+clearance = 12
+lane_pitch = 16
+margin = 28
+title_gap = 24
+
+[theme.light]
+paper = "#FFFFFF"
+ink = "#151C34"
+muted = "#5F6B85"
+neutral = "slate"
+
+[theme.light.derive]
+fill = { lightness = 0.96, chroma = 0.2 }
+text = { lightness = 0.38, chroma = 0.6 }
+
+[theme.light.color.slate]
+base = "#5F6B85"
+
+[theme.light.color.jade]
+base = "oklch(66% 0.15 170)"
+
+[theme.light.color.panel]
+fill = "#F5F6FA"
+line = "#D9DCE8"
+text = "#5F6B85"

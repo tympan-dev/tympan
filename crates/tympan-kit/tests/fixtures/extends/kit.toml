@@ -1,0 +1,16 @@
+# A local kit that changes two things of the built-in one.
+kit = 1
+name = "house"
+extends = "tympan"
+
+[text.box]
+size = 18
+
+[text.caption]
+font = "display"
+size = 12
+weight = 500
+line_height = 16
+
+[theme.light.color.rose]
+base = "#E0457B"

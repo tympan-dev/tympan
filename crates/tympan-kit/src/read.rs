@@ -1,0 +1,1098 @@
+//! Reading `kit.toml` into the model's kit ([source and kit RFC, "A kit"]). Every fault is
+//! collected, so one run reports them all.
+//!
+//! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+
+use std::collections::BTreeMap;
+
+use toml::{Table, Value};
+use tympan_model::diag::{Code, Diagnostic, Location, Subject};
+use tympan_model::geom::Insets;
+use tympan_model::id::Name;
+use tympan_model::kit::{
+    ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, Rgb8,
+    Spacing, TextRoles, TextStyle,
+};
+use tympan_model::span::{LineIndex, Span};
+
+use crate::color::{self, Color, Rule};
+use crate::sha256::{Sha256, hex_digest};
+use crate::{BUILTIN_NAME, Builtin, KIT_FILE, KIT_VERSION, KitFiles};
+
+/// Sub-units in one scene unit ([kernel RFC, "Numbers"]): the kernel's `SUBUNITS_PER_UNIT`,
+/// repeated because a stage crate does not depend on the kernel.
+///
+/// [kernel RFC, "Numbers"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#numbers
+const SUBUNITS: i64 = 1024;
+/// The largest length a kit may state, in thousandths of a scene unit.
+const LENGTH_LIMIT_MILLI: i64 = 16_384_000;
+/// An arrowhead that is not given a size is this many strokes long and wide.
+const HEAD_LENGTH_MILLI: i64 = 6000;
+const HEAD_WIDTH_MILLI: i64 = 5000;
+
+/// The faults found so far.
+struct Faults {
+    out: Vec<Diagnostic>,
+}
+
+impl Faults {
+    fn add(&mut self, code: Code, path: &str, message: String) {
+        self.at(code, path, None, message);
+    }
+
+    fn at(&mut self, code: Code, path: &str, location: Option<Location>, message: String) {
+        let mut diagnostic = Diagnostic::new(code, message);
+        diagnostic.subjects.push(Subject {
+            id: None,
+            path: (!path.is_empty()).then(|| path.to_owned()),
+            file: KIT_FILE.to_owned(),
+            location,
+        });
+        self.out.push(diagnostic);
+    }
+
+    /// A fault of the file's shape: it is not a version 1 kit.
+    fn shape(&mut self, path: &str, message: String) {
+        self.add(
+            Code::K005,
+            path,
+            format!("not a version {KIT_VERSION} kit: {message}"),
+        );
+    }
+}
+
+fn join(path: &str, key: &str) -> String {
+    if path.is_empty() {
+        key.to_owned()
+    } else {
+        format!("{path}.{key}")
+    }
+}
+
+fn kind(value: &Value) -> &'static str {
+    match value {
+        Value::String(_) => "a string",
+        Value::Integer(_) => "an integer",
+        Value::Float(_) => "a number",
+        Value::Boolean(_) => "a boolean",
+        Value::Datetime(_) => "a date",
+        Value::Array(_) => "an array",
+        Value::Table(_) => "a table",
+    }
+}
+
+/// One table of the file with its path, so that every read can name what it read.
+#[derive(Clone, Copy)]
+struct Node<'a> {
+    table: &'a Table,
+    path: &'a str,
+}
+
+impl<'a> Node<'a> {
+    fn path_of(&self, key: &str) -> String {
+        join(self.path, key)
+    }
+
+    /// Reports every key that is not one of `known`.
+    fn only(&self, faults: &mut Faults, known: &[&str]) {
+        for key in self.table.keys() {
+            if !known.contains(&key.as_str()) {
+                faults.shape(&self.path_of(key), format!("unknown key `{key}`"));
+            }
+        }
+    }
+
+    fn required(&self, faults: &mut Faults, key: &str) -> Option<&'a Value> {
+        let value = self.table.get(key);
+        if value.is_none() {
+            faults.shape(&self.path_of(key), format!("`{key}` is missing"));
+        }
+        value
+    }
+
+    fn wrong(&self, faults: &mut Faults, key: &str, value: &Value, wanted: &str) {
+        faults.shape(
+            &self.path_of(key),
+            format!("`{key}` is {}, expected {wanted}", kind(value)),
+        );
+    }
+
+    /// The tables under `key`, by name: `[text.box]`, `[text.note]`. Absent, none.
+    fn children(&self, faults: &mut Faults, key: &str) -> Vec<(&'a str, &'a Table)> {
+        let mut out = Vec::new();
+        match self.table.get(key) {
+            None => {}
+            Some(Value::Table(table)) => {
+                for (name, value) in table {
+                    if let Value::Table(child) = value {
+                        out.push((name.as_str(), child));
+                    } else {
+                        faults.shape(
+                            &join(&self.path_of(key), name),
+                            format!("`{name}` is {}, expected a table", kind(value)),
+                        );
+                    }
+                }
+            }
+            Some(other) => self.wrong(faults, key, other, "a table"),
+        }
+        out
+    }
+
+    fn child(&self, faults: &mut Faults, key: &str) -> Option<&'a Table> {
+        let value = self.required(faults, key)?;
+        let table = value.as_table();
+        if table.is_none() {
+            self.wrong(faults, key, value, "a table");
+        }
+        table
+    }
+
+    fn text(&self, faults: &mut Faults, key: &str) -> Option<&'a str> {
+        let value = self.required(faults, key)?;
+        let text = value.as_str();
+        if text.is_none() {
+            self.wrong(faults, key, value, "a string");
+        }
+        text
+    }
+
+    fn optional_text(&self, faults: &mut Faults, key: &str) -> Option<&'a str> {
+        self.table.get(key).and_then(|_| self.text(faults, key))
+    }
+
+    fn flag(&self, faults: &mut Faults, key: &str) -> bool {
+        match self.table.get(key) {
+            None => false,
+            Some(Value::Boolean(flag)) => *flag,
+            Some(other) => {
+                self.wrong(faults, key, other, "true or false");
+                false
+            }
+        }
+    }
+
+    /// A length in scene units as sub-units, at least `least` thousandths of a unit.
+    fn length(&self, faults: &mut Faults, key: &str, least: i64) -> Option<i32> {
+        let value = self.required(faults, key)?;
+        length_of(faults, &self.path_of(key), key, value, least)
+    }
+
+    fn length_or(&self, faults: &mut Faults, key: &str, least: i64, default: i32) -> Option<i32> {
+        match self.table.get(key) {
+            None => Some(default),
+            Some(_) => self.length(faults, key, least),
+        }
+    }
+
+    /// A multiplier in thousandths, at least zero; absent, the default.
+    fn factor_milli(&self, faults: &mut Faults, key: &str, default: i64) -> Option<i64> {
+        let Some(value) = self.table.get(key) else {
+            return Some(default);
+        };
+        let milli = milli_of(value).filter(|m| (0..=LENGTH_LIMIT_MILLI).contains(m));
+        if milli.is_none() {
+            faults.shape(
+                &self.path_of(key),
+                format!("`{key}` must be a number from 0 with at most three decimal places"),
+            );
+        }
+        milli
+    }
+
+    /// One to four lengths in the order of CSS: all; vertical, horizontal; top, right, bottom,
+    /// left.
+    fn insets(&self, faults: &mut Faults, key: &str) -> Option<Insets> {
+        let value = self.required(faults, key)?;
+        let path = self.path_of(key);
+        let values: Vec<&Value> = if let Value::Array(items) = value {
+            items.iter().collect()
+        } else {
+            vec![value]
+        };
+        let sides: Vec<Option<i32>> = values
+            .iter()
+            .map(|v| length_of(faults, &path, key, v, 0))
+            .collect();
+        let sides: Vec<i32> = sides.into_iter().collect::<Option<_>>()?;
+        match *sides.as_slice() {
+            [all] => Some(Insets {
+                top: all,
+                right: all,
+                bottom: all,
+                left: all,
+            }),
+            [vertical, horizontal] => Some(Insets {
+                top: vertical,
+                right: horizontal,
+                bottom: vertical,
+                left: horizontal,
+            }),
+            [top, right, bottom, left] => Some(Insets {
+                top,
+                right,
+                bottom,
+                left,
+            }),
+            _ => {
+                faults.shape(&path, format!("`{key}` takes one, two or four lengths"));
+                None
+            }
+        }
+    }
+}
+
+/// A number as thousandths, when it has at most three decimal places and a sane size.
+fn milli_of(value: &Value) -> Option<i64> {
+    let milli = if let Value::Integer(whole) = value {
+        whole.checked_mul(1000)?
+    } else {
+        decimal_milli(value.as_float()?)?
+    };
+    (milli.checked_abs()? <= LENGTH_LIMIT_MILLI).then_some(milli)
+}
+
+/// A float as thousandths, read from the shortest decimal that gives it back: what the author
+/// wrote. `None` for more than three decimal places, and for what is not a plain number.
+fn decimal_milli(number: f64) -> Option<i64> {
+    let text = format!("{number}");
+    let (negative, digits) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text.as_str()),
+    };
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    if whole.len() > 9 || fraction.len() > 3 {
+        return None;
+    }
+    let thousandths: i64 = format!("{fraction:0<3}").parse().ok()?;
+    let magnitude = whole
+        .parse::<i64>()
+        .ok()?
+        .checked_mul(1000)?
+        .checked_add(thousandths)?;
+    if negative {
+        magnitude.checked_neg()
+    } else {
+        Some(magnitude)
+    }
+}
+
+/// Thousandths of a unit as sub-units, when that is exact.
+fn subunits_of(milli: i64) -> Option<i32> {
+    let scaled = milli.checked_mul(SUBUNITS)?;
+    if scaled.checked_rem(1000)? != 0 {
+        return None;
+    }
+    i32::try_from(scaled.checked_div(1000)?).ok()
+}
+
+fn length_of(faults: &mut Faults, path: &str, key: &str, value: &Value, least: i64) -> Option<i32> {
+    let length = milli_of(value)
+        .filter(|&m| m >= least)
+        .and_then(subunits_of);
+    if length.is_none() {
+        let range = match least {
+            i64::MIN => "a length",
+            0 => "a length of 0 or more",
+            _ => "a length above 0",
+        };
+        faults.shape(
+            path,
+            format!(
+                "`{key}` must be {range} in scene units that is a whole number of 1/{SUBUNITS} \
+                 units, with at most three decimal places"
+            ),
+        );
+    }
+    length
+}
+
+/// A relative path that stays inside the kit.
+fn inside(path: &str) -> bool {
+    !path.is_empty()
+        && !path.contains('\\')
+        && path
+            .split('/')
+            .all(|part| !part.is_empty() && part != "." && part != "..")
+}
+
+/// A font the file names, loaded and checked.
+struct Fonts {
+    ids: BTreeMap<String, FontId>,
+    data: Vec<FontData>,
+}
+
+fn fonts(faults: &mut Faults, root: Node<'_>, files: &dyn KitFiles, hash: &mut Sha256) -> Fonts {
+    let mut out = Fonts {
+        ids: BTreeMap::new(),
+        data: Vec::new(),
+    };
+    for (name, table) in root.children(faults, "font") {
+        let path = join("font", name);
+        let node = Node { table, path: &path };
+        node.only(faults, &["file", "sha256"]);
+        if Name::new(name).is_none() {
+            faults.shape(&path, format!("`{name}` is not a name ([a-z][a-z0-9_-]*)"));
+        }
+        let file = node.text(faults, "file");
+        let digest = node.text(faults, "sha256");
+        let (Some(file), Some(digest)) = (file, digest) else {
+            continue;
+        };
+        let bytes = if inside(file) { files.read(file) } else { None };
+        let Some(bytes) = bytes else {
+            faults.add(
+                Code::K001,
+                &node.path_of("file"),
+                format!("the kit has no file `{file}`"),
+            );
+            continue;
+        };
+        let found = hex_digest(&bytes);
+        if !found.eq_ignore_ascii_case(digest) {
+            faults.add(
+                Code::K002,
+                &node.path_of("sha256"),
+                format!("`{file}` has SHA-256 {found}, the kit says {digest}"),
+            );
+            continue;
+        }
+        add_file(hash, file, &bytes);
+        let id = FontId(out.data.len());
+        out.ids.insert(name.to_owned(), id);
+        out.data.push(FontData { id, bytes });
+    }
+    out
+}
+
+fn add_file(hash: &mut Sha256, path: &str, bytes: &[u8]) {
+    hash.update(path.as_bytes());
+    hash.update(&[0]);
+    hash.update(&u64::try_from(bytes.len()).unwrap_or(u64::MAX).to_be_bytes());
+    hash.update(bytes);
+}
+
+fn feature(text: &str) -> Option<Feature> {
+    match text.split_once('=') {
+        None => Feature::new(text, 1),
+        Some((tag, value)) => Feature::new(tag, value.parse().ok()?),
+    }
+}
+
+fn text_style(faults: &mut Faults, node: Node<'_>, fonts: &Fonts) -> Option<TextStyle> {
+    node.only(
+        faults,
+        &[
+            "font",
+            "size",
+            "weight",
+            "optical_size",
+            "tracking",
+            "features",
+            "line_height",
+            "uppercase",
+        ],
+    );
+    let font = node.text(faults, "font").and_then(|name| {
+        let id = fonts.ids.get(name).copied();
+        if id.is_none() {
+            faults.add(
+                Code::K003,
+                &node.path_of("font"),
+                format!("the kit has no font `{name}`"),
+            );
+        }
+        id
+    });
+    let size = node.length(faults, "size", 1);
+    let weight = node.required(faults, "weight").and_then(|value| {
+        let weight = value
+            .as_integer()
+            .and_then(|w| u16::try_from(w).ok())
+            .filter(|w| (1..=1000).contains(w));
+        if weight.is_none() {
+            faults.shape(
+                &node.path_of("weight"),
+                "`weight` must be a whole number from 1 to 1000".to_owned(),
+            );
+        }
+        weight
+    });
+    let optical_size = match node.table.get("optical_size") {
+        None => Some(None),
+        Some(_) => node.length(faults, "optical_size", 1).map(Some),
+    };
+    let tracking = node.length_or(faults, "tracking", i64::MIN, 0);
+    let line_height = node.length(faults, "line_height", 1);
+    let uppercase = node.flag(faults, "uppercase");
+    let mut features = Vec::new();
+    let mut features_ok = true;
+    match node.table.get("features") {
+        None => {}
+        Some(Value::Array(items)) => {
+            for item in items {
+                match item.as_str().and_then(feature) {
+                    Some(feature) => features.push(feature),
+                    None => {
+                        features_ok = false;
+                        faults.shape(
+                            &node.path_of("features"),
+                            "a feature is a four-letter tag, or `tag=value`: \"kern\", \"liga=0\""
+                                .to_owned(),
+                        );
+                    }
+                }
+            }
+        }
+        Some(other) => {
+            features_ok = false;
+            node.wrong(faults, "features", other, "an array of strings");
+        }
+    }
+    Some(TextStyle {
+        font: font?,
+        size: size?,
+        weight: weight?,
+        optical_size: optical_size?,
+        tracking: tracking?,
+        features: features_ok.then_some(features)?,
+        line_height: line_height?,
+        uppercase,
+    })
+}
+
+/// A box style whose colour is still a name: each theme has its own colours.
+struct BoxSpec {
+    path: String,
+    style: BoxStyle,
+    color: Option<String>,
+}
+
+fn box_style(faults: &mut Faults, node: Node<'_>) -> Option<BoxSpec> {
+    node.only(
+        faults,
+        &["radius", "stroke", "padding", "color", "heading_gap"],
+    );
+    let radius = node.length(faults, "radius", 0);
+    let stroke = node.length(faults, "stroke", 0);
+    let padding = node.insets(faults, "padding");
+    let heading_gap = node.length_or(faults, "heading_gap", 0, 0);
+    let color = node.optional_text(faults, "color").map(str::to_owned);
+    Some(BoxSpec {
+        path: node.path.to_owned(),
+        style: BoxStyle {
+            radius: radius?,
+            stroke: stroke?,
+            padding: padding?,
+            color: None,
+            heading_gap: heading_gap?,
+        },
+        color,
+    })
+}
+
+fn edge_style(faults: &mut Faults, node: Node<'_>) -> Option<EdgeStyle> {
+    node.only(
+        faults,
+        &[
+            "stroke",
+            "corner",
+            "head",
+            "head_length",
+            "head_width",
+            "label_gap",
+            "label_margin",
+        ],
+    );
+    let stroke = node.length(faults, "stroke", 1);
+    let corner = node.length(faults, "corner", 0);
+    let label_gap = node.length(faults, "label_gap", 0);
+    let label_margin = node.length_or(faults, "label_margin", 0, 0);
+    let length = node.factor_milli(faults, "head_length", HEAD_LENGTH_MILLI);
+    let width = node.factor_milli(faults, "head_width", HEAD_WIDTH_MILLI);
+    let has_head = match node.text(faults, "head") {
+        Some("arrow") => Some(true),
+        Some("none") => Some(false),
+        Some(other) => {
+            faults.shape(
+                &node.path_of("head"),
+                format!("`head` is \"arrow\" or \"none\", not \"{other}\""),
+            );
+            None
+        }
+        None => None,
+    };
+    let stroke = stroke?;
+    // The head's size is a multiple of the stroke, so it grows with it.
+    let scaled = |faults: &mut Faults, key: &str, factor: i64| {
+        let size = i64::from(stroke)
+            .checked_mul(factor)
+            .filter(|product| product.checked_rem(1000) == Some(0))
+            .and_then(|product| product.checked_div(1000))
+            .and_then(|size| i32::try_from(size).ok());
+        if size.is_none() {
+            faults.shape(
+                &node.path_of(key),
+                format!("`{key}` times the stroke is not a whole number of 1/{SUBUNITS} units"),
+            );
+        }
+        size
+    };
+    let head = if has_head? {
+        let length = scaled(faults, "head_length", length?);
+        let width = scaled(faults, "head_width", width?);
+        Some(ArrowHead {
+            length: length?,
+            width: width?,
+        })
+    } else {
+        None
+    };
+    Some(EdgeStyle {
+        stroke,
+        corner: corner?,
+        head,
+        label_gap: label_gap?,
+        label_margin: label_margin?,
+    })
+}
+
+fn spacing(faults: &mut Faults, node: Node<'_>) -> Option<Spacing> {
+    node.only(
+        faults,
+        &[
+            "column_gap",
+            "row_gap",
+            "clearance",
+            "lane_pitch",
+            "margin",
+            "title_gap",
+        ],
+    );
+    let column_gap = node.length(faults, "column_gap", 0);
+    let row_gap = node.length(faults, "row_gap", 0);
+    let clearance = node.length(faults, "clearance", 0);
+    let lane_pitch = node.length(faults, "lane_pitch", 1);
+    let margin = node.insets(faults, "margin");
+    let title_gap = node.length(faults, "title_gap", 0);
+    Some(Spacing {
+        column_gap: column_gap?,
+        row_gap: row_gap?,
+        clearance: clearance?,
+        lane_pitch: lane_pitch?,
+        margin: margin?,
+        title_gap: title_gap?,
+    })
+}
+
+fn colour(faults: &mut Faults, node: Node<'_>, key: &str) -> Option<Color> {
+    let text = node.text(faults, key)?;
+    let parsed = color::parse(text);
+    if parsed.is_none() {
+        faults.add(
+            Code::K004,
+            &node.path_of(key),
+            format!("`{text}` is not a colour: write #RRGGBB or oklch(L C H)"),
+        );
+    }
+    parsed
+}
+
+fn rule(faults: &mut Faults, derive: Option<Node<'_>>, key: &str) -> Option<Option<Rule>> {
+    let Some(derive) = derive else {
+        return Some(None);
+    };
+    let table = match derive.table.get(key) {
+        None => return Some(None),
+        Some(Value::Table(table)) => table,
+        Some(other) => {
+            derive.wrong(faults, key, other, "a table");
+            return None;
+        }
+    };
+    let path = derive.path_of(key);
+    let node = Node { table, path: &path };
+    node.only(faults, &["lightness", "chroma"]);
+    let mut part = |key: &str, most: f64| match node.table.get(key) {
+        None => Some(None),
+        Some(value) => {
+            let whole = || value.as_integer().and_then(|w| i32::try_from(w).ok());
+            let number = value
+                .as_float()
+                .or_else(|| whole().map(f64::from))
+                .filter(|n| (0.0..=most).contains(n));
+            if number.is_none() {
+                faults.shape(
+                    &node.path_of(key),
+                    format!("`{key}` must be a number from 0 to {most}"),
+                );
+            }
+            number.map(Some)
+        }
+    };
+    let lightness = part("lightness", 1.0);
+    let chroma = part("chroma", 4.0);
+    Some(Some(Rule {
+        lightness: lightness?,
+        chroma: chroma?,
+    }))
+}
+
+/// The colours of one theme.
+struct Theme {
+    paper: Rgb8,
+    ink: Rgb8,
+    muted: Rgb8,
+    neutral: ColorRole,
+    colors: BTreeMap<Name, ColorRole>,
+}
+
+fn theme(faults: &mut Faults, node: Node<'_>) -> Option<Theme> {
+    node.only(
+        faults,
+        &["paper", "ink", "muted", "neutral", "derive", "color"],
+    );
+    let paper = colour(faults, node, "paper");
+    let ink = colour(faults, node, "ink");
+    let muted = colour(faults, node, "muted");
+    let derive_path = node.path_of("derive");
+    let derive = match node.table.get("derive") {
+        None => Some(None),
+        Some(Value::Table(table)) => {
+            let derive = Node {
+                table,
+                path: &derive_path,
+            };
+            derive.only(faults, &["fill", "line", "text"]);
+            Some(Some(derive))
+        }
+        Some(other) => {
+            node.wrong(faults, "derive", other, "a table");
+            None
+        }
+    };
+    let rules = derive.map(|derive| {
+        [
+            rule(faults, derive, "fill"),
+            rule(faults, derive, "line"),
+            rule(faults, derive, "text"),
+        ]
+    });
+    let mut colors = BTreeMap::new();
+    let mut colors_ok = true;
+    for (name, table) in node.children(faults, "color") {
+        let path = join(&node.path_of("color"), name);
+        let role = Node { table, path: &path };
+        role.only(faults, &["base", "fill", "line", "text"]);
+        let Some(key) = Name::new(name) else {
+            colors_ok = false;
+            faults.shape(&path, format!("`{name}` is not a name ([a-z][a-z0-9_-]*)"));
+            continue;
+        };
+        let base = match role.table.get("base") {
+            None => Some(None),
+            Some(_) => colour(faults, role, "base").map(Some),
+        };
+        let tint = |faults: &mut Faults, key: &str, at: usize| {
+            if role.table.contains_key(key) {
+                return colour(faults, role, key).map(|c| c.rgb);
+            }
+            let rule = rules.and_then(|rules| rules.get(at).copied()).flatten()?;
+            match base? {
+                Some(base) => Some(color::derive(base, rule)),
+                None => {
+                    faults.add(
+                        Code::K004,
+                        &role.path_of(key),
+                        format!("colour role `{name}` has neither `{key}` nor a `base` to derive it from"),
+                    );
+                    None
+                }
+            }
+        };
+        let fill = tint(faults, "fill", 0);
+        let line = tint(faults, "line", 1);
+        let text = tint(faults, "text", 2);
+        match (fill, line, text) {
+            (Some(fill), Some(line), Some(text)) => {
+                colors.insert(key, ColorRole { fill, line, text });
+            }
+            _ => colors_ok = false,
+        }
+    }
+    let neutral = node.text(faults, "neutral").and_then(|name| {
+        let role = Name::new(name).and_then(|n| colors.get(&n)).copied();
+        if role.is_none() && colors_ok {
+            faults.add(
+                Code::K003,
+                &node.path_of("neutral"),
+                format!("the theme has no colour role `{name}`"),
+            );
+        }
+        role
+    });
+    Some(Theme {
+        paper: paper?.rgb,
+        ink: ink?.rgb,
+        muted: muted?.rgb,
+        neutral: neutral?,
+        colors: colors_ok.then_some(colors)?,
+    })
+}
+
+/// A box style in one theme: its colour name looked up there.
+fn themed(faults: &mut Faults, spec: &BoxSpec, name: &str, theme: &Theme) -> Option<BoxStyle> {
+    let color = match &spec.color {
+        None => None,
+        Some(role) => {
+            let found = Name::new(role).and_then(|n| theme.colors.get(&n)).copied();
+            if found.is_none() {
+                faults.add(
+                    Code::K003,
+                    &join(&spec.path, "color"),
+                    format!("theme `{name}` has no colour role `{role}`"),
+                );
+            }
+            Some(found?)
+        }
+    };
+    Some(BoxStyle {
+        color,
+        ..spec.style.clone()
+    })
+}
+
+/// The styles under `key`, the required ones checked for presence.
+fn styles<T>(
+    faults: &mut Faults,
+    root: Node<'_>,
+    key: &str,
+    required: &[&str],
+    mut read: impl FnMut(&mut Faults, Node<'_>) -> Option<T>,
+) -> Option<BTreeMap<String, T>> {
+    let mut out = BTreeMap::new();
+    let mut ok = true;
+    for (name, table) in root.children(faults, key) {
+        let path = join(key, name);
+        if Name::new(name).is_none() && !required.contains(&name) {
+            ok = false;
+            faults.shape(&path, format!("`{name}` is not a name ([a-z][a-z0-9_-]*)"));
+            continue;
+        }
+        match read(faults, Node { table, path: &path }) {
+            Some(style) => {
+                out.insert(name.to_owned(), style);
+            }
+            None => ok = false,
+        }
+    }
+    for name in required {
+        if !root
+            .table
+            .get(key)
+            .and_then(Value::as_table)
+            .is_some_and(|t| t.contains_key(*name))
+        {
+            ok = false;
+            faults.add(
+                Code::K003,
+                &join(key, name),
+                format!("the kit has no `{key}.{name}`, which every kit must have"),
+            );
+        }
+    }
+    ok.then_some(out)
+}
+
+/// The rest of a style map as the model keys it, the required names taken out.
+fn named<T>(map: BTreeMap<String, T>) -> BTreeMap<Name, T> {
+    map.into_iter()
+        .filter_map(|(name, style)| Some((Name::new(&name)?, style)))
+        .collect()
+}
+
+/// `over` laid on `base`: tables merge key by key, anything else replaces.
+fn merge(mut base: Table, over: &Table) -> Table {
+    for (key, value) in over {
+        let merged = match (base.remove(key), value) {
+            (Some(Value::Table(under)), Value::Table(upper)) => Value::Table(merge(under, upper)),
+            _ => value.clone(),
+        };
+        base.insert(key.clone(), merged);
+    }
+    base
+}
+
+/// The kit's own files first, then those of the kit it extends.
+struct Extended<'a> {
+    own: &'a dyn KitFiles,
+}
+
+impl KitFiles for Extended<'_> {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        self.own.read(path).or_else(|| Builtin.read(path))
+    }
+}
+
+fn document(faults: &mut Faults, files: &dyn KitFiles, hash: &mut Sha256) -> Option<Table> {
+    let Some(bytes) = files.read(KIT_FILE) else {
+        faults.add(Code::K001, "", format!("the kit has no `{KIT_FILE}`"));
+        return None;
+    };
+    add_file(hash, KIT_FILE, &bytes);
+    let Ok(text) = std::str::from_utf8(&bytes) else {
+        faults.shape("", format!("`{KIT_FILE}` is not UTF-8"));
+        return None;
+    };
+    match text.parse::<Table>() {
+        Ok(table) => Some(table),
+        Err(error) => {
+            let location = error.span().map(|range| {
+                Location::new(&LineIndex::new(text), Span::new(range.start, range.end))
+            });
+            faults.at(
+                Code::K005,
+                "",
+                location,
+                format!("not a version {KIT_VERSION} kit: {}", error.message()),
+            );
+            None
+        }
+    }
+}
+
+/// The version, checked before anything else is read: a later format may mean anything.
+fn version(faults: &mut Faults, table: &Table) -> Option<()> {
+    match table.get("kit") {
+        Some(Value::Integer(KIT_VERSION)) => Some(()),
+        Some(Value::Integer(other)) => {
+            faults.add(
+                Code::K005,
+                "kit",
+                format!(
+                    "kit format {other} is not supported: this Tympan reads version {KIT_VERSION}"
+                ),
+            );
+            None
+        }
+        _ => {
+            faults.shape(
+                "kit",
+                format!("the file must start with `kit = {KIT_VERSION}`"),
+            );
+            None
+        }
+    }
+}
+
+pub(crate) fn resolve(files: &dyn KitFiles, wanted: &str) -> Result<Kit, Vec<Diagnostic>> {
+    let mut faults = Faults { out: Vec::new() };
+    match parts(&mut faults, files, wanted) {
+        Some(parts) if faults.out.is_empty() => Kit::new(parts).map_err(|unknown| {
+            vec![Diagnostic::new(
+                Code::K003,
+                format!(
+                    "a text role names font {}, which the kit lacks",
+                    unknown.0.0
+                ),
+            )]
+        }),
+        _ => {
+            if faults.out.is_empty() {
+                faults.out.push(Diagnostic::new(
+                    Code::I001,
+                    "the kit could not be read and no fault was found",
+                ));
+            }
+            Err(faults.out)
+        }
+    }
+}
+
+fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitParts> {
+    let mut hash = Sha256::new();
+    let mut table = document(faults, files, &mut hash)?;
+    version(faults, &table)?;
+    let extended = Extended { own: files };
+    let mut files = files;
+    match table.get("extends") {
+        None => {}
+        Some(Value::String(base)) if base == BUILTIN_NAME => {
+            let under = document(faults, &Builtin, &mut hash)?;
+            table = merge(under, &table);
+            files = &extended;
+        }
+        Some(Value::String(other)) => {
+            faults.add(
+                Code::K001,
+                "extends",
+                format!(
+                    "there is no kit `{other}` to extend: only the built-in `{BUILTIN_NAME}` can be"
+                ),
+            );
+            return None;
+        }
+        Some(other) => {
+            faults.shape(
+                "extends",
+                format!("`extends` is {}, expected a string", kind(other)),
+            );
+            return None;
+        }
+    }
+    let root = Node {
+        table: &table,
+        path: "",
+    };
+    root.only(
+        faults,
+        &[
+            "kit", "name", "extends", "font", "text", "box", "edge", "spacing", "theme",
+        ],
+    );
+    let name = root.text(faults, "name").and_then(|name| {
+        let ok = Name::new(name).is_some();
+        if !ok {
+            faults.shape("name", format!("`{name}` is not a name ([a-z][a-z0-9_-]*)"));
+        }
+        ok.then(|| name.to_owned())
+    });
+
+    let fonts = fonts(faults, root, files, &mut hash);
+    let text = styles(
+        faults,
+        root,
+        "text",
+        &["title", "box", "note", "group", "edge"],
+        |faults, node| text_style(faults, node, &fonts),
+    );
+    let boxes = styles(faults, root, "box", &["plain", "container"], box_style);
+    let edges = styles(faults, root, "edge", &["default"], edge_style);
+    let spacing = root.child(faults, "spacing").and_then(|table| {
+        spacing(
+            faults,
+            Node {
+                table,
+                path: "spacing",
+            },
+        )
+    });
+
+    // Every theme is read, so a fault in the one not asked for is still found.
+    let mut chosen = None;
+    let mut names = Vec::new();
+    for (theme_name, table) in root.children(faults, "theme") {
+        names.push(theme_name);
+        let path = join("theme", theme_name);
+        let read = theme(faults, Node { table, path: &path });
+        let styles = read
+            .as_ref()
+            .zip(boxes.as_ref())
+            .and_then(|(theme, specs)| {
+                let styles: Vec<(String, Option<BoxStyle>)> = specs
+                    .iter()
+                    .map(|(style, spec)| (style.clone(), themed(faults, spec, theme_name, theme)))
+                    .collect();
+                styles
+                    .into_iter()
+                    .map(|(style, themed)| Some((style, themed?)))
+                    .collect::<Option<BTreeMap<String, BoxStyle>>>()
+            });
+        if theme_name == wanted {
+            chosen = read.zip(styles);
+        }
+    }
+    if !names.contains(&wanted) {
+        let has = if names.is_empty() {
+            "none".to_owned()
+        } else {
+            names.join(", ")
+        };
+        faults.add(
+            Code::K006,
+            "theme",
+            format!("the kit has no theme `{wanted}`; it has {has}"),
+        );
+    }
+    let (theme, mut boxes) = chosen?;
+    let mut text = text?;
+    let mut edges = edges?;
+    let roles = TextRoles {
+        title: text.remove("title")?,
+        label: text.remove("box")?,
+        note: text.remove("note")?,
+        group: text.remove("group")?,
+        edge: text.remove("edge")?,
+    };
+    let plain = boxes.remove("plain")?;
+    let container = boxes.remove("container")?;
+    let edge = edges.remove("default")?;
+    Some(KitParts {
+        name: name?,
+        theme: wanted.to_owned(),
+        digest: format!("sha256:{}", hash.finish()),
+        fonts: fonts.data,
+        paper: theme.paper,
+        ink: theme.ink,
+        muted: theme.muted,
+        neutral: theme.neutral,
+        colors: theme.colors,
+        text: roles,
+        text_styles: named(text),
+        plain,
+        container,
+        box_styles: named(boxes),
+        edge,
+        edge_styles: named(edges),
+        symbols: BTreeMap::new(),
+        spacing: spacing?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{inside, milli_of, subunits_of};
+    use toml::Value;
+
+    fn length(value: Value) -> Option<i32> {
+        milli_of(&value).and_then(subunits_of)
+    }
+
+    #[test]
+    fn a_length_is_stored_exactly_or_refused() {
+        assert_eq!(length(Value::Integer(17)), Some(17 * 1024));
+        assert_eq!(length(Value::Float(0.125)), Some(128));
+        assert_eq!(length(Value::Float(-0.25)), Some(-256));
+        assert_eq!(length(Value::Float(12.5)), Some(12_800));
+        assert_eq!(length(Value::Float(0.875)), Some(896));
+        assert_eq!(length(Value::Float(-0.0)), Some(0));
+        // Not a whole number of sub-units, or more than three decimal places.
+        assert_eq!(length(Value::Float(0.1)), None);
+        assert_eq!(length(Value::Float(1.001)), None);
+        assert_eq!(length(Value::Float(0.0625)), None);
+        // Not a size a figure can have, or not a number.
+        assert_eq!(length(Value::Integer(16_385)), None);
+        assert_eq!(length(Value::Integer(i64::MAX)), None);
+        assert_eq!(length(Value::Float(1e300)), None);
+        assert_eq!(length(Value::Float(f64::NAN)), None);
+        assert_eq!(length(Value::Float(f64::INFINITY)), None);
+        assert_eq!(length(Value::String("12".to_owned())), None);
+    }
+
+    #[test]
+    fn a_path_stays_inside_the_kit() {
+        assert!(inside("fonts/DMSans-Variable.ttf"));
+        assert!(inside("kit.toml"));
+        for bad in [
+            "",
+            "/etc/hosts",
+            "../kit.toml",
+            "fonts/../../x",
+            "fonts//x",
+            "./x",
+            "a\\b",
+        ] {
+            assert!(!inside(bad), "{bad:?}");
+        }
+    }
+}
