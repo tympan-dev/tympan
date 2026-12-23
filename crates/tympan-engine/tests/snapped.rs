@@ -68,7 +68,7 @@ from = "b2"
 to = "b4"
 lane = "above"
 "#;
-    let (message, _) = refusal(source, 207);
+    let (message, _) = refusal(source, 201);
     assert!(message.contains("onto a bend of its own line"), "{message}");
 }
 

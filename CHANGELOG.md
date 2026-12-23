@@ -5,12 +5,6 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
-### Changed
-
-- A 1 on a value axis keeps its own width where other digits follow it, so that "115" no
-  longer reads "1 1 5"; a font with tabular figures sets the axis with its own
-  ([#192](https://github.com/tympan-dev/tympan/issues/192)).
-
 ### Added
 
 - Math in labels: with `math = true` in `[figure]`, what stands between `$` in any text of a
@@ -23,6 +17,15 @@ on Linux x86_64 only.
 - Pixel snapping is now proved: order survives it, nothing moves by more than half a pixel,
   rectangles that were apart do not come to overlap, and no rule disappears
   ([#33](https://github.com/tympan-dev/tympan/issues/33)).
+
+### Changed
+
+- A 1 on a value axis keeps its own width where other digits follow it, so that "115" no
+  longer reads "1 1 5"; a font with tabular figures sets the axis with its own
+  ([#192](https://github.com/tympan-dev/tympan/issues/192)).
+- A line that goes round the outside of a figure keeps the margin, and so does a label beside
+  it: where either would stand in the margin, the figure moves right and down and the canvas
+  grows, with every route as it was ([#196](https://github.com/tympan-dev/tympan/issues/196)).
 
 ### Fixed
 
