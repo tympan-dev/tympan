@@ -1,5 +1,8 @@
 # The catalogue of diagnostic codes, the list of record (diagnostics RFC). A code is never reused
 # or given another meaning. Values are plain strings: no quote and no backslash inside them.
+#
+# Adding a code: the next free number belongs to the pull request that lands first. Check main
+# again when you rebase, and renumber yours if main has taken it.
 
 [S001]
 slug = "invalid-utf8"

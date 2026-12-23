@@ -26,6 +26,7 @@ color = "red"
 [box.ledger]
 label = "Order book"
 shape = "cylinder"
+symbol = "document"
 color = "blue"
 
 [box.invoice]

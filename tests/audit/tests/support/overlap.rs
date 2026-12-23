@@ -808,6 +808,17 @@ fn outlines(parts: &Parts, found: &mut Vec<String>) {
         let Some(outline) = &b.outline else {
             continue;
         };
+        for (name, ink) in &parts.symbols {
+            let corners = [
+                (ink.x0, ink.y0),
+                (ink.x1, ink.y0),
+                (ink.x1, ink.y1),
+                (ink.x0, ink.y1),
+            ];
+            if *name == b.name && !corners.iter().all(|&p| inside(outline, p)) {
+                found.push(format!("symbol: of {} leaves its outline", name.as_str()));
+            }
+        }
         for w in &parts.words {
             if owner(&w.what) != Some(b.name) {
                 continue;

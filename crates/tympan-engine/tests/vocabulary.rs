@@ -74,5 +74,8 @@ fn a_line_that_misses_an_outline_is_refused_and_a_port_answers_it() {
         .map(|d| d.code().to_string())
         .collect();
     assert_eq!(codes, ["G017"], "{refused:?}");
+    // The port at the middle of the side it is on was tried, and passes.
+    let fixes = &refused.diagnostics()[0].fixes;
+    assert!(fixes[0].edits()[0].text.contains("s:1/2"), "{fixes:?}");
     assert!(check(fixture.replace("s:1/8", "s:1/2")).ok());
 }

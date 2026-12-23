@@ -60,6 +60,18 @@ pub enum Edge {
     Left,
 }
 
+/// Where lines may end on one side of a box, along the side: x on the top and bottom, y on the
+/// left and right.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Span {
+    /// Anywhere from the first to the second.
+    All(i32, i32),
+    /// Only there, at the middle of the side: one line.
+    Point(i32),
+    /// Nowhere.
+    Nothing,
+}
+
 fn narrow(value: i64) -> i32 {
     i32::try_from(value).unwrap_or(if value < 0 { i32::MIN } else { i32::MAX })
 }
@@ -136,30 +148,41 @@ impl BoxShape {
         }
     }
 
-    /// Whether the outline is at `at` on that side of `rect`, so that a line may end there:
-    /// `at` is x on the top and bottom, y on the left and right.
+    /// Where the outline lies on that side of `rect`, so that a line may end there.
     #[must_use]
-    pub fn attaches(self, rect: Rect, side: Edge, at: i32) -> bool {
-        let at = i64::from(at);
+    pub fn span(self, rect: Rect, side: Edge) -> Span {
         let (x0, x1) = (i64::from(rect.x0), i64::from(rect.x1));
         let (y0, y1) = (i64::from(rect.y0), i64::from(rect.y1));
         let (low, high) = match side {
             Edge::Top | Edge::Bottom => (x0, x1),
             Edge::Left | Edge::Right => (y0, y1),
         };
-        let middle = less(at, mid(low, high)).saturating_abs() <= NEAR;
-        let within = |from: i64, to: i64| at >= from && at <= to;
+        let all = |from: i64, to: i64| Span::All(narrow(from), narrow(to));
+        let middle = Span::Point(narrow(mid(low, high)));
         match (self, side) {
-            (BoxShape::Rectangle, _) | (BoxShape::Document, Edge::Top) => within(low, high),
+            (BoxShape::Rectangle, _) | (BoxShape::Document, Edge::Top) => all(low, high),
             (BoxShape::Cylinder, Edge::Top | Edge::Bottom)
             | (BoxShape::Hexagon | BoxShape::Queue, Edge::Left | Edge::Right) => middle,
-            (BoxShape::Cylinder, Edge::Left | Edge::Right) => within(plus(y0, CAP), less(y1, CAP)),
-            (BoxShape::Document, Edge::Left | Edge::Right) => within(y0, less(y1, WAVE)),
-            (BoxShape::Document, Edge::Bottom) => false,
-            (BoxShape::Hexagon, Edge::Top | Edge::Bottom) => {
-                within(plus(x0, POINT), less(x1, POINT))
+            (BoxShape::Cylinder, Edge::Left | Edge::Right) => all(plus(y0, CAP), less(y1, CAP)),
+            (BoxShape::Document, Edge::Left | Edge::Right) => all(y0, less(y1, WAVE)),
+            (BoxShape::Document, Edge::Bottom) => Span::Nothing,
+            (BoxShape::Hexagon, Edge::Top | Edge::Bottom) => all(plus(x0, POINT), less(x1, POINT)),
+            (BoxShape::Queue, Edge::Top | Edge::Bottom) => all(plus(x0, CAP), less(x1, CAP)),
+        }
+    }
+
+    /// Whether a line may end at `at` on that side: within [`BoxShape::span`].
+    #[must_use]
+    pub fn attaches(self, rect: Rect, side: Edge, at: i32) -> bool {
+        match self.span(rect, side) {
+            Span::All(from, to) => at >= from && at <= to,
+            Span::Point(point) => {
+                i64::from(at)
+                    .saturating_sub(i64::from(point))
+                    .saturating_abs()
+                    <= NEAR
             }
-            (BoxShape::Queue, Edge::Top | Edge::Bottom) => within(plus(x0, CAP), less(x1, CAP)),
+            Span::Nothing => false,
         }
     }
 

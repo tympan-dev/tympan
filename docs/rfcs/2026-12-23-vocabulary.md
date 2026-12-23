@@ -145,7 +145,7 @@ depend on the text, so they needed nothing from layout. A shape is a kit box sty
 `shape = "..."` and padding the kit reader holds to at least the outline's room; `shape` on a box
 takes that style, so it excludes `style` and is not for containers. Layout sizes and routes the
 rectangle; the engine then draws the outline in its place and refuses, as G017, a line that ends
-where the outline is not, so such a figure is never `ok`. A document takes no line at its foot
+where the outline is not, so such a figure is never `ok` (and the port at the middle of a side is offered as a tried fix). A document takes no line at its foot
 for now. The rest, and ports that keep to the outline without being refused, wait for layout
 (#124).
 

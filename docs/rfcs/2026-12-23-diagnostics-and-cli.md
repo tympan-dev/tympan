@@ -88,7 +88,8 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
 
 - **Codes are stable.** A code is one letter and three digits and never changes meaning. The
   slug is for reading. The catalogue (`diagnostics.toml`, printed by `tympan explain`) is the
-  list of record.
+  list of record. The next free number belongs to the pull request that lands first: check main
+  again when rebasing, and renumber if it was taken.
 
   | Class | Meaning | Severity |
   |---|---|---|
