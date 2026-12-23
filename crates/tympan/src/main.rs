@@ -13,6 +13,7 @@ mod files;
 mod human;
 mod kit;
 mod markdown;
+mod options;
 mod themes;
 
 use std::ffi::OsString;

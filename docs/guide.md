@@ -234,7 +234,8 @@ error G002 outside-parent at broken.toml:5:9
 
 **Apply the first fix** unless you have a reason not to (`edits` give `span`, the bytes, and
 `text`; no command applies them). It was run, but `ok` is not the same as good: look. A
-diagnostic with `cause` follows from another: fix that one. `tympan explain CODE` says more.
+diagnostic with `cause` follows from another: fix that one. `tympan explain CODE` says more, and
+`tympan COMMAND --help` lists a command's options.
 Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004,
 G005, a wider box or gap, `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or
 neighbouring cells; G010, a larger size or `"fit"`.

@@ -39,6 +39,8 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
 - The report is written to stdout as one JSON object. `--format text` prints a human rendering
   of the same data. Nothing else is written to stdout. `md` prints `tympan.md-report/v1`, which
   holds a `tympan.report/v1` for each figure ([export RFC, "Markdown"](2026-12-23-export-and-snapping.md#markdown-020)).
+- `tympan COMMAND --help`, or `-h`, prints that command's options and their defaults, one
+  example and the exit statuses, as plain text, and exits `0`.
 - **Exit status**: `0` the figure passed (warnings allowed unless `--deny-warnings`); `1` a scene
   was computed and has findings; `2` the input could not be used (unreadable file, invalid TOML,
   unknown key, missing glyph, bad arguments).
