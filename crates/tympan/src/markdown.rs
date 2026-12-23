@@ -21,7 +21,7 @@ use tympan_engine::{
 
 use crate::args::Format;
 use crate::command::Printed;
-use crate::files::{self, DirKit};
+use crate::files::{self, DirData, DirKit};
 use crate::human;
 
 /// The themes of an embedded figure.
@@ -159,6 +159,7 @@ struct Page<'a> {
 /// A marker whose paths may be followed.
 struct Target {
     source: Vec<u8>,
+    data: DirData,
     kit: Option<DirKit>,
     /// The directory of the images, resolved.
     directory: PathBuf,
@@ -280,7 +281,10 @@ impl<'a> Page<'a> {
             Some(beside) => inside(beside)?,
             None => directory.to_path_buf(),
         };
+        // Data files are named from the same directory as the images.
+        let data = DirData::within(directory.clone(), root);
         Ok(Target {
+            data,
             source,
             kit,
             directory,
@@ -331,6 +335,7 @@ impl<'a> Page<'a> {
             &shown(&marker.source),
             &target.source,
             kit,
+            &target.data,
             &THEMES,
             want,
             false,

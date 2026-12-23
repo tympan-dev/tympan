@@ -10,7 +10,7 @@ use tympan_engine::{Artifact, Code, Format as ArtifactFormat, KitFiles, failure}
 
 use crate::args::{Job, Output};
 use crate::command::{Printed, printed, status, wanted};
-use crate::files;
+use crate::files::{self, DirData};
 
 /// The file of one theme.
 fn named(out: &Path, theme: &str) -> PathBuf {
@@ -41,7 +41,8 @@ pub fn carry_out(
         );
     }
     let want = wanted(job.output);
-    let mut drawn = embed(name, source, kit_files, &themes, want, job.geometry);
+    let data = DirData::of(&job.figure);
+    let mut drawn = embed(name, source, kit_files, &data, &themes, want, job.geometry);
     if status(&drawn.report, job.deny_warnings) == 0 {
         for (image, out) in drawn.images.iter().zip(&outs) {
             let Some(bytes) = &image.bytes else {

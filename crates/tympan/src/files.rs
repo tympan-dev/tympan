@@ -43,20 +43,41 @@ impl KitFiles for DirKit {
     }
 }
 
-/// The data files beside a figure.
-pub struct DirData(pub PathBuf);
+/// The data files beside a figure, and no further than `root` through any link.
+pub struct DirData {
+    directory: PathBuf,
+    root: Option<PathBuf>,
+}
 
 impl DirData {
     /// The directory of the figure at `figure`.
     pub fn of(figure: &Path) -> DirData {
         let parent = figure.parent().filter(|p| !p.as_os_str().is_empty());
-        DirData(parent.unwrap_or(Path::new(".")).to_owned())
+        DirData {
+            directory: parent.unwrap_or(Path::new(".")).to_owned(),
+            root: None,
+        }
+    }
+
+    /// The resolved `directory` of a figure that a Markdown file names: nothing outside `root`
+    /// is read.
+    pub fn within(directory: PathBuf, root: &Path) -> DirData {
+        DirData {
+            directory,
+            root: Some(root.to_owned()),
+        }
     }
 }
 
 impl DataFiles for DirData {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
-        let path = self.0.join(path);
+        let mut path = self.directory.join(path);
+        if let Some(root) = &self.root {
+            path = fs::canonicalize(&path).ok()?;
+            if !path.starts_with(root) {
+                return None;
+            }
+        }
         path.is_file().then(|| read(&path).ok()).flatten()
     }
 }
