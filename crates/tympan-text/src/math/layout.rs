@@ -365,7 +365,6 @@ impl Setter<'_> {
     fn list(&self, nodes: &[Node], style: Style) -> Result<Block, MathError> {
         let mut all = Block::default();
         let mut before: Option<Class> = None;
-        let mut italic = 0;
         for (index, node) in nodes.iter().enumerate() {
             let Some(mut class) = class_of(node) else {
                 all.append(&self.node(node, style)?);
@@ -386,20 +385,17 @@ impl Setter<'_> {
                     class = Class::Ord;
                 }
             }
-            // An italic letter leans into an upright bracket after it.
-            if matches!(class, Class::Open | Class::Close) {
-                all.width = all.width.saturating_add(italic);
-            }
             if let Some(before) = before {
                 let gap = self.mu(space(before, class, style.level), style);
                 all.width = all.width.saturating_add(gap);
             }
             let block = self.node(node, style)?;
-            italic = block.italic;
             all.append(&block);
+            // A leaning letter takes its italic correction with it, as TeX sets it; a script
+            // places itself by it instead.
+            all.width = all.width.saturating_add(block.italic);
             before = Some(class);
         }
-        all.italic = italic;
         all.characters = nodes.iter().all(|node| match node {
             Node::Symbol { .. } | Node::Word { .. } | Node::Space(_) => true,
             Node::Group(_) | Node::Script { .. } | Node::Frac { .. } => false,
