@@ -242,7 +242,7 @@ function = "admit"
 lean = "tympan_kernel.scene.admit"
 theorems = ["Tympan.Kernel.admit_spec", "Tympan.Kernel.admit_total", "Tympan.Kernel.admitted", "Tympan.Kernel.edges_le_items"]
 total = "Tympan.Kernel.admit_spec"
-mutants = ["admit-one-item-too-many", "admit-one-allow-too-many", "admit-parent-may-be-later", "admit-negative-clearance"]
+mutants = ["admit-one-item-too-many", "admit-one-allow-too-many", "admit-parent-may-be-later", "admit-negative-clearance", "admit-box-slot-outside-the-box"]
 
 [[mutant]]
 name = "admit-one-item-too-many"
@@ -268,6 +268,12 @@ file = "crates/tympan-kernel/src/scene.rs"
 before = "if whole.clearance < 0 {"
 after = "if whole.clearance < -1 {"
 
+[[mutant]]
+name = "admit-box-slot-outside-the-box"
+file = "crates/tympan-kernel/src/scene.rs"
+before = "Role::Box => geom::contains(item.rect, item.slot),"
+after = "Role::Box => true,"
+
 [[claim]]
 crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/check.rs"
@@ -289,8 +295,8 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/check.rs"
 function = "check"
 lean = "tympan_kernel.check.check"
-theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.names_spec", "Tympan.Kernel.require_apart_spec", "Tympan.Kernel.overlaps_of_spec", "Tympan.Kernel.box_overlap_spec", "Tympan.Kernel.outside_canvas_spec", "Tympan.Kernel.inside_parent_spec", "Tympan.Kernel.outside_parent_spec", "Tympan.Kernel.label_overflow_spec", "Tympan.Kernel.obstructs_spec", "Tympan.Kernel.collisions_of_spec", "Tympan.Kernel.label_collision_spec"]
-mutants = ["check-box-one-short-of-clearance", "check-clearance-dropped", "check-pair-loop-one-short", "check-allow-by-rule-alone", "check-slot-on-one-axis", "check-canvas-ignores-slot", "check-parent-is-the-canvas", "check-labels-never-meet-boxes"]
+theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_nested", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.names_spec", "Tympan.Kernel.require_apart_spec", "Tympan.Kernel.overlaps_of_spec", "Tympan.Kernel.box_overlap_spec", "Tympan.Kernel.outside_canvas_spec", "Tympan.Kernel.inside_parent_spec", "Tympan.Kernel.outside_parent_spec", "Tympan.Kernel.label_overflow_spec", "Tympan.Kernel.obstructs_spec", "Tympan.Kernel.collisions_of_spec", "Tympan.Kernel.label_collision_spec"]
+mutants = ["check-box-one-short-of-clearance", "check-clearance-dropped", "check-pair-loop-one-short", "check-allow-by-rule-alone", "check-slot-on-one-axis", "check-canvas-ignores-slot", "check-parent-is-the-canvas", "check-parent-counts-its-border", "check-labels-never-meet-boxes"]
 
 [[mutant]]
 name = "check-box-one-short-of-clearance"
@@ -336,10 +342,20 @@ after = "whole.canvas, item.rect, out);"
 name = "check-parent-is-the-canvas"
 file = "crates/tympan-kernel/src/check.rs"
 before = '''
-            parent.rect,
+            parent.slot,
             room(item),'''
 after = '''
             whole.canvas,
+            room(item),'''
+
+[[mutant]]
+name = "check-parent-counts-its-border"
+file = "crates/tympan-kernel/src/check.rs"
+before = '''
+            parent.slot,
+            room(item),'''
+after = '''
+            parent.rect,
             room(item),'''
 
 [[mutant]]
