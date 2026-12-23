@@ -119,6 +119,11 @@ to = "forecasts"
 - **A box** has a `label`, an optional `note` (a second, quieter line), an optional `symbol`,
   and kit roles (`color`, `style`). A label may contain `\n`. An edge's `style` is solid by default;
   the built-in kit also has `dashed`, `dotted` and `thick`.
+- **What a figure writes is content; how it is set is typesetting.** An author types what a
+  keyboard has, and a line is set with the marks a compositor would choose: `'` and `"` become
+  an apostrophe or quotation marks (’ ‘ “ ”) and three full stops an ellipsis (…). After a
+  digit `'` and `"` stay as typed (feet and inches), hyphens are never changed, and nothing
+  between the dollars of a formula is. An author who wants another mark writes that character.
 - **Ids** match `[a-z][a-z0-9_-]*`. They are table keys, so they are stable and diffable.
 - **Areas** (D2). Each line is a grid row; names separated by spaces are cells; `.` is an empty
   cell; a name repeated over a rectangle spans it. Rows must have equal cell counts.
@@ -335,6 +340,9 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
 - Named ports on symbols beyond the four sides.
 
 ## Decision log
+
+- 2026-12-23: Typewriter quotation marks and three full stops are set as the marks a compositor
+  would choose; no key turns it off in a figure (#190). Accepted under the owner's delegation.
 
 - 2026-12-23: TOML with CSS-like grid areas; nested boxes stay flat, each box its own table with
   its own areas; edges are an ordered array of tables. Accepted by the owner (D2).

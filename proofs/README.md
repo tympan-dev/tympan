@@ -20,8 +20,31 @@ to the workspace dependencies does the same; `scripts/proofs ship` then takes ab
 because it reuses the kills of mutants whose inputs did not change. The rules for kernel code that translates are in `AGENTS.md`.
 
 The theorems are in `Proofs/`: `Geom.lean` for `geom`; `Admit.lean` for `admit`; `Check.lean`
-for the box and label rules; `Route.lean`, so far only that the route rules return; `Sound.lean`
+for the box and label rules; `Route.lean` for the route rules (what each forbids, then each pass
+of the kernel); `Stroke.lean` and `StrokeGeom.lean` for the stroke rules; `Sound.lean`
 for the statements about `check`. `Std.lean` and `Scan.lean` are what they share.
+
+## When a rule changes
+
+A change to a route rule usually breaks one predicate theorem in `Route.lean` and nothing above
+it. Work from the bottom:
+
+1. `sh proofs/refresh.sh`, then build and read the first error only; later ones often follow
+   from it.
+2. If the meaning changed, change the `def` at the top of `Route.lean` first (and the spec and
+   RFC with it). The passes and `Sound.lean` use the definition by name and seldom move.
+3. A predicate theorem (`*_spec` of a `bool` function) is proved by taking the value of each call
+   with `returns`, then `cases` on the booleans. A new condition is one more `obtain` and one
+   more `cases`. `decide_spec`, `and_spec` and `or_spec` cover what `&&` and `||` translate
+   into; how the translation nests them changes with small rewrites, so do not rely on it.
+4. A pass is `scan_spec` (or `scan_carry_spec`) plus one turn. A new role or an added `continue`
+   changes the turn; a new loop needs its own `Appends` bound, and `check_routes_spec` adds it.
+5. A new rule needs its violation in `ViolatesRoute`, one more `trans` in `check_routes_spec`,
+   and a theorem in `Sound.lean` that goes in through `route_excused`.
+
+Names that are keywords in Lean (`to`, `only`) need another spelling in proofs; the kernel's own
+fields arrive quoted (`«from»`). A mutant that survives usually means its claim does not list
+the theorem it breaks.
 
 ## Cost
 

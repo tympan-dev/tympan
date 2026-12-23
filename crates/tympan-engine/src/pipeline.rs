@@ -687,7 +687,7 @@ fn output(
     match want {
         Want::Png { width, scale } => {
             let snapped = raster::snap(figure, placed, width, scale)?;
-            let bytes = raster::raster(figure, &snapped, fonts)?;
+            let bytes = raster::raster(figure, placed, &snapped, fonts)?;
             Ok((bytes, snapped.size))
         }
         Want::Gif { width, scale } => {

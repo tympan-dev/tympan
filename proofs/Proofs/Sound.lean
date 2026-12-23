@@ -2,7 +2,7 @@ import Proofs.Stroke
 import Proofs.Route
 
 /-!
-# The checker is sound for boxes and labels
+# The checker is sound
 
 `scene.admit` and `check.check` return for every input. If `check` returns no finding for an
 admitted scene, then every geometric property below holds of it, or one of the scene's
@@ -33,10 +33,14 @@ def Apart (c : Int) (a b : geom.Rect) : Prop :=
   c ≤ b.x0.val - a.x1.val ∨ c ≤ a.x0.val - b.x1.val ∨
   c ≤ b.y0.val - a.y1.val ∨ c ≤ a.y0.val - b.y1.val
 
-/-- Everything the rules about boxes, labels and strokes forbid. -/
-def Violates (s : scene.Scene) (v : Subject) : Prop :=
+/-- Everything the rules about boxes and labels forbid. -/
+def ViolatesBox (s : scene.Scene) (v : Subject) : Prop :=
   (∃ i, OutCanvas s i v) ∨ (∃ i, OutParent s i v) ∨ (∃ i j, Overlap s i j v) ∨
-  (∃ i, Overflow s i v) ∨ (∃ i j, Collide s i j v) ∨ ViolatesStroke s v
+  (∃ i, Overflow s i v) ∨ (∃ i j, Collide s i j v)
+
+/-- Everything `check` forbids, one family of rules at a time. -/
+def Violates (s : scene.Scene) (v : Subject) : Prop :=
+  ViolatesBox s v ∨ ViolatesRoute s v ∨ ViolatesStroke s v
 
 /-! ## Rectangles and their rooms -/
 
@@ -59,6 +63,65 @@ theorem roomOf_within {it : scene.Item} (h : Within it.rect it.slot) : roomOf it
 theorem within_trans {a b c : geom.Rect} (h : Within a b) (k : Within b c) : Within a c := by
   unfold Within at *
   omega
+
+/-! ## What the route theorems need of the scene -/
+
+/-- Two rectangles one of which has no area, or with at least `c` between them on some axis. -/
+def Parted (c : Int) (a b : geom.Rect) : Prop := ¬HasArea a ∨ ¬HasArea b ∨ Apart c a b
+
+theorem parted_of_not_nearer {c : Int} {a b : geom.Rect} (h : ¬Nearer c a b) : Parted c a b := by
+  unfold Parted
+  by_cases ha : HasArea a
+  swap
+  · exact Or.inl ha
+  by_cases hb : HasArea b
+  swap
+  · exact Or.inr (Or.inl hb)
+  refine Or.inr (Or.inr ?_)
+  unfold Apart
+  have far : ¬Close c a b := fun x => h ⟨ha, hb, x⟩
+  unfold Close at far
+  omega
+
+theorem Nearer.symm {c : Int} {a b : geom.Rect} (h : Nearer c a b) : Nearer c b a := by
+  obtain ⟨ha, hb, x⟩ := h
+  refine ⟨hb, ha, ?_⟩
+  unfold Close at x ⊢
+  omega
+
+theorem SharedTrunk.symm {s : scene.Scene} {x y : scene.Item} (h : SharedTrunk s x y) :
+    SharedTrunk s y x := by
+  obtain ⟨f, g, hf, hg, ⟨t, t1, t2⟩, ends⟩ := h
+  exact ⟨g, f, hg, hf, ⟨t, t2, t1⟩, ends.imp Eq.symm Eq.symm⟩
+
+theorem Crossing.symm {x y : scene.Item} (h : Crossing x y) : Crossing y x := by
+  obtain ⟨hx, hy, c⟩ := h
+  exact ⟨hy, hx, c.symm⟩
+
+/-- The item's `edge` is number `e`. -/
+def OfEdge (it : scene.Item) (e : Nat) : Prop := ∃ own, it.edge = some own ∧ own.val = e
+
+theorem OfEdge.edgeOf {s : scene.Scene} {it : scene.Item} {e : Nat} {edge : scene.Edge}
+    (h : OfEdge it e) (he : s.edges.val[e]? = some edge) : edgeOf s it = some edge := by
+  obtain ⟨own, h1, h2⟩ := h
+  unfold Tympan.Kernel.edgeOf
+  rw [h1, Option.bind_some, h2, he]
+
+theorem OfEdge.same {x y : scene.Item} {e : Nat} (h : OfEdge x e) (k : OfEdge y e) :
+    x.edge = y.edge := by
+  obtain ⟨p, hp, hv⟩ := h
+  obtain ⟨q, hq, hw⟩ := k
+  have : p = q := by scalar_tac
+  rw [hp, hq, this]
+
+/-- An item of an edge's run is a segment of that edge. -/
+theorem run_item {s : scene.Scene} (w : WellFormed s) {e : Nat} {edge : scene.Edge}
+    (he : s.edges.val[e]? = some edge) (k : Nat) (it : scene.Item) (low : edge.first.val ≤ k)
+    (high : k < edge.first.val + edge.count.val) (hk : s.items.val[k]? = some it) :
+    it.role = .Segment ∧ OfEdge it e := by
+  obtain ⟨x, own, hx, role, hown, hv⟩ := (w.edges e edge he).run k low high
+  cases hk.symm.trans hx
+  exact ⟨role, own, hown, hv⟩
 
 /-! ## Exceptions -/
 
@@ -287,7 +350,7 @@ theorem check_spec (a : scene.Admitted) (w : WellFormed a.scene) :
   apply WP.spec_bind (label_collision_spec a.scene w o4 (by omega))
   intro o5 a5
   have l5 := a5.length_le
-  apply WP.spec_bind (check_routes_spec a parents o5 (by omega))
+  apply WP.spec_bind (check_routes_spec a w parents o5 (by omega))
   intro o6 a6
   have l6 := a6.length_le
   apply WP.spec_bind (check_strokes_spec a w o6 (by omega))
@@ -302,12 +365,13 @@ theorem check_spec (a : scene.Admitted) (w : WellFormed a.scene) :
   obtain ⟨ys, hys, _, hrep⟩ := all
   have found : Reports o7.val v := by
     have : Reports ys v := hrep v (by
-      rcases hv with h | h | h | h | h | h
+      rcases hv with (h | h | h | h | h) | h | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h)))))
       · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h)))))
       · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
       · exact Or.inl (Or.inl (Or.inr h))
+      · exact Or.inl (Or.inr h)
       · exact Or.inr h)
     exact this.mono (fun f hf => by rw [hys]; exact List.mem_append_right _ hf)
   obtain ⟨f, hf, hrule, hfa, hfb⟩ := found
@@ -384,7 +448,7 @@ theorem check_sound_canvas (i : Nat) (it : scene.Item) (hi : s.items.val[i]? = s
     obtain ⟨h1, h2, h3, h4⟩ := h
     split at h1 <;> split at h2 <;> split at h3 <;> split at h4 <;>
       refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩ <;> omega
-  · exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inl ⟨i, it, hi, rfl, h⟩))
+  · exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inl (Or.inl ⟨i, it, hi, rfl, h⟩)))
 
 /-- T1: a box or a label, with its slot, is inside its parent's border: in the parent's slot,
 which is within the parent. -/
@@ -404,7 +468,7 @@ theorem check_sound_parent (i p : Nat) (it parent : scene.Item) (q : Usize)
     have both := within_room _ _ h
     exact ⟨both.1, both.2, within⟩
   · exact Or.inr (check_sound s a v ha hc hv _ _ _
-      (Or.inr (Or.inl ⟨i, it, q, parent, hi, hrole, hq, hparent, rfl, h⟩)))
+      (Or.inl (Or.inr (Or.inl ⟨i, it, q, parent, hi, hrole, hq, hparent, rfl, h⟩))))
 
 /-- T1: with no exceptions, a box or a label is inside the border of every box around it. -/
 theorem check_sound_nested (none : s.allows.val = []) (outer i : Nat) (around : scene.Item)
@@ -448,8 +512,8 @@ theorem check_sound_boxes (i j : Nat) (it other : scene.Item) (hij : i ≠ j)
       Apart s.clearance.val it.rect other.rect ∨ Excused s .BoxOverlap i (some j) := by
     intro i j it other hlt hi hj hbi hbj hn
     by_cases h : Close s.clearance.val it.rect other.rect
-    · exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inl
-        ⟨i, j, it, other, hlt, hi, hj, hbi, hbj, hn, rfl, h⟩))))
+    · exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inl (Or.inr (Or.inr (Or.inl
+        ⟨i, j, it, other, hlt, hi, hj, hbi, hbj, hn, rfl, h⟩)))))
     · refine Or.inl ?_
       unfold Close at h
       unfold Apart
@@ -469,7 +533,7 @@ theorem check_sound_slot (i : Nat) (it : scene.Item) (hi : s.items.val[i]? = som
   by_cases h : Within it.slot it.rect
   · exact Or.inl h
   · exact Or.inr (check_sound s a v ha hc hv _ _ _
-      (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, it, hi, hl, rfl, h⟩)))))
+      (Or.inl (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, it, hi, hl, rfl, h⟩))))))
 
 /-- T2: two labels, each with its slot, do not meet. -/
 theorem check_sound_labels (i j : Nat) (it other : scene.Item) (hij : i ≠ j)
@@ -481,13 +545,14 @@ theorem check_sound_labels (i j : Nat) (it other : scene.Item) (hij : i ≠ j)
   · exact Or.inl h
   refine Or.inr ?_
   rcases Nat.lt_or_gt_of_ne hij with hlt | hlt
-  · exact check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
-      (Or.inl ⟨i, j, it, other, hi, hj, hli, Or.inl ⟨hlj, hlt⟩, rfl, h⟩)))))
+  · exact check_sound s a v ha hc hv _ _ _ (Or.inl (Or.inr (Or.inr (Or.inr (Or.inr
+      ⟨i, j, it, other, hi, hj, hli, Or.inl ⟨hlj, hlt⟩, rfl, h⟩)))))
   · have h' : Meet (roomOf other) (roomOf it) := by
       obtain ⟨x, y, h1, h2⟩ := h
       exact ⟨x, y, h2, h1⟩
-    exact excused_symm _ _ _ _ (by simp [EitherOrder]) (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
-      (Or.inl ⟨j, i, other, it, hj, hi, hlj, Or.inl ⟨hli, hlt⟩, rfl, h'⟩))))))
+    exact excused_symm _ _ _ _ (by simp [EitherOrder]) (check_sound s a v ha hc hv _ _ _
+      (Or.inl (Or.inr (Or.inr (Or.inr (Or.inr
+        ⟨j, i, other, it, hj, hi, hlj, Or.inl ⟨hli, hlt⟩, rfl, h'⟩))))))
 
 /-- T2: a label, with its slot, does not meet a box that it is not inside. -/
 theorem check_sound_label_box (i j : Nat) (it box : scene.Item)
@@ -499,8 +564,165 @@ theorem check_sound_label_box (i j : Nat) (it box : scene.Item)
   · exact Or.inl h
   have hroom : roomOf box = box.rect :=
     roomOf_within (((admitted s a ha).2.items j box hj).boxSlot hb)
-  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
-    (Or.inl ⟨i, j, it, box, hi, hj, hl, Or.inr ⟨hb, hn⟩, rfl, hroom ▸ h⟩))))))
+  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inl (Or.inr (Or.inr (Or.inr (Or.inr
+    ⟨i, j, it, box, hi, hj, hl, Or.inr ⟨hb, hn⟩, rfl, hroom ▸ h⟩))))))
+
+/-! ### Routes (G006 to G009)
+
+The five statements of T3. Each family of violations has one way in, `route_excused`, so a new
+rule changes `ViolatesRoute` and adds a theorem without touching the others. -/
+
+theorem route_excused (rule : scene.Rule) (i : Nat) (j : Option Nat)
+    (h : ViolatesRoute s (rule, i, j)) : Excused s rule i j :=
+  check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inl h))
+
+/-- T3: consecutive segments of an edge join at a corner. -/
+theorem check_sound_joined (e k : Nat) (edge : scene.Edge) (it next : scene.Item)
+    (he : s.edges.val[e]? = some edge) (hk : edge.first.val ≤ k)
+    (hk' : k + 1 < edge.first.val + edge.count.val)
+    (hi : s.items.val[k]? = some it) (hj : s.items.val[k + 1]? = some next) :
+    Joins it.rect next.rect ∨ Excused s .RouteBroken k (some (k + 1)) := by
+  by_cases h : Joins it.rect next.rect
+  · exact Or.inl h
+  have w := (admitted s a ha).2
+  obtain ⟨seg, own⟩ := run_item w he k it hk (by omega) hi
+  obtain ⟨seg', own'⟩ := run_item w he (k + 1) next (by omega) hk' hj
+  refine Or.inr (route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inl
+    ⟨k, k + 1, it, edge, next, hi, hj, seg, own.edgeOf he, rfl, Or.inl
+      ⟨seg', own'.same own, Or.inl ⟨rfl, h⟩⟩⟩)))))
+
+/-- T3: segments of an edge that are not consecutive share no point. -/
+theorem check_sound_apart (e k m : Nat) (edge : scene.Edge) (it other : scene.Item)
+    (he : s.edges.val[e]? = some edge) (hk : edge.first.val ≤ k) (hkm : k + 1 < m)
+    (hm : m < edge.first.val + edge.count.val)
+    (hi : s.items.val[k]? = some it) (hj : s.items.val[m]? = some other) :
+    ¬Meet it.rect other.rect ∨ Excused s .RouteBroken k (some m) := by
+  by_cases h : Meet it.rect other.rect
+  swap
+  · exact Or.inl h
+  have w := (admitted s a ha).2
+  obtain ⟨seg, own⟩ := run_item w he k it hk (by omega) hi
+  obtain ⟨seg', own'⟩ := run_item w he m other (by omega) hm hj
+  exact Or.inr (route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inl
+    ⟨k, m, it, edge, other, hi, hj, seg, own.edgeOf he, rfl, Or.inl
+      ⟨seg', own'.same own, Or.inr ⟨hkm, h⟩⟩⟩)))))
+
+/-- T3: the first segment of an edge reaches the box the edge comes from. -/
+theorem check_sound_start (e : Nat) (edge : scene.Edge) (it box : scene.Item)
+    (he : s.edges.val[e]? = some edge) (hi : s.items.val[edge.first.val]? = some it)
+    (hb : s.items.val[edge.«from».val]? = some box) :
+    StartsAt s it.rect edge ∨ Excused s .RouteBroken edge.first.val (some edge.«from».val) := by
+  by_cases h : StartsAt s it.rect edge
+  · exact Or.inl h
+  have w := (admitted s a ha).2
+  have ok := w.edges e edge he
+  have := ok.nonempty
+  obtain ⟨seg, own⟩ := run_item w he _ it le_rfl (by omega) hi
+  obtain ⟨b, hb', isBox⟩ := ok.fromBox
+  cases hb.symm.trans hb'
+  exact Or.inr (route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inl
+    ⟨_, _, it, edge, box, hi, hb, seg, own.edgeOf he, rfl, Or.inr
+      ⟨isBox, Or.inl ⟨rfl, rfl, h⟩⟩⟩)))))
+
+/-- T3: the last segment of an edge reaches the box the edge goes to. -/
+theorem check_sound_end (e : Nat) (edge : scene.Edge) (it box : scene.Item)
+    (he : s.edges.val[e]? = some edge) (hi : s.items.val[lastOf edge]? = some it)
+    (hb : s.items.val[edge.to.val]? = some box) :
+    EndsAt s it.rect edge ∨ Excused s .RouteBroken (lastOf edge) (some edge.to.val) := by
+  by_cases h : EndsAt s it.rect edge
+  · exact Or.inl h
+  have w := (admitted s a ha).2
+  have ok := w.edges e edge he
+  have := ok.nonempty
+  obtain ⟨seg, own⟩ := run_item w he _ it (by unfold lastOf; omega) (by unfold lastOf; omega) hi
+  obtain ⟨b, hb', isBox⟩ := ok.toBox
+  cases hb.symm.trans hb'
+  exact Or.inr (route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inl
+    ⟨_, _, it, edge, box, hi, hb, seg, own.edgeOf he, rfl, Or.inr
+      ⟨isBox, Or.inr ⟨rfl, rfl, h⟩⟩⟩)))))
+
+/-- T3: every mark meets a segment of its edge. -/
+theorem check_sound_marks (i : Nat) (it : scene.Item) (edge : scene.Edge)
+    (hi : s.items.val[i]? = some it) (hm : it.role = .Mark) (he : edgeOf s it = some edge) :
+    (∃ k segment, edge.first.val ≤ k ∧ k < edge.first.val + edge.count.val ∧
+      s.items.val[k]? = some segment ∧ Meet it.rect segment.rect) ∨
+    Excused s .RouteBroken i none := by
+  by_cases h : ∃ k segment, edge.first.val ≤ k ∧ k < edge.first.val + edge.count.val ∧
+      s.items.val[k]? = some segment ∧ Meet it.rect segment.rect
+  · exact Or.inl h
+  refine Or.inr (route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
+    ⟨i, it, edge, hi, hm, he, rfl, fun k segment h1 h2 h3 h4 => h ⟨k, segment, h1, h2, h3, h4⟩⟩)))))
+
+/-- T3: a segment or mark is parted from every box that holds neither end of its edge; the first
+segment, the last and a mark may touch, without entering, the box they join. -/
+theorem check_sound_through_box (i j : Nat) (it box : scene.Item) (edge : scene.Edge)
+    (hi : s.items.val[i]? = some it) (hj : s.items.val[j]? = some box) (hp : Painted it)
+    (he : edgeOf s it = some edge) (hb : box.role = .Box) (hn : ¬HoldsEnd s j edge) :
+    ((JoinedTo i it.role edge j → Parted 0 it.rect box.rect) ∧
+      (¬JoinedTo i it.role edge j → Parted 1024 it.rect box.rect)) ∨
+    Excused s .EdgeThroughBox i (some j) := by
+  have report : ∀ c : Int, (∀ least : Int, (JoinedTo i it.role edge j → least = 0) →
+      (¬JoinedTo i it.role edge j → least = 1024) → least = c) → Nearer c it.rect box.rect →
+      Excused s .EdgeThroughBox i (some j) := by
+    intro c sole near
+    exact route_excused s a v ha hc hv _ _ _ (Or.inl
+      ⟨i, j, it, edge, box, hi, hj, hp, he, hb, rfl, Or.inl
+        ⟨hn, fun least joined apart => by rw [sole least joined apart]; exact near⟩⟩)
+  by_cases t : JoinedTo i it.role edge j
+  · by_cases h : Nearer 0 it.rect box.rect
+    · exact Or.inr (report 0 (fun _ joined _ => joined t) h)
+    · exact Or.inl ⟨fun _ => parted_of_not_nearer h, fun n => absurd t n⟩
+  · by_cases h : Nearer 1024 it.rect box.rect
+    · exact Or.inr (report 1024 (fun _ _ apart => apart t) h)
+    · exact Or.inl ⟨fun j => absurd j t, fun _ => parted_of_not_nearer h⟩
+
+/-- T3: a segment is parted from each side of the border of a box that holds an end of its edge,
+for the sides that run the way the segment does. -/
+theorem check_sound_along_border (i j : Nat) (it box : scene.Item) (edge : scene.Edge)
+    (side : geom.Rect) (hi : s.items.val[i]? = some it) (hj : s.items.val[j]? = some box)
+    (hs : it.role = .Segment) (he : edgeOf s it = some edge) (hb : box.role = .Box)
+    (hh : HoldsEnd s j edge) (hside : RunningSide it.rect box.rect box.slot side) :
+    Parted 1024 it.rect side ∨ Excused s .EdgeThroughBox i (some j) := by
+  by_cases h : Nearer 1024 it.rect side
+  swap
+  · exact Or.inl (parted_of_not_nearer h)
+  exact Or.inr (route_excused s a v ha hc hv _ _ _ (Or.inl
+    ⟨i, j, it, edge, box, hi, hj, Or.inl hs, he, hb, rfl, Or.inr ⟨hh, hs, side, hside, h⟩⟩))
+
+/-- T3: a segment or mark is parted from every label's room. -/
+theorem check_sound_over_label (i j : Nat) (it label : scene.Item)
+    (hi : s.items.val[i]? = some it) (hj : s.items.val[j]? = some label) (hp : Painted it)
+    (hl : label.role = .Label) :
+    Parted 1024 it.rect (roomOf label) ∨ Excused s .EdgeOverLabel i (some j) := by
+  by_cases h : Nearer 1024 it.rect (roomOf label)
+  swap
+  · exact Or.inl (parted_of_not_nearer h)
+  exact Or.inr (route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inl
+    ⟨i, j, it, label, hi, hj, hp, hl, rfl, h⟩))))
+
+/-- T3: segments and marks of different edges are parted, unless they are two segments that cross
+or their edges share a trunk and an end. -/
+theorem check_sound_edges (i j : Nat) (it other : scene.Item) (hij : i ≠ j)
+    (hi : s.items.val[i]? = some it) (hj : s.items.val[j]? = some other)
+    (hp : Painted it) (hq : Painted other) (hedge : other.edge ≠ it.edge) :
+    Parted 1024 it.rect other.rect ∨ SharedTrunk s it other ∨ Crossing it other ∨
+    Excused s .EdgeOverlap i (some j) := by
+  by_cases h : Nearer 1024 it.rect other.rect
+  swap
+  · exact Or.inl (parted_of_not_nearer h)
+  by_cases t : SharedTrunk s it other
+  · exact Or.inr (Or.inl t)
+  by_cases c : Crossing it other
+  · exact Or.inr (Or.inr (Or.inl c))
+  refine Or.inr (Or.inr (Or.inr ?_))
+  rcases Nat.lt_or_gt_of_ne hij with hlt | hlt
+  · exact route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inl
+      ⟨i, j, it, other, hlt, hi, hj, hp, hq, hedge, t, c, rfl, h⟩))
+  · exact excused_symm _ _ _ _ (by simp [EitherOrder]) (route_excused s a v ha hc hv _ _ _
+      (Or.inr (Or.inl ⟨j, i, other, it, hlt, hj, hi, hq, hp, Ne.symm hedge,
+        fun x => t x.symm, fun x => c x.symm, rfl, h.symm⟩)))
+
+/-! ### Strokes (G001, G002, G013) -/
 
 /-- G013: for every label and every stroke, no point of the stroke's ink is within the ink gap of
 the label's room, unless an exception names the label and the stroke's group. -/
@@ -511,8 +733,8 @@ theorem check_sound_strokes (i k : Nat) (it : scene.Item) (st : scene.Stroke)
   by_cases h : Comes st (roomOf it)
   swap
   · exact Or.inl h
-  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
-    (Or.inr (Or.inr ⟨i, it, k, st, hi, hl, hk, h, rfl⟩))))))))
+  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
+    (Or.inr (Or.inr ⟨i, it, k, st, hi, hl, hk, h, rfl⟩)))))
 
 /-- G001: every point of every stroke's ink is in the canvas. -/
 theorem check_sound_stroke_canvas (k : Nat) (st : scene.Stroke)
@@ -522,8 +744,8 @@ theorem check_sound_stroke_canvas (k : Nat) (st : scene.Stroke)
     Excused s .StrokeOutsideCanvas st.group.val none := by
   by_cases h : InkWithin s.canvas st
   · exact Or.inl (fun x y swept => sweeps_within h swept)
-  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
-    (Or.inl ⟨k, st, hk, h, rfl⟩)))))))
+  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
+    (Or.inl ⟨k, st, hk, h, rfl⟩))))
 
 /-- G002: every point of the ink of a stroke that belongs to a box is in the box's slot. -/
 theorem check_sound_stroke_parent (k : Nat) (st : scene.Stroke) (p : Usize) (parent : scene.Item)
@@ -534,8 +756,8 @@ theorem check_sound_stroke_parent (k : Nat) (st : scene.Stroke) (p : Usize) (par
     Excused s .StrokeOutsideParent st.group.val (some p.val) := by
   by_cases h : HeldByParent s st
   · exact Or.inl (fun x y swept => sweeps_within (h p parent hp hparent) swept)
-  refine Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
-    (Or.inr (Or.inl ⟨k, st, hk, h, ?_⟩))))))))
+  refine Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
+    (Or.inr (Or.inl ⟨k, st, hk, h, ?_⟩)))))
   rw [hp]; rfl
 
 end

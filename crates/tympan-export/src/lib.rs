@@ -12,7 +12,7 @@ mod svg;
 
 pub use decimal::decimal;
 pub use gif::{GIF_PIXEL_LIMIT, Step, gif};
-pub use png::png;
+pub use png::{png, png_at};
 pub use snapdraw::{
     AREA_LIMIT, ExportError, SIDE_LIMIT, glyph_ink, size, snapped, snapped_scene, symbol_ink,
 };
@@ -27,6 +27,25 @@ pub struct PngOptions {
     pub width_px: u32,
     /// Device pixels to one of `width_px`.
     pub scale: u32,
+}
+
+/// The pixels to a metre of an image `pixels` wide that is to be shown `across` wide, where
+/// `across` is in `per_inch`ths of an inch: to the nearest whole number, and nought when
+/// `across` is nought. A figure's unit is a CSS pixel, 96 to the inch; a millimetre is 254
+/// tenths to ten inches, so `per_inch` is 254 for a width in tenths of a millimetre.
+#[must_use]
+pub fn per_metre(pixels: u64, across: u64, per_inch: u64) -> u32 {
+    // An inch is 127/5000 of a metre.
+    let n = u128::from(pixels)
+        .saturating_mul(u128::from(per_inch))
+        .saturating_mul(5000);
+    let d = u128::from(across).saturating_mul(127);
+    let nearest = n
+        .saturating_mul(2)
+        .saturating_add(d)
+        .checked_div(d.saturating_mul(2))
+        .unwrap_or(0);
+    u32::try_from(nearest).unwrap_or(u32::MAX)
 }
 
 impl PngOptions {
