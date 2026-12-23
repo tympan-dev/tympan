@@ -1,0 +1,227 @@
+# The catalogue of diagnostic codes, the list of record (diagnostics RFC). A code is never reused
+# or given another meaning. Values are plain strings: no quote and no backslash inside them.
+
+[S001]
+slug = "invalid-utf8"
+severity = "error"
+description = "The figure file is not valid UTF-8. Save it as UTF-8; the reported position is the first bad byte."
+
+[S002]
+slug = "toml-syntax"
+severity = "error"
+description = "The file is not valid TOML. Correct the syntax at the reported line; nothing else is checked until it parses."
+
+[S003]
+slug = "unknown-key"
+severity = "error"
+description = "A key or table that the format does not have. Remove it or correct its spelling; unknown keys are never ignored."
+
+[S004]
+slug = "wrong-type"
+severity = "error"
+description = "A value of the wrong type, such as a string where a number is wanted. Write the value with the type the message names."
+
+[S005]
+slug = "bad-id"
+severity = "error"
+description = "An id that does not match [a-z][a-z0-9_-]*. Rename it, and every place that refers to it."
+
+[S006]
+slug = "duplicate-id"
+severity = "error"
+description = "Two things have one id. Rename one of them."
+
+[S007]
+slug = "areas-row-length"
+severity = "error"
+description = "The rows of an areas block have different numbers of cells. Give every row the same number, using . for an empty cell."
+
+[S008]
+slug = "area-not-rectangle"
+severity = "error"
+description = "The cells that carry one name do not form a rectangle. Rearrange the areas block so that each name fills one."
+
+[S009]
+slug = "area-undeclared"
+severity = "error"
+description = "An areas block names a box that has no [box.<id>] table. Declare the box or correct the name."
+
+[S010]
+slug = "box-not-placed"
+severity = "error"
+description = "A declared box is named in no areas block. Place it or remove it."
+
+[S011]
+slug = "box-placed-twice"
+severity = "error"
+description = "A box is named in two areas blocks. Keep it in one."
+
+[S012]
+slug = "unknown-endpoint"
+severity = "error"
+description = "An edge starts or ends at a box that is not declared. Correct from or to, or declare the box."
+
+[S013]
+slug = "value-out-of-range"
+severity = "error"
+description = "A number is out of range or has more than three decimal places. Write a value in range with at most three."
+
+[S014]
+slug = "bad-port-or-lane"
+severity = "error"
+description = "A port or lane is not one of the forms of the format, such as e, e:1/3, n:+12, below or row:2. Correct it."
+
+[S015]
+slug = "bad-allow"
+severity = "error"
+description = "An allow without a reason, or with a code that cannot be excused. Give a reason and a code from G001 to G009."
+
+[S016]
+slug = "input-too-large"
+severity = "error"
+description = "The source is over 1 MiB or declares more than 4096 items. Split the figure."
+
+[S017]
+slug = "bad-via"
+severity = "error"
+description = "The waypoints of via make a route that is not orthogonal. Each step between waypoints must change x or y, not both."
+
+[K001]
+slug = "missing-file"
+severity = "error"
+description = "A file of the kit does not exist. Add it or correct the path in kit.toml, or check the kit directory given."
+
+[K002]
+slug = "font-digest-mismatch"
+severity = "error"
+description = "A font file does not match the SHA-256 in kit.toml. Restore the file, or record the new digest if the change is meant."
+
+[K003]
+slug = "unknown-role"
+severity = "error"
+description = "A figure or kit names a role that the kit does not define. Use a role the kit has, or add it to the kit."
+
+[K004]
+slug = "bad-colour"
+severity = "error"
+description = "A colour is neither a hex nor an OKLCH value. Correct it in the kit."
+
+[K005]
+slug = "unsupported-kit-version"
+severity = "error"
+description = "The kit declares a version this Tympan does not read. Use kit = 1."
+
+[K006]
+slug = "unknown-theme"
+severity = "error"
+description = "The kit has no theme of this name. Use one of its themes, such as light."
+
+[K007]
+slug = "unsafe-symbol"
+severity = "error"
+description = "A symbol uses SVG outside the safe subset, such as a script, text, image or external reference. Remove it from the symbol."
+
+[T001]
+slug = "missing-glyph"
+severity = "error"
+description = "The font has no glyph for a character of a text. Change the character, or use a kit whose font has it."
+
+[G001]
+slug = "outside-canvas"
+severity = "error"
+description = "Something reaches outside the canvas. Usually an offset or a label nudge pushes it out: reduce or remove it, or add room on that side."
+
+[G002]
+slug = "outside-parent"
+severity = "error"
+description = "A box or label reaches outside the box that encloses it. Usually fixed by removing the offset, or by enlarging or unfixing the width or height of the container or the child."
+
+[G003]
+slug = "box-overlap"
+severity = "error"
+description = "Two boxes overlap or are closer than the clearance of the kit. Usually fixed by removing or reducing an offset, shrinking a fixed size, or widening the gap between their tracks."
+
+[G004]
+slug = "label-overflow"
+severity = "error"
+description = "A label does not fit the room reserved for it. Usually fixed by widening or unfixing the box or gap that holds it, by breaking the text with a newline, or by reducing label_offset. Tympan never shortens a label."
+
+[G005]
+slug = "label-collision"
+severity = "error"
+description = "A label meets another label or a box that does not own it. Usually fixed by widening the gap it sits in, moving it with label_at or label_offset, or breaking the text with a newline."
+
+[G006]
+slug = "edge-through-box"
+severity = "error"
+description = "An edge goes through a box. Usually fixed by sending the edge round it with lane, changing a port, correcting via, or arranging the areas so that the boxes it joins are neighbours."
+
+[G007]
+slug = "edge-overlap"
+severity = "error"
+description = "Two edges run along each other or touch other than in a clean crossing. Usually fixed with different ports or lanes; if they are meant to run as one line, give them the same trunk."
+
+[G008]
+slug = "edge-over-label"
+severity = "error"
+description = "An edge runs through a label. Usually fixed by moving the label with label_at or label_offset, or by giving the edge another lane or port."
+
+[G009]
+slug = "route-broken"
+severity = "error"
+description = "A route is not one line from its first box to its second. With via, correct the waypoints so that they join both boxes without doubling back; without via this is a bug in Tympan."
+
+[G010]
+slug = "track-misfit"
+severity = "error"
+description = "A fixed track or gap is smaller than what it has to hold. Raise the size in columns, rows or gap to at least the content, or write fit."
+
+[G011]
+slug = "type-size-not-met"
+severity = "error"
+description = "At the declared print width some text is smaller than min_pt. Make the figure narrower, use a larger text role, or change the target."
+
+[G012]
+slug = "no-route"
+severity = "error"
+description = "No route exists without a lane. Give the edge a lane, or arrange the areas so that the boxes it joins are neighbours."
+
+[A001]
+slug = "unused-allow"
+severity = "error"
+description = "An allow that excuses nothing. Remove it, or correct its code and items to the finding it is meant for."
+
+[W001]
+slug = "edges-cross"
+severity = "warning"
+description = "Two edges cross. Rearranging the areas or using a lane often removes the crossing; it may also stay."
+
+[W002]
+slug = "low-contrast"
+severity = "warning"
+description = "A colour pair has little contrast. Choose another role or change the theme of the kit."
+
+[W003]
+slug = "uneven-gaps"
+severity = "warning"
+description = "Gaps that look alike differ in size. Set the gaps to one size."
+
+[W004]
+slug = "long-detour"
+severity = "warning"
+description = "An edge takes a much longer way than needed. Try another lane or port, or rearrange the areas."
+
+[X001]
+slug = "output-too-large"
+severity = "error"
+description = "The output would exceed the size limit. Lower the width or scale."
+
+[X002]
+slug = "snapping-finding"
+severity = "error"
+description = "Snapping to pixels at this export size made a geometry finding. Export at a larger width or scale, or leave more room in the figure."
+
+[I001]
+slug = "internal"
+severity = "error"
+description = "Tympan could not finish or could not describe a finding. This is a bug in Tympan: report it with the figure. The figure did not pass."
