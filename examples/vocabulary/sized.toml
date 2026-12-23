@@ -1,0 +1,68 @@
+# The shapes sized from their words: diamond, pill, oval, circle and person.
+[figure]
+title = "Borrowing from the seed library"
+alt = "A gardener asks for seed. If the packet is in stock it is lent and logged, otherwise it is ordered from the growers, and the season ends when the seed comes back."
+areas = """
+gardener  ask    stock   lend    done
+.         .      order   growers .
+"""
+
+[box.gardener]
+label = "Gardener"
+shape = "person"
+color = "blue"
+
+[box.ask]
+label = "Ask for seed"
+shape = "pill"
+color = "iris"
+
+[box.stock]
+label = "In stock?"
+shape = "diamond"
+color = "orange"
+
+[box.lend]
+label = "Lend"
+note = "one packet"
+shape = "oval"
+color = "jade"
+
+[box.done]
+label = "Done"
+shape = "circle"
+color = "green"
+
+[box.order]
+label = "Order"
+note = "for next month"
+
+[box.growers]
+label = "Growers"
+color = "cyan"
+
+[[edge]]
+from = "gardener"
+to = "ask"
+
+[[edge]]
+from = "ask"
+to = "stock"
+
+[[edge]]
+from = "stock"
+to = "lend"
+label = "yes"
+
+[[edge]]
+from = "stock"
+to = "order"
+label = "no"
+
+[[edge]]
+from = "order"
+to = "growers"
+
+[[edge]]
+from = "lend"
+to = "done"

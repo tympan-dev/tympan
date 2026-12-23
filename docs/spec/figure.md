@@ -83,7 +83,7 @@ The id is a name (S005).
 | `note` | string | none | A quieter line under it |
 | `color` | colour name | none: slate | The box's colour; edges into it take it |
 | `symbol` | name of a kit symbol | none | Drawn beside the label: `store`, `queue`, `service`, `document`, `screen` |
-| `shape` | `"cylinder"`, `"document"`, `"hexagon"`, `"queue"`, `"rectangle"` | `"rectangle"` | The outline; not with `style` or on a container |
+| `shape` | `"circle"`, `"cloud"`, `"cylinder"`, `"diamond"`, `"document"`, `"hexagon"`, `"oval"`, `"person"`, `"pill"`, `"queue"`, `"rectangle"` | `"rectangle"` | The outline; not with `style` or on a container |
 | `style` | name of a kit box style | `plain` or `container` | How it is drawn |
 | `text` | name of a kit text role | `box` | The type of its label |
 | `width`, `height` | size above 0 | fit | A size, which may be too small (G004) |

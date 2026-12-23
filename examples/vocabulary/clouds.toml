@@ -1,0 +1,64 @@
+# Clouds of several sizes: each keeps its proportion and grows with its words.
+[figure]
+title = "Where the seed catalogue lives"
+alt = "A gardener's laptop reaches the catalogue through the public network. The catalogue's cloud holds the region's stock list, and the growers and partner services are clouds of their own."
+areas = """
+laptop   net      catalogue
+mirror   .        growers
+.        partners archive
+"""
+
+[box.laptop]
+label = "Laptop"
+
+[box.net]
+label = "Public network"
+shape = "cloud"
+color = "iris"
+
+[box.catalogue]
+label = "Catalogue"
+note = "stock list\nand loans"
+shape = "cloud"
+color = "jade"
+
+[box.mirror]
+label = "Net"
+shape = "cloud"
+color = "cyan"
+
+[box.growers]
+label = "Growers"
+shape = "cloud"
+color = "green"
+
+[box.partners]
+label = "Partner services"
+note = "billing and mail"
+shape = "cloud"
+color = "orange"
+
+[box.archive]
+label = "The regional\nseed archive"
+shape = "cloud"
+color = "blue"
+
+[[edge]]
+from = "laptop"
+to = "net"
+
+[[edge]]
+from = "net"
+to = "catalogue"
+
+[[edge]]
+from = "laptop"
+to = "mirror"
+
+[[edge]]
+from = "catalogue"
+to = "growers"
+
+[[edge]]
+from = "partners"
+to = "archive"
