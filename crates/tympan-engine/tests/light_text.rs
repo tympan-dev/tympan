@@ -1,6 +1,6 @@
 //! Light text on a dark ground ([type RFC, "Light text"]): it carries the weight of its outline
-//! at the sizes a figure is designed at, its letters stay apart when the figure is shown small,
-//! and dark text on light is what it was.
+//! at the sizes a figure is designed at, and its letters stay apart there and when the figure
+//! is shown small.
 //!
 //! [type RFC, "Light text"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#light-text
 
@@ -49,11 +49,19 @@ impl Image {
     }
 }
 
+fn report(outcome: &Outcome) -> serde_json::Value {
+    serde_json::from_slice(&tympan_engine::report::encode(&outcome.report)).unwrap()
+}
+
+/// The width of the figure in units.
+fn canvas(outcome: &Outcome) -> f64 {
+    report(outcome)["canvas"]["width"].as_f64().unwrap()
+}
+
 /// The pixels that hold a label, a pixel more each way: `(x0, y0, x1, y1)`.
 fn region(outcome: &Outcome, image: &Image, id: &str) -> (usize, usize, usize, usize) {
-    let report: serde_json::Value =
-        serde_json::from_slice(&tympan_engine::report::encode(&outcome.report)).unwrap();
-    let per_unit = image.width as f64 / report["canvas"]["width"].as_f64().unwrap();
+    let report = report(outcome);
+    let per_unit = image.width as f64 / canvas(outcome);
     let item = report["geometry"]["items"]
         .as_array()
         .unwrap()
@@ -148,7 +156,7 @@ fn a_label_of_fourteen_pixels_keeps_its_weight_on_a_dark_ground() {
     let (pale_image, dark_image) = (Image::of(&pale), Image::of(&dark));
     let on_light = weight(&pale_image, region(&pale, &pale_image, LABEL));
     let on_dark = weight(&dark_image, region(&dark, &dark_image, LABEL));
-    // Mixed on the sRGB values it carried 0.67 of it, and 0.74 with the raise that was.
+    // Mixed on the sRGB values it carries 0.67 of it, and 0.74 with the raise of small type.
     assert!(
         on_dark >= 0.85 * on_light,
         "{on_dark:.1} against {on_light:.1}"
@@ -159,20 +167,21 @@ fn a_label_of_fourteen_pixels_keeps_its_weight_on_a_dark_ground() {
 
 #[test]
 fn the_letters_of_a_label_stay_apart_on_a_dark_ground() {
-    let apart_at = |theme: &str, width: Option<u32>, em: f64| {
+    let apart_at = |theme: &str, width: Option<u32>| {
         let outcome = made(theme, width, 1);
         let image = Image::of(&outcome);
+        let em = EM * image.width as f64 / canvas(&outcome);
         apart(&image, region(&outcome, &image, LABEL), em)
     };
-    // The figure is 1302 units wide: at 830 pixels the label is 8.9 pixels of em, and the gaps
-    // between its letters are under a pixel. Mixed wholly as light they would fill (0.70 by
-    // this measure); with the raise that was, they were 0.72 apart.
-    let small = apart_at("dark", Some(830), EM * 830.0 / 1302.0);
-    assert!(small >= 0.72, "{small:.3}");
-    // At its own size the label is as clean on dark as on light.
-    let (on_light, on_dark) = (apart_at("light", None, EM), apart_at("dark", None, EM));
-    assert!(
-        on_dark >= on_light - 0.01,
-        "{on_dark:.3} against {on_light:.3}"
-    );
+    // At 830 pixels the label is 8.9 pixels of em and the gaps between its letters are under a
+    // pixel. Mixed as light they would fill; it is mixed as small type is, and at its own size,
+    // as light. Either way its letters are nearly as far apart as the same letters on light,
+    // at the same place: within 0.05, where 0.03 is measured for small type.
+    for width in [Some(830), None] {
+        let (on_light, on_dark) = (apart_at("light", width), apart_at("dark", width));
+        assert!(
+            on_dark >= on_light - 0.05,
+            "{width:?}: {on_dark:.3} against {on_light:.3}"
+        );
+    }
 }

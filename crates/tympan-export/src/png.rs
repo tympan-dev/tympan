@@ -10,9 +10,9 @@
 //! - text is greyscale, unhinted, at its measured horizontal positions on a whole-pixel
 //!   baseline. Coverage is blended on the sRGB values, which gives dark text on light its
 //!   weight. Light text on dark would look thin that way, so it is mixed as light, where it
-//!   covers what its outline covers: wholly from [`FULL`] pixels of type up, and half way
-//!   towards that at [`HALF`] pixels and under, where it would close the gaps between letters
-//!   ([type RFC, "Light text"]).
+//!   covers what its outline covers, from [`FULL`] pixels of type up. At [`SMALL`] pixels and
+//!   under, where that would close the gaps between letters, its coverage is raised a little
+//!   instead, and between the two sizes it is in proportion ([type RFC, "Light text"]).
 //!
 //! Floating point starts here, at the rasteriser. The bytes are promised on Linux x86_64 only.
 //!
@@ -37,8 +37,11 @@ const KAPPA: f32 = 0.552_284_8;
 /// The em, in pixels, from which light text on dark is mixed wholly as light.
 const FULL: i32 = 14;
 
-/// The em, in pixels, at and under which it is mixed half way towards that.
-const HALF: i32 = 9;
+/// The em, in pixels, at and under which its coverage is raised instead.
+const SMALL: i32 = 9;
+
+/// How much the coverage of small light text on dark is raised, in 256ths.
+const RAISE: u32 = 144;
 
 /// The light of each sRGB value, from 0 to 65535: the transfer curve of IEC 61966-2-1, to the
 /// nearest whole number. A table, so that no byte of a PNG depends on a platform's `powf`.
@@ -192,32 +195,54 @@ fn coded(light: u32) -> u8 {
     .unwrap_or(u8::MAX)
 }
 
-/// How far text of an em of `size`, in 1024ths of a pixel, is mixed as light when it is
-/// lighter than its ground, in 256ths: all the way from [`FULL`] pixels up, half way at
-/// [`HALF`] and under, and in proportion between.
-fn strength(size: i32) -> u32 {
-    let span = FULL.saturating_sub(HALF).saturating_mul(PIXEL);
-    let past = size
-        .saturating_sub(HALF.saturating_mul(PIXEL))
-        .clamp(0, span);
-    // 128 of the 256 are spread over the span.
-    let more = past.saturating_mul(128).checked_div(span).unwrap_or(128);
-    128_u32.saturating_add(u32::try_from(more).unwrap_or(128))
+/// The coverage of small text of colour `over` on `under`: raised in the middle of its range,
+/// where an edge is, in proportion to how much lighter the text is than its ground. A faint
+/// pixel between two letters is hardly raised.
+fn raised(coverage: u8, over: Rgb8, under: Rgb8) -> u8 {
+    let lighter = luma(over).saturating_sub(luma(under));
+    let a = u32::from(coverage);
+    // a + a (255 - a) / 255 * lighter / 255 * RAISE / 256
+    let room = over_255(a.saturating_mul(255_u32.saturating_sub(a)));
+    let raise = over_255(room.saturating_mul(lighter)).saturating_mul(RAISE) >> 8;
+    u8::try_from(a.saturating_add(raise)).unwrap_or(u8::MAX)
 }
 
-/// One channel of text lighter than its ground: between the mix on the sRGB values and the
-/// mix as light, `strength` 256ths of the way to the second.
-fn mix_light(under: u8, over: u8, coverage: u8, strength: u32) -> u8 {
+/// How far text of an em of `size`, in 1024ths of a pixel, is mixed as light when it is
+/// lighter than its ground, in 256ths: all the way from [`FULL`] pixels up, not at all at
+/// [`SMALL`] and under, and in proportion between.
+fn as_light(size: i32) -> u32 {
+    let span = FULL.saturating_sub(SMALL).saturating_mul(PIXEL);
+    let past = size
+        .saturating_sub(SMALL.saturating_mul(PIXEL))
+        .clamp(0, span);
+    let share = past.saturating_mul(256).checked_div(span).unwrap_or(256);
+    u32::try_from(share).unwrap_or(256)
+}
+
+/// One channel mixed as light: the text covers what its outline covers.
+fn mix_light(under: u8, over: u8, coverage: u8) -> u8 {
     let cover = u32::from(coverage);
     let kept = light(under).saturating_mul(255_u32.saturating_sub(cover));
     let added = light(over).saturating_mul(cover);
-    let as_light = u32::from(coded(over_255(kept.saturating_add(added))));
-    let plain = u32::from(mix(under, over, coverage));
-    let strength = strength.min(256);
-    let both = plain
-        .saturating_mul(256_u32.saturating_sub(strength))
-        .saturating_add(as_light.saturating_mul(strength));
-    u8::try_from(both.saturating_add(128) >> 8).unwrap_or(u8::MAX)
+    coded(over_255(kept.saturating_add(added)))
+}
+
+/// A pixel of text lighter than its ground: between the mix of small type, on the sRGB values
+/// with a raised coverage, and the mix as light, `share` 256ths of the way to the second.
+fn light_text(under: Rgb8, over: Rgb8, coverage: u8, share: u32) -> Rgb8 {
+    let share = share.min(256);
+    let small = raised(coverage, over, under);
+    let channel = |under: u8, over: u8| {
+        let both = u32::from(mix(under, over, small))
+            .saturating_mul(256_u32.saturating_sub(share))
+            .saturating_add(u32::from(mix_light(under, over, coverage)).saturating_mul(share));
+        u8::try_from(both.saturating_add(128) >> 8).unwrap_or(u8::MAX)
+    };
+    Rgb8 {
+        r: channel(under.r, over.r),
+        g: channel(under.g, over.g),
+        b: channel(under.b, over.b),
+    }
 }
 
 /// The colour of a gradient at `t`.
@@ -413,10 +438,9 @@ impl Canvas {
                 };
                 let colour = match source {
                     Source::Solid(c) => *c,
-                    Source::Text(c, strength) if luma(*c) > luma(under) => {
-                        *r = mix_light(under.r, c.r, coverage, *strength);
-                        *g = mix_light(under.g, c.g, coverage, *strength);
-                        *b = mix_light(under.b, c.b, coverage, *strength);
+                    Source::Text(c, share) if luma(*c) > luma(under) => {
+                        let mixed = light_text(under, *c, coverage, *share);
+                        (*r, *g, *b) = (mixed.r, mixed.g, mixed.b);
                         continue;
                     }
                     Source::Text(c, _) => *c,
@@ -445,7 +469,7 @@ impl Canvas {
 
     /// The glyphs and rules of one line, whose largest em is `size` 1024ths of a pixel.
     fn text(&mut self, path: &[Command], color: Rgb8, size: i32) {
-        self.paint(path, Fill::NonZero, &Source::Text(color, strength(size)));
+        self.paint(path, Fill::NonZero, &Source::Text(color, as_light(size)));
     }
 
     fn rect(&mut self, rect: Rect, radius: i32, fill: Option<Rgb8>, stroke: Option<(i32, Rgb8)>) {
@@ -814,37 +838,58 @@ mod tests {
     }
 
     #[test]
-    fn the_strength_goes_by_the_size_of_the_type() {
-        let at = |pixels: i32| strength(pixels * PIXEL);
-        assert_eq!([0, 6, 9].map(at), [128, 128, 128]);
+    fn the_share_mixed_as_light_goes_by_the_size_of_the_type() {
+        let at = |pixels: i32| as_light(pixels * PIXEL);
+        assert_eq!([0, 6, 9].map(at), [0, 0, 0]);
         assert_eq!([14, 17, 400].map(at), [256, 256, 256]);
         // 8.9 pixels, a 14 unit label of a figure shown at 0.64, and 11.5 between the two.
-        assert_eq!(strength(9114), 128);
-        assert_eq!(strength(11 * PIXEL + PIXEL / 2), 192);
+        assert_eq!(as_light(9114), 0);
+        assert_eq!(as_light(11 * PIXEL + PIXEL / 2), 128);
         assert!((9..14).all(|pixels| at(pixels) < at(pixels + 1)));
-        assert_eq!(strength(i32::MIN), 128);
+        assert_eq!(as_light(i32::MIN), 0);
     }
+
+    const WHITE: Rgb8 = Rgb8 {
+        r: 255,
+        g: 255,
+        b: 255,
+    };
+    const BLACK: Rgb8 = Rgb8 { r: 0, g: 0, b: 0 };
 
     #[test]
     fn light_text_is_mixed_between_the_two_rules() {
-        // White on black, half covered: 128 on the sRGB values, 188 as light, 158 half way.
+        // White on black, half covered: 128 on the sRGB values, 188 as light.
         assert_eq!(mix(0, 255, 128), 128);
-        assert_eq!(mix_light(0, 255, 128, 256), 188);
-        assert_eq!(mix_light(0, 255, 128, 128), 158);
-        assert_eq!(mix_light(0, 255, 128, 0), 128);
-        for (under, over) in [(0, 255), (20, 230), (90, 200), (200, 90)] {
-            for strength in [0, 128, 200, 256, 1000] {
-                // Nothing covered is the ground and all covered is the text.
-                assert_eq!(mix_light(under, over, 0, strength), under);
-                assert_eq!(mix_light(under, over, 255, strength), over);
-                // More coverage is never further from the text.
-                let off = |coverage| mix_light(under, over, coverage, strength).abs_diff(over);
-                assert!((0..255).all(|coverage| off(coverage + 1) <= off(coverage)));
-            }
+        assert_eq!(mix_light(0, 255, 128), 188);
+        // Small type: the coverage raised by 144/256 of a quarter, and nothing else.
+        assert_eq!(raised(128, WHITE, BLACK), 164);
+        assert_eq!(light_text(BLACK, WHITE, 128, 0).g, mix(0, 255, 164));
+        assert_eq!(light_text(BLACK, WHITE, 128, 256).g, 188);
+        assert_eq!(light_text(BLACK, WHITE, 128, 128).g, 176);
+        // A faint pixel between two letters: 26 as it is, 38 raised, 90 as light.
+        assert_eq!(light_text(BLACK, WHITE, 26, 0).g, 38);
+        assert_eq!(light_text(BLACK, WHITE, 26, 256).g, 90);
+        let pale = Rgb8 {
+            r: 230,
+            g: 200,
+            b: 90,
+        };
+        let deep = Rgb8 {
+            r: 20,
+            g: 30,
+            b: 60,
+        };
+        for share in [0, 100, 256, 1000] {
+            // Nothing covered is the ground and all covered is the text.
+            assert_eq!(light_text(deep, pale, 0, share), deep);
+            assert_eq!(light_text(deep, pale, 255, share), pale);
+            // More coverage is never further from the text, and never under the sRGB mix.
+            let off = |coverage| light_text(deep, pale, coverage, share).g.abs_diff(pale.g);
+            assert!((0..255).all(|coverage| off(coverage + 1) <= off(coverage)));
+            assert!(
+                (0..=255).all(|coverage| light_text(deep, pale, coverage, share).g
+                    >= mix(deep.g, pale.g, coverage))
+            );
         }
-        // Lighter than its ground, a channel is never under the sRGB mix.
-        assert!(
-            (0..=255).all(|coverage| mix_light(20, 230, coverage, 256) >= mix(20, 230, coverage))
-        );
     }
 }
