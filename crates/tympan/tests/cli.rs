@@ -289,3 +289,20 @@ fn every_gallery_figure_is_drawn_without_tiny_jogs() {
         }
     }
 }
+
+#[test]
+fn a_png_that_cannot_be_snapped_leaves_the_file_as_it_was() {
+    let dir = scratch("png");
+    fs::write(dir.join("f.toml"), GOOD).unwrap();
+    fs::write(dir.join("f.png"), BEFORE).unwrap();
+    for (width, code) in [("20000", "X001"), ("60", "X002")] {
+        let (status, stdout) = tympan(&dir, &["render", "f.toml", "-o", "f.png", "--width", width]);
+        assert_eq!(status, 1, "{width}");
+        assert_eq!(report(&stdout)["diagnostics"][0]["code"], code, "{width}");
+        assert_eq!(fs::read(dir.join("f.png")).unwrap(), BEFORE, "{width}");
+    }
+    let (status, stdout) = tympan(&dir, &["render", "f.toml", "-o", "f.png", "--width", "830"]);
+    assert_eq!(status, 0);
+    assert_eq!(report(&stdout)["ok"], true);
+    assert!(fs::read(dir.join("f.png")).unwrap().starts_with(b"\x89PNG"));
+}

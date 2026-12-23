@@ -1,0 +1,398 @@
+//! The outputs that have one size: a PNG, or an SVG snapped for a width ([export RFC,
+//! "Snapping"]).
+//!
+//! The snapped scene is checked again, with the figure's exceptions, so that snapping cannot
+//! create an overlap unseen: every finding it has is X002 and nothing is drawn. Nor may it hide
+//! one: two things the figure keeps apart must not come to touch, which the checker's half-open
+//! rectangles would pass, so that is X002 too.
+//!
+//! [export RFC, "Snapping"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#snapping
+
+use tympan_export::{ExportError, PngOptions, png, size, snapped, snapped_scene};
+use tympan_kernel::geom::{gap_x, gap_y, intersects};
+use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
+use tympan_model::diag::{Code, Diagnostic, Size, Units};
+use tympan_model::drawing::Drawing;
+use tympan_model::figure::Figure;
+use tympan_model::id::ItemRef;
+use tympan_model::placed::Placed;
+use tympan_text::Fonts;
+
+use crate::allows;
+
+/// Sub-units in a scene unit, and the units of a snapped drawing in a device pixel.
+const ONE: i32 = 1024;
+
+/// The most X002 diagnostics of one run.
+const SHOWN: usize = 10;
+
+/// A drawing snapped for one size, ready to be written.
+pub(crate) struct Snapped {
+    pub drawing: Drawing,
+    /// In device pixels.
+    pub size: Size,
+}
+
+/// The canvas's own width in whole units: the width of a PNG when none is asked for.
+fn natural_width(placed: &Placed) -> u32 {
+    let units = placed.drawing().width.saturating_add(ONE >> 1) >> 10;
+    u32::try_from(units).unwrap_or(0).max(1)
+}
+
+/// The figure snapped for an export `width` wide at `scale`, when it still passes there.
+pub(crate) fn snap(
+    figure: &Figure,
+    placed: &Placed,
+    width: Option<u32>,
+    scale: u32,
+) -> Result<Snapped, Vec<Diagnostic>> {
+    let asked = PngOptions {
+        width_px: width.unwrap_or_else(|| natural_width(placed)),
+        scale,
+    }
+    .pixels();
+    let canvas = placed.drawing();
+    let (pixels, height) = size(canvas.width, canvas.height, asked)
+        .map_err(|error| vec![refused(figure, placed, asked, scale, &error)])?;
+    let across = i32::try_from(pixels).unwrap_or(i32::MAX);
+    match attempt(figure, placed, across) {
+        Ok((drawing, problems)) if problems.is_empty() => Ok(Snapped {
+            drawing,
+            size: Size {
+                width: units(across),
+                height: units(i32::try_from(height).unwrap_or(i32::MAX)),
+            },
+        }),
+        Ok((_, problems)) => Err(findings(figure, placed, (pixels, height), scale, &problems)),
+        Err(error) => Err(vec![refused(figure, placed, asked, scale, &error)]),
+    }
+}
+
+/// The bytes of the PNG of a snapped drawing.
+pub(crate) fn raster(
+    figure: &Figure,
+    snapped: &Snapped,
+    fonts: &Fonts,
+) -> Result<Vec<u8>, Vec<Diagnostic>> {
+    png(&snapped.drawing, fonts).map_err(|error| {
+        let message = format!("The PNG could not be written: {error}.");
+        vec![internal(figure, message)]
+    })
+}
+
+fn units(pixels: i32) -> Units {
+    Units(pixels.saturating_mul(ONE))
+}
+
+/// What is wrong with the figure at one size.
+enum Problem {
+    /// The checker's finding on the snapped scene.
+    Finding(Finding),
+    /// Two items the figure keeps apart, which come to touch.
+    Merged(usize, usize),
+}
+
+fn attempt(
+    figure: &Figure,
+    placed: &Placed,
+    pixels: i32,
+) -> Result<(Drawing, Vec<Problem>), ExportError> {
+    let drawing = snapped(placed.drawing(), placed.drawing().width, pixels)?;
+    let mut scene = placed.scene().clone();
+    scene.allows.clear();
+    // The figure passed with these exceptions; they are applied to the snapped scene too.
+    if let Ok(admitted) = admit(scene.clone()) {
+        scene.allows = allows::resolve(figure, placed.items(), &check(&admitted)).allows;
+    }
+    let on_grid = snapped_scene(&scene, placed.drawing(), &drawing, pixels)?;
+    let mut problems: Vec<Problem> = merged(&scene, &on_grid)
+        .into_iter()
+        .map(|(a, b)| Problem::Merged(a, b))
+        .collect();
+    match admit(on_grid) {
+        Ok(admitted) => problems.extend(
+            check(&admitted)
+                .into_iter()
+                // An exception that snapping leaves nothing to excuse hides nothing new.
+                .filter(|f| f.rule != Rule::UnusedAllow)
+                .map(Problem::Finding),
+        ),
+        Err(_) => return Err(ExportError::TooSmall),
+    }
+    Ok((drawing, problems))
+}
+
+/// The pairs of items that are apart in `scene` and touch in `on_grid`.
+fn merged(scene: &Scene, on_grid: &Scene) -> Vec<(usize, usize)> {
+    let mut pairs = Vec::new();
+    for (i, (a, snapped_a)) in scene.items.iter().zip(&on_grid.items).enumerate() {
+        for (j, (b, snapped_b)) in scene
+            .items
+            .iter()
+            .zip(&on_grid.items)
+            .enumerate()
+            .skip(i.saturating_add(1))
+        {
+            let apart = gap_x(a.rect, b.rect) > 0 || gap_y(a.rect, b.rect) > 0;
+            let (p, q) = (snapped_a.rect, snapped_b.rect);
+            let touching = gap_x(p, q) <= 0 && gap_y(p, q) <= 0 && !intersects(p, q);
+            if apart && touching && must_part(scene, (i, a), (j, b)) && !excused(scene, i, j) {
+                pairs.push((i, j));
+            }
+        }
+    }
+    pairs
+}
+
+fn excused(scene: &Scene, i: usize, j: usize) -> bool {
+    scene
+        .allows
+        .iter()
+        .any(|allow| (allow.a, allow.b) == (i, Some(j)) || (allow.a, allow.b) == (j, Some(i)))
+}
+
+fn ancestor(scene: &Scene, a: usize, of: usize) -> bool {
+    let mut next = scene.items.get(of).and_then(|item| item.parent);
+    while let Some(p) = next {
+        if p == a {
+            return true;
+        }
+        next = scene.items.get(p).and_then(|item| item.parent);
+    }
+    false
+}
+
+/// Whether two items are ones that may not meet.
+fn must_part(scene: &Scene, (i, a): (usize, &Item), (j, b): (usize, &Item)) -> bool {
+    let line = |item: &Item| matches!(item.role, Role::Segment | Role::Mark);
+    let foreign_to_line = |line: &Item, at: usize| {
+        line.edge
+            .and_then(|e| scene.edges.get(e))
+            .is_some_and(|e| !ancestor(scene, at, e.from) && !ancestor(scene, at, e.to))
+    };
+    match (a.role, b.role) {
+        (Role::Box, Role::Box) => !ancestor(scene, i, j),
+        (Role::Box, Role::Label) => !ancestor(scene, i, j),
+        (Role::Label, Role::Box) => !ancestor(scene, j, i),
+        (Role::Label, Role::Label) => true,
+        (Role::Box, Role::Segment | Role::Mark) => foreign_to_line(b, i),
+        (Role::Segment | Role::Mark, Role::Box) => foreign_to_line(a, j),
+        (Role::Label, Role::Segment | Role::Mark) | (Role::Segment | Role::Mark, Role::Label) => {
+            true
+        }
+        (Role::Segment | Role::Mark, Role::Segment | Role::Mark) => {
+            let trunk = |item: &Item| {
+                item.edge
+                    .and_then(|e| scene.edges.get(e))
+                    .and_then(|e| e.trunk)
+            };
+            line(a) && a.edge != b.edge && (trunk(a).is_none() || trunk(a) != trunk(b))
+        }
+    }
+}
+
+/// X001 or X002 for a size that cannot be exported at all.
+fn refused(
+    figure: &Figure,
+    placed: &Placed,
+    asked: u64,
+    scale: u32,
+    error: &ExportError,
+) -> Diagnostic {
+    match error {
+        ExportError::TooLarge { width, height } => {
+            let mut diagnostic = of_file(
+                figure,
+                Code::X001,
+                format!(
+                    "The image would be {width} x {height} pixels, past the limit of {} a side \
+                     and {} in all; lower --width or --scale.",
+                    tympan_export::SIDE_LIMIT,
+                    tympan_export::AREA_LIMIT
+                ),
+            );
+            let clamped = |v: &u64| units(i32::try_from(*v).unwrap_or(i32::MAX));
+            diagnostic.measurements.set("pixels_wide", clamped(width));
+            diagnostic.measurements.set("pixels_high", clamped(height));
+            diagnostic
+        }
+        ExportError::TooSmall => of_file(
+            figure,
+            Code::X002,
+            format!(
+                "The figure cannot be drawn {asked} pixels wide: a side would have no pixels, or \
+                 an arrowhead would be longer than its line. {}",
+                advice(figure, placed, asked, scale)
+            ),
+        ),
+        ExportError::MissingOutline { .. } | ExportError::Encode(_) => {
+            internal(figure, format!("The image could not be drawn: {error}."))
+        }
+    }
+}
+
+/// Names a width that has been snapped and checked: the next one up that passes, else the next
+/// one down. Passing is not monotonic in the width, so only a width that was tried is named. With
+/// a scale, only widths the author can ask for at that scale are tried.
+fn advice(figure: &Figure, placed: &Placed, asked: u64, scale: u32) -> String {
+    let canvas = placed.drawing();
+    let step = u64::from(scale.max(1));
+    let passes = |pixels: u64| {
+        size(canvas.width, canvas.height, pixels).is_ok()
+            && i32::try_from(pixels).is_ok_and(|across| {
+                attempt(figure, placed, across).is_ok_and(|(_, problems)| problems.is_empty())
+            })
+    };
+    // An eighth at a time, in multiples of the scale.
+    let next = |pixels: u64| {
+        let by = (pixels >> 3).checked_div(step).unwrap_or(0).max(1);
+        pixels.saturating_add(by.saturating_mul(step))
+    };
+    let mut up = next(asked.max(1));
+    while up <= u64::from(tympan_export::SIDE_LIMIT) {
+        if passes(up) {
+            return names(up, scale);
+        }
+        up = next(up);
+    }
+    let mut down = asked.min(u64::from(tympan_export::SIDE_LIMIT));
+    while down > step {
+        let by = (down >> 3).checked_div(step).unwrap_or(0).max(1);
+        down = down.saturating_sub(by.saturating_mul(step));
+        if passes(down) {
+            return names(down, scale);
+        }
+    }
+    "No width within the limits passes; leave more room in the figure.".to_owned()
+}
+
+fn names(pixels: u64, scale: u32) -> String {
+    match pixels.checked_div(u64::from(scale)) {
+        Some(width) if scale > 1 => {
+            format!("It passes {pixels} pixels wide (--width {width} --scale {scale}).")
+        }
+        _ => format!("It passes {pixels} pixels wide."),
+    }
+}
+
+fn findings(
+    figure: &Figure,
+    placed: &Placed,
+    (pixels, height): (u32, u32),
+    scale: u32,
+    problems: &[Problem],
+) -> Vec<Diagnostic> {
+    let advice = advice(figure, placed, u64::from(pixels), scale);
+    let mut found: Vec<Diagnostic> = Vec::new();
+    for problem in problems {
+        let (a, b, what, amounts) = match *problem {
+            Problem::Merged(a, b) => (a, Some(b), None, None),
+            Problem::Finding(f) => (f.a, f.b, Some(f.rule), Some((f.dx, f.dy))),
+        };
+        let items = placed.items();
+        let name = |index: usize| {
+            items
+                .get(index)
+                .map_or_else(|| "an item".to_owned(), |item| named(figure, item))
+        };
+        let first = name(a);
+        let second = b.map_or_else(String::new, name);
+        let happens = match what {
+            None => format!("closes the gap between {first} and {second}, so they would merge"),
+            Some(rule) => format!(
+                "makes a {} finding: {}",
+                Code::of_rule(rule),
+                happened(rule, &first, &second)
+            ),
+        };
+        let message =
+            format!("At {pixels} x {height} pixels, snapping to whole pixels {happens}. {advice}");
+        if found.iter().any(|d| d.message == message) {
+            continue;
+        }
+        let mut diagnostic = Diagnostic::new(Code::X002, message);
+        for index in [Some(a), b].into_iter().flatten() {
+            if let Some(subject) = items.get(index).and_then(|item| subject(figure, item)) {
+                diagnostic.subjects.push(subject);
+            }
+        }
+        let wide = units(i32::try_from(pixels).unwrap_or(i32::MAX));
+        diagnostic.measurements.set("pixels_wide", wide);
+        if let Some((dx, dy)) = amounts {
+            diagnostic.measurements.set("pixels_x", Units(dx));
+            diagnostic.measurements.set("pixels_y", Units(dy));
+        }
+        found.push(diagnostic);
+        if found.len() == SHOWN {
+            break;
+        }
+    }
+    found
+}
+
+fn happened(rule: Rule, a: &str, b: &str) -> String {
+    match rule {
+        Rule::OutsideCanvas => format!("{a} reaches outside the canvas"),
+        Rule::OutsideParent => format!("{a} reaches outside {b}"),
+        Rule::BoxOverlap => format!("{a} and {b} are closer than the clearance"),
+        Rule::LabelOverflow => format!("{a} runs out of its room"),
+        Rule::LabelCollision => format!("{a} meets {b}"),
+        Rule::EdgeThroughBox => format!("{a} goes through {b}"),
+        Rule::EdgeOverlap => format!("{a} and {b} run into each other"),
+        Rule::EdgeOverLabel => format!("{a} runs through {b}"),
+        Rule::RouteBroken => {
+            format!("{a} no longer joins up, a leg being too short for its width")
+        }
+        Rule::UnusedAllow => format!("an exception about {a} excuses nothing"),
+    }
+}
+
+/// An item as a message names it.
+fn named(figure: &Figure, item: &ItemRef) -> String {
+    let id = figure.report_id(item);
+    match item {
+        ItemRef::Figure => "the title".to_owned(),
+        ItemRef::Box(name) => format!("box '{name}'"),
+        ItemRef::BoxLabel(name) => format!("the label of box '{name}'"),
+        ItemRef::BoxNote(name) => format!("the note of box '{name}'"),
+        ItemRef::Edge(_) => format!("the line of '{id}'"),
+        ItemRef::EdgeLabel(n) => format!("the label of '{}'", figure.report_id(&ItemRef::Edge(*n))),
+        ItemRef::EdgeMark(n) => format!(
+            "the arrowhead of '{}'",
+            figure.report_id(&ItemRef::Edge(*n))
+        ),
+    }
+}
+
+/// Where an item was written.
+fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subject> {
+    let (path, span) = match item {
+        ItemRef::Figure => {
+            let title = figure.title.as_ref()?;
+            (title.path.clone(), title.span)
+        }
+        ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
+            let decl = figure.box_named(name)?;
+            (decl.name.path.clone(), decl.name.span)
+        }
+        ItemRef::Edge(n) | ItemRef::EdgeLabel(n) | ItemRef::EdgeMark(n) => {
+            (format!("edge[{n}]"), figure.edges.get(*n)?.span)
+        }
+    };
+    Some(figure.subject(Some(item), &path, span))
+}
+
+fn of_file(figure: &Figure, code: Code, message: String) -> Diagnostic {
+    let mut diagnostic = Diagnostic::new(code, message);
+    diagnostic.subjects.push(tympan_model::diag::Subject {
+        id: None,
+        path: None,
+        file: figure.file.clone(),
+        location: None,
+    });
+    diagnostic
+}
+
+fn internal(figure: &Figure, message: String) -> Diagnostic {
+    of_file(figure, Code::I001, message)
+}

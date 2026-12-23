@@ -13,7 +13,7 @@ use tympan_model::diag::{
     Bounds, Code, Diagnostic, Geometry, KitInfo, PlacedItem, PlacedRoute, Report, RunInfo,
     Severity, Size, Subject, Units,
 };
-use tympan_model::drawing::OpKind;
+use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
 use tympan_model::id::{ItemRef, ItemTable};
 use tympan_model::kit::Kit;
@@ -23,6 +23,7 @@ use tympan_text::Fonts;
 
 use crate::allows;
 use crate::findings::from_findings;
+use crate::raster;
 use crate::report::build;
 
 /// The version a report states.
@@ -38,6 +39,18 @@ pub enum Want {
     ReportOnly,
     /// The report and, if the figure passes, its SVG.
     Svg,
+    /// The report and, if the figure passes at this size, its PNG.
+    Png {
+        /// Its width before the scale; `None` is one pixel to a scene unit.
+        width: Option<u32>,
+        /// Device pixels to one of `width`, at least 1.
+        scale: u32,
+    },
+    /// The report and, if the figure passes at this width, its SVG snapped for it.
+    SnappedSvg {
+        /// The device pixels across.
+        width: u32,
+    },
 }
 
 /// How to run.
@@ -58,6 +71,8 @@ pub struct Outcome {
     pub report: Report,
     /// The file's bytes, `None` unless they were asked for and the report is `ok`.
     pub artifact: Option<Vec<u8>>,
+    /// The artifact's size: scene units, or device pixels for a size-bound output.
+    pub size: Option<Size>,
 }
 
 /// A report of a run that could not start, such as for an unreadable file: not `ok`, with one
@@ -114,22 +129,24 @@ pub fn run(
     found.extend(judge(&figure, placed.scene(), placed.items()));
 
     let passed = found.iter().all(|d| d.severity() != Severity::Error);
-    let drawn =
-        (passed && options.want == Want::Svg).then(|| draw(&figure, &kit, source, &placed, &fonts));
-    let artifact = match drawn {
-        Some(Ok(bytes)) => Some(bytes),
-        Some(Err(why)) => {
-            found.push(of_file(&figure.file, Code::I001, why));
-            None
+    let (mut artifact, mut size) = (None, None);
+    if passed && options.want != Want::ReportOnly {
+        match output(options.want, &figure, &kit, source, &placed, &fonts) {
+            Ok((bytes, of)) => (artifact, size) = (Some(bytes), Some(of)),
+            Err(more) => found.extend(more),
         }
-        None => None,
-    };
+    }
     let mut report = build(info, found);
     if options.geometry {
         report.set_geometry(geometry(&figure, &placed));
     }
     let artifact = artifact.filter(|_| report.ok());
-    Outcome { report, artifact }
+    let size = size.filter(|_| artifact.is_some());
+    Outcome {
+        report,
+        artifact,
+        size,
+    }
 }
 
 /// What the checker says of a figure's scene, with the figure's exceptions applied: a diagnostic
@@ -177,6 +194,7 @@ fn failed(info: RunInfo, found: Vec<Diagnostic>) -> Outcome {
     Outcome {
         report: build(info, found),
         artifact: None,
+        size: None,
     }
 }
 
@@ -243,22 +261,62 @@ fn kit_of(
     builtin(theme)
 }
 
-/// The SVG of a figure that passed.
-fn draw(
+/// The file of a figure that passed, and its size; or why it cannot be had at that size.
+fn output(
+    want: Want,
     figure: &Figure,
     kit: &Kit,
     source: &[u8],
     placed: &Placed,
     fonts: &Fonts,
+) -> Result<(Vec<u8>, Size), Vec<Diagnostic>> {
+    // A snapped file draws something else than the plain one, so its ids are its own.
+    let ids = match want {
+        Want::SnappedSvg { width } => format!("{}@{width}", kit.theme),
+        Want::Svg | Want::Png { .. } | Want::ReportOnly => kit.theme.clone(),
+    };
+    let svg = |drawing: &Drawing| {
+        draw(figure, kit, source, &ids, drawing, fonts)
+            .map_err(|why| vec![of_file(&figure.file, Code::I001, why)])
+    };
+    let canvas = placed.scene().canvas;
+    match want {
+        Want::Png { width, scale } => {
+            let snapped = raster::snap(figure, placed, width, scale)?;
+            let bytes = raster::raster(figure, &snapped, fonts)?;
+            Ok((bytes, snapped.size))
+        }
+        Want::SnappedSvg { width } => {
+            let snapped = raster::snap(figure, placed, Some(width), 1)?;
+            // The snapped drawing is in pixels, 1024 units to one, so the file is in pixels.
+            Ok((svg(&snapped.drawing)?, snapped.size))
+        }
+        Want::Svg | Want::ReportOnly => Ok((
+            svg(placed.drawing())?,
+            Size {
+                width: Units(canvas.x1),
+                height: Units(canvas.y1),
+            },
+        )),
+    }
+}
+
+/// A drawing of the figure as SVG.
+fn draw(
+    figure: &Figure,
+    kit: &Kit,
+    source: &[u8],
+    variant: &str,
+    drawing: &Drawing,
+    fonts: &Fonts,
 ) -> Result<Vec<u8>, String> {
-    let prefix = id_prefix(source, &kit.digest, &kit.theme);
+    let prefix = id_prefix(source, &kit.digest, variant);
     let options = SvgOptions {
         title: written(figure.title.as_ref()),
         desc: written(figure.alt.as_ref()),
         id_prefix: &prefix,
     };
-    svg(placed.drawing(), fonts, &options)
-        .map_err(|error| format!("The SVG could not be written: {error}."))
+    svg(drawing, fonts, &options).map_err(|error| format!("The SVG could not be written: {error}."))
 }
 
 /// The text of an optional value, empty when absent.
@@ -267,7 +325,7 @@ fn written(value: Option<&Located<String>>) -> &str {
 }
 
 /// A prefix for the ids of the SVG, from what is drawn: FNV-1a over the source, the kit's
-/// digest and the theme.
+/// digest and the theme, with the width of a snapped file.
 fn id_prefix(source: &[u8], digest: &str, theme: &str) -> String {
     let parts = [source, digest.as_bytes(), theme.as_bytes()];
     let hash = parts

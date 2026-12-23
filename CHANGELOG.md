@@ -9,6 +9,12 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- `tympan render -o FILE.png`, with `--width` and `--scale`: the drawing is snapped to whole
+  device pixels for exactly that size, so borders and lines are solid at any width, and the
+  snapped figure is checked again. `--snap-width` writes an SVG snapped for one width. A size
+  over 16,384 pixels a side or 64 million in all is X001; a size at which snapping would break
+  the figure is X002, with a width that works. PNG bytes are promised on Linux x86_64 only
+  ([#25](https://github.com/tympan-dev/tympan/issues/25)).
 - A `dark` theme in the built-in kit, with the light theme's hues on a deep blue paper, and the
   symbols `store`, `queue`, `service`, `document` and `screen`, drawn in the colours of their box.
   Kits declare symbols in `[symbol.<name>]` with bounds and four ports; the files are a safe

@@ -49,7 +49,7 @@ Proposals by the founding agent. Each is open to the owner's revision.
 | P8 | Key names and the override table (`columns`, `gap`, `align`, `offset`, `from_port`, `lane`, `via`, `label_offset`, `[figure.target]`). The syntax freezes at 0.1.0. | source and kit |
 | P9 | Report `tympan.report/v1`; codes of one letter and three digits in classes S, K, T, G, A, W, X, I; exit statuses 0, 1, 2; a failed run writes nothing. | diagnostics |
 | P10 | Snapping rounds to the nearest device pixel with ties upward, snaps text as a block, and the snapped scene is checked again. PNG limits: 16,384 pixels a side, 64 million in all. | export |
-| P11 | Third parties: `toml` 1.x, `harfrust` and `skrifa` for text, `resvg` and `tiny-skia` for rasters, `serde` and `serde_json`. None in the kernel. | architecture |
+| P11 | Third parties: `toml` 1.x, `harfrust` and `skrifa` for text, `zeno` and `png` for rasters (export RFC), `serde` and `serde_json`. None in the kernel. | architecture |
 | P12 | The built-in kit starts from DM Sans and Space Grotesk (SIL Open Font License) and the prototype's four-hue palette. | source and kit |
 | P13 | A declared type-size target that is not met is an error (G011), since the author stated the requirement. | diagnostics |
 | P14 | Edges may share a line by naming a `trunk`; lanes can name an inner gap (`row:2`, `column:3`); a self-loop is an edge from a box to itself; containers choose where their `heading` sits. Added after the gallery baselines (#15). | kernel, source and kit |
