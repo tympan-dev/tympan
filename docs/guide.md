@@ -78,16 +78,13 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 
 ## The loop: write, check, fix, look, refine
 
-**State the page first.** A README column is about 830 pixels: `[figure]` `target = { width_px =
-830 }` and every `check` says when type would be too small there.
-
 ```console
 $ tympan check figure.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 $ tympan render figure.toml -o figure.png
 ```
 
-Without `--format text` you get JSON. Exit status 0: passed. 1: findings. 2: the input could
+State the page first: `target = { width_px = 830 }` (a README). Without `--format text` you get JSON. Exit status 0: passed. 1: findings. 2: the input could
 not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. `--theme dark`
 draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
