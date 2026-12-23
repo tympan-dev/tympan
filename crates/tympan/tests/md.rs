@@ -308,3 +308,37 @@ fn the_markdown_example_is_current() {
     assert_eq!(status, 0, "{report:#}");
     assert_eq!(report["files"][0]["figures"].as_array().unwrap().len(), 2);
 }
+
+#[test]
+fn a_chart_reads_its_data_and_is_stale_when_the_data_changes() {
+    let dir = scratch("md-chart");
+    let figure = "[figure]\ntitle = \"Visits\"\nalt = \"Visits by day.\"\n\n[chart.c]\ndata = \
+                  \"visits.csv\"\nx = \"day\"\nseries = [{ column = \"visits\" }]\n";
+    fs::write(dir.join("figs/one.toml"), figure).unwrap();
+    fs::write(dir.join("figs/visits.csv"), "day,visits\n1,10\n2,12\n").unwrap();
+    assert_eq!(md(&dir, &["render", "page.md"]).0, 0);
+    assert!(read(dir.join("figs/one.light.svg")).contains("tympan-digest"));
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 0);
+    let themes = [
+        "render",
+        "figs/one.toml",
+        "-o",
+        "both.svg",
+        "--themes",
+        "light,dark",
+    ];
+    assert_eq!(tympan(&dir, &themes).0, 0);
+
+    fs::write(dir.join("figs/visits.csv"), "day,visits\n1,10\n2,13\n").unwrap();
+    let (status, _, codes) = md(&dir, &["check", "page.md"]);
+    assert_eq!((status, codes), (1, vec!["X003".to_owned()]));
+
+    // A link that leads outside the tree is not followed.
+    fs::remove_file(dir.join("figs/visits.csv")).unwrap();
+    let outside = Path::new(env!("CARGO_TARGET_TMPDIR")).join("md-chart-outside.csv");
+    fs::write(&outside, "day,visits\n1,10\n2,12\n").unwrap();
+    std::os::unix::fs::symlink(&outside, dir.join("figs/visits.csv")).unwrap();
+    fs::create_dir_all(dir.join(".git")).unwrap();
+    let (_, _, codes) = md(&dir, &["check", "page.md"]);
+    assert!(codes.contains(&"S020".to_owned()), "{codes:?}");
+}

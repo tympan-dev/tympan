@@ -67,6 +67,8 @@ The first render: figures of boxes, containers and edges between neighbours.
   and `end_label`. Names at line ends are centred on the ends they name, and a series that stops
   early is named beside its last point; a leader over another point or leader is G016. Series
   take eight hues in the vocabulary's order.
+- `md render`, `md check` and `render --themes` read a chart's data files, inside the Markdown
+  file's repository only, and an embedded image is stale when its data changes.
 - Lines can be `style = "dashed"`, `"dotted"` or `"thick"`; `from_head` and `to_head` choose an
   arrowhead at either end, or `"none"`: `triangle`, `open`, `hollow-triangle`, `diamond`,
   `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`, `cf-many`, `cf-one-required`,
