@@ -282,12 +282,14 @@ file = "crates/tympan-kernel/src/check.rs"
 before = "next = parent_of(whole, p);"
 after = "next = None;"
 
+# The rule lemmas are listed beside the end theorems: a mutant of a rule stops `Check.lean`, so
+# `Sound.lean`, which imports it, is never built and only the lemma shows as broken.
 [[claim]]
 crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/check.rs"
 function = "check"
 lean = "tympan_kernel.check.check"
-theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box"]
+theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.names_spec", "Tympan.Kernel.require_apart_spec", "Tympan.Kernel.overlaps_of_spec", "Tympan.Kernel.box_overlap_spec", "Tympan.Kernel.outside_canvas_spec", "Tympan.Kernel.inside_parent_spec", "Tympan.Kernel.outside_parent_spec", "Tympan.Kernel.label_overflow_spec", "Tympan.Kernel.obstructs_spec", "Tympan.Kernel.collisions_of_spec", "Tympan.Kernel.label_collision_spec"]
 mutants = ["check-box-one-short-of-clearance", "check-clearance-dropped", "check-pair-loop-one-short", "check-allow-by-rule-alone", "check-slot-on-one-axis", "check-canvas-ignores-slot", "check-parent-is-the-canvas", "check-labels-never-meet-boxes"]
 
 [[mutant]]
