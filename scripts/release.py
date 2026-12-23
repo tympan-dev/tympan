@@ -359,6 +359,10 @@ def in_distributions(dist: Path, work: Path, binary: Path, source: Path, version
 
 def publishable(version: str, commit: str):
     """Refusals that cost nothing, before the long build."""
+    changes = (ROOT / "CHANGELOG.md").read_text()
+    unreleased = re.search(r"^## \[Unreleased\]$(.*?)^## \[", changes, re.M | re.S)
+    require(unreleased and not unreleased[1].strip(),
+            f"CHANGELOG.md has entries under [Unreleased]: move them into [{version}]")
     remote = output("git", "ls-remote", "origin", "refs/heads/main").split()[0]
     require(commit == remote, f"HEAD {commit[:12]} is not origin/main {remote[:12]}")
     require(not output("git", "ls-remote", "--tags", "origin", f"refs/tags/v{version}"),

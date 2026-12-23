@@ -1,14 +1,21 @@
 # Changelog
 
-User-visible changes only; each entry links its issue. Format: Keep a Changelog. Tympan is
-pre-release and Linux x86_64 only.
+User-visible changes only; each entry links its issue. Format: Keep a Changelog. Tympan runs
+on Linux x86_64 only.
 
 ## [Unreleased]
 
-The first render: figures of boxes, containers and edges between neighbours.
+## [0.1.0]
+
+The first release: checked diagrams and charts from a TOML file, as SVG, PNG and GIF. What it
+does and does not do is in the [release notes](docs/releases/0.1.0.md).
 
 ### Added
 
+- A statically linked Linux x86_64 binary that writes the same bytes as an ordinary build, an
+  archive with its SHA-256 and licences, and `install.sh`, which checks it before installing and
+  needs no root. `tympan --version` names the version and the commit
+  ([#183](https://github.com/tympan-dev/tympan/issues/183)).
 - A warning, W010, for a series that lies under another along more than half of its length
   ([#159](https://github.com/tympan-dev/tympan/issues/159)).
 - Charts take bands over a span of x, `bands = [{ x = [from, to], label = "..." }]`: numbers,
