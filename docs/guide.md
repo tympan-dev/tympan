@@ -166,11 +166,11 @@ changes against before.toml:
   unmoved: 13 other(s)
 ```
 
-What moves what: a longer text widens its column or gap, and what is right of or below it moves.
-A box fills its column, so one wide neighbour stretches it (`align = "start"` or `"center"`
-keeps its own size), and boxes in one row are equally tall. `label_offset` moves its label
-alone. `offset` moves its box, what it holds and the lines that end on it, and nothing else: gaps
-stay as they were without it, even where the nudge straightens a line. Check with `--before`.
+What moves what: a longer text widens its column or gap, and what is right of or below it moves. A
+box fills its column, so one wide neighbour stretches it (`align = "start"` or `"center"` keeps its
+own size), and boxes in one row are equally tall. In a taller row (beside a container, say) a box
+stands level with what it is joined to. `label_offset` moves its label alone. `offset` moves its
+box, what it holds and the lines that end on it, and nothing else: every gap stays.
 
 ### Which override for which wish
 

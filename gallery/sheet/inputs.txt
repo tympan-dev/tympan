@@ -54,15 +54,15 @@ db399204f0ed0063 baseline/05-school-timetable.d2.830.png
 8677137bdabfe0b5 sheet/05-school-timetable.830.png
 0260c31bc8119866 sheet/05-school-timetable.crops.png
 06-greenhouse: points ["tank", "edge[1].label"] [(65, 185), (191, 193)] [(49, 132), (177, 141)]
-1eb14bcc7a69473f 06-greenhouse pixels 830x349
+25467c1a51ce8373 06-greenhouse pixels 830x364
 13da4faa8fb046a9 d2/06-greenhouse.d2
 8ce9fec473dbe49e typst/06-greenhouse.typ
 fc67de35d867dc94 baseline/06-greenhouse.d2.830.png
 99e206d2a25ff4b9 baseline/06-greenhouse.d2.1660.png
 289a7ceb11deb4e3 baseline/06-greenhouse.typst.830.png
 7a823aa09849ed67 baseline/06-greenhouse.typst.1660.png
-e018f7fee4d98314 sheet/06-greenhouse.830.png
-d5d5c2bb8774fbae sheet/06-greenhouse.crops.png
+bab8927ed048a1f1 sheet/06-greenhouse.830.png
+1ee23c72a00e5010 sheet/06-greenhouse.crops.png
 07-book-loan-states: points ["available", "edge[6].label"] [(25, 67), (414, 75)] [(28, 172), (406, 287)]
 bec9ac5e26f847c3 07-book-loan-states pixels 830x398
 eb5f9ab1874584e8 d2/07-book-loan-states.d2
