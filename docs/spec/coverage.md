@@ -1,0 +1,34 @@
+# Coverage: D2 and Typst
+
+The owner's aim (2026-12-23): cover the ground D2 and Typst are used for in diagrams, and be
+better than them in correctness, looks and work with agents. This table says where Tympan is. It
+is updated with every change that moves a row. D2's list is from its documentation in December
+2026; Typst means the Fletcher package, with CeTZ under it.
+
+| Capability | D2 | Typst | Tympan |
+|---|---|---|---|
+| Boxes, nested containers, titles, notes | yes | yes | **yes** |
+| Orthogonal routes, lanes, self-loops, shared trunks | yes | by hand | **yes** |
+| Placement by hand | partly | yes | **yes**, each change checked |
+| Overlap and fit errors with exact distances, as JSON | `d2 validate`, partly | no | **yes** |
+| Repairs tried before they are suggested | no | no | **yes** |
+| Checker proved for boxes and labels | no | no | **yes** |
+| Light and dark | yes | by hand | **yes** |
+| SVG, PNG | yes | yes | **yes**, PNG snapped to pixels |
+| GIF | yes | no | **yes**, edges in order |
+| Embedding in Markdown with a staleness check | no | no | **yes** |
+| Icons | yes | yes | five symbols; more through a kit (#39) |
+| Box shapes | about 18 | about 13 and custom | one: wanted |
+| Dashed and two-way lines, arrowhead kinds, end labels | yes | yes | one line, one head: wanted |
+| Hues | themes and any colour | any colour | four and slate: more wanted |
+| Sequence diagrams | yes | by package | wanted (#40) |
+| Entity-relation tables, UML classes | yes | by hand | wanted |
+| Emphasis, code, lists in boxes | Markdown and code | yes | wanted |
+| Steps and scenarios | yes | by hand | wanted |
+| Reuse across figures | classes, vars, imports | functions | wanted |
+| PDF | yes | yes | wanted (#46) |
+| Links | yes | yes | wanted, with text |
+| Math | LaTeX by MathJax | native | undecided |
+| Placing boxes without being told where | yes, three engines | no | not by default; a helper that proposes a grid later (#42) |
+| Curved and slanted lines | partly | yes | not planned: lines are upright or level, which is what is checked |
+| Free drawing, plots, 3D, hand-drawn look | partly | CeTZ | not planned |

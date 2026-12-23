@@ -33,6 +33,9 @@ Also settled with the owner in the same discussion:
   **Answered 2026-12-23: continue** (#30). Tympan stays a full tool, to be maintained for the long
   run. Priority from here: refining a figure in small steps, with each change checked and nothing
   else moving.
+- **Ground to cover** (owner, 2026-12-23): what D2 and Typst are used for in diagrams, while
+  leading on correctness, vibrant and beautiful output, and work with agents. Tracked in
+  [coverage](coverage.md).
 - **Delegation.** Agents working on Tympan may accept RFCs, merge, and manage issues and
   milestones. The owner can overrule.
 
