@@ -440,6 +440,17 @@ fn a_script_takes_the_heavier_form_only_where_it_is_set_small() {
     assert!(script(19 * 1024) != plain(19 * 1024));
     assert_eq!(script(20 * 1024), plain(20 * 1024));
     assert_eq!(script(48 * 1024), plain(48 * 1024));
+    // A script of a script follows the first, though it is set below 12 units.
+    let deeper = fonts()
+        .formula(
+            "x^{2^2}",
+            &MathStyle {
+                size: 20 * 1024,
+                ..style(0)
+            },
+        )
+        .expect("x^{2^2}");
+    assert_eq!(deeper.glyphs[2].glyph, plain(20 * 1024));
 }
 
 #[test]

@@ -140,8 +140,9 @@ struct Setter<'a> {
     plain_signs: bool,
 }
 
-/// A script set at this em or larger, twelve scene units, is the plain glyph shrunk: the
-/// heavier forms hold up small print and look bold beside it at a title's size.
+/// Where a formula's first scripts are set at this em or larger, twelve scene units, all its
+/// scripts are the plain glyph shrunk: the heavier forms hold up small print and look bold
+/// beside it at a title's size.
 const HEAVY_BELOW: i64 = 12 * 1024;
 
 /// The bold letters and digits of `\mathbf`, which are heavy as they are.
@@ -215,10 +216,21 @@ impl Setter<'_> {
         Some(record.value().to_i16())
     }
 
-    /// Which of the font's script forms draws `text`: 0 is the plain glyph, 1 and 2 are drawn
-    /// for scripts, each heavier than the last. A script takes them only where it is really
-    /// set small ([`HEAVY_BELOW`]). A bold label takes them at full size, where the first
-    /// matches its letters' weight and the second its signs'.
+    /// Which of the font's script forms sets `style` in a label of ordinary weight: 0 is the
+    /// plain glyph, 1 and 2 are drawn for scripts, each heavier than the last. One choice
+    /// holds for a whole formula, by the size its first scripts are really set at
+    /// ([`HEAVY_BELOW`]), so no deeper script is heavier than the one it hangs from.
+    fn regular(&self, style: Style) -> u8 {
+        let first = Style { level: 1, ..style };
+        if self.em(first) < HEAVY_BELOW {
+            style.level
+        } else {
+            0
+        }
+    }
+
+    /// Which of the font's script forms draws `text`. A bold label takes them at every size,
+    /// where the first matches its letters' weight and the second its signs'.
     fn form(&self, text: &str, style: Style) -> u8 {
         let sign = !text.starts_with(char::is_alphanumeric);
         let step = if !self.bold || text.starts_with(bold_alphabet) || sign && self.plain_signs {
@@ -228,10 +240,11 @@ impl Setter<'_> {
         } else {
             1
         };
-        if !self.bold && self.em(style) >= HEAVY_BELOW {
-            return 0;
+        if self.bold {
+            style.level.saturating_add(step).min(2)
+        } else {
+            self.regular(style)
         }
-        style.level.saturating_add(step).min(2)
     }
 
     /// The thickness of a rule: the font's, or in a bold label that of its heavier minus sign.
@@ -354,10 +367,11 @@ impl Setter<'_> {
         // The script forms of the font: wider and heavier than the letter merely shrunk.
         let form = self.form(text, style);
         let shaped = self.shape(text, form)?;
-        // A heavier form taken at full size was spaced for small print: it is set in the
-        // room of the plain glyph instead, centred, as `fit` says.
-        let plain = (style.level == 0 && form > 0)
-            .then(|| self.shape(text, 0))
+        // A form taken for a bold label's weight was spaced for smaller print: it is set in
+        // the room of the glyph an ordinary label takes here, centred, as `fit` says.
+        let ordinary = self.regular(style);
+        let plain = (form > ordinary)
+            .then(|| self.shape(text, ordinary))
             .transpose()?;
         let (em, upem) = (self.em(style), self.font.upem());
         let bad = TextError::BadFont(self.font.id());
