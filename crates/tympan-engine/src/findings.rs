@@ -728,7 +728,13 @@ impl Run<'_> {
         (n < edge.count).then_some((n.saturating_add(1), edge.count))
     }
 
-    /// "leg 2 of 3 (horizontal) of edge[1] ('a' to 'b')", or the arrowhead.
+    /// Whether the item is a rounded corner: a mark that stands for the line itself.
+    fn is_bend(&self, index: usize) -> bool {
+        self.item(index).is_some_and(|item| item.role == Role::Mark)
+            && matches!(self.reference(index), Some(ItemRef::Edge(_)))
+    }
+
+    /// "leg 2 of 3 (horizontal) of edge[1] ('a' to 'b')", a bend of it, or the arrowhead.
     fn painted(&self, index: usize, party: &Party) -> Option<String> {
         let item = self.item(index)?;
         match item.role {
@@ -741,6 +747,7 @@ impl Run<'_> {
                 };
                 Some(format!("leg {leg} of {count} ({way}) of {}", party.name))
             }
+            Role::Mark if self.is_bend(index) => Some(format!("a bend of {}", party.name)),
             Role::Mark => Some(party.name.clone()),
             Role::Box | Role::Label => None,
         }
@@ -763,8 +770,8 @@ impl Run<'_> {
         } else {
             ""
         };
-        // A leg clears what it crosses by moving at right angles to itself; an arrowhead may
-        // go any way.
+        // A leg clears what it crosses by moving at right angles to itself; a bend or an
+        // arrowhead may go any way.
         let [left, right, up, down] = ways_past(ink, hit);
         let segment = item.role == Role::Segment;
         let sideways = !segment || !horizontal(ink);
@@ -787,7 +794,13 @@ impl Run<'_> {
             "{} {verb} {other_name} in a {}, and to clear it the {} would have to move {}{}",
             self.painted(finding.a, &edge)?,
             area(common),
-            if segment { "leg" } else { "arrowhead" },
+            if segment {
+                "leg"
+            } else if self.is_bend(finding.a) {
+                "bend"
+            } else {
+                "arrowhead"
+            },
             ways.join(" or "),
             set_here(&[&edge, &other])
         );

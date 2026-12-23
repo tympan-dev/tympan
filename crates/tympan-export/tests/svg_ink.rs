@@ -7,7 +7,7 @@ mod svg_support;
 
 use svg_support::*;
 use tympan_kernel::geom::contains;
-use tympan_model::drawing::{Op, OpKind};
+use tympan_model::drawing::{Op, OpKind, bends};
 use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::Stroke;
 
@@ -234,6 +234,13 @@ fn assert_within(op: &Op, rects: &[Rect]) {
     }
 }
 
+/// The rectangles of a route's items: its legs, then its bends.
+fn route_items(points: &[Point], radius: i32, width: i32) -> Vec<Rect> {
+    let mut items = legs(points, width);
+    items.extend(bends(points, radius, width).iter().flatten().map(|b| b.ink));
+    items
+}
+
 /// The rectangles of a route's segments by the kernel RFC's segment convention: from `w / 2`
 /// before the centre line, `w` wide, and at each turn to the far side of the corner square.
 fn legs(points: &[Point], width: i32) -> Vec<Rect> {
@@ -304,7 +311,7 @@ fn a_sharp_route_stays_inside_its_legs() {
 }
 
 #[test]
-fn a_rounded_route_stays_inside_its_segments() {
+fn a_rounded_route_stays_inside_its_items() {
     // Both turns, short legs that clamp the radius, odd lengths and odd widths.
     let shapes = [
         vec![u(10, 10), u(10, 40), u(90, 40), u(90, 70)],
@@ -315,14 +322,17 @@ fn a_rounded_route_stays_inside_its_segments() {
     for points in shapes {
         for width in [2, 1331, 1535, 1536, 3 * U] {
             for radius in [0, 1, 700, 8 * U, 100 * U] {
-                assert_within(&route(points.clone(), radius, width), &legs(&points, width));
+                let op = route(points.clone(), radius, width);
+                let items = route_items(&points, radius, width);
+                assert_eq!(op.items().len(), items.len());
+                assert_within(&op, &items);
             }
         }
     }
 }
 
 #[test]
-fn a_bend_takes_no_more_than_half_the_width_or_half_a_leg() {
+fn a_bend_has_its_radius_but_takes_no_more_than_half_a_leg() {
     let written = |radius, width| {
         write(&drawing(vec![route(
             vec![u(0, 0), u(0, 10), u(6, 10), u(6, 40)],
@@ -336,8 +346,8 @@ fn a_bend_takes_no_more_than_half_the_width_or_half_a_leg() {
         wide.contains("d=\"M0 0L0 7A3 3 0 0 0 3 10L3 10A3 3 0 0 1 6 13L6 40\""),
         "{wide}"
     );
-    let thin = written(8 * U, 1536);
-    assert!(thin.contains("A0.75 0.75 0 0 0 0.75 10"), "{thin}");
+    let thin = written(2 * U, 1536);
+    assert!(thin.contains("L0 8A2 2 0 0 0 2 10"), "{thin}");
     assert!(thin.contains("stroke-width=\"1.5\""), "{thin}");
     // 1331 sub-units is drawn as 1330.
     assert!(written(0, 1331).contains("stroke-width=\"1.298828125\""));
@@ -391,7 +401,12 @@ fn glyphs_stay_inside_the_runs_ink() {
 fn rectangles(op: &Op) -> Vec<Rect> {
     match &op.kind {
         OpKind::Rect { rect, .. } => vec![*rect],
-        OpKind::Route { points, width, .. } => legs(points, *width),
+        OpKind::Route {
+            points,
+            radius,
+            width,
+            ..
+        } => route_items(points, *radius, *width),
         OpKind::Polygon { points, .. } => {
             let xs = points.iter().map(|p| p.x);
             let ys = points.iter().map(|p| p.y);

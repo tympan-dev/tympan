@@ -676,3 +676,47 @@ fn numbers_in_messages_are_exact() {
         ["Box 'ingest' reaches outside the 400 x 200 canvas by 0.0009765625 units on the left."]
     );
 }
+
+#[test]
+fn lanes_may_bend_side_by_side_but_nothing_may_cross_a_bend() {
+    use tympan_model::drawing::bends;
+    // Strokes of 2, bends of 8, and a second route `apart` inside the turn of the first.
+    let scene = |apart: i32| {
+        let mut hand = Hand::new();
+        for (n, d) in [(0, 0), (1, apart)] {
+            let from = hand.boxed("stations", r(90 + d, 0, 110 + d, 10), None);
+            let to = hand.boxed("ingest", r(200, 90 - d, 220, 110 - d), None);
+            let points = [(100 + d, 10), (100 + d, 100 - d), (200, 100 - d)]
+                .map(|(x, y)| Point { x: u(x), y: u(y) });
+            let legs = [
+                r(99 + d, 10, 101 + d, 101 - d),
+                r(99 + d, 99 - d, 200, 101 - d),
+            ];
+            let first = hand.route(n, from, to, &legs);
+            let ink = bends(&points, u(8), u(2))[0].unwrap().ink;
+            let bend = Item {
+                role: Role::Mark,
+                rect: ink,
+                slot: ink,
+                parent: None,
+                edge: hand.scene.items[first].edge,
+            };
+            hand.push(ItemRef::Edge(n), bend);
+        }
+        hand
+    };
+    let between = |hand: &Hand| -> Vec<Finding> {
+        let found = hand.checked();
+        found
+            .into_iter()
+            .filter(|f| f.rule != Rule::BoxOverlap)
+            .collect()
+    };
+    // The kit's lane pitch is 16.
+    assert_eq!(between(&scene(16)), []);
+    let close = scene(5);
+    let found = between(&close);
+    assert!(found.iter().all(|f| f.rule == Rule::EdgeOverlap));
+    let told = messages(&close, &found).join(" ");
+    assert!(told.contains("a bend of"), "{told}");
+}

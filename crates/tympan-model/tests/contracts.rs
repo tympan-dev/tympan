@@ -2,7 +2,7 @@
 
 use tympan_kernel::{Item, Rect, Role, Rule, Scene};
 use tympan_model::diag::Code;
-use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::drawing::{Drawing, Op, OpKind, bends};
 use tympan_model::figure::{
     AllowedRule, Areas, AreasError, BoxDecl, Container, EdgeDecl, Figure, FigureError, FigureParts,
     Fraction, Grid, TrackSpec,
@@ -277,4 +277,41 @@ fn a_placed_figure_fits_together() {
         placed(ItemTable::default(), drawing(Vec::new())),
         Err(PlacedError::ItemCount)
     );
+}
+
+#[test]
+fn a_bend_holds_its_curve_and_is_an_item() {
+    let p = |x, y| Point { x, y };
+    // Down, then right, then up; the last leg is short.
+    let points = vec![p(0, 0), p(0, 100), p(60, 100), p(60, 90)];
+    let found = bends(&points, 8, 3);
+    let ink: Vec<_> = found.iter().flatten().map(|b| b.ink).collect();
+    assert_eq!(
+        ink,
+        [
+            // Strokes cover 1 before their centre line and 2 after it.
+            Rect::new(-1, 92, 8, 102).unwrap(),
+            Rect::new(55, 95, 62, 102).unwrap(),
+        ]
+    );
+    let first = found[0].unwrap();
+    assert_eq!((first.enter, first.leave), (p(0, 92), p(8, 100)));
+    assert!(!first.clockwise);
+    let op = |radius| Op {
+        item: 5,
+        kind: OpKind::Route {
+            points: points.clone(),
+            radius,
+            width: 3,
+            color: Rgb8 { r: 0, g: 0, b: 0 },
+        },
+    };
+    assert_eq!(op(8).items(), 5..10);
+    assert_eq!(op(0).items(), 5..8);
+    // Straight on, back, slanted and nowhere: no bend.
+    for corner in [p(0, 50), p(0, 120), p(3, 40), p(0, 0)] {
+        assert_eq!(bends(&[p(0, 0), corner, p(0, 100)], 8, 3), [None]);
+    }
+    let far = [p(i32::MIN, 0), p(i32::MAX, 0), p(i32::MAX, i32::MAX)];
+    let _ = bends(&far, i32::MAX, i32::MAX);
 }
