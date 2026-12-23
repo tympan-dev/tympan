@@ -4,7 +4,7 @@ You write a small TOML file that says what the boxes are, how they sit on a grid
 them. Tympan sizes everything, routes the edges, places the labels, checks the result and draws
 it. You never give coordinates and nothing places boxes for you (no sequence diagrams or text
 wrapping yet; line charts are below). A report says `ok` only when the checker passed the finished geometry:
-no overlaps, nothing off the canvas, every label inside its room. It does not judge taste.
+no overlaps, nothing off the canvas, every label inside its room. Heed its `W` warnings too.
 
 ## A figure
 
@@ -61,7 +61,7 @@ lane = "below"
 
 | Table | Keys |
 |---|---|
-| `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (refused for now) |
+| `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_mm`, `min_pt`: G011 if type would be smaller) |
 | `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`), `style`, `text` |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
 | `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
@@ -94,6 +94,7 @@ Put joined boxes in neighbouring cells:
 | A side branch or a store | A second row, under the box it belongs to |
 | Several sources, one sink | A column of sources; the sink beside them, spanning their rows |
 | One source, several sinks, or a hub | Mirrored or centred, spanning rows; or a container of the sinks |
+| A hub that several lines should enter level | On the spanning box, try `align = ["center", "stretch"]` |
 | A way back (retry, feedback) | An edge with `lane = "below"` or `"above"`: it takes the nearest free gap on that side |
 | Parts of one thing | A container, with one edge to the whole rather than one per part |
 

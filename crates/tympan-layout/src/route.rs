@@ -36,6 +36,7 @@ use tympan_model::geom::Point;
 use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{ColorRole, EdgeStyle};
+use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
 
 use crate::block::{add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
@@ -44,6 +45,7 @@ use crate::grid::Demand;
 use crate::labels;
 use crate::lanes;
 use crate::of_file;
+use crate::outline;
 use crate::overrides;
 use crate::place::{Arrangement, Measured, needed, there, written};
 use crate::ports::{
@@ -484,7 +486,12 @@ fn loop_corners<'a>(measured: &Measured<'a>) -> (BTreeMap<usize, Way>, Corners<'
         };
         let name = &edge.from.value;
         let [usual, second] = lane_corners(lane.value);
-        let asked = |w: &Way| fits(&edge.from_port, w.leave) && fits(&edge.to_port, w.enter);
+        let asked = |w: &Way| {
+            fits(&edge.from_port, w.leave)
+                && fits(&edge.to_port, w.enter)
+                && outline::spread(measured, name, w.leave)
+                && outline::spread(measured, name, w.enter)
+        };
         let way = [usual, second]
             .into_iter()
             .filter(asked)
@@ -880,6 +887,20 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
             }
             ways.into_iter().filter(asked).collect()
         };
+        // Only the sides where the outlines take a line; a loop, whose ends stand by a
+        // corner, only those that take one anywhere along them.
+        let mut ways = ways;
+        let routed = !ways.is_empty();
+        ways.retain(|w| {
+            if decl.via.is_some() {
+                true
+            } else if from == to {
+                outline::spread(measured, from, w.leave) && outline::spread(measured, from, w.enter)
+            } else {
+                outline::open(measured, from, w.leave) && outline::open(measured, to, w.enter)
+            }
+        });
+        let shut = routed && ways.is_empty();
         let plan = Plan {
             plain,
             met: None,
@@ -892,7 +913,9 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
             ways,
             chosen: 0,
         };
-        if plan.ways.is_empty() {
+        if shut {
+            found.push(no_place(measured, &plan));
+        } else if plan.ways.is_empty() {
             found.push(no_route(measured, &plan, false));
         }
         plans.push(plan);
@@ -1375,7 +1398,12 @@ fn sides(
             })
             .collect();
         let gaps = i64::try_from(single.len().saturating_sub(1)).unwrap_or(0);
-        let length = to_i32(even_up(add(add(inset, inset), apart.saturating_mul(gaps))));
+        let side_of = extent(frame(arrangement, name), side);
+        let within = outline::within(measured, name, side, frame(arrangement, name));
+        // What the outline keeps from lines is room the box needs beside them.
+        let kept = sub(sub(side_of.1, side_of.0), sub(within.1, within.0)).max(0);
+        let room = add(add(inset, inset), apart.saturating_mul(gaps));
+        let length = to_i32(even_up(add(room, kept)));
         if single.len() > 1 {
             let (w, h) = if sideways(side) {
                 (0, length)
@@ -1384,12 +1412,7 @@ fn sides(
             };
             demand.require_box(name, w, h);
         }
-        let mut ports = SidePorts::spread(
-            extent(frame(arrangement, name), side),
-            inset,
-            apart,
-            &wanted,
-        );
+        let mut ports = SidePorts::spread((side_of, within), inset, apart, &wanted);
         if sideways(side) {
             spare_straight(plans, &single, &wanted, &mut ports, inset);
         }
@@ -1434,10 +1457,10 @@ fn spare_straight(
         .map(|p| p.pen.apart)
         .max()
         .unwrap_or(0);
-    let alone = SidePorts::spread(ports.side, inset, apart, &others);
+    let alone = SidePorts::spread((ports.side, ports.within), inset, apart, &others);
     let (first, last) = (
-        alone.ports.first().map_or(ports.side.1, |p| p.at),
-        alone.ports.last().map_or(ports.side.0, |p| p.at),
+        alone.ports.first().map_or(ports.within.1, |p| p.at),
+        alone.ports.last().map_or(ports.within.0, |p| p.at),
     );
     let mut placed = Vec::with_capacity(single.len());
     let mut rest = alone.ports.iter();
@@ -1445,9 +1468,9 @@ fn spare_straight(
         if looped(end) {
             // A loop's end is the first port of its side or the last.
             let (corner, next) = if n == 0 {
-                (ports.side.0, first)
+                (ports.within.0, first)
             } else {
-                (ports.side.1, last)
+                (ports.within.1, last)
             };
             let room = sub(next, corner);
             let step = half(room.saturating_abs()).max(apart);
@@ -1609,6 +1632,11 @@ fn set_loops(
         } else {
             add(y0, down)
         };
+        let name = &plan.decl.from.value;
+        let (low, high) = outline::within(measured, name, way.leave, r);
+        let x = x.clamp(low, high);
+        let (low, high) = outline::within(measured, name, way.enter, r);
+        let y = y.clamp(low, high);
         // A port that is already held, by the author or beside a straight line, stays.
         if !sides.fixed(p, false) {
             sides.set(p, false, floor_whole(x));
@@ -1808,8 +1836,13 @@ fn around(
             let inset = add(pen.head_width, pen.radius);
             if let Some(at) = at.get_mut(i)
                 && asked.is_none()
-                && let Some(moved) =
-                    ground.clear_port(frame(arrangement, name), side, *at, stub, (inset, &passing))
+                && let Some(moved) = ground.clear_port(
+                    narrowed(measured, arrangement, name, side),
+                    side,
+                    *at,
+                    stub,
+                    (inset, &passing),
+                )
             {
                 *at = moved;
                 sides.set(p, i == 1, moved);
@@ -1936,6 +1969,18 @@ fn room_below_title(
             ..Insets::default()
         };
         need.require_lanes(None, room);
+    }
+}
+
+/// A box as far as a side's lines may move on it: its frame, cut along that side to what its
+/// outline leaves.
+fn narrowed(measured: &Measured<'_>, arrangement: &Arrangement, name: &Name, side: Side) -> Rect {
+    let r = frame(arrangement, name);
+    let (low, high) = outline::within(measured, name, side, r);
+    if sideways(side) {
+        rect(i64::from(r.x0), low, i64::from(r.x1), high)
+    } else {
+        rect(low, i64::from(r.y0), high, i64::from(r.y1))
     }
 }
 
@@ -3030,6 +3075,23 @@ fn place_as(
             continue;
         }
 
+        if let Some((early, late)) = crowded(measured, &plans) {
+            let movable = |p: usize| {
+                plans
+                    .get(p)
+                    .is_some_and(|plan| plan.chosen.saturating_add(1) < plan.ways.len())
+            };
+            if movable(late) {
+                advance(measured, &mut plans, late, &mut lost);
+            } else if movable(early) {
+                advance(measured, &mut plans, early, &mut lost);
+            } else if let Some(plan) = plans.get_mut(late) {
+                plan.chosen = plan.ways.len();
+                lost.push(no_place(measured, plan));
+            }
+            continue;
+        }
+
         let routed: Vec<usize> = plans
             .iter()
             .enumerate()
@@ -3305,6 +3367,58 @@ fn steer(
     } else {
         Ok(())
     }
+}
+
+/// Two plans that end on a side that takes one line, the earlier first; lines of one trunk are
+/// one line.
+fn crowded(measured: &Measured<'_>, plans: &[Plan<'_>]) -> Option<(usize, usize)> {
+    let mut taken: BTreeMap<(&Name, u8), usize> = BTreeMap::new();
+    for (p, plan) in plans.iter().enumerate() {
+        let Some(way) = plan.way().filter(|w| w.shape != Shape::Via) else {
+            continue;
+        };
+        for (name, side) in [
+            (&plan.decl.from.value, way.leave),
+            (&plan.decl.to.value, way.enter),
+        ] {
+            if !outline::single(measured, name, side) {
+                continue;
+            }
+            let first = *taken.entry((name, side_key(side))).or_insert(p);
+            let trunk = |q: usize| plans.get(q).and_then(|plan| plan.decl.trunk.as_ref());
+            let shared = matches!(
+                (trunk(first), trunk(p)),
+                (Some(a), Some(b)) if a.value == b.value
+            );
+            if first != p && !shared {
+                return Some((first, p));
+            }
+        }
+    }
+    None
+}
+
+/// The outlines of an edge's boxes leave its line nowhere to end.
+fn no_place(measured: &Measured<'_>, plan: &Plan<'_>) -> Diagnostic {
+    let ends = [&plan.decl.from, &plan.decl.to];
+    // The end at a box that is not a rectangle.
+    let end = ends
+        .into_iter()
+        .find(|e| outline::shape_of(measured, &e.value) != BoxShape::Rectangle)
+        .unwrap_or(&plan.decl.to);
+    let shape = outline::shape_of(measured, &end.value).name();
+    let message = format!(
+        "No place for edge[{}] on the {shape} '{}': the sides it could use take no line there, \
+         or take one line and have it. Give another side by from_port or to_port, share a trunk, \
+         or arrange the areas so that another side faces the other box.",
+        plan.number, end.value
+    );
+    let mut diagnostic = Diagnostic::new(Code::G017, message);
+    let item = ItemRef::Edge(plan.number);
+    diagnostic
+        .subjects
+        .push(measured.figure.subject(Some(&item), &end.path, end.span));
+    diagnostic
 }
 
 /// Moves a plan to its next way, or gives it up.

@@ -237,7 +237,7 @@ description = "The line from a series to its name at the right runs over a point
 [G017]
 slug = "off-outline"
 severity = "error"
-description = "A line ends on the rectangle of a shaped box at a place where the outline is not, so it would stop in the air. Set from_port or to_port to the middle of a side, such as n:1/2, or to another side."
+description = "A line would end on the rectangle of a shaped box at a place where the outline is not, so it would stop in the air, or the outlines leave it no place to end. Set from_port or to_port to the middle of a side, such as n:1/2, or to another side."
 
 [A001]
 slug = "unused-allow"
@@ -263,6 +263,11 @@ description = "Gaps that look alike differ in size. Set the gaps to one size."
 slug = "long-detour"
 severity = "warning"
 description = "An edge takes a much longer way than needed. Try another lane or port, or rearrange the areas."
+
+[W007]
+slug = "levels-merge"
+severity = "warning"
+description = "Two reference lines, or a line and an edge of a band, are drawn with less than a unit of paper between them and read as one. Keep one of them, or give them one label. This check is tested and not proved."
 
 [X001]
 slug = "output-too-large"
@@ -298,3 +303,13 @@ description = "Writing would overwrite a file that carries no Tympan digest, or 
 slug = "internal"
 severity = "error"
 description = "Tympan could not finish: the command line could not be used, a file could not be read or written, the figure needs a feature this version does not have, or there is a bug in Tympan. The message says which. The figure did not pass."
+
+[W005]
+slug = "small-on-a-page"
+severity = "warning"
+description = "Shown 1000 pixels wide, the smallest label is under 10 pixels high. Stack boxes that stand side by side, break long labels, or state a target."
+
+[W006]
+slug = "needless-bend"
+severity = "warning"
+description = "An edge steps aside although aligning or nudging one of its boxes would draw it straight. The fix offered was tried."

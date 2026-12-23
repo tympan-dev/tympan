@@ -118,7 +118,7 @@ fn on_point((a, b): (Point, Point), centre: Point, radius: i32) -> bool {
 }
 
 /// Whether two segments cross at a point inside both.
-fn cross((a, b): (Point, Point), (c, d): (Point, Point)) -> bool {
+pub(crate) fn cross((a, b): (Point, Point), (c, d): (Point, Point)) -> bool {
     let side = |o: Point, p: Point, q: Point| {
         let of = |v: i32, w: i32| i64::from(v).saturating_sub(i64::from(w));
         let one = of(p.x, o.x).saturating_mul(of(q.y, o.y));
