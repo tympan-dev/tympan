@@ -9,6 +9,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Changed
 
+- Return lines look as a person would draw them
+  ([#111](https://github.com/tympan-dev/tympan/issues/111)): `lane = "below"` (and `above`,
+  `left`, `right`) takes the nearest free gap beyond the two ends instead of going round the
+  whole grid; with no lane, two boxes in line are joined under or beside what stands between
+  them; a searched route prefers fewer bends to a shorter path.
 - Which way a searched route takes follows the grid, not measured sizes: a title, a longer label
   or an edge added elsewhere no longer sends a return line to the other side or another gap
   ([#109](https://github.com/tympan-dev/tympan/issues/109),

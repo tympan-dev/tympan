@@ -74,7 +74,7 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 
 ```console
 $ tympan check figure.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 289
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 $ tympan render figure.toml -o figure.png
 ```
 
@@ -94,7 +94,7 @@ Put joined boxes in neighbouring cells:
 | A side branch or a store | A second row, under the box it belongs to |
 | Several sources, one sink | A column of sources; the sink beside them, spanning their rows |
 | One source, several sinks, or a hub | Mirrored or centred, spanning rows; or a container of the sinks |
-| A way back (retry, feedback) | An edge with `lane = "below"` or `"above"`, so it goes round |
+| A way back (retry, feedback) | An edge with `lane = "below"` or `"above"`: it takes the nearest free gap on that side |
 | Parts of one thing | A container, with one edge to the whole rather than one per part |
 
 **Aiming for a width.** Box text is 16 canvas units and edge labels 14. Placed narrower than
@@ -118,11 +118,11 @@ label = "signed off by the client"
 
 ```console
 $ tympan check figure.toml --before before.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 858 x 289
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 858 x 281
 
 changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
-  canvas: 770 x 289 -> 858 x 289
+  canvas: 770 x 281 -> 858 x 281
   what the edit names:
     resized edge[1].label: 66.04 x 13.48 -> 154.04 x 13.48, its corner 0.07 left
     same path, new lengths: edge[1]
@@ -135,8 +135,8 @@ Read it as: did only what I meant happen? Here what is right of the label moved 
 and nothing else. In JSON this is `changes`; an unusable old version is the error S023. With
 `-` it is read from standard input: `git show HEAD:figure.toml | tympan check figure.toml --before -`.
 
-**Look hard at `rerouted`.** Edges are routed afresh on every run, so an edit elsewhere (even a
-longer title) can send one another way. Pin it with `lane`, `from_port` or `to_port`.
+**Look hard at `rerouted`.** Edges are routed afresh on every run, so an edit can send one
+another way where the old one no longer fits or now collides. Pin it with `lane`, `from_port` or `to_port`.
 
 **A longer edge label with nothing else moving.** Take the gap as it is now (the next box's
 `x` minus this box's `x + width`, from `check --geometry`), pin it in `column_gap`, and break
@@ -154,7 +154,7 @@ label = "signed off\nby the client"
 
 ```console
 $ tympan check figure.toml --before before.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 289
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 
 changes against before.toml:
   source: figure.column_gap added ["fit", 104, "fit"]

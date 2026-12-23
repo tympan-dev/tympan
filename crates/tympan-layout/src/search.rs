@@ -1,8 +1,8 @@
 //! A shortest orthogonal path between two points on lines laid through the gaps of a figure,
 //! for the routes no simple shape gives: round a sibling, or out to a lane and back.
 //!
-//! The cost of a path is its length, a charge for each turn and a smaller one for each line it
-//! crosses. It never enters an obstacle, and never runs along a wall or another route. Ties are
+//! The cost of a path is its length, a large charge for each turn and a larger one for each
+//! line it crosses. It never enters an obstacle, and never runs along a wall or another route. Ties are
 //! broken by the order of the states, so the same figure gives the same path.
 
 use std::cmp::Reverse;
@@ -12,9 +12,10 @@ use crate::block::{add, sub};
 
 pub(crate) type Point = (i64, i64);
 
-/// What a turn costs, and a crossing, in sub-units of length.
-const TURN: i64 = 200 * 1024;
-const CROSSING: i64 = 150 * 1024;
+/// What a turn costs, and a crossing, in sub-units of length. A turn outweighs any likely
+/// difference of length, and a crossing outweighs a turn.
+const TURN: i64 = 2000 * 1024;
+const CROSSING: i64 = 3000 * 1024;
 /// The most points the lines may make; a figure with more is not searched.
 const POINTS: usize = 60_000;
 

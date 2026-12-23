@@ -324,6 +324,107 @@ fn has_gap(measured: &Measured<'_>, grid: Option<&Name>, lane: Lane) -> bool {
     }
 }
 
+/// Whether an area of the grid reaches into the rectangle from one area's middle to the
+/// other's: something a straight line between the two would meet.
+fn stands_between(measured: &Measured<'_>, grid: Option<&Name>, [a, b]: [&Area; 2]) -> bool {
+    let Some(&(_, grid)) = measured.grids.iter().find(|(c, _)| *c == grid) else {
+        return false;
+    };
+    let ends = |a: &Area| {
+        (
+            (a.column, a.column.saturating_add(a.columns)),
+            (a.row, a.row.saturating_add(a.rows)),
+        )
+    };
+    let (one, other) = (ends(a), ends(b));
+    let over = |p: (usize, usize), q: (usize, usize)| p.0 < q.1 && q.0 < p.1;
+    let hull = |p: (usize, usize), q: (usize, usize)| (p.0.min(q.0), p.1.max(q.1));
+    let (columns, rows) = (hull(one.0, other.0), hull(one.1, other.1));
+    grid.areas.value.areas().iter().any(|area| {
+        let here = ends(area);
+        here != one && here != other && over(here.0, columns) && over(here.1, rows)
+    })
+}
+
+/// The inner gap that serves an outer lane: the nearest one beyond the two ends and the boxes
+/// the line passes between them, on the side the lane names, that no box reaches across.
+/// `None` when only the outer lane does.
+fn near_lane(
+    measured: &Measured<'_>,
+    grid: Option<&Name>,
+    ends: [&Area; 2],
+    lane: Lane,
+) -> Option<Lane> {
+    let &(_, grid) = measured.grids.iter().find(|(c, _)| *c == grid)?;
+    let level = match lane {
+        Lane::Above | Lane::Below => true,
+        Lane::Left | Lane::Right => false,
+        Lane::Row(_) | Lane::Column(_) => return None,
+    };
+    let forward = matches!(lane, Lane::Below | Lane::Right);
+    // An area as where it starts and ends along the lane, and across it, the far side up.
+    let areas = grid.areas.value.areas();
+    let count = |a: &Area| {
+        if level {
+            a.row.saturating_add(a.rows)
+        } else {
+            a.column.saturating_add(a.columns)
+        }
+    };
+    let total = areas.iter().map(count).max()?;
+    let spans = |a: &Area| {
+        let across = (a.column, a.column.saturating_add(a.columns));
+        let down = (a.row, a.row.saturating_add(a.rows));
+        let (along, (start, end)) = if level {
+            (across, down)
+        } else {
+            (down, across)
+        };
+        if forward {
+            (along, (start, end))
+        } else {
+            (
+                along,
+                (total.saturating_sub(end), total.saturating_sub(start)),
+            )
+        }
+    };
+    let [(one, first), (other, second)] = ends.map(spans);
+    let span = (one.0.min(other.0), one.1.max(other.1));
+    let between = (one.1.min(other.1), one.0.max(other.0));
+    let nearest = first.0.min(second.0);
+    let mut gap = first.1.max(second.1);
+    loop {
+        let beyond = areas
+            .iter()
+            .map(spans)
+            .filter(|&((lo, hi), (start, end))| {
+                let passed = lo < between.1 && hi > between.0 && start < gap && end > nearest;
+                let across = lo < span.1 && hi > span.0 && start < gap;
+                (passed || across) && end > gap
+            })
+            .map(|(_, (_, end))| end)
+            .max();
+        match beyond {
+            Some(end) => gap = end,
+            None => break,
+        }
+    }
+    if gap >= total {
+        return None;
+    }
+    let after = NonZeroUsize::new(if forward {
+        gap
+    } else {
+        total.saturating_sub(gap)
+    })?;
+    Some(if level {
+        Lane::Row(after)
+    } else {
+        Lane::Column(after)
+    })
+}
+
 /// A self-loop on the corner its lane names, the top right one without.
 fn loop_way(lane: Option<Lane>) -> Way {
     let (leave, enter) = match lane {
@@ -744,9 +845,28 @@ fn plans<'a>(measured: &Measured<'a>) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> 
                 }
             }
         } else if let Some(lane) = lane {
-            lane_ways(a, b, lane).into_iter().filter(asked).collect()
+            near_lane(measured, grid, [a, b], lane)
+                .into_iter()
+                .chain([lane])
+                .flat_map(|lane| lane_ways(a, b, lane))
+                .filter(asked)
+                .collect()
         } else {
             let mut ways = ways(a, b, fork, &claimed);
+            // Two boxes in line with something between them: round it as a lane would, below
+            // or to the right first, with room made for the line and its label.
+            let round: &[Lane] = match facing(a, b) {
+                _ if !stands_between(measured, grid, [a, b]) => &[],
+                (Some(_), None) => &[Lane::Below, Lane::Above],
+                (None, Some(_)) => &[Lane::Right, Lane::Left],
+                _ => &[],
+            };
+            for &side in round {
+                let lanes = near_lane(measured, grid, [a, b], side)
+                    .into_iter()
+                    .chain([side]);
+                ways.extend(lanes.filter_map(|lane| lane_ways(a, b, lane).into_iter().next()));
+            }
             ways.extend(detour_ways(a, b));
             // A trunk leaves one side as one line, so it turns in the gap, not at a corner.
             if decl.trunk.is_some() {
@@ -2814,7 +2934,14 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
         let stuck: Vec<usize> = plans
             .iter()
             .enumerate()
-            .filter(|(p, plan)| judged(plan) && found.points.get(*p).is_some_and(Option::is_none))
+            .filter(|(p, plan)| {
+                judged(plan)
+                    && found.points.get(*p).is_some_and(|points| {
+                        points.as_ref().is_none_or(|points| {
+                            held.is_some() && unroomed(plan, &arrangement, points)
+                        })
+                    })
+            })
             .map(|(p, _)| p)
             .collect();
         if !stuck.is_empty() {
@@ -2883,6 +3010,19 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
             None => return without_edges(measured, &arrangement, lost),
         }
     }
+}
+
+/// Whether a route takes a lane the figure did not ask for and leaves the canvas: with the
+/// sizes held, no room was made for it.
+fn unroomed(plan: &Plan<'_>, arrangement: &Arrangement, points: &[(i64, i64)]) -> bool {
+    let canvas = arrangement.canvas;
+    plan.decl.lane.is_none()
+        && plan
+            .way()
+            .is_some_and(|w| matches!(w.shape, Shape::Lane(_)))
+        && points
+            .iter()
+            .any(|&(x, y)| x < 0 || y < 0 || x >= i64::from(canvas.x1) || y >= i64::from(canvas.y1))
 }
 
 /// The answer when finding the routes takes too long: what had no route by then, and that the

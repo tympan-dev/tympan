@@ -138,6 +138,17 @@ to = "forecasts"
 
 ### Which way a line takes
 
+A line should look as a person would draw it: it flows, with as few bends as serve, room to
+breathe, and its label on the longest quiet stretch.
+
+- A way back goes round the nearest way. `lane = "below"` means below the two ends and what the
+  line passes between them: through the nearest inner gap no box reaches across, and outside the
+  grid only when there is none. `"above"`, `"left"` and `"right"` likewise; `"row:n"` and
+  `"column:n"` name a certain gap.
+- With no lane, two boxes in one row with something between them are joined under it, or else
+  over it; in one column, to the right of it, or else to the left.
+- Round what is in its way, fewer bends beat a shorter path, and a crossing is worse than a bend.
+
 The author hones a figure through many small edits, and an edit must not make unrelated lines
 jump. So the way a line takes follows from the arrangement (the grid, the declared ends, ports
 and lanes) before it follows from measured sizes, and from the edge's own neighbourhood before
@@ -173,7 +184,7 @@ reported), and `label_offset` moves its label alone.
 | `[box.<id>]` | `offset = [dx, dy]` | Exact displacement from the aligned position, in scene units |
 | `[[edge]]` | `from_port`, `to_port` | A side and optionally a position: `"e"`, `"s"`, `"e:1/3"`, `"n:+12"` |
 | `[[edge]]` | `from_head`, `to_head` | The arrowhead at either end, by name, or `"none"`; see the [vocabulary RFC](2026-12-23-vocabulary.md#arrowheads) |
-| `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the grid that holds both ends; or through an inner gap: `"row:2"` is the gap after row 2, `"column:3"` the gap after column 3, counted from 1 in that grid. For a self-loop, the side the loop is on; the default is the first corner, from the top right, whose sides no straight edge uses, or else the top right with the loop beside the straight edge |
+| `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the two ends and what lies between them, by the nearest free gap of the grid that holds both (see "Which way a line takes"); or through an inner gap: `"row:2"` is the gap after row 2, `"column:3"` the gap after column 3, counted from 1 in that grid. For a self-loop, the side the loop is on; the default is the first corner, from the top right, whose sides no straight edge uses, or else the top right with the loop beside the straight edge |
 | `[[edge]]` | `trunk` | A name. Edges with the same `trunk` that share a `from` or a `to` leave (or arrive) as one line and may run along each other |
 | `[[edge]]` | `via = [[x, y], ...]` | Explicit waypoints in scene units from the canvas's top left corner; the route must still be orthogonal. The first waypoint is level with, above or below the box the edge leaves, and the last likewise for the box it enters; with `from_port` or `to_port` it is level with that port. The canvas keeps its margin to the right of and below the line; a waypoint outside the canvas is an error. Not with `lane` |
 | `[[edge]]` | `label_at`, `label_offset = [dx, dy]` | Which segment of the route carries the label, counted from 1 at `from`, and an exact nudge |
