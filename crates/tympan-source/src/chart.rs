@@ -128,7 +128,7 @@ pub(crate) fn chart(
     }
     let subtitle = table.string(sink, "subtitle");
     let data = data(sink, &table, files);
-    let x_name = x_column(sink, &table);
+    let (x_name, x_title, x_unit) = x_column(sink, &table);
     let y = value_axis(sink, &table);
     let size = size(sink, &table);
     let series = series(sink, &table);
@@ -159,6 +159,19 @@ pub(crate) fn chart(
         }
     }
     let x = x?;
+    if let Some(unit) = &x_unit
+        && !matches!(x, XColumn::Numbers(_))
+    {
+        let message = format!(
+            "{} is for an x of numbers: a date or a name takes no unit. Put the unit in \
+             x.title if it says what the axis is.",
+            unit.path
+        );
+        sink.error(Code::S013, Some(key), Some(&unit.path), unit.span, || {
+            message
+        });
+        return None;
+    }
     if drawn.len().saturating_mul(x.len()) > MAX_VALUES {
         sink.error(Code::S016, Some(key), Some(&path), node.span, || {
             format!(
@@ -183,6 +196,8 @@ pub(crate) fn chart(
         span: node.span,
         subtitle,
         x,
+        x_title,
+        x_unit,
         y,
         series: drawn,
         lines,
@@ -272,17 +287,34 @@ fn categories(
     Some(XColumn::Names(names))
 }
 
-/// `x = "month"`, or `x = { column = "month" }`.
-fn x_column(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<String>> {
-    let field = table.require(sink, "x", "the column along the x axis")?;
+/// What `x` says: the column, and the title and unit of the axis.
+type Along = (
+    Option<Located<String>>,
+    Option<Located<String>>,
+    Option<Located<String>>,
+);
+
+/// `x = "month"`, or `x = { column = "month", title = "Month" }`.
+fn x_column(sink: &mut Sink, table: &Table<'_, '_>) -> Along {
+    let Some(field) = table.require(sink, "x", "the column along the x axis") else {
+        return (None, None, None);
+    };
     if let Some(inner) = field.node.value.as_table() {
         let inner = Table::new(inner, field.path.clone(), table.id.clone(), field.node.span);
-        inner.known_keys(sink, &["column"], |_, _| None);
-        inner.require(sink, "column", "the column's name")?;
-        return inner.string(sink, "column");
+        inner.known_keys(sink, &["column", "title", "unit"], |_, _| None);
+        let column = inner
+            .require(sink, "column", "the column's name")
+            .and_then(|_| inner.string(sink, "column"));
+        return (
+            column,
+            inner.string(sink, "title"),
+            inner.string(sink, "unit"),
+        );
     }
-    let text = table.text(sink, &field)?;
-    Some(Located::new(text.to_owned(), field.node.span, field.path))
+    let column = table
+        .text(sink, &field)
+        .map(|text| Located::new(text.to_owned(), field.node.span, field.path));
+    (column, None, None)
 }
 
 fn value_axis(sink: &mut Sink, table: &Table<'_, '_>) -> ValueAxis {
@@ -521,9 +553,7 @@ fn placed_spans(
             let at = all.iter().position(|v| v == text)?;
             i128::try_from(at).ok()
         }
-        XColumn::Times { form, .. } => date(text)
-            .filter(|(f, _)| f == form)
-            .map(|(_, p)| i128::from(p)),
+        XColumn::Times { form, offset, .. } => on_the_axis(text, *form, *offset).map(i128::from),
     };
     let (first, last) = match x {
         XColumn::Numbers(all) => (
@@ -682,9 +712,8 @@ fn placed_marks(
                         .ok()
                         .and_then(|n| all.iter().position(|v| *v == n)),
                     XColumn::Names(all) => all.iter().position(|v| v == text),
-                    XColumn::Times { form, at } => date(text)
-                        .filter(|(f, _)| f == form)
-                        .and_then(|(_, p)| at.iter().position(|v| *v == p)),
+                    XColumn::Times { form, offset, at } => on_the_axis(text, *form, *offset)
+                        .and_then(|p| at.iter().position(|v| *v == p)),
                 };
                 row.filter(|&row| values.get(row).copied().flatten().is_some())
             }
@@ -949,7 +978,14 @@ fn y_values(
         match Number::parse(text.trim()) {
             Ok(n) => values.push(Some(n)),
             Err(why) => {
-                bad_cell(sink, table, data, named, row, text, explain(why));
+                let word = text.trim().to_ascii_lowercase();
+                let why =
+                    if ["na", "n/a", "#n/a", "nan", "null", "none", "-"].contains(&word.as_str()) {
+                        "is not a number: a missing value is left empty, and is drawn as a gap"
+                    } else {
+                        explain(why)
+                    };
+                bad_cell(sink, table, data, named, row, text, why);
                 return None;
             }
         }
@@ -967,16 +1003,89 @@ fn y_values(
     Some(values)
 }
 
-/// A date of a form, as a point in that form's unit.
-fn date(text: &str) -> Option<(TimeForm, i64)> {
-    let digits = |s: &str, n: usize| {
-        (s.len() == n && s.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| s.parse::<i64>().ok())
-            .flatten()
+/// The microseconds of a second and of a day.
+const SECOND: i64 = 1_000_000;
+const DAY: i64 = 86_400 * SECOND;
+
+/// A date or a time as one cell writes it.
+#[derive(Clone, Copy)]
+struct Stamp {
+    form: TimeForm,
+    /// In the unit of the form.
+    point: i64,
+    /// From UTC, in minutes.
+    offset: Option<i16>,
+    /// Written finer than a microsecond, so `point` is not all of it.
+    finer: bool,
+}
+
+fn digits(s: &str, n: usize) -> Option<i64> {
+    (s.len() == n && s.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| s.parse::<i64>().ok())
+        .flatten()
+}
+
+/// `Z`, `+02`, `+0200` or `+02:00`, in minutes.
+fn offset_of(text: &str) -> Option<i16> {
+    if text == "Z" || text == "z" {
+        return Some(0);
+    }
+    let (sign, rest) = match (text.strip_prefix('+'), text.strip_prefix('-')) {
+        (Some(rest), _) => (1, rest),
+        (_, Some(rest)) => (-1, rest),
+        (None, None) => return None,
     };
+    let (hours, minutes) = match rest.len() {
+        2 => (rest, "00"),
+        4 => rest.split_at_checked(2)?,
+        5 => rest.split_once(':')?,
+        _ => return None,
+    };
+    let hours = digits(hours, 2).filter(|h| *h < 24)?;
+    let minutes = digits(minutes, 2).filter(|m| *m < 60)?;
+    let all = hours.saturating_mul(60).saturating_add(minutes);
+    i16::try_from(all.saturating_mul(sign)).ok()
+}
+
+/// `14:00`, `14:00:30` or `14:00:30.25`, as microseconds of the day, and whether digits past
+/// the sixth of a second say more.
+fn clock(text: &str) -> Option<(i64, bool)> {
+    let mut parts = text.split(':');
+    let hour = digits(parts.next()?, 2).filter(|h| *h < 24)?;
+    let minute = digits(parts.next()?, 2).filter(|m| *m < 60)?;
+    let (second, fraction) = match parts.next() {
+        Some(last) => match last.split_once('.') {
+            Some((second, fraction)) if !fraction.is_empty() => (second, fraction),
+            Some(_) => return None,
+            None => (last, ""),
+        },
+        None => ("00", ""),
+    };
+    let second = digits(second, 2).filter(|s| *s < 60)?;
+    if parts.next().is_some() || !fraction.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let held = fraction.get(..6).unwrap_or(fraction);
+    let finer = fraction.bytes().skip(6).any(|b| b != b'0');
+    let micro = format!("{held:0<6}").parse::<i64>().ok()?;
+    let seconds = hour
+        .saturating_mul(3600)
+        .saturating_add(minute.saturating_mul(60))
+        .saturating_add(second);
+    Some((seconds.saturating_mul(SECOND).saturating_add(micro), finer))
+}
+
+/// A date or time of ISO 8601, a space allowed for its `T`.
+fn date(text: &str) -> Option<Stamp> {
     let (day, time) = match text.split_once(['T', ' ']) {
         Some((day, time)) => (day, Some(time)),
         None => (text, None),
+    };
+    let stamp = |form, point| Stamp {
+        form,
+        point,
+        offset: None,
+        finer: false,
     };
     let mut parts = day.split('-');
     let year = digits(parts.next()?, 4)?;
@@ -986,16 +1095,16 @@ fn date(text: &str) -> Option<(TimeForm, i64)> {
         return None;
     }
     let Some(month) = month else {
-        return (time.is_none() && (1000..3000).contains(&year)).then_some((TimeForm::Year, year));
+        return (time.is_none() && (1000..3000).contains(&year))
+            .then(|| stamp(TimeForm::Year, year));
     };
     let month = digits(month, 2).filter(|m| (1..=12).contains(m))?;
     let Some(number) = number else {
-        return time.is_none().then_some((
-            TimeForm::Month,
-            year.saturating_mul(12)
-                .saturating_add(month)
-                .saturating_sub(1),
-        ));
+        let months = year
+            .saturating_mul(12)
+            .saturating_add(month)
+            .saturating_sub(1);
+        return time.is_none().then(|| stamp(TimeForm::Month, months));
     };
     let number = digits(number, 2).filter(|d| (1..=31).contains(d))?;
     let days = days_from_civil(year, month, number);
@@ -1004,19 +1113,46 @@ fn date(text: &str) -> Option<(TimeForm, i64)> {
         return None;
     }
     let Some(time) = time else {
-        return Some((TimeForm::Day, days));
+        return Some(stamp(TimeForm::Day, days));
     };
-    let mut parts = time.split(':');
-    let hour = digits(parts.next()?, 2).filter(|h| *h < 24)?;
-    let minute = digits(parts.next()?, 2).filter(|m| *m < 60)?;
-    if !matches!(parts.next(), None | Some("00")) || parts.next().is_some() {
-        return None;
-    }
-    let hours = days.saturating_mul(24).saturating_add(hour);
-    Some((
-        TimeForm::Minute,
-        hours.saturating_mul(60).saturating_add(minute),
-    ))
+    let (time, offset) = match time.find(['Z', 'z', '+', '-']) {
+        Some(at) => {
+            let (time, offset) = time.split_at_checked(at)?;
+            (time, Some(offset_of(offset)?))
+        }
+        None => (time, None),
+    };
+    let (of_day, finer) = clock(time)?;
+    Some(Stamp {
+        form: TimeForm::Clock,
+        point: days.saturating_mul(DAY).saturating_add(of_day),
+        offset,
+        finer,
+    })
+}
+
+/// Where a `x` the author writes stands on an axis of times: of the column's form, no finer than
+/// it is held, and with the column's offset or none.
+fn on_the_axis(text: &str, form: TimeForm, offset: Option<i16>) -> Option<i64> {
+    date(text)
+        .filter(|s| s.form == form && !s.finer)
+        .filter(|s| s.offset.is_none() || s.offset == offset)
+        .map(|s| s.point)
+}
+
+/// Why a time of one row cannot stand with those before it.
+fn mixed(data: &Data, column: &str, first: (usize, &str), now: (usize, &str)) -> String {
+    format!(
+        "Rows {} and {} of column {} in {} give different UTC offsets: {} and {}. The chart \
+         shows the clock time as written, so every row has the same offset or none. Export the \
+         times in UTC.",
+        first.0.saturating_add(1),
+        now.0.saturating_add(1),
+        quote(column),
+        data.place,
+        quote(first.1),
+        quote(now.1)
+    )
 }
 
 fn x_values(
@@ -1028,16 +1164,15 @@ fn x_values(
 ) -> Option<XColumn> {
     let first = cells.first().and_then(Option::as_deref).map(str::trim);
     // A date with a `-` says its form; four digits alone are years only if every cell is.
-    let form = match first.and_then(date) {
-        Some((TimeForm::Year, _))
-            if !cells.iter().flatten().all(|c| {
-                matches!(date(c.trim()), Some((TimeForm::Year, y)) if (1800..=2200).contains(&y))
-            }) =>
-        {
-            None
-        }
-        found => found.map(|(form, _)| form),
+    let year = |c: &str| {
+        date(c.trim()).is_some_and(|s| s.form == TimeForm::Year && (1800..=2200).contains(&s.point))
     };
+    let form = match first.and_then(date).map(|s| s.form) {
+        Some(TimeForm::Year) if !cells.iter().flatten().all(|c| year(c)) => None,
+        found => found,
+    };
+    // The offset of the first row, which every other row has too.
+    let offset = first.and_then(date).and_then(|s| s.offset);
     let mut numbers = Vec::new();
     let mut at = Vec::new();
     for (row, cell) in cells.iter().enumerate() {
@@ -1055,7 +1190,7 @@ fn x_values(
         };
         let rises = match form {
             Some(form) => {
-                let Some((_, point)) = date(text).filter(|(f, _)| *f == form) else {
+                let Some(stamp) = date(text).filter(|s| s.form == form) else {
                     bad_cell(
                         sink,
                         table,
@@ -1067,8 +1202,37 @@ fn x_values(
                     );
                     return None;
                 };
-                let rises = at.last().is_none_or(|last| *last < point);
-                at.push(point);
+                if stamp.finer {
+                    bad_cell(
+                        sink,
+                        table,
+                        data,
+                        named,
+                        row,
+                        text,
+                        "is finer than a microsecond, the finest step a chart holds: round it \
+                         where the data is made",
+                    );
+                    return None;
+                }
+                if stamp.offset != offset {
+                    let message = mixed(
+                        data,
+                        &named.value,
+                        (0, first.unwrap_or_default()),
+                        (row, text),
+                    );
+                    sink.error(
+                        Code::S021,
+                        table.id.as_deref(),
+                        Some(&named.path),
+                        named.span,
+                        || message,
+                    );
+                    return None;
+                }
+                let rises = at.last().is_none_or(|last| *last < stamp.point);
+                at.push(stamp.point);
                 rises
             }
             None => match Number::parse(text) {
@@ -1107,7 +1271,7 @@ fn x_values(
         return None;
     }
     Some(match form {
-        Some(form) => XColumn::Times { form, at },
+        Some(form) => XColumn::Times { form, offset, at },
         None => XColumn::Numbers(numbers),
     })
 }

@@ -7,6 +7,9 @@ on Linux x86_64 only.
 
 ### Added
 
+- A chart's x takes timestamps as exports write them: seconds, fractions to a microsecond, and
+  `Z` or a fixed offset such as `+02:00` when every row has the same one, shown as written.
+  `x = { column, title, unit }` titles the x axis.
 - `check --before` compares two versions of a chart: which series and rows came or went, how
   many values changed and the largest change, the axes, marked points and the labels that moved
   ([#128](https://github.com/tympan-dev/tympan/issues/128)).

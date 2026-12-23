@@ -635,3 +635,90 @@ fn the_kernel_finds_a_label_moved_onto_a_line() {
         "{found:?}"
     );
 }
+
+/// One series over the times given.
+fn timed(times: &[&str], x: &str) -> String {
+    let at: Vec<String> = times.iter().map(|t| format!("\"{t}\"")).collect();
+    let values: Vec<String> = (1..=times.len()).map(|n| n.to_string()).collect();
+    format!(
+        "[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\nx = {x}\nseries = [{{ column = \
+         \"v\" }}]\n[chart.c.data]\nt = [{}]\nv = [{}]\n",
+        at.join(", "),
+        values.join(", ")
+    )
+}
+
+#[test]
+fn times_are_read_as_exports_write_them() {
+    for times in [
+        ["2026-03-04T09:00:00Z", "2026-03-04T09:00:30+00:00"],
+        [
+            "2026-03-04 09:00:00.000001+02",
+            "2026-03-04 09:00:00.000002+0200",
+        ],
+        ["2026-03-04T09:00", "2026-03-04T09:00:00.5000000000"],
+        ["2026-03-04T23:59:59-05:30", "2026-03-05T00:00:00-05:30"],
+    ] {
+        let (ok, json, drawn) = report(&timed(&times, "\"t\""), Want::Svg);
+        assert!(ok && drawn, "{times:?}: {json}");
+    }
+}
+
+#[test]
+fn times_that_differ_in_offset_or_are_too_fine_are_refused() {
+    let said = |times: &[&str]| {
+        let (ok, json, _) = report(&timed(times, "\"t\""), Want::Svg);
+        assert!(!ok && json.contains("\"S021\""), "{times:?}: {json}");
+        json
+    };
+    // The night the clocks go forward.
+    let json = said(&[
+        "2026-03-29T00:30:00+01:00",
+        "2026-03-29T01:30:00+01:00",
+        "2026-03-29T03:30:00+02:00",
+    ]);
+    assert!(
+        json.contains("Rows 1 and 3 of column `t`") && json.contains("in UTC"),
+        "{json}"
+    );
+    let json = said(&["2026-03-04T09:00", "2026-03-04T10:00Z"]);
+    assert!(json.contains("Rows 1 and 2"), "{json}");
+    let json = said(&["2026-03-04T09:00:00.0000001", "2026-03-04T10:00"]);
+    assert!(json.contains("finer than a microsecond"), "{json}");
+}
+
+#[test]
+fn a_word_for_a_missing_value_is_told_what_a_gap_is() {
+    let source = figure("").replace("[120, 135.5, nan, 160]", "[120, 135.5, \"NA\", 160]");
+    let (ok, json, _) = report(&source, Want::Svg);
+    assert!(
+        !ok && json.contains("left empty, and is drawn as a gap"),
+        "{json}"
+    );
+}
+
+#[test]
+fn an_x_axis_takes_a_title_and_numbers_a_unit() {
+    let numbers = "[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\nx = { column = \"d\", title = \
+                   \"Distance\", unit = \"km\" }\nseries = [{ column = \"v\" }]\nmarks = [{ x = \
+                   \"max\", label = \"Top at {x}\" }]\n[chart.c.data]\nd = [1, 2, 3]\nv = [4, 6, 5]\n";
+    let outcome = run(
+        "c.toml",
+        numbers.as_bytes(),
+        None,
+        &Options {
+            theme: "",
+            want: Want::Svg,
+            geometry: true,
+        },
+    );
+    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
+    assert!(json.contains("c.x.title"), "{json}");
+    let dated = timed(
+        &["2026-01-01", "2026-01-02"],
+        "{ column = \"t\", unit = \"d\" }",
+    );
+    let (ok, json, _) = report(&dated, Want::Svg);
+    assert!(!ok && json.contains("\"S013\""), "{json}");
+}

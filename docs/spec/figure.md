@@ -144,7 +144,7 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 |---|---|---|---|
 | `kind` | `"line"` or `"bar"` | `"line"` | What is drawn |
 | `data` | table of columns, or a `.csv` or `.json` file name | required | [Data](#data) |
-| `x` | column name, or `{ column = name }` | required | Along the x axis |
+| `x` | column name, or `{ column, title, unit }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and is S013 on dates and names |
 | `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end |
 | `subtitle` | string | none | Under the title |
 | `y` | `{ title, unit, from, to, scale }` | from the data | The value axis; `from` below `to`; `scale` is `"linear"` or `"log"` |
@@ -158,7 +158,11 @@ note `{x}` by its place on the x axis. `{x}` on a line or a band is refused.
 
 A bar chart takes three more: `stack`, `horizontal` and `values`, each true or false.
 
-A line chart's x is numbers or dates of one form, rising. A bar chart's x is any text, each
+A line chart's x is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,
+`2026-03-01` and a time, `2026-03-01T14:00`, with a space allowed for the `T`, seconds, and a
+fraction of them down to a microsecond (finer is S021, never rounded). A time may carry an
+offset from UTC, `Z`, `+02`, `+0200` or `+02:00`: every row then has the same one (S021), and
+the chart shows the clock time as written, converting nothing. A bar chart's x is any text, each
 once, in the order written. Values are numbers of at most 15 significant digits, between 10^-12
 and 10^13 either way, or empty or `nan` for a gap; no thousands separators.
 
