@@ -3,7 +3,7 @@
 You write a small TOML file that says what the boxes are, how they sit on a grid and what joins
 them. Tympan sizes everything, routes the edges, places the labels, checks the result and draws
 it. You never give coordinates and nothing places boxes for you (no sequence diagrams or text
-wrapping yet; line charts are below). A report says `ok` only when the checker passed the finished geometry:
+wrapping yet; for line charts see the topics). A report says `ok` only when the checker passed the finished geometry:
 no overlaps, nothing off the canvas, every label inside its room. Heed its `W` warnings too.
 
 ## A figure
@@ -236,39 +236,15 @@ If a finding is intended, say so in the source with a reason: an `[[allow]]` tab
 (G001 to G009), `items` (one or two ids, such as `["badge", "shelf"]`) and `reason`. One that
 matches nothing is an error (A001), so never add one ahead of time.
 
-## Line charts
+## Charts and other topics
 
-A figure with one `[chart.<id>]`, and no `areas` or boxes, is a chart.
+A figure may be a chart instead of boxes: **line charts**, from data written in the source or in a
+`.csv` or `.json` file, with series, reference lines, bands and marks. Bar, area and scatter charts
+are not here yet. Read the topic before you write one.
 
-```toml chart.toml
-[figure]
-title = "Visitors at the garden"
-alt = "Monthly visitors, rising from January to June."
-
-[chart.visits]
-subtitle = "People a month"
-x = "month"
-y = { from = 0 }
-series = [{ column = "people", label = "Visitors", color = "jade" }]
-lines = [{ y = 800, label = "Target {y}", color = "orange" }]
-bands = [{ y = [250, 450], label = "Usual {y}" }]
-marks = [{ x = "max", label = "Best month", note = "{y} in {x}" }]
-
-[chart.visits.data]
-month = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05"]
-people = [310, 340, nan, 980, 620]
-```
-
-```console
-$ tympan check chart.toml
-```
-
-`data` may instead name a `.csv` or `.json` file beside the figure: `data = "visits.csv"`. `x` must rise:
-numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00`. A missing value
-(`nan`, an empty cell) leaves a gap. `y` takes `from`, `to`, `title`, `unit` (written in
-labels) and `scale = "log"`; a series takes `end_label = false`; a mark's `x` is a value, `"max"` or `"min"` (with
-`series` if several); `size = [width, height]`. Up to 8 series. Labels place themselves. Not yet:
-several charts, `[[allow]]`.
+| Topic | Read it with |
+|---|---|
+| Charts | `tympan guide charts` |
 
 ## In Markdown
 
