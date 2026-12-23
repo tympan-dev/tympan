@@ -15,6 +15,16 @@
 # Colour. A thing that names no colour is slate, so a hue always means something. Every hue
 # gets its fill at one lightness and its text at one lightness (in OKLCH), so no hue shouts,
 # and every text passes WCAG AA on its own fill and on paper. Lines keep the full hue.
+#
+# The dark theme has the same hues from the same bases, not inverted colours: a deep blue-black
+# paper (a step off the black of a dark page, so the figure reads as a sheet), fills a small
+# step above it, lines lifted to one lightness so they are vivid on dark without glowing, and
+# text well short of white.
+#
+# Symbols. Flat front views, 22 units square, which is the line height of a label, so a symbol
+# never makes its box taller. All are drawn one way: a body of paper with a 2-unit outline in
+# the box's line colour (the weight of a route and of a label's stem), corners of radius 3,
+# and one solid part. A symbol takes all its colours from its box.
 kit = 1
 name = "tympan"
 
@@ -134,3 +144,66 @@ base = "#5F6B85"
 fill = "oklch(0.975 0.004 265)"
 line = "oklch(0.885 0.012 265)"
 text = "oklch(0.50 0.035 265)"
+
+[theme.dark]
+paper = "oklch(0.19 0.032 270)"
+ink = "oklch(0.95 0.012 275)"
+muted = "oklch(0.74 0.035 270)"
+neutral = "slate"
+
+[theme.dark.derive]
+fill = { lightness = 0.265, chroma = 0.3 }
+line = { lightness = 0.70, chroma = 0.92 }
+text = { lightness = 0.85, chroma = 0.5 }
+
+[theme.dark.color.iris]
+base = "#7846ED"
+
+[theme.dark.color.orange]
+base = "#ED6F14"
+fill = "oklch(0.265 0.042 50)"
+line = "oklch(0.73 0.16 50)"
+
+[theme.dark.color.jade]
+base = "#00A887"
+line = "oklch(0.72 0.12 172)"
+
+[theme.dark.color.blue]
+base = "#2470FA"
+
+[theme.dark.color.slate]
+base = "#5F6B85"
+fill = "oklch(0.268 0.028 268)"
+line = "oklch(0.66 0.045 268)"
+
+[theme.dark.color.panel]
+fill = "oklch(0.222 0.035 270)"
+line = "oklch(0.36 0.045 270)"
+text = "oklch(0.74 0.035 270)"
+
+# ---------------------------------------------------------------- symbols
+
+[symbol.store]
+file = "symbols/store.svg"
+bounds = [-11, -11, 22, 22]
+ports = { n = [0, -11], e = [10, 0], s = [0, 11], w = [-10, 0] }
+
+[symbol.queue]
+file = "symbols/queue.svg"
+bounds = [-11, -11, 22, 22]
+ports = { n = [0, -9], e = [11, 0], s = [0, 9], w = [-11, 0] }
+
+[symbol.service]
+file = "symbols/service.svg"
+bounds = [-11, -11, 22, 22]
+ports = { n = [0, -11], e = [10, 0], s = [0, 11], w = [-10, 0] }
+
+[symbol.document]
+file = "symbols/document.svg"
+bounds = [-11, -11, 22, 22]
+ports = { n = [0, -11], e = [9, 0], s = [0, 11], w = [-9, 0] }
+
+[symbol.screen]
+file = "symbols/screen.svg"
+bounds = [-11, -11, 22, 22]
+ports = { n = [0, -10], e = [11, 0], s = [0, 10], w = [-11, 0] }

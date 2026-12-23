@@ -1,0 +1,156 @@
+[figure]
+title = "Symbols in every hue"
+alt = "Five symbols, each in every colour role of the kit."
+areas = """
+default-store  default-queue  default-service  default-document  default-screen
+iris-store  iris-queue  iris-service  iris-document  iris-screen
+orange-store  orange-queue  orange-service  orange-document  orange-screen
+jade-store  jade-queue  jade-service  jade-document  jade-screen
+blue-store  blue-queue  blue-service  blue-document  blue-screen
+slate-store  slate-queue  slate-service  slate-document  slate-screen
+"""
+
+[box.default-store]
+label = "Store"
+symbol = "store"
+
+[box.default-queue]
+label = "Queue"
+symbol = "queue"
+
+[box.default-service]
+label = "Service"
+symbol = "service"
+
+[box.default-document]
+label = "Document"
+symbol = "document"
+
+[box.default-screen]
+label = "Screen"
+symbol = "screen"
+
+[box.iris-store]
+label = "Store"
+symbol = "store"
+color = "iris"
+
+[box.iris-queue]
+label = "Queue"
+symbol = "queue"
+color = "iris"
+
+[box.iris-service]
+label = "Service"
+symbol = "service"
+color = "iris"
+
+[box.iris-document]
+label = "Document"
+symbol = "document"
+color = "iris"
+
+[box.iris-screen]
+label = "Screen"
+symbol = "screen"
+color = "iris"
+
+[box.orange-store]
+label = "Store"
+symbol = "store"
+color = "orange"
+
+[box.orange-queue]
+label = "Queue"
+symbol = "queue"
+color = "orange"
+
+[box.orange-service]
+label = "Service"
+symbol = "service"
+color = "orange"
+
+[box.orange-document]
+label = "Document"
+symbol = "document"
+color = "orange"
+
+[box.orange-screen]
+label = "Screen"
+symbol = "screen"
+color = "orange"
+
+[box.jade-store]
+label = "Store"
+symbol = "store"
+color = "jade"
+
+[box.jade-queue]
+label = "Queue"
+symbol = "queue"
+color = "jade"
+
+[box.jade-service]
+label = "Service"
+symbol = "service"
+color = "jade"
+
+[box.jade-document]
+label = "Document"
+symbol = "document"
+color = "jade"
+
+[box.jade-screen]
+label = "Screen"
+symbol = "screen"
+color = "jade"
+
+[box.blue-store]
+label = "Store"
+symbol = "store"
+color = "blue"
+
+[box.blue-queue]
+label = "Queue"
+symbol = "queue"
+color = "blue"
+
+[box.blue-service]
+label = "Service"
+symbol = "service"
+color = "blue"
+
+[box.blue-document]
+label = "Document"
+symbol = "document"
+color = "blue"
+
+[box.blue-screen]
+label = "Screen"
+symbol = "screen"
+color = "blue"
+
+[box.slate-store]
+label = "Store"
+symbol = "store"
+color = "slate"
+
+[box.slate-queue]
+label = "Queue"
+symbol = "queue"
+color = "slate"
+
+[box.slate-service]
+label = "Service"
+symbol = "service"
+color = "slate"
+
+[box.slate-document]
+label = "Document"
+symbol = "document"
+color = "slate"
+
+[box.slate-screen]
+label = "Screen"
+symbol = "screen"
+color = "slate"

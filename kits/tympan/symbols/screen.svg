@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -11 22 22">
+  <!-- A screen: a window on a stand. -->
+  <rect x="-10" y="-9" width="20" height="14" rx="3" fill="var(--paper, #FFFFFF)" stroke="var(--line, #2470FA)" stroke-width="2"/>
+  <path d="M-10 -6Q-10 -9 -7 -9H7Q10 -9 10 -6V-5H-10Z" fill="var(--line, #2470FA)" stroke="var(--line, #2470FA)" stroke-width="2"/>
+  <rect x="-1.5" y="5" width="3" height="4" fill="var(--line, #2470FA)"/>
+  <rect x="-6" y="8" width="12" height="2" rx="1" fill="var(--line, #2470FA)"/>
+</svg>

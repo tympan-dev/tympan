@@ -119,7 +119,7 @@ description = "The kit has no theme of this name. Use one of its themes, such as
 [K007]
 slug = "unsafe-symbol"
 severity = "error"
-description = "A symbol uses SVG outside the safe subset, such as a script, text, image or external reference. Remove it from the symbol."
+description = "A symbol uses SVG outside the safe subset, such as a script, text, image or external reference, or paints outside its declared bounds. Remove or redraw what the message names."
 
 [T001]
 slug = "missing-glyph"

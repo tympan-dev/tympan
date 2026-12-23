@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -11 22 22">
+  <!-- A document: a page with a folded corner and two lines of writing. -->
+  <path d="M-5 -10H2L8 -4V7Q8 10 5 10H-5Q-8 10 -8 7V-7Q-8 -10 -5 -10Z" fill="var(--paper, #FFFFFF)" stroke="var(--line, #2470FA)" stroke-width="2"/>
+  <path d="M1 -11H2.414L9 -4.414V-3H3Q1 -3 1 -5Z" fill="var(--line, #2470FA)"/>
+  <rect x="-4" y="0" width="8" height="2" rx="1" fill="var(--line, #2470FA)"/>
+  <rect x="-4" y="4" width="8" height="2" rx="1" fill="var(--line, #2470FA)"/>
+</svg>

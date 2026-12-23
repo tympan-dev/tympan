@@ -71,6 +71,35 @@
 //! A second theme is another `[theme.<name>]` table with its own colours and `derive` rules;
 //! styles and text roles are shared. Every theme is checked whichever one is asked for.
 //!
+//! # Symbols
+//!
+//! ```toml
+//! [symbol.store]             # a box says `symbol = "store"`
+//! file = "symbols/store.svg"
+//! bounds = [-11, -11, 22, 22]   # x, y, width, height around the symbol's origin
+//! ports = { n = [0, -11], e = [10, 0], s = [0, 11], w = [-10, 0] }   # inside the bounds
+//! ```
+//!
+//! A symbol file is a subset of SVG in scene units. Anything outside it is refused (K007,
+//! naming the element): nothing is skipped or approximated.
+//!
+//! | Part | What is read |
+//! |---|---|
+//! | Elements | `svg` (the root, with the SVG `xmlns`), `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `defs` holding `linearGradient` and `stop` |
+//! | Painting | `fill`, `stroke`, `stroke-width`, `transform`, `id`; inherited through `g` |
+//! | Colours | `var(--fill)`, `var(--line)`, `var(--text)` (the tints of the box's colour role), `var(--paper)`, `var(--ink)` (the theme's), each with an optional `#RRGGBB` fallback for viewers of the file; `#RRGGBB` (the same in every theme); `none` |
+//! | Gradients | `x1`, `y1`, `x2`, `y2`, `gradientUnits="userSpaceOnUse"`, 2 to 16 stops with `offset` and `stop-color`; as a `fill` only |
+//! | Geometry | all path commands; `rx`, `ry`; every transform function; `viewBox` on the root only as the declared bounds |
+//! | XML | the XML declaration and comments |
+//!
+//! Strokes have butt caps and miter joins (limit 4) and fills the nonzero rule, SVG's
+//! defaults; those attributes cannot be written. Every shape but `line` states its `fill`,
+//! here or on a group, because SVG's default of black means nothing in a dark theme. A stroked
+//! shape may be moved, turned, mirrored and scaled alike in both directions, not stretched.
+//! What a shape paints, stroke and miters included, lies within the declared bounds: the
+//! checker knows a symbol by its bounds alone. A file is at most 64 KiB, 512 elements, 32
+//! deep and 4096 path steps; entities, document types and text are refused.
+//!
 //! Colours are compiled to sRGB here, in floating point (Ottosson's OKLab). An OKLCH colour
 //! that sRGB cannot show keeps its lightness and hue and loses chroma until it fits.
 //!
@@ -78,20 +107,20 @@
 //!
 //! | Code | Raised when |
 //! |---|---|
-//! | K001 | `kit.toml`, a font file or the kit named by `extends` is missing, or a path leaves the kit |
+//! | K001 | `kit.toml`, a font file, a symbol file or the kit named by `extends` is missing, or a path leaves the kit |
 //! | K002 | a font file's SHA-256 is not the one stated |
 //! | K003 | a text role names a font, or a style or theme a colour role, that is not there; or a required role is absent |
 //! | K004 | a colour is not `#RRGGBB` or `oklch(L C H)`, or a role has no way to get one of its tints |
 //! | K005 | `kit` is not 1, or the file is not a version 1 kit: TOML syntax, an unknown key, a wrong type, a missing key, a length that is not exact |
 //! | K006 | the kit has no theme of the name asked for |
-//!
-//! Symbols (`[symbol.<name>]`) are not read yet.
+//! | K007 | a symbol file uses something outside the subset above, or paints outside its bounds |
 //!
 //! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 
 mod color;
 mod read;
 mod sha256;
+mod symbol;
 
 use tympan_model::diag::Diagnostic;
 use tympan_model::kit::Kit;
@@ -130,6 +159,26 @@ pub struct Builtin;
 
 const BUILTIN_FILES: &[(&str, &[u8])] = &[
     (KIT_FILE, include_bytes!("../../../kits/tympan/kit.toml")),
+    (
+        "symbols/document.svg",
+        include_bytes!("../../../kits/tympan/symbols/document.svg"),
+    ),
+    (
+        "symbols/queue.svg",
+        include_bytes!("../../../kits/tympan/symbols/queue.svg"),
+    ),
+    (
+        "symbols/screen.svg",
+        include_bytes!("../../../kits/tympan/symbols/screen.svg"),
+    ),
+    (
+        "symbols/service.svg",
+        include_bytes!("../../../kits/tympan/symbols/service.svg"),
+    ),
+    (
+        "symbols/store.svg",
+        include_bytes!("../../../kits/tympan/symbols/store.svg"),
+    ),
     (
         "fonts/DMSans-Variable.ttf",
         include_bytes!("../../../kits/tympan/fonts/DMSans-Variable.ttf"),

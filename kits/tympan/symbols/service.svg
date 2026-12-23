@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -11 22 22">
+  <!-- A service: a hexagonal unit around its core. -->
+  <path d="M-1.5 -9.6Q0 -10.35 1.5 -9.6L7.5 -6Q9 -5.2 9 -3.5V3.5Q9 5.2 7.5 6L1.5 9.6Q0 10.35 -1.5 9.6L-7.5 6Q-9 5.2 -9 3.5V-3.5Q-9 -5.2 -7.5 -6Z" fill="var(--paper, #FFFFFF)" stroke="var(--line, #2470FA)" stroke-width="2"/>
+  <circle cx="0" cy="0" r="3.5" fill="var(--line, #2470FA)"/>
+</svg>

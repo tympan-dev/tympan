@@ -9,6 +9,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- A `dark` theme in the built-in kit, with the light theme's hues on a deep blue paper, and the
+  symbols `store`, `queue`, `service`, `document` and `screen`, drawn in the colours of their box.
+  Kits declare symbols in `[symbol.<name>]` with bounds and four ports; the files are a safe
+  subset of SVG, and anything else, or ink outside the bounds, is K007
+  ([#27](https://github.com/tympan-dev/tympan/issues/27)).
 - Edges are drawn: straight, round one elbow, or in a Z through the gap between neighbouring
   columns or rows, with an arrowhead, `from_port` and `to_port`, and gaps and boxes that grow to
   hold them. An edge with no clear way is G012 and nothing is drawn. Edge labels, `lane`, `via`
