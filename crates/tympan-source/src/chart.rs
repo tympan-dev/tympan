@@ -1563,6 +1563,7 @@ pub(crate) fn named_in_a_chart(text: &str, chart: &Name) -> Option<ItemRef> {
         "subtitle" => ChartPart::Subtitle,
         "y" => ChartPart::Drawn(Drawn::Grid),
         "y.title" => ChartPart::YTitle,
+        "x.title" => ChartPart::XTitle,
         _ => {
             let (kind, rest) = rest.split_once('[')?;
             let (first, rest) = rest.split_once(']')?;

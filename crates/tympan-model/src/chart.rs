@@ -469,6 +469,7 @@ impl Chart {
             ChartPart::Mark(n) | ChartPart::MarkNote(n) => self.marks.get(n)?.offset.as_ref(),
             ChartPart::Subtitle
             | ChartPart::YTitle
+            | ChartPart::XTitle
             | ChartPart::XTick(_)
             | ChartPart::XPeriod(_)
             | ChartPart::YTick(_)
