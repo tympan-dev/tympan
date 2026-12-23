@@ -27,7 +27,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -178,7 +178,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -323,7 +323,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -457,7 +457,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -599,7 +599,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -740,7 +740,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -882,7 +882,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1024,7 +1024,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1162,7 +1162,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1299,7 +1299,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1440,7 +1440,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1666,13 +1666,14 @@
         "mutant:admit-stroke-group-with-two-parents": "fnv1a64:eaa8dfd40b509d08",
         "mutant:admit-stroke-groups-go-back": "fnv1a64:411fc6cc6852439a",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Route.lean": "fnv1a64:1765a241d99bc486",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
         "proof:Proofs/Sound.lean": "fnv1a64:cc1ad0de3a6590b8",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
-        "proof:Proofs/Stroke.lean": "fnv1a64:5161c9fea43abc83",
+        "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
         "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
         "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
@@ -1919,13 +1920,14 @@
         "mutant:admit-stroke-group-with-two-parents": "fnv1a64:eaa8dfd40b509d08",
         "mutant:admit-stroke-groups-go-back": "fnv1a64:411fc6cc6852439a",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Route.lean": "fnv1a64:1765a241d99bc486",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
         "proof:Proofs/Sound.lean": "fnv1a64:cc1ad0de3a6590b8",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
-        "proof:Proofs/Stroke.lean": "fnv1a64:5161c9fea43abc83",
+        "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
         "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
         "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
@@ -1965,7 +1967,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "admit-one-allow-too-many",
@@ -1983,7 +1985,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "admit-parent-may-be-later",
@@ -2004,7 +2006,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "admit-negative-clearance",
@@ -2022,7 +2024,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "admit-box-slot-outside-the-box",
@@ -2043,7 +2045,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "admit-stroke-groups-go-back",
@@ -2064,7 +2066,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "admit-stroke-group-with-two-parents",
@@ -2085,7 +2087,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         }
       ]
     },
@@ -2104,7 +2106,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -2446,7 +2448,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -2675,13 +2677,14 @@
         "mutant:check-parent-is-the-canvas": "fnv1a64:b104f4a627277567",
         "mutant:check-slot-on-one-axis": "fnv1a64:f8e25245292d8d1a",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Route.lean": "fnv1a64:1765a241d99bc486",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
         "proof:Proofs/Sound.lean": "fnv1a64:cc1ad0de3a6590b8",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
-        "proof:Proofs/Stroke.lean": "fnv1a64:5161c9fea43abc83",
+        "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
         "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
         "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
@@ -2931,13 +2934,14 @@
         "mutant:check-parent-is-the-canvas": "fnv1a64:b104f4a627277567",
         "mutant:check-slot-on-one-axis": "fnv1a64:f8e25245292d8d1a",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Route.lean": "fnv1a64:1765a241d99bc486",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
         "proof:Proofs/Sound.lean": "fnv1a64:cc1ad0de3a6590b8",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
-        "proof:Proofs/Stroke.lean": "fnv1a64:5161c9fea43abc83",
+        "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
         "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
         "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
@@ -2980,7 +2984,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "check-clearance-dropped",
@@ -2999,7 +3003,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "check-pair-loop-one-short",
@@ -3018,7 +3022,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "check-allow-by-rule-alone",
@@ -3083,7 +3087,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "check-slot-on-one-axis",
@@ -3098,7 +3102,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "check-canvas-ignores-slot",
@@ -3113,7 +3117,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "check-parent-is-the-canvas",
@@ -3132,7 +3136,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "check-parent-counts-its-border",
@@ -3151,7 +3155,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "check-labels-never-meet-boxes",
@@ -3172,7 +3176,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "check-excuses-a-label-and-group-swapped",
@@ -3238,7 +3242,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         }
       ]
     },
@@ -3264,7 +3268,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -3406,11 +3410,12 @@
         "mutant:stroke-touching-the-high-side-meets": "fnv1a64:5e84c01cced408b2",
         "mutant:stroke-touching-the-low-side-meets": "fnv1a64:13b88bbc96f56418",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
-        "proof:Proofs/Stroke.lean": "fnv1a64:5161c9fea43abc83",
+        "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
         "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
         "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
@@ -3573,11 +3578,12 @@
         "mutant:stroke-touching-the-high-side-meets": "fnv1a64:5e84c01cced408b2",
         "mutant:stroke-touching-the-low-side-meets": "fnv1a64:13b88bbc96f56418",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
-        "proof:Proofs/Stroke.lean": "fnv1a64:5161c9fea43abc83",
+        "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
         "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
         "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
@@ -3622,8 +3628,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "9f9b95a4d0de1619aa5eec2331b096d40e5c4952"
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "stroke-touching-the-high-side-meets",
@@ -3646,8 +3652,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "9f9b95a4d0de1619aa5eec2331b096d40e5c4952"
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "stroke-line-through-a-corner-meets",
@@ -3670,8 +3676,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "9f9b95a4d0de1619aa5eec2331b096d40e5c4952"
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "stroke-one-corner-left-out",
@@ -3693,8 +3699,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "9f9b95a4d0de1619aa5eec2331b096d40e5c4952"
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "stroke-half-width-dropped",
@@ -3716,8 +3722,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "9f9b95a4d0de1619aa5eec2331b096d40e5c4952"
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         }
       ]
     },
@@ -3745,7 +3751,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -3885,11 +3891,12 @@
         "mutant:stroke-label-loop-one-short": "fnv1a64:9cc0290200a0af1a",
         "mutant:stroke-skips-the-next-group": "fnv1a64:b5fc109979d3c7ca",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
-        "proof:Proofs/Stroke.lean": "fnv1a64:5161c9fea43abc83",
+        "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
         "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
         "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
@@ -4050,11 +4057,12 @@
         "mutant:stroke-label-loop-one-short": "fnv1a64:9cc0290200a0af1a",
         "mutant:stroke-skips-the-next-group": "fnv1a64:b5fc109979d3c7ca",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
-        "proof:Proofs/Stroke.lean": "fnv1a64:5161c9fea43abc83",
+        "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
         "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
         "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
@@ -4092,8 +4100,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "9f9b95a4d0de1619aa5eec2331b096d40e5c4952"
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "stroke-label-loop-one-short",
@@ -4111,8 +4119,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "9f9b95a4d0de1619aa5eec2331b096d40e5c4952"
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "stroke-ink-without-its-width",
@@ -4134,8 +4142,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "9f9b95a4d0de1619aa5eec2331b096d40e5c4952"
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         }
       ]
     },
@@ -4204,7 +4212,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6dd81de4b3b0522f",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -4434,13 +4442,14 @@
         "mutant:route-single-segment-ends-on-one-box": "fnv1a64:8dfaa7073df0cec6",
         "mutant:route-trunk-without-a-shared-end": "fnv1a64:ef9e6d2ba44239d9",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Route.lean": "fnv1a64:1765a241d99bc486",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
         "proof:Proofs/Sound.lean": "fnv1a64:cc1ad0de3a6590b8",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
-        "proof:Proofs/Stroke.lean": "fnv1a64:5161c9fea43abc83",
+        "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
         "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
         "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
@@ -4691,13 +4700,14 @@
         "mutant:route-single-segment-ends-on-one-box": "fnv1a64:8dfaa7073df0cec6",
         "mutant:route-trunk-without-a-shared-end": "fnv1a64:ef9e6d2ba44239d9",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
         "proof:Proofs/Route.lean": "fnv1a64:1765a241d99bc486",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
         "proof:Proofs/Sound.lean": "fnv1a64:cc1ad0de3a6590b8",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
-        "proof:Proofs/Stroke.lean": "fnv1a64:5161c9fea43abc83",
+        "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
         "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
         "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
@@ -4743,7 +4753,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "route-ignores-the-bottom-border",
@@ -4767,7 +4777,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "route-trunk-without-a-shared-end",
@@ -4790,7 +4800,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "route-crossing-on-one-side-only",
@@ -4817,7 +4827,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "route-label-without-its-room",
@@ -4838,7 +4848,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "route-loose-mark-looks-one-further",
@@ -4859,7 +4869,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "route-overlap-of-segments-two-apart",
@@ -4881,7 +4891,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "route-corner-need-not-end-the-down-segment",
@@ -4915,7 +4925,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "route-end-inside-a-box-that-is-not-around",
@@ -4949,7 +4959,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "route-end-where-the-segment-turns",
@@ -4977,7 +4987,7 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         },
         {
           "mutant": "route-single-segment-ends-on-one-box",
@@ -5003,10 +5013,847 @@
             "Extracted/TympanKernel.lean"
           ],
           "source": "observed",
-          "observed_at": "87fce6740fa4d787c86ee31d5373307212715e42"
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+        }
+      ]
+    },
+    {
+      "crate": "tympan-kernel",
+      "file": "crates/tympan-kernel/src/snap.rs",
+      "function": "ratio",
+      "lean": "tympan_kernel.snap.ratio",
+      "theorems": [
+        "Tympan.Kernel.ratio_spec",
+        "Tympan.Kernel.scale_limit_spec"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "snap-ratio-admits-no-pixels"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
+      "inputs": {
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SCALE_LIMIT": "fnv1a64:a3980b24f59ee7a8",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:snap.Ratio": "fnv1a64:3194f8af65c23198",
+        "lean:snap.floor_div": "fnv1a64:aa2062e9e4d46612",
+        "lean:snap.narrow": "fnv1a64:319b4f3469ee414a",
+        "lean:snap.ratio": "fnv1a64:8202e1a20a9d9562",
+        "lean:snap.snap": "fnv1a64:c27dc87b2053dc1a",
+        "lean:snap.snap_rect": "fnv1a64:68ec0515058fdd3c",
+        "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
+        "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
+        "lean:snap.times": "fnv1a64:7b639a1d757ff784",
+        "mutant:snap-ratio-admits-no-pixels": "fnv1a64:8575758460d86889",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Snap.lean": "fnv1a64:65757c1c0b776841",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "tool:aeneas": "aeneas nightly-2026.11.07-c5eb4a2",
+        "tool:charon": "0.1.313 (8cae8fd1905946de61147a65ecdd7122cc6b491b)",
+        "tool:lean": "Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+        "tool:proofs-image": "sha256:5c1fd168f399e028db85e4a76c8e742abc7bdf93207e5270e54b36636b40a2d8",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:5122f4afa4fce4f1",
+        "gate": "fnv1a64:f70dcf0628381499",
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SCALE_LIMIT": "fnv1a64:a3980b24f59ee7a8",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:snap.Ratio": "fnv1a64:3194f8af65c23198",
+        "lean:snap.floor_div": "fnv1a64:aa2062e9e4d46612",
+        "lean:snap.narrow": "fnv1a64:319b4f3469ee414a",
+        "lean:snap.ratio": "fnv1a64:8202e1a20a9d9562",
+        "lean:snap.snap": "fnv1a64:c27dc87b2053dc1a",
+        "lean:snap.snap_rect": "fnv1a64:68ec0515058fdd3c",
+        "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
+        "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
+        "lean:snap.times": "fnv1a64:7b639a1d757ff784",
+        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
+        "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
+        "mutant:snap-ratio-admits-no-pixels": "fnv1a64:8575758460d86889",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Snap.lean": "fnv1a64:65757c1c0b776841",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:3de639cd3411ed6e",
+        "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:2a396661c4711aeb",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:9a151b7cf8a040b6",
+        "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:9f6fcd34e71ada73",
+        "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:aad6d6ed9be8532e",
+        "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:58a7c5058b902f1c",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:0f7a99568b8a09d1",
+        "rust:crates/tympan-kernel/src/stroke.rs": "fnv1a64:d394a9dda37b7bba",
+        "rust:crates/tympan-kernel/src/stroke/tests.rs": "fnv1a64:a2a9d8a2c41dbbad",
+        "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "mutant_results": [
+        {
+          "mutant": "snap-ratio-admits-no-pixels",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.ratio_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.ratio_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+        }
+      ]
+    },
+    {
+      "crate": "tympan-kernel",
+      "file": "crates/tympan-kernel/src/snap.rs",
+      "function": "snap",
+      "lean": "tympan_kernel.snap.snap",
+      "theorems": [
+        "Tympan.Kernel.snap_spec",
+        "Tympan.Kernel.snap_monotone",
+        "Tympan.Kernel.snap_near",
+        "Tympan.Kernel.snap_whole",
+        "Tympan.Kernel.times_spec",
+        "Tympan.Kernel.floor_div_spec",
+        "Tympan.Kernel.narrow_spec",
+        "Tympan.Kernel.four_bytes",
+        "Tympan.Kernel.low_bytes"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "snap-rounds-the-wrong-way",
+        "snap-rounds-toward-zero",
+        "snap-low-overflow-takes-the-high-end"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
+      "inputs": {
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SCALE_LIMIT": "fnv1a64:a3980b24f59ee7a8",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:snap.Ratio": "fnv1a64:3194f8af65c23198",
+        "lean:snap.floor_div": "fnv1a64:aa2062e9e4d46612",
+        "lean:snap.narrow": "fnv1a64:319b4f3469ee414a",
+        "lean:snap.ratio": "fnv1a64:8202e1a20a9d9562",
+        "lean:snap.snap": "fnv1a64:c27dc87b2053dc1a",
+        "lean:snap.snap_rect": "fnv1a64:68ec0515058fdd3c",
+        "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
+        "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
+        "lean:snap.times": "fnv1a64:7b639a1d757ff784",
+        "mutant:snap-low-overflow-takes-the-high-end": "fnv1a64:c434029034b1e681",
+        "mutant:snap-rounds-the-wrong-way": "fnv1a64:4d6632aed133e915",
+        "mutant:snap-rounds-toward-zero": "fnv1a64:136f0b84f4083016",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Snap.lean": "fnv1a64:65757c1c0b776841",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "tool:aeneas": "aeneas nightly-2026.11.07-c5eb4a2",
+        "tool:charon": "0.1.313 (8cae8fd1905946de61147a65ecdd7122cc6b491b)",
+        "tool:lean": "Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+        "tool:proofs-image": "sha256:5c1fd168f399e028db85e4a76c8e742abc7bdf93207e5270e54b36636b40a2d8",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:689d466511f7a841",
+        "gate": "fnv1a64:f70dcf0628381499",
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SCALE_LIMIT": "fnv1a64:a3980b24f59ee7a8",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:snap.Ratio": "fnv1a64:3194f8af65c23198",
+        "lean:snap.floor_div": "fnv1a64:aa2062e9e4d46612",
+        "lean:snap.narrow": "fnv1a64:319b4f3469ee414a",
+        "lean:snap.ratio": "fnv1a64:8202e1a20a9d9562",
+        "lean:snap.snap": "fnv1a64:c27dc87b2053dc1a",
+        "lean:snap.snap_rect": "fnv1a64:68ec0515058fdd3c",
+        "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
+        "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
+        "lean:snap.times": "fnv1a64:7b639a1d757ff784",
+        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
+        "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
+        "mutant:snap-low-overflow-takes-the-high-end": "fnv1a64:c434029034b1e681",
+        "mutant:snap-rounds-the-wrong-way": "fnv1a64:4d6632aed133e915",
+        "mutant:snap-rounds-toward-zero": "fnv1a64:136f0b84f4083016",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Snap.lean": "fnv1a64:65757c1c0b776841",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:3de639cd3411ed6e",
+        "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:2a396661c4711aeb",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:9a151b7cf8a040b6",
+        "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:9f6fcd34e71ada73",
+        "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:aad6d6ed9be8532e",
+        "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:58a7c5058b902f1c",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:0f7a99568b8a09d1",
+        "rust:crates/tympan-kernel/src/stroke.rs": "fnv1a64:d394a9dda37b7bba",
+        "rust:crates/tympan-kernel/src/stroke/tests.rs": "fnv1a64:a2a9d8a2c41dbbad",
+        "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "mutant_results": [
+        {
+          "mutant": "snap-rounds-the-wrong-way",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.snap_keeps_apart",
+            "Tympan.Kernel.snap_keeps_within",
+            "Tympan.Kernel.snap_monotone",
+            "Tympan.Kernel.snap_near",
+            "Tympan.Kernel.snap_rect_spec",
+            "Tympan.Kernel.snap_span_spec",
+            "Tympan.Kernel.snap_spec",
+            "Tympan.Kernel.snap_whole",
+            "Tympan.Kernel.snap_width_positive",
+            "Tympan.Kernel.snap_width_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.snap_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.snap_keeps_apart",
+            "Tympan.Kernel.snap_keeps_within",
+            "Tympan.Kernel.snap_monotone",
+            "Tympan.Kernel.snap_near",
+            "Tympan.Kernel.snap_rect_spec",
+            "Tympan.Kernel.snap_span_spec",
+            "Tympan.Kernel.snap_whole",
+            "Tympan.Kernel.snap_width_positive",
+            "Tympan.Kernel.snap_width_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+        },
+        {
+          "mutant": "snap-rounds-toward-zero",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.floor_div_spec",
+            "Tympan.Kernel.snap_keeps_apart",
+            "Tympan.Kernel.snap_keeps_within",
+            "Tympan.Kernel.snap_monotone",
+            "Tympan.Kernel.snap_near",
+            "Tympan.Kernel.snap_rect_spec",
+            "Tympan.Kernel.snap_span_spec",
+            "Tympan.Kernel.snap_spec",
+            "Tympan.Kernel.snap_whole",
+            "Tympan.Kernel.snap_width_positive",
+            "Tympan.Kernel.snap_width_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.floor_div_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.snap_keeps_apart",
+            "Tympan.Kernel.snap_keeps_within",
+            "Tympan.Kernel.snap_monotone",
+            "Tympan.Kernel.snap_near",
+            "Tympan.Kernel.snap_rect_spec",
+            "Tympan.Kernel.snap_span_spec",
+            "Tympan.Kernel.snap_spec",
+            "Tympan.Kernel.snap_whole",
+            "Tympan.Kernel.snap_width_positive",
+            "Tympan.Kernel.snap_width_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+        },
+        {
+          "mutant": "snap-low-overflow-takes-the-high-end",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.narrow_spec",
+            "Tympan.Kernel.snap_keeps_apart",
+            "Tympan.Kernel.snap_keeps_within",
+            "Tympan.Kernel.snap_monotone",
+            "Tympan.Kernel.snap_near",
+            "Tympan.Kernel.snap_rect_spec",
+            "Tympan.Kernel.snap_span_spec",
+            "Tympan.Kernel.snap_spec",
+            "Tympan.Kernel.snap_whole",
+            "Tympan.Kernel.snap_width_positive",
+            "Tympan.Kernel.snap_width_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.narrow_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.snap_keeps_apart",
+            "Tympan.Kernel.snap_keeps_within",
+            "Tympan.Kernel.snap_monotone",
+            "Tympan.Kernel.snap_near",
+            "Tympan.Kernel.snap_rect_spec",
+            "Tympan.Kernel.snap_span_spec",
+            "Tympan.Kernel.snap_spec",
+            "Tympan.Kernel.snap_whole",
+            "Tympan.Kernel.snap_width_positive",
+            "Tympan.Kernel.snap_width_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+        }
+      ]
+    },
+    {
+      "crate": "tympan-kernel",
+      "file": "crates/tympan-kernel/src/snap.rs",
+      "function": "snap_width",
+      "lean": "tympan_kernel.snap.snap_width",
+      "theorems": [
+        "Tympan.Kernel.snap_width_spec",
+        "Tympan.Kernel.snap_width_positive"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "snap-width-may-vanish"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
+      "inputs": {
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SCALE_LIMIT": "fnv1a64:a3980b24f59ee7a8",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:snap.Ratio": "fnv1a64:3194f8af65c23198",
+        "lean:snap.floor_div": "fnv1a64:aa2062e9e4d46612",
+        "lean:snap.narrow": "fnv1a64:319b4f3469ee414a",
+        "lean:snap.ratio": "fnv1a64:8202e1a20a9d9562",
+        "lean:snap.snap": "fnv1a64:c27dc87b2053dc1a",
+        "lean:snap.snap_rect": "fnv1a64:68ec0515058fdd3c",
+        "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
+        "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
+        "lean:snap.times": "fnv1a64:7b639a1d757ff784",
+        "mutant:snap-width-may-vanish": "fnv1a64:031cdfbe66718fb9",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Snap.lean": "fnv1a64:65757c1c0b776841",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "tool:aeneas": "aeneas nightly-2026.11.07-c5eb4a2",
+        "tool:charon": "0.1.313 (8cae8fd1905946de61147a65ecdd7122cc6b491b)",
+        "tool:lean": "Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+        "tool:proofs-image": "sha256:5c1fd168f399e028db85e4a76c8e742abc7bdf93207e5270e54b36636b40a2d8",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:5c6b99d1530dc15a",
+        "gate": "fnv1a64:f70dcf0628381499",
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SCALE_LIMIT": "fnv1a64:a3980b24f59ee7a8",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:snap.Ratio": "fnv1a64:3194f8af65c23198",
+        "lean:snap.floor_div": "fnv1a64:aa2062e9e4d46612",
+        "lean:snap.narrow": "fnv1a64:319b4f3469ee414a",
+        "lean:snap.ratio": "fnv1a64:8202e1a20a9d9562",
+        "lean:snap.snap": "fnv1a64:c27dc87b2053dc1a",
+        "lean:snap.snap_rect": "fnv1a64:68ec0515058fdd3c",
+        "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
+        "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
+        "lean:snap.times": "fnv1a64:7b639a1d757ff784",
+        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
+        "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
+        "mutant:snap-width-may-vanish": "fnv1a64:031cdfbe66718fb9",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Snap.lean": "fnv1a64:65757c1c0b776841",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:3de639cd3411ed6e",
+        "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:2a396661c4711aeb",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:9a151b7cf8a040b6",
+        "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:9f6fcd34e71ada73",
+        "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:aad6d6ed9be8532e",
+        "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:58a7c5058b902f1c",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:0f7a99568b8a09d1",
+        "rust:crates/tympan-kernel/src/stroke.rs": "fnv1a64:d394a9dda37b7bba",
+        "rust:crates/tympan-kernel/src/stroke/tests.rs": "fnv1a64:a2a9d8a2c41dbbad",
+        "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "mutant_results": [
+        {
+          "mutant": "snap-width-may-vanish",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.snap_span_spec",
+            "Tympan.Kernel.snap_width_positive",
+            "Tympan.Kernel.snap_width_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.snap_width_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.snap_span_spec",
+            "Tympan.Kernel.snap_width_positive"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+        }
+      ]
+    },
+    {
+      "crate": "tympan-kernel",
+      "file": "crates/tympan-kernel/src/snap.rs",
+      "function": "snap_rect",
+      "lean": "tympan_kernel.snap.snap_rect",
+      "theorems": [
+        "Tympan.Kernel.snap_rect_spec",
+        "Tympan.Kernel.snap_keeps_apart",
+        "Tympan.Kernel.snap_keeps_within"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "snap-rect-loses-its-width"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
+      "inputs": {
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SCALE_LIMIT": "fnv1a64:a3980b24f59ee7a8",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:snap.Ratio": "fnv1a64:3194f8af65c23198",
+        "lean:snap.floor_div": "fnv1a64:aa2062e9e4d46612",
+        "lean:snap.narrow": "fnv1a64:319b4f3469ee414a",
+        "lean:snap.ratio": "fnv1a64:8202e1a20a9d9562",
+        "lean:snap.snap": "fnv1a64:c27dc87b2053dc1a",
+        "lean:snap.snap_rect": "fnv1a64:68ec0515058fdd3c",
+        "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
+        "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
+        "lean:snap.times": "fnv1a64:7b639a1d757ff784",
+        "mutant:snap-rect-loses-its-width": "fnv1a64:804ba4130db141fb",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Snap.lean": "fnv1a64:65757c1c0b776841",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "tool:aeneas": "aeneas nightly-2026.11.07-c5eb4a2",
+        "tool:charon": "0.1.313 (8cae8fd1905946de61147a65ecdd7122cc6b491b)",
+        "tool:lean": "Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+        "tool:proofs-image": "sha256:5c1fd168f399e028db85e4a76c8e742abc7bdf93207e5270e54b36636b40a2d8",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:f6d870c52fac2241",
+        "gate": "fnv1a64:f70dcf0628381499",
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SCALE_LIMIT": "fnv1a64:a3980b24f59ee7a8",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:snap.Ratio": "fnv1a64:3194f8af65c23198",
+        "lean:snap.floor_div": "fnv1a64:aa2062e9e4d46612",
+        "lean:snap.narrow": "fnv1a64:319b4f3469ee414a",
+        "lean:snap.ratio": "fnv1a64:8202e1a20a9d9562",
+        "lean:snap.snap": "fnv1a64:c27dc87b2053dc1a",
+        "lean:snap.snap_rect": "fnv1a64:68ec0515058fdd3c",
+        "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
+        "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
+        "lean:snap.times": "fnv1a64:7b639a1d757ff784",
+        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
+        "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
+        "mutant:snap-rect-loses-its-width": "fnv1a64:804ba4130db141fb",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Snap.lean": "fnv1a64:65757c1c0b776841",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:3de639cd3411ed6e",
+        "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:2a396661c4711aeb",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:9a151b7cf8a040b6",
+        "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:9f6fcd34e71ada73",
+        "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:aad6d6ed9be8532e",
+        "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:58a7c5058b902f1c",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:0f7a99568b8a09d1",
+        "rust:crates/tympan-kernel/src/stroke.rs": "fnv1a64:d394a9dda37b7bba",
+        "rust:crates/tympan-kernel/src/stroke/tests.rs": "fnv1a64:a2a9d8a2c41dbbad",
+        "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "mutant_results": [
+        {
+          "mutant": "snap-rect-loses-its-width",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.snap_keeps_apart",
+            "Tympan.Kernel.snap_keeps_within",
+            "Tympan.Kernel.snap_rect_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.snap_rect_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.snap_keeps_apart",
+            "Tympan.Kernel.snap_keeps_within"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+        }
+      ]
+    },
+    {
+      "crate": "tympan-kernel",
+      "file": "crates/tympan-kernel/src/snap.rs",
+      "function": "snap_span",
+      "lean": "tympan_kernel.snap.snap_span",
+      "theorems": [
+        "Tympan.Kernel.snap_span_spec"
+      ],
+      "total": null,
+      "subsumes": [],
+      "mutants": [
+        "snap-span-shifts-the-wrong-way",
+        "snap-span-not-kept-in-range"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:94be0fc8303bcdab",
+      "inputs": {
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SCALE_LIMIT": "fnv1a64:a3980b24f59ee7a8",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:snap.Ratio": "fnv1a64:3194f8af65c23198",
+        "lean:snap.floor_div": "fnv1a64:aa2062e9e4d46612",
+        "lean:snap.narrow": "fnv1a64:319b4f3469ee414a",
+        "lean:snap.ratio": "fnv1a64:8202e1a20a9d9562",
+        "lean:snap.snap": "fnv1a64:c27dc87b2053dc1a",
+        "lean:snap.snap_rect": "fnv1a64:68ec0515058fdd3c",
+        "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
+        "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
+        "lean:snap.times": "fnv1a64:7b639a1d757ff784",
+        "mutant:snap-span-not-kept-in-range": "fnv1a64:ac3020eb284fd35a",
+        "mutant:snap-span-shifts-the-wrong-way": "fnv1a64:50cdb41dffe204a2",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Snap.lean": "fnv1a64:65757c1c0b776841",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "tool:aeneas": "aeneas nightly-2026.11.07-c5eb4a2",
+        "tool:charon": "0.1.313 (8cae8fd1905946de61147a65ecdd7122cc6b491b)",
+        "tool:lean": "Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+        "tool:proofs-image": "sha256:5c1fd168f399e028db85e4a76c8e742abc7bdf93207e5270e54b36636b40a2d8",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:354266409450ab2d",
+        "gate": "fnv1a64:f70dcf0628381499",
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SCALE_LIMIT": "fnv1a64:a3980b24f59ee7a8",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:snap.Ratio": "fnv1a64:3194f8af65c23198",
+        "lean:snap.floor_div": "fnv1a64:aa2062e9e4d46612",
+        "lean:snap.narrow": "fnv1a64:319b4f3469ee414a",
+        "lean:snap.ratio": "fnv1a64:8202e1a20a9d9562",
+        "lean:snap.snap": "fnv1a64:c27dc87b2053dc1a",
+        "lean:snap.snap_rect": "fnv1a64:68ec0515058fdd3c",
+        "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
+        "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
+        "lean:snap.times": "fnv1a64:7b639a1d757ff784",
+        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
+        "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
+        "mutant:snap-span-not-kept-in-range": "fnv1a64:ac3020eb284fd35a",
+        "mutant:snap-span-shifts-the-wrong-way": "fnv1a64:50cdb41dffe204a2",
+        "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Snap.lean": "fnv1a64:65757c1c0b776841",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:3de639cd3411ed6e",
+        "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:2a396661c4711aeb",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:9a151b7cf8a040b6",
+        "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:9f6fcd34e71ada73",
+        "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:aad6d6ed9be8532e",
+        "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:58a7c5058b902f1c",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:0f7a99568b8a09d1",
+        "rust:crates/tympan-kernel/src/stroke.rs": "fnv1a64:d394a9dda37b7bba",
+        "rust:crates/tympan-kernel/src/stroke/tests.rs": "fnv1a64:a2a9d8a2c41dbbad",
+        "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "mutant_results": [
+        {
+          "mutant": "snap-span-shifts-the-wrong-way",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.snap_span_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.snap_span_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+        },
+        {
+          "mutant": "snap-span-not-kept-in-range",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.snap_span_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.snap_span_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
         }
       ]
     }
   ],
-  "commit": "87fce6740fa4d787c86ee31d5373307212715e42"
+  "commit": "1a781393f65ab8200857d41fc40d41df43b7a414"
 }

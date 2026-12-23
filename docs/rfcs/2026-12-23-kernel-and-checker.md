@@ -388,3 +388,8 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
 - 2026-12-23, T3 ([#32](https://github.com/tympan-dev/tympan/issues/32)): proved as eight
   theorems, one per statement and one per part of "one chain", with the statement above
   unchanged. Accepted under the owner's delegation.
+- 2026-12-23, T5 ([#33](https://github.com/tympan-dev/tympan/issues/33)): proved, with
+  `snap_whole` added (at a whole number of pixels to the unit a whole unit snaps to itself times
+  that number). "Disjoint rectangles stay disjoint" is stated for rectangles with a line between
+  them (`snap_keeps_apart`); a gap under a pixel may close to nothing. Accepted under the owner's
+  delegation.

@@ -5,10 +5,12 @@ import Proofs.TautenAssumption
 import Proofs.TautenMachine
 import Proofs.TautenTotal
 import Proofs.Admit
+import Proofs.Arith
 import Proofs.Check
 import Proofs.Geom
 import Proofs.Route
 import Proofs.Scan
+import Proofs.Snap
 import Proofs.Sound
 import Proofs.Std
 import Proofs.Stroke
