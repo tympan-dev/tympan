@@ -74,7 +74,8 @@ fn uneven(figure: &Figure, grid: &Grid, placed: &Placed, down: bool) -> Option<U
     let labelled = |a: &Name, b: &Name| {
         figure.edges.iter().any(|e| {
             let (from, to) = (&e.from.value, &e.to.value);
-            e.label.is_some() && ((from == a && to == b) || (from == b && to == a))
+            let said = e.label.is_some() || e.from_label.is_some() || e.to_label.is_some();
+            said && ((from == a && to == b) || (from == b && to == a))
         })
     };
     ordered.windows(3).find_map(|run| {

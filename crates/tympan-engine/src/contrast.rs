@@ -98,9 +98,10 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
         ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
             figure.box_named(name).map(|b| b.label.span)
         }
-        ItemRef::Edge(n) | ItemRef::EdgeLabel(n) | ItemRef::EdgeMark(n) => {
-            figure.edges.get(*n).map(|e| e.span)
-        }
+        ItemRef::Edge(n)
+        | ItemRef::EdgeLabel(n)
+        | ItemRef::EdgeMark(n)
+        | ItemRef::EndLabel(n, _) => figure.edges.get(*n).map(|e| e.span),
         ItemRef::Figure | ItemRef::Chart(..) => None,
     };
     span.unwrap_or_else(|| Span::new(0, 0))
