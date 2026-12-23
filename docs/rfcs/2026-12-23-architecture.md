@@ -8,7 +8,7 @@ authors:
 created: 2026-12-23
 updated: 2026-12-23
 issue: https://github.com/tympan-dev/tympan/issues/1
-milestone: "0.1.0"
+milestone: "0.2.0"
 supersedes: []
 superseded_by: []
 blocked_on: []
@@ -56,8 +56,8 @@ RFC owns the **trust statement**, which every later document must stay consisten
 
 | Property | Standing | Where |
 |---|---|---|
-| A scene the checker passes has no undeclared overlap, nothing outside the canvas, every label inside its slot, every route connected and clear | **To be proved** in Lean over the Charon/Aeneas translation of `tympan-kernel` | kernel RFC, T1 to T3 |
-| Kernel functions return for every admitted input (no overflow, no out-of-range index) | **To be proved** | kernel RFC, T0 |
+| A scene the checker passes has no undeclared overlap, nothing outside the canvas, every label inside its slot, every route connected and clear | **Proved** for boxes and labels (T1, T2) in Lean over the Charon/Aeneas translation of `tympan-kernel`; routes (T3) **to be proved** | kernel RFC, T1 to T3 |
+| Kernel functions return for every admitted input (no overflow, no out-of-range index) | **Proved** for `admit`, `check` and the geometry; the rest **to be proved** | kernel RFC, T0 |
 | Track sizing fits content and tiles; snapping is monotone, bounded and lands on pixels | **To be proved** | kernel RFC, T4 and T5 |
 | The measured rectangle of a text run contains its ink | **Tested** per kit: rasterise every glyph run in the fixtures and compare ink bounds | `tympan-text` |
 | A symbol's declared bounds contain what it paints | **Tested** per kit by rasterise-and-measure | `tympan-kit` |
@@ -67,7 +67,7 @@ RFC owns the **trust statement**, which every later document must stay consisten
 | Charon, Aeneas, Lean and its three standard axioms | **Trusted** toolchain | `proofs/TRUST.md` once proofs exist |
 | That a figure is clear or beautiful | **Not checkable.** The gallery review is a human judgement | |
 
-Nothing is proved today. `docs/spec/kernel.md` is the statement of record and changes only when
+`docs/spec/kernel.md` is the statement of record for what is proved today and changes only when
 a claim is recorded by `cargo tauten proofs`.
 
 The design principle behind the table is translation validation: positions may come from the
