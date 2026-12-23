@@ -1338,7 +1338,7 @@ fn sides(
             .max()
             .unwrap_or(0);
         // Level lines that carry their labels here are far enough apart to take one between.
-        let labelled: Vec<i64> = ends
+        let mut labelled: Vec<i64> = ends
             .iter()
             .filter_map(|end| {
                 let plan = plans.get(end.plan)?;
@@ -1357,6 +1357,17 @@ fn sides(
                     })
             })
             .collect();
+        labelled.extend(ends.iter().filter_map(|end| {
+            let plan = plans.get(end.plan)?;
+            let text = measured.ends.get(&(plan.number, end.target))?;
+            let room = add(add(plan.pen.label_gap, plan.pen.label_gap), plan.pen.width);
+            let size = if sideways(side) {
+                text.height()
+            } else {
+                text.width
+            };
+            Some(up_whole(add(size, add(room, 2 * UNIT))))
+        }));
         // Upright lines side by side likewise, a label's width apart.
         let apart = if labelled.len() > 1 {
             apart.max(labelled.into_iter().max().unwrap_or(0))
@@ -2473,6 +2484,7 @@ fn geometry(
     }
     align_homes(measured, plans, &points, &mut homes);
     room_between_rows(measured, arrangement, plans, &points, &mut need);
+    room_for_ends(measured, arrangement, plans, &points, &mut need);
     room_below_title(measured, arrangement, plans, &points, &mut need);
     Geometry {
         points,
@@ -2901,6 +2913,114 @@ fn around_waypoints(
     grown
 }
 
+/// The labels of a line's ends need legs long enough beside them: where a leg at a labelled end
+/// is too short, the gap its box faces there grows. A straight line shares one leg between both
+/// ends and the label in the middle; a bent one has about half the gap at each end.
+fn room_for_ends(
+    measured: &Measured<'_>,
+    arrangement: &Arrangement,
+    plans: &[Plan<'_>],
+    points: &[Option<Vec<(i64, i64)>>],
+    need: &mut Demand,
+) {
+    for (plan, corners) in plans.iter().zip(points) {
+        let (Some(corners), None) = (corners, plan.met) else {
+            continue;
+        };
+        let pen = plan.pen;
+        let straight = corners.len() == 2;
+        let ends = [
+            (
+                false,
+                &plan.decl.from.value,
+                corners.first(),
+                corners.get(1),
+            ),
+            (
+                true,
+                &plan.decl.to.value,
+                corners.last(),
+                corners.iter().rev().nth(1),
+            ),
+        ];
+        let size = |text: &labels::Text, level: bool| {
+            let body = if level { text.width } else { text.height() };
+            add(body, add(pen.label_gap, pen.label_gap))
+        };
+        for (to, name, port, next) in ends {
+            let (Some(text), Some(&a), Some(&b)) =
+                (measured.ends.get(&(plan.number, to)), port, next)
+            else {
+                continue;
+            };
+            let level = a.1 == b.1;
+            let head = if to { pen.head_length } else { pen.tail_length };
+            let wanted = add(size(text, level), head);
+            let mut short = sub(
+                wanted,
+                add(
+                    sub(b.0, a.0).saturating_abs(),
+                    sub(b.1, a.1).saturating_abs(),
+                ),
+            );
+            if straight {
+                // Both ends and the label in the middle share the leg: that one stands in the
+                // middle, so there is room for the longer end on both sides of it, and the
+                // labels keep apart enough to be read as three.
+                let other = measured.ends.get(&(plan.number, !to)).map_or(0, |t| {
+                    let head = if to { pen.tail_length } else { pen.head_length };
+                    add(size(t, level), head)
+                });
+                let middle = measured.labels.get(&plan.number);
+                let length = add(
+                    sub(b.0, a.0).saturating_abs(),
+                    sub(b.1, a.1).saturating_abs(),
+                );
+                let apart = add(pen.label_margin, pen.label_margin);
+                let all = middle.map_or_else(
+                    || add(add(wanted, other), if other > 0 { apart } else { 0 }),
+                    |t| {
+                        let ends = wanted.max(other);
+                        add(add(size(t, level), add(ends, ends)), apart)
+                    },
+                );
+                short = sub(all, length);
+            }
+            if short <= 0 {
+                continue;
+            }
+            let grid = measured.figure.parent_of(name);
+            let Some((_, area)) = own_area(measured, name) else {
+                continue;
+            };
+            let columns = level;
+            // The gap after the box when the line leaves it eastwards or downwards.
+            let after = if level { b.0 > a.0 } else { b.1 > a.1 };
+            let (first, span) = if columns {
+                (area.column, area.columns)
+            } else {
+                (area.row, area.rows)
+            };
+            let gap = if after {
+                has_gap_after(measured, grid, columns, area)
+                    .then(|| first.saturating_add(span).saturating_sub(1))
+            } else {
+                first.checked_sub(1)
+            };
+            let Some(gap) = gap else { continue };
+            let (start, end) = gap_size(arrangement, grid, columns, gap);
+            let more = if straight { short } else { add(short, short) };
+            require_gap(
+                need,
+                grid,
+                columns,
+                gap,
+                up_whole(add(sub(end, start), more)),
+            );
+        }
+    }
+}
+
 /// Puts every edge's label beside its route, in the order of the edges.
 fn label(
     measured: &Measured<'_>,
@@ -2962,6 +3082,7 @@ fn label(
             margin: pen.label_margin,
             head: pen.head_length,
             tail: pen.tail_length,
+            end: None,
         };
         let containers = containers(measured, out, plan.decl);
         let index = out.items.len();
@@ -2971,6 +3092,36 @@ fn label(
         {
             let by = (i64::from(offset.value.x), i64::from(offset.value.y));
             nudged.push(((index, pen.label_margin), by, containers));
+        }
+    }
+    // The labels of the ends go in once every edge's own label has its place.
+    for (edge, &p) in routed.iter().enumerate() {
+        let (Some(plan), Some(Some(points))) = (plans.get(p), geometry.points.get(p)) else {
+            continue;
+        };
+        for to in [false, true] {
+            let Some(text) = measured.ends.get(&(plan.number, to)) else {
+                continue;
+            };
+            let pen = plan.pen;
+            let wanted = labels::Wanted {
+                text,
+                color: plan.color.text,
+                edge,
+                number: plan.number,
+                points,
+                leg: 0,
+                home: None,
+                forced: None,
+                end: Some(to),
+                stroke: pen.width,
+                gap: pen.label_gap,
+                margin: pen.label_margin,
+                head: pen.head_length,
+                tail: pen.tail_length,
+            };
+            let containers = containers(measured, out, plan.decl);
+            labels::place(out, &|i| containers.contains(&i), &mut canvas, &wanted);
         }
     }
     for (label, by, containers) in nudged {
