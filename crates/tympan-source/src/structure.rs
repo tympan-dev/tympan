@@ -329,7 +329,8 @@ pub(crate) fn figure(
         .unwrap_or_default()
     {
         let table = Table::new(table, format!("allow[{n}]"), None, span);
-        parts.allows.extend(edges::allow(&mut sink, &table, &ids));
+        let named = edges::Named::Diagram(&ids);
+        parts.allows.extend(edges::allow(&mut sink, &table, named));
     }
 
     check(sink, parts, &numbers, &places, hidden, no_boxes)
@@ -427,10 +428,15 @@ fn chart_figure(
     data: &dyn DataFiles,
 ) -> Result<Figure, Vec<Diagnostic>> {
     let whole = Table::new(root.get_ref(), String::new(), None, Span::default());
-    whole.known_keys(&mut sink, &["figure", "chart", "colors"], |key, _| {
-        matches!(key, "box" | "edge" | "allow")
-            .then(|| ": a figure with a chart holds nothing else yet; take this out.".to_owned())
-    });
+    whole.known_keys(
+        &mut sink,
+        &["figure", "chart", "colors", "allow"],
+        |key, _| {
+            matches!(key, "box" | "edge").then(|| {
+                ": a figure with a chart holds nothing else yet; take this out.".to_owned()
+            })
+        },
+    );
     let top = entries(root.get_ref());
     let stated = top.iter().find(|(k, _, _)| *k == "colors");
     parts.colors = colors(&mut sink, stated.map(|(_, _, node)| *node));
@@ -462,6 +468,27 @@ fn chart_figure(
         }),
     }
     let chart = crate::chart::chart(&mut sink, node.value, node.span, data);
+    if let Some(name) = chart.as_ref().map(|c| &c.name.value) {
+        let excused = top.iter().find(|(k, _, _)| *k == "allow");
+        let tables = excused
+            .map(|(_, _, node)| tables(&mut sink, "allow", *node))
+            .unwrap_or_default();
+        if tables.len() > MAX_ITEMS {
+            sink.whole_file(
+                Code::S016,
+                format!(
+                    "The figure has {} exceptions; at most {MAX_ITEMS} are accepted.",
+                    tables.len()
+                ),
+            );
+        } else {
+            for (n, table, span) in tables {
+                let table = Table::new(table, format!("allow[{n}]"), None, span);
+                let named = edges::Named::Chart(name);
+                parts.allows.extend(edges::allow(&mut sink, &table, named));
+            }
+        }
+    }
     match (chart, Figure::new(parts)) {
         (Some(chart), Ok(figure)) if sink.is_empty() => Ok(figure.with_chart(chart)),
         (_, built) => {

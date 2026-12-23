@@ -10,9 +10,11 @@ use tympan_model::chart::{
     days_from_civil,
 };
 use tympan_model::diag::Code;
-use tympan_model::id::Name;
+use tympan_model::geom::Point;
+use tympan_model::id::{ChartPart, Drawn, ItemRef, Name};
 use tympan_model::span::{Located, Span};
 
+use crate::boxes::located_point;
 use crate::read::{Field, Least, Table, bad_name, entries, kind};
 use crate::sink::{Sink, list, meant, quote};
 use crate::{csv, json};
@@ -457,12 +459,23 @@ fn level_label(sink: &mut Sink, inner: &Table<'_, '_>) -> Option<Located<String>
 
 fn lines(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Level>> {
     let mut all = Vec::new();
-    for inner in each(sink, table, "lines", &["y", "label", "color"])? {
+    for inner in each(
+        sink,
+        table,
+        "lines",
+        &["y", "label", "color", "label_offset"],
+    )? {
         let label = level_label(sink, &inner);
         let color = inner.color(sink);
         let field = inner.require(sink, "y", "the level on the y axis")?;
         let y = number(sink, &inner, &field)?;
-        all.push(Level { y, label, color });
+        let offset = located_point(sink, &inner, "label_offset");
+        all.push(Level {
+            y,
+            label,
+            color,
+            offset,
+        });
     }
     Some(all)
 }
@@ -479,13 +492,27 @@ struct AskedSpan {
 fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<(Vec<Band>, Vec<AskedSpan>)> {
     let mut all = Vec::new();
     let mut spans = Vec::new();
-    for inner in each(sink, table, "bands", &["y", "x", "label", "color"])? {
+    for inner in each(
+        sink,
+        table,
+        "bands",
+        &["y", "x", "label", "color", "label_offset"],
+    )? {
         let label = level_label(sink, &inner);
         let color = inner.color(sink);
         if let Some(field) = inner.get("x") {
             if inner.get("y").is_some() {
                 inner.error(sink, Code::S013, &field, || {
                     format!("{}: a band spans x or y, not both.", field.path)
+                });
+                return None;
+            }
+            if let Some(moved) = inner.get("label_offset") {
+                inner.error(sink, Code::S013, &moved, || {
+                    format!(
+                        "{}: a span of x names itself above the plot and is not moved.",
+                        moved.path
+                    )
                 });
                 return None;
             }
@@ -534,7 +561,13 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<(Vec<Band>, Vec<Asked
             return None;
         }
         let y = Located::new((low, high), field.node.span, field.path);
-        all.push(Band { y, label, color });
+        let offset = located_point(sink, &inner, "label_offset");
+        all.push(Band {
+            y,
+            label,
+            color,
+            offset,
+        });
     }
     Some((all, spans))
 }
@@ -627,11 +660,17 @@ struct AskedMark {
     series: Option<Located<String>>,
     label: Located<String>,
     note: Option<Located<String>>,
+    offset: Option<Located<Point>>,
 }
 
 fn marks(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<AskedMark>> {
     let mut all = Vec::new();
-    for inner in each(sink, table, "marks", &["x", "series", "label", "note"])? {
+    for inner in each(
+        sink,
+        table,
+        "marks",
+        &["x", "series", "label", "note", "label_offset"],
+    )? {
         let series = inner.string(sink, "series");
         let note = inner.string(sink, "note");
         inner.require(sink, "label", "what the point is called")?;
@@ -646,6 +685,7 @@ fn marks(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<AskedMark>> {
             series,
             label: label?,
             note,
+            offset: located_point(sink, &inner, "label_offset"),
         });
     }
     Some(all)
@@ -734,6 +774,7 @@ fn placed_marks(
             label: mark.label,
             note: mark.note,
             span: mark.x.span,
+            offset: mark.offset,
         });
     }
     Some(all)
@@ -1274,4 +1315,57 @@ fn x_values(
         Some(form) => XColumn::Times { form, offset, at },
         None => XColumn::Numbers(numbers),
     })
+}
+
+/// What an `[[allow]]` of a chart figure may name: the figure's title, the chart, one of its
+/// labels as a report names it, or one of its lines (`c.y` for the gridlines and axes,
+/// `c.series[0]`, `c.line[0]`, `c.band[0]`, `c.mark[0]`).
+pub(crate) fn named_in_a_chart(text: &str, chart: &Name) -> Option<ItemRef> {
+    if text == "figure.title" {
+        return Some(ItemRef::Figure);
+    }
+    let rest = text.strip_prefix(chart.as_str())?;
+    if rest.is_empty() {
+        return Some(ItemRef::Box(chart.clone()));
+    }
+    let rest = rest.strip_prefix('.')?;
+    let part = match rest {
+        "subtitle" => ChartPart::Subtitle,
+        "y" => ChartPart::Drawn(Drawn::Grid),
+        "x.title" => ChartPart::XTitle,
+        "y.title" => ChartPart::YTitle,
+        _ => {
+            let (kind, rest) = rest.split_once('[')?;
+            let (first, rest) = rest.split_once(']')?;
+            let n = index(first)?;
+            match (kind, rest) {
+                ("x", "") => ChartPart::XTick(n),
+                ("x", ".period") => ChartPart::XPeriod(n),
+                ("x", ".total") => ChartPart::Total(n),
+                ("y", "") => ChartPart::YTick(n),
+                ("series", "") => ChartPart::Drawn(Drawn::Series(n)),
+                ("series", ".label") => ChartPart::SeriesName(n),
+                ("series", ".value") => ChartPart::SeriesValue(n),
+                ("series", rest) => {
+                    let row = rest.strip_prefix(".value[")?.strip_suffix(']')?;
+                    ChartPart::Value(n, index(row)?)
+                }
+                ("line", "") => ChartPart::Drawn(Drawn::Line(n)),
+                ("line", ".label") => ChartPart::Line(n),
+                ("band", "") => ChartPart::Drawn(Drawn::Band(n)),
+                ("band", ".label") => ChartPart::Band(n),
+                ("mark", "") => ChartPart::Drawn(Drawn::Mark(n)),
+                ("mark", ".label") => ChartPart::Mark(n),
+                ("mark", ".note") => ChartPart::MarkNote(n),
+                _ => return None,
+            }
+        }
+    };
+    Some(ItemRef::Chart(chart.clone(), part))
+}
+
+/// An index as it is written: digits, no sign and no leading zero.
+fn index(text: &str) -> Option<usize> {
+    let n = text.parse::<usize>().ok()?;
+    (n.to_string() == text).then_some(n)
 }
