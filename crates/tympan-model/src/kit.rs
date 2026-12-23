@@ -7,6 +7,7 @@
 //!
 //! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 
+use crate::outline::BoxShape;
 use std::collections::BTreeMap;
 use std::ops::Deref;
 
@@ -146,6 +147,8 @@ pub struct BoxStyle {
     pub color: Option<ColorRole>,
     /// Between a container's heading and its grid.
     pub heading_gap: i32,
+    /// The outline; a container is a rectangle.
+    pub shape: BoxShape,
 }
 
 /// An arrowhead, already scaled for its style's stroke ([source and kit RFC, "A kit"]).

@@ -100,11 +100,18 @@
           "items": {
             "$ref": "#/$defs/route"
           }
+        },
+        "grids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/grid"
+          }
         }
       },
       "required": [
         "items",
-        "routes"
+        "routes",
+        "grids"
       ],
       "additionalProperties": false
     },
@@ -730,6 +737,49 @@
         "role",
         "rect",
         "slot"
+      ],
+      "additionalProperties": false
+    },
+    "grid": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "column_gaps": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "row_gaps": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "columns",
+        "column_gaps",
+        "rows",
+        "row_gaps"
       ],
       "additionalProperties": false
     },

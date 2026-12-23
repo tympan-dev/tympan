@@ -348,6 +348,7 @@ fn head_at(entry: usize, op: &Op, end: Point) -> Option<Drawn> {
             }
         }
         OpKind::Rect { .. }
+        | OpKind::Outline { .. }
         | OpKind::Route { .. }
         | OpKind::Glyphs { .. }
         | OpKind::Rule { .. }
@@ -705,6 +706,22 @@ fn snapped_op(
                 width: scale.stroke(s.width),
             }),
         },
+        OpKind::Outline {
+            rect,
+            shape,
+            unit,
+            fill,
+            stroke,
+        } => OpKind::Outline {
+            rect: scale.rect(*rect),
+            shape: *shape,
+            unit: scale.near(*unit),
+            fill: *fill,
+            stroke: stroke.map(|s| Stroke {
+                color: s.color,
+                width: scale.stroke(s.width),
+            }),
+        },
         OpKind::Route {
             points,
             radius,
@@ -943,7 +960,7 @@ fn grown(r: Rect, by: i32) -> Rect {
 fn painted(drawing_px: &Drawing) -> Painted {
     let mut inside = BTreeMap::new();
     for op in &drawing_px.ops {
-        if let OpKind::Rect { rect, stroke, .. } = &op.kind {
+        if let OpKind::Rect { rect, stroke, .. } | OpKind::Outline { rect, stroke, .. } = &op.kind {
             let border = stroke.map_or(0, |s| s.width);
             // The first is the box's frame.
             inside

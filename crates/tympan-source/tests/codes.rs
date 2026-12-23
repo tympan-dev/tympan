@@ -107,6 +107,12 @@ fixture!(
     "use a multiple of 0.125, such as 0 or 0.125"
 );
 fixture!(
+    s013_shape,
+    "s013-shape.toml",
+    ["S013 box.b.shape 8:9"],
+    "write rectangle, cylinder, document, hexagon, queue"
+);
+fixture!(
     s014,
     "s014-port.toml",
     ["S014 edge[0].from_port 13:13"],

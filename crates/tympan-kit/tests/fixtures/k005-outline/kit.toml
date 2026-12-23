@@ -1,0 +1,10 @@
+# A cylinder whose text would run into its cap.
+kit = 1
+name = "house"
+extends = "tympan"
+
+[box.store]
+shape = "cylinder"
+radius = 0
+stroke = 1
+padding = [12, 20]

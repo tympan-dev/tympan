@@ -62,6 +62,12 @@ impl B {
 pub enum Shape {
     /// A box: the outer rectangle and how thick its border is.
     Frame { rect: B, border: f64 },
+    /// A shaped box: the rectangle round its ink, and its outline as a closed polyline.
+    Shaped {
+        rect: B,
+        border: f64,
+        outline: Vec<(f64, f64)>,
+    },
     /// A route: its straight legs and bends, in order, and its ends.
     Line {
         pieces: Vec<Piece>,
@@ -406,6 +412,36 @@ fn dot(element: &str) -> Shape {
     }
 }
 
+/// The first path of a shaped box: its outline, in straight steps.
+fn shaped(element: &str) -> Shape {
+    let path = element.split("<path").nth(1).expect("an outline");
+    let d = attribute(path, "d").expect("d");
+    let border = attribute(path, "stroke-width").map_or(0.0, |w| w.parse().expect("a width"));
+    let mut outline: Vec<(f64, f64)> = Vec::new();
+    for (letter, n) in commands(d) {
+        match letter {
+            'M' | 'L' => outline.push((n[0], n[1])),
+            'C' => {
+                let from = *outline.last().expect("a start");
+                let xs = [from.0, n[0], n[2], n[4]];
+                let ys = [from.1, n[1], n[3], n[5]];
+                for step in 1..=64 {
+                    let t = f64::from(step) / 64.0;
+                    outline.push((at(&xs, t), at(&ys, t)));
+                }
+            }
+            'Z' => {}
+            other => panic!("`{other}` in an outline: {d}"),
+        }
+    }
+    let rect = outline_bounds(d).grown(border / 2.0);
+    Shape::Shaped {
+        rect,
+        border,
+        outline,
+    }
+}
+
 fn symbol(element: &str) -> Shape {
     let origin = argument(
         attribute(element, "transform").expect("a transform"),
@@ -477,6 +513,7 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                     Shape::Frame { rect, border }
                 }
             }
+            OpKind::Outline { .. } => shaped(body.next().expect("a shaped box")),
             OpKind::Route { .. } => route(body.next().expect("a route")),
             OpKind::Polygon { .. } => {
                 let element = body.next().expect("a polygon");

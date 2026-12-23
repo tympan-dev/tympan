@@ -62,7 +62,7 @@ lane = "below"
 | Table | Keys |
 |---|---|
 | `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (refused for now) |
-| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `style`, `text` |
+| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`), `style`, `text` |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
 | `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
 
@@ -138,8 +138,8 @@ and nothing else. In JSON this is `changes`; an unusable old version is the erro
 **Look hard at `rerouted`.** Edges are routed afresh on every run, so an edit can send one
 another way where the old one no longer fits or now collides. Pin it with `lane`, `from_port` or `to_port`.
 
-**A longer edge label with nothing else moving.** Take the gap as it is now (the next box's
-`x` minus this box's `x + width`, from `check --geometry`), pin it in `column_gap`, and break
+**A longer edge label with nothing else moving.** Take the gap as it is now (`column_gaps` in
+`geometry.grids`, from `check --geometry`), pin it in `column_gap`, and break
 the label with `\n` until `check` passes (G004 says by how much it is too wide; a gap holds a
 label about 20 narrower than itself). The gap above was 104 before the edit:
 
@@ -266,7 +266,7 @@ numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00`.
 (`nan`, an empty cell) leaves a gap. `y` takes `from`, `to`, `title` and `unit`, written in
 labels; a series takes `end_label = false`; a mark's `x` is a value, `"max"` or `"min"` (with
 `series` if several); `size = [width, height]`. Up to 8 series. Labels place themselves. Not yet:
-several charts, `[[allow]]`, data files under `md` or `--themes`, log axes.
+several charts, `[[allow]]`, log axes.
 
 ## In Markdown
 

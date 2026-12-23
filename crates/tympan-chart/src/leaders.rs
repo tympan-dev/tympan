@@ -41,6 +41,7 @@ pub(crate) fn over(drawing: &Drawing) -> Vec<(usize, usize)> {
             | OpKind::Polygon { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Rule { .. }
+            | OpKind::Outline { .. }
             | OpKind::Symbol { .. } => {}
         }
     }

@@ -271,11 +271,12 @@ fn absent_values_are_null_and_geometry_is_left_out() {
             slot: None,
         }],
         routes: Vec::new(),
+        grids: Vec::new(),
     });
     let json = serde_json::to_string(&report).unwrap();
     assert!(
         json.ends_with(
-            r#""geometry":{"items":[{"id":"badge","role":"box","rect":{"x":1,"y":0,"width":2,"height":0.5},"slot":null}],"routes":[]}}"#
+            r#""geometry":{"items":[{"id":"badge","role":"box","rect":{"x":1,"y":0,"width":2,"height":0.5},"slot":null}],"routes":[],"grids":[]}}"#
         ),
         "{json}"
     );
