@@ -1,4 +1,4 @@
-//! A figure that paints across the round corner of a box is not drawn (K008): the checker takes
+//! A figure that paints across the round corner of a box is not drawn (K009): the checker takes
 //! the inside of a border to be a rectangle.
 
 use std::collections::BTreeSet;
@@ -46,7 +46,7 @@ pub(crate) fn crossed(figure: &Figure, kit: &Kit, placed: &Placed) -> Vec<Diagno
                 }
                 None => message.push_str(". Give it more padding, or a smaller radius."),
             }
-            let mut diagnostic = Diagnostic::new(Code::K008, message);
+            let mut diagnostic = Diagnostic::new(Code::K009, message);
             let item = ItemRef::Box(name.clone());
             let subject = match (own, decl) {
                 (Some(padding), _) => {

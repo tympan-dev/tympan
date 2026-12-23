@@ -81,7 +81,7 @@ pub(crate) fn symbols(
 /// What a drawing paints across the round corner of a box, as (what, the box): words, a symbol,
 /// or a box inside, whose own corner is round too.
 ///
-/// A kit keeps its padding clear of the corner (K008). A container's own padding may still be
+/// A kit keeps its padding clear of the corner (K009). A container's own padding may still be
 /// short of that, and rounding radius, border and places to whole pixels may take back the little
 /// there was to spare, so both drawings are looked at.
 pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {

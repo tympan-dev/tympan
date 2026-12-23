@@ -5,6 +5,16 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- Math in labels: with `math = true` in `[figure]`, what stands between `$` in any text of a
+  diagram or a chart is set as math from a LaTeX subset (scripts, Greek, operators, fractions,
+  roots, sums with limits, growing delimiters, accents) in Noto Sans Math. What cannot be set is
+  refused (T002 to T006, K008) with a tried fix where there is one; letters of a word set as
+  math (W012) and a forgotten switch (W013) are warnings. `tympan guide math` is the guide to it,
+  and a kit names its math font in `[math]`
+  ([#95](https://github.com/tympan-dev/tympan/issues/95)).
+
 ### Fixed
 
 - A symbol and its words that came to touch at a snapped width were reported `ok`, most easily
@@ -14,7 +24,7 @@ on Linux x86_64 only.
   ([#208](https://github.com/tympan-dev/tympan/issues/208)).
 - Words, a symbol or a box inside were drawn across the round corner of a box, and reported
   `ok`, where the radius was large beside the padding. A kit whose corner reaches into a box
-  style's padding is now refused (K008, naming the least padding, with a tried fix), and so is a
+  style's padding is now refused (K009, naming the least padding, with a tried fix), and so is a
   container whose own `padding` lets something cross, as `padding = 0` does with the built-in
   kit ([#215](https://github.com/tympan-dev/tympan/issues/215)).
 

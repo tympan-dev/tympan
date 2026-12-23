@@ -229,21 +229,17 @@ impl Setter<'_> {
         }
     }
 
-    /// Which of the font's script forms draws `text`. A bold label takes them at every size,
-    /// where the first matches its letters' weight and the second its signs'.
+    /// Which of the font's script forms draws `text`. A bold label takes the heaviest at
+    /// every size, for letters, digits and signs alike: whatever a sign lacks, a letter or a
+    /// digit beside it keeps its weight.
     fn form(&self, text: &str, style: Style) -> u8 {
         let sign = !text.starts_with(char::is_alphanumeric);
-        let step = if !self.bold || text.starts_with(bold_alphabet) || sign && self.plain_signs {
-            0
-        } else if sign {
-            2
-        } else {
-            1
-        };
-        if self.bold {
-            style.level.saturating_add(step).min(2)
-        } else {
+        if !self.bold {
             self.regular(style)
+        } else if text.starts_with(bold_alphabet) || sign && self.plain_signs {
+            style.level.min(2)
+        } else {
+            2
         }
     }
 
@@ -302,15 +298,15 @@ impl Setter<'_> {
 
     /// `text` in one of the font's script forms, every character found.
     fn shape(&self, text: &str, form: u8) -> Result<Buffer, MathError> {
-        self.shape_with(text, "ssty", u32::from(form))
+        self.shape_with(text, &[("ssty", u32::from(form))])
     }
 
-    /// `text` with one feature of the font set, or none when `value` is 0.
-    fn shape_with(&self, text: &str, tag: &str, value: u32) -> Result<Buffer, MathError> {
-        let features: Vec<Feature> = (value > 0)
-            .then(|| Feature::new(tag, value))
-            .flatten()
-            .into_iter()
+    /// `text` with features of the font set; one whose value is 0 is left out.
+    fn shape_with(&self, text: &str, set: &[(&str, u32)]) -> Result<Buffer, MathError> {
+        let features: Vec<Feature> = set
+            .iter()
+            .filter(|(_, value)| *value > 0)
+            .filter_map(|&(tag, value)| Feature::new(tag, value))
             .collect();
         let shaped = shape_buffer(&self.font, text, &features)?;
         if let Some(byte) = first_missing(&self.font, text, &shaped) {

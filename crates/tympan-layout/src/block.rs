@@ -128,9 +128,13 @@ impl Block {
         // The lowest ink so far, and the lowest of anything.
         let mut floor = None;
         let mut bottom = 0;
+        // Whether the line above reaches below its line box.
+        let mut deep = false;
         for shaped in measure.shape_lines(text, style)? {
-            let ascent = i64::from(shaped.ascent);
-            let descent = i64::from(shaped.descent);
+            // A formula taller than its line opens the line box for itself.
+            let (over, under) = (i64::from(shaped.over), i64::from(shaped.under));
+            let ascent = sub(i64::from(shaped.ascent), over);
+            let descent = sub(i64::from(shaped.descent), under);
             let advance = i64::from(shaped.advance);
             // Tracking follows the last glyph too and is not part of what the eye centres.
             let visible = sub(advance, tracking).max(0);
@@ -141,7 +145,7 @@ impl Block {
             };
             let ink = shaped.ink;
             let inked = ink.x0 < ink.x1 && ink.y0 < ink.y1;
-            let mut top = block.height;
+            let mut top = add(block.height, over);
             let mut baseline = add(
                 top,
                 add(half(sub(line_height, add(ascent, descent))), ascent),
@@ -149,15 +153,17 @@ impl Block {
             if inked {
                 // Only ink that would not fit under the line above moves a line.
                 let ink_top = add(baseline, i64::from(ink.y0));
-                let lower = drop_for(floor, ink_top);
+                let air = if over > 0 || deep { air(style) } else { 0 };
+                let lower = drop_for(floor.map(|f| add(f, air)), ink_top);
                 top = add(top, lower);
                 baseline = add(baseline, lower);
                 let lowest_ink = add(baseline, i64::from(ink.y1));
                 floor = Some(floor.map_or(lowest_ink, |f: i64| f.max(lowest_ink)));
             }
-            block.height = add(top, line_height);
-            let mut highest = sub(baseline, ascent);
-            let mut lowest = add(baseline, descent);
+            block.height = add(add(top, line_height), under);
+            deep = under > 0;
+            let mut highest = sub(sub(baseline, ascent), over);
+            let mut lowest = add(add(baseline, descent), under);
             let mut leftmost = x;
             let mut rightmost = add(x, visible);
             if inked {
@@ -179,6 +185,27 @@ impl Block {
         }
         Ok(block)
     }
+}
+
+/// The least room between the ink of a line that a formula made taller and the ink next to it,
+/// as TeX's `\lineskip` keeps, though wider: half an em.
+pub(crate) fn air(style: &TextStyle) -> i64 {
+    half(i64::from(style.size).max(0))
+}
+
+/// How much further down a note starts than its line boxes say, `apart` below the label's,
+/// when a formula makes either of the two facing lines tall.
+fn parting(label: &Block, note: &Block, apart: i64, style: Option<&TextStyle>) -> i64 {
+    let (Some(last), Some(first), Some(style)) = (label.lines.last(), note.lines.first(), style)
+    else {
+        return 0;
+    };
+    if last.shaped.under <= 0 && first.shaped.over <= 0 {
+        return 0;
+    }
+    let lowest = add(last.baseline, i64::from(last.shaped.ink.y1));
+    let highest = add(add(apart, first.baseline), i64::from(first.shaped.ink.y0));
+    up_whole(sub(air(style), sub(highest, lowest))).max(0)
 }
 
 /// A label and its note, one block. Either may be absent.
@@ -213,6 +240,7 @@ impl Caption {
                 .transpose()
                 .map_err(|e| (is_note, e))
         };
+        let note_style = note.map(|(_, style)| style);
         let label = block(label, false)?;
         let note = block(note, true)?;
 
@@ -229,7 +257,10 @@ impl Caption {
             None => (bleed, 0),
         };
         let note_top = match (&label, &note) {
-            (Some(l), Some(n)) => add(label_end, add(l.below, n.above)),
+            (Some(l), Some(n)) => {
+                let top = add(label_end, add(l.below, n.above));
+                add(top, parting(l, n, sub(top, bleed), note_style))
+            }
             _ => bleed,
         };
         let end = match &note {
@@ -265,5 +296,67 @@ impl Caption {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.label.is_none() && self.note.is_none()
+    }
+}
+
+#[cfg(test)]
+mod air_tests {
+    use tympan_model::geom::Rect;
+    use tympan_model::kit::{FontId, TextStyle};
+    use tympan_model::text::{Line, Measure, TextError};
+
+    use super::{Caption, Flush, add, sub};
+
+    const EM: i32 = 12 * 1024;
+
+    /// A line with a `^` is one a formula made an em taller.
+    struct Tall;
+
+    impl Measure for Tall {
+        fn shape(&self, line: &str, _: &TextStyle) -> Result<Line, TextError> {
+            let over = if line.contains('^') { EM } else { 0 };
+            Ok(Line {
+                parts: Vec::new(),
+                advance: EM,
+                ascent: EM * 3 / 4 + over,
+                descent: EM / 4,
+                ink: Rect {
+                    x0: 0,
+                    y0: -(EM * 7 / 10) - over,
+                    x1: EM,
+                    y1: EM / 4,
+                },
+                over,
+                under: 0,
+            })
+        }
+    }
+
+    /// The room between the label's ink and the note's.
+    fn apart(note: &str) -> i64 {
+        let style = TextStyle {
+            font: FontId(0),
+            size: EM,
+            weight: 400,
+            optical_size: None,
+            tracking: 0,
+            features: Vec::new(),
+            line_height: EM,
+            uppercase: false,
+        };
+        let texts = (Some(("a", &style)), Some((note, &style)));
+        let made = Caption::shape(texts.0, texts.1, Flush::Left, &Tall).expect("shaped");
+        let (label, note) = (made.label.expect("label"), made.note.expect("note"));
+        let lowest = add(made.label_top, label.lines[0].baseline + i64::from(EM / 4));
+        let highest = add(made.note_top, note.lines[0].baseline);
+        sub(add(highest, i64::from(note.lines[0].shaped.ink.y0)), lowest)
+    }
+
+    #[test]
+    fn a_tall_note_keeps_half_an_em_from_its_label() {
+        let style_size = i64::from(EM);
+        assert!(apart("b^") >= style_size / 2, "{}", apart("b^"));
+        // An ordinary note stands where its line boxes put it.
+        assert!(apart("b") < style_size / 2, "{}", apart("b"));
     }
 }

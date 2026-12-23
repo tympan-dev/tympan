@@ -28,11 +28,11 @@ fn check(dir: &Path, kit: bool) -> Value {
     serde_json::from_slice(&command.output().unwrap().stdout).unwrap()
 }
 
-/// The one K008 of `report`, and the value its tried fix writes.
+/// The one K009 of `report`, and the value its tried fix writes.
 fn fixed(report: &Value) -> &str {
     let found = report["diagnostics"].as_array().unwrap();
     assert_eq!(found.len(), 1, "{report}");
-    assert_eq!(found[0]["code"], "K008", "{report}");
+    assert_eq!(found[0]["code"], "K009", "{report}");
     let fix = &found[0]["fixes"][0];
     assert_eq!(fix["result"]["ok"], true, "{report}");
     fix["edits"][0]["value"].as_str().unwrap()
