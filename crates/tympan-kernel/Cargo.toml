@@ -28,6 +28,8 @@ exclude = [
     "{impl core::cmp::Eq for tympan_kernel::scene::Allow}",
     "{impl core::cmp::PartialEq<_> for tympan_kernel::scene::Finding}",
     "{impl core::cmp::Eq for tympan_kernel::scene::Finding}",
+    "{impl core::cmp::PartialEq<_> for tympan_kernel::scene::Stroke}",
+    "{impl core::cmp::Eq for tympan_kernel::scene::Stroke}",
     "{impl core::cmp::PartialEq<_> for tympan_kernel::scene::Scene}",
     "{impl core::cmp::Eq for tympan_kernel::scene::Scene}",
     "{impl core::cmp::PartialEq<_> for tympan_kernel::scene::Admitted}",

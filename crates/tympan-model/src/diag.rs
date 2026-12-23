@@ -191,6 +191,7 @@ codes! {
     G012 = Geometry 12 "No route without a lane.";
     G013 = Geometry 13 "A label touches a line or a point of a chart.";
     G014 = Geometry 14 "A value outside the stated range of an axis.";
+    G015 = Geometry 15 "Bars that do not start at zero.";
     G016 = Geometry 16 "A leader of a chart runs over a point or another leader.";
     G017 = Geometry 17 "A line ends where the outline of its box is not.";
     A001 = Allow 1 "An exception that matches nothing.";
@@ -203,6 +204,7 @@ codes! {
     W007 = Taste 7 "Two reference levels of a chart too close to tell apart.";
     W008 = Taste 8 "Two series given colours that look alike.";
     W009 = Taste 9 "More data points than pixels to show them.";
+    W010 = Taste 10 "A series of a chart hidden under another.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -241,6 +243,9 @@ impl Code {
             Rule::EdgeOverlap => Code::G007,
             Rule::EdgeOverLabel => Code::G008,
             Rule::RouteBroken => Code::G009,
+            Rule::StrokeOutsideCanvas => Code::G001,
+            Rule::StrokeOutsideParent => Code::G002,
+            Rule::LabelOnStroke => Code::G013,
             Rule::UnusedAllow => Code::A001,
         }
     }
@@ -725,6 +730,8 @@ pub struct Geometry {
 /// [charts RFC, "Report and codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#report-and-codes
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct ChartSummary {
+    /// `line` or `bar`.
+    pub kind: String,
     /// Its id.
     pub id: String,
     /// The rows of its data.

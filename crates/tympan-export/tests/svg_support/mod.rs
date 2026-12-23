@@ -185,7 +185,7 @@ pub fn a_line_of_text() -> Op {
     Op {
         item: 7,
         kind: OpKind::Glyphs {
-            run: run(&[1, 2, 3, 0, 1, 3], 24 * U),
+            line: run(&[1, 2, 3, 0, 1, 3], 24 * U).into(),
             origin: u(48, 64),
             color: INK,
         },

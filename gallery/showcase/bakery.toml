@@ -1,0 +1,149 @@
+[figure]
+title = "The bakery, from midnight to the first customer"
+alt = "Overnight the starter and flour become dough, which rests cold. Before dawn it is shaped, proved and baked. In the morning loaves go to the shelf and the delivery bicycle, and what is left over becomes tomorrow's crumbs."
+areas = """
+stores  night  dawn  morning  town
+"""
+column_gap = 80
+
+[box.stores]
+align = "stretch"
+label = "Stores"
+areas = """
+flour
+starter
+water
+"""
+[box.flour]
+label = "Flour"
+shape = "cylinder"
+color = "slate"
+[box.starter]
+label = "Starter"
+shape = "cylinder"
+color = "jade"
+[box.water]
+label = "Well water"
+shape = "cylinder"
+color = "cyan"
+
+[box.night]
+align = "stretch"
+label = "Night"
+areas = """
+mix
+fold
+rest
+"""
+[box.mix]
+label = "Mix"
+color = "iris"
+[box.fold]
+label = "Fold"
+note = "four times"
+color = "iris"
+[box.rest]
+label = "Cold rest"
+note = "eight hours"
+color = "blue"
+
+[box.dawn]
+align = "stretch"
+label = "Before dawn"
+areas = """
+shape
+prove
+oven
+"""
+[box.shape]
+label = "Shape"
+color = "iris"
+[box.prove]
+label = "Prove"
+note = "in baskets"
+color = "iris"
+[box.oven]
+label = "Oven"
+note = "250 °C, steam"
+color = "red"
+
+[box.morning]
+align = "stretch"
+label = "Morning"
+areas = """
+crumbs
+shelf
+bicycle
+"""
+[box.shelf]
+label = "Shop shelf"
+color = "orange"
+[box.bicycle]
+label = "Delivery bicycle"
+color = "orange"
+[box.crumbs]
+label = "Crumb jar"
+note = "yesterday's loaves"
+color = "slate"
+
+[box.town]
+label = "Town"
+align = "stretch"
+areas = """
+neighbours
+school
+cafe
+"""
+[box.neighbours]
+label = "Neighbours"
+color = "pink"
+[box.school]
+label = "School lunch"
+color = "pink"
+[box.cafe]
+label = "Quay café"
+color = "pink"
+
+[[edge]]
+from = "stores"
+to = "mix"
+[[edge]]
+from = "mix"
+to = "fold"
+[[edge]]
+from = "fold"
+to = "rest"
+[[edge]]
+from = "rest"
+to = "shape"
+[[edge]]
+from = "shape"
+to = "prove"
+[[edge]]
+from = "prove"
+to = "oven"
+[[edge]]
+from = "oven"
+to = "shelf"
+[[edge]]
+from = "oven"
+to = "bicycle"
+[[edge]]
+from = "shelf"
+to = "crumbs"
+[[edge]]
+from = "shelf"
+to = "neighbours"
+[[edge]]
+from = "bicycle"
+to = "school"
+[[edge]]
+from = "bicycle"
+to = "cafe"
+[[edge]]
+from = "cafe"
+to = "stores"
+label = "tomorrow's orders"
+color = "red"
+style = "dashed"
+lane = "below"

@@ -16,7 +16,7 @@ use crate::changes::crossed;
 use crate::findings::number;
 use crate::fixes::{apply, assign};
 use crate::pipeline::{canvas_of, routes};
-use crate::{contrast, detour, gaps};
+use crate::{contrast, crossing, detour, gaps};
 
 /// The width a page shows a figure at, and the least height in its pixels that the text of a
 /// label should keep there.
@@ -60,11 +60,11 @@ fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i64> {
         .ops
         .iter()
         .filter_map(|op| {
-            let OpKind::Glyphs { run, .. } = &op.kind else {
+            let OpKind::Glyphs { line, .. } = &op.kind else {
                 return None;
             };
             let counted = all || !heading(placed.items().get(op.item));
-            counted.then(|| i64::from(run.size))
+            counted.then(|| line.runs().map(|run| i64::from(run.size)).min())?
         })
         .min()
 }
@@ -370,6 +370,7 @@ pub(crate) fn warnings(
     work: u64,
 ) -> Vec<Diagnostic> {
     let mut found = crossings(figure, placed);
+    let crossed = found.len();
     found.extend(small_type(figure, placed));
     found.extend(contrast::findings(figure, placed, theme));
     for other in ["light", "dark"].into_iter().filter(|&t| t != theme) {
@@ -386,6 +387,9 @@ pub(crate) fn warnings(
         };
         found.extend(needless_bends(figure, placed, &mut tries));
         found.extend(detour::findings(figure, placed, &mut tries));
+        if let Some(found) = found.get_mut(..crossed) {
+            crossing::offer(figure, placed, &mut tries, found);
+        }
         found.extend(gaps::findings(figure, placed, &mut tries));
     }
     debug_assert!(found.iter().all(|d| d.severity() == Severity::Warning));

@@ -123,11 +123,11 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | `readings` steps up in an S where the others draw it straight; `water` and `water now` meet the valve at different heights, and `water now` leaves the phone at its rounded corner |
+| Tympan | none seen |
 | D2 | white patches behind labels; padding differs between the three frames; small type |
 | Typst | frame headings crowd each other and the first row |
 
-**Verdict:** Typst: its lines are level and straight, and ours are not. We had already rearranged our figure after seeing Typst's, because the first arrangement sent `water now` the long way round under the whole site; with the same arrangement and no override, Typst's is still the better drawing.
+**Verdict:** even with Typst: both draw every line straight but `alerts`, which turns once into the phone, and `water` and `water now` enter the valve at its middle. Layout moves the tank, the climate unit and the phone to stand level by itself; the source has no override.
 
 [Tympan source](../tympan/06-greenhouse.toml).
 
@@ -177,11 +177,11 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | the `replants` edge is short and its label sits close |
+| Tympan | none seen |
 | D2 | the store dwarfs the other boxes |
 | Typst | none seen |
 
-**Verdict:** Typst, narrowly: its `replants` edge has room. All three read well.
+**Verdict:** even with Typst: all three read well, and the `replants` edge of ours now has room.
 
 [Tympan source](../tympan/09-seed-library.toml).
 

@@ -58,7 +58,7 @@ impl Out {
     ) {
         let mut ink: Option<(i64, i64, i64, i64)> = None;
         for line in &block.lines {
-            let run = line.run.ink;
+            let run = line.shaped.ink;
             if run.x0 >= run.x1 || run.y0 >= run.y1 {
                 continue;
             }
@@ -83,9 +83,10 @@ impl Out {
         };
         let index = self.push(item, what);
         for line in &block.lines {
-            if !line.run.glyphs.is_empty() {
+            if !line.shaped.is_blank() {
                 let (x, y) = (add(anchor, line.x), add(top, line.baseline));
-                self.ops.push(draw::glyphs(index, &line.run, x, y, color));
+                self.ops
+                    .push(draw::glyphs(index, &line.shaped, x, y, color));
             }
         }
     }
@@ -153,6 +154,7 @@ pub(crate) fn scene(
         items,
         edges,
         allows: Vec::new(),
+        strokes: Vec::new(),
     }
 }
 

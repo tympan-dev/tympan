@@ -3,7 +3,7 @@
 
 use tympan_model::geom::Rect;
 use tympan_model::kit::TextStyle;
-use tympan_model::text::{Measure, Run};
+use tympan_model::text::{Line, Measure, Part};
 
 /// The glyph and advance of each digit of one style, the advance in font units.
 pub(crate) struct Digits {
@@ -15,8 +15,8 @@ impl Digits {
     pub(crate) fn of(measure: &dyn Measure, style: &TextStyle) -> Digits {
         let glyphs: Vec<(u16, i32)> = ('0'..='9')
             .filter_map(|digit| {
-                let run = measure.shape(&format!("{digit}{digit}"), style).ok()?;
-                match run.glyphs.as_slice() {
+                let line = measure.shape(&format!("{digit}{digit}"), style).ok()?;
+                match line.runs().next()?.glyphs.as_slice() {
                     [a, b] => Some((a.id, b.x.saturating_sub(a.x))),
                     _ => None,
                 }
@@ -26,9 +26,12 @@ impl Digits {
         Digits { glyphs, cell }
     }
 
-    /// Widens every digit of `run` to the cell. The ink bound grows with the glyphs that move,
-    /// so it still holds them all.
-    pub(crate) fn even(&self, run: &mut Run) {
+    /// Widens every digit of a line of one run to the cell. The ink bound grows with the glyphs
+    /// that move, so it still holds them all.
+    pub(crate) fn even(&self, line: &mut Line) {
+        let [Part::Run { run, .. }] = line.parts.as_mut_slice() else {
+            return;
+        };
         let mut moved = 0_i32;
         let (mut least, mut most) = (0_i32, 0_i32);
         for glyph in &mut run.glyphs {
@@ -58,6 +61,7 @@ impl Digits {
             run.ink = ink;
         }
         run.advance = run.advance.saturating_add(to(up(moved)));
+        (line.ink, line.advance) = (run.ink, run.advance);
     }
 }
 
@@ -65,7 +69,7 @@ impl Digits {
 mod tests {
     use tympan_model::geom::Rect;
     use tympan_model::kit::FontId;
-    use tympan_model::text::{FontInstance, Glyph, Run};
+    use tympan_model::text::{FontInstance, Glyph, Line, Run};
 
     use super::Digits;
 
@@ -77,7 +81,7 @@ mod tests {
             y: 0,
             cluster: 0,
         };
-        let mut run = Run {
+        let mut line = Line::from(Run {
             text: "1.0".to_owned(),
             instance: FontInstance {
                 font: FontId(0),
@@ -91,14 +95,14 @@ mod tests {
             ascent: 800,
             descent: 200,
             ink: Rect::new(0, -700, 1100, 0).expect("a rectangle"),
-        };
+        });
         let digits = Digits {
             glyphs: vec![(1, 300), (2, 600)],
             cell: 600,
         };
-        digits.even(&mut run);
-        let at: Vec<i32> = run.glyphs.iter().map(|g| g.x).collect();
+        digits.even(&mut line);
+        let at: Vec<i32> = line.runs().flat_map(|r| &r.glyphs).map(|g| g.x).collect();
         assert_eq!(at, [150, 600, 800]);
-        assert_eq!((run.advance, run.ink.x0, run.ink.x1), (1400, 0, 1400));
+        assert_eq!((line.advance, line.ink.x0, line.ink.x1), (1400, 0, 1400));
     }
 }

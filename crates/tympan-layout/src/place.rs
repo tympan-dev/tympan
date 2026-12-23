@@ -2,7 +2,7 @@
 //! from the innermost out and place them from the outermost in. Arranging again with a larger
 //! [`Demand`] reshapes no text.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
 use tympan_kernel::tracks::Placed as Track;
@@ -13,6 +13,7 @@ use tympan_model::geom::Insets;
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
 use tympan_model::near;
+use tympan_model::outline::BoxShape;
 use tympan_model::span::{Located, Span};
 use tympan_model::text::{Measure, TextError};
 
@@ -238,11 +239,16 @@ impl<'a> Measured<'a> {
                 {
                     let (width, height) = b.head();
                     let inset = Sides::new(b.style.padding, b.style.stroke);
+                    // The least box whose outline holds the words and what is kept clear.
+                    let content = (add(width, inset.across()), add(height, inset.down()));
+                    let least = b.style.shape.size(content);
                     let natural = Size {
-                        width: add(width, inset.across()),
-                        height: add(height, inset.down()),
+                        width: least.0,
+                        height: least.1,
                     };
-                    sizes.insert(&area.name, asked(demand, b.decl, natural));
+                    let size = asked(demand, b.decl, natural);
+                    let size = self.shaped(b, content, size, &mut found);
+                    sizes.insert(&area.name, size);
                 }
             }
             self.level_rows(grid, &mut sizes);
@@ -271,6 +277,89 @@ impl<'a> Measured<'a> {
             return Err(found);
         }
         self.place(&sizes, &sized, nudged)
+    }
+
+    /// The size of a box of a shape that asks more than its words' rectangle: a circle is as
+    /// wide as high, a side the author left free grows until the outline holds the words, and
+    /// a box whose fixed sides cannot hold them is refused.
+    fn shaped(
+        &self,
+        b: &MeasuredBox<'_>,
+        content: (i64, i64),
+        size: Size,
+        found: &mut Vec<Diagnostic>,
+    ) -> Size {
+        let shape = b.style.shape;
+        let fixed = (&b.decl.width, &b.decl.height);
+        let mut size = size;
+        if shape == BoxShape::Circle {
+            let across = size.width.max(size.height);
+            if fixed.0.is_none() {
+                size.width = across;
+            }
+            if fixed.1.is_none() {
+                size.height = across;
+            }
+        }
+        let holds = |size: Size| shape.holds((size.width, size.height), content);
+        // Outlines that are their own rectangle are left to the checker, as ever.
+        if shape.size(content) == content || holds(size) {
+            return size;
+        }
+        let grown = |size: Size, by: i64| match fixed {
+            (Some(_), None) => Size {
+                height: add(size.height, by),
+                ..size
+            },
+            (None, Some(_)) => Size {
+                width: add(size.width, by),
+                ..size
+            },
+            _ => size,
+        };
+        // Larger holds whatever smaller does, so the least growth is found by halving.
+        let (mut short, mut enough) = (0, floor_whole(i64::from(CANVAS_LIMIT)));
+        if holds(grown(size, enough)) {
+            while sub(enough, short) > even_up(1) {
+                let middle = even_up(half(add(short, enough)));
+                if holds(grown(size, middle)) {
+                    enough = middle;
+                } else {
+                    short = middle;
+                }
+            }
+            return grown(size, enough);
+        }
+        let Some(side) = fixed.0.as_ref().or(fixed.1.as_ref()) else {
+            return size;
+        };
+        let (key, at) = if fixed.0.is_some() {
+            ("width", side)
+        } else {
+            ("height", side)
+        };
+        let least = shape.size(content);
+        let name = &b.decl.name.value;
+        let message = format!(
+            "The words of '{name}' do not fit inside its {} at the size it is fixed at: it \
+             needs {} by {} (set here: {} = {}).",
+            shape.name(),
+            needed(least.0),
+            needed(least.1),
+            at.path,
+            written(floor_whole(i64::from(at.value).max(0))),
+        );
+        let mut diagnostic = Diagnostic::new(Code::G010, message);
+        let item = ItemRef::Box(name.clone());
+        diagnostic
+            .subjects
+            .push(self.figure.subject(Some(&item), &at.path, at.span));
+        let measurements = &mut diagnostic.measurements;
+        let of = |(w, h): (i64, i64)| if key == "width" { w } else { h };
+        measurements.set("content", Units(to_i32(of(least))));
+        measurements.set("fixed", Units(to_i32(of((size.width, size.height)))));
+        found.push(diagnostic);
+        size
     }
 
     /// Padding the author gave a container is room its fixed size may not eat into.
@@ -331,6 +420,19 @@ impl<'a> Measured<'a> {
                     .get(&area.name)
                     .is_some_and(|b| b.decl.container.is_none() && b.decl.height.is_none())
         };
+        // In a row with a shape much taller than its words, the others are not made as tall.
+        let swollen: BTreeSet<usize> = grid
+            .areas
+            .value
+            .areas()
+            .iter()
+            .filter(|a| {
+                self.boxes
+                    .get(&a.name)
+                    .is_some_and(|b| b.style.shape.swells())
+            })
+            .map(|a| a.row)
+            .collect();
         let mut tallest: BTreeMap<usize, i64> = BTreeMap::new();
         for area in grid.areas.value.areas().iter().filter(|a| plain(a)) {
             if let Some(size) = sizes.get(&area.name) {
@@ -349,7 +451,7 @@ impl<'a> Measured<'a> {
             .value
             .areas()
             .iter()
-            .filter(|a| plain(a) && !kept(a))
+            .filter(|a| plain(a) && !kept(a) && !swollen.contains(&a.row))
         {
             if let (Some(size), Some(&height)) = (sizes.get_mut(&area.name), tallest.get(&area.row))
             {
@@ -599,12 +701,13 @@ impl<'a> Measured<'a> {
                 let (across, down) = overrides::alignment(b.decl);
                 // A box fills the width of its cell unless it has one of its own or the
                 // author gave it a place in the cell.
-                let w = if b.decl.width.is_some() || overrides::placed(across) {
+                let own = !b.style.shape.stretches();
+                let w = if own || b.decl.width.is_some() || overrides::placed(across) {
                     size.width
                 } else {
                     sub(right, left)
                 };
-                let h = if down == Some(Align::Stretch) && b.decl.height.is_none() {
+                let h = if !own && down == Some(Align::Stretch) && b.decl.height.is_none() {
                     sub(bottom, top)
                 } else {
                     size.height

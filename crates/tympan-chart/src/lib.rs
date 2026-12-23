@@ -17,12 +17,13 @@ pub mod stroke;
 use std::collections::BTreeMap;
 
 use tympan_kernel::{Role, Scene};
-use tympan_model::chart::Chart;
+use tympan_model::chart::{Chart, Kind};
 use tympan_model::diag::{ChartSummary, Code, Diagnostic, SeriesSummary};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
-use tympan_model::geom::Rect;
-use tympan_model::id::ItemTable;
+use tympan_model::geom::{Point, Rect};
+use tympan_model::id::{ChartPart, ItemRef, ItemTable};
+use tympan_model::kit::Rgb8;
 use tympan_model::span::Span;
 
 pub use place::{Widening, place, widenings};
@@ -78,6 +79,7 @@ pub fn findings(
     }
     found.extend(merged(figure, chart, drawing));
     found.extend(alike(figure, chart, drawing));
+    found.extend(hidden(figure, chart, drawing));
     for (group, over) in leaders::over(&drawing.ops).into_iter().take(SHOWN) {
         let mut diagnostic = Diagnostic::new(
             Code::G016,
@@ -143,6 +145,104 @@ pub fn findings(
             touching = touching.saturating_add(1);
         }
     }
+    found.extend(on_bars(figure, chart, scene, items, drawing));
+    found
+}
+
+/// The fill of each bar, in drawing order, with its series and row.
+fn bars<'a>(
+    chart: &'a Chart,
+    drawing: &'a Drawing,
+) -> impl Iterator<Item = ((usize, usize), Rect, Rgb8)> + 'a {
+    let which = match chart.kind {
+        Kind::Bar => place::fills(chart),
+        Kind::Line => Vec::new(),
+    };
+    let fills = drawing.ops.iter().filter_map(|op| match &op.kind {
+        OpKind::Polygon { points, fill } => {
+            let (a, b) = (points.first()?, points.get(2)?);
+            let rect = Rect {
+                x0: a.x.min(b.x),
+                y0: a.y.min(b.y),
+                x1: a.x.max(b.x),
+                y1: a.y.max(b.y),
+            };
+            Some((rect, *fill))
+        }
+        OpKind::Rule { .. }
+        | OpKind::Line { .. }
+        | OpKind::Dot { .. }
+        | OpKind::Rect { .. }
+        | OpKind::Route { .. }
+        | OpKind::Head { .. }
+        | OpKind::Glyphs { .. }
+        | OpKind::Outline { .. }
+        | OpKind::Symbol { .. } => None,
+    });
+    which
+        .into_iter()
+        .zip(fills.skip(chart.bands.len().saturating_add(chart.spans.len())))
+        .map(|(of, (rect, fill))| (of, rect, fill))
+}
+
+/// G013 for a label that touches a bar: it stands wholly outside every bar, or wholly inside
+/// the one whose value it is.
+fn on_bars(
+    figure: &Figure,
+    chart: &Chart,
+    scene: &Scene,
+    items: &ItemTable,
+    drawing: &Drawing,
+) -> Vec<Diagnostic> {
+    let fills: Vec<_> = bars(chart, drawing).collect();
+    let mut found = Vec::new();
+    for (n, item) in scene.items.iter().enumerate() {
+        if item.role != Role::Label || found.len() >= SHOWN {
+            continue;
+        }
+        let Some(what) = items.get(n) else { continue };
+        let r = item.rect;
+        let own = match what {
+            ItemRef::Chart(_, ChartPart::Value(series, row)) => Some((*series, *row)),
+            ItemRef::Chart(..)
+            | ItemRef::Figure
+            | ItemRef::Box(_)
+            | ItemRef::BoxLabel(_)
+            | ItemRef::BoxNote(_)
+            | ItemRef::Edge(_)
+            | ItemRef::EdgeLabel(_)
+            | ItemRef::EndLabel(..)
+            | ItemRef::EdgeMark(_) => None,
+        };
+        let touched = fills.iter().find(|(of, f, _)| {
+            let gap = stroke::INK_GAP;
+            let meets = r.x0.saturating_sub(gap) < f.x1
+                && f.x0 < r.x1.saturating_add(gap)
+                && r.y0.saturating_sub(gap) < f.y1
+                && f.y0 < r.y1.saturating_add(gap);
+            let inside = r.x0 >= f.x0.saturating_add(gap)
+                && r.x1 <= f.x1.saturating_sub(gap)
+                && r.y0 >= f.y0.saturating_add(gap)
+                && r.y1 <= f.y1.saturating_sub(gap);
+            meets && !(inside && own == Some(*of))
+        });
+        if let Some(((series, row), _, _)) = touched {
+            let mut diagnostic = Diagnostic::new(
+                Code::G013,
+                format!(
+                    "The label {} touches the bar of {}.series[{series}] at {}. Shorten the \
+                     label, or give the chart a larger `size`.",
+                    figure.report_id(what),
+                    chart.name.value,
+                    scale::moment(&chart.x, *row),
+                ),
+            );
+            diagnostic
+                .subjects
+                .push(figure.subject(Some(what), &chart.name.path, chart.name.span));
+            found.push(diagnostic);
+        }
+    }
     found
 }
 
@@ -153,6 +253,7 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
     let mut lines = Vec::new();
     let mut edges = Vec::new();
     let mut bands = 0_usize;
+    let mut spans = 0_usize;
     for op in &drawing.ops {
         match &op.kind {
             OpKind::Rule {
@@ -165,7 +266,11 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
                 let n = group.saturating_sub(chart.series.len().saturating_add(1));
                 lines.push((from.y, *width >> 1, n));
             }
-            OpKind::Polygon { points, .. } => {
+            // The spans are the first fills, then the bands; bars and keys follow.
+            OpKind::Polygon { .. } if spans < chart.spans.len() => {
+                spans = spans.saturating_add(1);
+            }
+            OpKind::Polygon { points, .. } if bands < chart.bands.len() => {
                 edges.extend(points.first().map(|p| (p.y, bands)));
                 edges.extend(points.get(2).map(|p| (p.y, bands)));
                 bands = bands.saturating_add(1);
@@ -176,6 +281,7 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
             | OpKind::Rect { .. }
             | OpKind::Route { .. }
             | OpKind::Head { .. }
+            | OpKind::Polygon { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Outline { .. }
             | OpKind::Symbol { .. } => {}
@@ -257,11 +363,18 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
             | OpKind::Symbol { .. } => None,
         })
     };
+    let filled: Vec<_> = bars(chart, drawing).collect();
     let stated: Vec<_> = chart
         .series
         .iter()
         .enumerate()
-        .filter_map(|(n, s)| Some((s.color.as_ref()?, drawn(n)?)))
+        .filter_map(|(n, s)| {
+            let color = drawn(n).or_else(|| {
+                let bar = filled.iter().find(|(of, _, _)| of.0 == n);
+                bar.map(|b| b.2)
+            });
+            Some((s.color.as_ref()?, color?))
+        })
         .collect();
     let mut found = Vec::new();
     for (n, (second, color)) in stated.iter().enumerate() {
@@ -295,6 +408,127 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
                 .subjects
                 .push(figure.subject(None, &color.path, color.span));
         }
+        found.push(diagnostic);
+    }
+    found.truncate(SHOWN);
+    found
+}
+
+/// One step of a series as drawn: the two rows it joins, its ends and the width of its line.
+struct Drawn {
+    rows: (usize, usize),
+    a: Point,
+    b: Point,
+    width: i32,
+}
+
+/// The steps of series `n`. The drawing has a line for each unbroken run of two values or more, in
+/// order.
+fn steps(chart: &Chart, drawing: &Drawing, n: usize) -> Vec<Drawn> {
+    let Some(series) = chart.series.get(n) else {
+        return Vec::new();
+    };
+    let rows: Vec<usize> = series
+        .values
+        .iter()
+        .enumerate()
+        .filter_map(|(row, v)| v.map(|_| row))
+        .collect();
+    let runs = rows.chunk_by(|a, b| a.checked_add(1) == Some(*b));
+    let lines = drawing.ops.iter().filter_map(|op| match &op.kind {
+        OpKind::Line {
+            points,
+            width,
+            group,
+            ..
+        } if *width > UNIT && *group == n.saturating_add(1) => Some((points, *width)),
+        OpKind::Line { .. }
+        | OpKind::Rule { .. }
+        | OpKind::Dot { .. }
+        | OpKind::Rect { .. }
+        | OpKind::Route { .. }
+        | OpKind::Head { .. }
+        | OpKind::Polygon { .. }
+        | OpKind::Glyphs { .. }
+        | OpKind::Outline { .. }
+        | OpKind::Symbol { .. } => None,
+    });
+    let mut all = Vec::new();
+    for (run, (points, width)) in runs.filter(|r| r.len() > 1).zip(lines) {
+        for (rows, ends) in run.windows(2).zip(points.windows(2)) {
+            if let ([from, to], [a, b]) = (rows, ends) {
+                all.push(Drawn {
+                    rows: (*from, *to),
+                    a: *a,
+                    b: *b,
+                    width,
+                });
+            }
+        }
+    }
+    all
+}
+
+/// W010: a series that lies under later ones along more than half of its length, where a
+/// reader cannot see it. Series that agree for a stretch and then part are ordinary.
+fn hidden(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
+    let drawn: Vec<_> = (0..chart.series.len())
+        .map(|n| steps(chart, drawing, n))
+        .collect();
+    let mut found = Vec::new();
+    for (n, own) in drawn.iter().enumerate() {
+        let (mut length, mut under) = (0_u64, 0_u64);
+        let mut covering = Vec::new();
+        let mut span: Option<(usize, usize)> = None;
+        for &Drawn { rows, a, b, width } in own {
+            let long = u64::from(a.x.abs_diff(b.x));
+            length = length.saturating_add(long);
+            // Nearer than half a width, at both ends: more than half of its ink is covered.
+            let near = |p: Point, q: Point| p.y.abs_diff(q.y) <= (width >> 1).unsigned_abs();
+            let over = drawn
+                .iter()
+                .enumerate()
+                .skip(n.saturating_add(1))
+                .find(|(_, later)| {
+                    later
+                        .iter()
+                        .any(|s| s.rows == rows && near(a, s.a) && near(b, s.b))
+                });
+            let Some((m, _)) = over else { continue };
+            under = under.saturating_add(long);
+            if !covering.contains(&m) {
+                covering.push(m);
+            }
+            span = Some((span.map_or(rows.0, |s| s.0), rows.1));
+        }
+        let Some((from, to)) = span else { continue };
+        if under.saturating_mul(2) <= length {
+            continue;
+        }
+        let Some(series) = chart.series.get(n) else {
+            continue;
+        };
+        covering.sort_unstable();
+        let above: Vec<String> = covering
+            .iter()
+            .map(|m| format!("{}.series[{m}]", chart.name.value))
+            .collect();
+        let percent = under.saturating_mul(100).checked_div(length).unwrap_or(100);
+        let mut diagnostic = Diagnostic::new(
+            Code::W010,
+            format!(
+                "{}.series[{n}] lies under {} along {percent}% of its length, between {} and {}: \
+                 it cannot be seen there. Chart them apart, or draw one of them only where \
+                 they differ.",
+                chart.name.value,
+                above.join(" and "),
+                scale::moment(&chart.x, from),
+                scale::moment(&chart.x, to),
+            ),
+        );
+        diagnostic
+            .subjects
+            .push(figure.subject(None, &series.column.path, series.column.span));
         found.push(diagnostic);
     }
     found.truncate(SHOWN);
@@ -386,6 +620,11 @@ fn group_name(chart: &Chart, group: usize) -> String {
 pub fn summary(chart: &Chart) -> ChartSummary {
     ChartSummary {
         id: chart.name.value.to_string(),
+        kind: match chart.kind {
+            Kind::Line => "line",
+            Kind::Bar => "bar",
+        }
+        .to_owned(),
         rows: chart.x.len(),
         series: chart
             .series
@@ -396,6 +635,13 @@ pub fn summary(chart: &Chart) -> ChartSummary {
                 missing: s.values.iter().filter(|v| v.is_none()).count(),
             })
             .collect(),
-        tested_only: vec![Code::G013, Code::G016, Code::W007, Code::W008, Code::W009],
+        tested_only: vec![
+            Code::G013,
+            Code::G016,
+            Code::W007,
+            Code::W008,
+            Code::W009,
+            Code::W010,
+        ],
     }
 }

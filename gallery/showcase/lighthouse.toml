@@ -1,0 +1,71 @@
+[figure]
+title = "The night watch at the lighthouse"
+alt = "Ships call by radio and the calls wait their turn. The keeper watches the radar and the calls, lights the lamp from the oil store, and writes everything in the log."
+areas = """
+.       .       radar   .
+ships   calls   keeper  lamp
+.       .       log     oil
+"""
+row_gap = 64
+column_gap = 96
+
+[box.ships]
+label = "Ships"
+note = "in the strait"
+color = "blue"
+
+[box.calls]
+label = "Radio calls"
+symbol = "queue"
+color = "cyan"
+
+[box.radar]
+label = "Radar"
+symbol = "screen"
+color = "jade"
+
+[box.keeper]
+label = "Keeper"
+note = "on watch"
+symbol = "service"
+color = "iris"
+
+[box.lamp]
+label = "Lamp"
+note = "one flash in ten"
+color = "orange"
+
+[box.log]
+label = "Log book"
+symbol = "document"
+color = "slate"
+
+[box.oil]
+label = "Oil store"
+symbol = "store"
+color = "red"
+
+[[edge]]
+from = "ships"
+to = "calls"
+label = "hail"
+[[edge]]
+from = "calls"
+to = "keeper"
+label = "next"
+[[edge]]
+from = "radar"
+to = "keeper"
+label = "blips"
+[[edge]]
+from = "keeper"
+to = "lamp"
+label = "tends"
+[[edge]]
+from = "oil"
+to = "lamp"
+label = "fuel"
+[[edge]]
+from = "keeper"
+to = "log"
+label = "writes"

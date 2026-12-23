@@ -54,6 +54,7 @@ use crate::ports::{
 };
 use crate::scene::{self, Out};
 use crate::search::Costs;
+use crate::settle;
 
 /// The most work spent finding the routes of one figure, in steps: a point of the lattice a
 /// route is searched on is one, and every edge placed on every pass is [`PLAN_STEPS`]. A count,
@@ -193,6 +194,11 @@ impl Pen {
 struct Plan<'a> {
     /// Routed without the preferences of [`place`]'s first attempt.
     plain: bool,
+    /// A straight line may leave from as near a corner as a port may be: asked for only where
+    /// keeping further off leaves a figure the checker refuses.
+    hugs: bool,
+    /// Whether an upright label gets no more room than keeps it clear.
+    tight: bool,
     /// Where a route through waypoints meets its two boxes.
     met: Option<(overrides::Met, overrides::Met)>,
     number: usize,
@@ -309,7 +315,10 @@ fn ways(a: &Area, b: &Area, fork: bool, claimed: &dyn Fn(Side, Side) -> usize) -
 }
 
 /// A box's grid and its area there.
-fn own_area<'a>(measured: &Measured<'a>, name: &'a Name) -> Option<(Option<&'a Name>, &'a Area)> {
+pub(crate) fn own_area<'a>(
+    measured: &Measured<'a>,
+    name: &'a Name,
+) -> Option<(Option<&'a Name>, &'a Area)> {
     let grid = measured.figure.parent_of(name);
     let &(_, areas) = measured.grids.iter().find(|(c, _)| *c == grid)?;
     let area = areas.areas.value.areas().iter().find(|a| &a.name == name)?;
@@ -906,6 +915,8 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
         let shut = routed && ways.is_empty();
         let plan = Plan {
             plain,
+            hugs: false,
+            tight: false,
             met: None,
             number,
             decl,
@@ -1036,14 +1047,22 @@ impl Sides {
     }
 
     /// Moves the two ports of a plan to one coordinate, when both have room for it.
-    fn align(&mut self, plan: usize) -> bool {
+    fn align(&mut self, plan: usize, hugs: bool) -> bool {
         let Some(&[Some(a), Some(b)]) = self.ends.get(plan) else {
             return false;
         };
         let look = |(side, i): (usize, usize)| {
             let ports = self.ports.get(side)?;
             let port = ports.ports.get(i)?;
-            Some((ports.room(i)?, port.at, ports.ports.len(), ports.side))
+            let room = if port.fixed || hugs {
+                ports.room(i)?
+            } else {
+                // Not so near a corner that the line seems to leave from it.
+                let (low, high) = ports.room(i)?;
+                let (from, to) = ports.clear();
+                (low.max(from), high.min(to))
+            };
+            Some((room, port.at, ports.ports.len(), ports.side))
         };
         let (Some((ra, pa, na, sa)), Some((rb, pb, nb, sb))) = (look(a), look(b)) else {
             return false;
@@ -1123,6 +1142,21 @@ fn label_need(pen: Pen, text: &labels::Text, level: bool, head: bool) -> i64 {
         add(body, if head { pen.head_length } else { 0 }),
         pen.tail_length,
     )
+}
+
+/// What a row gap has for a label beside an upright leg over what keeps it clear: as much
+/// line above and below the label as a level line has before and after its own. Nothing in a
+/// gap the author pinned.
+fn air(measured: &Measured<'_>, plan: &Plan<'_>, gap: usize) -> i64 {
+    if fixed_gap(measured, plan.grid, false, gap).is_some() {
+        return 0;
+    }
+    if plan.tight {
+        return 0;
+    }
+    let pen = plan.pen;
+    let more = sub(pen.label_margin, pen.label_gap).max(0);
+    add(more, more)
 }
 
 /// Level legs that leave one box, or enter one, carry their labels in one column: each is
@@ -1603,7 +1637,7 @@ fn part_jogs(plans: &[Plan<'_>], sides: &mut Sides) {
             continue;
         };
         let step = sub(from, to).saturating_abs();
-        if step == 0 || step >= plain || sides.align(p) {
+        if step == 0 || step >= plain || sides.align(p, plan.hugs) {
             continue;
         }
         // Away from the other end, so that the step grows.
@@ -2227,7 +2261,7 @@ fn geometry(
     let (mut sides, mut need) = sides(measured, arrangement, plans);
     let mut unaligned = BTreeSet::new();
     for (p, plan) in plans.iter().enumerate() {
-        if plan.way().is_some_and(|w| w.shape == Shape::Straight) && !sides.align(p) {
+        if plan.way().is_some_and(|w| w.shape == Shape::Straight) && !sides.align(p, plan.hugs) {
             unaligned.insert(p);
         }
     }
@@ -2346,7 +2380,8 @@ fn geometry(
             } else {
                 sub(port, edge).saturating_abs()
             };
-            let need = sub(label_need(pen, text, columns, target), outside);
+            let air = if columns { 0 } else { air(measured, plan, gap) };
+            let need = sub(add(label_need(pen, text, columns, target), air), outside);
             if low {
                 leads.0 = leads.0.max(up_whole(need));
             } else {
@@ -2465,7 +2500,11 @@ fn geometry(
             );
         }
         let head = leg.saturating_add(1) == legs;
-        let wanted = label_need(plan.pen, text, level, head);
+        let air = match gap_between(plan, level) {
+            Some(gap) if !level => air(measured, plan, gap),
+            _ => 0,
+        };
+        let wanted = add(label_need(plan.pen, text, level, head), air);
         let (longest, middle) = stretches(measured, arrangement, plan, a, b);
         let short = if longest >= wanted {
             0
@@ -3136,16 +3175,115 @@ fn label(
 
 /// Places the figure with its edges. Return lines go round the nearest way and bends are
 /// dear; where that leaves a figure the checker refuses and going without does not, the
-/// figure is placed without.
+/// figure is placed without. Then boxes with room in their rows are moved level with what
+/// they are joined to, when that costs no crossing and no bend.
 pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, Vec<Diagnostic>> {
-    let natural = place_as(measured, false, work);
-    if natural.as_ref().is_ok_and(passes) || *work > ROUTING_LIMIT {
-        return natural;
+    // Each way of choosing is tried with air beside upright labels and, where the checker
+    // refuses that, without: air never refuses a figure.
+    let mut kind = Kind::default();
+    let mut placed = place_as(measured, kind, None, work);
+    let labelled = measured.figure.edges.iter().any(|e| e.label.is_some());
+    for (plain, hugs) in [(false, false), (false, true), (true, true)] {
+        for tight in [false, true] {
+            if placed.as_ref().is_ok_and(passes) || *work > ROUTING_LIMIT {
+                break;
+            }
+            let other = Kind { plain, hugs, tight };
+            if other == Kind::default() || (tight && !labelled) {
+                continue;
+            }
+            match place_as(measured, other, None, work) {
+                Ok(found) if passes(&found) => (placed, kind) = (Ok(found), other),
+                _ => {}
+            }
+        }
     }
-    match place_as(measured, true, work) {
-        Ok(plain) if passes(&plain) => Ok(plain),
-        _ => natural,
+    if *work > ROUTING_LIMIT {
+        return placed;
     }
+    // Gaps pinned at the sizes of a figure whose boxes stand level may only fit that figure:
+    // it is tried whether or not the other passes.
+    let first = placed.as_ref().ok().filter(|p| passes(p));
+    let mut moved = false;
+    match place_as(measured, kind, Some(&mut moved), work) {
+        Ok(level) if moved && passes(&level) && first.is_none_or(|f| no_worse(&level, f)) => {
+            Ok(level)
+        }
+        _ => placed,
+    }
+}
+
+/// How the ways of a figure are chosen.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+struct Kind {
+    /// Without the preference for the side a line comes from.
+    plain: bool,
+    /// Straight lines may come as near a corner as a port may.
+    hugs: bool,
+    /// Upright labels get the room that keeps them clear, and no more.
+    tight: bool,
+}
+
+/// Whether `a` has no more crossings than `b`, and no more legs.
+fn no_worse(a: &Placed, b: &Placed) -> bool {
+    let (crossings, legs) = shape_of(a);
+    let (most, longest) = shape_of(b);
+    crossings <= most && legs <= longest
+}
+
+/// A line that was to run straight between two boxes which are level no longer, one well
+/// above the other, turns once instead: it leaves sideways and enters from below or above.
+fn turn_up(arrangement: &Arrangement, plans: &mut [Plan<'_>]) {
+    for plan in plans {
+        let straight = plan
+            .ways
+            .iter()
+            .find(|w| w.shape == Shape::Straight && sideways(w.leave));
+        let Some(&way) = straight else { continue };
+        let from = frame(arrangement, &plan.decl.from.value);
+        let to = frame(arrangement, &plan.decl.to.value);
+        let enter = if to.y1 < from.y0 {
+            Side::S
+        } else if to.y0 > from.y1 {
+            Side::N
+        } else {
+            continue;
+        };
+        plan.ways.insert(
+            0,
+            Way {
+                leave: way.leave,
+                enter,
+                shape: Shape::Elbow,
+            },
+        );
+    }
+}
+
+/// The crossings of different lines, and the legs of all of them.
+fn shape_of(placed: &Placed) -> (usize, usize) {
+    let legs: Vec<_> = placed
+        .scene()
+        .items
+        .iter()
+        .filter(|i| i.role == Role::Segment)
+        .map(|i| (i.edge, i.rect))
+        .collect();
+    let level = |r: Rect| sub(i64::from(r.x1), r.x0.into()) >= sub(i64::from(r.y1), r.y0.into());
+    let crossings = legs
+        .iter()
+        .enumerate()
+        .flat_map(|(n, a)| legs.iter().skip(n.saturating_add(1)).map(move |b| (a, b)))
+        .filter(|((edge, a), (other, b))| {
+            edge != other
+                && level(*a) != level(*b)
+                && a.x0 < b.x1
+                && b.x0 < a.x1
+                && a.y0 < b.y1
+                && b.y0 < a.y1
+        })
+        .count();
+    (crossings, legs.len())
 }
 
 /// Whether the checker finds nothing in a placed figure.
@@ -3155,10 +3293,37 @@ fn passes(placed: &Placed) -> bool {
 
 fn place_as(
     measured: &Measured<'_>,
-    plain: bool,
+    Kind { plain, hugs, tight }: Kind,
+    level: Option<&mut bool>,
     work: &mut u64,
 ) -> Result<Placed, Vec<Diagnostic>> {
     let mut plans = plans(measured, plain)?;
+    for plan in &mut plans {
+        plan.hugs = hugs;
+        plan.tight = tight;
+    }
+    // The boxes a straight level line could join, and whether any box is to move for it.
+    let level_lines: Vec<settle::Joined<'_>> = plans
+        .iter()
+        .filter_map(|plan| {
+            let way = plan
+                .ways
+                .iter()
+                .find(|w| w.shape == Shape::Straight && sideways(w.leave))?;
+            Some([
+                (&plan.decl.from.value, side_key(way.leave)),
+                (&plan.decl.to.value, side_key(way.enter)),
+            ])
+        })
+        .collect();
+    let mut moved = false;
+    let settles = level.is_some();
+    if settles {
+        let mut arrangement = measured.arrange(&Demand::default(), false)?;
+        if settle::settle(measured, &mut arrangement, &level_lines) {
+            turn_up(&arrangement, &mut plans);
+        }
+    }
     let mut lost = Vec::new();
     // The ways are chosen, and the gaps and box sizes settled, with no box nudged; then the
     // offsets are applied with those sizes held, so that a nudge moves nothing it does not
@@ -3168,7 +3333,10 @@ fn place_as(
     // plan moves only forward until the offsets are applied, which happens once.
     loop {
         let (arrangement, found, demand) = if let Some(demand) = &held {
-            let arrangement = measured.arrange(demand, true)?;
+            let mut arrangement = measured.arrange(demand, true)?;
+            if settles {
+                moved |= settle::settle(measured, &mut arrangement, &level_lines);
+            }
             steer(measured, &arrangement, &mut plans, true)?;
             let found = geometry(measured, &arrangement, &plans, work);
             (arrangement, found, demand.clone())
@@ -3176,7 +3344,10 @@ fn place_as(
             let mut demand = Demand::default();
             let mut round = 0_usize;
             loop {
-                let arrangement = measured.arrange(&demand, false)?;
+                let mut arrangement = measured.arrange(&demand, false)?;
+                if settles {
+                    moved |= settle::settle(measured, &mut arrangement, &level_lines);
+                }
                 steer(measured, &arrangement, &mut plans, false)?;
                 let found = geometry(measured, &arrangement, &plans, work);
                 let mut more = demand.clone();
@@ -3313,6 +3484,9 @@ fn place_as(
                     &found,
                     &routed,
                 )?;
+                if let Some(level) = level {
+                    *level = moved;
+                }
                 return scene::finish(measured, &arrangement, out, edges);
             }
             None => return without_edges(measured, &arrangement, lost),

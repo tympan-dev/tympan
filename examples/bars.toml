@@ -1,0 +1,20 @@
+[figure]
+title = "How people reached the library"
+alt = "Visits a month by how people came: on foot most, rising; by bicycle rising; by bus falling."
+
+[chart.visits]
+kind = "bar"
+subtitle = "Visits a month"
+x = "month"
+stack = true
+series = [
+  { column = "foot", label = "On foot", color = "blue" },
+  { column = "bicycle", label = "By bicycle", color = "red" },
+  { column = "bus", label = "By bus", color = "cyan" },
+]
+
+[chart.visits.data]
+month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
+foot = [420, 450, 510, 560, 640, 690]
+bicycle = [130, 140, 210, 290, 370, 410]
+bus = [310, 290, 260, 230, 200, 180]

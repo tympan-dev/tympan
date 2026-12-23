@@ -9,18 +9,51 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- Layout sizes a diamond, pill, oval or circle from its words, centres its neighbours in a row
+  instead of stretching them to its height, and refuses a fixed size that cannot hold the words
+  ([#124](https://github.com/tympan-dev/tympan/issues/124)).
+- A warning, W010, for a series that lies under another along more than half of its length
+  ([#159](https://github.com/tympan-dev/tympan/issues/159)).
+- Charts take bands over a span of x, `bands = [{ x = [from, to], label = "..." }]`: numbers,
+  dates or categories, named once for every span that carries the same label
+  ([#158](https://github.com/tympan-dev/tympan/issues/158)).
+- Bar charts: `kind = "bar"` with grouped, stacked and horizontal bars over categories in the
+  order written, values at the bars, stack totals that add up exactly, and names on the bars
+  before a key. Bars start at zero (G015). Category names that do not fit are refused with
+  `horizontal = true` as a tried fix. Kit colours gain a `solid` tone for bars that hold text.
+  The report's chart entry gains `kind` ([#94](https://github.com/tympan-dev/tympan/issues/94)).
+- `tympan guide charts`: charts have their own guide, and the main guide stays short enough to
+  load whole ([#167](https://github.com/tympan-dev/tympan/issues/167)).
+- A crossing of two edges (W001) comes with a tried fix when exchanging two boxes in `areas`, a
+  lane or another side parts them and makes nothing worse
+  ([#160](https://github.com/tympan-dev/tympan/issues/160)).
 - `from_label` and `to_label` on an edge: a short text beside the line next to that end, placed
   clear of the head and checked like any label
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
 - `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
   read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
+- The kernel has a proved rule for the straight pieces of a chart's lines (a label within one
+  unit of one is G013). Charts do not use it yet, and their reports still say G013 is tested only
+  ([#91](https://github.com/tympan-dev/tympan/issues/91)).
 
 ### Changed
 
+- Charts write every number of four digits or more with its separators, on axes, at values and in
+  labels alike ([#94](https://github.com/tympan-dev/tympan/issues/94)).
+- Charts write negative numbers with the minus sign (U+2212), not a hyphen
+  ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - A word that is no misspelling but names a thing the kit calls otherwise is told that name, with
   the tried fix: `purple` and `violet` are `iris`, `teal` is `cyan`, `navy` is `blue`, `grey` and
   `gray` are `slate`, `database` and `db` are a `cylinder`. A kit lists its own words under
   `[color_words]`; they are not aliases ([#81](https://github.com/tympan-dev/tympan/issues/81)).
+- A labelled upright line between two rows has as much clear line above and below its label as a
+  level one has before and after its own
+  ([#166](https://github.com/tympan-dev/tympan/issues/166)); gaps the author pins stay.
+- Lines meet the middle of a side, not its corner
+  ([#155](https://github.com/tympan-dev/tympan/issues/155)): a line made straight keeps further
+  from the corners; a box with room in its row moves to stand level with what it is joined to,
+  unless it is placed by `offset` or `align`; a line between two boxes that are no longer level
+  turns once. Forks and hubs stay evenly between their partners.
 - Lines keep to the outlines of shaped boxes: ports are spread along what a side offers, a side
   with one point takes one line and the others go to another side, so far fewer figures with
   shapes are refused as G017 ([#124](https://github.com/tympan-dev/tympan/issues/124)).

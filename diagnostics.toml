@@ -229,6 +229,11 @@ slug = "value-outside-axis"
 severity = "error"
 description = "A value lies outside the range the axis states. Widen the range or remove from and to; no value is cut off. A log scale also has no place for a value that is not above zero."
 
+[G015]
+slug = "bars-not-from-zero"
+severity = "error"
+description = "A bar chart's axis would leave zero out, or is logarithmic: a bar's length is its value, so bars start at zero. Remove the stated end or the log scale, or draw lines."
+
 [G016]
 slug = "leader-over-data"
 severity = "error"
@@ -323,3 +328,8 @@ description = "Two series are given the same colour, or two colours that look ne
 slug = "points-share-pixels"
 severity = "warning"
 description = "Neighbouring data points of a chart fall in one column of pixels at the width being drawn: all are drawn, but not all can be seen. Export wider, or give the data at coarser steps. This check is tested and not proved."
+
+[W010]
+slug = "series-hidden"
+severity = "warning"
+description = "A series of a line chart lies under later ones along more than half of its length, so that it cannot be seen there. Chart them apart, or draw one only where they differ. This check is tested and not proved."

@@ -5,8 +5,9 @@
 
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{
-    Band, Chart, DataFiles, Level, MAX_DATA_BYTES, MAX_SERIES, MAX_VALUES, Mark, Number,
-    NumberError, Series, TimeForm, ValueAxis, XColumn, civil_from_days, days_from_civil,
+    Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_SERIES, MAX_VALUES, Mark,
+    Number, NumberError, Series, Stretch, TimeForm, ValueAxis, XColumn, civil_from_days,
+    days_from_civil,
 };
 use tympan_model::diag::Code;
 use tympan_model::id::Name;
@@ -110,13 +111,21 @@ pub(crate) fn chart(
         return None;
     };
     let table = Table::new(inner, path.clone(), Some(key.to_owned()), node.span);
-    table.known_keys(
-        sink,
-        &[
-            "subtitle", "data", "x", "y", "series", "size", "lines", "bands", "marks",
-        ],
-        |_, _| None,
-    );
+    let kind = chart_kind(sink, &table);
+    let shared = [
+        "kind", "subtitle", "data", "x", "y", "series", "size", "lines", "bands", "marks",
+    ];
+    let mut keys = shared.to_vec();
+    if kind == Some(Kind::Bar) {
+        keys.extend(["stack", "horizontal", "values"]);
+    }
+    table.known_keys(sink, &keys, |_, _| None);
+    let mut bars = Bars::default();
+    if kind == Some(Kind::Bar) {
+        bars.stack = flag(sink, &table, "stack").unwrap_or(bars.stack);
+        bars.horizontal = flag(sink, &table, "horizontal").unwrap_or(bars.horizontal);
+        bars.values = flag(sink, &table, "values").unwrap_or(bars.values);
+    }
     let subtitle = table.string(sink, "subtitle");
     let data = data(sink, &table, files);
     let x_name = x_column(sink, &table);
@@ -128,8 +137,11 @@ pub(crate) fn chart(
     let marks = marks(sink, &table);
     let data = data?;
     let x_name = x_name?;
-    let x = column(sink, &table, &data, &x_name)
-        .and_then(|cells| x_values(sink, &table, &data, &x_name, cells));
+    let kind = kind?;
+    let x = column(sink, &table, &data, &x_name).and_then(|cells| match kind {
+        Kind::Line => x_values(sink, &table, &data, &x_name, cells),
+        Kind::Bar => categories(sink, &table, &data, &x_name, cells),
+    });
     let mut drawn = Vec::new();
     let mut whole = true;
     for (label, color, named, end_label) in series? {
@@ -162,8 +174,11 @@ pub(crate) fn chart(
     } else {
         None
     };
-    let (lines, bands, marks) = (lines?, bands?, marks?);
+    let (lines, (bands, asked), marks) = (lines?, bands?, marks?);
+    let spans = placed_spans(sink, &table, &data, &x, asked)?;
     whole.then(|| Chart {
+        kind,
+        bars,
         name: Located::new(name, key_span, path),
         span: node.span,
         subtitle,
@@ -172,9 +187,89 @@ pub(crate) fn chart(
         series: drawn,
         lines,
         bands,
+        spans,
         marks,
         size,
     })
+}
+
+/// `kind = "line"`, the default, or `"bar"`.
+fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
+    let Some(field) = table.get("kind") else {
+        return Some(Kind::Line);
+    };
+    match table.text(sink, &field)? {
+        "line" => Some(Kind::Line),
+        "bar" => Some(Kind::Bar),
+        other => {
+            let message = format!(
+                "{} is {}; it is \"line\" or \"bar\".",
+                field.path,
+                quote(other)
+            );
+            table.error(sink, Code::S013, &field, || message);
+            None
+        }
+    }
+}
+
+/// A `true` or `false` of the chart.
+fn flag(sink: &mut Sink, table: &Table<'_, '_>, key: &str) -> Option<bool> {
+    let field = table.get(key)?;
+    match field.node.value {
+        DeValue::Boolean(value) => Some(*value),
+        DeValue::String(_)
+        | DeValue::Integer(_)
+        | DeValue::Float(_)
+        | DeValue::Datetime(_)
+        | DeValue::Array(_)
+        | DeValue::Table(_) => {
+            table.wrong_type(sink, &field, "true or false");
+            None
+        }
+    }
+}
+
+/// The categories of a bar chart: any text, each once, in the order written.
+fn categories(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    named: &Located<String>,
+    cells: &[Option<String>],
+) -> Option<XColumn> {
+    let mut names: Vec<String> = Vec::with_capacity(cells.len());
+    for (row, cell) in cells.iter().enumerate() {
+        let Some(text) = cell.as_deref().map(str::trim) else {
+            bad_cell(
+                sink,
+                table,
+                data,
+                named,
+                row,
+                "",
+                "is empty; a bar needs a name",
+            );
+            return None;
+        };
+        if names.iter().any(|n| n == text) {
+            let why = "is named twice; give each category one row";
+            bad_cell(sink, table, data, named, row, text, why);
+            return None;
+        }
+        names.push(text.to_owned());
+    }
+    if names.is_empty() {
+        sink.error(
+            Code::S021,
+            table.id.as_deref(),
+            Some(&named.path),
+            named.span,
+            || format!("Column {} has no category.", quote(&named.value)),
+        );
+        return None;
+    }
+    Some(XColumn::Names(names))
 }
 
 /// `x = "month"`, or `x = { column = "month" }`.
@@ -340,12 +435,53 @@ fn lines(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Level>> {
     Some(all)
 }
 
-fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Band>> {
+/// A span of x as written, before its ends are found on the axis.
+struct AskedSpan {
+    ends: [Located<String>; 2],
+    path: String,
+    at: Span,
+    label: Option<Located<String>>,
+    color: Option<Located<Name>>,
+}
+
+fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<(Vec<Band>, Vec<AskedSpan>)> {
     let mut all = Vec::new();
-    for inner in each(sink, table, "bands", &["y", "label", "color"])? {
+    let mut spans = Vec::new();
+    for inner in each(sink, table, "bands", &["y", "x", "label", "color"])? {
         let label = level_label(sink, &inner);
         let color = inner.optional_name(sink, "color");
-        let field = inner.require(sink, "y", "the range, as [low, high]")?;
+        if let Some(field) = inner.get("x") {
+            if inner.get("y").is_some() {
+                inner.error(sink, Code::S013, &field, || {
+                    format!("{}: a band spans x or y, not both.", field.path)
+                });
+                return None;
+            }
+            let ends = inner.array(sink, &field, "[from, to]")?;
+            let text = |e: &Field<'_, '_>| {
+                let text = written(e.node.value)?;
+                Some(Located::new(text, e.node.span, e.path.clone()))
+            };
+            let [from, to] = ends.as_slice() else {
+                inner.error(sink, Code::S013, &field, || {
+                    format!("{} must be [from, to].", field.path)
+                });
+                return None;
+            };
+            let (Some(from), Some(to)) = (text(from), text(to)) else {
+                inner.wrong_type(sink, &field, "two numbers, dates or categories");
+                return None;
+            };
+            spans.push(AskedSpan {
+                ends: [from, to],
+                path: field.path,
+                at: field.node.span,
+                label,
+                color,
+            });
+            continue;
+        }
+        let field = inner.require(sink, "y", "the range, as y = [low, high] or x = [from, to]")?;
         let ends = inner.array(sink, &field, "[low, high]")?;
         let [low, high] = ends.as_slice() else {
             inner.error(sink, Code::S013, &field, || {
@@ -367,6 +503,90 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Band>> {
         }
         let y = Located::new((low, high), field.node.span, field.path);
         all.push(Band { y, label, color });
+    }
+    Some((all, spans))
+}
+
+/// Finds both ends of each span on the x axis, and refuses two that lie over one another.
+fn placed_spans(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    x: &XColumn,
+    asked: Vec<AskedSpan>,
+) -> Option<Vec<Stretch>> {
+    let point = |text: &str| match x {
+        XColumn::Numbers(_) => Number::parse(text).ok().map(|n| n.parts()),
+        XColumn::Names(all) => {
+            let at = all.iter().position(|v| v == text)?;
+            i128::try_from(at).ok()
+        }
+        XColumn::Times { form, .. } => date(text)
+            .filter(|(f, _)| f == form)
+            .map(|(_, p)| i128::from(p)),
+    };
+    let (first, last) = match x {
+        XColumn::Numbers(all) => (
+            all.first().map(|n| n.parts()),
+            all.last().map(|n| n.parts()),
+        ),
+        XColumn::Times { at, .. } => (
+            at.first().map(|&p| i128::from(p)),
+            at.last().map(|&p| i128::from(p)),
+        ),
+        // Every category found is one of them.
+        XColumn::Names(_) => (None, None),
+    };
+    let categories = matches!(x, XColumn::Names(_));
+    let mut all: Vec<Stretch> = Vec::new();
+    for span in asked {
+        let mut refuse = |code: Code, path: &str, at: Span, message: String| {
+            sink.error(code, table.id.as_deref(), Some(path), at, || message);
+        };
+        let mut found = [0; 2];
+        for (end, slot) in span.ends.iter().zip(&mut found) {
+            let inside = |p: i128| first.is_none_or(|f| p >= f) && last.is_none_or(|l| p <= l);
+            let Some(p) = point(&end.value).filter(|&p| inside(p)) else {
+                let message = format!(
+                    "{} is {}: {} has no such {} on the x axis.",
+                    end.path,
+                    quote(&end.value),
+                    data.place,
+                    if categories { "category" } else { "place" }
+                );
+                refuse(Code::S021, &end.path, end.span, message);
+                return None;
+            };
+            *slot = p;
+        }
+        let [from, to] = found;
+        if from > to || (from == to && !categories) {
+            let message = format!("{}: `from` comes before `to` on the x axis.", span.path);
+            refuse(Code::S013, &span.path, span.at, message);
+            return None;
+        }
+        // Categories are whole slots; on a line two spans may meet at a point.
+        let over = all.iter().find(|s| {
+            let (a, b) = s.x.value;
+            if categories {
+                from <= b && a <= to
+            } else {
+                from < b && a < to
+            }
+        });
+        if let Some(other) = over {
+            let message = format!(
+                "{} lies over {}: one would hide the other. Give them ends that do not cross.",
+                span.path, other.x.path
+            );
+            refuse(Code::S013, &span.path, span.at, message);
+            return None;
+        }
+        all.push(Stretch {
+            x: Located::new((from, to), span.at, span.path),
+            label: span.label,
+            color: span.color,
+        });
     }
     Some(all)
 }
@@ -461,6 +681,7 @@ fn placed_marks(
                     XColumn::Numbers(all) => Number::parse(text)
                         .ok()
                         .and_then(|n| all.iter().position(|v| *v == n)),
+                    XColumn::Names(all) => all.iter().position(|v| v == text),
                     XColumn::Times { form, at } => date(text)
                         .filter(|(f, _)| f == form)
                         .and_then(|(_, p)| at.iter().position(|v| *v == p)),

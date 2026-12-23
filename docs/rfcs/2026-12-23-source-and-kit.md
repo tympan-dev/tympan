@@ -151,6 +151,12 @@ breathe, and its label on the longest quiet stretch.
 - These are preferences, not promises: where they would leave a figure the checker refuses and
   going without them does not, the figure is drawn without them.
 - A loop with no lane that cannot be drawn on its preferred corner takes another.
+- A line leaves and enters the middle of a side where it can, and a straight line keeps further
+  from a corner than the corner's own size; it turns rather than leave from the corner.
+- A box with room in its row, placed by neither `offset` nor `align`, stands level with what it
+  is joined to. A box that could not move is followed first, and a fork or a hub stays evenly
+  between its partners. A line between two boxes then no longer level turns once. All of this
+  only where it costs no crossing and no leg.
 
 The author hones a figure through many small edits, and an edit must not make unrelated lines
 jump. So the way a line takes follows from the arrangement (the grid, the declared ends, ports
@@ -248,6 +254,8 @@ ink = "oklch(24% 0.04 270)"
 [theme.light.color.jade]   # a colour role: one hue, derived tints
 base = "oklch(66% 0.15 170)"
 # fill, stroke and label tints are derived by the kit's rules unless given
+# `solid`, for bars that hold text, is derived from the line unless given: the paper reads on it
+# at 4.5 to 1
 
 [box.plain]
 radius = 8
@@ -347,4 +355,8 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
   heading it passes. Accepted under the owner's delegation.
 - 2026-12-23: With layout (#26): what `align` and `via` mean in detail, and that an override
   changes only what it names. Accepted under the owner's delegation.
-
+- 2026-12-23: The kit format is defined in [`docs/spec/kit.md`](../spec/kit.md), with `[colors]`
+  in figures and kits, `kit = "path"` in a figure (`..` allowed within the repository) and no new
+  built-in colour role within `kit = 1`. A figure may now state a colour value, in `[colors]` only,
+  which amends "a figure names roles, never raw values". Accepted under the owner's delegation
+  (#175, #39, #178).

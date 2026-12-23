@@ -11,9 +11,11 @@ use crate::support::{generate, parallel, passing, setting};
 use tympan_engine::Want;
 use tympan_export::{png, size, snapped, snapped_scene};
 use tympan_kernel::Role;
+use tympan_model::chart::Kind;
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape};
+use tympan_model::text::Part;
 use tympan_text::Fonts;
 
 /// Device pixels to a scene unit in the audit.
@@ -186,11 +188,31 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
             points: points.iter().map(|p| at(*p)).collect(),
             fill: *fill,
         },
-        OpKind::Glyphs { run, origin, color } => {
-            let mut run = run.clone();
-            run.size *= ZOOM;
+        OpKind::Glyphs {
+            line,
+            origin,
+            color,
+        } => {
+            // The parts are placed from the line's baseline, so they grow and do not move.
+            let grown = |x: i32, y: i32| Point {
+                x: x * ZOOM,
+                y: y * ZOOM,
+            };
+            let mut line = line.clone();
+            for part in &mut line.parts {
+                match part {
+                    Part::Run { at: start, run } => {
+                        *start = grown(start.x, start.y);
+                        run.size *= ZOOM;
+                    }
+                    Part::Rule { rect } => {
+                        let (low, high) = (grown(rect.x0, rect.y0), grown(rect.x1, rect.y1));
+                        (rect.x0, rect.y0, rect.x1, rect.y1) = (low.x, low.y, high.x, high.y);
+                    }
+                }
+            }
             OpKind::Glyphs {
-                run,
+                line,
                 origin: at(*origin),
                 color: *color,
             }
@@ -497,6 +519,16 @@ fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<Str
             faults.push(format!("{name}: a line paints inside the label {what}"));
         }
     }
+    let values: usize = chart
+        .series
+        .iter()
+        .map(|s| s.values.iter().flatten().count())
+        .sum();
+    if matches!(chart.kind, Kind::Bar) {
+        let tinted = chart.bands.len() + chart.spans.len();
+        of_bars(name, subject, tinted, values, faults);
+        return;
+    }
     // Data lines are the wide ones: rules and leaders are one unit.
     let corners: usize = drawing
         .ops
@@ -506,15 +538,49 @@ fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<Str
             _ => None,
         })
         .sum();
-    let values: usize = chart
-        .series
-        .iter()
-        .map(|s| s.values.iter().flatten().count())
-        .sum();
     if corners != values {
         faults.push(format!(
             "{name}: {values} values and {corners} corners of data lines"
         ));
+    }
+}
+
+/// A bar chart's own promises: a fill for every value the report counts, and no label half on
+/// a bar.
+fn of_bars(name: &str, subject: &Subject, bands: usize, values: usize, faults: &mut Vec<String>) {
+    let drawing = subject.placed.drawing();
+    let fills: Vec<(i32, i32, i32, i32)> = drawing
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Polygon { points, .. } if points.len() == 4 => {
+                Some((points[0].x, points[0].y, points[2].x, points[2].y))
+            }
+            _ => None,
+        })
+        .skip(bands)
+        .collect();
+    // The squares of a key follow the bars.
+    if fills.len() < values {
+        faults.push(format!(
+            "{name}: {values} values and {} fills of bars",
+            fills.len()
+        ));
+    }
+    let scene = subject.placed.scene();
+    for (n, item) in scene.items.iter().enumerate() {
+        if item.role != Role::Label {
+            continue;
+        }
+        let r = item.rect;
+        let half_on = fills.iter().any(|&(x0, y0, x1, y1)| {
+            let over = r.x0 < x1 && r.x1 > x0 && r.y0 < y1 && r.y1 > y0;
+            over && !(r.x0 >= x0 && r.x1 <= x1 && r.y0 >= y0 && r.y1 <= y1)
+        });
+        if half_on {
+            let what = subject.placed.items().get(n).expect("an item");
+            faults.push(format!("{name}: a bar cuts the label {what}"));
+        }
     }
 }
 

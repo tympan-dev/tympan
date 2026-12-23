@@ -72,7 +72,12 @@ pub(crate) struct Located<'a> {
     font: Font,
 }
 
-impl Located<'_> {
+impl<'a> Located<'a> {
+    /// The font's tables, which outlive this view of them.
+    pub(crate) fn tables(&self) -> FontRef<'a> {
+        self.tables.clone()
+    }
+
     pub(crate) fn id(&self) -> FontId {
         self.id
     }
@@ -96,6 +101,13 @@ impl Located<'_> {
         let above = outline::whole(metrics.ascent.ceil())?;
         let below = outline::whole((-metrics.descent).ceil())?;
         Some((above.max(0), below.max(0)))
+    }
+
+    /// The glyph's advance in font units, rounded up.
+    pub(crate) fn advance(&self, glyph: u16) -> Option<i64> {
+        let metrics = self.tables.glyph_metrics(Size::unscaled(), self.location());
+        let width = metrics.advance_width(GlyphId::from(glyph))?;
+        Some(i64::from(outline::whole(width.ceil())?))
     }
 
     /// The glyph's path and the box of its points; no box for a blank glyph.

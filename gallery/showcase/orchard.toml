@@ -1,0 +1,73 @@
+[figure]
+title = "A year in the orchard"
+alt = "Eight turns of the year, round and round: bare branches, buds, blossom, bees, young fruit, ripening, harvest and leaf fall."
+areas = """
+.        bare   buds   .
+fall     .      .      blossom
+harvest  .      .      bees
+.        ripe   fruit  .
+"""
+column_gap = 56
+row_gap = 56
+
+[box.bare]
+label = "Bare branches"
+note = "January"
+color = "slate"
+[box.buds]
+label = "Buds"
+note = "March"
+color = "green"
+[box.blossom]
+label = "Blossom"
+note = "April"
+color = "pink"
+[box.bees]
+label = "Bees"
+note = "May"
+color = "orange"
+[box.fruit]
+label = "Young fruit"
+note = "June"
+color = "jade"
+[box.ripe]
+label = "Ripening"
+note = "August"
+color = "red"
+[box.harvest]
+label = "Harvest"
+note = "September"
+color = "iris"
+[box.fall]
+label = "Leaf fall"
+note = "November"
+color = "cyan"
+
+[[edge]]
+from = "bare"
+to = "buds"
+[[edge]]
+from = "buds"
+to = "blossom"
+[[edge]]
+from = "blossom"
+to = "bees"
+[[edge]]
+from = "bees"
+to = "fruit"
+from_port = "s"
+to_port = "e"
+[[edge]]
+from = "fruit"
+to = "ripe"
+[[edge]]
+from = "ripe"
+to = "harvest"
+[[edge]]
+from = "harvest"
+to = "fall"
+[[edge]]
+from = "fall"
+to = "bare"
+from_port = "n"
+to_port = "w"

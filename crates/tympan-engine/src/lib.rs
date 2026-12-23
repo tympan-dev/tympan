@@ -11,6 +11,7 @@ pub mod allows;
 pub mod catalogue;
 mod changes;
 mod contrast;
+mod crossing;
 mod detour;
 pub mod embed;
 pub mod findings;

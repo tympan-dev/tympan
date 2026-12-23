@@ -10,7 +10,7 @@ use svg_support::*;
 use tympan_export::{SvgError, SvgOptions, decimal, svg};
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::kit::FontId;
-use tympan_model::text::FontInstance;
+use tympan_model::text::{FontInstance, Part};
 
 fn golden(name: &str, drawing: &Drawing) {
     let written = write(drawing);
@@ -202,7 +202,9 @@ fn the_document_needs_nothing_from_outside() {
 #[test]
 fn a_missing_outline_is_an_error_not_a_gap() {
     let mut op: Op = a_line_of_text();
-    if let OpKind::Glyphs { run, .. } = &mut op.kind {
+    if let OpKind::Glyphs { line, .. } = &mut op.kind
+        && let Part::Run { run, .. } = &mut line.parts[0]
+    {
         run.glyphs[2].id = 99;
     }
     assert_eq!(

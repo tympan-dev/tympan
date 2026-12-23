@@ -3,7 +3,7 @@ import Aeneas
 /-!
 # What the loops of the kernel use from the Aeneas library
 
-Step specifications for `slice.get` and `usize::saturating_add`.
+Step specifications for `slice.get`, `usize::saturating_add` and `usize::saturating_sub`.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -43,6 +43,15 @@ theorem sat_add_spec (a b : Usize) :
     lift (core.num.Usize.saturating_add a b) ⦃ c => c.val = min Usize.max (a.val + b.val) ⦄ := by
   simp only [lift, WP.spec_ok]
   exact sat_add_val a b
+
+theorem sat_sub_val (a b : Usize) :
+    (core.num.Usize.saturating_sub a b).val = a.val - b.val := by
+  unfold core.num.Usize.saturating_sub UScalar.saturating_sub
+  show (BitVec.ofNat _ (a.val - b.val)).toNat = _
+  rw [BitVec.toNat_ofNat]
+  apply Nat.mod_eq_of_lt
+  have : a.val < 2 ^ UScalarTy.Usize.numBits := by scalar_tac
+  omega
 
 /-- A property of every entry below `i`, and of entry `i`, holds of every entry below `i + 1`. -/
 theorem extend_below {α : Type} {P : Nat → α → Prop} {l : List α} {i : Nat}

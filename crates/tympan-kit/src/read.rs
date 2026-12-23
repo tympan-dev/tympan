@@ -900,7 +900,7 @@ fn theme(faults: &mut Faults, node: Node<'_>) -> Option<Theme> {
     for (name, table) in node.children(faults, "color") {
         let path = join(&node.path_of("color"), name);
         let role = Node { table, path: &path };
-        role.only(faults, &["base", "fill", "line", "text"]);
+        role.only(faults, &["base", "fill", "line", "text", "solid"]);
         let Some(key) = Name::new(name) else {
             colors_ok = false;
             faults.shape(&path, format!("`{name}` is not a name ([a-z][a-z0-9_-]*)"));
@@ -932,7 +932,21 @@ fn theme(faults: &mut Faults, node: Node<'_>) -> Option<Theme> {
         let text = tint(faults, "text", 2);
         match (fill, line, text) {
             (Some(fill), Some(line), Some(text)) => {
-                colors.insert(key, ColorRole { fill, line, text });
+                // Stated only where the derived tone would be taken for another hue's.
+                let solid = if role.table.contains_key("solid") {
+                    colour(faults, role, "solid").map_or(line, |c| c.rgb)
+                } else {
+                    color::solid(line, paper.map_or(line, |p| p.rgb))
+                };
+                colors.insert(
+                    key,
+                    ColorRole {
+                        fill,
+                        line,
+                        text,
+                        solid,
+                    },
+                );
             }
             _ => colors_ok = false,
         }

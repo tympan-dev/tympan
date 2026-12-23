@@ -183,6 +183,22 @@ impl SidePorts {
         }
     }
 
+    /// The part of the side a line that is made straight may use: as far again from the
+    /// corners as a port must be, so that it is seen to leave the side and not the corner.
+    pub(crate) fn clear(&self) -> (i64, i64) {
+        let again = |usable: i64, side: i64| add(usable, sub(usable, side));
+        let (low, high) = (
+            again(self.usable.0, self.within.0),
+            again(self.usable.1, self.within.1),
+        );
+        if low > high {
+            let middle = floor_whole(half(add(self.within.0, self.within.1)));
+            (middle, middle)
+        } else {
+            (low, high)
+        }
+    }
+
     /// Where port `i` may move to without passing or crowding its neighbours.
     pub(crate) fn room(&self, i: usize) -> Option<(i64, i64)> {
         self.room_within(i, self.apart)

@@ -31,7 +31,7 @@ use tympan_model::drawing::{Bend, Dash, Drawing, Op, OpKind, bends};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
-use tympan_model::text::{FontInstance, Run};
+use tympan_model::text::{FontInstance, Line as Shaped, Part, Run};
 
 /// The units of a snapped drawing in one device pixel.
 pub(crate) const PIXEL: i32 = 1024;
@@ -615,10 +615,10 @@ pub fn snapped(drawing: &Drawing, canvas_width: i32, pixels: i32) -> Result<Draw
 fn text_ink(ops: &[Op]) -> BTreeMap<usize, Rect> {
     let mut ink: BTreeMap<usize, Rect> = BTreeMap::new();
     for op in ops {
-        let OpKind::Glyphs { run, origin, .. } = &op.kind else {
+        let OpKind::Glyphs { line, origin, .. } = &op.kind else {
             continue;
         };
-        let r = run.ink;
+        let r = line.ink;
         if r.x0 >= r.x1 || r.y0 >= r.y1 {
             continue;
         }
@@ -657,16 +657,16 @@ fn baselines(drawing: &Drawing, scale: &Scale) -> BTreeMap<usize, i32> {
     // By item, where the last line's ink ended: in the figure and on the grid.
     let mut above: BTreeMap<usize, (i32, i32)> = BTreeMap::new();
     for (n, op) in drawing.ops.iter().enumerate() {
-        let OpKind::Glyphs { run, origin, .. } = &op.kind else {
+        let OpKind::Glyphs { line, origin, .. } = &op.kind else {
             continue;
         };
-        if run.ink.x0 >= run.ink.x1 || run.ink.y0 >= run.ink.y1 {
+        if line.ink.x0 >= line.ink.x1 || line.ink.y0 >= line.ink.y1 {
             continue;
         }
-        let ink = scaled_run(run, scale).ink;
+        let ink = scaled_line(line, scale).ink;
         let mut y = scale.edge(origin.y);
         if let Some(&(end, snapped_end)) = above.get(&op.item)
-            && end < origin.y.saturating_add(run.ink.y0)
+            && end < origin.y.saturating_add(line.ink.y0)
         {
             let over = snapped_end.saturating_sub(y.saturating_add(ink.y0));
             if over >= 0 {
@@ -676,7 +676,7 @@ fn baselines(drawing: &Drawing, scale: &Scale) -> BTreeMap<usize, i32> {
         }
         baselines.insert(n, y);
         let ends = (
-            origin.y.saturating_add(run.ink.y1),
+            origin.y.saturating_add(line.ink.y1),
             y.saturating_add(ink.y1),
         );
         above.insert(op.item, ends);
@@ -777,8 +777,12 @@ fn snapped_op(
             ),
             fill: *fill,
         },
-        OpKind::Glyphs { run, origin, color } => OpKind::Glyphs {
-            run: scaled_run(run, scale),
+        OpKind::Glyphs {
+            line,
+            origin,
+            color,
+        } => OpKind::Glyphs {
+            line: scaled_line(line, scale),
             origin: Point {
                 x: scale
                     .near(origin.x)
@@ -863,7 +867,46 @@ fn snapped_op(
     }
 }
 
-/// A line of text at the export's size. Its glyphs stay in font units, so their places relative
+/// A line at the export's size, moved and scaled as one block: its parts keep their places
+/// relative to each other, and a rule is never thinner than a pixel.
+fn scaled_line(line: &Shaped, scale: &Scale) -> Shaped {
+    let size = line.runs().map(|run| run.size).max().unwrap_or(1);
+    let (num, den) = (i128::from(scale.near(size).max(1)), i128::from(size.max(1)));
+    let down = |v: i32| Scale::scaled(v, num, den);
+    let up = |v: i32| Scale::scaled(v.saturating_neg(), num, den).saturating_neg();
+    let outward = |r: Rect| Rect {
+        x0: down(r.x0),
+        y0: down(r.y0),
+        x1: up(r.x1),
+        y1: up(r.y1),
+    };
+    let mut ink = outward(line.ink);
+    let parts = line
+        .parts
+        .iter()
+        .map(|part| match part {
+            Part::Run { at, run } => Part::Run {
+                at: scale.near_point(*at),
+                run: scaled_run(run, scale),
+            },
+            Part::Rule { rect } => {
+                let mut rect = outward(*rect);
+                rect.y1 = rect.y1.max(rect.y0.saturating_add(PIXEL));
+                ink = union(ink, rect);
+                Part::Rule { rect }
+            }
+        })
+        .collect();
+    Shaped {
+        parts,
+        advance: up(line.advance),
+        ascent: up(line.ascent),
+        descent: up(line.descent),
+        ink,
+    }
+}
+
+/// A run at the export's size. Its glyphs stay in font units, so their places relative
 /// to each other do not change; the ink is that of the size drawn, rounded outward.
 fn scaled_run(run: &Run, scale: &Scale) -> Run {
     let size = scale.near(run.size).max(1);
@@ -1057,6 +1100,8 @@ pub fn snapped_scene(
         items,
         edges: scene.edges.clone(),
         allows: scene.allows.clone(),
+        // Only charts have strokes, and the chart stage fills them from its snapped drawing.
+        strokes: Vec::new(),
     })
 }
 

@@ -243,13 +243,18 @@ base = "#1E79FF"
 base = "#D02940"
 
 [theme.light.color.green]
+# `solid`, here and below, is stated where the derived tone would be taken for another hue's:
+# green for orange's by protanopia, cyan for jade's, pink for orange's by tritanopia.
+solid = "#377F00"
 base = "#247E00"
 
 [theme.light.color.pink]
 base = "#D446A1"
+solid = "#C73EA0"
 
 [theme.light.color.cyan]
 base = "#008A99"
+solid = "#006A76"
 
 [theme.light.color.slate]
 base = "#5F6B85"

@@ -204,6 +204,8 @@ pub enum XColumn {
         /// The points, in the unit the form says.
         at: Vec<i64>,
     },
+    /// The categories of a bar chart, each once, in the order written.
+    Names(Vec<String>),
 }
 
 impl XColumn {
@@ -213,6 +215,7 @@ impl XColumn {
         match self {
             XColumn::Numbers(values) => values.len(),
             XColumn::Times { at, .. } => at.len(),
+            XColumn::Names(names) => names.len(),
         }
     }
 
@@ -305,6 +308,18 @@ pub struct Band {
     pub color: Option<Located<Name>>,
 }
 
+/// A span of the x axis, drawn as a tinted band. Spans with one label are named once.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Stretch {
+    /// Its two ends on the scale of the x column: parts of a number, a point in the unit of the
+    /// dates' form, or the index of a category, the second then included.
+    pub x: Located<(i128, i128)>,
+    /// Its name.
+    pub label: Option<Located<String>>,
+    /// A kit colour role.
+    pub color: Option<Located<Name>>,
+}
+
 /// A point of one series that the chart names.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Mark {
@@ -335,6 +350,37 @@ pub struct ValueAxis {
     pub to: Option<Located<Number>>,
 }
 
+/// What a chart draws its values as.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Kind {
+    /// A line through each series.
+    #[default]
+    Line,
+    /// A bar for each value, from zero.
+    Bar,
+}
+
+/// How a bar chart is laid out.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Bars {
+    /// The series pile from zero instead of standing side by side.
+    pub stack: bool,
+    /// Categories down the left and values across.
+    pub horizontal: bool,
+    /// Each value is written by its bar.
+    pub values: bool,
+}
+
+impl Default for Bars {
+    fn default() -> Bars {
+        Bars {
+            stack: false,
+            horizontal: false,
+            values: true,
+        }
+    }
+}
+
 /// One `[chart.<id>]`, its data included.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Chart {
@@ -344,7 +390,11 @@ pub struct Chart {
     pub span: Span,
     /// A line under the figure's title.
     pub subtitle: Option<Located<String>>,
-    /// The x column, strictly increasing.
+    /// What the values are drawn as.
+    pub kind: Kind,
+    /// How bars are laid out; read only for [`Kind::Bar`].
+    pub bars: Bars,
+    /// The x column: strictly increasing, or for bars the categories as written.
     pub x: XColumn,
     /// The y axis.
     pub y: ValueAxis,
@@ -354,6 +404,8 @@ pub struct Chart {
     pub lines: Vec<Level>,
     /// Bands, in source order.
     pub bands: Vec<Band>,
+    /// Spans of the x axis.
+    pub spans: Vec<Stretch>,
     /// Marked points, in source order.
     pub marks: Vec<Mark>,
     /// Width and height of the chart box in sub-units; the default when absent.

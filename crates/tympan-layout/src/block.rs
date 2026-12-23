@@ -6,7 +6,7 @@
 
 use tympan_kernel::{COORD_LIMIT, Rect, SUBUNITS_PER_UNIT};
 use tympan_model::kit::TextStyle;
-use tympan_model::text::{Measure, Run, TextError};
+use tympan_model::text::{Line as Shaped, Measure, TextError};
 
 const UNIT: i64 = 1024;
 const _: () = assert!(SUBUNITS_PER_UNIT == 1024);
@@ -90,7 +90,7 @@ impl Flush {
 
 /// One shaped line and the start of its baseline, from the block's anchor and line-box top.
 pub(crate) struct Line {
-    pub run: Run,
+    pub shaped: Shaped,
     pub x: i64,
     pub baseline: i64,
 }
@@ -128,10 +128,10 @@ impl Block {
         // The lowest ink so far, and the lowest of anything.
         let mut floor = None;
         let mut bottom = 0;
-        for run in measure.shape_lines(text, style)? {
-            let ascent = i64::from(run.ascent);
-            let descent = i64::from(run.descent);
-            let advance = i64::from(run.advance);
+        for shaped in measure.shape_lines(text, style)? {
+            let ascent = i64::from(shaped.ascent);
+            let descent = i64::from(shaped.descent);
+            let advance = i64::from(shaped.advance);
             // Tracking follows the last glyph too and is not part of what the eye centres.
             let visible = sub(advance, tracking).max(0);
             let x = match flush {
@@ -139,7 +139,7 @@ impl Block {
                 Flush::Center => sub(0, half(visible)),
                 Flush::Right => sub(0, visible),
             };
-            let ink = run.ink;
+            let ink = shaped.ink;
             let inked = ink.x0 < ink.x1 && ink.y0 < ink.y1;
             let mut top = block.height;
             let mut baseline = add(
@@ -171,7 +171,11 @@ impl Block {
             block.below = sub(bottom, block.height).max(0);
             block.left = block.left.max(sub(0, leftmost));
             block.right = block.right.max(rightmost);
-            block.lines.push(Line { run, x, baseline });
+            block.lines.push(Line {
+                shaped,
+                x,
+                baseline,
+            });
         }
         Ok(block)
     }

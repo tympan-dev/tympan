@@ -54,3 +54,4 @@ values and that each index row agrees with its file.
 | [Export: SVG, PNG and pixel snapping](2026-12-23-export-and-snapping.md) | 2026-12-23 | accepted | in-progress | [#5](https://github.com/tympan-dev/tympan/issues/5) |
 | [Vocabulary: box shapes, line styles, arrowheads and hues](2026-12-23-vocabulary.md) | 2026-12-23 | accepted | in-progress | [#86](https://github.com/tympan-dev/tympan/issues/86) |
 | [Charts from data](2026-12-23-charts.md) | 2026-12-23 | accepted | partial | [#91](https://github.com/tympan-dev/tympan/issues/91) |
+| [Math in labels](2026-12-23-math.md) | 2026-12-23 | accepted | in-progress | [#95](https://github.com/tympan-dev/tympan/issues/95) |

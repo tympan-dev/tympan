@@ -1,0 +1,22 @@
+#!/bin/sh
+# Draws the showcase figures into gallery/showcase/renders/, committed: for each figure an SVG,
+# a PNG 830 pixels wide and a PNG at twice the natural size, light and dark.
+#
+#   gallery/showcase/render.sh                  # all figures
+#   gallery/showcase/render.sh observatory ...
+set -eu
+cd "$(dirname "$0")"
+cargo build -q --release -p tympan
+tympan=../../target/release/tympan
+mkdir -p renders
+if [ "$#" -eq 0 ]; then
+    set -- *.toml
+fi
+for figure in "$@"; do
+    name=${figure%.toml}
+    "$tympan" render "$name.toml" -o "renders/$name.svg" --themes light,dark >/dev/null
+    for theme in light dark; do
+        "$tympan" render "$name.toml" -o "renders/$name.$theme.png" --theme "$theme" --width 830 >/dev/null
+        "$tympan" render "$name.toml" -o "renders/$name.$theme@2x.png" --theme "$theme" --scale 2 >/dev/null
+    done
+done

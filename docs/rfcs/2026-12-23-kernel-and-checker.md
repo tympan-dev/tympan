@@ -376,3 +376,7 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
 - 2026-12-23, borders ([#82](https://github.com/tympan-dev/tympan/issues/82)): a box's `slot` is
   the inside of its border and G002 holds children there; a leg may cross an enclosing border
   and not run along it (G006). Padding is not counted. Accepted under the owner's delegation.
+- 2026-12-23, strokes ([#91](https://github.com/tympan-dev/tympan/issues/91)): the scene holds
+  the straight pieces of charts, judged by G001, G002 and G013 and proved with the box rules.
+  An exception swaps its two indexes only where both are items. The rule is stated in the
+  [charts RFC](2026-12-23-charts.md#proof-obligations). Accepted under the owner's delegation.

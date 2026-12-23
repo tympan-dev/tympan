@@ -120,6 +120,36 @@ pub(crate) fn derive(base: Color, rule: Option<Rule>) -> Rgb8 {
     }
 }
 
+/// The WCAG contrast ratio of two colours.
+fn contrast(a: Rgb8, b: Rgb8) -> f64 {
+    let luminance = |c: Rgb8| 0.2126 * decode(c.r) + 0.7152 * decode(c.g) + 0.0722 * decode(c.b);
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// The steps of lightness a solid tone may move.
+const SOLID_STEPS: u32 = 200;
+
+/// `line`, darker on a light paper and lighter on a dark one, only as far as text in the colour
+/// of the paper needs to read on it at 4.5 to 1.
+pub(crate) fn solid(line: Rgb8, paper: Rgb8) -> Rgb8 {
+    let lch = from_rgb(line);
+    let step = if from_rgb(paper).l > lch.l {
+        -0.005
+    } else {
+        0.005
+    };
+    let mut tone = line;
+    for n in 1..=SOLID_STEPS {
+        if contrast(paper, tone) >= 4.5 {
+            break;
+        }
+        let l = (lch.l + step * f64::from(n)).clamp(0.0, 1.0);
+        tone = to_rgb(Oklch { l, ..lch });
+    }
+    tone
+}
+
 fn decode(channel: u8) -> f64 {
     let c = f64::from(channel) / 255.0;
     if c <= 0.040_45 {

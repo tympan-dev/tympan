@@ -6,7 +6,7 @@
 
 use tympan_kernel::Rect;
 
-use crate::geom::PathCommand;
+use crate::geom::{PathCommand, Point};
 use crate::kit::{FontId, TextStyle};
 
 /// One cut of a variable font: what an outline depends on ([export RFC, "SVG"]: each distinct
@@ -71,6 +71,79 @@ pub struct Run {
     pub ink: Rect,
 }
 
+/// One line as it is drawn: the runs and rules on one baseline ([math RFC, "The contract"]).
+/// A line of words is one run at its start; a formula is several glyphs at their own places,
+/// with rules between them.
+///
+/// The lengths are those of [`Run`], in sub-units from the start of the baseline with y
+/// downwards, for the whole line.
+///
+/// [math RFC, "The contract"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-math.md#the-contract-a-line-of-parts
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Line {
+    /// In drawing order.
+    pub parts: Vec<Part>,
+    /// Width of the line for placing it.
+    pub advance: i32,
+    /// Above the baseline.
+    pub ascent: i32,
+    /// Below the baseline.
+    pub descent: i32,
+    /// Contains every glyph outline and rule.
+    pub ink: Rect,
+}
+
+/// One thing a [`Line`] paints.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Part {
+    /// Glyphs of one cut at one size.
+    Run {
+        /// Where its baseline starts, from the line's.
+        at: Point,
+        /// The glyphs.
+        run: Run,
+    },
+    /// A filled rectangle, as a fraction's bar is.
+    Rule {
+        /// From the start of the line's baseline, y downwards.
+        rect: Rect,
+    },
+}
+
+impl Line {
+    /// The runs, in drawing order.
+    pub fn runs(&self) -> impl Iterator<Item = &Run> {
+        self.parts.iter().filter_map(|part| match part {
+            Part::Run { run, .. } => Some(run),
+            Part::Rule { .. } => None,
+        })
+    }
+
+    /// Whether nothing is painted: no glyph and no rule.
+    #[must_use]
+    pub fn is_blank(&self) -> bool {
+        self.parts.iter().all(|part| match part {
+            Part::Run { run, .. } => run.glyphs.is_empty(),
+            Part::Rule { .. } => false,
+        })
+    }
+}
+
+impl From<Run> for Line {
+    fn from(run: Run) -> Line {
+        Line {
+            advance: run.advance,
+            ascent: run.ascent,
+            descent: run.descent,
+            ink: run.ink,
+            parts: vec![Part::Run {
+                at: Point::default(),
+                run,
+            }],
+        }
+    }
+}
+
 /// Why text could not be measured; the engine reports these in class T ([diagnostics RFC, "The
 /// report"]).
 ///
@@ -100,15 +173,15 @@ pub trait Measure {
     /// # Errors
     ///
     /// A [`TextError`].
-    fn shape(&self, line: &str, style: &TextStyle) -> Result<Run, TextError>;
+    fn shape(&self, line: &str, style: &TextStyle) -> Result<Line, TextError>;
 
-    /// Shapes a label, one run for each `\n`-separated line. A `cluster` in an error or a
+    /// Shapes a label, one [`Line`] for each `\n`-separated line. A `cluster` in an error or a
     /// glyph counts from the start of its own line.
     ///
     /// # Errors
     ///
     /// The first [`TextError`].
-    fn shape_lines(&self, text: &str, style: &TextStyle) -> Result<Vec<Run>, TextError> {
+    fn shape_lines(&self, text: &str, style: &TextStyle) -> Result<Vec<Line>, TextError> {
         text.split('\n')
             .map(|line| self.shape(line, style))
             .collect()

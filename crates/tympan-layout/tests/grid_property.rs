@@ -253,13 +253,13 @@ fn what_fixes_nothing_passes_the_check() {
         for op in &placed.drawing().ops {
             let holder = scene.items[op.item].rect;
             match &op.kind {
-                OpKind::Glyphs { run, origin, .. } => {
+                OpKind::Glyphs { line, origin, .. } => {
                     drawn += 1;
                     let ink = Rect {
-                        x0: origin.x + run.ink.x0,
-                        y0: origin.y + run.ink.y0,
-                        x1: origin.x + run.ink.x1,
-                        y1: origin.y + run.ink.y1,
+                        x0: origin.x + line.ink.x0,
+                        y0: origin.y + line.ink.y0,
+                        x1: origin.x + line.ink.x1,
+                        y1: origin.y + line.ink.y1,
                     };
                     assert!(inside(holder, ink), "seed {seed}");
                 }
