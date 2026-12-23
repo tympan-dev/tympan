@@ -17,8 +17,9 @@ use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::Rgb8;
 use tympan_model::placed::{GridSizes, Placed};
+use tympan_model::text::whole;
 
-use crate::block::{Block, Caption, Flush, add, half, rect, sub, to_i32};
+use crate::block::{Block, Caption, Flush, Line, add, half, rect, sub, to_i32, up_whole};
 use crate::draw;
 use crate::of_file;
 use crate::place::{Arrangement, Frame, Measured, MeasuredBox, Sides, needed};
@@ -41,30 +42,60 @@ impl Out {
         self.table.push(what)
     }
 
-    /// One label item for the lines of a block, and their glyphs. `anchor` and `top` are the
-    /// block's in the canvas.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "one label's place, room, owner and colour"
-    )]
+    /// One label item for the lines of a block, and their glyphs.
+    ///
+    /// Every baseline goes to the whole unit nearest where `spot.top` puts it ([type RFC,
+    /// "Where a line stands"]). Should the ink then leave its slot above or below, the block
+    /// moves back by whole units; and where no whole baseline holds it, because its ink fills
+    /// its room, it stands where the room is, as it did before baselines were whole.
+    ///
+    /// [type RFC, "Where a line stands"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#where-a-line-stands
     fn text(
         &mut self,
         block: &Block,
-        anchor: i64,
-        top: i64,
+        spot: Spot,
         slot: Rect,
         parent: Option<usize>,
         what: ItemRef,
         color: Rgb8,
     ) {
-        let mut ink: Option<(i64, i64, i64, i64)> = None;
-        for line in &block.lines {
+        let inked = |line: &Line| {
             let run = line.shaped.ink;
-            if run.x0 >= run.x1 || run.y0 >= run.y1 {
-                continue;
+            run.x0 < run.x1 && run.y0 < run.y1
+        };
+        let x_of = |line: &Line| match spot.edge {
+            Some(edge) if inked(line) => sub(edge, i64::from(line.shaped.ink.x0)),
+            _ => add(spot.anchor, line.x),
+        };
+        let nearest = |line: &Line| i64::from(whole(to_i32(add(spot.top, line.baseline))));
+        // The ink from top to bottom, with the baselines `y_of` gives.
+        let reach = |y_of: &dyn Fn(&Line) -> i64| {
+            let lines = block.lines.iter().filter(|line| inked(line));
+            lines.fold(None, |reach: Option<(i64, i64)>, line| {
+                let (run, y) = (line.shaped.ink, y_of(line));
+                let (y0, y1) = (add(y, i64::from(run.y0)), add(y, i64::from(run.y1)));
+                Some(reach.map_or((y0, y1), |(a, b)| (a.min(y0), b.max(y1))))
+            })
+        };
+        let (low, high) = (i64::from(slot.y0), i64::from(slot.y1));
+        let held = |reach: Option<(i64, i64)>| reach.is_none_or(|(y0, y1)| y0 >= low && y1 <= high);
+        let back = reach(&nearest).map_or(0, |(y0, y1)| {
+            if y0 < low {
+                up_whole(sub(low, y0))
+            } else if y1 > high {
+                sub(0, up_whole(sub(y1, high)))
+            } else {
+                0
             }
-            let x = add(anchor, line.x);
-            let y = add(top, line.baseline);
+        });
+        let moved = |line: &Line| add(nearest(line), back);
+        let room = |line: &Line| add(spot.room, line.baseline);
+        let y_of: &dyn Fn(&Line) -> i64 = if held(reach(&moved)) { &moved } else { &room };
+
+        let mut ink: Option<(i64, i64, i64, i64)> = None;
+        for line in block.lines.iter().filter(|line| inked(line)) {
+            let run = line.shaped.ink;
+            let (x, y) = (x_of(line), y_of(line));
             let (x0, y0) = (add(x, i64::from(run.x0)), add(y, i64::from(run.y0)));
             let (x1, y1) = (add(x, i64::from(run.x1)), add(y, i64::from(run.y1)));
             ink = Some(ink.map_or((x0, y0, x1, y1), |(a, b, c, d)| {
@@ -72,7 +103,7 @@ impl Out {
             }));
         }
         let ink = ink.map_or_else(
-            || rect(anchor, top, anchor, top),
+            || rect(spot.anchor, spot.room, spot.anchor, spot.room),
             |(x0, y0, x1, y1)| rect(x0, y0, x1, y1),
         );
         let item = Item {
@@ -85,12 +116,26 @@ impl Out {
         let index = self.push(item, what);
         for line in &block.lines {
             if !line.shaped.is_blank() {
-                let (x, y) = (add(anchor, line.x), add(top, line.baseline));
+                let (x, y) = (x_of(line), y_of(line));
                 self.ops
                     .push(draw::glyphs(index, &line.shaped, x, y, color));
             }
         }
     }
+}
+
+/// Where a block of text stands.
+#[derive(Clone, Copy)]
+struct Spot {
+    /// What its lines are flush with or centred on.
+    anchor: i64,
+    /// The top of its line boxes, where its text is to stand.
+    top: i64,
+    /// The same, where its reserved room puts it.
+    room: i64,
+    /// Where the ink of each line starts, for text set flush left: its ink, and not its side
+    /// bearing, is on the edge.
+    edge: Option<i64>,
 }
 
 /// The boxes and their captions, and the index of every box's item.
@@ -221,15 +266,14 @@ fn title(measured: &Measured<'_>, out: &mut Out) {
     let margin = Sides::new(measured.kit.spacing.margin, 0);
     let (x, y) = (margin.left, sub(margin.top, measured.title_lift));
     let slot = rect(x, y, add(x, caption.width), add(y, caption.height));
-    out.text(
-        block,
-        add(x, caption.left),
-        add(y, caption.label_top),
-        slot,
-        None,
-        ItemRef::Figure,
-        measured.kit.ink,
-    );
+    let top = add(y, caption.label_top);
+    let spot = Spot {
+        anchor: add(x, caption.left),
+        top,
+        room: top,
+        edge: Some(x),
+    };
+    out.text(block, spot, slot, None, ItemRef::Figure, measured.kit.ink);
 }
 
 /// The symbol and captions of one box.
@@ -280,12 +324,18 @@ fn contents(
     };
     // A heading keeps to the outer side of its band, unless its symbol is the taller.
     let centred = b.decl.container.is_none() || b.symbol_height > caption.height;
-    let caption_top = if centred {
+    // The room the caption reserves is centred as a whole; its text, by its capitals.
+    let room_top = if centred {
         sub(centre_y, half(caption.height))
     } else if b.heading_below() {
         sub(bottom, caption.height)
     } else {
         top
+    };
+    let caption_top = if centred {
+        sub(centre_y, caption.middle())
+    } else {
+        room_top
     };
 
     if let Some(symbol) = b.symbol {
@@ -348,6 +398,15 @@ fn contents(
 
     let text_left = add(group_left, symbol_room);
     let anchor = add(text_left, caption.left);
+    // A heading set flush left, with no symbol before it, starts with its ink on the edge.
+    let flush_left = b.decl.container.is_some() && caption.flush == Flush::Left;
+    let edge = (flush_left && b.symbol.is_none()).then_some(text_left);
+    let spot = |down: i64| Spot {
+        anchor,
+        top: add(caption_top, down),
+        room: add(room_top, down),
+        edge,
+    };
     // A box's text has the whole of its inside. A heading takes no more than it needs, so
     // that routes may pass beside it.
     let (slot_left, slot_right) = if b.decl.container.is_some() {
@@ -360,7 +419,7 @@ fn contents(
     } else {
         (left, right)
     };
-    let split = add(caption_top, caption.split).clamp(top, bottom);
+    let split = add(room_top, caption.split).clamp(top, bottom);
     let name = &b.decl.name.value;
     let color = if b.decl.container.is_some() && !b.coloured {
         measured.kit.muted
@@ -375,8 +434,7 @@ fn contents(
         };
         out.text(
             block,
-            anchor,
-            add(caption_top, caption.label_top),
+            spot(caption.label_top),
             rect(slot_left, top, slot_right, end),
             Some(index),
             ItemRef::BoxLabel(name.clone()),
@@ -387,8 +445,7 @@ fn contents(
         let start = if caption.label.is_some() { split } else { top };
         out.text(
             block,
-            anchor,
-            add(caption_top, caption.note_top),
+            spot(caption.note_top),
             rect(slot_left, start, slot_right, bottom),
             Some(index),
             ItemRef::BoxNote(name.clone()),

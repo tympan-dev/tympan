@@ -67,7 +67,22 @@ Nothing is written differently. What changes is seen in the outputs and in `--ge
   Lines of one row of boxes still share a baseline, since the rule reads the style and never the
   words.
 - Text set flush left (the title, a subtitle, a container's heading) starts with the ink of its
-  first letter on the edge, not with that letter's side bearing.
+  first letter on the edge, not with that letter's side bearing. A heading with a symbol
+  before it keeps its bearing: its edge is the gap after the symbol.
+
+Three cases stand otherwise, and each is stated so that the rule is not taken for more than it
+is:
+
+- **Text whose ink fills its room.** After going to a whole unit, a block whose ink would leave
+  its slot above or below moves back by whole units. Where no whole baseline holds it, because
+  its ink is as tall as its room to within a unit (marks stacked above the line box and a
+  descender below it, in a box moved by a part of a unit), it stands where its room puts it,
+  as before this rule: a figure that passed is never refused for the sake of a whole baseline.
+  No committed figure has such text; a test in the audit counts the generated figures that do
+  and holds the count at none.
+- **A label its author moves.** `label_offset` by a part of a unit moves the baseline by that
+  part: the author's number is kept as written.
+- **A font without an `H`** has no height of capitals, and its text is centred by its line box.
 
 ### Fitted heights
 
@@ -338,9 +353,12 @@ Independently safe steps, in this order (issues of the Crisp type milestone):
    have the same pixels. Done: 14.4% at 1x for the label measured, and the letters of that
    label are within 0.03 of the light theme's at 830 wide and at 1x.
 2. **Baselines, capitals, flush text** ([#188](https://github.com/tympan-dev/tympan/issues/188)).
-   Finish line: every baseline in `--geometry` is a whole unit; capitals within half a unit of
-   the middle with the built-in kit and with a test kit of unequal ascent and descent; no canvas
-   changes size.
+   Finish line: every baseline in the drawing is a whole unit (the report does not state
+   baselines, so the tests read the drawing); capitals within half a unit of the middle with
+   the built-in kit and with a test font of unequal room above and below; no canvas changes
+   size. Done: in the gallery a box label moves down by 0.2 of a unit, a heading up by 0.15,
+   the title down by 0.4 and left by 0.5 to 1.2 onto the margin; nothing moves by a whole unit,
+   and every status, canvas and diagnostic of the committed figures is unchanged.
 3. **Fitted heights** ([#189](https://github.com/tympan-dev/tympan/issues/189)): the kernel
    function with its tests, then rasters, then the SVG. Finish line: for chosen labels at 1x, 2x,
    830 wide and 1.25x, the row at the top of the lowercase holds at least 85% of the ink of the
@@ -380,3 +398,8 @@ tenth of its height should be left unfitted (none was seen to look wrong).
 - 2026-12-23: Light text is built (#187). The small end of the rule is today's raised coverage
   and not a strength of a half, which measured worse for the gaps between small letters; the
   rule's promise that nothing changes at 9 pixels and under now holds pixel for pixel.
+- 2026-12-23: Baselines, capitals and flush text are built (#188). Three cases stand otherwise
+  and are stated under "Where a line stands": text whose ink fills its room, a label moved by
+  `label_offset`, and a font without an `H`. The slots are where the reserved room is, not
+  where the text is centred: moving them with the text made a label reach into its note's room
+  (found by a property test of the layout).

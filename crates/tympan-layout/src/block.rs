@@ -6,7 +6,7 @@
 
 use tympan_kernel::{COORD_LIMIT, Rect, SUBUNITS_PER_UNIT};
 use tympan_model::kit::TextStyle;
-use tympan_model::text::{Line as Shaped, Measure, TextError};
+use tympan_model::text::{Line as Shaped, Measure, TextError, capitals};
 
 const UNIT: i64 = 1024;
 const _: () = assert!(SUBUNITS_PER_UNIT == 1024);
@@ -98,6 +98,8 @@ pub(crate) struct Line {
 /// The lines of one text: a label, or a note.
 pub(crate) struct Block {
     pub lines: Vec<Line>,
+    /// The height of its style's capitals.
+    pub capitals: i64,
     /// The line boxes.
     height: i64,
     /// How far ascent or ink reaches above and below them; zero for ordinary type.
@@ -119,6 +121,7 @@ impl Block {
         let tracking = i64::from(style.tracking);
         let mut block = Block {
             lines: Vec::new(),
+            capitals: i64::from(capitals(measure, style)),
             height: 0,
             above: 0,
             below: 0,
@@ -296,6 +299,31 @@ impl Caption {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.label.is_none() && self.note.is_none()
+    }
+
+    /// From the top of the reserved room to the middle of the text: half way between the top
+    /// of the capitals of its first line and the baseline of its last. It reads the styles
+    /// and the number of lines, never the words, so that boxes in a row share their baselines.
+    /// A font without an `H` has no such height: its text is centred by its line boxes.
+    pub(crate) fn middle(&self) -> i64 {
+        let blocks = [(&self.label, self.label_top), (&self.note, self.note_top)];
+        let first = blocks
+            .iter()
+            .find_map(|(block, top)| Some((block.as_ref()?, *top)));
+        let first = first
+            .filter(|(block, _)| block.capitals > 0)
+            .and_then(|(block, top)| {
+                let line = block.lines.first()?;
+                Some(sub(add(top, line.baseline), block.capitals))
+            });
+        let last = blocks.iter().rev().find_map(|(block, top)| {
+            let line = block.as_ref()?.lines.last()?;
+            Some(add(*top, line.baseline))
+        });
+        match (first, last) {
+            (Some(first), Some(last)) => half(add(first, last)),
+            _ => half(self.height),
+        }
     }
 }
 
