@@ -241,12 +241,8 @@ If a finding is intended, say so in the source with a reason: an `[[allow]]` tab
 (G001 to G009), `items` (one or two ids, such as `["badge", "shelf"]`) and `reason`. One that
 matches nothing is an error (A001), so never add one ahead of time.
 
-## Math
-
-With the key `math` in `[figure]` (`math = true`), what stands between `$` in any text is math, a
-LaTeX subset: scripts, Greek, operators, `\frac`, `\sqrt`, `\sum` with limits, `\left..\right`,
-accents. Quote such text with `'`, so a backslash stays one; `\$` is a dollar sign. What cannot be
-set is refused with a code (T002 to T006), never half drawn.
+**Math**: with the key `math` in `[figure]` (`math = true`), text between `$` is LaTeX (scripts, Greek, `\frac`,
+`\sum`); quote it with `'`, and write `\$` for a dollar. What cannot be set is refused, never half drawn.
 
 ## Charts and other topics
 
