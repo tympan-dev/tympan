@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Changed
+
+- A 1 on a value axis keeps its own width where other digits follow it, so that "115" no
+  longer reads "1 1 5"; a font with tabular figures sets the axis with its own
+  ([#192](https://github.com/tympan-dev/tympan/issues/192)).
+
 ### Added
 
 - Math in labels: with `math = true` in `[figure]`, what stands between `$` in any text of a
@@ -22,6 +28,9 @@ on Linux x86_64 only.
   Schema of each in `schema/`; `tympan schema figure` and `tympan schema kit` print them. A test
   holds the schemas to what the readers read. An unknown key of a kit now lists the valid ones
   ([#178](https://github.com/tympan-dev/tympan/issues/178)).
+- Pixel snapping is now proved: order survives it, nothing moves by more than half a pixel,
+  rectangles that were apart do not come to overlap, and no rule disappears
+  ([#33](https://github.com/tympan-dev/tympan/issues/33)).
 
 ### Fixed
 

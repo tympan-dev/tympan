@@ -20,7 +20,6 @@ use tympan_model::placed::Placed;
 use tympan_model::span::{Located, Span};
 use tympan_model::text::{Line, Measure, TextError, literal, outside_math};
 
-use crate::digits::Digits;
 use crate::leaders;
 use crate::scale::{self, Tick};
 use crate::stroke::{self, Stroke};
@@ -175,6 +174,14 @@ impl Sheet<'_> {
             .shape("H", style)
             .map_or(0, |h| h.ink.y0.saturating_neg());
         Ok(Set { line, cap: capital })
+    }
+
+    /// Sets `set`, the number `text`, with figures that line up with its column's.
+    fn stacked(&self, set: &mut Set, text: &str, style: &TextStyle) {
+        // The same words were shaped just now, so this cannot fail.
+        if let Ok(line) = self.measure.shape_figures(text, style) {
+            set.line = line;
+        }
     }
 
     /// Places a label with its baseline at `y`, as an item inside `parent`.
@@ -1305,7 +1312,6 @@ fn drawn(
     let base = mix(kit.paper, kit.muted, 60);
     let mut strong = edge.clone();
     strong.weight = 700;
-    let digits = Digits::of(measure, &note);
 
     // The chart box is item 0; it gets its rectangle once the head is measured.
     let name = chart.name.value.clone();
@@ -1370,7 +1376,7 @@ fn drawn(
         let mut set = sheet
             .set(&written, &note, &chart.name.path, chart.span)
             .map_err(one)?;
-        digits.even(&mut set.line);
+        sheet.stacked(&mut set, &written, &note);
         y_width = y_width.max(set.width());
         y_labels.push((tick, set));
     }
