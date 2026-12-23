@@ -279,6 +279,45 @@ pub struct Series {
     pub color: Option<Located<Name>>,
     /// One value for each row; `None` where it is missing.
     pub values: Vec<Option<Number>>,
+    /// Whether its name and last value stand at the end of its line.
+    pub end_label: bool,
+}
+
+/// A level on the y axis, drawn as a dashed line.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Level {
+    /// The level.
+    pub y: Located<Number>,
+    /// Its name; `{y}` stands for the level.
+    pub label: Option<Located<String>>,
+    /// A kit colour role.
+    pub color: Option<Located<Name>>,
+}
+
+/// A range on the y axis, drawn as a tinted band.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Band {
+    /// The lower and the upper end.
+    pub y: Located<(Number, Number)>,
+    /// Its name; `{y}` stands for the range.
+    pub label: Option<Located<String>>,
+    /// A kit colour role.
+    pub color: Option<Located<Name>>,
+}
+
+/// A point of one series that the chart names.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Mark {
+    /// Which series.
+    pub series: usize,
+    /// Which row of the data: one at which the series has a value.
+    pub row: usize,
+    /// Its name; `{x}` and `{y}` stand for the point's.
+    pub label: Located<String>,
+    /// A second, quieter line.
+    pub note: Option<Located<String>>,
+    /// Where `x` was written.
+    pub span: Span,
 }
 
 /// The y axis.
@@ -286,6 +325,8 @@ pub struct Series {
 pub struct ValueAxis {
     /// Set above the axis.
     pub title: Option<Located<String>>,
+    /// Written after a value in a label.
+    pub unit: Option<Located<String>>,
     /// The least value shown.
     pub from: Option<Located<Number>>,
     /// The greatest value shown.
@@ -307,6 +348,12 @@ pub struct Chart {
     pub y: ValueAxis,
     /// The lines, in source order.
     pub series: Vec<Series>,
+    /// Reference lines, in source order.
+    pub lines: Vec<Level>,
+    /// Bands, in source order.
+    pub bands: Vec<Band>,
+    /// Marked points, in source order.
+    pub marks: Vec<Mark>,
     /// Width and height of the chart box in sub-units; the default when absent.
     pub size: Option<Located<(i32, i32)>>,
 }

@@ -5,8 +5,8 @@
 
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{
-    Chart, DataFiles, MAX_DATA_BYTES, MAX_SERIES, MAX_VALUES, Number, NumberError, Series,
-    TimeForm, ValueAxis, XColumn, civil_from_days, days_from_civil,
+    Band, Chart, DataFiles, Level, MAX_DATA_BYTES, MAX_SERIES, MAX_VALUES, Mark, Number,
+    NumberError, Series, TimeForm, ValueAxis, XColumn, civil_from_days, days_from_civil,
 };
 use tympan_model::diag::Code;
 use tympan_model::id::Name;
@@ -15,6 +15,9 @@ use tympan_model::span::{Located, Span};
 use crate::csv;
 use crate::read::{Field, Least, Table, bad_name, entries, kind};
 use crate::sink::{Sink, list, meant, quote};
+
+/// The most reference lines, bands or marks of one chart.
+const MOST_OF_A_KIND: usize = 16;
 
 /// The columns of the data, in order: a name and one cell of text a row, `None` where empty.
 struct Data {
@@ -109,7 +112,9 @@ pub(crate) fn chart(
     let table = Table::new(inner, path.clone(), Some(key.to_owned()), node.span);
     table.known_keys(
         sink,
-        &["subtitle", "data", "x", "y", "series", "size"],
+        &[
+            "subtitle", "data", "x", "y", "series", "size", "lines", "bands", "marks",
+        ],
         |_, _| None,
     );
     let subtitle = table.string(sink, "subtitle");
@@ -118,13 +123,16 @@ pub(crate) fn chart(
     let y = value_axis(sink, &table);
     let size = size(sink, &table);
     let series = series(sink, &table);
+    let lines = lines(sink, &table);
+    let bands = bands(sink, &table);
+    let marks = marks(sink, &table);
     let data = data?;
     let x_name = x_name?;
     let x = column(sink, &table, &data, &x_name)
         .and_then(|cells| x_values(sink, &table, &data, &x_name, cells));
     let mut drawn = Vec::new();
     let mut whole = true;
-    for (label, color, named) in series? {
+    for (label, color, named, end_label) in series? {
         let values = column(sink, &table, &data, &named)
             .and_then(|cells| y_values(sink, &table, &data, &named, cells));
         match values {
@@ -133,6 +141,7 @@ pub(crate) fn chart(
                 label,
                 color,
                 values,
+                end_label,
             }),
             None => whole = false,
         }
@@ -148,6 +157,12 @@ pub(crate) fn chart(
         });
         return None;
     }
+    let marks = if whole {
+        placed_marks(sink, &table, &data, &x, &drawn, marks?)
+    } else {
+        None
+    };
+    let (lines, bands, marks) = (lines?, bands?, marks?);
     whole.then(|| Chart {
         name: Located::new(name, key_span, path),
         span: node.span,
@@ -155,6 +170,9 @@ pub(crate) fn chart(
         x,
         y,
         series: drawn,
+        lines,
+        bands,
+        marks,
         size,
     })
 }
@@ -182,22 +200,12 @@ fn value_axis(sink: &mut Sink, table: &Table<'_, '_>) -> ValueAxis {
         return axis;
     };
     let inner = Table::new(inner, field.path.clone(), table.id.clone(), field.node.span);
-    inner.known_keys(sink, &["title", "from", "to"], |_, _| None);
+    inner.known_keys(sink, &["title", "unit", "from", "to"], |_, _| None);
     axis.title = inner.string(sink, "title");
+    axis.unit = inner.string(sink, "unit");
     let mut bound = |key: &str| {
         let field = inner.get(key)?;
-        let Some(text) = written(field.node.value) else {
-            inner.wrong_type(sink, &field, "a number");
-            return None;
-        };
-        match Number::parse(&text) {
-            Ok(n) => Some(Located::new(n, field.node.span, field.path)),
-            Err(why) => {
-                let message = format!("{} = {} {}.", field.path, quote(&text), explain(why));
-                inner.error(sink, Code::S021, &field, || message);
-                None
-            }
-        }
+        number(sink, &inner, &field)
     };
     axis.from = bound("from");
     axis.to = bound("to");
@@ -229,10 +237,247 @@ fn size(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<(i32, i32)>> {
     Some(Located::new((width?, height?), field.node.span, field.path))
 }
 
+/// One number of the figure, exact.
+fn number(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    field: &Field<'_, '_>,
+) -> Option<Located<Number>> {
+    let Some(text) = written(field.node.value) else {
+        table.wrong_type(sink, field, "a number");
+        return None;
+    };
+    match Number::parse(&text) {
+        Ok(n) => Some(Located::new(n, field.node.span, field.path.clone())),
+        Err(why) => {
+            let message = format!("{} = {} {}.", field.path, quote(&text), explain(why));
+            table.error(sink, Code::S021, field, || message);
+            None
+        }
+    }
+}
+
+/// The tables of an array such as `lines`; empty when the key is absent.
+fn each<'a, 'i>(
+    sink: &mut Sink,
+    table: &Table<'a, 'i>,
+    key: &str,
+    keys: &[&str],
+) -> Option<Vec<Table<'a, 'i>>> {
+    let Some(field) = table.get(key) else {
+        return Some(Vec::new());
+    };
+    let elements = table.array(sink, &field, "an array of tables")?;
+    if elements.len() > MOST_OF_A_KIND {
+        table.error(sink, Code::S013, &field, || {
+            format!(
+                "{} has {} entries; a chart takes at most {MOST_OF_A_KIND}.",
+                field.path,
+                elements.len()
+            )
+        });
+        return None;
+    }
+    let mut all = Vec::new();
+    let mut whole = true;
+    for element in elements {
+        match element.node.value.as_table() {
+            Some(inner) => {
+                let inner = Table::new(inner, element.path, table.id.clone(), element.node.span);
+                inner.known_keys(sink, keys, |_, _| None);
+                all.push(inner);
+            }
+            None => {
+                table.wrong_type(sink, &element, "a table");
+                whole = false;
+            }
+        }
+    }
+    whole.then_some(all)
+}
+
+/// The label of a line or a band: it has a y and no x.
+fn level_label(sink: &mut Sink, inner: &Table<'_, '_>) -> Option<Located<String>> {
+    let label = inner.string(sink, "label")?;
+    if label.value.contains("{x}") {
+        let id = inner.id.as_deref();
+        sink.error(Code::S013, id, Some(&label.path), label.span, || {
+            format!(
+                "{}: a level or a range has no x; only {{y}} stands for a value here.",
+                label.path
+            )
+        });
+        return None;
+    }
+    Some(label)
+}
+
+fn lines(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Level>> {
+    let mut all = Vec::new();
+    for inner in each(sink, table, "lines", &["y", "label", "color"])? {
+        let label = level_label(sink, &inner);
+        let color = inner.optional_name(sink, "color");
+        let field = inner.require(sink, "y", "the level on the y axis")?;
+        let y = number(sink, &inner, &field)?;
+        all.push(Level { y, label, color });
+    }
+    Some(all)
+}
+
+fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Band>> {
+    let mut all = Vec::new();
+    for inner in each(sink, table, "bands", &["y", "label", "color"])? {
+        let label = level_label(sink, &inner);
+        let color = inner.optional_name(sink, "color");
+        let field = inner.require(sink, "y", "the range, as [low, high]")?;
+        let ends = inner.array(sink, &field, "[low, high]")?;
+        let [low, high] = ends.as_slice() else {
+            inner.error(sink, Code::S013, &field, || {
+                format!("{} must be [low, high].", field.path)
+            });
+            return None;
+        };
+        let low = number(sink, &inner, low);
+        let high = number(sink, &inner, high);
+        let (low, high) = (low?.value, high?.value);
+        if low >= high {
+            inner.error(sink, Code::S013, &field, || {
+                format!(
+                    "{}: the low end comes first and is the smaller.",
+                    field.path
+                )
+            });
+            return None;
+        }
+        let y = Located::new((low, high), field.node.span, field.path);
+        all.push(Band { y, label, color });
+    }
+    Some(all)
+}
+
+/// A mark as written, before its row is found.
+struct AskedMark {
+    x: Located<String>,
+    series: Option<Located<String>>,
+    label: Located<String>,
+    note: Option<Located<String>>,
+}
+
+fn marks(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<AskedMark>> {
+    let mut all = Vec::new();
+    for inner in each(sink, table, "marks", &["x", "series", "label", "note"])? {
+        let series = inner.string(sink, "series");
+        let note = inner.string(sink, "note");
+        inner.require(sink, "label", "what the point is called")?;
+        let label = inner.string(sink, "label");
+        let field = inner.require(sink, "x", "a value of the x column, \"max\" or \"min\"")?;
+        let Some(text) = written(field.node.value) else {
+            inner.wrong_type(sink, &field, "a number, a date, \"max\" or \"min\"");
+            return None;
+        };
+        all.push(AskedMark {
+            x: Located::new(text, field.node.span, field.path),
+            series,
+            label: label?,
+            note,
+        });
+    }
+    Some(all)
+}
+
+/// Finds the series and the row of each mark.
+fn placed_marks(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    x: &XColumn,
+    drawn: &[Series],
+    asked: Vec<AskedMark>,
+) -> Option<Vec<Mark>> {
+    let mut all = Vec::new();
+    for mark in asked {
+        let mut refuse = |code: Code, at: &Located<String>, message: String| {
+            sink.error(code, table.id.as_deref(), Some(&at.path), at.span, || {
+                message
+            });
+        };
+        let columns = || list(drawn.iter().map(|s| s.column.value.as_str()));
+        let series = match &mark.series {
+            Some(named) => {
+                let found = drawn.iter().position(|s| s.column.value == named.value);
+                if found.is_none() {
+                    let message = format!(
+                        "{} is {}; the chart draws {}.",
+                        named.path,
+                        quote(&named.value),
+                        columns()
+                    );
+                    refuse(Code::S022, named, message);
+                }
+                found?
+            }
+            None if drawn.len() == 1 => 0,
+            None => {
+                let message = format!(
+                    "{}: the chart has several series; say which with `series`, one of {}.",
+                    mark.x.path,
+                    columns()
+                );
+                refuse(Code::S022, &mark.x, message);
+                return None;
+            }
+        };
+        let values = &drawn.get(series)?.values;
+        let held = values
+            .iter()
+            .enumerate()
+            .filter_map(|(row, v)| Some((row, (*v)?)));
+        let row = match mark.x.value.as_str() {
+            // The first row that has it.
+            "max" => held
+                .reduce(|a, b| if b.1 > a.1 { b } else { a })
+                .map(|p| p.0),
+            "min" => held
+                .reduce(|a, b| if b.1 < a.1 { b } else { a })
+                .map(|p| p.0),
+            text => {
+                let row = match x {
+                    XColumn::Numbers(all) => Number::parse(text)
+                        .ok()
+                        .and_then(|n| all.iter().position(|v| *v == n)),
+                    XColumn::Times { form, at } => date(text)
+                        .filter(|(f, _)| f == form)
+                        .and_then(|(_, p)| at.iter().position(|v| *v == p)),
+                };
+                row.filter(|&row| values.get(row).copied().flatten().is_some())
+            }
+        };
+        let Some(row) = row else {
+            let message = format!(
+                "{} = {}: {} has no value of that series there.",
+                mark.x.path,
+                quote(&mark.x.value),
+                data.place
+            );
+            refuse(Code::S021, &mark.x, message);
+            return None;
+        };
+        all.push(Mark {
+            series,
+            row,
+            label: mark.label,
+            note: mark.note,
+            span: mark.x.span,
+        });
+    }
+    Some(all)
+}
+
 type Asked = (
     Option<Located<String>>,
     Option<Located<Name>>,
     Located<String>,
+    bool,
 );
 
 fn series(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Asked>> {
@@ -260,7 +505,9 @@ fn series(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Asked>> {
             table.id.clone(),
             element.node.span,
         );
-        inner.known_keys(sink, &["column", "label", "color"], |_, _| None);
+        inner.known_keys(sink, &["column", "label", "color", "end_label"], |_, _| {
+            None
+        });
         let label = inner.string(sink, "label");
         let color = inner.optional_name(sink, "color");
         if inner
@@ -268,7 +515,19 @@ fn series(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Asked>> {
             .is_some()
             && let Some(column) = inner.string(sink, "column")
         {
-            all.push((label, color, column));
+            let mut end_label = true;
+            if let Some(field) = inner.get("end_label") {
+                match field.node.value {
+                    DeValue::Boolean(shown) => end_label = *shown,
+                    DeValue::String(_)
+                    | DeValue::Integer(_)
+                    | DeValue::Float(_)
+                    | DeValue::Datetime(_)
+                    | DeValue::Array(_)
+                    | DeValue::Table(_) => inner.wrong_type(sink, &field, "true or false"),
+                }
+            }
+            all.push((label, color, column, end_label));
         }
     }
     Some(all)
@@ -416,6 +675,12 @@ fn bad_cell(
         Some(&named.path),
         named.span,
         || {
+            let plain = cell.replace(',', "");
+            let why = if cell.contains(',') && Number::parse(&plain).is_ok() {
+                format!("{why}: thousands separators are not read, so write {plain}")
+            } else {
+                why.to_owned()
+            };
             format!(
                 "Row {} of column {} in {}: {} {why}.",
                 row.saturating_add(1),

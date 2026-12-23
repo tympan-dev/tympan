@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "cf726eb6a0e67177",
+        "item:crates/tympan-model/src/diag.rs": "cfd8f15ae84e8f50",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -67,6 +67,17 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Unreleased: the report gains the optional key charts, written only for a figure with a chart, and the codes S020 to S022, G013 and G014. Reports are written afresh by each run and none is read back.",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
+        },
+        {
+          "disposition": "rewritten",
+          "to": "3fb330b669b829b9",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Unreleased: a new diagnostic code, G016, and tested_only lists it; no field or key changed.",
           "evidence": [
             "schema/report-v1.json"
           ]

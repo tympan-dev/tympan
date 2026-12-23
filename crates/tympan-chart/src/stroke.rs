@@ -5,7 +5,7 @@
 //!
 //! [charts RFC, "Proof obligations"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#proof-obligations
 
-use tympan_model::drawing::{Drawing, OpKind};
+use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::geom::{Point, Rect};
 
 pub use tympan_kernel::INK_GAP;
@@ -110,9 +110,14 @@ pub fn clearing(s: Stroke, room: Rect) -> (i32, i32) {
 /// Every line and point of a drawing's charts, in drawing order.
 #[must_use]
 pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
+    strokes_of(&drawing.ops)
+}
+
+/// The strokes of entries of a drawing.
+pub(crate) fn strokes_of(ops: &[Op]) -> Vec<Stroke> {
     let up = |width: i32| (width >> 1).saturating_add(width & 1);
     let mut all = Vec::new();
-    for op in &drawing.ops {
+    for op in ops {
         let parent = Some(op.item);
         let mut add = |a: Point, b: Point, half: i32, group: usize| {
             all.push(Stroke {
@@ -166,8 +171,6 @@ mod tests {
 
     use super::{INK_GAP, Stroke, clearing, meets};
 
-    /// An oracle that shares nothing with the predicate: clip the segment's parameter range by
-    /// each side of the grown rectangle, in exact fractions.
     /// An oracle that shares nothing with the predicate: clip the segment's parameter range by
     /// each side of the grown rectangle in exact fractions, then ask whether what is left
     /// reaches the inside.
