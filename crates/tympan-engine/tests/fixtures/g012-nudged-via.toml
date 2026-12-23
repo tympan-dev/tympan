@@ -1,0 +1,28 @@
+# The nudge takes the waypoint off its box until the offsets are applied, and the line was
+# then given up again and again (#145).
+[figure]
+areas = """
+b0 b0
+. b1
+b2 b3
+"""
+[box.b0]
+label = "x"
+[box.b1]
+label = "x"
+[box.b2]
+label = "x"
+areas = """
+b2-0 b2-1
+"""
+[box.b2-0]
+label = "x"
+offset = [68, -58.75]
+[box.b2-1]
+label = "x"
+[box.b3]
+label = "x"
+[[edge]]
+from = "b2-0"
+to = "b3"
+via = [[3, 207], [428, 207]]

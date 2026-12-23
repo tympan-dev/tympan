@@ -147,18 +147,20 @@ pub fn moment(x: &XColumn, row: usize) -> String {
     text
 }
 
-/// One style of grouping along an axis: where any number is long enough to have a separator,
-/// those of four digits have one too.
+/// One style of grouping: where any number is long enough to have a separator, those of four
+/// digits have one too.
 pub fn alike(labels: &mut [String]) {
-    if !labels.iter().any(|l| l.contains(',')) {
-        return;
+    if labels.iter().any(|l| l.contains(',')) {
+        labels.iter_mut().for_each(group_four);
     }
-    for label in labels {
-        let start = usize::from(label.starts_with('-'));
-        let whole = label.find('.').unwrap_or(label.len());
-        if whole.saturating_sub(start) == 4 && !label.contains(',') {
-            label.insert(start.saturating_add(1), ',');
-        }
+}
+
+/// Gives a written number of four digits its separator.
+pub fn group_four(label: &mut String) {
+    let start = usize::from(label.starts_with('-'));
+    let whole = label.find('.').unwrap_or(label.len());
+    if whole.saturating_sub(start) == 4 && !label.contains(',') {
+        label.insert(start.saturating_add(1), ',');
     }
 }
 

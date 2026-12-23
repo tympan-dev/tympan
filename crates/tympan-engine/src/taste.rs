@@ -1,0 +1,375 @@
+//! What is said of a figure that passed or nearly did: the declared type size (G011, an error,
+//! since the author stated it) and the warnings of taste ([diagnostics RFC, "Diagnostic
+//! codes"]). Few and sure: a warning is given only for what an author can see and act on.
+//!
+//! [diagnostics RFC, "Diagnostic codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#diagnostic-codes
+
+use tympan_layout::ROUTING_LIMIT;
+use tympan_model::diag::{Code, Diagnostic, Fix, Severity, Size, Units};
+use tympan_model::drawing::OpKind;
+use tympan_model::figure::{Align, Figure};
+use tympan_model::id::{ItemRef, Name};
+use tympan_model::placed::Placed;
+use tympan_model::span::Span;
+
+use crate::changes::crossed;
+use crate::findings::number;
+use crate::fixes::{apply, assign};
+use crate::pipeline::{canvas_of, routes};
+
+/// The width a page shows a figure at, and the least height in its pixels that the text of a
+/// label should keep there.
+const PAGE: i64 = 1000;
+const LEGIBLE: i64 = 10;
+
+/// The most candidates laid out in looking for bends that need not be there. A figure whose
+/// routes are costly gets fewer, so that the search never costs more than one routing limit.
+const TRIALS: u64 = 24;
+
+/// The most W001 diagnostics of one run.
+const SHOWN: usize = 10;
+
+/// The size of the smallest text in sub-units; headings and the title only when `all`.
+fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i64> {
+    let heading = |what: Option<&ItemRef>| {
+        let container = |name: &Name| {
+            figure
+                .box_named(name)
+                .is_some_and(|b| b.container.is_some())
+        };
+        matches!(what, Some(ItemRef::Figure))
+            || matches!(what, Some(ItemRef::BoxLabel(name)) if container(name))
+    };
+    placed
+        .drawing()
+        .ops
+        .iter()
+        .filter_map(|op| {
+            let OpKind::Glyphs { run, .. } = &op.kind else {
+                return None;
+            };
+            let counted = all || !heading(placed.items().get(op.item));
+            counted.then(|| i64::from(run.size))
+        })
+        .min()
+}
+
+/// One decimal place of `numerator / denominator`, rounded down.
+fn tenths(numerator: i128, denominator: i128) -> String {
+    let t = numerator
+        .saturating_mul(10)
+        .checked_div(denominator)
+        .unwrap_or_default();
+    format!(
+        "{}.{}",
+        t.saturating_div(10),
+        t.checked_rem(10).unwrap_or_default()
+    )
+}
+
+/// G011: `[figure.target]` says how wide the figure is placed and how small its type may be
+/// there. The test is exact: `em * mm * 720 >= min_pt * canvas * 254`.
+pub(crate) fn target(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
+    let target = figure.target.as_ref()?;
+    let em = i128::from(smallest(figure, placed, true)?);
+    let canvas = i128::from(placed.drawing().width);
+    let (mm, min_pt) = (&target.width_mm, &target.min_pt);
+    // Both are fixed-point numbers of 1024 to one, as the lengths of the drawing are.
+    // None of these products comes near the ends of i128.
+    let have = em.saturating_mul(i128::from(mm.value)).saturating_mul(720);
+    let per_point = i128::from(min_pt.value).saturating_mul(254);
+    let need = per_point.saturating_mul(canvas);
+    if have >= need {
+        return None;
+    }
+    let widest = have.checked_div(per_point).unwrap_or_default();
+    let mut diagnostic = Diagnostic::new(
+        Code::G011,
+        format!(
+            "Placed {} mm wide, the smallest type is {} pt; the figure asks for {}. The canvas \
+             is {} units wide and may be at most {}.",
+            tenths(i128::from(mm.value), 1024),
+            tenths(have, canvas.saturating_mul(254 * 1024)),
+            tenths(i128::from(min_pt.value), 1024),
+            tenths(canvas, 1024),
+            tenths(widest, 1024),
+        )
+        .replace(".0 ", " ")
+        .replace(".0.", "."),
+    );
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &min_pt.path, min_pt.span));
+    let measurements = &mut diagnostic.measurements;
+    measurements.set("canvas_width", Units(placed.drawing().width));
+    measurements.set(
+        "widest_canvas",
+        Units(i32::try_from(widest).unwrap_or(i32::MAX)),
+    );
+    Some(diagnostic)
+}
+
+/// W005: without a stated target, a canvas so wide that labels shown on a page are too small to
+/// read.
+fn small_type(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
+    if figure.target.is_some() {
+        return None;
+    }
+    let em = smallest(figure, placed, false)?;
+    let canvas = i64::from(placed.drawing().width);
+    if em.saturating_mul(PAGE) >= canvas.saturating_mul(LEGIBLE) {
+        return None;
+    }
+    let message = format!(
+        "Shown {PAGE} pixels wide, the smallest label is {} pixels high, under {LEGIBLE}: the \
+         canvas is {} units wide. Stack boxes that stand side by side, or break long labels.",
+        tenths(
+            i128::from(em).saturating_mul(i128::from(PAGE)),
+            i128::from(canvas)
+        ),
+        number(placed.drawing().width),
+    );
+    let mut diagnostic = Diagnostic::new(Code::W005, message);
+    diagnostic
+        .subjects
+        .push(figure.subject(None, "figure", Span::new(0, 0)));
+    diagnostic
+        .measurements
+        .set("canvas_width", Units(placed.drawing().width));
+    Some(diagnostic)
+}
+
+/// W001: each pair of edges that cross.
+fn crossings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
+    crossed(placed)
+        .into_iter()
+        .take(SHOWN)
+        .map(|(a, b)| {
+            let name = |n| figure.report_id(&ItemRef::Edge(n));
+            let mut diagnostic = Diagnostic::new(
+                Code::W001,
+                format!(
+                    "'{}' and '{}' cross. Another order in `areas`, or a lane, may part them.",
+                    name(a),
+                    name(b)
+                ),
+            );
+            for n in [a, b] {
+                if let Some(edge) = figure.edges.get(n) {
+                    let item = ItemRef::Edge(n);
+                    let path = format!("edge[{n}]");
+                    diagnostic
+                        .subjects
+                        .push(figure.subject(Some(&item), &path, edge.span));
+                }
+            }
+            diagnostic
+        })
+        .collect()
+}
+
+/// The bends of each edge.
+fn bends(placed: &Placed) -> Vec<(usize, usize)> {
+    routes(placed)
+        .into_iter()
+        .map(|(edge, points)| (edge, points.len().saturating_sub(2)))
+        .collect()
+}
+
+/// Whether an edge steps aside and goes on: two bends, leaving and arriving the same way.
+fn steps_aside(points: &[[Units; 2]]) -> bool {
+    let way = |from: &[Units; 2], to: &[Units; 2]| {
+        let [x0, y0] = from.map(|u| u.0);
+        let [x1, y1] = to.map(|u| u.0);
+        (
+            x1.saturating_sub(x0).signum(),
+            y1.saturating_sub(y0).signum(),
+        )
+    };
+    let [a, b, c, d] = points else {
+        return false;
+    };
+    way(a, b) == way(c, d)
+}
+
+fn word(align: Align) -> &'static str {
+    match align {
+        Align::Center => "center",
+        Align::Start => "start",
+        Align::End => "end",
+        Align::Stretch => "stretch",
+    }
+}
+
+/// Whether `after` has the edge straight, no edge bent more than it was, and nothing larger.
+fn straighter(before: &Placed, after: &Placed, edge: usize) -> bool {
+    let (was, is) = (bends(before), bends(after));
+    let kept = is.len() == was.len()
+        && is
+            .iter()
+            .zip(&was)
+            .all(|(&(n, now), &(m, had))| n == m && now <= had && (n != edge || now == 0));
+    let (old, new): (Size, Size) = (canvas_of(before), canvas_of(after));
+    kept && new.width.0 <= old.width.0
+        && new.height.0 <= old.height.0
+        && crossed(after).len() <= crossed(before).len()
+}
+
+/// W006: an edge that steps aside, though aligning or nudging one of its boxes would draw it
+/// straight and leave everything else no worse. `pipeline` places a candidate source when it
+/// passes. Only a move that was tried is offered.
+fn needless_bends(
+    figure: &Figure,
+    source: &str,
+    placed: &Placed,
+    pipeline: &dyn Fn(&[u8]) -> Option<Placed>,
+    work: u64,
+) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    let affordable = ROUTING_LIMIT.checked_div(work).unwrap_or(TRIALS);
+    let mut left = TRIALS.min(affordable);
+    let all = routes(placed);
+    let ends_of = |n: usize, points: &[[Units; 2]]| {
+        let edge = figure.edges.get(n)?;
+        let side = |from: &[Units; 2], to: &[Units; 2]| {
+            let [x0, y0] = from.map(|u| u.0);
+            let [x1, y1] = to.map(|u| u.0);
+            (
+                x1.saturating_sub(x0).signum(),
+                y1.saturating_sub(y0).signum(),
+            )
+        };
+        let (first, second) = (points.first()?, points.get(1)?);
+        let (last, before) = (points.last()?, points.iter().rev().nth(1)?);
+        Some([
+            (&edge.from.value, side(first, second)),
+            (&edge.to.value, side(last, before)),
+        ])
+    };
+    let sides: Vec<_> = all.iter().filter_map(|(n, p)| ends_of(*n, p)).collect();
+    // A side that several edges share spreads them: a step there is how they are told apart.
+    let shared = |of: (&Name, (i32, i32))| sides.iter().flatten().filter(|&&s| s == of).count() > 1;
+    for (n, points) in &all {
+        let n = *n;
+        let Some(edge) = figure.edges.get(n) else {
+            continue;
+        };
+        // What the author placed by hand is as meant.
+        let by_hand = edge.lane.is_some()
+            || edge.via.is_some()
+            || edge.from_port.is_some()
+            || edge.to_port.is_some();
+        let crowded = ends_of(n, points).is_none_or(|ends| ends.into_iter().any(shared));
+        if by_hand || crowded || !steps_aside(points) {
+            continue;
+        }
+        // The edge leaves sideways or downwards; the boxes move across it.
+        let level = points
+            .first()
+            .zip(points.get(1))
+            .is_some_and(|(a, b)| a.get(1) == b.get(1));
+        // How far the last corner is across from the first: what a nudge has to make up.
+        let step = points.first().zip(points.last()).and_then(|(a, b)| {
+            let axis = usize::from(level);
+            Some(b.get(axis)?.0.saturating_sub(a.get(axis)?.0))
+        });
+        let ends: [(&Name, i32); 2] = [(&edge.to.value, -1), (&edge.from.value, 1)];
+        let mut tried = |name: &Name, key: &str, stated: Option<Span>, value: String| {
+            if left == 0 {
+                return None;
+            }
+            left = left.saturating_sub(1);
+            let decl = figure.box_named(name)?;
+            let edit = assign(
+                source,
+                &format!("box.{}.{key}", name.as_str()),
+                stated,
+                decl.label.span.end(),
+                value.clone(),
+            )?;
+            let edits = vec![edit];
+            let after = pipeline(apply(source, &edits)?.as_bytes())?;
+            let what = format!("{key} = {value}");
+            straighter(placed, &after, n).then(|| (name.clone(), what, edits, canvas_of(&after)))
+        };
+        let aligned = ends.into_iter().find_map(|(name, _)| {
+            let stated = figure.box_named(name)?.align.as_ref();
+            let now = stated.map(|a| a.value).unwrap_or_default();
+            // Stretching a box is another look, not the same one without the step.
+            let tries = [Align::Center, Align::Start, Align::End];
+            tries.into_iter().find_map(|to| {
+                if to == if level { now.y } else { now.x } {
+                    return None;
+                }
+                // A box fills its column unless it is placed, and `stretch` says the same.
+                let across = if stated.is_some() {
+                    word(now.x)
+                } else {
+                    "stretch"
+                };
+                let value = if level {
+                    format!("[\"{across}\", \"{}\"]", word(to))
+                } else {
+                    format!("[\"{}\", \"{}\"]", word(to), word(now.y))
+                };
+                tried(name, "align", stated.map(|a| a.span), value)
+            })
+        });
+        // Where no alignment does it, a nudge by the height of the step may.
+        let fix = aligned.or_else(|| {
+            ends.into_iter().find_map(|(name, sign)| {
+                let by = step?.saturating_mul(sign);
+                if figure.box_named(name)?.offset.is_some() {
+                    return None;
+                }
+                let value = if level {
+                    format!("[0, {}]", number(by))
+                } else {
+                    format!("[{}, 0]", number(by))
+                };
+                tried(name, "offset", None, value)
+            })
+        });
+        let Some((name, what, edits, canvas)) = fix else {
+            continue;
+        };
+        let item = ItemRef::Edge(n);
+        let mut diagnostic = Diagnostic::new(
+            Code::W006,
+            format!(
+                "'{}' bends twice where it could run straight: {what} on box '{}' removes \
+                 the step.",
+                figure.report_id(&item),
+                name.as_str()
+            ),
+        );
+        diagnostic
+            .subjects
+            .push(figure.subject(Some(&item), &format!("edge[{n}]"), edge.span));
+        diagnostic.fixes.push(Fix::tried(
+            format!("Set {what} on box '{}'", name.as_str()),
+            edits,
+            0,
+            Some(canvas),
+        ));
+        found.push(diagnostic);
+    }
+    found
+}
+
+/// The warnings of a figure that has no error.
+pub(crate) fn warnings(
+    figure: &Figure,
+    source: &[u8],
+    placed: &Placed,
+    pipeline: &dyn Fn(&[u8]) -> Option<Placed>,
+    work: u64,
+) -> Vec<Diagnostic> {
+    let mut found = crossings(figure, placed);
+    found.extend(small_type(figure, placed));
+    if let Ok(source) = std::str::from_utf8(source) {
+        found.extend(needless_bends(figure, source, placed, pipeline, work));
+    }
+    debug_assert!(found.iter().all(|d| d.severity() == Severity::Warning));
+    found
+}

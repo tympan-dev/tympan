@@ -101,7 +101,7 @@ fn rects(placed: &Placed, named: impl Fn(&ItemRef) -> Thing) -> Vec<(Thing, Rect
 }
 
 /// The pairs of edges that cross.
-fn crossed(placed: &Placed) -> BTreeSet<(usize, usize)> {
+pub(crate) fn crossed(placed: &Placed) -> BTreeSet<(usize, usize)> {
     let mut scene = placed.scene().clone();
     scene.allows.clear();
     let Ok(admitted) = admit(scene) else {

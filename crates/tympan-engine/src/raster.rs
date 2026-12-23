@@ -11,7 +11,7 @@
 use tympan_export::{ExportError, PngOptions, Step, gif, png, size, snapped, snapped_scene};
 use tympan_kernel::geom::{gap_x, gap_y, intersects};
 use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
-use tympan_model::diag::{Code, Diagnostic, Size, Units};
+use tympan_model::diag::{Code, Diagnostic, Severity, Size, Units};
 use tympan_model::drawing::Drawing;
 use tympan_model::figure::Figure;
 use tympan_model::id::ItemRef;
@@ -60,7 +60,9 @@ pub(crate) fn snap(
     // asked again on the grid.
     if let (Some(chart), Ok((drawing, _))) = (figure.chart(), &attempted)
         && let Ok(on_grid) = snapped_scene(placed.scene(), placed.drawing(), drawing, across)
-        && !tympan_chart::findings(figure, chart, &on_grid, placed.items(), drawing).is_empty()
+        && tympan_chart::findings(figure, chart, &on_grid, placed.items(), drawing)
+            .iter()
+            .any(|d| d.severity() == Severity::Error)
     {
         let message = format!(
             "At {pixels} by {height} pixels a label of the chart touches a line or a point; ask \

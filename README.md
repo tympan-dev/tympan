@@ -31,8 +31,8 @@ edges through the gaps, places their labels, checks the finished geometry and wr
 `tympan check figure.toml` prints the JSON report alone. `-o figure.png --width 830` writes a PNG
 snapped to whole pixels for that width, and `-o figure.gif` traces the edges in turn. Where the
 layout is not what you want, you can place it by hand: track sizes and gaps, box sizes, alignment
-and offsets, ports, lanes, waypoints and label nudges, each still checked. `[figure.target]` is
-not checked yet, and a figure that asks for it is refused. A failing report offers fixes it has
+and offsets, ports, lanes, waypoints and label nudges, each still checked. With
+`[figure.target]` the type size at a placed width is checked. A failing report offers fixes it has
 tried, as bytes of the source to replace, and says which errors follow from which.
 The checker is proved sound for boxes and labels; for routes it is tested, and a few wrong `ok`s
 are known and listed in the [0.1.0 milestone](https://github.com/tympan-dev/tympan/milestone/1).
