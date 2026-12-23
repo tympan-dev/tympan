@@ -36,6 +36,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- A line with waypoints beside a nudged box could be given up and taken back for ever, so that
+  `check` answered with tens of thousands of copies of one G012
+  ([#145](https://github.com/tympan-dev/tympan/issues/145)).
 - A line or edge label going over the top row ran against the title; the grid now moves down so
   that it keeps the title's gap, as a `lane = "above"` does
   ([#123](https://github.com/tympan-dev/tympan/issues/123)).

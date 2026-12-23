@@ -2965,7 +2965,8 @@ fn place_as(
     // offsets are applied with those sizes held, so that a nudge moves nothing it does not
     // name. Only an edge that no longer fits takes another way.
     let mut held: Option<Demand> = None;
-    // Every turn of the loop returns, moves one plan on to its next way, or holds the sizes.
+    // Every turn of the loop returns, moves a plan on to its next way, or holds the sizes; a
+    // plan moves only forward until the offsets are applied, which happens once.
     loop {
         let (arrangement, found, demand) = if let Some(demand) = &held {
             let arrangement = measured.arrange(demand, true)?;
@@ -3025,7 +3026,9 @@ fn place_as(
             .collect();
         if !stuck.is_empty() {
             for p in stuck {
-                advance(measured, &mut plans, p, &mut lost);
+                if !advance(measured, &mut plans, p, &mut lost) {
+                    return Err(no_progress(measured));
+                }
             }
             continue;
         }
@@ -3065,7 +3068,9 @@ fn place_as(
                 } else {
                     late
                 };
-                advance(measured, &mut plans, which, &mut lost);
+                if !advance(measured, &mut plans, which, &mut lost) {
+                    return Err(no_progress(measured));
+                }
             }
             None if waits => {
                 // An offset may open a way that was shut.
@@ -3240,10 +3245,10 @@ fn steer(
             }
         };
         let (from, to) = (meet(ends[0], first), meet(ends[1], last));
-        // Placeholders keep the plan routed while the gaps settle without offsets.
+        // Placeholders keep the plan routed while the gaps settle without offsets. A plan
+        // that has been given up stays so: only the offsets coming in bring it back.
         let (Some(from), Some(to)) = (from, to) else {
             plan.met = None;
-            plan.chosen = 0;
             if let Some(way) = plan.ways.first_mut() {
                 way.shape = Shape::Via;
             }
@@ -3307,12 +3312,30 @@ fn steer(
     }
 }
 
-/// Moves a plan to its next way, or gives it up.
-fn advance(measured: &Measured<'_>, plans: &mut [Plan<'_>], p: usize, lost: &mut Vec<Diagnostic>) {
-    if let Some(plan) = plans.get_mut(p) {
-        plan.chosen = plan.chosen.saturating_add(1);
-        if plan.chosen == plan.ways.len() {
-            lost.push(no_route(measured, plan, true));
-        }
+/// Moves a plan to its next way, or gives it up: false if it had been given up already, which
+/// no caller picks.
+fn advance(
+    measured: &Measured<'_>,
+    plans: &mut [Plan<'_>],
+    p: usize,
+    lost: &mut Vec<Diagnostic>,
+) -> bool {
+    let Some(plan) = plans.get_mut(p).filter(|plan| plan.way().is_some()) else {
+        return false;
+    };
+    plan.chosen = plan.chosen.saturating_add(1);
+    if plan.way().is_none() {
+        lost.push(no_route(measured, plan, true));
     }
+    true
+}
+
+/// A turn of the placing loop that would leave everything as it was: it would be taken again
+/// and again, so it ends the run instead.
+fn no_progress(measured: &Measured<'_>) -> Vec<Diagnostic> {
+    vec![of_file(
+        measured.figure,
+        Code::I001,
+        "Routing picked a line it had already given up.".to_owned(),
+    )]
 }
