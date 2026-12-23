@@ -977,7 +977,10 @@ fn role(
 }
 
 fn no_colour(kit: &Kit, path: &str, name: &str) -> String {
-    format!("{path}: the kit has no colour `{name}`{}", kit.color_ending(name))
+    format!(
+        "{path}: the kit has no colour `{name}`{}",
+        kit.color_ending(name)
+    )
 }
 
 /// The most decimals any value of a series is written with.

@@ -48,10 +48,7 @@ const NAMES: [(&str, BoxShape); 5] = [
 ];
 
 /// Words people write for a shape that are not its name. They are suggested, never read as it.
-const MEANT: [(&str, BoxShape); 2] = [
-    ("database", BoxShape::Cylinder),
-    ("db", BoxShape::Cylinder),
-];
+const MEANT: [(&str, BoxShape); 2] = [("database", BoxShape::Cylinder), ("db", BoxShape::Cylinder)];
 
 /// A side of a box.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

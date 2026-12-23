@@ -958,7 +958,11 @@ fn theme(faults: &mut Faults, node: Node<'_>) -> Option<Theme> {
 }
 
 /// `[color_words]`: under each colour role, the words people write for it.
-fn color_words(faults: &mut Faults, root: Node<'_>, theme: &Theme) -> Option<BTreeMap<String, Name>> {
+fn color_words(
+    faults: &mut Faults,
+    root: Node<'_>,
+    theme: &Theme,
+) -> Option<BTreeMap<String, Name>> {
     let mut out = BTreeMap::new();
     if !root.table.contains_key("color_words") {
         return Some(out);
@@ -1208,7 +1212,16 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
     root.only(
         faults,
         &[
-            "kit", "name", "extends", "font", "text", "box", "edge", "spacing", "theme", "symbol",
+            "kit",
+            "name",
+            "extends",
+            "font",
+            "text",
+            "box",
+            "edge",
+            "spacing",
+            "theme",
+            "symbol",
             "color_words",
         ],
     );

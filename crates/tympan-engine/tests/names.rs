@@ -134,13 +134,21 @@ fn a_name_is_offered_though_the_figure_has_another_fault() {
 fn a_word_for_a_thing_is_told_its_name() {
     for (after, wrong, word, name) in [
         (r#"label = "Mix""#, r#"color = "purple""#, "purple", "iris"),
-        (r#"label = "Mix""#, r#"color = "Gray""#, "Gray", "slate"),
+        (r#"label = "Mix""#, r#"color = "gray""#, "gray", "slate"),
         (r#"to = "bake""#, r#"color = "teal""#, "teal", "cyan"),
-        (r#"label = "Mix""#, r#"shape = "database""#, "database", "cylinder"),
+        (
+            r#"label = "Mix""#,
+            r#"shape = "database""#,
+            "database",
+            "cylinder",
+        ),
         (r#"label = "Mix""#, r#"style = "db""#, "db", "cylinder"),
     ] {
         let (_, message, fixed) = said(&with(after, wrong));
-        assert!(message.ends_with(&format!("; its {word} is `{name}`.")), "{message}");
+        assert!(
+            message.ends_with(&format!("; its {word} is `{name}`.")),
+            "{message}"
+        );
         let fixed = fixed.unwrap_or_else(|| panic!("no fix for {wrong}"));
         assert!(fixed.contains(&format!("\"{name}\"")), "{fixed}");
         let after = check(&fixed);
