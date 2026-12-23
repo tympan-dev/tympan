@@ -38,6 +38,8 @@ Also settled with the owner in the same discussion:
   [coverage](coverage.md).
 - **Charts** (owner, 2026-12-23): charts from data, line charts first, are part of Tympan. Series
   are named at their line ends, with horizontal gridlines only and no frame.
+- **Math** (owner, 2026-12-23): math in labels is wanted, as a nice-to-have, after emphasis and
+  code (#95).
 - **Delegation.** Agents working on Tympan may accept RFCs, merge, and manage issues and
   milestones. The owner can overrule.
 

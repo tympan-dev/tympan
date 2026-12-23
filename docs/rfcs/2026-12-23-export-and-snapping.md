@@ -8,7 +8,7 @@ authors:
 created: 2026-12-23
 updated: 2026-12-23
 issue: https://github.com/tympan-dev/tympan/issues/5
-milestone: "0.1.0"
+milestone: "0.4.0"
 supersedes: []
 superseded_by: []
 blocked_on: []

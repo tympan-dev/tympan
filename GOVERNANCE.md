@@ -54,7 +54,9 @@ first work packet in its milestone.
 
 ## Milestones
 
-Accepted work goes to a release milestone (`0.1.0`, `0.2.0`, ...) or `Later`. An issue with no
+Accepted work goes to a release milestone (`0.1.0`, `0.2.0`, ...), to `Showcase` or `Upkeep`
+(no version: they run beside the releases), or to `Later`. The pinned roadmap issue gives the
+order across milestones and repeats no status. An issue with no
 milestone has not been triaged. No due dates. A milestone description is the plan: the goal in
 one sentence, "Start here, in order" with issue numbers and the groups that can run at once,
 "Exit" as an observable finish line, and what is deliberately not in it.
