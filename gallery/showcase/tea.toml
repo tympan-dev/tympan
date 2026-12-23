@@ -1,0 +1,17 @@
+# A cup of tea left to cool: what was measured and Newton's law fitted to it.
+[figure]
+title = 'Cooling of a cup of tea'
+alt = "Temperature falls from 89 degrees towards the room's 21 over an hour, along the fitted exponential."
+math = true
+
+[chart.tea]
+subtitle = 'Measured every three minutes, and $T(t) = 21 + 68\,e^{-t/18}$'
+data = "tea.csv"
+x = { column = "minute", title = 'Time $t$ (min)' }
+series = [
+  { column = "measured", label = "Measured", color = "iris" },
+  { column = "fitted", label = 'Fit $T(t)$', color = "orange" },
+]
+y = { from = 0, to = 100, unit = "°C" }
+lines = [{ y = 21, label = "Room, {y}", color = "slate" }]
+marks = [{ x = 18, series = "fitted", label = 'One time constant', note = '$\tau = 18$ min' }]
