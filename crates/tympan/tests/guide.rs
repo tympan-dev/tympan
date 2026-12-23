@@ -214,6 +214,28 @@ fn the_guide_is_short_enough_to_load_whole() {
     assert!(GUIDE.lines().count() <= 250, "{}", GUIDE.lines().count());
 }
 
+/// The keys an unknown key is answered with are all in the guide.
+#[test]
+fn the_guide_names_every_key() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("guide-keys");
+    fs::create_dir_all(&dir).unwrap();
+    let figure = "[figure]\nareas = \"a b\"\nzz = 1\n[box.a]\nlabel = \"A\"\nzz = 1\n\
+                  [box.b]\nlabel = \"B\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nzz = 1\n";
+    fs::write(dir.join("keys.toml"), figure).unwrap();
+    let (_, printed) = tympan(&dir, &["check", "keys.toml"], None);
+    let report: Value = serde_json::from_str(&printed).unwrap();
+    let mut asked = 0;
+    for diagnostic in report["diagnostics"].as_array().unwrap() {
+        let message = diagnostic["message"].as_str().unwrap();
+        let (_, valid) = message.split_once("Valid keys: ").unwrap();
+        for key in valid.split('`').skip(1).step_by(2) {
+            assert!(GUIDE.contains(&format!("`{key}`")), "{key}");
+            asked += 1;
+        }
+    }
+    assert!(asked > 30, "{asked}");
+}
+
 #[test]
 fn the_binary_prints_the_guide() {
     let (succeeded, printed) = tympan(Path::new(env!("CARGO_MANIFEST_DIR")), &["guide"], None);
