@@ -120,7 +120,7 @@ fn a_line_that_would_not_be_seen_is_moved_and_said() {
         let source = OWN.replace("#B4530F", value);
         assert_eq!(codes(&check(&source, other)), [], "{value} {other}");
         let outcome = check(&source, theme);
-        assert_eq!(codes(&outcome), [Code::W010], "{value} {theme}");
+        assert_eq!(codes(&outcome), [Code::W011], "{value} {theme}");
         let message = &outcome.report.diagnostics()[0].message;
         assert!(message.contains(end), "{message}");
         let written = fixed(&source, &outcome, 0);

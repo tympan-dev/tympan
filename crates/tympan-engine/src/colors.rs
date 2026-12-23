@@ -1,5 +1,5 @@
 //! The colours a figure states in `[colors]`: what is said when one cannot be used, what is said
-//! when one is drawn other than written (W010), and the fix for a value written where a name
+//! when one is drawn other than written (W011), and the fix for a value written where a name
 //! goes ([kit format, "[colors]"]).
 //!
 //! [kit format, "[colors]"]: https://github.com/tympan-dev/tympan/blob/main/docs/spec/kit.md#colors
@@ -77,7 +77,7 @@ pub(crate) struct Drawn {
     pub(crate) canvas: Option<Size>,
 }
 
-/// W010 for each colour the figure names that the theme being drawn draws other than written.
+/// W011 for each colour the figure names that the theme being drawn draws other than written.
 /// `drawn` draws a source in one theme.
 pub(crate) fn warnings(
     figure: &Figure,
@@ -111,7 +111,7 @@ pub(crate) fn warnings(
             have.checked_rem(100).unwrap_or_default(),
             hex(to),
         );
-        let mut diagnostic = Diagnostic::new(Code::W010, message);
+        let mut diagnostic = Diagnostic::new(Code::W011, message);
         match figure.colors.iter().find(|c| c.name.value == *name) {
             Some(entry) => {
                 let at = &entry.value;

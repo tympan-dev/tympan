@@ -201,7 +201,7 @@ offered is the very bytes that were run.
 
 The report also carries `colors`, left out when empty: each colour of `[colors]` whose line the
 theme draws other than written, as `name`, `written`, `drawn` and `theme`. It is a statement, not
-a finding; W010 is the finding, for a move far enough that the colour is no longer the same one.
+a finding; W011 is the finding, for a move far enough that the colour is no longer the same one.
 
 ### What changed since an earlier version
 

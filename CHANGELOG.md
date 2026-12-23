@@ -12,7 +12,7 @@ The first render: figures of boxes, containers and edges between neighbours.
 - `[colors]` in a figure and a kit: colours of your own, by one `#RRGGBB` or `oklch()` value,
   named like the kit's in every `color`. The line is the value itself in each theme, lifted or
   darkened only where the paper would hide it; the report's `colors` states each such move, and
-  W010 warns where the drawn colour is no longer the written one. The kit format is written down
+  W011 warns where the drawn colour is no longer the written one. The kit format is written down
   in `docs/spec/kit.md`; kit themes take `line_contrast`
   ([#175](https://github.com/tympan-dev/tympan/issues/175)).
 - Bar charts: `kind = "bar"` with grouped, stacked and horizontal bars over categories in the

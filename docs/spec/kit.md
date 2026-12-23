@@ -242,7 +242,7 @@ line and the label tell them apart. `solid` starts from the line.
 **A line that would not be seen.** Where the value has less than the theme's `line_contrast`
 against its paper, its OKLCH lightness moves away from the paper's, keeping the hue, until it has
 that. The report's `colors` states each such move: the name, what was written, what was drawn and
-the theme. W010 warns only where the drawn colour would no longer be taken for the written one,
+the theme. W011 warns only where the drawn colour would no longer be taken for the written one,
 10 or more apart in OKLab (times a hundred, the measure of W008): yellow drawn as mustard, not
 terracotta drawn a shade brighter. One value serves every theme, so the fix that writes the drawn
 colour is offered only if, with it, no theme warns about that colour. For a chart, W008 judges the series of every theme, not only the one drawn.

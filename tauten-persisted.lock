@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "6374e25080a3b91f",
+        "item:crates/tympan-model/src/diag.rs": "aec5af7b03a96965",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -160,6 +160,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "The report gains the key colors, left out when no stated colour is drawn other than written; reports of figures without [colors] encode to the same bytes, and two new diagnostic codes."
+        },
+        {
+          "disposition": "identical",
+          "to": "06574aa9deacbd4d",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "New diagnostic code W011 only; no field or key of the report changed."
         }
       ]
     }
