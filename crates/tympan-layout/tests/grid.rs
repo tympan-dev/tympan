@@ -1,0 +1,469 @@
+//! Boxes and containers on the grid: exact rectangles and text positions.
+
+mod grid_support;
+
+use std::num::NonZeroUsize;
+
+use grid_support::*;
+use tympan_kernel::{Rect, Rule};
+use tympan_layout::{Demand, arrange, layout};
+use tympan_model::diag::{Code, Diagnostic, Units};
+use tympan_model::drawing::OpKind;
+use tympan_model::figure::{Align, Alignment, EdgeDecl, FigureParts, Heading, Lane, TrackSpec};
+use tympan_model::figure::{BoxDecl, Container};
+use tympan_model::geom::{Insets, Point};
+use tympan_model::id::ItemRef;
+use tympan_model::kit::Kit;
+use tympan_model::placed::Placed;
+use tympan_model::span::Span;
+
+fn kit() -> Kit {
+    Kit::new(kit_parts()).expect("a kit")
+}
+
+fn container(id: &str, label: &str, rows: &[&str]) -> BoxDecl {
+    let mut decl = leaf(id, label);
+    decl.container = Some(Container {
+        grid: grid(rows),
+        heading: None,
+    });
+    decl
+}
+
+fn place(parts: FigureParts) -> Placed {
+    tympan_layout::layout(&figure(parts), &kit(), &Fake).expect("placed")
+}
+
+/// A rectangle given in whole units.
+fn units(x0: i32, y0: i32, x1: i32, y1: i32) -> Rect {
+    Rect {
+        x0: x0 * U,
+        y0: y0 * U,
+        x1: x1 * U,
+        y1: y1 * U,
+    }
+}
+
+fn item(placed: &Placed, what: &ItemRef) -> usize {
+    placed
+        .items()
+        .iter()
+        .position(|r| r == what)
+        .unwrap_or_else(|| panic!("no item {what}"))
+}
+
+fn boxed(placed: &Placed, id: &str) -> Rect {
+    placed.scene().items[item(placed, &ItemRef::Box(name(id)))].rect
+}
+
+/// The baseline starts of an item's lines.
+fn origins(placed: &Placed, what: &ItemRef) -> Vec<(i32, i32)> {
+    let index = item(placed, what);
+    placed
+        .drawing()
+        .ops
+        .iter()
+        .filter(|op| op.item == index)
+        .filter_map(|op| match &op.kind {
+            OpKind::Glyphs { origin, .. } => Some((origin.x, origin.y)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn three() -> FigureParts {
+    parts(
+        &["a b c"],
+        vec![leaf("a", "abcd"), leaf("b", "ab"), leaf("c", "abcdee")],
+    )
+}
+
+fn refused(parts: FigureParts) -> Vec<Diagnostic> {
+    layout(&figure(parts), &kit(), &Fake).expect_err("diagnostics")
+}
+
+fn codes(diagnostics: &[Diagnostic]) -> Vec<Code> {
+    diagnostics.iter().map(Diagnostic::code).collect()
+}
+
+fn label(id: &str) -> ItemRef {
+    ItemRef::BoxLabel(name(id))
+}
+
+fn note(id: &str) -> ItemRef {
+    ItemRef::BoxNote(name(id))
+}
+
+#[test]
+fn a_row_of_three() {
+    let placed = place(three());
+    assert_eq!(boxed(&placed, "a"), units(24, 24, 94, 76));
+    assert_eq!(boxed(&placed, "b"), units(134, 24, 188, 76));
+    assert_eq!(boxed(&placed, "c"), units(228, 24, 314, 76));
+    assert_eq!(placed.scene().canvas, units(0, 0, 338, 100));
+    assert_eq!(placed.scene().clearance, 12 * U);
+    assert_eq!(findings(&placed), []);
+
+    let a = &placed.scene().items[item(&placed, &label("a"))];
+    // The content rectangle of the box, and the ink inside it.
+    assert_eq!(a.slot, units(43, 39, 75, 61));
+    assert_eq!((a.rect.x0, a.rect.x1), (43 * U, 75 * U));
+    assert_eq!(a.parent, Some(item(&placed, &ItemRef::Box(name("a")))));
+    assert_eq!(origins(&placed, &label("a")), [(43 * U, 54 * U)]);
+}
+
+#[test]
+fn a_spanning_box_shares_what_it_lacks_among_its_columns() {
+    let placed = place(parts(
+        &["a b", "c c"],
+        vec![
+            leaf("a", "abcd"),
+            leaf("b", "ab"),
+            leaf("c", "abcdefghijklmnopxrstuvwxyzabcd"),
+        ],
+    ));
+    // c needs 278; the columns and their gap give 164; 114 more, 58 and 56.
+    assert_eq!(boxed(&placed, "a"), units(24, 24, 152, 76));
+    assert_eq!(boxed(&placed, "b"), units(192, 24, 302, 76));
+    assert_eq!(boxed(&placed, "c"), units(24, 108, 302, 160));
+    assert_eq!(placed.scene().canvas, units(0, 0, 326, 184));
+    assert_eq!(findings(&placed), []);
+}
+
+fn nested() -> FigureParts {
+    parts(
+        &["a g"],
+        vec![
+            leaf("a", "ab"),
+            container("g", "grp", &["x y"]),
+            leaf("x", "ab"),
+            leaf("y", "ab"),
+        ],
+    )
+}
+
+#[test]
+fn a_container_is_its_padding_heading_and_grid() {
+    let placed = place(nested());
+    assert_eq!(boxed(&placed, "a"), units(24, 60, 78, 112));
+    assert_eq!(boxed(&placed, "g"), units(118, 24, 308, 148));
+    assert_eq!(boxed(&placed, "x"), units(139, 75, 193, 127));
+    assert_eq!(boxed(&placed, "y"), units(233, 75, 287, 127));
+    assert_eq!(placed.scene().canvas, units(0, 0, 332, 172));
+    let g = item(&placed, &ItemRef::Box(name("g")));
+    let x = &placed.scene().items[item(&placed, &ItemRef::Box(name("x")))];
+    assert_eq!(x.parent, Some(g));
+    let heading = &placed.scene().items[item(&placed, &label("g"))];
+    // No wider than the text, so that a route may pass beside it.
+    assert_eq!(heading.slot, units(139, 45, 160, 65));
+    assert_eq!(origins(&placed, &label("g")), [(139 * U, 58 * U + U / 2)]);
+    assert_eq!(findings(&placed), []);
+}
+
+#[test]
+fn three_levels_nest() {
+    let placed = place(parts(
+        &["o"],
+        vec![
+            container("o", "o", &["m"]),
+            container("m", "m", &["i"]),
+            leaf("i", "ab"),
+        ],
+    ));
+    assert_eq!(boxed(&placed, "o"), units(24, 24, 162, 220));
+    assert_eq!(boxed(&placed, "m"), units(45, 75, 141, 199));
+    assert_eq!(boxed(&placed, "i"), units(66, 126, 120, 178));
+    assert_eq!(placed.scene().canvas, units(0, 0, 186, 244));
+    assert_eq!(findings(&placed), []);
+}
+
+#[test]
+fn headings_take_their_six_places() {
+    let cases = [
+        (Heading::Nw, 45, 139 * U, (139, 160)),
+        // Centred and right: the heading is 21 wide in 148 of content.
+        (Heading::N, 45, 202 * U + U / 2, (202, 224)),
+        (Heading::Ne, 45, 266 * U, (266, 287)),
+        (Heading::Sw, 107, 139 * U, (139, 160)),
+        (Heading::S, 107, 202 * U + U / 2, (202, 224)),
+        (Heading::Se, 107, 266 * U, (266, 287)),
+    ];
+    for (heading, band_top, x, (from, to)) in cases {
+        let mut parts = nested();
+        if let Some(c) = &mut parts.boxes[1].container {
+            c.heading = Some(at(heading, "box.g.heading"));
+        }
+        let arrangement =
+            arrange(&figure(parts.clone()), &kit(), &Fake, &Demand::default()).expect("arranged");
+        let taken = arrangement.boxes[&name("g")].heading;
+        assert_eq!(taken, Some(units(from, band_top, to, band_top + 20)));
+        let placed = place(parts);
+        assert_eq!(findings(&placed), []);
+        let baseline = band_top * U + 13 * U + U / 2;
+        assert_eq!(
+            origins(&placed, &label("g")),
+            [(x, baseline)],
+            "{heading:?}"
+        );
+        // The children move down only for a heading at the top.
+        let top = if band_top == 45 { 75 } else { 45 };
+        assert_eq!(boxed(&placed, "x").y0, top * U);
+    }
+}
+
+#[test]
+fn baselines_depend_on_the_lines_and_not_on_the_letters() {
+    let mut boxes = vec![leaf("a", "ace"), leaf("b", "Âjf"), leaf("c", "x")];
+    for b in &mut boxes {
+        b.note = Some(at("note".to_owned(), "note"));
+    }
+    let placed = place(parts(&["a b c"], boxes));
+    assert_eq!(findings(&placed), []);
+    let baselines = |what: &ItemRef| {
+        origins(&placed, what)
+            .iter()
+            .map(|o| o.1)
+            .collect::<Vec<_>>()
+    };
+    // Ink above and below the line box makes b's box taller by the same on both sides, so its
+    // baselines stay on the line of its neighbours.
+    for id in ["b", "c"] {
+        assert_eq!(baselines(&label("a")), baselines(&label(id)));
+        assert_eq!(baselines(&note("a")), baselines(&note(id)));
+    }
+    let (a, c) = (boxed(&placed, "a"), boxed(&placed, "c"));
+    assert_eq!((a.y0 + a.y1) / 2, (c.y0 + c.y1) / 2);
+}
+
+#[test]
+fn label_and_note_are_one_block() {
+    let mut a = leaf("a", "ab\nabcd");
+    a.note = Some(at("abcdee".to_owned(), "note"));
+    let placed = place(parts(&["a"], vec![a]));
+    // 2 * 22 + 18 = 62 high, padded by 15: 92.
+    assert_eq!(boxed(&placed, "a"), units(24, 24, 98, 116));
+    assert_eq!(
+        origins(&placed, &label("a")),
+        [(53 * U, 54 * U), (45 * U, 76 * U)]
+    );
+    assert_eq!(origins(&placed, &note("a")), [(43 * U, 95 * U)]);
+    let items = placed.scene().items.clone();
+    let (l, n) = (
+        &items[item(&placed, &label("a"))],
+        &items[item(&placed, &note("a"))],
+    );
+    assert_eq!(l.slot, units(43, 39, 79, 83));
+    assert_eq!(n.slot, units(43, 83, 79, 101));
+    assert_eq!(findings(&placed), []);
+}
+
+#[test]
+fn a_symbol_sits_beside_its_label() {
+    let mut a = leaf("a", "abcd");
+    a.symbol = Some(at(name("store"), "box.a.symbol"));
+    let placed = place(parts(&["a"], vec![a]));
+    // 32 of symbol, 9 of gap, 32 of text; 32 high.
+    assert_eq!(boxed(&placed, "a"), units(24, 24, 136, 86));
+    // The group is 73 wide in 74 of room.
+    assert_eq!(origins(&placed, &label("a"))[0].0, 84 * U + U / 2);
+    let slot = placed.scene().items[item(&placed, &label("a"))].slot;
+    assert_eq!(slot.x0, 84 * U + U / 2);
+    assert_eq!(findings(&placed), []);
+}
+
+#[test]
+fn a_symbol_that_leaves_a_fixed_box_is_reported() {
+    let mut a = leaf("a", "abcd");
+    a.symbol = Some(at(name("store"), "box.a.symbol"));
+    a.height = Some(at(20 * U, "box.a.height"));
+    let found = refused(parts(&["a"], vec![a]));
+    assert_eq!(codes(&found), [Code::G002]);
+    assert_eq!(found[0].measurements.get("overflow_y"), Some(Units(6 * U)));
+}
+
+#[test]
+fn a_title_wider_than_the_grid_widens_the_canvas() {
+    let mut parts = parts(&["a"], vec![leaf("a", "ab")]);
+    parts.title = Some(at("jbcdefghijklmnopxrsf".to_owned(), "figure.title"));
+    let placed = place(parts);
+    // 240 of advance, 3 of overhang left and 5 right.
+    assert_eq!(placed.scene().canvas, units(0, 0, 296, 152));
+    assert_eq!(origins(&placed, &ItemRef::Figure), [(27 * U, 46 * U)]);
+    assert_eq!(boxed(&placed, "a"), units(24, 76, 78, 128));
+    assert_eq!(findings(&placed), []);
+}
+
+#[test]
+fn a_fixed_track_that_is_too_small_is_g010() {
+    let mut fixed = three();
+    fixed.grid.columns = Some(vec![
+        at(TrackSpec::Fixed(40 * U), "figure.columns[0]"),
+        at(TrackSpec::Fit, "figure.columns[1]"),
+        at(TrackSpec::Fixed(80 * U), "figure.columns[2]"),
+    ]);
+    fixed.grid.rows = Some(vec![at(TrackSpec::Fixed(50 * U), "figure.rows[0]")]);
+    let found = refused(fixed);
+    assert_eq!(codes(&found), [Code::G010; 3]);
+    let numbers: Vec<_> = found[0].measurements.iter().collect();
+    assert_eq!(
+        numbers,
+        [
+            ("content", Units(70 * U)),
+            ("fixed", Units(40 * U)),
+            ("shortfall", Units(30 * U)),
+        ]
+    );
+    assert_eq!(
+        found[0].subjects[0].path.as_deref(),
+        Some("figure.columns[0]")
+    );
+    assert_eq!(found[1].measurements.get("shortfall"), Some(Units(6 * U)));
+    assert_eq!(found[2].measurements.get("shortfall"), Some(Units(2 * U)));
+}
+
+#[test]
+fn a_span_over_fixed_columns_that_are_too_small_is_g010() {
+    let mut parts = parts(
+        &["a b", "c c"],
+        vec![
+            leaf("a", "a"),
+            leaf("b", "b"),
+            leaf("c", "abcdefghijklmnop"),
+        ],
+    );
+    let narrow = || at(TrackSpec::Fixed(50 * U), "figure.columns[0]");
+    parts.grid.columns = Some(vec![narrow(), narrow()]);
+    let found = refused(parts);
+    assert_eq!(codes(&found), [Code::G010]);
+    // 166 wanted, 50 + 40 + 50 given.
+    assert_eq!(found[0].measurements.get("shortfall"), Some(Units(26 * U)));
+}
+
+#[test]
+fn a_label_longer_than_its_fixed_box_overflows_its_slot() {
+    let mut a = leaf("a", "abcdefgh");
+    a.width = Some(at(40 * U, "box.a.width"));
+    let placed = place(parts(&["a"], vec![a]));
+    assert_eq!(boxed(&placed, "a"), units(24, 24, 64, 76));
+    let found = findings(&placed);
+    // 64 of ink, centred in 2 of room; it also leaves the box, which is found first.
+    let overflow = found.iter().find(|f| f.rule == Rule::LabelOverflow);
+    assert_eq!(overflow.map(|f| (f.dx, f.dy)), Some((31 * U, 0)));
+}
+
+#[test]
+fn alignment_and_offset_are_refused_rather_than_ignored() {
+    let mut a = leaf("a", "a");
+    a.align = Some(at(
+        Alignment {
+            x: Align::Start,
+            y: Align::Center,
+        },
+        "box.a.align",
+    ));
+    a.offset = Some(at(Point { x: U, y: 0 }, "box.a.offset"));
+    let found = refused(parts(&["a"], vec![a]));
+    assert_eq!(codes(&found), [Code::I001; 2]);
+}
+
+#[test]
+fn a_figure_with_edges_is_not_drawn_without_them() {
+    let mut with = three();
+    let mut edge = EdgeDecl::new(
+        Span::new(0, 0),
+        at(name("a"), "edge[0].from"),
+        at(name("b"), "edge[0].to"),
+    );
+    edge.lane = Some(at(Lane::Row(NonZeroUsize::MIN), "edge[0].lane"));
+    with.edges.push(edge);
+    let found = refused(with.clone());
+    assert_eq!(codes(&found), [Code::I001]);
+    assert_eq!(found[0].subjects[0].id.as_deref(), Some("edge[0]"));
+    // Arranging does not look at edges: a router starts from it.
+    assert!(arrange(&figure(with), &kit(), &Fake, &Demand::default()).is_ok());
+}
+
+#[test]
+fn unknown_roles_and_missing_glyphs() {
+    let mut a = leaf("a", "a");
+    a.color = Some(at(name("puce"), "box.a.color"));
+    a.symbol = Some(at(name("anvil"), "box.a.symbol"));
+    let mut b = leaf("b", "b");
+    b.note = Some(at("x☃".to_owned(), "box.b.note"));
+    let found = refused(parts(&["a b"], vec![a, b]));
+    assert_eq!(codes(&found), [Code::K003, Code::K003, Code::T001]);
+    assert_eq!(found[2].subjects[0].id.as_deref(), Some("b.note"));
+}
+
+#[test]
+fn huge_content_is_a_diagnostic() {
+    let long = "a".repeat(10_000);
+    assert_eq!(
+        codes(&refused(parts(&["a"], vec![leaf("a", &long)]))),
+        [Code::G001]
+    );
+    let tall = "a\n".repeat(4_000);
+    assert_eq!(
+        codes(&refused(parts(&["a"], vec![leaf("a", &tall)]))),
+        [Code::G001]
+    );
+    let mut wide = leaf("a", "a");
+    wide.width = Some(at(i32::MAX, "box.a.width"));
+    assert_eq!(codes(&refused(parts(&["a"], vec![wide]))), [Code::G001]);
+    let mut titled = parts(&["a"], vec![leaf("a", "a")]);
+    titled.title = Some(at(long, "figure.title"));
+    assert_eq!(codes(&refused(titled)), [Code::G001]);
+    let mut gapped = three();
+    gapped.grid.column_gaps = Some(vec![at(TrackSpec::Fixed(i32::MAX), "figure.gap"); 2]);
+    assert_eq!(codes(&refused(gapped)), [Code::G001]);
+
+    let ids: Vec<String> = (0..2_100).map(|i| format!("b{i}")).collect();
+    let row = ids.join(" ");
+    let many = parts(&[&row], ids.iter().map(|id| leaf(id, "a")).collect());
+    assert_eq!(codes(&refused(many)), [Code::S016]);
+}
+
+#[test]
+fn demands_widen_gaps_and_make_lanes() {
+    let figure = figure(nested());
+    let mut demand = Demand::default();
+    demand.require_column_gap(None, 0, 100 * U);
+    demand.require_column_gap(None, 0, 60 * U);
+    demand.require_column_gap(Some(&name("g")), 0, 50 * U + 1);
+    demand.require_lanes(
+        Some(&name("g")),
+        Insets {
+            bottom: 24 * U,
+            ..Insets::default()
+        },
+    );
+    demand.require_lanes(
+        None,
+        Insets {
+            top: 10 * U,
+            ..Insets::default()
+        },
+    );
+    let found = arrange(&figure, &kit(), &Fake, &demand).expect("arranged");
+    let top: &[tympan_kernel::tracks::Placed] = &found.grids[&None].columns;
+    assert_eq!(top[1].start - top[0].end, 100 * U);
+    let inner = &found.grids[&Some(name("g"))];
+    assert_eq!(inner.columns[1].start - inner.columns[0].end, 51 * U);
+    let g: Rect = found.boxes[&name("g")].rect;
+    // 159 of grid and 42 of insets, made even.
+    assert_eq!(g, units(178, 34, 380, 182));
+    // The lane is below the children, inside the padding.
+    assert_eq!(found.boxes[&name("x")].rect.y1, g.y1 - 21 * U - 24 * U);
+    assert_eq!(found.canvas, units(0, 0, 404, 206));
+}
+
+#[test]
+fn a_fixed_gap_does_not_grow() {
+    let mut fixed = three();
+    fixed.grid.column_gaps = Some(vec![at(TrackSpec::Fixed(20 * U), "figure.gap"); 2]);
+    let mut demand = Demand::default();
+    demand.require_column_gap(None, 0, 100 * U);
+    let found = arrange(&figure(fixed), &kit(), &Fake, &demand).expect("arranged");
+    let columns = &found.grids[&None].columns;
+    assert_eq!(columns[1].start - columns[0].end, 20 * U);
+}

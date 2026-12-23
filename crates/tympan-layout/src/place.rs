@@ -1,0 +1,753 @@
+//! From the figure to where everything is: measure every caption once, then size the grids
+//! from the innermost out and place them from the outermost in. Arranging again with a larger
+//! [`Demand`] reshapes no text.
+
+use std::collections::BTreeMap;
+
+use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
+use tympan_kernel::tracks::Placed as Track;
+use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
+use tympan_model::diag::{Code, Diagnostic, Units};
+use tympan_model::figure::{Area, BoxDecl, Figure, Grid, Heading, TrackSpec};
+use tympan_model::geom::Insets;
+use tympan_model::id::{ItemRef, Name};
+use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
+use tympan_model::span::{Located, Span};
+use tympan_model::text::{Measure, TextError};
+
+use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
+use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps};
+use crate::of_file;
+
+/// Where one box is.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Frame {
+    /// Its border, on whole units.
+    pub rect: Rect,
+    /// For a container with a heading, what the heading and its symbol occupy, out to whole
+    /// units. Routes keep clear of it, and may pass beside it.
+    pub heading: Option<Rect>,
+    /// The full width of the strip the heading has to itself, inside the padding.
+    pub(crate) band: Option<Rect>,
+}
+
+/// Where everything is, before it is made into a scene.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Arrangement {
+    /// The whole drawing, from the origin, on whole units.
+    pub canvas: Rect,
+    /// Every box.
+    pub boxes: BTreeMap<Name, Frame>,
+    /// Every grid, by its container; `None` is the figure's.
+    pub grids: BTreeMap<Option<Name>, Tracks>,
+}
+
+/// Room on four sides, each a whole number of units.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Sides {
+    pub top: i64,
+    pub right: i64,
+    pub bottom: i64,
+    pub left: i64,
+}
+
+impl Sides {
+    pub(crate) fn new(insets: Insets, border: i32) -> Sides {
+        let side = |v: i32| up_whole(add(i64::from(v).max(0), i64::from(border).max(0)));
+        Sides {
+            top: side(insets.top),
+            right: side(insets.right),
+            bottom: side(insets.bottom),
+            left: side(insets.left),
+        }
+    }
+
+    fn across(self) -> i64 {
+        add(self.left, self.right)
+    }
+
+    fn down(self) -> i64 {
+        add(self.top, self.bottom)
+    }
+}
+
+/// One box with its roles looked up and its text shaped.
+pub(crate) struct MeasuredBox<'a> {
+    pub decl: &'a BoxDecl,
+    pub style: &'a BoxStyle,
+    pub color: ColorRole,
+    /// Whether the box or its style names a colour.
+    pub coloured: bool,
+    pub caption: Caption,
+    pub symbol: Option<&'a Symbol>,
+    pub symbol_width: i64,
+    pub symbol_height: i64,
+    /// Between the symbol and the caption.
+    pub symbol_gap: i64,
+}
+
+impl MeasuredBox<'_> {
+    /// The symbol and caption side by side.
+    fn head(&self) -> (i64, i64) {
+        (
+            add(add(self.symbol_width, self.symbol_gap), self.caption.width),
+            self.caption.height.max(self.symbol_height),
+        )
+    }
+
+    /// Whether a container's heading is at its bottom edge.
+    pub(crate) fn heading_below(&self) -> bool {
+        let container = self.decl.container.as_ref();
+        let heading = container.and_then(|c| c.heading.as_ref());
+        matches!(
+            heading.map(|h| h.value),
+            Some(Heading::Sw | Heading::S | Heading::Se)
+        )
+    }
+}
+
+pub(crate) struct Measured<'a> {
+    pub figure: &'a Figure,
+    pub kit: &'a Kit,
+    pub title: Option<Caption>,
+    pub boxes: BTreeMap<&'a Name, MeasuredBox<'a>>,
+    /// The figure's grid first, and every container's after the grid that holds it.
+    pub grids: Vec<(Option<&'a Name>, &'a Grid)>,
+}
+
+/// The size of a box before it is stretched to its cell.
+#[derive(Clone, Copy, Default)]
+struct Size {
+    width: i64,
+    height: i64,
+}
+
+struct SizedGrid {
+    columns: Vec<Track>,
+    rows: Vec<Track>,
+    width: i64,
+    height: i64,
+    /// Between a container's border and its grid and heading; the figure's padding.
+    inset: Sides,
+    lanes: Sides,
+}
+
+impl<'a> Measured<'a> {
+    pub(crate) fn new(
+        figure: &'a Figure,
+        kit: &'a Kit,
+        measure: &dyn Measure,
+    ) -> Result<Measured<'a>, Vec<Diagnostic>> {
+        let mut found = Vec::new();
+        refuse_unapplied(figure, &mut found);
+
+        let mut grids = vec![(None, &figure.grid)];
+        let mut next = 0;
+        while let Some(&(_, grid)) = grids.get(next) {
+            for area in grid.areas.value.areas() {
+                if let Some(decl) = figure.box_named(&area.name)
+                    && let Some(inner) = &decl.container
+                {
+                    grids.push((Some(&decl.name.value), &inner.grid));
+                }
+            }
+            next = next.saturating_add(1);
+        }
+
+        // The title, then an item for each box, label and note at most.
+        let items = figure.boxes.iter().fold(1_usize, |n, b| {
+            n.saturating_add(2)
+                .saturating_add(usize::from(b.note.is_some()))
+        });
+        if items > ITEM_LIMIT {
+            found.push(of_file(
+                figure,
+                Code::S016,
+                format!("The figure draws {items} items; the most is {ITEM_LIMIT}."),
+            ));
+            return Err(found);
+        }
+
+        let title = figure.title.as_ref().and_then(|title| {
+            let text = Some((title.value.as_str(), &kit.text.title));
+            Caption::shape(text, None, Flush::Left, measure)
+                .map_err(|(_, error)| {
+                    found.push(text_fault(figure, &ItemRef::Figure, title, error));
+                })
+                .ok()
+        });
+
+        let mut boxes = BTreeMap::new();
+        for decl in &figure.boxes {
+            if let Some(measured) = measured_box(figure, kit, decl, measure, &mut found) {
+                boxes.insert(&decl.name.value, measured);
+            }
+        }
+
+        if found.is_empty() {
+            Ok(Measured {
+                figure,
+                kit,
+                title,
+                boxes,
+                grids,
+            })
+        } else {
+            Err(found)
+        }
+    }
+
+    pub(crate) fn arrange(&self, demand: &Demand) -> Result<Arrangement, Vec<Diagnostic>> {
+        let mut found = Vec::new();
+        let none = GridDemand::default();
+        let mut sizes: BTreeMap<&Name, Size> = BTreeMap::new();
+        let mut sized: BTreeMap<Option<&Name>, SizedGrid> = BTreeMap::new();
+        // Innermost first: a container is measured after its grid.
+        for &(container, grid) in self.grids.iter().rev() {
+            for area in grid.areas.value.areas() {
+                // A container was sized when its own grid was.
+                if let Some(b) = self.boxes.get(&area.name)
+                    && b.decl.container.is_none()
+                {
+                    let (width, height) = b.head();
+                    let inset = Sides::new(b.style.padding, b.style.stroke);
+                    let natural = Size {
+                        width: add(width, inset.across()),
+                        height: add(height, inset.down()),
+                    };
+                    sizes.insert(&area.name, constrained(b.decl, natural));
+                }
+            }
+            let key = container.cloned();
+            let demand = demand.grids.get(&key).unwrap_or(&none);
+            let Some(done) = self.size_grid(container, grid, demand, &sizes, &mut found) else {
+                return Err(found);
+            };
+            if let Some(name) = container
+                && let Some(b) = self.boxes.get(name)
+            {
+                let inset = done.inset;
+                let (head_width, head_height) = b.head();
+                let band = self.band(b, head_height);
+                let inner = add(done.width, done.lanes.across());
+                let natural = Size {
+                    width: add(inner.max(head_width), inset.across()),
+                    height: add(add(band, done.height), add(done.lanes.down(), inset.down())),
+                };
+                sizes.insert(name, constrained(b.decl, natural));
+            }
+            sized.insert(container, done);
+        }
+        if !found.is_empty() {
+            return Err(found);
+        }
+        self.place(&sizes, &sized)
+    }
+
+    /// The height a heading takes from its container, the gap under it included.
+    fn band(&self, b: &MeasuredBox<'_>, head_height: i64) -> i64 {
+        if head_height == 0 {
+            0
+        } else {
+            add(
+                up_whole(head_height),
+                up_whole(i64::from(b.style.heading_gap).max(0)),
+            )
+        }
+    }
+
+    fn size_grid(
+        &self,
+        container: Option<&Name>,
+        grid: &Grid,
+        demand: &GridDemand,
+        sizes: &BTreeMap<&Name, Size>,
+        found: &mut Vec<Diagnostic>,
+    ) -> Option<SizedGrid> {
+        let areas = &grid.areas.value;
+        let spacing = self.kit.spacing;
+        let clearance = i64::from(spacing.clearance).max(0);
+        let column_gaps = gaps(
+            areas.columns(),
+            grid.column_gaps.as_deref(),
+            i64::from(spacing.column_gap).max(clearance),
+            Some(&demand.column_gaps),
+        );
+        let row_gaps = gaps(
+            areas.rows(),
+            grid.row_gaps.as_deref(),
+            i64::from(spacing.row_gap).max(clearance),
+            Some(&demand.row_gaps),
+        );
+        let extents = |across: bool| -> Vec<Extent> {
+            let extent = |area: &Area| {
+                let size = sizes.get(&area.name)?;
+                Some(if across {
+                    Extent {
+                        first: area.column,
+                        span: area.columns,
+                        size: size.width,
+                    }
+                } else {
+                    Extent {
+                        first: area.row,
+                        span: area.rows,
+                        size: size.height,
+                    }
+                })
+            };
+            areas.areas().iter().filter_map(extent).collect()
+        };
+        let columns = axis(
+            areas.columns(),
+            grid.columns.as_deref(),
+            &extents(true),
+            &column_gaps,
+        );
+        let rows = axis(
+            areas.rows(),
+            grid.rows.as_deref(),
+            &extents(false),
+            &row_gaps,
+        );
+        let columns = self.fitted(container, "Column", grid.columns.as_deref(), columns, found);
+        let rows = self.fitted(container, "Row", grid.rows.as_deref(), rows, found);
+        let (columns, rows) = (columns?, rows?);
+
+        let style = container
+            .and_then(|name| self.boxes.get(name))
+            .map(|b| b.style);
+        let padding = grid
+            .padding
+            .as_ref()
+            .map(|p| p.value)
+            .or(style.map(|s| s.padding));
+        let end = |tracks: &[Track]| tracks.last().map_or(0, |t| i64::from(t.end));
+        Some(SizedGrid {
+            width: end(&columns),
+            height: end(&rows),
+            columns,
+            rows,
+            inset: Sides::new(padding.unwrap_or_default(), style.map_or(0, |s| s.stroke)),
+            lanes: Sides::new(demand.lanes, 0),
+        })
+    }
+
+    /// The tracks of an axis, or `None` when the figure is too large. A misfit is reported and
+    /// sizing goes on, to find the rest.
+    fn fitted(
+        &self,
+        container: Option<&Name>,
+        axis_name: &str,
+        specs: Option<&[Located<TrackSpec>]>,
+        result: Result<Vec<Track>, AxisError>,
+        found: &mut Vec<Diagnostic>,
+    ) -> Option<Vec<Track>> {
+        match result {
+            Ok(tracks) => Some(tracks),
+            Err(AxisError::TooLarge) => {
+                found.push(too_large(self.figure));
+                None
+            }
+            Err(AxisError::Misfit(misfits, tracks)) => {
+                for misfit in misfits {
+                    let number = misfit.track.saturating_add(1);
+                    let grid = container
+                        .map_or_else(|| "the figure".to_owned(), |name| format!("'{name}'"));
+                    let short = sub(misfit.content, misfit.fixed);
+                    let mut diagnostic = Diagnostic::new(
+                        Code::G010,
+                        format!(
+                            "{axis_name} {number} of {grid} is fixed {} units short of its \
+                             content, which needs {}.",
+                            shown(short),
+                            shown(misfit.content),
+                        ),
+                    );
+                    let spec = specs.and_then(|list| {
+                        list.iter()
+                            .skip(misfit.track)
+                            .find(|s| matches!(s.value, TrackSpec::Fixed(_)))
+                    });
+                    if let Some(spec) = spec {
+                        let item = container.map(|name| ItemRef::Box(name.clone()));
+                        diagnostic.subjects.push(self.figure.subject(
+                            item.as_ref(),
+                            &spec.path,
+                            spec.span,
+                        ));
+                    }
+                    let measurements = &mut diagnostic.measurements;
+                    measurements.set("content", Units(to_i32(misfit.content)));
+                    measurements.set("fixed", Units(to_i32(misfit.fixed)));
+                    measurements.set("shortfall", Units(to_i32(short)));
+                    found.push(diagnostic);
+                }
+                Some(tracks)
+            }
+        }
+    }
+
+    fn place(
+        &self,
+        sizes: &BTreeMap<&Name, Size>,
+        sized: &BTreeMap<Option<&Name>, SizedGrid>,
+    ) -> Result<Arrangement, Vec<Diagnostic>> {
+        let refuse = || vec![too_large(self.figure)];
+        let limit = i64::from(CANVAS_LIMIT);
+        let over = |w: i64, h: i64| w > limit || h > limit;
+        if sizes.values().any(|s| over(s.width, s.height))
+            || sized.values().any(|g| over(g.width, g.height))
+            || self.boxes.values().any(|b| over(b.head().0, b.head().1))
+        {
+            return Err(refuse());
+        }
+        let Some(root) = sized.get(&None) else {
+            return Err(refuse());
+        };
+
+        let spacing = self.kit.spacing;
+        let margin = Sides::new(spacing.margin, 0);
+        let (title_width, title_height) = self
+            .title
+            .as_ref()
+            .filter(|t| !t.is_empty())
+            .map_or((0, 0), |t| (t.width, up_whole(t.height)));
+        let title_band = if title_height == 0 {
+            0
+        } else {
+            add(title_height, up_whole(i64::from(spacing.title_gap).max(0)))
+        };
+        let (pad, lanes) = (root.inset, root.lanes);
+        let across = add(add(root.width, lanes.across()), pad.across());
+        let down = add(add(root.height, lanes.down()), pad.down());
+        let width = up_whole(add(across.max(title_width), margin.across()));
+        let height = add(add(title_band, down), margin.down());
+        if over(width, height) {
+            return Err(refuse());
+        }
+
+        let mut arrangement = Arrangement {
+            canvas: rect(0, 0, width, height),
+            boxes: BTreeMap::new(),
+            grids: BTreeMap::new(),
+        };
+        // The top left corner of each grid.
+        let mut origins: BTreeMap<Option<&Name>, (i64, i64)> = BTreeMap::new();
+        origins.insert(
+            None,
+            (
+                add(margin.left, add(pad.left, lanes.left)),
+                add(add(margin.top, title_band), add(pad.top, lanes.top)),
+            ),
+        );
+        for &(container, grid) in &self.grids {
+            let (Some(tracks), Some(&(x, y))) = (sized.get(&container), origins.get(&container))
+            else {
+                continue;
+            };
+            let shift = |list: &[Track], by: i64| -> Vec<Track> {
+                list.iter()
+                    .map(|t| Track {
+                        start: to_i32(add(i64::from(t.start), by)),
+                        end: to_i32(add(i64::from(t.end), by)),
+                    })
+                    .collect()
+            };
+            let placed = Tracks {
+                columns: shift(&tracks.columns, x),
+                rows: shift(&tracks.rows, y),
+            };
+            for area in grid.areas.value.areas() {
+                let (Some(b), Some(size)) = (self.boxes.get(&area.name), sizes.get(&area.name))
+                else {
+                    continue;
+                };
+                let (left, right) = cell(&placed.columns, area.column, area.columns);
+                let (top, bottom) = cell(&placed.rows, area.row, area.rows);
+                // A box fills the width of its cell unless it has one of its own.
+                let w = if b.decl.width.is_some() {
+                    size.width
+                } else {
+                    sub(right, left)
+                };
+                let h = size.height;
+                let x = add(left, floor_whole(half(sub(sub(right, left), w))));
+                let y = add(top, floor_whole(half(sub(sub(bottom, top), h))));
+                let frame = rect(x, y, add(x, w), add(y, h));
+                let band = sized.get(&Some(&area.name)).and_then(|inner| {
+                    let (origin, band) = self.within(b, inner, frame);
+                    origins.insert(Some(&b.decl.name.value), origin);
+                    band
+                });
+                let heading = band.map(|band| occupied(b, band));
+                arrangement.boxes.insert(
+                    area.name.clone(),
+                    Frame {
+                        rect: frame,
+                        heading,
+                        band,
+                    },
+                );
+            }
+            arrangement.grids.insert(container.cloned(), placed);
+        }
+        Ok(arrangement)
+    }
+
+    /// Inside a container's border: where its grid starts, and the band of its heading.
+    fn within(
+        &self,
+        b: &MeasuredBox<'_>,
+        grid: &SizedGrid,
+        frame: Rect,
+    ) -> ((i64, i64), Option<Rect>) {
+        let band = self.band(b, b.head().1);
+        let below = b.heading_below();
+        let left = add(i64::from(frame.x0), grid.inset.left);
+        let right = sub(i64::from(frame.x1), grid.inset.right);
+        let top = add(i64::from(frame.y0), grid.inset.top);
+        let bottom = sub(i64::from(frame.y1), grid.inset.bottom);
+        // What is left for the grid once the heading has its band.
+        let (free_top, free_bottom) = if below {
+            (top, sub(bottom, band))
+        } else {
+            (add(top, band), bottom)
+        };
+        let spare_x = sub(sub(right, left), add(grid.width, grid.lanes.across()));
+        let spare_y = sub(
+            sub(free_bottom, free_top),
+            add(grid.height, grid.lanes.down()),
+        );
+        let origin = (
+            add(left, add(floor_whole(half(spare_x)), grid.lanes.left)),
+            add(free_top, add(floor_whole(half(spare_y)), grid.lanes.top)),
+        );
+        let strip = (band > 0).then(|| {
+            let head = up_whole(b.head().1);
+            let from = if below { sub(bottom, head) } else { top };
+            rect(left, from, right, add(from, head))
+        });
+        (origin, strip)
+    }
+}
+
+/// The part of its band a heading occupies.
+fn occupied(b: &MeasuredBox<'_>, band: Rect) -> Rect {
+    let (left, right) = (i64::from(band.x0), i64::from(band.x1));
+    let width = b.head().0;
+    let from = b.caption.flush.start(left, right, width);
+    rect(
+        floor_whole(from).max(left),
+        i64::from(band.y0),
+        up_whole(add(from, width)).min(right),
+        i64::from(band.y1),
+    )
+}
+
+/// From the start of the first track of a cell to the end of its last.
+fn cell(tracks: &[Track], first: usize, span: usize) -> (i64, i64) {
+    let last = first.saturating_add(span).saturating_sub(1);
+    let start = tracks.get(first).map_or(0, |t| i64::from(t.start));
+    let end = tracks.get(last).map_or(start, |t| i64::from(t.end));
+    (start, end)
+}
+
+/// The natural size made even, raised to the least size and replaced by a fixed one.
+fn constrained(decl: &BoxDecl, natural: Size) -> Size {
+    let one = |natural: i64, least: &Option<Located<i32>>, fixed: &Option<Located<i32>>| {
+        let least = least.as_ref().map_or(0, |l| i64::from(l.value));
+        match fixed {
+            Some(size) => floor_whole(i64::from(size.value).max(0)),
+            None => even_up(natural.max(least)),
+        }
+    };
+    Size {
+        width: one(natural.width, &decl.min_width, &decl.width),
+        height: one(natural.height, &decl.min_height, &decl.height),
+    }
+}
+
+/// `align` and `offset` are not applied yet, and a figure drawn without them would not be the
+/// one its author wrote.
+fn refuse_unapplied(figure: &Figure, found: &mut Vec<Diagnostic>) {
+    for decl in &figure.boxes {
+        let align = decl.align.as_ref().map(|a| (&a.path, a.span));
+        let offset = decl.offset.as_ref().map(|o| (&o.path, o.span));
+        for (path, span) in align.into_iter().chain(offset) {
+            let mut diagnostic = Diagnostic::new(
+                Code::I001,
+                format!("This version of Tympan does not apply {path} yet."),
+            );
+            let item = ItemRef::Box(decl.name.value.clone());
+            diagnostic
+                .subjects
+                .push(figure.subject(Some(&item), path, span));
+            found.push(diagnostic);
+        }
+    }
+}
+
+fn measured_box<'a>(
+    figure: &Figure,
+    kit: &'a Kit,
+    decl: &'a BoxDecl,
+    measure: &dyn Measure,
+    found: &mut Vec<Diagnostic>,
+) -> Option<MeasuredBox<'a>> {
+    let item = ItemRef::Box(decl.name.value.clone());
+    let mut unknown = |kind: &str, name: &Located<Name>| {
+        let mut diagnostic = Diagnostic::new(
+            Code::K003,
+            format!("The kit '{}' has no {kind} '{}'.", kit.name, name.value),
+        );
+        diagnostic
+            .subjects
+            .push(figure.subject(Some(&item), &name.path, name.span));
+        found.push(diagnostic);
+    };
+    let container = decl.container.is_some();
+    let default_style = if container {
+        &kit.container
+    } else {
+        &kit.plain
+    };
+    let style = match &decl.style {
+        Some(name) => kit.box_style(name.value.as_str()).or_else(|| {
+            unknown("box style", name);
+            None
+        }),
+        None => Some(default_style),
+    };
+    let color = match &decl.color {
+        Some(name) => match kit.colors.get(&name.value) {
+            Some(color) => Some(Some(*color)),
+            None => {
+                unknown("colour", name);
+                None
+            }
+        },
+        None => Some(style.and_then(|s| s.color)),
+    };
+    let default_text: &TextStyle = if container {
+        &kit.text.group
+    } else {
+        &kit.text.label
+    };
+    let text = match &decl.text {
+        Some(name) => kit.text_style(name.value.as_str()).or_else(|| {
+            unknown("text role", name);
+            None
+        }),
+        None => Some(default_text),
+    };
+    let symbol = match &decl.symbol {
+        Some(name) => match kit.symbols.get(&name.value) {
+            Some(symbol) => Some(Some(symbol)),
+            None => {
+                unknown("symbol", name);
+                None
+            }
+        },
+        None => Some(None),
+    };
+    let (style, color, text, symbol) = (style?, color?, text?, symbol?);
+
+    let flush = match decl.container.as_ref().and_then(|c| c.heading.as_ref()) {
+        _ if !container => Flush::Center,
+        Some(Located {
+            value: Heading::N | Heading::S,
+            ..
+        }) => Flush::Center,
+        Some(Located {
+            value: Heading::Ne | Heading::Se,
+            ..
+        }) => Flush::Right,
+        _ => Flush::Left,
+    };
+    let label = Some((decl.label.value.as_str(), text));
+    let note = decl
+        .note
+        .as_ref()
+        .map(|n| (n.value.as_str(), &kit.text.note));
+    let caption = match Caption::shape(label, note, flush, measure) {
+        Ok(caption) => caption,
+        Err((in_note, error)) => {
+            let (part, source) = match (&decl.note, in_note) {
+                (Some(note), true) => (ItemRef::BoxNote(decl.name.value.clone()), note),
+                _ => (ItemRef::BoxLabel(decl.name.value.clone()), &decl.label),
+            };
+            found.push(text_fault(figure, &part, source, error));
+            return None;
+        }
+    };
+
+    let size = |from: i32, to: i32| sub(i64::from(to), i64::from(from)).max(0);
+    let symbol_width = symbol.map_or(0, |s| size(s.bounds.x0, s.bounds.x1));
+    let symbol_height = symbol.map_or(0, |s| size(s.bounds.y0, s.bounds.y1));
+    // The model gives no symbol spacing: half the side padding reads as one group.
+    let symbol_gap = if symbol.is_some() && !caption.is_empty() {
+        half(i64::from(style.padding.left).max(0))
+    } else {
+        0
+    };
+    Some(MeasuredBox {
+        decl,
+        style,
+        color: color.unwrap_or(kit.neutral),
+        coloured: color.is_some(),
+        caption,
+        symbol,
+        symbol_width,
+        symbol_height,
+        symbol_gap,
+    })
+}
+
+fn text_fault(
+    figure: &Figure,
+    item: &ItemRef,
+    text: &Located<String>,
+    error: TextError,
+) -> Diagnostic {
+    let span: Span = text.span;
+    let (code, message) = match error {
+        TextError::MissingGlyph { cluster } => (
+            Code::T001,
+            format!(
+                "The font has no glyph for a character at byte {cluster} of a line of {}.",
+                text.path
+            ),
+        ),
+        TextError::TooLarge => (Code::G001, format!("{} is too large to place.", text.path)),
+        TextError::UnknownFont(font) | TextError::BadFont(font) => (
+            Code::I001,
+            format!("{} could not be shaped with font {}.", text.path, font.0),
+        ),
+    };
+    let mut diagnostic = Diagnostic::new(code, message);
+    diagnostic
+        .subjects
+        .push(figure.subject(Some(item), &text.path, span));
+    diagnostic
+}
+
+fn too_large(figure: &Figure) -> Diagnostic {
+    let limit = i64::from(CANVAS_LIMIT);
+    let mut diagnostic = of_file(
+        figure,
+        Code::G001,
+        format!(
+            "The figure does not fit the largest canvas, {} units a side.",
+            shown(limit)
+        ),
+    );
+    diagnostic.measurements.set("limit", Units(to_i32(limit)));
+    diagnostic
+}
+
+/// A length in scene units, for a sentence.
+pub(crate) fn shown(subunits: i64) -> String {
+    let exact = f64::from(to_i32(subunits)) / f64::from(SUBUNITS_PER_UNIT);
+    format!("{exact}")
+}
