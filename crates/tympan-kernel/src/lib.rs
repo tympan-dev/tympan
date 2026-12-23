@@ -15,6 +15,7 @@ extern crate alloc;
 pub mod check;
 pub mod geom;
 pub mod scene;
+pub mod tracks;
 
 pub use check::check;
 pub use geom::Rect;

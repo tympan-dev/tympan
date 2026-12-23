@@ -97,6 +97,26 @@ kernel always goes outward for ink and inward for room: a text advance is rounde
 rounded down. Rounding can therefore cause a false alarm of less than one sub-unit and never a
 false `ok`.
 
+Track sizing has its own types, in `tracks`:
+
+```rust
+pub struct Track { pub content: i32, pub fixed: Option<i32> }   // None: fit the content
+pub struct Placed { pub start: i32, pub end: i32 }
+pub enum TrackError {
+    Misfit { track: usize, content: i32, fixed: i32 },          // fixed < content
+    NegativeContent { track: usize }, NegativeFixed { track: usize },
+    NegativeGap { gap: usize },                                 // gap i follows track i
+    GapCount,                                                   // not one gap per neighbouring pair
+    TooLarge,                                                   // origin or an offset beyond COORD_LIMIT
+}
+
+pub fn size_tracks(origin: i32, tracks: &[Track], gaps: &[i32]) -> Result<Vec<Placed>, TrackError>;
+```
+
+Negative content, fixed sizes and gaps are refused by name rather than clamped: a negative
+value is a fault in the caller, and accepting one could make tracks overlap. The origin is
+checked first, then the gap count, then the tracks and gaps in order along the axis.
+
 ### Checker semantics
 
 Write `anc(i)` for the set of ancestors of item `i` through `parent`, and say two items are
@@ -254,3 +274,6 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
   zero-area cases; made G001, G002 and G005 judge a label's ink as well as its slot; and made
   `check` refuse edges until the route rules exist (#18). Each is at least as strict as before.
   Accepted under the owner's delegation.
+- 2026-12-23: `size_tracks` takes `Option` for a fixed size and `usize` indexes, as the other
+  kernel types do; negative content, fixed sizes and gaps are each a named error; every returned
+  offset is within `COORD_LIMIT`. Accepted under the owner's delegation.
