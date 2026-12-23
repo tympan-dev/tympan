@@ -701,7 +701,7 @@ fn drawn(
         let deep = line_box(&written, &note);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTitle);
         sheet.label(written, At::Left, left, y, kit.muted, Some(0), what);
-        plot_top = plot_top.saturating_add(up(deep).saturating_add(4 * U));
+        plot_top = plot_top.saturating_add(up(deep).saturating_add(8 * U));
     }
     // The category axis's labels.
     let categories: &[String] = match &chart.x {

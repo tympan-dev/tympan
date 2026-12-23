@@ -64,7 +64,8 @@ on Linux x86_64 only.
 
 ### Fixed
 
-- A chart's `y.unit` is seen on the axis: its topmost label carries it (`18°C`). Before, a line
+- A chart's `y.unit` is seen on the axis: its topmost label carries it (`18°C`), and a y title
+  stands 4 units further above it. Before, a line
   chart showed it only in the labels of marks, levels and bands.
 - `check --before` reads the data files and the kit that the earlier figure names beside that
   figure, not beside the new one, and says when both versions read one data file

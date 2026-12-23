@@ -1498,7 +1498,7 @@ fn drawn(
             parent,
             what,
         );
-        plot_top = plot_top.saturating_add(up(deep).saturating_add(4 * U));
+        plot_top = plot_top.saturating_add(up(deep).saturating_add(8 * U));
     }
     // Gridlines are centred on the half unit, so that at 1x one fills one pixel.
     let after = frame.x0.saturating_add(y_width).saturating_add(11 * U - 1);
