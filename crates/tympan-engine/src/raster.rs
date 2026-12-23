@@ -8,7 +8,7 @@
 //!
 //! [export RFC, "Snapping"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#snapping
 
-use tympan_export::{ExportError, PngOptions, png, size, snapped, snapped_scene};
+use tympan_export::{ExportError, PngOptions, Step, gif, png, size, snapped, snapped_scene};
 use tympan_kernel::geom::{gap_x, gap_y, intersects};
 use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
 use tympan_model::diag::{Code, Diagnostic, Size, Units};
@@ -77,6 +77,47 @@ pub(crate) fn raster(
     png(&snapped.drawing, fonts).map_err(|error| {
         let message = format!("The PNG could not be written: {error}.");
         vec![internal(figure, message)]
+    })
+}
+
+/// The edges of the figure as entries of its drawing, in the order the source states them.
+fn steps(figure: &Figure, placed: &Placed, drawing: &Drawing) -> Vec<Step> {
+    let mut steps = vec![Step::default(); figure.edges.len()];
+    for (at, op) in drawing.ops.iter().enumerate() {
+        match placed.items().get(op.item) {
+            Some(ItemRef::Edge(n)) => steps.get_mut(*n).map(|s| s.lines.push(at)),
+            Some(ItemRef::EdgeMark(n)) => steps.get_mut(*n).map(|s| s.heads.push(at)),
+            Some(ItemRef::EdgeLabel(n)) => steps.get_mut(*n).map(|s| s.labels.push(at)),
+            _ => None,
+        };
+    }
+    steps
+}
+
+/// The bytes of the animated GIF of a snapped drawing.
+pub(crate) fn animation(
+    figure: &Figure,
+    placed: &Placed,
+    snapped: &Snapped,
+    fonts: &Fonts,
+) -> Result<Vec<u8>, Vec<Diagnostic>> {
+    let steps = steps(figure, placed, &snapped.drawing);
+    gif(&snapped.drawing, &steps, fonts).map_err(|error| match error {
+        ExportError::TooLong { frames } => {
+            let message = format!(
+                "The animation would be {frames} frames, past the limit of {} pixels in all; \
+                 lower --width or --scale.",
+                tympan_export::GIF_PIXEL_LIMIT
+            );
+            vec![of_file(figure, Code::X001, message)]
+        }
+        ExportError::TooLarge { .. }
+        | ExportError::TooSmall
+        | ExportError::MissingOutline { .. }
+        | ExportError::Encode(_) => {
+            let message = format!("The GIF could not be written: {error}.");
+            vec![internal(figure, message)]
+        }
     })
 }
 
@@ -225,7 +266,9 @@ fn refused(
                 advice(figure, placed, asked, scale)
             ),
         ),
-        ExportError::MissingOutline { .. } | ExportError::Encode(_) => {
+        ExportError::MissingOutline { .. }
+        | ExportError::Encode(_)
+        | ExportError::TooLong { .. } => {
             internal(figure, format!("The image could not be drawn: {error}."))
         }
     }

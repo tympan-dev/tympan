@@ -24,7 +24,7 @@ at, so it can put every rule on whole device pixels for that size. This RFC defi
 first outputs, SVG and PNG, the snapping pass between the drawing and a raster, and how figures
 reach Markdown.
 
-Not in this RFC: GIF (0.3.0, its own RFC), PDF, Display P3.
+Not in this RFC: PDF, Display P3.
 
 ## Observable behaviour
 
@@ -34,6 +34,7 @@ $ tympan render f.toml -o f.png --width 830          # snapped for exactly 830 d
 $ tympan render f.toml -o f.png --width 830 --scale 2   # 1660 pixels, snapped at 2x
 $ tympan render f.toml -o f.svg --snap-width 830     # an SVG whose rules are crisp at 830 px
 $ tympan render f.toml -o f.svg --theme dark
+$ tympan render f.toml -o f.gif --width 830          # the edges traced in their stated order
 ```
 
 ### SVG
@@ -63,6 +64,27 @@ $ tympan render f.toml -o f.svg --theme dark
   8-bit RGB, sRGB, with an `sRGB` chunk. Antialiasing is greyscale, composited on the sRGB values;
   light text on a dark ground has its coverage raised so that it looks as heavy as dark on light.
   Glyphs are not hinted.
+
+### GIF
+
+An animation of the order of a figure's edges. The source says nothing new: **the order is that
+of the `[[edge]]` tables.**
+
+- The first frame is the whole figure, snapped and checked as for PNG, so a viewer that shows
+  only one frame shows the figure. It stays for 2 s.
+- Then each edge in turn: the other edges and their labels are faded towards the background, and
+  this edge's line is traced from its start to its end, where its arrowhead appears. It stays for
+  0.7 s. The animation loops.
+- Frames change paint only. Nothing moves and no pixel is painted that the still does not paint,
+  so the check of the still covers every frame.
+- One palette of at most 255 colours, and no dithering. The figure's own colours and their faded
+  forms are exact; the rest of the palette is chosen from the antialiasing blends. A frame holds
+  only the rectangle that changed.
+- All frames together are at most 512 million pixels; past that is X001.
+- `--width` and `--scale` as for PNG. Bytes are promised stable on Linux x86_64 only.
+
+Steps that reveal boxes, edges drawn together, chosen timing and highlighting need keys in the
+source; none is added until a figure needs one.
 
 ### Snapping
 
@@ -148,7 +170,7 @@ assertions above, and the pixel audit that ties the drawing to the checked scene
 ## Unresolved questions
 
 - Whether the default PNG width should come from `[figure.target]` when it is declared.
-- How GIF frames are described in the source (0.3.0).
+- Whether the report's `artifacts` names a GIF: its `format` is `svg` or `png` today.
 
 ## Decision log
 
@@ -163,3 +185,6 @@ assertions above, and the pixel audit that ties the drawing to the checked scene
   from SVG text, which would put a parser and float formatting between the snapped drawing and
   the pixels; `zeno` computes exact coverage where tiny-skia supersamples. Both are MIT or
   Apache-2.0. Accepted under the owner's delegation, 2026-12-23.
+- 2026-12-23: GIF traces the edges in their stated order over the checked still, with no new
+  source keys; the `gif` crate (MIT or Apache-2.0) encodes, and the palette is Tympan's own.
+  Accepted under the owner's delegation, 2026-12-23. Open to the owner's revision.

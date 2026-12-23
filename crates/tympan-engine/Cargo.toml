@@ -25,3 +25,5 @@ serde_json = { workspace = true }
 [dev-dependencies]
 # Reads the PNGs back; the same version as tympan-export writes them with.
 png = "0.18"
+# Reads the GIFs back; the same version as tympan-export writes them with.
+gif = { version = "0.14", default-features = false, features = ["std", "raii_no_panic"] }

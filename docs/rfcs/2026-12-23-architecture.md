@@ -111,7 +111,7 @@ fonts ───────shape───▶ Runs ───┘                 �
 | `tympan-kit` | core | kit | Kit files to `Kit`; the built-in kit; colour conversion | model | `toml` |
 | `tympan-text` | core | text | Shaping, measurement, outlines | model | `harfrust`, `skrifa` |
 | `tympan-layout` | core | layout | Placement, ports, routing, label slots, overrides | kernel, model | none |
-| `tympan-export` | core | export | SVG writer; snapped drawing; PNG (and later GIF) encoding | kernel, model | `zeno`, `png` |
+| `tympan-export` | core | export | SVG writer; snapped drawing; PNG (and later GIF) encoding | kernel, model | `zeno`, `png`, `gif` |
 | `tympan-engine` | core | engine | The pipeline, the report, trying fixes, Markdown staleness | all of the above | `serde_json` |
 | `tympan` | edge | main | `main`: arguments, files, exit status | engine | none |
 

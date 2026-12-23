@@ -46,6 +46,13 @@ pub enum Want {
         /// Device pixels to one of `width`, at least 1.
         scale: u32,
     },
+    /// The animated GIF of the edges in their stated order, snapped as the PNG is.
+    Gif {
+        /// The width before the scale; the canvas's own when absent.
+        width: Option<u32>,
+        /// Device pixels to one of `width`.
+        scale: u32,
+    },
     /// The report and, if the figure passes at this width, its SVG snapped for it.
     SnappedSvg {
         /// The device pixels across.
@@ -273,7 +280,7 @@ fn output(
     // A snapped file draws something else than the plain one, so its ids are its own.
     let ids = match want {
         Want::SnappedSvg { width } => format!("{}@{width}", kit.theme),
-        Want::Svg | Want::Png { .. } | Want::ReportOnly => kit.theme.clone(),
+        Want::Svg | Want::Png { .. } | Want::Gif { .. } | Want::ReportOnly => kit.theme.clone(),
     };
     let svg = |drawing: &Drawing| {
         draw(figure, kit, source, &ids, drawing, fonts)
@@ -284,6 +291,11 @@ fn output(
         Want::Png { width, scale } => {
             let snapped = raster::snap(figure, placed, width, scale)?;
             let bytes = raster::raster(figure, &snapped, fonts)?;
+            Ok((bytes, snapped.size))
+        }
+        Want::Gif { width, scale } => {
+            let snapped = raster::snap(figure, placed, width, scale)?;
+            let bytes = raster::animation(figure, placed, &snapped, fonts)?;
             Ok((bytes, snapped.size))
         }
         Want::SnappedSvg { width } => {
