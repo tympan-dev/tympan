@@ -2,7 +2,7 @@
 //! can see why and act, and the gallery gets only the warnings listed here.
 
 use tympan_engine::fixes::apply;
-use tympan_engine::{Options, Outcome, Want, run};
+use tympan_engine::{KitFiles, Options, Outcome, Want, run};
 
 fn checked(source: &str) -> Outcome {
     let options = Options {
@@ -104,5 +104,83 @@ fn the_gallery_is_warned_only_of_the_crossings_of_its_dense_figure() {
     let dense = checked(include_str!(
         "../../../gallery/tympan/10-ferry-terminal.toml"
     ));
-    assert!(codes(&dense).iter().all(|c| c == "W001"), "{dense:?}");
+    assert_eq!(codes(&dense), ["W001"; 3], "{dense:?}");
+}
+
+/// The built-in kit with the light theme's quiet ink turned pale.
+struct Pale;
+
+impl KitFiles for Pale {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let kit = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kits/tympan");
+        let bytes = std::fs::read(kit.join(path)).ok()?;
+        if path != "kit.toml" {
+            return Some(bytes);
+        }
+        let text = String::from_utf8(bytes).ok()?;
+        let quiet = "muted = \"oklch(0.50 0.035 265)\"";
+        assert!(text.contains(quiet));
+        Some(
+            text.replacen(quiet, "muted = \"oklch(0.75 0.035 265)\"", 1)
+                .into_bytes(),
+        )
+    }
+}
+
+/// Each theme is judged, whichever the run asks for.
+#[test]
+fn pale_text_is_w002_in_either_theme_of_the_run() {
+    let source = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Desk\"\nnote = \"by the door\"\n";
+    for theme in ["light", "dark"] {
+        let options = Options {
+            theme,
+            want: Want::Svg,
+            geometry: false,
+        };
+        let outcome = run("figure.toml", source.as_bytes(), Some(&Pale), &options);
+        assert_eq!(codes(&outcome), ["W002"], "{theme}: {outcome:?}");
+        let message = &outcome.report.diagnostics()[0].message;
+        assert!(message.contains("'a.note'"), "{message}");
+        assert!(message.contains("in the light theme"), "{message}");
+        assert!(outcome.artifact.is_some());
+    }
+}
+
+/// A waypoint that sends a line far below two neighbours.
+#[test]
+fn a_long_way_round_that_need_not_be_is_w004() {
+    let source = "[figure]\npadding = 180\nareas = \"\"\"\nx y\na b\n\"\"\"\n\
+        [box.x]\nlabel = \"Attic\"\nmin_height = 120\n[box.y]\nlabel = \"Loft\"\n\
+        [box.a]\nlabel = \"Desk\"\n[box.b]\nlabel = \"Shelf\"\n\
+        [[edge]]\nfrom = \"a\"\nto = \"b\"\nvia = [[236, 560], [380, 560]]\n";
+    let outcome = checked(source);
+    assert_eq!(codes(&outcome), ["W004"], "{outcome:?}");
+    let fix = &outcome.report.diagnostics()[0].fixes[0];
+    let fixed = apply(source, fix.edits()).expect("applies");
+    assert_eq!(codes(&checked(&fixed)), [""; 0], "{fixed}");
+}
+
+/// A label in the second row widens a column, and the first row's spaces differ for no reason
+/// that it shows.
+#[test]
+fn spaces_that_differ_a_little_are_w003() {
+    let source = |label: &str| {
+        let boxes: String = ["a", "b", "c", "d", "e", "f"]
+            .iter()
+            .zip(["Desk", "Ledger", "Shelf", "Desk", "Ledger", "Shelf"])
+            .map(|(id, label)| format!("[box.{id}]\nlabel = \"{label}\"\n"))
+            .collect();
+        format!(
+            "[figure]\nareas = \"\"\"\na b c\nd e f\n\"\"\"\n{boxes}\
+             [[edge]]\nfrom = \"d\"\nto = \"e\"\nlabel = \"{label}\"\n"
+        )
+    };
+    let uneven = source("yes");
+    let outcome = checked(&uneven);
+    assert_eq!(codes(&outcome), ["W003"], "{outcome:?}");
+    let fix = &outcome.report.diagnostics()[0].fixes[0];
+    let fixed = apply(&uneven, fix.edits()).expect("applies");
+    assert_eq!(codes(&checked(&fixed)), [""; 0], "{fixed}");
+    // A space that is plainly larger is meant.
+    assert_eq!(codes(&checked(&source("sends the whole booking"))), [""; 0]);
 }

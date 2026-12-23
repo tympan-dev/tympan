@@ -87,6 +87,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 - `[figure.target]` is checked: type smaller than `min_pt` at `width_mm` is G011. Before, such a
   figure was refused ([#35](https://github.com/tympan-dev/tympan/issues/35)).
+- Warnings for text with little contrast against what is behind it, in either theme (W002), two
+  nearly equal spaces in a run of boxes (W003), and an edge that a tried change draws far
+  shorter (W004) ([#35](https://github.com/tympan-dev/tympan/issues/35)).
 - Warnings, which never block a render: edges that cross (W001), labels too small on a page (W005),
   and a bend that moving one box would remove, with the tried move as a fix (W006)
   ([#35](https://github.com/tympan-dev/tympan/issues/35)).
@@ -111,6 +114,8 @@ The first render: figures of boxes, containers and edges between neighbours.
   gridline, that is nearer its own point than another, and that no band's edge runs through. A
   chart with long numbers separates four-digit ones too.
 - Chart data may be a `.json` file: an object of arrays or an array of objects, `null` for a gap.
+- W008: two series given colours that look alike. W009: neighbouring data points that share a
+  column of pixels at the width drawn.
 - W007: two reference lines, or a line and a band's edge, too close to tell apart.
 - `y = { scale = "log" }` gives a chart a logarithmic value axis, between round numbers.
 - `md render`, `md check` and `render --themes` read a chart's data files, inside the Markdown

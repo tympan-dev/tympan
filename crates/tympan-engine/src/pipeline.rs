@@ -300,12 +300,38 @@ fn carried_out(
             let clean = judged.found.iter().all(|d| d.severity() != Severity::Error);
             judged.placed.filter(|_| clean)
         };
+        // Another theme may colour what the run's own does not.
+        let themed = |theme: &str| {
+            let kit = kit_of(&figure, kit_files, theme).ok()?;
+            judged(&figure, &kit, &Fonts::new(&kit.fonts)).placed
+        };
         found.extend(taste::warnings(
             &figure,
             text.as_bytes(),
             &placed,
+            &kit.theme,
+            &themed,
             &pipeline,
             work,
+        ));
+    }
+
+    if passed && let Some(chart) = figure.chart() {
+        let natural = info.canvas.as_ref().map_or(0, |c| {
+            u32::try_from(c.width.0.saturating_add(512) >> 10).unwrap_or(0)
+        });
+        let pixels = match options.want {
+            Want::Png { width, scale } | Want::Gif { width, scale } => {
+                width.unwrap_or(natural).saturating_mul(scale)
+            }
+            Want::SnappedSvg { width } => width,
+            Want::Svg | Want::ReportOnly => natural,
+        };
+        found.extend(tympan_chart::crowded(
+            &figure,
+            chart,
+            placed.drawing(),
+            pixels,
         ));
     }
 
