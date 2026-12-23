@@ -15,6 +15,7 @@
 
 use alloc::vec::Vec;
 
+use crate::INK_GAP;
 use crate::check::{is_ancestor, room};
 use crate::geom::{self, Rect};
 use crate::scene::{Admitted, Edge, Finding, Item, Role, Rule, Scene, same_index};
@@ -55,8 +56,38 @@ fn edge_of(whole: &Scene, item: Item) -> Option<Edge> {
     None
 }
 
-/// The finding for two items that must not meet, with the size of their common rectangle.
-fn require_clear(rule: Rule, i: usize, j: usize, a: Rect, b: Rect, out: &mut Vec<Finding>) {
+/// The finding for two items closer than `least` on both axes. `dx` and `dy` are how much
+/// farther apart the nearer sides have to be on that axis alone. A rectangle without area holds
+/// no ink and is never too near.
+fn require_clear(
+    rule: Rule,
+    least: i32,
+    i: usize,
+    j: usize,
+    a: Rect,
+    b: Rect,
+    out: &mut Vec<Finding>,
+) {
+    let gap_x = geom::gap_x(a, b);
+    let gap_y = geom::gap_y(a, b);
+    if has_area(a) && has_area(b) && gap_x < least && gap_y < least {
+        out.push(Finding {
+            rule,
+            a: i,
+            b: Some(j),
+            dx: least.saturating_sub(gap_x),
+            dy: least.saturating_sub(gap_y),
+        });
+    }
+}
+
+fn has_area(r: Rect) -> bool {
+    geom::width(r) > 0 && geom::height(r) > 0
+}
+
+/// The finding for two segments of one route that meet, with the size of their common
+/// rectangle.
+fn require_disjoint(rule: Rule, i: usize, j: usize, a: Rect, b: Rect, out: &mut Vec<Finding>) {
     if let Some(common) = geom::intersection(a, b) {
         out.push(Finding {
             rule,
@@ -68,9 +99,9 @@ fn require_clear(rule: Rule, i: usize, j: usize, a: Rect, b: Rect, out: &mut Vec
     }
 }
 
-/// G006: a segment or a mark meets a box that is not an ancestor of either endpoint of its
-/// edge, the endpoints included. `a` is the segment or mark, `b` the box, `dx` and `dy` the size
-/// of the common rectangle.
+/// G006: a segment or a mark comes within [`INK_GAP`] of a box that is not an ancestor of
+/// either endpoint of its edge, the endpoints included. Only what joins a box may touch it (see
+/// [`least_from_box`]). `a` is the segment or mark, `b` the box.
 fn edge_through_box(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
     while i < whole.items.len() {
@@ -78,13 +109,13 @@ fn edge_through_box(whole: &Scene, out: &mut Vec<Finding>) {
             && is_painted_route(item.role)
             && let Some(edge) = edge_of(whole, *item)
         {
-            boxes_met(whole, i, item.rect, edge, out);
+            boxes_met(whole, i, *item, edge, out);
         }
         i = i.saturating_add(1);
     }
 }
 
-fn boxes_met(whole: &Scene, i: usize, ink: Rect, edge: Edge, out: &mut Vec<Finding>) {
+fn boxes_met(whole: &Scene, i: usize, item: Item, edge: Edge, out: &mut Vec<Finding>) {
     let mut j: usize = 0;
     while j < whole.items.len() {
         if let Some(other) = whole.items.get(j)
@@ -92,15 +123,56 @@ fn boxes_met(whole: &Scene, i: usize, ink: Rect, edge: Edge, out: &mut Vec<Findi
             && !is_ancestor(whole, j, edge.from)
             && !is_ancestor(whole, j, edge.to)
         {
-            require_clear(Rule::EdgeThroughBox, i, j, ink, other.rect, out);
+            let least = least_from_box(i, item.role, edge, j);
+            require_clear(
+                Rule::EdgeThroughBox,
+                least,
+                i,
+                j,
+                item.rect,
+                other.rect,
+                out,
+            );
         }
         j = j.saturating_add(1);
     }
 }
 
-/// G007: what two different edges paint meets, other than in a crossing. Edges of one trunk that
-/// share a `from` or a `to` are exempt. `a` is the lower item index, `b` the higher, `dx` and
-/// `dy` the size of the common rectangle.
+/// How near item `i` of `edge` may come to box `j`. The first segment may touch `from`, the last
+/// segment `to`, and a mark either of them; none may reach inside. Everything else keeps
+/// [`INK_GAP`].
+fn least_from_box(i: usize, role: Role, edge: Edge, j: usize) -> i32 {
+    let joined = match role {
+        Role::Mark => either_index(j, edge.from, j, edge.to),
+        Role::Segment => either_end(i, edge, j),
+        Role::Box | Role::Label => false,
+    };
+    if joined { 0 } else { INK_GAP }
+}
+
+/// Whether `a` is `b` or `c` is `d`.
+fn either_index(a: usize, b: usize, c: usize, d: usize) -> bool {
+    a == b || c == d
+}
+
+/// Whether segment `i` is the end of `edge` that reaches box `j`.
+fn either_end(i: usize, edge: Edge, j: usize) -> bool {
+    let at_from = if i == edge.first {
+        j == edge.from
+    } else {
+        false
+    };
+    let at_to = if i == last_of(edge) {
+        j == edge.to
+    } else {
+        false
+    };
+    at_from || at_to
+}
+
+/// G007: what two different edges paint comes within [`INK_GAP`], other than in a crossing.
+/// Edges of one trunk that share a `from` or a `to` are exempt. `a` is the lower item index, `b`
+/// the higher.
 fn edge_overlap(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
     while i < whole.items.len() {
@@ -122,7 +194,7 @@ fn overlapped_after(whole: &Scene, i: usize, item: Item, out: &mut Vec<Finding>)
             && !share_trunk(whole, item, *other)
             && !is_crossing(item, *other)
         {
-            require_clear(Rule::EdgeOverlap, i, j, item.rect, other.rect, out);
+            require_clear(Rule::EdgeOverlap, INK_GAP, i, j, item.rect, other.rect, out);
         }
         j = j.saturating_add(1);
     }
@@ -170,8 +242,8 @@ fn goes_past(low: i32, high: i32, from: i32, to: i32, by: i32) -> bool {
     from.saturating_sub(low) >= by && high.saturating_sub(to) >= by
 }
 
-/// G008: a segment or a mark meets the room of a label, its own edge's label included. `a` is the
-/// segment or mark, `b` the label, `dx` and `dy` the size of the common rectangle.
+/// G008: a segment or a mark comes within [`INK_GAP`] of the room of a label, its own edge's
+/// label included. `a` is the segment or mark, `b` the label.
 fn edge_over_label(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
     while i < whole.items.len() {
@@ -190,7 +262,7 @@ fn labels_met(whole: &Scene, i: usize, ink: Rect, out: &mut Vec<Finding>) {
         if let Some(other) = whole.items.get(j)
             && other.role == Role::Label
         {
-            require_clear(Rule::EdgeOverLabel, i, j, ink, room(*other), out);
+            require_clear(Rule::EdgeOverLabel, INK_GAP, i, j, ink, room(*other), out);
         }
         j = j.saturating_add(1);
     }
@@ -247,7 +319,7 @@ fn break_between(
                 out.push(broken(i, Some(j)));
             }
             if same_index(other.edge, item.edge) && j > next {
-                require_clear(Rule::RouteBroken, i, j, item.rect, other.rect, out);
+                require_disjoint(Rule::RouteBroken, i, j, item.rect, other.rect, out);
             }
         }
         Role::Box => {

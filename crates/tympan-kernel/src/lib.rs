@@ -28,6 +28,11 @@ pub use scene::{Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene
 /// and every sub-unit count prints as a finite decimal number of scene units.
 pub const SUBUNITS_PER_UNIT: i32 = 1024;
 
+/// The least distance, on some axis, between what an edge paints and anything it is not joined
+/// to: one scene unit. Ink that only touches reads as joined. It is one device pixel on a
+/// snapped scene, whose pixels are one unit each, and no kit can lower it.
+pub const INK_GAP: i32 = SUBUNITS_PER_UNIT;
+
 /// The largest canvas side, in scene units.
 pub const CANVAS_LIMIT_UNITS: i32 = 65_536;
 
