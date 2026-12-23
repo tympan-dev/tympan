@@ -36,7 +36,7 @@ impl Subject {
         let figure = tympan_source::parse("figure.toml", source).ok()?;
         let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).ok()?;
-        let fonts = tympan_text::Fonts::new(&kit.fonts);
+        let fonts = tympan_text::Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
         let placed = match figure.chart() {
             Some(chart) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
             None => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
