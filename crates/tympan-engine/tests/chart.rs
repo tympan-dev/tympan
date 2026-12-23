@@ -781,3 +781,79 @@ fn an_x_axis_takes_a_title_and_numbers_a_unit() {
     let (ok, json, _) = report(&dated, Want::Svg);
     assert!(!ok && json.contains("\"S013\""), "{json}");
 }
+
+/// A line chart of `w.csv`, whose columns are `t` and `v`, with `keys` on the chart.
+fn from_file(keys: &str, csv: &str) -> (bool, String) {
+    struct One(Vec<u8>);
+    impl tympan_model::chart::DataFiles for One {
+        fn read(&self, _path: &str) -> Option<Vec<u8>> {
+            Some(self.0.clone())
+        }
+    }
+    let source = format!(
+        "[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\ndata = \"w.csv\"\nseries = [{{ column = \
+         \"v\" }}]\n{keys}\n"
+    );
+    let data = One(csv.as_bytes().to_vec());
+    let options = Options {
+        theme: "",
+        want: Want::ReportOnly,
+        geometry: false,
+    };
+    let outcome = tympan_engine::run_with("c.toml", source.as_bytes(), None, &data, &options);
+    let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
+    (outcome.report.ok(), json)
+}
+
+#[test]
+fn zones_utc_and_gmt_are_read_and_others_are_named() {
+    for end in [" +0000", " +02:00", " UTC", " GMT", " Z"] {
+        let csv = format!("t,v\n2026-03-04 09:00{end},1\n2026-03-04 10:00{end},2\n");
+        let (ok, json) = from_file("x = \"t\"", &csv);
+        assert!(ok, "{end}: {json}");
+    }
+    for (cell, said) in [
+        ("2026-03-04 09:00 CST", "only UTC and GMT"),
+        ("04/03/2026 09:00", "order of day and month"),
+        ("3/4/2026", "order of day and month"),
+    ] {
+        let (ok, json) = from_file("x = \"t\"", &format!("t,v\n{cell},1\n"));
+        assert!(!ok && json.contains(said), "{cell}: {json}");
+    }
+}
+
+#[test]
+fn a_semicolon_file_is_read_only_when_the_chart_says_so() {
+    let csv = "t;v\n2026-03-04;1,5\n2026-03-05;2,25\n";
+    let (ok, json) = from_file("x = \"t\"", csv);
+    assert!(!ok && json.contains("Add separator = \\\";\\\""), "{json}");
+    let keys = "x = \"t\"\nseparator = \";\"\ndecimal = \",\"";
+    let (ok, json) = from_file(keys, csv);
+    assert!(ok, "{json}");
+    let (ok, json) = from_file(keys, "t;v\n2026-03-04;1.234\n");
+    assert!(!ok && json.contains("has a point"), "{json}");
+}
+
+#[test]
+fn unix_time_is_never_taken_silently() {
+    let csv = "t,v\n1772614800,1\n1772618400,2\n";
+    let (ok, json) = from_file("x = \"t\"", csv);
+    assert!(ok && json.contains("\"code\": \"W016\""), "{json}");
+    assert!(
+        json.contains("Add time = \\\"unix\\\" to chart.c.x"),
+        "{json}"
+    );
+    for keys in [
+        "x = { column = \"t\", time = \"unix\" }",
+        "x = { column = \"t\", time = \"unix\" }\nmarks = [{ x = 1772618400, label = \"At\" }]",
+        "x = { column = \"t\", unit = \"bytes\" }",
+    ] {
+        let (ok, json) = from_file(keys, csv);
+        assert!(ok && !json.contains("\"code\": \"W016\""), "{keys}: {json}");
+    }
+    let millis = "t,v\n1772614800000,1\n1772618400000,2\n";
+    let (_, json) = from_file("x = \"t\"", millis);
+    assert!(json.contains("unix-ms"), "{json}");
+    let (ok, json) = from_file("x = { column = \"t\", time = \"unix\" }", millis);
+    assert!(!ok && json.contains("milliseconds are"), "{json}");
+}

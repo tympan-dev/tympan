@@ -437,6 +437,8 @@ pub struct Chart {
     pub bars: Bars,
     /// The x column: strictly increasing, or for bars the categories as written.
     pub x: XColumn,
+    /// The column of the data along x, as `x` names it.
+    pub x_column: Located<String>,
     /// Set under the x axis.
     pub x_title: Option<Located<String>>,
     /// Written after an x in a label.
