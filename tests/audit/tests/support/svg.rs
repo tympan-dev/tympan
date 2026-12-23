@@ -6,8 +6,8 @@
 use std::collections::BTreeMap;
 
 use tympan_model::drawing::{Drawing, OpKind};
-use tympan_model::text::Part;
 use tympan_model::geom::Point;
+use tympan_model::text::Part;
 
 /// A closed rectangle, in the file's units.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -550,9 +550,7 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                                 y: origin.y + at.y,
                             };
                             if body.peek().is_some_and(|l| {
-                                l.starts_with("<g ")
-                                    && l.contains("<use")
-                                    && starts_at(l, start)
+                                l.starts_with("<g ") && l.contains("<use") && starts_at(l, start)
                             }) && let Shape::Text { glyphs } =
                                 text(body.next().expect("a run"), &glyphs)
                             {
