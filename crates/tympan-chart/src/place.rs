@@ -987,6 +987,12 @@ fn not_zero(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
     Some(diagnostic)
 }
 
+/// How many steps of a value axis the chart's height has room for, 44 units each.
+pub(crate) fn steps_that_fit(chart: &Chart) -> i128 {
+    let height = chart.size.as_ref().map_or(SIZE.1, |s| s.value.1);
+    i128::from(height.div_euclid(44 * U))
+}
+
 /// The range that holds every value, or the stated one when every value is inside it.
 fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagnostic>> {
     let values = || shown(chart).map(|(v, _)| v.parts());
@@ -1027,7 +1033,13 @@ fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagn
             .push(figure.subject(None, &chart.name.path, chart.name.span));
         return Err(vec![diagnostic]);
     }
-    let step = scale::step(low, high, from.is_none(), to.is_none(), 6);
+    let step = scale::axis_step(
+        low,
+        high,
+        from.is_some(),
+        to.is_some(),
+        steps_that_fit(chart),
+    );
     let below = low.div_euclid(step.max(1)).saturating_mul(step);
     let low = from.unwrap_or(below);
     // A step more where a marked point found no room above it.
@@ -1040,7 +1052,7 @@ fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagn
     Ok(Range {
         low,
         high,
-        ticks: scale::value_ticks(low, high, step, from.is_some(), to.is_some()),
+        ticks: scale::multiples(low, high, step),
         places: Number::from_parts(step).map_or(0, Number::places),
         log: false,
     })
@@ -1409,11 +1421,7 @@ fn drawn(
         .map(|&t| {
             let n = Number::from_parts(t);
             n.map_or_else(String::new, |n| {
-                n.written(if y.log {
-                    n.places()
-                } else {
-                    y.places.max(n.places())
-                })
+                n.written(if y.log { n.places() } else { y.places })
             })
         })
         .collect();
@@ -1609,13 +1617,8 @@ fn drawn(
         .max(1);
     let tall = down(bottom.saturating_sub(plot_top)).max(U);
     let each = tall.div_euclid(U).checked_div(steps).unwrap_or(1).max(1);
-    // The steps of a log axis are not all of one size, nor are those of an axis with a stated end
-    // between two steps.
-    let between = |w: &[i128]| w.last().zip(w.first()).map(|(b, a)| b.saturating_sub(*a));
-    let mut gaps = y.ticks.windows(2).map(between);
-    let first_gap = gaps.next().flatten();
-    let uneven = y.log || gaps.any(|g| g != first_gap);
-    let tall = if uneven {
+    // The steps of a log axis are not all of one size.
+    let tall = if y.log {
         tall
     } else {
         each.saturating_mul(steps).saturating_mul(U)
@@ -1680,7 +1683,7 @@ fn drawn(
     for (n, (tick, set)) in y_labels.into_iter().enumerate() {
         let mut at = place_y(tick);
         // A gridline on a half unit fills one pixel; the data keeps its exact place.
-        if uneven && at != bottom {
+        if y.log && at != bottom {
             at = down(at).saturating_add(U >> 1);
         }
         let color = if at == bottom { base } else { grid };

@@ -746,23 +746,22 @@ fn drawn(
     let from = chart.y.from.as_ref().map(|n| n.value.parts());
     let to = chart.y.to.as_ref().map(|n| n.value.parts());
     if plan.axis {
-        let step = scale::step(
+        let step = scale::axis_step(
             low,
             high.max(low.saturating_add(1)),
-            from.is_none(),
-            to.is_none(),
-            6,
+            from.is_some(),
+            to.is_some(),
+            super::steps_that_fit(chart),
         );
         low_end = from.unwrap_or_else(|| low.div_euclid(step.max(1)).saturating_mul(step));
         high_end = to.unwrap_or_else(|| scale::up(high, step).saturating_mul(step));
         let decimals = Number::from_parts(step).map_or(0, Number::places);
-        let mut all = scale::value_ticks(low_end, high_end, step, from.is_some(), to.is_some())
+        let mut all = scale::multiples(low_end, high_end, step)
             .into_iter()
             .peekable();
         while let Some(tick) = all.next() {
-            let text = Number::from_parts(tick).map_or_else(String::new, |v| {
-                scale::minus(&v.written(decimals.max(v.places())))
-            });
+            let text = Number::from_parts(tick)
+                .map_or_else(String::new, |v| scale::minus(&v.written(decimals)));
             // A unit is seen at least once: on the last label of the axis.
             let shown = if all.peek().is_none() {
                 with_unit(chart, text.clone())

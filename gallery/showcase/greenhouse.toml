@@ -12,5 +12,5 @@ series = [
   { column = "wall", label = "South wall", color = "orange" },
   { column = "field", label = "Open field", color = "cyan" },
 ]
-y = { from = 0, to = 35, unit = "°C" }
+y = { from = 0, unit = "°C" }
 bands = [{ y = [18, 27], label = "Tomatoes like {y}", color = "green" }]

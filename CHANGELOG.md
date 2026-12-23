@@ -102,8 +102,8 @@ on Linux x86_64 only.
 
 ### Fixed
 
-- A chart's stated `y.from` or `y.to` between two ticks is labelled, where half a step or more
-  off; before, the plot ran on past its last label.
+- A chart's stated `y.from` or `y.to` that the usual ticks miss takes a finer step that holds
+  it, where the labels fit; before, the plot ran on past its last label.
 - A name in a line chart no longer lies across the edge of a span's tint where another place is
   as good.
 - A line refused for want of a place on an outline (G017) says which side, and which edge holds
