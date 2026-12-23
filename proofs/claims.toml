@@ -425,7 +425,7 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/stroke.rs"
 function = "check_strokes"
 lean = "tympan_kernel.stroke.check_strokes"
-theorems = ["Tympan.Kernel.check_strokes_spec", "Tympan.Kernel.group_scan_spec", "Tympan.Kernel.strokes_sorted", "Tympan.Kernel.sweeps_within"]
+theorems = ["Tympan.Kernel.check_strokes_spec", "Tympan.Kernel.outside_canvas_strokes_spec", "Tympan.Kernel.outside_parent_strokes_spec", "Tympan.Kernel.strokes_on_spec", "Tympan.Kernel.on_labels_spec", "Tympan.Kernel.group_scan_spec", "Tympan.Kernel.strokes_sorted", "Tympan.Kernel.sweeps_within"]
 mutants = ["stroke-skips-the-next-group", "stroke-label-loop-one-short", "stroke-ink-without-its-width"]
 
 [[mutant]]
