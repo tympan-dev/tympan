@@ -6,6 +6,15 @@
 
 use crate::COORD_LIMIT;
 
+/// A position in sub-units.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Point {
+    /// To the right.
+    pub x: i32,
+    /// Downwards.
+    pub y: i32,
+}
+
 /// An axis-aligned rectangle, `[x0, x1) x [y0, y1)`, in sub-units.
 ///
 /// The fields are public so that a scene can be written down directly; [`crate::admit`] refuses

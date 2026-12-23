@@ -19,6 +19,7 @@ use alloc::vec::Vec;
 use crate::geom::{self, Rect};
 use crate::route::check_routes;
 use crate::scene::{Admitted, Allow, Finding, Item, Role, Rule, Scene, same_index};
+use crate::stroke::check_strokes;
 
 /// Every violation in the scene that no exception excuses, then every exception that excuses
 /// nothing. Empty means `ok`. Sorted by `(rule, a, b)`.
@@ -32,6 +33,7 @@ pub fn check(admitted: &Admitted) -> Vec<Finding> {
     label_overflow(whole, &mut violations);
     label_collision(whole, &mut violations);
     check_routes(admitted, &mut violations);
+    check_strokes(admitted, &mut violations);
     let mut findings = unexcused(whole, &violations);
     unused_allows(whole, &violations, &mut findings);
     findings
@@ -350,6 +352,7 @@ mod tests {
             items,
             edges: Vec::new(),
             allows,
+            strokes: Vec::new(),
         }
     }
 

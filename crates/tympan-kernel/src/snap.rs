@@ -118,9 +118,9 @@ fn narrow(v: i64) -> i32 {
     }
 }
 
-/// `a * b`. Both factors are magnitudes below `2^32` here, so the product fits; the other arm is
-/// never reached.
-fn times(a: i64, b: i64) -> i64 {
+/// `a * b`. Both factors are magnitudes below `2^32` wherever it is called, so the product fits;
+/// the other arm is never reached.
+pub(crate) fn times(a: i64, b: i64) -> i64 {
     if let Some(product) = a.checked_mul(b) {
         return product;
     }

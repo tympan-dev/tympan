@@ -241,6 +241,9 @@ impl Code {
             Rule::EdgeOverlap => Code::G007,
             Rule::EdgeOverLabel => Code::G008,
             Rule::RouteBroken => Code::G009,
+            Rule::StrokeOutsideCanvas => Code::G001,
+            Rule::StrokeOutsideParent => Code::G002,
+            Rule::LabelOnStroke => Code::G013,
             Rule::UnusedAllow => Code::A001,
         }
     }

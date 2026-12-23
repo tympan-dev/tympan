@@ -65,6 +65,7 @@ fn scene(items: Vec<Item>, edges: Vec<Edge>) -> Scene {
         items,
         edges,
         allows: Vec::new(),
+        strokes: Vec::new(),
     }
 }
 
