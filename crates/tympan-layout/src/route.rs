@@ -1047,25 +1047,76 @@ impl Sides {
         }
     }
 
+    /// Where an end may be put for a straight line, the whole side of its box, and where the
+    /// port stands on it: the side, its index among the ports, and how many there are.
+    fn look(&self, plan: usize, target: bool, hugs: bool) -> Option<Look> {
+        let (side, i) = (*self.ends.get(plan)?.get(usize::from(target))?)?;
+        let ports = self.ports.get(side)?;
+        let port = ports.ports.get(i)?;
+        let room = if port.fixed || hugs {
+            ports.room(i)?
+        } else {
+            // Not so near a corner that the line seems to leave from it.
+            let (low, high) = ports.room(i)?;
+            let (from, to) = ports.clear();
+            (low.max(from), high.min(to))
+        };
+        Some((room, port.at, ports.ports.len(), ports.side))
+    }
+
+    /// Puts straight lines that run on through a box at one height (or at one x), where the
+    /// sides of all their boxes allow it: each alone would take the middle of its own shorter
+    /// side, and the two would meet the box between them a few units apart, which reads as a
+    /// mistake. The height is the middle of the row: the one that most ends have at the middle
+    /// of what their box's outline offers, and of equals that of the shortest, so that a tall
+    /// box beside the row does not pull the lines off it.
+    fn level(&mut self, chain: &BTreeSet<usize>, plans: &[Plan<'_>]) {
+        let mut range = (i64::MIN, i64::MAX);
+        // By middle: how many ends have it, and the shortest of their stretches.
+        let mut middles: BTreeMap<i64, (usize, i64)> = BTreeMap::new();
+        for &p in chain {
+            let hugs = plans.get(p).is_some_and(|plan| plan.hugs);
+            for target in [false, true] {
+                let (Some((room, ..)), Some((low, high))) =
+                    (self.look(p, target, hugs), self.within(p, target))
+                else {
+                    return;
+                };
+                range = (range.0.max(room.0), range.1.min(room.1));
+                let entry = middles
+                    .entry(floor_whole(half(add(low, high))))
+                    .or_insert((0, i64::MAX));
+                *entry = (entry.0.saturating_add(1), entry.1.min(sub(high, low)));
+            }
+        }
+        let (low, high) = (up_whole(range.0), floor_whole(range.1));
+        let row = middles
+            .into_iter()
+            .max_by_key(|&(_, (ends, shortest))| (ends, std::cmp::Reverse(shortest)));
+        let Some((middle, _)) = row.filter(|_| low <= high) else {
+            return;
+        };
+        let at = middle.clamp(low, high);
+        for &p in chain {
+            self.set(p, false, at);
+            self.set(p, true, at);
+        }
+    }
+
+    /// The stretch of its side that the outline of the box at one end lets lines end on.
+    fn within(&self, plan: usize, target: bool) -> Option<(i64, i64)> {
+        let (side, _) = (*self.ends.get(plan)?.get(usize::from(target))?)?;
+        Some(self.ports.get(side)?.within)
+    }
+
     /// Moves the two ports of a plan to one coordinate, when both have room for it.
     fn align(&mut self, plan: usize, hugs: bool) -> bool {
         let Some(&[Some(a), Some(b)]) = self.ends.get(plan) else {
             return false;
         };
-        let look = |(side, i): (usize, usize)| {
-            let ports = self.ports.get(side)?;
-            let port = ports.ports.get(i)?;
-            let room = if port.fixed || hugs {
-                ports.room(i)?
-            } else {
-                // Not so near a corner that the line seems to leave from it.
-                let (low, high) = ports.room(i)?;
-                let (from, to) = ports.clear();
-                (low.max(from), high.min(to))
-            };
-            Some((room, port.at, ports.ports.len(), ports.side))
-        };
-        let (Some((ra, pa, na, sa)), Some((rb, pb, nb, sb))) = (look(a), look(b)) else {
+        let (Some((ra, pa, na, sa)), Some((rb, pb, nb, sb))) =
+            (self.look(plan, false, hugs), self.look(plan, true, hugs))
+        else {
             return false;
         };
         let (low, high) = (up_whole(ra.0.max(rb.0)), floor_whole(ra.1.min(rb.1)));
@@ -1091,6 +1142,43 @@ impl Sides {
         }
         true
     }
+}
+
+/// What [`Sides::look`] finds of one end.
+type Look = ((i64, i64), i64, usize, (i64, i64));
+
+/// The straight lines that run on through a box: each set has two or more, and every two
+/// neighbours in it are the only lines on two opposite sides of one box.
+fn runs_through(plans: &[Plan<'_>], sides: &Sides) -> Vec<BTreeSet<usize>> {
+    let mut alone: BTreeMap<(&Name, bool), Vec<usize>> = BTreeMap::new();
+    for (p, plan) in plans.iter().enumerate() {
+        let Some(way) = plan.way().filter(|way| way.shape == Shape::Straight) else {
+            continue;
+        };
+        let counts = sides.counts.get(p).copied().unwrap_or_default();
+        let ends = [
+            (&plan.decl.from.value, way.leave),
+            (&plan.decl.to.value, way.enter),
+        ];
+        for ((name, side), count) in ends.into_iter().zip(counts) {
+            if count == 1 {
+                alone.entry((name, sideways(side))).or_default().push(p);
+            }
+        }
+    }
+    let mut runs: Vec<BTreeSet<usize>> = Vec::new();
+    for through in alone.into_values().filter(|through| through.len() > 1) {
+        let mut run: BTreeSet<usize> = through.into_iter().collect();
+        runs.retain(|other| {
+            let apart = other.is_disjoint(&run);
+            if !apart {
+                run.extend(other.iter().copied());
+            }
+            apart
+        });
+        runs.push(run);
+    }
+    runs
 }
 
 /// Where a label goes: its leg, and the stretch of that leg it is centred on.
@@ -2266,6 +2354,9 @@ fn geometry(
     *work = work.saturating_add(count(routed).saturating_mul(PLAN_STEPS));
     let (mut sides, mut need) = sides(measured, arrangement, plans);
     let mut unaligned = BTreeSet::new();
+    for run in runs_through(plans, &sides) {
+        sides.level(&run, plans);
+    }
     for (p, plan) in plans.iter().enumerate() {
         if plan.way().is_some_and(|w| w.shape == Shape::Straight) && !sides.align(p, plan.hugs) {
             unaligned.insert(p);

@@ -90,8 +90,8 @@ draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg`
 In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
 small type (W005), a needless bend (W006), chart levels, colours or points too alike (W007 to W011), a
-word set as math (W012), math without its key (W013), type too small at the width asked for (W014), a
-bar value left out (W015), numbers that look like Unix time (W016). Do **open the PNG and look**.
+word set as math (W012), math without its key (W013), small type at the width asked for (W014), a bar
+value left out (W015), Unix time as numbers (W016), a line off a box's middle (W017). Do **open the PNG and look**.
 
 ## Choosing an arrangement
 

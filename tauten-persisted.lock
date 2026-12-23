@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "e6cb28a3a040cbc1",
+        "item:crates/tympan-model/src/diag.rs": "8e849806dedef74e",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -248,6 +248,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "A new diagnostic code, W016; reports already written read as before."
+        },
+        {
+          "disposition": "identical",
+          "to": "81fbdd9e1b8dd098",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "A new diagnostic code only (W017); no field or key of the report changed."
         }
       ]
     }

@@ -1,0 +1,96 @@
+[figure]
+title = "Taking a kayak out"
+alt = "To take a kayak from the boathouse you must be able to swim and the tide must be up; the warden then gives you a vest, you sign the log, and you are on the water."
+areas = """
+.         ask    .
+.         swim   lesson
+forecast  tide   later
+warden    log    out
+"""
+
+[box.ask]
+label = "Ask for a boat"
+shape = "pill"
+color = "jade"
+
+[box.swim]
+label = "Can you swim?"
+shape = "diamond"
+color = "orange"
+
+[box.lesson]
+label = "Book a lesson"
+note = "Saturdays at the pool"
+shape = "pill"
+color = "red"
+
+[box.forecast]
+label = "Tide times"
+shape = "cloud"
+color = "cyan"
+
+[box.tide]
+label = "Tide up?"
+shape = "diamond"
+color = "orange"
+
+[box.later]
+label = "Come back later"
+shape = "pill"
+color = "red"
+
+[box.warden]
+label = "Warden"
+note = "fits your vest"
+shape = "person"
+color = "pink"
+
+[box.log]
+label = "Sign the log"
+note = "name and hour"
+shape = "document"
+width = 170
+color = "iris"
+
+[box.out]
+label = "Out on the water"
+shape = "pill"
+color = "jade"
+
+[[edge]]
+from = "ask"
+to = "swim"
+
+[[edge]]
+from = "swim"
+to = "lesson"
+label = "no"
+
+[[edge]]
+from = "swim"
+to = "tide"
+label = "yes"
+
+[[edge]]
+from = "forecast"
+to = "tide"
+style = "dashed"
+color = "cyan"
+
+[[edge]]
+from = "tide"
+to = "later"
+label = "no"
+
+[[edge]]
+from = "tide"
+to = "log"
+label = "yes"
+
+[[edge]]
+from = "warden"
+to = "log"
+
+[[edge]]
+from = "log"
+to = "out"
