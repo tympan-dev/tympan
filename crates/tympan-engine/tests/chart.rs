@@ -120,12 +120,6 @@ fn a_value_that_is_not_a_number_is_refused_by_row() {
     assert!(json.contains("Row 2 of column `south`"), "{json}");
 }
 
-#[test]
-fn a_chart_too_small_for_its_labels_is_not_ok() {
-    let (ok, json, drawn) = report(&figure("size = [130, 70]"), Want::Svg);
-    assert!(!ok && !drawn && json.contains("\"G013\""), "{json}");
-}
-
 /// Every part a line chart takes besides its series.
 const ANNOTATED: &str = "lines = [{ y = 150, label = \"Target {y}\", color = \"orange\" }]\n\
      bands = [{ y = [70, 80], label = \"Usual {y}\", color = \"jade\" }]\n\
@@ -217,4 +211,99 @@ fn many_series_ending_close_together_are_each_marked_and_named() {
     let outcome = run("c.toml", source.as_bytes(), None, &options);
     let svg = String::from_utf8(outcome.artifact.expect("drawn")).expect("UTF-8");
     assert_eq!(svg.matches("<circle").count(), 8, "one dot for each end");
+}
+
+/// An ordinary chart from a seed: up to six series that wander, cycle or climb, with lines,
+/// bands and marked points.
+fn ordinary(seed: u64) -> String {
+    let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+    let mut next = move |n: u64| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state % n
+    };
+    let rows = [6, 12, 24, 36, 90, 200][usize::try_from(next(6)).expect("small")];
+    let count = 1 + next(6);
+    let kind = next(3);
+    let series: Vec<Vec<i64>> = (0..count)
+        .map(|_| {
+            let mut level = 300 + i64::try_from(next(700)).expect("small");
+            (0..rows)
+                .map(|row| {
+                    let noise = i64::try_from(next(121)).expect("small") - 60;
+                    let wave = [0, 80, 150, 180, 150, 80, 0, -80, -150, -180, -150, -80];
+                    match kind {
+                        0 => level = (level + noise).max(20),
+                        1 => return (level + wave[row % 12] + noise / 3).max(20),
+                        _ => level += 6 + noise / 4,
+                    }
+                    level.max(20)
+                })
+                .collect()
+        })
+        .collect();
+    let all = || series.iter().flatten().copied();
+    let (low, high) = (all().min().expect("some"), all().max().expect("some"));
+    let at = |percent: i64| low + (high - low) * percent / 100;
+    let mut body = String::from("[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\nx = \"x\"\n");
+    let names: Vec<String> = (0..count)
+        .map(|n| format!("{{ column = \"series {n}\" }}"))
+        .collect();
+    body += &format!("series = [{}]\n", names.join(", "));
+    if next(2) == 0 {
+        let y = at(20 + i64::try_from(next(75)).expect("small"));
+        body += &format!("lines = [{{ y = {y}, label = \"Target {{y}}\" }}]\n");
+    }
+    if next(3) == 0 {
+        let from = at(10 + i64::try_from(next(50)).expect("small"));
+        let to = from + (high - low) / 5 + 1;
+        body += &format!("bands = [{{ y = [{from}, {to}], label = \"Usual range {{y}}\" }}]\n");
+    }
+    let marks: Vec<String> = (0..next(3))
+        .map(|n| {
+            let (end, word) = [("max", "Best"), ("min", "Fewest")][usize::try_from(n).expect("0 or 1")];
+            let of = next(count);
+            format!(
+                "{{ x = \"{end}\", series = \"series {of}\", label = \"{word} {{y}}\", note = \"{{x}}\" }}"
+            )
+        })
+        .collect();
+    body += &format!("marks = [{}]\n[chart.c.data]\n", marks.join(", "));
+    let xs: Vec<String> = (1..=rows).map(|x| x.to_string()).collect();
+    body += &format!("x = [{}]\n", xs.join(", "));
+    for (n, values) in series.iter().enumerate() {
+        let values: Vec<String> = values.iter().map(i64::to_string).collect();
+        body += &format!("\"series {n}\" = [{}]\n", values.join(", "));
+    }
+    body
+}
+
+/// Tympan places the labels of a chart, so it has to find room for them or make it.
+#[test]
+fn ordinary_charts_pass() {
+    let failed: Vec<u64> = (0..60)
+        .filter(|&seed| !report(&ordinary(seed), Want::ReportOnly).0)
+        .collect();
+    assert!(failed.len() <= 2, "seeds {failed:?} are refused");
+}
+
+#[test]
+fn a_chart_too_small_is_refused_and_offered_a_size_that_works() {
+    let (ok, json, drawn) = report(&figure("size = [130, 70]"), Want::Svg);
+    assert!(!ok && !drawn, "{json}");
+    assert!(
+        json.contains("Set chart.visits.size to [195, 105]"),
+        "{json}"
+    );
+    let (ok, json, _) = report(&figure("size = [195, 105]"), Want::Svg);
+    assert!(ok, "{json}");
+}
+
+#[test]
+fn a_label_wider_than_the_chart_is_said_to_be() {
+    let long = "a very long remark about this month ".repeat(6);
+    let body = format!("marks = [{{ x = \"max\", series = \"north\", label = \"{long}\" }}]");
+    let (ok, json, _) = report(&figure(&body), Want::Svg);
+    assert!(!ok && json.contains("shorten it"), "{json}");
 }

@@ -1,6 +1,6 @@
 //! Whether a leader, the hairline from a point to its name, runs over data it does not name.
 
-use tympan_model::drawing::{Drawing, OpKind};
+use tympan_model::drawing::{Op, OpKind};
 use tympan_model::geom::{Point, Rect};
 
 use crate::stroke::{self, INK_GAP, Stroke};
@@ -11,10 +11,10 @@ const LEADER: i32 = 1024;
 /// The groups of each pair of a leader and what it runs over: a point of another group, or
 /// another group's leader that it crosses. Leaders that start at one place diverge and do not
 /// cross.
-pub(crate) fn over(drawing: &Drawing) -> Vec<(usize, usize)> {
+pub(crate) fn over(ops: &[Op]) -> Vec<(usize, usize)> {
     let mut leaders = Vec::new();
     let mut dots = Vec::new();
-    for op in &drawing.ops {
+    for op in ops {
         match &op.kind {
             OpKind::Line {
                 points,
@@ -47,22 +47,8 @@ pub(crate) fn over(drawing: &Drawing) -> Vec<(usize, usize)> {
     }
     let mut found = Vec::new();
     for (n, &(a, b, group)) in leaders.iter().enumerate() {
-        let line = Stroke {
-            a,
-            b,
-            half: LEADER >> 1,
-            parent: None,
-            group,
-        };
         for &(centre, radius, other) in &dots {
-            let reach = radius.saturating_sub(INK_GAP).max(1);
-            let room = Rect {
-                x0: centre.x.saturating_sub(reach),
-                y0: centre.y.saturating_sub(reach),
-                x1: centre.x.saturating_add(reach),
-                y1: centre.y.saturating_add(reach),
-            };
-            if other != group && stroke::meets(line, room) {
+            if other != group && on_point((a, b), centre, radius) {
                 found.push((group, other));
             }
         }
@@ -75,6 +61,60 @@ pub(crate) fn over(drawing: &Drawing) -> Vec<(usize, usize)> {
     found.sort_unstable();
     found.dedup();
     found
+}
+
+/// Whether a leader from `a` to `b` of `group` would run over a point of another group or cross
+/// another group's leader, among `ops`.
+pub(crate) fn hits(ops: &[Op], (a, b): (Point, Point), group: usize) -> bool {
+    ops.iter().any(|op| match &op.kind {
+        OpKind::Line {
+            points,
+            width: LEADER,
+            group: other,
+            ..
+        } => {
+            *other != group
+                && points
+                    .windows(2)
+                    .any(|pair| matches!(pair, [c, d] if cross((a, b), (*c, *d))))
+        }
+        OpKind::Dot {
+            centre,
+            radius,
+            group: other,
+            ..
+        } => *other != group && on_point((a, b), *centre, *radius),
+        OpKind::Line { .. }
+        | OpKind::Rect { .. }
+        | OpKind::Outline { .. }
+        | OpKind::Route { .. }
+        | OpKind::Head { .. }
+        | OpKind::Polygon { .. }
+        | OpKind::Glyphs { .. }
+        | OpKind::Rule { .. }
+        | OpKind::Symbol { .. } => false,
+    })
+}
+
+/// Whether the leader from `a` to `b` reaches the ink of a point. A leader starts five units
+/// from its own point, further than any point's radius and half the leader's width, so a
+/// point with the same centre is never reached.
+fn on_point((a, b): (Point, Point), centre: Point, radius: i32) -> bool {
+    let line = Stroke {
+        a,
+        b,
+        half: LEADER >> 1,
+        parent: None,
+        group: 0,
+    };
+    let reach = radius.saturating_sub(INK_GAP).max(1);
+    let room = Rect {
+        x0: centre.x.saturating_sub(reach),
+        y0: centre.y.saturating_sub(reach),
+        x1: centre.x.saturating_add(reach),
+        y1: centre.y.saturating_add(reach),
+    };
+    stroke::meets(line, room)
 }
 
 /// Whether two segments cross at a point inside both.
@@ -91,9 +131,43 @@ fn cross((a, b): (Point, Point), (c, d): (Point, Point)) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use tympan_model::drawing::{Op, OpKind};
     use tympan_model::geom::Point;
+    use tympan_model::kit::Rgb8;
 
-    use super::cross;
+    use super::{LEADER, cross, over};
+
+    /// A leader that starts a few units past the end of its line, and another series' point a
+    /// row further on, at its height: the leader starts on that point.
+    #[test]
+    fn a_point_just_past_a_leaders_start_is_run_over() {
+        let color = Rgb8 { r: 0, g: 0, b: 0 };
+        let at = |x: i32, y: i32| Point {
+            x: x * 1024,
+            y: y * 1024,
+        };
+        let line = |group| Op {
+            item: 0,
+            kind: OpKind::Line {
+                points: vec![at(105, 50), at(200, 50)],
+                width: LEADER,
+                color,
+                group,
+            },
+        };
+        let dot = |x, group| Op {
+            item: 0,
+            kind: OpKind::Dot {
+                centre: at(x, 50),
+                radius: 4608,
+                color,
+                group,
+            },
+        };
+        assert_eq!(over(&[line(1), dot(104, 2)]), [(1, 2)]);
+        // A point that is the leader's own, shared with another series, is not under it.
+        assert_eq!(over(&[line(1), dot(100, 2)]), []);
+    }
 
     #[test]
     fn crossing_is_inside_both_segments() {

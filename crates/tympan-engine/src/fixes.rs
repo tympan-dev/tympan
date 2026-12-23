@@ -22,6 +22,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_layout::ROUTING_LIMIT;
+use tympan_model::chart::Chart;
 use tympan_model::diag::{Code, Diagnostic, Edit, EditOp, Fix, Severity, Size, Subject};
 use tympan_model::figure::{Figure, Grid, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
@@ -265,6 +266,59 @@ impl Trial<'_> {
         // The line the new one becomes.
         edit.line = self.line_of(at).saturating_add(1);
         Some(edit)
+    }
+}
+
+/// The size of a chart that states none, in scene units.
+const CHART_SIZE: (i32, i32) = (774, 360);
+
+/// A chart whose labels have no room is tried a quarter and a half larger, and the first size
+/// that clears them all is offered.
+fn enlarge(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [Diagnostic]) {
+    let crowded =
+        |d: &Diagnostic| matches!(d.code(), Code::G002 | Code::G005 | Code::G013 | Code::G016);
+    let target: Vec<Key> = found.iter().filter(|d| crowded(d)).map(key).collect();
+    if target.is_empty() {
+        return;
+    }
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_RUNS,
+        most: MAX_RUNS,
+        work: 0,
+    };
+    let units = |v: i32| v.checked_div(1024).unwrap_or(0);
+    let (width, height) = chart
+        .size
+        .as_ref()
+        .map_or(CHART_SIZE, |s| (units(s.value.0), units(s.value.1)));
+    let path = format!("chart.{}.size", chart.name.value);
+    for quarters in [5, 6] {
+        let larger = |v: i32| v.saturating_mul(quarters) >> 2;
+        let value = format!("[{}, {}]", larger(width), larger(height));
+        let edit = match &chart.size {
+            Some(stated) => Some(trial.set(&path, stated.span, value.clone())),
+            None => trial.add(&path, chart.name.span.end(), value.clone()),
+        };
+        let Some(edit) = edit else { return };
+        let edits = vec![edit];
+        let Some(outcome) = trial.solved(&edits, &target) else {
+            continue;
+        };
+        if let Some(diagnostic) = found.iter_mut().find(|d| crowded(d)) {
+            let fix = Fix::tried(
+                format!("Set {path} to {value}"),
+                edits,
+                outcome.errors,
+                outcome.canvas,
+            );
+            diagnostic.fixes.push(fix);
+        }
+        return;
     }
 }
 
@@ -1224,6 +1278,7 @@ pub fn offer(
 ) {
     if let Some(chart) = figure.chart() {
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
+        enlarge(source, pipeline, chart, found);
         return;
     }
     centred(figure, source, pipeline, work, found);
