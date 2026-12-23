@@ -187,10 +187,8 @@ reason = "meant"
         }
     );
     let target = f.target.as_ref().expect("set");
-    assert_eq!(
-        (target.width_mm.value, target.min_pt.value),
-        (123_392, 7168)
-    );
+    let print = target.print.as_ref().expect("a printed page");
+    assert_eq!((print.width_mm.value, print.min_pt.value), (123_392, 7168));
 
     let a = f.box_named(&name("a")).expect("a");
     assert_eq!(a.label.value, "A\nsecond");

@@ -14,7 +14,7 @@ use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
     Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, PlacedGrid, PlacedItem, PlacedRoute,
-    Report, RunInfo, Severity, Size, Subject, Units,
+    Report, RunInfo, Severity, Shown, Size, Subject, Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -32,6 +32,7 @@ use crate::corners;
 use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
 use crate::kits;
+use crate::legible;
 use crate::math;
 use crate::outlines;
 use crate::raster;
@@ -92,6 +93,8 @@ pub struct Outcome {
     pub artifact: Option<Vec<u8>>,
     /// The artifact's size: scene units, or device pixels for a size-bound output.
     pub size: Option<Size>,
+    /// What a reader of the artifact gets, when its size is in pixels.
+    pub shown: Option<Shown>,
 }
 
 /// A report of a run that could not start, such as for an unreadable file: not `ok`, with one
@@ -318,6 +321,20 @@ fn carried_out(
     let Some(placed) = placed else {
         return unlaid(info, found, also);
     };
+    if found.iter().any(legible::of_page)
+        && let Ok(text) = std::str::from_utf8(source)
+    {
+        // Laid out, and whether it then has neither an error nor type too small for its page.
+        let tried = |text: &[u8]| {
+            let judged = judged(&parse(text).ok()?, &kit);
+            let holds = !judged
+                .found
+                .iter()
+                .any(|d| d.severity() == Severity::Error || legible::of_page(d));
+            Some((judged.placed?, holds))
+        };
+        legible::offer(&figure, &kit, text, &tried, &mut found);
+    }
     if passed && let Ok(text) = std::str::from_utf8(source) {
         let pipeline = |text: &[u8]| {
             let judged = judged(&parse(text).ok()?, &kit);
@@ -391,10 +408,19 @@ fn carried_out(
         ));
     }
 
-    let (mut artifact, mut size) = (None, None);
+    let (mut artifact, mut size, mut shown) = (None, None, None);
     if passed && options.want != Want::ReportOnly {
         match output(options.want, &figure, &kit, source, &placed, &fonts) {
-            Ok((bytes, of)) => (artifact, size) = (Some(bytes), Some(of)),
+            Ok((bytes, of, at)) => {
+                (artifact, size, shown) = (Some(bytes), Some(of), at);
+                if let Some(warned) =
+                    narrow(options.want, &figure, &kit, &placed, &found, shown.as_ref())
+                {
+                    // What W005 says of a page of 1000 is now said of the width asked for.
+                    found.retain(|d| d.code() != Code::W005);
+                    found.push(warned);
+                }
+            }
             Err(more) => found.extend(more),
         }
     }
@@ -409,11 +435,13 @@ fn carried_out(
     }
     let artifact = artifact.filter(|_| report.ok());
     let size = size.filter(|_| artifact.is_some());
+    let shown = shown.filter(|_| artifact.is_some());
     Run {
         outcome: Outcome {
             report,
             artifact,
             size,
+            shown,
         },
         laid: Some((figure, placed)),
     }
@@ -466,6 +494,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
         };
     }
     found.extend(taste::target(figure, &placed));
+    found.extend(taste::screen(figure, kit, &placed));
     found.extend(judge(figure, placed.scene(), placed.items()));
     found.extend(outlines::findings(figure, &placed));
     if let Some(chart) = figure.chart() {
@@ -599,6 +628,7 @@ fn failed(info: RunInfo, found: Vec<Diagnostic>) -> Outcome {
         report: build(info, found),
         artifact: None,
         size: None,
+        shown: None,
     }
 }
 
@@ -692,6 +722,34 @@ fn themed(figure: &Figure, mut found: Vec<Diagnostic>) -> Vec<Diagnostic> {
     found
 }
 
+/// W014 for a width asked on the command line, unless the figure's own page has said it.
+fn narrow(
+    want: Want,
+    figure: &Figure,
+    kit: &Kit,
+    placed: &Placed,
+    found: &[Diagnostic],
+    shown: Option<&Shown>,
+) -> Option<Diagnostic> {
+    let asked = match want {
+        Want::Png { width, .. } | Want::Gif { width, .. } => width?,
+        Want::SnappedSvg { width } => width,
+        Want::Svg | Want::ReportOnly => return None,
+    };
+    if found.iter().any(|d| d.code() == Code::W014) {
+        return None;
+    }
+    let width = i32::try_from(u64::from(asked).saturating_mul(1024)).ok()?;
+    let small = legible::small(figure, placed, width, kit.min_px)?;
+    // Routes are meant to read as the stronger line.
+    let thin = kit.edge.stroke > kit.plain.stroke
+        && shown.is_some_and(|s| s.route_px.is_some() && s.route_px <= s.border_px);
+    Some(small.said(Code::W014, thin))
+}
+
+/// A file, its size, and what a reader of it gets if it is of a size in pixels.
+type Written = (Vec<u8>, Size, Option<Shown>);
+
 /// The file of a figure that passed, and its size; or why it cannot be had at that size.
 fn output(
     want: Want,
@@ -700,7 +758,8 @@ fn output(
     source: &[u8],
     placed: &Placed,
     fonts: &Fonts,
-) -> Result<(Vec<u8>, Size), Vec<Diagnostic>> {
+) -> Result<Written, Vec<Diagnostic>> {
+    let shown = |drawing: &Drawing| Some(legible::shown(figure, placed, drawing));
     // A snapped file draws something else than the plain one, so its ids are its own.
     let ids = match want {
         Want::SnappedSvg { width } => format!("{}@{width}", kit.theme),
@@ -715,17 +774,21 @@ fn output(
         Want::Png { width, scale } => {
             let snapped = raster::snap(figure, placed, width, scale)?;
             let bytes = raster::raster(figure, placed, &snapped, fonts)?;
-            Ok((bytes, snapped.size))
+            Ok((bytes, snapped.size, shown(&snapped.drawing)))
         }
         Want::Gif { width, scale } => {
             let snapped = raster::snap(figure, placed, width, scale)?;
             let bytes = raster::animation(figure, placed, &snapped, fonts)?;
-            Ok((bytes, snapped.size))
+            Ok((bytes, snapped.size, shown(&snapped.drawing)))
         }
         Want::SnappedSvg { width } => {
             let snapped = raster::snap(figure, placed, Some(width), 1)?;
             // The snapped drawing is in pixels, 1024 units to one, so the file is in pixels.
-            Ok((svg(&snapped.drawing)?, snapped.size))
+            Ok((
+                svg(&snapped.drawing)?,
+                snapped.size,
+                shown(&snapped.drawing),
+            ))
         }
         Want::Svg | Want::ReportOnly => Ok((
             svg(placed.drawing())?,
@@ -733,6 +796,7 @@ fn output(
                 width: Units(canvas.x1),
                 height: Units(canvas.y1),
             },
+            None,
         )),
     }
 }

@@ -100,7 +100,7 @@
           "type": "boolean"
         },
         "target": {
-          "description": "Where the figure is placed",
+          "description": "Where the figure is shown: a printed page (width_mm and min_pt), a screen (width_px, and min_px or the kit's), or both",
           "type": "object",
           "properties": {
             "width_mm": {
@@ -108,11 +108,26 @@
             },
             "min_pt": {
               "type": "number"
+            },
+            "width_px": {
+              "type": "number"
+            },
+            "min_px": {
+              "type": "number"
             }
           },
-          "required": [
-            "width_mm",
-            "min_pt"
+          "anyOf": [
+            {
+              "required": [
+                "width_mm",
+                "min_pt"
+              ]
+            },
+            {
+              "required": [
+                "width_px"
+              ]
+            }
           ],
           "additionalProperties": false
         },

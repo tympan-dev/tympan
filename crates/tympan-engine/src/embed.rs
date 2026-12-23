@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use tympan_kit::KitFiles;
 use tympan_model::chart::DataFiles;
-use tympan_model::diag::{Code, Report, Size};
+use tympan_model::diag::{Code, Report, Shown, Size};
 
 use crate::pipeline::{Options, Want, failure, run_with};
 use crate::stamp::{digest, stamp};
@@ -24,6 +24,8 @@ pub struct Image {
     pub bytes: Option<Vec<u8>>,
     /// The file's size, as a report states an artifact's.
     pub size: Option<Size>,
+    /// What a reader gets of an image whose size is in pixels.
+    pub shown: Option<Shown>,
 }
 
 /// A figure drawn in several themes.
@@ -134,6 +136,7 @@ pub fn embed(
             digest,
             bytes,
             size: outcome.size,
+            shown: outcome.shown,
         });
     }
     let report = one_report(&reports)

@@ -421,7 +421,12 @@ pub fn at_width(
     // The file says how dense it is: so that it is shown as wide as the figure's target, or
     // else at one unit to a CSS pixel.
     let pixels = u64::try_from(across).expect("a width");
-    let density = match &subject.figure.target {
+    let density = match subject
+        .figure
+        .target
+        .as_ref()
+        .and_then(|t| t.print.as_ref())
+    {
         Some(target) => {
             let tenths = u64::try_from(target.width_mm.value).expect("a width") * 10;
             per_metre(pixels, tenths, 254 * 1024)

@@ -21,6 +21,7 @@ pub mod fixes;
 mod gaps;
 pub mod kitcheck;
 mod kits;
+mod legible;
 pub mod markdown;
 mod math;
 pub mod mdreport;

@@ -7,6 +7,11 @@ on Linux x86_64 only.
 
 ### Added
 
+- The report of a PNG, GIF or snapped SVG says how large the type is in the file's pixels, and
+  how wide a border and a route are. A width asked for that brings type under 8 pixels (the kit's
+  `min_px`) is warned of (W014). `[figure.target]` takes a screen page, `width_px` with `min_px`
+  or without, beside the print pair
+  ([#191](https://github.com/tympan-dev/tympan/issues/191)).
 - Math in labels: with `math = true` in `[figure]`, what stands between `$` in any text of a
   diagram or a chart is set as math from a LaTeX subset (scripts, Greek, operators, fractions,
   roots, sums with limits, growing delimiters, accents) in Noto Sans Math. What cannot be set is

@@ -687,6 +687,36 @@
         },
         "height": {
           "type": "number"
+        },
+        "type_px": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "number"
+            },
+            "heading": {
+              "type": "number"
+            },
+            "label": {
+              "type": "number"
+            },
+            "note": {
+              "type": "number"
+            },
+            "edge": {
+              "type": "number"
+            },
+            "chart": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "border_px": {
+          "type": "number"
+        },
+        "route_px": {
+          "type": "number"
         }
       },
       "required": [

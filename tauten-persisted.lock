@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "4dad179369e1a214",
+        "item:crates/tympan-model/src/diag.rs": "836db1df99b88619",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -208,6 +208,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Merge of main: new diagnostic codes only; no field or key of the report changed"
+        },
+        {
+          "disposition": "identical",
+          "to": "0575e0f68e25eefc",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Optional keys of an artifact entry and a new warning code; reports written before are unchanged and still valid"
         }
       ]
     }

@@ -123,7 +123,18 @@ drawing paints, strokes rounded to whole pixels, not by its rectangle scaled. Wo
 a box inside that rounding brings across the round corner of a box are X002 as well. A
 size where a side has no pixels or an arrowhead is a tick is X002 too. Every X002 names a width that
 was tried and passes: the next one up, else the next one down, a multiple of the scale. No
-minimum text size is set here.
+minimum text size is set here. A width asked
+for that makes type small is still drawn; the report says so (W014, below).
+
+### Type size at the size shown
+
+The report's entry for a file whose size is in pixels (PNG, GIF, snapped SVG) says the smallest
+type of each kind drawn (`type_px`: `title`, `heading`, `label`, `note`, `edge`, `chart`) and the
+thinnest border and route (`border_px`, `route_px`), in device pixels. When a width was asked for
+(`--width`, `--snap-width`) and the smallest type, at that width before `--scale`, is under the
+kit's `min_px`, W014 says so, with the widest canvas and the least width that would hold it. A
+figure shown at its own size is not judged: its type is the size the kit drew it. Routes coming
+down to the width of borders is said in the same warning and is not one of its own.
 
 ### Light and dark
 

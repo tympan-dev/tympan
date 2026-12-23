@@ -6,6 +6,7 @@
 //!
 //! [diagnostics RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::ser::{SerializeMap, SerializeStruct};
@@ -216,6 +217,7 @@ codes! {
     W011 = Taste 11 "A stated colour drawn other than written.";
     W012 = Taste 12 "Letters of a word set as math.";
     W013 = Taste 13 "Math in a figure that does not say it has math.";
+    W014 = Taste 14 "Type too small at the size shown.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -661,6 +663,40 @@ pub struct Artifact {
     pub width: Units,
     /// As `width`.
     pub height: Units,
+    /// For a file whose size is in pixels: what a reader of it gets.
+    #[serde(flatten)]
+    pub shown: Option<Shown>,
+}
+
+/// The sizes drawn in a file of a stated size in pixels, in its device pixels.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct Shown {
+    /// The smallest type of each kind that is drawn.
+    pub type_px: BTreeMap<TypeKind, Units>,
+    /// The thinnest box border.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub border_px: Option<Units>,
+    /// The thinnest route.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub route_px: Option<Units>,
+}
+
+/// What a piece of text is.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TypeKind {
+    /// The figure's title.
+    Title,
+    /// A container's heading.
+    Heading,
+    /// A box's label.
+    Label,
+    /// A box's note.
+    Note,
+    /// The label of a route or of one of its ends.
+    Edge,
+    /// Any text of a chart.
+    Chart,
 }
 
 /// A rectangle as the report prints it ([diagnostics RFC, "Observable behaviour"],

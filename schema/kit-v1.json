@@ -11,6 +11,10 @@
     "name": {
       "type": "string"
     },
+    "min_px": {
+      "description": "The smallest type that reads where a figure is shown, in pixels; 8 unless stated",
+      "type": "number"
+    },
     "extends": {
       "const": "tympan"
     },

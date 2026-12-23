@@ -1439,6 +1439,9 @@ pub(crate) fn themes(files: &dyn KitFiles) -> Vec<String> {
     themes.map_or_else(Vec::new, |t| t.keys().cloned().collect())
 }
 
+/// The floor of type size of a kit that names none: 8 pixels.
+const MIN_PX: i32 = 8 * 1024;
+
 pub(crate) fn resolve(
     files: &dyn KitFiles,
     wanted: &str,
@@ -1530,6 +1533,7 @@ fn parts(
             "color_words",
             "math",
             "colors",
+            "min_px",
         ],
     );
     let name = root.text(faults, "name").and_then(|name| {
@@ -1572,6 +1576,7 @@ fn parts(
         }),
     };
 
+    let min_px = root.length_or(faults, "min_px", 1, MIN_PX);
     let roles = role_names(&table);
     let mut extra = kit_colors(faults, root, &roles);
     for (at, &(name, value)) in stated.iter().enumerate() {
@@ -1664,6 +1669,7 @@ fn parts(
         symbols: symbols?,
         spacing: spacing?,
         math: math?,
+        min_px: min_px?,
     })
 }
 
