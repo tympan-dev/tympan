@@ -9,7 +9,7 @@ use crate::support::overlap::{Subject, render};
 use crate::support::svg::{self, B, Shape as Painted};
 use crate::support::{generate, parallel, passing, setting};
 use tympan_engine::Want;
-use tympan_export::{png, size, snapped, snapped_scene};
+use tympan_export::{per_metre, png, png_at, size, snapped, snapped_scene};
 use tympan_kernel::Role;
 use tympan_model::chart::Kind;
 use tympan_model::drawing::{Drawing, Op, OpKind};
@@ -417,7 +417,28 @@ fn at_width(
     let (across, _) = size(drawing.width, drawing.height, asked).expect("a size");
     let across = i32::try_from(across).expect("a width");
     let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
-    if png(&on_grid, fonts).expect("a PNG") != written {
+    // The file says how dense it is: so that it is shown as wide as the figure's target, or
+    // else at one unit to a CSS pixel.
+    let pixels = u64::try_from(across).expect("a width");
+    let density = match &subject.figure.target {
+        Some(target) => {
+            let tenths = u64::try_from(target.width_mm.value).expect("a width") * 10;
+            per_metre(pixels, tenths, 254 * 1024)
+        }
+        None => per_metre(pixels, u64::from(natural), 96),
+    };
+    let stated = png::Decoder::new(Cursor::new(&written))
+        .read_info()
+        .expect("a PNG")
+        .info()
+        .pixel_dims
+        .map(|d| (d.xppu, d.yppu, d.unit));
+    if stated != Some((density, density, png::Unit::Meter)) {
+        faults.push(format!(
+            "{name}: the PNG at {width:?} states {stated:?} pixels to a metre, not {density}"
+        ));
+    }
+    if png_at(&on_grid, fonts, Some(density)).expect("a PNG") != written {
         faults.push(format!(
             "{name}: the PNG at {width:?} is not the snapped drawing"
         ));

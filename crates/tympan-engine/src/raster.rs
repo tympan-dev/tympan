@@ -8,7 +8,9 @@
 //!
 //! [export RFC, "Snapping"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#snapping
 
-use tympan_export::{ExportError, PngOptions, Step, gif, png, size, snapped, snapped_scene};
+use tympan_export::{
+    ExportError, PngOptions, Step, gif, per_metre, png_at, size, snapped, snapped_scene,
+};
 use tympan_kernel::geom::{gap_x, gap_y, intersects};
 use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
 use tympan_model::diag::{Code, Diagnostic, Severity, Size, Units};
@@ -83,13 +85,34 @@ pub(crate) fn snap(
     }
 }
 
-/// The bytes of the PNG of a snapped drawing.
+/// The pixels to a metre of a PNG `pixels` wide: those that show it as wide as
+/// `[figure.target]` says, or else at one unit to a CSS pixel, 96 to the inch.
+fn density(figure: &Figure, placed: &Placed, pixels: i32) -> u32 {
+    let pixels = u64::try_from(pixels).unwrap_or(0);
+    match &figure.target {
+        // The width is in 1024ths of a millimetre: ten times it, in 1024ths of a tenth.
+        Some(target) => per_metre(
+            pixels,
+            u64::try_from(target.width_mm.value)
+                .unwrap_or(0)
+                .saturating_mul(10),
+            254 * 1024,
+        ),
+        None => per_metre(pixels, u64::from(natural_width(placed)), 96),
+    }
+}
+
+/// The bytes of the PNG of a snapped drawing, which states the density that shows it at the
+/// figure's size.
 pub(crate) fn raster(
     figure: &Figure,
+    placed: &Placed,
     snapped: &Snapped,
     fonts: &Fonts,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
-    png(&snapped.drawing, fonts).map_err(|error| {
+    let pixels = snapped.size.width.0.checked_div(ONE).unwrap_or(0);
+    let density = density(figure, placed, pixels);
+    png_at(&snapped.drawing, fonts, Some(density)).map_err(|error| {
         let message = format!("The PNG could not be written: {error}.");
         vec![internal(figure, message)]
     })
