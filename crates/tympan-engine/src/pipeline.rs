@@ -383,6 +383,17 @@ fn carried_out(
         let stopped = placed.is_none();
         fixes::offer(&figure, text, &pipeline, &boxes, work, stopped, &mut found);
     }
+    if passed
+        && let Some(chart) = figure.chart()
+        && let Ok(text) = std::str::from_utf8(source)
+    {
+        let pipeline = |text: &[u8]| match parse(text) {
+            Ok(figure) => ran(judged(&figure, &kit)),
+            Err(found) => unplaced(found),
+        };
+        fixes::offer_left_out(text, &pipeline, chart, &mut found);
+        fixes::offer_unix_time(text, &pipeline, chart, &mut found);
+    }
     let (said, repairs) = math::check(&figure, &kit);
     if !said.is_empty()
         && let Ok(text) = std::str::from_utf8(source)

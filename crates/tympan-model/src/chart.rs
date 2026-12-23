@@ -6,7 +6,8 @@
 //!
 //! [charts RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md
 
-use crate::id::Name;
+use crate::geom::Point;
+use crate::id::{ChartPart, Drawn, Name};
 use crate::span::{Located, Span};
 
 /// The most values of one chart, all series together.
@@ -329,6 +330,8 @@ pub struct Level {
     pub label: Option<Located<String>>,
     /// A kit colour role.
     pub color: Option<Located<Name>>,
+    /// `label_offset`: moves the name from where it was placed.
+    pub offset: Option<Located<Point>>,
 }
 
 /// A range on the y axis, drawn as a tinted band.
@@ -340,6 +343,8 @@ pub struct Band {
     pub label: Option<Located<String>>,
     /// A kit colour role.
     pub color: Option<Located<Name>>,
+    /// `label_offset`: moves the name from where it was placed.
+    pub offset: Option<Located<Point>>,
 }
 
 /// A span of the x axis, drawn as a tinted band. Spans with one label are named once.
@@ -367,6 +372,8 @@ pub struct Mark {
     pub note: Option<Located<String>>,
     /// Where `x` was written.
     pub span: Span,
+    /// `label_offset`: moves the name and the note from where they were placed.
+    pub offset: Option<Located<Point>>,
 }
 
 /// The y axis.
@@ -430,6 +437,8 @@ pub struct Chart {
     pub bars: Bars,
     /// The x column: strictly increasing, or for bars the categories as written.
     pub x: XColumn,
+    /// The column of the data along x, as `x` names it.
+    pub x_column: Located<String>,
     /// Set under the x axis.
     pub x_title: Option<Located<String>>,
     /// Written after an x in a label.
@@ -448,6 +457,49 @@ pub struct Chart {
     pub marks: Vec<Mark>,
     /// Width and height of the chart box in sub-units; the default when absent.
     pub size: Option<Located<(i32, i32)>>,
+}
+
+impl Chart {
+    /// How far the source moves this label from where Tympan places it.
+    #[must_use]
+    pub fn label_offset(&self, part: ChartPart) -> Option<Point> {
+        let offset = match part {
+            ChartPart::Line(n) => self.lines.get(n)?.offset.as_ref(),
+            ChartPart::Band(n) => self.bands.get(n)?.offset.as_ref(),
+            ChartPart::Mark(n) | ChartPart::MarkNote(n) => self.marks.get(n)?.offset.as_ref(),
+            ChartPart::Subtitle
+            | ChartPart::YTitle
+            | ChartPart::XTitle
+            | ChartPart::XTick(_)
+            | ChartPart::XPeriod(_)
+            | ChartPart::YTick(_)
+            | ChartPart::SeriesName(_)
+            | ChartPart::SeriesValue(_)
+            | ChartPart::Value(..)
+            | ChartPart::Total(_)
+            | ChartPart::Drawn(_) => None,
+        };
+        offset.map(|o| o.value)
+    }
+
+    /// What the strokes of a group are: the gridlines, then the series, the reference lines,
+    /// the marks and the bands, each in the order written.
+    #[must_use]
+    pub fn drawn(&self, group: usize) -> Drawn {
+        let Some(n) = group.checked_sub(1) else {
+            return Drawn::Grid;
+        };
+        let Some(past) = n.checked_sub(self.series.len()) else {
+            return Drawn::Series(n);
+        };
+        let Some(mark) = past.checked_sub(self.lines.len()) else {
+            return Drawn::Line(past);
+        };
+        match mark.checked_sub(self.marks.len()) {
+            Some(band) => Drawn::Band(band),
+            None => Drawn::Mark(mark),
+        }
+    }
 }
 
 #[cfg(test)]

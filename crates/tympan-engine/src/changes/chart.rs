@@ -196,7 +196,8 @@ impl Matched {
             | ChartPart::XTitle
             | ChartPart::XTick(_)
             | ChartPart::XPeriod(_)
-            | ChartPart::YTick(_) => part,
+            | ChartPart::YTick(_)
+            | ChartPart::Drawn(_) => part,
         })
     }
 }
@@ -254,7 +255,8 @@ pub(super) fn named(
         | ChartPart::XPeriod(_)
         | ChartPart::YTick(_)
         | ChartPart::Value(..)
-        | ChartPart::Total(_) => false,
+        | ChartPart::Total(_)
+        | ChartPart::Drawn(_) => false,
     }
 }
 

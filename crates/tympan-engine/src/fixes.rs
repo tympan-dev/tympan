@@ -392,6 +392,116 @@ fn enlarge(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [Di
     }
 }
 
+/// A bar chart that left values out is tried lying down, then a quarter and a half larger, and
+/// the first that writes them all with no error is offered. Nothing to do without a W015.
+pub fn offer_left_out(
+    source: &str,
+    pipeline: &Pipeline<'_>,
+    chart: &Chart,
+    found: &mut [Diagnostic],
+) {
+    let Some(left) = found.iter().position(|d| d.code() == Code::W015) else {
+        return;
+    };
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_RUNS,
+        most: MAX_RUNS,
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    let after = chart.name.span.end();
+    let mut candidates = Vec::new();
+    if !chart.bars.horizontal {
+        let path = format!("chart.{}.horizontal", chart.name.value);
+        let edit = trial.add(&path, after, "true".to_owned());
+        candidates.push((format!("Set {path} to true"), edit));
+    }
+    let units = |v: i32| v.checked_div(1024).unwrap_or(0);
+    let (width, height) = chart
+        .size
+        .as_ref()
+        .map_or(CHART_SIZE, |s| (units(s.value.0), units(s.value.1)));
+    let path = format!("chart.{}.size", chart.name.value);
+    for quarters in [5, 6] {
+        let larger = |v: i32| v.saturating_mul(quarters) >> 2;
+        let value = format!("[{}, {}]", larger(width), larger(height));
+        let edit = match &chart.size {
+            Some(stated) => Some(trial.set(&path, stated.span, value.clone())),
+            None => trial.add(&path, after, value.clone()),
+        };
+        candidates.push((format!("Set {path} to {value}"), edit));
+    }
+    for (what, edit) in candidates {
+        let Some(edit) = edit else { continue };
+        let edits = vec![edit];
+        let Some((outcome, ran)) = trial.run(&edits) else {
+            return;
+        };
+        if !outcome.clean || ran.found.iter().any(|d| d.code() == Code::W015) {
+            continue;
+        }
+        if let Some(diagnostic) = found.get_mut(left) {
+            let fix = Fix::tried(what, edits, outcome.errors, outcome.canvas);
+            diagnostic.fixes.push(fix);
+        }
+        return;
+    }
+}
+
+/// Numbers that look like Unix time are offered the key that reads them as times. Nothing to do
+/// without a W016.
+pub fn offer_unix_time(
+    source: &str,
+    pipeline: &Pipeline<'_>,
+    chart: &Chart,
+    found: &mut [Diagnostic],
+) {
+    let Some(warned) = found.iter().position(|d| d.code() == Code::W016) else {
+        return;
+    };
+    let column = &chart.x_column;
+    let written = source.get(column.span.start()..column.span.end());
+    let (Some(kind), Some(written)) = (tympan_chart::looks_like_unix_time(chart), written) else {
+        return;
+    };
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_RUNS,
+        most: MAX_RUNS,
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    // `x = "t"` becomes a table; `x = { column = "t" }` takes one more key.
+    let value = if column.path.ends_with(".column") {
+        format!("{written}, time = \"{kind}\"")
+    } else {
+        format!("{{ column = {written}, time = \"{kind}\" }}")
+    };
+    let edits = vec![trial.set(&column.path, column.span, value)];
+    let Some((outcome, ran)) = trial.run(&edits) else {
+        return;
+    };
+    if outcome.clean
+        && !ran.found.iter().any(|d| d.code() == Code::W016)
+        && let Some(diagnostic) = found.get_mut(warned)
+    {
+        let what = format!("Add time = \"{kind}\" to chart.{}.x", chart.name.value);
+        let fix = Fix::tried(what, edits, outcome.errors, outcome.canvas);
+        diagnostic.fixes.push(fix);
+    }
+}
+
 /// The edit that takes out the key `path` gives at `stated`, when it has its own line or pair.
 pub(crate) fn unassign(source: &str, path: &str, stated: Span) -> Option<Edit> {
     let trial = Trial {
@@ -518,6 +628,50 @@ fn broken(figure: &Figure, source: &str, pipeline: &Pipeline<'_>, found: &mut [D
             .replace('\n', "\\n");
         let target = [key(diagnostic)];
         let edits = vec![trial.set(&decl.label.path, decl.label.span, format!("\"{value}\""))];
+        if let Some(outcome) = trial.solved(&edits, &target) {
+            let name = title(&edits);
+            diagnostic
+                .fixes
+                .push(Fix::tried(name, edits, outcome.errors, outcome.canvas));
+        }
+    }
+}
+
+/// A box fixed at both sizes, too small for its outline, is offered both sizes at once: neither
+/// alone would do.
+fn both_sizes(figure: &Figure, source: &str, pipeline: &Pipeline<'_>, found: &mut [Diagnostic]) {
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: budget(figure),
+        most: budget(figure),
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    for diagnostic in found.iter_mut().filter(|d| d.code() == Code::G010) {
+        let needed = |key| diagnostic.measurements.get(key).map(|v| ceiling(v.0));
+        let (Some(width), Some(height)) = (needed("width_needed"), needed("height_needed")) else {
+            continue;
+        };
+        let Some(fixed) = figure.boxes.iter().find_map(|decl| {
+            let fixed = (decl.width.as_ref()?, decl.height.as_ref()?);
+            let named = diagnostic
+                .subjects
+                .iter()
+                .any(|s| s.path.as_deref() == Some(&fixed.0.path));
+            named.then_some(fixed)
+        }) else {
+            continue;
+        };
+        let target = [key(diagnostic)];
+        let edits = vec![
+            trial.set(&fixed.0.path, fixed.0.span, width.to_string()),
+            trial.set(&fixed.1.path, fixed.1.span, height.to_string()),
+        ];
         if let Some(outcome) = trial.solved(&edits, &target) {
             let name = title(&edits);
             diagnostic
@@ -1525,6 +1679,7 @@ pub fn offer(
     }
     // Last: no override accounts for a label, so what the groups found for it is nothing.
     broken(figure, source, pipeline, found);
+    both_sizes(figure, source, pipeline, found);
 }
 
 /// The word a message offers: what is between the backticks after `lead`.

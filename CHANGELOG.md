@@ -12,9 +12,18 @@ on Linux x86_64 only.
   `min_px`) is warned of (W014). `[figure.target]` takes a screen page, `width_px` with `min_px`
   or without, beside the print pair
   ([#191](https://github.com/tympan-dev/tympan/issues/191)).
+- A chart reads ` +0000`, ` UTC` and ` GMT` after a time, a `.csv` file with `separator = ";"`
+  and `decimal = ","`, and Unix time where x says `time = "unix"` or `"unix-ms"`. Numbers that
+  look like Unix time are warned of (W016). Dates with slashes, other zone names and a
+  semicolon file read without its key are refused with what to write instead. An `x.unit` is on
+  the last x label.
 - A chart's x takes timestamps as exports write them: seconds, fractions to a microsecond, and
   `Z` or a fixed offset such as `+02:00` when every row has the same one, shown as written.
   `x = { column, title, unit }` titles the x axis.
+- A figure with a chart takes `[[allow]]` (G001, G002, G004, G005 and G013, naming labels and
+  lines), and marks, lines and `y` bands take `label_offset`.
+- A bar chart that cannot write every value says so (W015), naming them, and a fix that was
+  tried lays the bars down or enlarges the chart. Before, they were left out without a word.
 - `check --before` compares two versions of a chart: which series and rows came or went, how
   many values changed and the largest change, the axes, marked points and the labels that moved
   ([#128](https://github.com/tympan-dev/tympan/issues/128)).
@@ -75,6 +84,14 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- A line refused for want of a place on an outline (G017) says which side, and which edge holds
+  it; a diamond, pill, oval, circle or cloud fixed too small at both sizes is offered both at
+  once, and the size the message asks for holds the words
+  ([#124](https://github.com/tympan-dev/tympan/issues/124),
+  [#92](https://github.com/tympan-dev/tympan/issues/92)).
+- A chart's `y.unit` is seen on the axis: its topmost label carries it (`18°C`), and a y title
+  stands 4 units further above it. Before, a line
+  chart showed it only in the labels of marks, levels and bands.
 - `check --before` reads the data files and the kit that the earlier figure names beside that
   figure, not beside the new one, and says when both versions read one data file
   ([#128](https://github.com/tympan-dev/tympan/issues/128)).

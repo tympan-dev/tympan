@@ -27,7 +27,7 @@ use crate::stroke::{self, Stroke};
 mod bar;
 mod span;
 
-pub(crate) use bar::fills;
+pub(crate) use bar::{fills, totalled};
 
 /// An empty rectangle, before the chart's box is measured.
 const NOWHERE: Rect = Rect {
@@ -124,6 +124,14 @@ struct Sheet<'a> {
     ops: Vec<Op>,
 }
 
+/// The `label_offset` of a chart's label.
+fn moved(figure: &Figure, what: &ItemRef) -> Option<Point> {
+    let ItemRef::Chart(_, part) = what else {
+        return None;
+    };
+    figure.chart()?.label_offset(*part)
+}
+
 /// Where a label stands against its `x`.
 #[derive(Clone, Copy)]
 enum At {
@@ -198,6 +206,11 @@ impl Sheet<'_> {
         parent: Option<usize>,
         what: ItemRef,
     ) {
+        // `label_offset` moves a name from where it was placed; it is judged where it lands.
+        let (x, y) = match moved(self.figure, &what) {
+            Some(by) => (x.saturating_add(by.x), y.saturating_add(by.y)),
+            None => (x, y),
+        };
         let origin = origin(&set, at, x, y);
         let ink = set.line.ink;
         if ink.x0 >= ink.x1 || ink.y0 >= ink.y1 {
@@ -1138,7 +1151,11 @@ fn places(series: &Series) -> u32 {
 /// A value as a label writes it: with at least `least` decimals and never fewer than it has, so
 /// that nothing is rounded, and the unit of the axis.
 fn worded(chart: &Chart, value: Number, least: u32) -> String {
-    let written = styled(value, least.max(value.places()));
+    with_unit(chart, styled(value, least.max(value.places())))
+}
+
+/// `written`, a number on the y axis, followed by the axis's unit.
+fn with_unit(chart: &Chart, written: String) -> String {
     match chart.y.unit.as_ref().map(|u| u.value.as_str()) {
         Some(unit) if unit.starts_with(['%', '\u{b0}']) => format!("{written}{unit}"),
         Some(unit) => format!("{written} {unit}"),
@@ -1148,7 +1165,11 @@ fn worded(chart: &Chart, value: Number, least: u32) -> String {
 
 /// The x of a row as a label writes it, with the unit of the axis.
 pub(crate) fn along_x(chart: &Chart, row: usize) -> String {
-    let written = scale::moment(&chart.x, row);
+    with_x_unit(chart, scale::moment(&chart.x, row))
+}
+
+/// `written`, an x, followed by the axis's unit.
+fn with_x_unit(chart: &Chart, written: String) -> String {
     match chart.x_unit.as_ref().map(|u| u.value.as_str()) {
         Some(unit) if unit.starts_with(['%', '\u{b0}']) => format!("{written}{unit}"),
         Some(unit) => format!("{written} {unit}"),
@@ -1389,8 +1410,15 @@ fn drawn(
         .collect();
     written.iter_mut().for_each(scale::group_four);
     let axis: Vec<String> = written.iter().map(|w| scale::minus(w)).collect();
-    for (&tick, written) in y.ticks.iter().zip(written) {
+    let top = y.ticks.len().saturating_sub(1);
+    for (n, (&tick, written)) in y.ticks.iter().zip(written).enumerate() {
         let written = scale::minus(&written);
+        // A unit is seen at least once: on the topmost label of the axis.
+        let written = if n == top {
+            with_unit(chart, written)
+        } else {
+            written
+        };
         let mut set = sheet
             .set(&written, &note, &chart.name.path, chart.span)
             .map_err(one)?;
@@ -1499,7 +1527,7 @@ fn drawn(
             parent,
             what,
         );
-        plot_top = plot_top.saturating_add(up(deep).saturating_add(4 * U));
+        plot_top = plot_top.saturating_add(up(deep).saturating_add(8 * U));
     }
     // Gridlines are centred on the half unit, so that at 1x one fills one pixel.
     let after = frame.x0.saturating_add(y_width).saturating_add(11 * U - 1);
@@ -1519,7 +1547,16 @@ fn drawn(
     let before = frame.x1.saturating_sub(beside);
     let x1 = down(before).saturating_add(U >> 1);
     let room = x1.saturating_sub(x0).max(U);
-    let widest = if points.len() > 1 { 72 * U } else { U };
+    let mut widest = if points.len() > 1 { 72 * U } else { U };
+    // The last label carries the x axis's unit, so ticks stand further apart for a long one.
+    if chart.x_unit.is_some() {
+        let written = along_x(chart, chart.x.len().saturating_sub(1));
+        let set = sheet
+            .set(&written, &note, &chart.name.path, chart.span)
+            .map_err(one)?;
+        let need = set.width().saturating_add(set.width() >> 1);
+        widest = widest.max(need.saturating_add(8 * U));
+    }
     let most = usize::try_from(room.checked_div(widest.max(U)).unwrap_or(1))
         .unwrap_or(1)
         .saturating_add(1);
@@ -1647,8 +1684,14 @@ fn drawn(
         let at = place_x(tick.at);
         let at = down(at).saturating_add(U >> 1);
         sheet.rule((at, bottom), (at, bottom.saturating_add(5 * U)), base);
+        // A unit is seen at least once: on the last label of the axis.
+        let written = if n.saturating_add(1) == ticks.len() {
+            with_x_unit(chart, tick.label.clone())
+        } else {
+            tick.label.clone()
+        };
         let set = sheet
-            .set(&tick.label, &note, &chart.name.path, chart.span)
+            .set(&written, &note, &chart.name.path, chart.span)
             .map_err(one)?;
         let what = ItemRef::Chart(name.clone(), ChartPart::XTick(n));
         let y = bottom.saturating_add(22 * U);
@@ -2058,7 +2101,17 @@ fn drawn(
             let Some(block) = block(&all) else {
                 continue;
             };
-            let lead = may_have_leader.then(|| Sheet::leader(at, block)).flatten();
+            // A moved name has its leader to where it goes.
+            let by = mark.offset.as_ref().map(|o| o.value);
+            let block = by.map_or(block, |by| Rect {
+                x0: block.x0.saturating_add(by.x),
+                y0: block.y0.saturating_add(by.y),
+                x1: block.x1.saturating_add(by.x),
+                y1: block.y1.saturating_add(by.y),
+            });
+            let lead = (may_have_leader || by.is_some())
+                .then(|| Sheet::leader(at, block))
+                .flatten();
             if lead.is_some_and(|(from, to)| !sheet.may_lead(from, to, group)) {
                 continue;
             }

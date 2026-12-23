@@ -20,7 +20,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Icons | yes | yes | five symbols; more through a kit (#39) |
 | Box shapes | about 18 | about 13 and custom | eleven: rectangle, cylinder, document, hexagon, queue, diamond, pill, oval, circle, person, cloud; more wanted (#92) |
 | Dashed and two-way lines, arrowhead kinds | yes | yes | **yes**: dashed, dotted, thick; twelve heads at either end |
-| Labels at the ends of a line | yes | yes | wanted (#86) |
+| Labels at the ends of a line | yes | yes | **yes** |
 | Hues | themes and any colour | any colour | **eight** and slate, contrast and distinctness tested; a kit adds more |
 | Sequence diagrams | yes | by package | wanted (#40) |
 | Entity-relation tables, UML classes | yes | by hand | wanted (#88) |

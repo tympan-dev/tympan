@@ -127,9 +127,14 @@ A finding that is meant. All three keys are required (S015); one that matches no
 
 | Key | Type | Meaning |
 |---|---|---|
-| `code` | `"G001"` to `"G009"` | The finding |
+| `code` | `"G001"` to `"G009"`; with a chart `"G001"`, `"G002"`, `"G004"`, `"G005"` or `"G013"` | The finding |
 | `items` | array of one or two items | What it is about |
 | `reason` | string, not empty | Why it is right |
+
+In a figure with a chart an item is a label as the report names it (`c.y[2]`,
+`c.mark[0].label`), the chart's id, `figure.title`, or a line: `c.series[0]`, `c.line[0]`,
+`c.band[0]`, `c.mark[0]` (its point and leader) or `c.y` (the gridlines and axes). G013 names a
+label and a line. It excuses lines only: a label on the fill of a bar is not excused.
 
 ## `[colors]`
 
@@ -144,14 +149,19 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 |---|---|---|---|
 | `kind` | `"line"` or `"bar"` | `"line"` | What is drawn |
 | `data` | table of columns, or a `.csv` or `.json` file name | required | [Data](#data) |
-| `x` | column name, or `{ column, title, unit }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and is S013 on dates and names |
+| `x` | column name, or `{ column, title, unit, time }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"` |
+| `separator` | `","`, `";"` or `"\t"` | `","` | What separates the fields of a `.csv` file; never guessed |
+| `decimal` | `"."` or `","` | `"."` | The decimal mark of a `.csv` file's numbers |
 | `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end |
 | `subtitle` | string | none | Under the title |
 | `y` | `{ title, unit, from, to, scale }` | from the data | The value axis; `from` below `to`; `scale` is `"linear"` or `"log"` |
 | `size` | `[width, height]` | `[774, 360]` | The chart's size |
-| `lines` | up to 16 of `{ y, label, color }` | none | Reference levels |
-| `bands` | up to 16 of `{ y = [low, high] }` or `{ x = [from, to] }`, with `label`, `color` | none | A range of values, or a span of x |
-| `marks` | up to 16 of `{ x, series, label, note }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |
+| `lines` | up to 16 of `{ y, label, color, label_offset }` | none | Reference levels |
+| `bands` | up to 16 of `{ y = [low, high] }` or `{ x = [from, to] }`, with `label`, `color`, and on `y` `label_offset` | none | A range of values, or a span of x |
+| `marks` | up to 16 of `{ x, series, label, note, label_offset }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |
+
+`label_offset = [dx, dy]` moves a name (and a mark's note) from where it was placed, in canvas
+units; it is checked where it lands, and a mark moved far from its point gets a leader.
 
 In a label `{y}` is replaced by the value (of a level, range or mark), and in a mark's label or
 note `{x}` by its place on the x axis. `{x}` on a line or a band is refused.
@@ -161,8 +171,11 @@ A bar chart takes three more: `stack`, `horizontal` and `values`, each true or f
 A line chart's x is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,
 `2026-03-01` and a time, `2026-03-01T14:00`, with a space allowed for the `T`, seconds, and a
 fraction of them down to a microsecond (finer is S021, never rounded). A time may carry an
-offset from UTC, `Z`, `+02`, `+0200` or `+02:00`: every row then has the same one (S021), and
-the chart shows the clock time as written, converting nothing. A bar chart's x is any text, each
+offset from UTC, `Z`, `+02`, `+0200` or `+02:00`, after a space or not, or ` UTC` or ` GMT`: every
+row then has the same one (S021), and the chart shows the clock time as written, converting
+nothing. No other zone name is read, and no date written with slashes. Unix time is read only
+where `x` says `time = "unix"` (seconds) or `"unix-ms"`, and is drawn as UTC; numbers that look
+like it are drawn as numbers, with W016. A bar chart's x is any text, each
 once, in the order written. Values are numbers of at most 15 significant digits, between 10^-12
 and 10^13 either way, or empty or `nan` for a gap; no thousands separators.
 
@@ -177,7 +190,7 @@ visitors = [120, 135]
 ```
 
 Or a file beside the figure, named by a relative path without `..` (S020), at most 8 MiB and
-65536 values drawn: CSV with a header row, or JSON as an object of arrays or an array of objects.
+65536 values drawn: CSV with a header row (`separator`, `decimal`), or JSON as an object of arrays or an array of objects.
 
 ## Compatibility
 

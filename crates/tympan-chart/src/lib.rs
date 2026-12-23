@@ -13,13 +13,14 @@ mod place;
 pub mod scale;
 pub mod stroke;
 
+use std::collections::BTreeSet;
 use tympan_kernel::{Finding, Role, Rule, Scene};
-use tympan_model::chart::{Chart, Kind};
+use tympan_model::chart::{Chart, Kind, Number, XColumn};
 use tympan_model::diag::{ChartSummary, Code, Diagnostic, SeriesSummary};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
 use tympan_model::geom::{Point, Rect};
-use tympan_model::id::{ChartPart, ItemRef, ItemTable};
+use tympan_model::id::{ChartPart, Drawn as Lines, ItemRef, ItemTable};
 use tympan_model::kit::Rgb8;
 use tympan_model::span::Span;
 
@@ -64,6 +65,7 @@ pub fn findings(
     found.extend(merged(figure, chart, drawing));
     found.extend(alike(figure, chart, drawing));
     found.extend(hidden(figure, chart, drawing));
+    found.extend(unix_like(figure, chart));
     for (group, over) in leaders::over(&drawing.ops).into_iter().take(SHOWN) {
         let mut diagnostic = Diagnostic::new(
             Code::G016,
@@ -88,7 +90,77 @@ pub fn findings(
         found.push(diagnostic);
     }
     found.extend(on_bars(figure, chart, scene, items, drawing));
+    found.extend(left_out(figure, chart, scene, items));
     found
+}
+
+/// W015: a bar chart that writes its values has some with no room, and did not write them.
+fn left_out(
+    figure: &Figure,
+    chart: &Chart,
+    scene: &Scene,
+    items: &ItemTable,
+) -> Option<Diagnostic> {
+    if chart.kind != Kind::Bar || !chart.bars.values {
+        return None;
+    }
+    let written: BTreeSet<&ItemRef> = (0..scene.items.len())
+        .filter_map(|n| items.get(n))
+        .collect();
+    let part = |part| ItemRef::Chart(chart.name.value.clone(), part);
+    let XColumn::Names(categories) = &chart.x else {
+        return None;
+    };
+    let category = |row: usize| categories.get(row).map_or("", String::as_str);
+    let mut missing = Vec::new();
+    for (series, row) in place::fills(chart) {
+        // A zero in a stack has no segment to label, and the total says the sum.
+        let zero = chart
+            .series
+            .get(series)
+            .and_then(|s| s.values.get(row).copied().flatten())
+            .is_some_and(|v| v.parts() == 0);
+        if chart.bars.stack && zero {
+            continue;
+        }
+        if !written.contains(&part(ChartPart::Value(series, row))) {
+            let name = chart.series.get(series).map_or("", |s| &s.column.value);
+            missing.push(format!("{name} of {}", category(row)));
+        }
+    }
+    for row in place::totalled(chart) {
+        if !written.contains(&part(ChartPart::Total(row))) {
+            missing.push(format!("the total of {}", category(row)));
+        }
+    }
+    let all = missing.len();
+    if all == 0 {
+        return None;
+    }
+    let rest = all.saturating_sub(SHOWN);
+    missing.truncate(SHOWN);
+    let more = if rest == 0 {
+        String::new()
+    } else {
+        format!(" and {rest} more")
+    };
+    let mut diagnostic = Diagnostic::new(
+        Code::W015,
+        format!(
+            "{all} value{} of {} {} no room and {} not written: {}{more}. The value axis is \
+             drawn so that the bars can still be read. Give the chart a larger `size`, set \
+             `horizontal = true`, or drop `values`.",
+            if all == 1 { "" } else { "s" },
+            chart.name.value,
+            if all == 1 { "has" } else { "have" },
+            if all == 1 { "is" } else { "are" },
+            missing.join(", "),
+        ),
+    );
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &chart.name.path, chart.name.span));
+    Some(diagnostic)
 }
 
 /// What a finding of the kernel's stroke rules says of the chart (G001, G002, G013); `None`
@@ -139,9 +211,25 @@ pub fn stroke_finding(
                 (x, _) if x < 0 => (x.saturating_neg(), "left"),
                 (x, _) => (x, "right"),
             };
+            let moved = match what {
+                ItemRef::Chart(_, part) => chart.label_offset(*part).is_some(),
+                ItemRef::Figure
+                | ItemRef::Box(_)
+                | ItemRef::BoxLabel(_)
+                | ItemRef::BoxNote(_)
+                | ItemRef::Edge(_)
+                | ItemRef::EdgeLabel(_)
+                | ItemRef::EndLabel(..)
+                | ItemRef::EdgeMark(_) => false,
+            };
+            let remedy = if moved {
+                "Change or take out its label_offset."
+            } else {
+                "Shorten the label."
+            };
             let message = format!(
                 "The label {} is less than 1 unit from {}; it would clear {} units {way}. \
-                 Shorten the label.",
+                 {remedy}",
                 figure.report_id(what),
                 group_name(chart, group),
                 distance.saturating_add(1023).div_euclid(1024),
@@ -620,21 +708,62 @@ pub fn crowded(
     Some(diagnostic)
 }
 
+/// The key that would read a column of numbers as Unix time, `"unix"` or `"unix-ms"`, when it
+/// looks like one: whole numbers, rising, within 2001 to 2100. An x with a unit is a number.
+#[must_use]
+pub fn looks_like_unix_time(chart: &Chart) -> Option<&'static str> {
+    let XColumn::Numbers(all) = &chart.x else {
+        return None;
+    };
+    if chart.kind != Kind::Line || chart.x_unit.is_some() || all.len() < 2 {
+        return None;
+    }
+    // A line's x rises, so its ends bound it.
+    let (first, last) = (all.first()?.parts(), all.last()?.parts());
+    let one = Number::ONE.parts();
+    if all.iter().any(|n| n.parts().rem_euclid(one) != 0) {
+        return None;
+    }
+    // 2001-01-01 and 2101-01-01, in seconds from 1970.
+    let within = |per: i128| {
+        let from = one.saturating_mul(per).saturating_mul(978_307_200);
+        let to = one.saturating_mul(per).saturating_mul(4_133_980_800);
+        first >= from && last < to
+    };
+    if within(1) {
+        Some("unix")
+    } else {
+        within(1000).then_some("unix-ms")
+    }
+}
+
+/// W016: numbers along x that look like Unix time are never drawn as times without a word.
+fn unix_like(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
+    let kind = looks_like_unix_time(chart)?;
+    let mut diagnostic = Diagnostic::new(
+        Code::W016,
+        format!(
+            "The x of {} looks like Unix time and is drawn as plain numbers. If it is a time, \
+             give x the key time = \"{kind}\", and it is drawn as UTC.",
+            chart.name.value
+        ),
+    );
+    let column = &chart.x_column;
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &column.path, column.span));
+    Some(diagnostic)
+}
+
 /// A group of lines as a source names it.
 fn group_name(chart: &Chart, group: usize) -> String {
     let id = &chart.name.value;
-    let Some(n) = group.checked_sub(1) else {
-        return format!("the gridlines of {id}");
-    };
-    let Some(past) = n.checked_sub(chart.series.len()) else {
-        return format!("{id}.series[{n}]");
-    };
-    let Some(mark) = past.checked_sub(chart.lines.len()) else {
-        return format!("{id}.line[{past}]");
-    };
-    match mark.checked_sub(chart.marks.len()) {
-        Some(band) => format!("{id}.band[{band}]"),
-        None => format!("the point of {id}.mark[{mark}]"),
+    match chart.drawn(group) {
+        Lines::Grid => format!("the gridlines of {id}"),
+        Lines::Series(n) => format!("{id}.series[{n}]"),
+        Lines::Line(n) => format!("{id}.line[{n}]"),
+        Lines::Mark(n) => format!("the point of {id}.mark[{n}]"),
+        Lines::Band(n) => format!("{id}.band[{n}]"),
     }
 }
 
@@ -658,13 +787,17 @@ pub fn summary(chart: &Chart) -> ChartSummary {
                 missing: s.values.iter().filter(|v| v.is_none()).count(),
             })
             .collect(),
-        tested_only: vec![
+        tested_only: [
             Code::G013,
             Code::G016,
             Code::W007,
             Code::W008,
             Code::W009,
             Code::W010,
-        ],
+        ]
+        .into_iter()
+        .chain((chart.kind == Kind::Bar).then_some(Code::W015))
+        .chain((chart.kind == Kind::Line).then_some(Code::W016))
+        .collect(),
     }
 }
