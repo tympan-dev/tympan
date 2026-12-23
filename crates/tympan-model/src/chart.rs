@@ -327,6 +327,8 @@ pub struct ValueAxis {
     pub title: Option<Located<String>>,
     /// Written after a value in a label.
     pub unit: Option<Located<String>>,
+    /// A logarithmic scale: every value is above zero.
+    pub log: bool,
     /// The least value shown.
     pub from: Option<Located<Number>>,
     /// The greatest value shown.

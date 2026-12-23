@@ -64,7 +64,7 @@ lane = "below"
 | `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_mm`, `min_pt`: G011 if type would be smaller) |
 | `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`), `style`, `text` |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
-| `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
+| `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
 
 Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`), `from_head` (`"none"`):
 `none`, `triangle`, `open`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`,
@@ -262,12 +262,12 @@ people = [310, 340, nan, 980, 620]
 $ tympan check chart.toml
 ```
 
-`data` may instead name a `.csv` file beside the figure: `data = "visits.csv"`. `x` must rise:
+`data` may instead name a `.csv` or `.json` file beside the figure: `data = "visits.csv"`. `x` must rise:
 numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00`. A missing value
-(`nan`, an empty cell) leaves a gap. `y` takes `from`, `to`, `title` and `unit`, written in
-labels; a series takes `end_label = false`; a mark's `x` is a value, `"max"` or `"min"` (with
+(`nan`, an empty cell) leaves a gap. `y` takes `from`, `to`, `title`, `unit` (written in
+labels) and `scale = "log"`; a series takes `end_label = false`; a mark's `x` is a value, `"max"` or `"min"` (with
 `series` if several); `size = [width, height]`. Up to 8 series. Labels place themselves. Not yet:
-several charts, `[[allow]]`, log axes.
+several charts, `[[allow]]`.
 
 ## In Markdown
 

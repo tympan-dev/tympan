@@ -162,8 +162,10 @@ stays inside the rectangle.
 ### End labels
 
 `from_label`, `to_label`: a short text in the `edge` role beside the line, next to its end. It is
-an ordinary label item, so it is checked against every box, label and line like the label in the
-middle. Placing it is layout's work.
+an ordinary label item (`edge[3].from_label`, `edge[3].to_label`), so it is checked against
+every box, label and line like the label in the middle. Layout places it as near its end as is
+clear, on the leg at that end or the next, and widens the gap a box faces where that leg is too
+short for it. `label_at` and `label_offset` do not move it.
 
 ### What charts take from the kit
 

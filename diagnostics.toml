@@ -102,7 +102,7 @@ description = "The command line cannot be used: an unknown command or option, a 
 [S020]
 slug = "data-unreadable"
 severity = "error"
-description = "A data file of a chart cannot be read: there is no such file beside the figure, it is not a CSV file, or it is too large."
+description = "A data file of a chart cannot be read: there is no such file beside the figure, it is not a CSV file or JSON columns, or it is too large."
 
 [S021]
 slug = "bad-data-value"
@@ -227,7 +227,7 @@ description = "A label of a chart touches a line or a point. Shorten the label; 
 [G014]
 slug = "value-outside-axis"
 severity = "error"
-description = "A value lies outside the range the axis states. Widen the range or remove from and to; no value is cut off."
+description = "A value lies outside the range the axis states. Widen the range or remove from and to; no value is cut off. A log scale also has no place for a value that is not above zero."
 
 [G016]
 slug = "leader-over-data"

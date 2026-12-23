@@ -15,4 +15,6 @@ layer = "source"
 [dependencies]
 tympan-model = { workspace = true }
 toml = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["raw_value"] }
 toml_parser = { workspace = true }

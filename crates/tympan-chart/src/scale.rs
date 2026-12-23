@@ -76,6 +76,96 @@ pub fn multiples(low: i128, high: i128, step: i128) -> Vec<i128> {
     all
 }
 
+/// The base 2 logarithm of a count above zero, with 32 bits after the point, by repeated
+/// squaring of the mantissa: integers only, so the same bytes everywhere. Zero or less gives
+/// zero; an axis holds none.
+#[must_use]
+pub fn log(value: i128) -> i128 {
+    let Ok(v) = u128::try_from(value) else {
+        return 0;
+    };
+    let Some(whole) = v.checked_ilog2() else {
+        return 0;
+    };
+    // The mantissa with 62 bits after the point: in [1, 2).
+    let mut mantissa = if whole > 62 {
+        v >> whole.saturating_sub(62)
+    } else {
+        v << 62_u32.saturating_sub(whole)
+    };
+    let mut fraction = 0_i128;
+    for _ in 0..32 {
+        mantissa = mantissa.saturating_mul(mantissa) >> 62;
+        fraction <<= 1;
+        if mantissa >= 1_u128 << 63 {
+            mantissa >>= 1;
+            fraction |= 1;
+        }
+    }
+    (i128::from(whole) << 32) | fraction
+}
+
+/// Every 1, 2 and 5 times a power of ten that a count of 10^-12 can be, in order.
+fn round_numbers() -> impl Iterator<Item = i128> {
+    (0..=30_u32)
+        .filter_map(|n| 10_i128.checked_pow(n))
+        .flat_map(|ten| [1, 2, 5].map(|m| ten.saturating_mul(m)))
+}
+
+/// The greatest 1, 2 or 5 times a power of ten at or below `v`, above zero.
+#[must_use]
+pub fn round_down(v: i128) -> i128 {
+    round_numbers().take_while(|&n| n <= v).last().unwrap_or(1)
+}
+
+/// The least one at or above `v`.
+#[must_use]
+pub fn round_up(v: i128) -> i128 {
+    round_numbers().find(|&n| n >= v).unwrap_or(v)
+}
+
+/// The powers of ten a count can be, in order.
+fn powers() -> impl Iterator<Item = i128> {
+    (0..=30_u32).filter_map(|n| 10_i128.checked_pow(n))
+}
+
+/// The greatest power of ten at or below `v`, above zero.
+#[must_use]
+pub fn decade_down(v: i128) -> i128 {
+    powers().take_while(|&n| n <= v).last().unwrap_or(1)
+}
+
+/// The labelled ticks of a logarithmic axis from `low` to `high`: the powers of ten; with
+/// fewer than two of them, every 1, 2 and 5, or the two ends.
+#[must_use]
+pub fn log_ticks(low: i128, high: i128) -> Vec<i128> {
+    let within = |n: &i128| *n >= low && *n <= high;
+    let decades: Vec<i128> = powers().filter(within).collect();
+    if decades.len() >= 2 {
+        // Every other power, or every third, when there are too many to read.
+        let every = decades.len().div_ceil(8);
+        return decades.into_iter().step_by(every.max(1)).collect();
+    }
+    let round: Vec<i128> = round_numbers().filter(within).collect();
+    if round.len() >= 2 {
+        round
+    } else {
+        vec![low, high]
+    }
+}
+
+/// The unlabelled lines between the ticks: at 2 and 5 times each power of ten, or, over more
+/// than five decades, at the powers that have no label.
+#[must_use]
+pub fn log_minor(low: i128, high: i128, ticks: &[i128]) -> Vec<i128> {
+    let within = |n: &i128| *n >= low && *n <= high && !ticks.contains(n);
+    if powers().filter(|&n| n >= low && n <= high).count() > 5 {
+        powers().filter(within).collect()
+    } else {
+        round_numbers().filter(within).collect()
+    }
+}
+
 /// The x column as points on one scale.
 #[must_use]
 pub fn points(x: &XColumn) -> Vec<i128> {
@@ -385,6 +475,32 @@ fn month_starts(first: i64, last: i64, scale: i64, most: usize) -> Vec<Tick> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_logarithm_is_close_and_ordered() {
+        let one = 1_i128 << 32;
+        assert_eq!(super::log(1), 0);
+        assert_eq!(super::log(8), 3 * one);
+        // log2(10) = 3.321928094887...
+        let ten = super::log(10);
+        assert!((ten - 14_267_572_527).abs() <= 4, "{ten}");
+        let thousand = super::log(1000);
+        assert!((thousand - 3 * ten).abs() <= 8, "{thousand}");
+        let all: Vec<i128> = (1..5000).map(super::log).collect();
+        assert!(all.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
+    fn a_log_axis_labels_powers_of_ten_and_rules_between_them() {
+        let ticks = super::log_ticks(5, 10_000);
+        assert_eq!(ticks, [10, 100, 1000, 10_000]);
+        assert_eq!(super::log_minor(5, 10_000, &ticks)[..3], [5, 20, 50]);
+        assert_eq!(super::log_ticks(1, 50), [1, 10]);
+        assert_eq!(super::log_ticks(2, 20), [2, 5, 10, 20]);
+        assert_eq!(super::log_ticks(21, 24), [21, 24]);
+        assert_eq!(super::decade_down(420), 100);
+        assert_eq!((super::round_down(75), super::round_up(75)), (50, 100));
+    }
+
     use tympan_model::chart::{Number, TimeForm, XColumn};
 
     use super::{along, step, x_ticks};
