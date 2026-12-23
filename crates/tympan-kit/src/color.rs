@@ -1,0 +1,377 @@
+//! Colours: authored as hex or OKLCH, compiled to sRGB ([source and kit RFC, "A kit"]).
+//!
+//! The conversion is Björn Ottosson's OKLab (2020) with the sRGB transfer function of
+//! IEC 61966-2-1. It is floating point and lives here, outside the kernel. A colour outside the
+//! sRGB gamut keeps its lightness and hue and loses chroma until it fits. Results are rounded
+//! to 8 bits a channel, which is what makes them stable; a test pins the built-in kit's bytes.
+//!
+//! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+
+use tympan_model::kit::Rgb8;
+
+/// A colour in OKLCH: lightness from 0 to 1, chroma, hue in degrees.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Oklch {
+    pub(crate) l: f64,
+    pub(crate) c: f64,
+    pub(crate) h: f64,
+}
+
+/// A colour as the kit file gave it: its sRGB bytes and where it sits in OKLCH.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Color {
+    pub(crate) rgb: Rgb8,
+    pub(crate) lch: Oklch,
+}
+
+/// How a tint is made from a role's base: an absolute lightness and a multiple of the base's
+/// chroma. An absent part keeps the base's.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub(crate) struct Rule {
+    pub(crate) lightness: Option<f64>,
+    pub(crate) chroma: Option<f64>,
+}
+
+/// The largest chroma a kit may write; the sRGB gamut ends below 0.33.
+const CHROMA_LIMIT: f64 = 0.5;
+/// How far outside `[0, 1]` a linear channel may be and still count as in gamut. Covers the
+/// rounding of a colour that went from sRGB to OKLCH and back.
+const GAMUT_SLACK: f64 = 1e-6;
+/// Halvings of the chroma interval when a colour is brought into gamut: finer than 8 bits.
+const GAMUT_STEPS: u32 = 24;
+
+/// `#RRGGBB`, or `oklch(L C H)` with `L` a number from 0 to 1 or a percentage, `C` from 0 to
+/// 0.5 and `H` in degrees. `None` for anything else.
+pub(crate) fn parse(text: &str) -> Option<Color> {
+    if let Some(hex) = text.strip_prefix('#') {
+        let rgb = parse_hex(hex)?;
+        return Some(Color {
+            rgb,
+            lch: from_rgb(rgb),
+        });
+    }
+    let inner = text.strip_prefix("oklch(")?.strip_suffix(')')?;
+    let mut parts = inner.split_ascii_whitespace();
+    let l = parts.next()?;
+    let c = number(parts.next()?)?;
+    let h = number(parts.next()?)?;
+    if parts.next().is_some() {
+        return None;
+    }
+    let l = match l.strip_suffix('%') {
+        Some(percent) => number(percent)? / 100.0,
+        None => number(l)?,
+    };
+    if !(0.0..=1.0).contains(&l) || !(0.0..=CHROMA_LIMIT).contains(&c) {
+        return None;
+    }
+    let lch = Oklch {
+        l,
+        c,
+        h: h.rem_euclid(360.0),
+    };
+    Some(Color {
+        rgb: to_rgb(lch),
+        lch,
+    })
+}
+
+/// A plain decimal: digits with at most one point, no sign, exponent or name.
+fn number(text: &str) -> Option<f64> {
+    let plain = !text.is_empty()
+        && text.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        && text.bytes().any(|b| b.is_ascii_digit());
+    let value: f64 = if plain {
+        text.parse().ok()?
+    } else {
+        return None;
+    };
+    value.is_finite().then_some(value)
+}
+
+fn parse_hex(hex: &str) -> Option<Rgb8> {
+    if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let channel = |at: usize| {
+        let end = at.checked_add(2)?;
+        u8::from_str_radix(hex.get(at..end)?, 16).ok()
+    };
+    Some(Rgb8 {
+        r: channel(0)?,
+        g: channel(2)?,
+        b: channel(4)?,
+    })
+}
+
+/// The tint a rule makes of a base. Without a rule, the base as written.
+pub(crate) fn derive(base: Color, rule: Option<Rule>) -> Rgb8 {
+    match rule {
+        None
+        | Some(Rule {
+            lightness: None,
+            chroma: None,
+        }) => base.rgb,
+        Some(rule) => to_rgb(Oklch {
+            l: rule.lightness.unwrap_or(base.lch.l),
+            c: base.lch.c * rule.chroma.unwrap_or(1.0),
+            h: base.lch.h,
+        }),
+    }
+}
+
+fn decode(channel: u8) -> f64 {
+    let c = f64::from(channel) / 255.0;
+    if c <= 0.040_45 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn encode(linear: f64) -> u8 {
+    let c = linear.clamp(0.0, 1.0);
+    let c = if c <= 0.003_130_8 {
+        12.92 * c
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    };
+    let target = (c * 255.0).round();
+    // The first byte at or above the rounded value: a conversion without a lossy cast.
+    (0..=u8::MAX)
+        .find(|&byte| f64::from(byte) >= target)
+        .unwrap_or(u8::MAX)
+}
+
+/// Where an sRGB colour sits in OKLCH.
+pub(crate) fn from_rgb(rgb: Rgb8) -> Oklch {
+    let (r, g, b) = (decode(rgb.r), decode(rgb.g), decode(rgb.b));
+    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
+    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
+    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    let lightness = 0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s;
+    let a = 1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s;
+    let b = 0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766_0 * s;
+    Oklch {
+        l: lightness,
+        c: a.hypot(b),
+        h: b.atan2(a).to_degrees().rem_euclid(360.0),
+    }
+}
+
+/// Linear sRGB of an OKLCH colour at a given chroma; the channels may leave `[0, 1]`.
+fn linear(lch: Oklch, chroma: f64) -> [f64; 3] {
+    let hue = lch.h.to_radians();
+    let (a, b) = (chroma * hue.cos(), chroma * hue.sin());
+    let l = (lch.l + 0.396_337_777_4 * a + 0.215_803_757_3 * b).powi(3);
+    let m = (lch.l - 0.105_561_345_8 * a - 0.063_854_172_8 * b).powi(3);
+    let s = (lch.l - 0.089_484_177_5 * a - 1.291_485_548_0 * b).powi(3);
+    [
+        4.076_741_662_1 * l - 3.307_711_591_3 * m + 0.230_969_929_2 * s,
+        -1.268_438_004_6 * l + 2.609_757_401_1 * m - 0.341_319_396_5 * s,
+        -0.004_196_086_3 * l - 0.703_418_614_7 * m + 1.707_614_701_0 * s,
+    ]
+}
+
+fn in_gamut(rgb: [f64; 3]) -> bool {
+    rgb.iter()
+        .all(|c| (-GAMUT_SLACK..=1.0 + GAMUT_SLACK).contains(c))
+}
+
+/// The sRGB colour of an OKLCH colour. One that sRGB cannot show keeps its lightness and hue
+/// and gets the largest chroma that fits.
+pub(crate) fn to_rgb(lch: Oklch) -> Rgb8 {
+    let mut rgb = linear(lch, lch.c);
+    if !in_gamut(rgb) {
+        let (mut low, mut high) = (0.0, lch.c);
+        for _ in 0..GAMUT_STEPS {
+            let middle = (low + high) / 2.0;
+            if in_gamut(linear(lch, middle)) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        rgb = linear(lch, low);
+    }
+    let [r, g, b] = rgb;
+    Rgb8 {
+        r: encode(r),
+        g: encode(g),
+        b: encode(b),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Color, Oklch, Rule, derive, from_rgb, parse, to_rgb};
+    use tympan_model::kit::Rgb8;
+
+    fn rgb(r: u8, g: u8, b: u8) -> Rgb8 {
+        Rgb8 { r, g, b }
+    }
+
+    fn color(text: &str) -> Color {
+        parse(text).unwrap_or_else(|| panic!("{text} should parse"))
+    }
+
+    /// An OKLCH colour as text, its sRGB bytes, and its lightness, chroma and hue.
+    type Reference = (&'static str, (u8, u8, u8), (f64, f64, f64));
+
+    /// The sRGB primaries, secondaries, white, black and mid grey in OKLCH, as published in
+    /// CSS Color Module Level 4 and by the reference implementations that follow Ottosson.
+    const REFERENCE: &[Reference] = &[
+        (
+            "oklch(0.62796 0.25768 29.234)",
+            (255, 0, 0),
+            (0.62796, 0.25768, 29.234),
+        ),
+        (
+            "oklch(0.86644 0.29483 142.495)",
+            (0, 255, 0),
+            (0.86644, 0.29483, 142.495),
+        ),
+        (
+            "oklch(0.45201 0.31321 264.052)",
+            (0, 0, 255),
+            (0.45201, 0.31321, 264.052),
+        ),
+        (
+            "oklch(0.96798 0.21101 109.769)",
+            (255, 255, 0),
+            (0.96798, 0.21101, 109.769),
+        ),
+        (
+            "oklch(0.90540 0.15455 194.769)",
+            (0, 255, 255),
+            (0.90540, 0.15455, 194.769),
+        ),
+        (
+            "oklch(0.70167 0.32249 328.363)",
+            (255, 0, 255),
+            (0.70167, 0.32249, 328.363),
+        ),
+        ("oklch(1 0 0)", (255, 255, 255), (1.0, 0.0, 0.0)),
+        ("oklch(0 0 0)", (0, 0, 0), (0.0, 0.0, 0.0)),
+        ("oklch(0.59987 0 0)", (128, 128, 128), (0.59987, 0.0, 0.0)),
+    ];
+
+    #[test]
+    fn oklch_to_srgb_matches_the_published_values() {
+        for &(text, (r, g, b), _) in REFERENCE {
+            assert_eq!(color(text).rgb, rgb(r, g, b), "{text}");
+        }
+    }
+
+    #[test]
+    fn srgb_to_oklch_matches_the_published_values() {
+        for &(text, (r, g, b), (l, c, h)) in REFERENCE {
+            let got = from_rgb(rgb(r, g, b));
+            assert!((got.l - l).abs() < 5e-5, "{text}: lightness {}", got.l);
+            assert!((got.c - c).abs() < 5e-5, "{text}: chroma {}", got.c);
+            if c > 0.0 {
+                assert!((got.h - h).abs() < 5e-3, "{text}: hue {}", got.h);
+            }
+        }
+    }
+
+    #[test]
+    fn every_grey_and_a_lattice_of_colours_survive_the_round_trip() {
+        for v in 0..=u8::MAX {
+            assert_eq!(to_rgb(from_rgb(rgb(v, v, v))), rgb(v, v, v));
+        }
+        for r in (0..=u8::MAX).step_by(17) {
+            for g in (0..=u8::MAX).step_by(17) {
+                for b in (0..=u8::MAX).step_by(17) {
+                    assert_eq!(to_rgb(from_rgb(rgb(r, g, b))), rgb(r, g, b));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn percent_lightness_and_hex_are_read() {
+        assert_eq!(color("oklch(100% 0 0)").rgb, rgb(255, 255, 255));
+        assert_eq!(color("oklch(62.796% 0.25768 29.234)").rgb, rgb(255, 0, 0));
+        assert_eq!(color("oklch(0.62796 0.25768 389.234)").rgb, rgb(255, 0, 0));
+        assert_eq!(color("#7846ED").rgb, rgb(0x78, 0x46, 0xED));
+        assert_eq!(color("#7846ed").rgb, rgb(0x78, 0x46, 0xED));
+    }
+
+    #[test]
+    fn what_is_not_a_colour_is_refused() {
+        for bad in [
+            "",
+            "red",
+            "#FFF",
+            "#GGGGGG",
+            "#7846ED00",
+            "7846ED",
+            "oklch(0.5 0.1)",
+            "oklch(0.5 0.1 20 1)",
+            "oklch(1.2 0.1 20)",
+            "oklch(120% 0.1 20)",
+            "oklch(0.5 0.9 20)",
+            "oklch(0.5 -0.1 20)",
+            "oklch(0.5 0.1 nan)",
+            "oklch(0.5 0.1 inf)",
+            "oklch(0.5 1e-1 20)",
+            "oklch(0.5, 0.1, 20)",
+            "rgb(1 2 3)",
+            "oklch(0.5 0.1 20",
+        ] {
+            assert_eq!(parse(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_colour_outside_srgb_keeps_lightness_and_hue() {
+        let wanted = Oklch {
+            l: 0.7,
+            c: 0.4,
+            h: 150.0,
+        };
+        let got = from_rgb(to_rgb(wanted));
+        assert!((got.l - wanted.l).abs() < 0.01, "lightness {}", got.l);
+        assert!((got.h - wanted.h).abs() < 1.5, "hue {}", got.h);
+        assert!(got.c < wanted.c && got.c > 0.15, "chroma {}", got.c);
+    }
+
+    #[test]
+    fn deriving_keeps_the_base_without_a_rule_and_the_hue_with_one() {
+        let base = color("#2470FA");
+        assert_eq!(derive(base, None), base.rgb);
+        assert_eq!(derive(base, Some(Rule::default())), base.rgb);
+        let rule = Rule {
+            lightness: Some(0.4),
+            chroma: Some(0.5),
+        };
+        let tint = from_rgb(derive(base, Some(rule)));
+        assert!((tint.l - 0.4).abs() < 0.01);
+        assert!((tint.h - base.lch.h).abs() < 2.0);
+        assert!((tint.c - base.lch.c * 0.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn conversion_is_the_same_on_a_second_run() {
+        let once: Vec<Rgb8> = (0..360)
+            .map(|h| {
+                to_rgb(Oklch {
+                    l: 0.7,
+                    c: 0.12,
+                    h: f64::from(h),
+                })
+            })
+            .collect();
+        let again: Vec<Rgb8> = (0..360)
+            .map(|h| {
+                to_rgb(Oklch {
+                    l: 0.7,
+                    c: 0.12,
+                    h: f64::from(h),
+                })
+            })
+            .collect();
+        assert_eq!(once, again);
+    }
+}

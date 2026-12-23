@@ -1,0 +1,421 @@
+//! The built-in kit and the fixture kits, one for each `K` code.
+
+use std::path::PathBuf;
+
+use tympan_kit::{Builtin, KitFiles, builtin, resolve};
+use tympan_model::diag::{Code, Diagnostic};
+use tympan_model::id::Name;
+use tympan_model::kit::{ArrowHead, ColorRole, FontId, Kit, Rgb8, TextStyle};
+
+/// One scene unit in sub-units.
+const U: i32 = 1024;
+
+/// A fixture kit: a directory under `tests/fixtures`.
+struct Fixture(PathBuf);
+
+impl KitFiles for Fixture {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.0.join(path)).ok()
+    }
+}
+
+fn fixture(name: &str) -> Fixture {
+    Fixture(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name),
+    )
+}
+
+fn light() -> Kit {
+    builtin("light").unwrap_or_else(|faults| panic!("the built-in kit resolves: {faults:#?}"))
+}
+
+/// The faults of a fixture as (code, path), in the order reported.
+fn faults(name: &str, theme: &str) -> Vec<(Code, String)> {
+    let faults = resolve(&fixture(name), theme).expect_err("the fixture has a fault");
+    faults.iter().map(summary).collect()
+}
+
+fn summary(fault: &Diagnostic) -> (Code, String) {
+    let subject = fault.subjects.first().expect("a subject");
+    assert_eq!(subject.file, "kit.toml");
+    (fault.code(), subject.path.clone().unwrap_or_default())
+}
+
+fn at(code: Code, path: &str) -> (Code, String) {
+    (code, path.to_owned())
+}
+
+fn hex(c: Rgb8) -> String {
+    format!("#{:02X}{:02X}{:02X}", c.r, c.g, c.b)
+}
+
+fn role(kit: &Kit, name: &str) -> ColorRole {
+    *kit.colors
+        .get(&Name::new(name).expect("a name"))
+        .unwrap_or_else(|| panic!("the kit has the colour role {name}"))
+}
+
+// ---------------------------------------------------------------- the built-in kit
+
+#[test]
+fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
+    let kit = light();
+    assert_eq!(kit.name, "tympan");
+    assert_eq!(kit.theme, "light");
+    assert!(kit.digest.starts_with("sha256:") && kit.digest.len() == 71);
+
+    // Fonts: two, each at its id; every text role names one of them.
+    assert_eq!(kit.fonts.len(), 2);
+    for (i, font) in kit.fonts.iter().enumerate() {
+        assert_eq!(font.id, FontId(i));
+        assert!(font.bytes.len() > 100_000);
+    }
+    for name in ["title", "box", "note", "group", "edge"] {
+        let style = kit.text_style(name).expect(name);
+        assert!(style.font.0 < kit.fonts.len(), "{name}");
+        assert!(style.size > 0 && style.line_height >= style.size, "{name}");
+    }
+
+    // Colour roles: the five the issue names, and the ones the styles and the theme refer to.
+    for name in ["iris", "orange", "jade", "blue", "slate"] {
+        role(&kit, name);
+    }
+    assert_eq!(kit.neutral, role(&kit, "slate"));
+    assert_eq!(kit.box_style("plain").expect("plain").color, None);
+    assert_eq!(
+        kit.box_style("container").expect("container").color,
+        Some(role(&kit, "panel"))
+    );
+    assert!(kit.edge_style("default").is_some());
+    assert!(kit.symbols.is_empty());
+}
+
+#[test]
+fn the_builtin_kit_has_the_geometry_it_states() {
+    let kit = light();
+    assert_eq!(kit.plain.stroke, U);
+    assert_eq!(kit.plain.radius, 8 * U);
+    assert_eq!(
+        (kit.plain.padding.top, kit.plain.padding.right),
+        (12 * U, 20 * U)
+    );
+    assert_eq!(
+        (kit.plain.padding.bottom, kit.plain.padding.left),
+        (12 * U, 20 * U)
+    );
+    assert_eq!(kit.container.heading_gap, 12 * U);
+    assert_eq!(kit.edge.stroke, 2 * U);
+    // The head is 6 strokes long and 5 wide.
+    assert_eq!(
+        kit.edge.head,
+        Some(ArrowHead {
+            length: 12 * U,
+            width: 10 * U
+        })
+    );
+    assert_eq!(kit.text.note.tracking, U / 8);
+    assert_eq!(kit.text.title.tracking, -U / 4);
+    assert!(kit.text.group.uppercase && !kit.text.label.uppercase);
+    assert_eq!(kit.text.label.optical_size, Some(14 * U));
+    assert_eq!(kit.text.title.optical_size, None);
+    assert_eq!(kit.spacing.margin.left, 28 * U);
+}
+
+#[test]
+fn structural_rules_are_whole_units_so_they_are_whole_pixels_at_1x_and_2x() {
+    let kit = light();
+    for (name, value) in [
+        ("box.plain.stroke", kit.plain.stroke),
+        ("box.container.stroke", kit.container.stroke),
+        ("edge.default.stroke", kit.edge.stroke),
+        ("edge.default.corner", kit.edge.corner),
+        ("box.plain.radius", kit.plain.radius),
+        ("spacing.lane_pitch", kit.spacing.lane_pitch),
+        ("spacing.clearance", kit.spacing.clearance),
+    ] {
+        assert_eq!(value % U, 0, "{name}");
+    }
+    // An even stroke is centred on a pixel boundary: both sides land on whole pixels.
+    assert_eq!(kit.edge.stroke % (2 * U), 0);
+}
+
+/// The compiled colours of the light theme, pinned: a change here is a change of the look.
+#[test]
+fn the_light_theme_compiles_to_these_bytes() {
+    let kit = light();
+    assert_eq!(hex(kit.paper), "#FFFFFF");
+    assert_eq!(hex(kit.ink), "#171E35");
+    assert_eq!(hex(kit.muted), "#596378");
+    let got: Vec<String> = kit
+        .colors
+        .iter()
+        .map(|(name, c)| format!("{name} {} {} {}", hex(c.fill), hex(c.line), hex(c.text)))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            "blue #EBF2FF #2470FA #133D89",
+            "iris #F1F0FF #7846ED #452C88",
+            "jade #E2F8F0 #00A887 #004F3E",
+            "orange #FFEEE5 #ED6F14 #6C2D00",
+            "panel #F5F7FA #D5D9E1 #596378",
+            "slate #EFF2F8 #5F6B85 #3B4251",
+        ]
+    );
+}
+
+fn luminance(c: Rgb8) -> f64 {
+    let channel = |v: u8| {
+        let v = f64::from(v) / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
+}
+
+/// The WCAG 2 contrast ratio.
+fn contrast(a: Rgb8, b: Rgb8) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+#[test]
+fn the_contrast_formula_is_the_wcag_one() {
+    let (black, white) = (
+        Rgb8 { r: 0, g: 0, b: 0 },
+        Rgb8 {
+            r: 255,
+            g: 255,
+            b: 255,
+        },
+    );
+    assert!((contrast(black, white) - 21.0).abs() < 1e-9);
+    let grey = Rgb8 {
+        r: 0x76,
+        g: 0x76,
+        b: 0x76,
+    };
+    assert!((contrast(grey, white) - 4.54).abs() < 0.01);
+}
+
+/// WCAG AA: text at 4.5 to 1, on its own fill and on paper (an edge label is on paper); the
+/// lines that carry meaning at 3 to 1 on paper (1.4.11).
+#[test]
+fn every_text_passes_wcag_aa_on_its_fill_and_on_paper() {
+    let kit = light();
+    assert!(contrast(kit.ink, kit.paper) >= 4.5, "ink on paper");
+    assert!(contrast(kit.muted, kit.paper) >= 4.5, "muted on paper");
+    let panel = Name::new("panel").expect("a name");
+    for (name, c) in &kit.colors {
+        let on_fill = contrast(c.text, c.fill);
+        let on_paper = contrast(c.text, kit.paper);
+        assert!(on_fill >= 4.5, "{name}: text on fill is {on_fill:.2}");
+        assert!(on_paper >= 4.5, "{name}: text on paper is {on_paper:.2}");
+        // Notes and headings on a tinted box are in the role's text colour too; the muted
+        // ink must hold on every fill, since a container's heading sits on one.
+        let muted = contrast(kit.muted, c.fill);
+        assert!(muted >= 4.5, "{name}: muted on fill is {muted:.2}");
+        if *name != panel {
+            let line = contrast(c.line, kit.paper);
+            assert!(line >= 3.0, "{name}: line on paper is {line:.2}");
+        }
+    }
+    // The fills of the hues sit at one lightness: none is more than a shade from another.
+    let fills: Vec<f64> = ["iris", "orange", "jade", "blue"]
+        .iter()
+        .map(|n| luminance(role(&kit, n).fill))
+        .collect();
+    let spread =
+        fills.iter().copied().fold(0.0, f64::max) - fills.iter().copied().fold(1.0, f64::min);
+    assert!(spread < 0.06, "fill luminances spread by {spread:.3}");
+}
+
+#[test]
+fn type_is_legible_when_a_1660_unit_figure_is_shown_830_pixels_wide() {
+    let kit = light();
+    let px = |style: &TextStyle| f64::from(style.size) / f64::from(U) / 2.0;
+    // Lower case: at least 7 px. Capitals only: at least 6 px, tracked open.
+    for (name, style) in [
+        ("box", &kit.text.label),
+        ("note", &kit.text.note),
+        ("edge", &kit.text.edge),
+    ] {
+        assert!(px(style) >= 7.0, "{name} is {} px at half size", px(style));
+    }
+    assert!(px(&kit.text.group) >= 6.0 && kit.text.group.tracking >= U / 2);
+    // Small text is cut for small sizes: an optical size at or below its own size.
+    for style in [&kit.text.note, &kit.text.edge] {
+        assert!(style.optical_size.is_some_and(|o| o <= style.size));
+    }
+}
+
+#[test]
+fn resolving_twice_gives_the_same_kit() {
+    assert_eq!(light(), light());
+    assert_eq!(light().digest, light().digest);
+}
+
+#[test]
+fn the_builtin_kit_has_no_dark_theme_yet() {
+    let faults = builtin("dark").expect_err("dark arrives with the symbols");
+    let got: Vec<_> = faults.iter().map(summary).collect();
+    assert_eq!(got, [at(Code::K006, "theme")]);
+    assert!(faults[0].message.contains("light"), "{}", faults[0].message);
+}
+
+// ---------------------------------------------------------------- fixtures
+
+#[test]
+fn the_small_kit_resolves() {
+    let kit = resolve(&fixture("ok"), "light").expect("a valid kit");
+    assert_eq!(kit.name, "small");
+    assert_eq!(kit.fonts.len(), 1);
+    assert_eq!(kit.text.group.tracking, 896);
+    assert_eq!(kit.container.padding.left, 16 * U);
+    // A role with all three tints given needs no base, and they are used as written.
+    assert_eq!(hex(role(&kit, "panel").fill), "#F5F6FA");
+    // A line has no rule in this theme, so it is the base.
+    assert_eq!(hex(role(&kit, "slate").line), "#5F6B85");
+    // Head sizes not given: six strokes long, five wide.
+    assert_eq!(
+        kit.edge.head,
+        Some(ArrowHead {
+            length: 12 * U,
+            width: 10 * U
+        })
+    );
+}
+
+#[test]
+fn k001_a_missing_file() {
+    assert_eq!(
+        faults("k001-missing-font", "light"),
+        [
+            at(Code::K001, "font.sans.file"),
+            at(Code::K003, "text.box.font"),
+            at(Code::K003, "text.edge.font"),
+            at(Code::K003, "text.group.font"),
+            at(Code::K003, "text.note.font"),
+            at(Code::K003, "text.title.font"),
+        ]
+    );
+    struct Empty;
+    impl KitFiles for Empty {
+        fn read(&self, _: &str) -> Option<Vec<u8>> {
+            None
+        }
+    }
+    let none = resolve(&Empty, "light").expect_err("no kit.toml");
+    assert_eq!(none.len(), 1);
+    assert_eq!(none[0].code(), Code::K001);
+}
+
+#[test]
+fn k002_a_font_digest_mismatch() {
+    let got = faults("k002-digest", "light");
+    assert_eq!(got.first(), Some(&at(Code::K002, "font.sans.sha256")));
+}
+
+#[test]
+fn k003_an_unknown_role() {
+    assert_eq!(
+        faults("k003-unknown-role", "light"),
+        [
+            at(Code::K003, "text.note.font"),
+            at(Code::K003, "theme.light.neutral"),
+        ]
+    );
+    assert_eq!(
+        faults("k003-missing-required", "light"),
+        [at(Code::K003, "text.edge")]
+    );
+}
+
+#[test]
+fn k003_is_found_in_a_theme_that_was_not_asked_for() {
+    assert_eq!(
+        faults("k003-theme-lacks-role", "light"),
+        [at(Code::K003, "box.container.color")]
+    );
+}
+
+#[test]
+fn k004_a_bad_colour() {
+    assert_eq!(
+        faults("k004-bad-colour", "light"),
+        [
+            at(Code::K004, "theme.light.paper"),
+            at(Code::K004, "theme.light.color.jade.base"),
+            at(Code::K004, "theme.light.color.panel.fill"),
+        ]
+    );
+}
+
+#[test]
+fn k005_an_unsupported_kit_version() {
+    let faults = resolve(&fixture("k005-version"), "light").expect_err("version 2");
+    assert_eq!(faults.len(), 1, "nothing else of a later format is read");
+    assert_eq!(summary(&faults[0]), at(Code::K005, "kit"));
+    assert!(
+        faults[0].message.contains("format 2"),
+        "{}",
+        faults[0].message
+    );
+}
+
+#[test]
+fn k005_a_file_that_is_not_a_version_1_kit() {
+    assert_eq!(
+        faults("k005-shape", "light"),
+        [
+            at(Code::K005, "text.title.weight"),
+            at(Code::K005, "box.plain.shadow"),
+            at(Code::K005, "edge.default.stroke"),
+            at(Code::K005, "spacing.title_gap"),
+        ]
+    );
+    let syntax = resolve(&fixture("k005-syntax"), "light").expect_err("not TOML");
+    assert_eq!(syntax.len(), 1);
+    assert_eq!(syntax[0].code(), Code::K005);
+    let location = syntax[0].subjects[0]
+        .location
+        .expect("where the syntax broke");
+    assert_eq!(location.line(), 3);
+}
+
+#[test]
+fn k006_an_unknown_theme() {
+    let faults = resolve(&fixture("k006-theme"), "dark").expect_err("no dark theme");
+    assert_eq!(faults.len(), 1);
+    assert_eq!(summary(&faults[0]), at(Code::K006, "theme"));
+    assert!(faults[0].message.contains("`dark`") && faults[0].message.contains("light"));
+}
+
+// ---------------------------------------------------------------- extending
+
+#[test]
+fn a_local_kit_extends_the_builtin_one() {
+    let base = light();
+    let kit = resolve(&fixture("extends"), "light").expect("a kit that extends tympan");
+    assert_eq!(kit.name, "house");
+    // What it changes, and nothing else of that role.
+    assert_eq!(kit.text.label.size, 18 * U);
+    assert_eq!(kit.text.label.weight, base.text.label.weight);
+    assert_eq!(kit.text.note, base.text.note);
+    // What it adds: a text role in a font of the built-in kit, and a colour derived by the
+    // built-in theme's rules.
+    let caption = kit.text_style("caption").expect("the new role");
+    assert_eq!(caption.font, base.text.title.font);
+    let rose = role(&kit, "rose");
+    assert_eq!(hex(rose.line), "#E0457B");
+    assert!(contrast(rose.text, rose.fill) >= 4.5);
+    // The fonts come from the built-in kit, and the digest tells the two kits apart.
+    assert_eq!(kit.fonts, base.fonts);
+    assert_ne!(kit.digest, base.digest);
+    assert_eq!(Builtin.read("fonts/none.ttf"), None);
+}
