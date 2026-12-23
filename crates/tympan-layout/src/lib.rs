@@ -46,6 +46,7 @@ mod block;
 mod channel;
 mod draw;
 mod grid;
+mod labels;
 mod place;
 mod ports;
 mod route;
@@ -108,9 +109,6 @@ pub fn layout(
 fn refuse_unrouted(figure: &Figure, found: &mut Vec<Diagnostic>) {
     for (number, edge) in figure.edges.iter().enumerate() {
         let parts = [
-            edge.label.as_ref().map(|v| (&v.path, v.span)),
-            edge.label_at.as_ref().map(|v| (&v.path, v.span)),
-            edge.label_offset.as_ref().map(|v| (&v.path, v.span)),
             edge.lane.as_ref().map(|v| (&v.path, v.span)),
             edge.via.as_ref().map(|v| (&v.path, v.span)),
         ];

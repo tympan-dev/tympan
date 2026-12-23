@@ -31,12 +31,13 @@ use tympan_model::drawing::{Op, OpKind, bends};
 use tympan_model::figure::{Area, EdgeDecl, Port, Side, TrackSpec};
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, Name};
-use tympan_model::kit::{EdgeStyle, Rgb8};
+use tympan_model::kit::{ColorRole, EdgeStyle};
 use tympan_model::placed::Placed;
 
 use crate::block::{add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
 use crate::channel::{Run, tracks};
 use crate::grid::Demand;
+use crate::labels;
 use crate::of_file;
 use crate::place::{Arrangement, Measured, shown};
 use crate::ports::{Bearing, SidePorts, border, extent, opposite, side_key, sideways};
@@ -68,6 +69,9 @@ struct Pen {
     radius: i64,
     head_length: i64,
     head_width: i64,
+    /// Between a label and its line, and between a label and the ends of its leg.
+    label_gap: i64,
+    label_margin: i64,
     /// Least distance between two ports of a side.
     apart: i64,
     /// Between the centre lines of two tracks.
@@ -91,6 +95,8 @@ impl Pen {
             radius,
             head_length,
             head_width,
+            label_gap: i64::from(style.label_gap).max(0),
+            label_margin: up_whole(i64::from(style.label_margin).max(radius)),
             apart,
             pitch: even_up(pitch),
         }
@@ -124,7 +130,7 @@ struct Plan<'a> {
     /// The boxes of that grid that are or hold the two ends.
     outer: (&'a Area, &'a Area),
     pen: Pen,
-    color: Rgb8,
+    color: ColorRole,
     ways: Vec<Way>,
     chosen: usize,
 }
@@ -353,15 +359,15 @@ fn plans<'a>(measured: &Measured<'a>) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> 
             None => Some(&kit.edge),
         };
         let color = match &decl.color {
-            Some(name) => kit.colors.get(&name.value).map(|c| c.line).or_else(|| {
+            Some(name) => kit.colors.get(&name.value).copied().or_else(|| {
                 unknown("colour", &name.value, &name.path, name.span);
                 None
             }),
             // The colour of the box it enters. A container's quiet style colour is for its
             // border, so only one the figure names counts.
-            None => Some(measured.boxes.get(to).map_or(kit.neutral.line, |b| {
+            None => Some(measured.boxes.get(to).map_or(kit.neutral, |b| {
                 let own = b.decl.color.is_some() || (b.decl.container.is_none() && b.coloured);
-                if own { b.color.line } else { kit.neutral.line }
+                if own { b.color } else { kit.neutral }
             })),
         };
         let (Some(style), Some(color)) = (style, color) else {
@@ -424,6 +430,8 @@ struct Geometry {
     /// The corners of each plan's route, ends on the borders; `None` for one that has no
     /// route here.
     points: Vec<Option<Vec<(i64, i64)>>>,
+    /// For each plan with a label: the leg with room for it, and the stretch it has there.
+    homes: BTreeMap<usize, Home>,
     /// What the arrangement must have for them.
     need: Demand,
     /// Fixed gaps smaller than what turns in them: grid, columns or rows, gap, size, least.
@@ -448,6 +456,8 @@ fn frame(arrangement: &Arrangement, name: &Name) -> Rect {
 /// The ports of every side that has any, and for each plan the side and place in it of each
 /// end.
 struct Sides {
+    /// For each plan, how many ports its two sides have.
+    counts: Vec<[usize; 2]>,
     ports: Vec<SidePorts>,
     ends: Vec<[Option<(usize, usize)>; 2]>,
 }
@@ -522,6 +532,202 @@ impl Sides {
     }
 }
 
+/// Where a label goes: its leg, and the stretch of that leg it is centred on.
+type Home = (usize, Option<(i64, i64)>);
+
+/// A plan, the clear stretch of its leg, and its label's width.
+type Stretch = (usize, i64, i64, i64);
+
+/// Which end of a route its label is by: `None` for a straight line, which has one leg for
+/// both. An elbow's label is on its level leg. A Z's is at the end whose box has fewer ports,
+/// so that the labels of a fork or a join stand where the lines are apart.
+fn label_end(way: Way, [from, to]: [usize; 2]) -> Option<bool> {
+    match way.shape {
+        Shape::Straight => None,
+        Shape::Elbow => Some(!sideways(way.leave)),
+        Shape::Channel(_) => Some(from > to),
+    }
+}
+
+/// The gap just after the first of a plan's two boxes, by columns or by rows.
+fn gap_between(plan: &Plan<'_>, columns: bool) -> Option<usize> {
+    let (a, b) = plan.outer;
+    let span = |x: &Area| {
+        if columns {
+            (x.column, x.column.saturating_add(x.columns))
+        } else {
+            (x.row, x.row.saturating_add(x.rows))
+        }
+    };
+    let (a, b) = (span(a), span(b));
+    if a.1 <= b.0 {
+        a.1.checked_sub(1)
+    } else if b.1 <= a.0 {
+        b.1.checked_sub(1)
+    } else {
+        None
+    }
+}
+
+/// The length a label needs of the leg it is beside.
+fn label_need(pen: Pen, text: &labels::Text, level: bool, head: bool) -> i64 {
+    let body = if level {
+        add(text.width, add(pen.label_margin, pen.label_margin))
+    } else {
+        add(text.height(), add(pen.label_gap, pen.label_gap))
+    };
+    add(body, if head { pen.head_length } else { 0 })
+}
+
+/// Level legs that leave one box, or enter one, carry their labels in one column: each is
+/// centred on the stretch all of them have. This is for labels no gap has given a place.
+fn align_homes<'a>(
+    measured: &Measured<'_>,
+    plans: &[Plan<'a>],
+    points: &[Option<Vec<(i64, i64)>>],
+    homes: &mut BTreeMap<usize, Home>,
+) {
+    let mut groups: BTreeMap<(&'a Name, bool), Vec<Stretch>> = BTreeMap::new();
+    for (&p, &(leg, home)) in homes.iter() {
+        let (Some(plan), Some(Some(corners))) = (plans.get(p), points.get(p)) else {
+            continue;
+        };
+        let (Some(&[a, b]), Some(text)) = (
+            corners.windows(2).nth(leg),
+            measured.labels.get(&plan.number),
+        ) else {
+            continue;
+        };
+        if home.is_some() || a.1 != b.1 {
+            continue;
+        }
+        // The end it shares with more of the other labelled edges.
+        let shared = |name: &Name, source: bool| {
+            plans
+                .iter()
+                .filter(|other| measured.labels.contains_key(&other.number))
+                .filter(|other| {
+                    let end = if source {
+                        &other.decl.from
+                    } else {
+                        &other.decl.to
+                    };
+                    &end.value == name
+                })
+                .count()
+        };
+        let (from, to) = (&plan.decl.from.value, &plan.decl.to.value);
+        let target = shared(to, false) > shared(from, true);
+        let name = if target { to } else { from };
+        // What the leg has clear of its ends and its head.
+        let pen = plan.pen;
+        let head = if leg.saturating_add(2) == corners.len() {
+            pen.head_length
+        } else {
+            0
+        };
+        let (low, high) = if a.0 <= b.0 {
+            (
+                add(a.0, pen.label_margin),
+                sub(b.0, add(pen.label_margin, head)),
+            )
+        } else {
+            (
+                add(b.0, add(pen.label_margin, head)),
+                sub(a.0, pen.label_margin),
+            )
+        };
+        groups
+            .entry((name, target))
+            .or_default()
+            .push((p, low, high, text.width));
+    }
+    for group in groups.into_values() {
+        let low = group.iter().map(|g| g.1).max().unwrap_or(0);
+        let high = group.iter().map(|g| g.2).min().unwrap_or(0);
+        let width = group.iter().map(|g| g.3).max().unwrap_or(0);
+        if group.len() > 1 && sub(high, low) >= width {
+            for (p, ..) in group {
+                if let Some((_, home)) = homes.get_mut(&p) {
+                    *home = Some((low, high));
+                }
+            }
+        }
+    }
+}
+
+/// A leg is cut by the borders of the containers its ends are in. Returns the longest piece,
+/// and the piece outside all of them, which is what a wider gap lengthens.
+fn stretches(
+    measured: &Measured<'_>,
+    arrangement: &Arrangement,
+    plan: &Plan<'_>,
+    a: (i64, i64),
+    b: (i64, i64),
+) -> (i64, i64) {
+    let level = a.1 == b.1;
+    let (from, to) = if level { (a.0, b.0) } else { (a.1, b.1) };
+    let (low, high) = (from.min(to), from.max(to));
+    let mut cuts = vec![low, high];
+    let mut outside = (low, high);
+    for end in [&plan.decl.from.value, &plan.decl.to.value] {
+        let holders = chain(measured, end)
+            .into_iter()
+            .skip(1)
+            .take_while(|&name| Some(name) != plan.grid);
+        for holder in holders {
+            let r = frame(arrangement, holder);
+            let (near, far) = if level {
+                (i64::from(r.x0), i64::from(r.x1))
+            } else {
+                (i64::from(r.y0), i64::from(r.y1))
+            };
+            for cut in [near, far] {
+                if low < cut && cut < high {
+                    cuts.push(cut);
+                }
+            }
+            // The container holds one end of the leg: the outside starts past it.
+            if near <= low && far < high {
+                outside.0 = outside.0.max(far);
+            }
+            if far >= high && near > low {
+                outside.1 = outside.1.min(near);
+            }
+        }
+    }
+    cuts.sort_unstable();
+    let longest = cuts
+        .windows(2)
+        .filter_map(|w| match w {
+            [a, b] => Some(sub(*b, *a)),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0);
+    (longest, sub(outside.1, outside.0).max(0))
+}
+
+/// The size of a gap of an arrangement.
+fn gap_size(
+    arrangement: &Arrangement,
+    grid: Option<&Name>,
+    columns: bool,
+    gap: usize,
+) -> (i64, i64) {
+    let list = arrangement
+        .grids
+        .get(&grid.cloned())
+        .map(|t| if columns { &t.columns } else { &t.rows });
+    let start = list
+        .and_then(|l| l.get(gap))
+        .map_or(0, |t| i64::from(t.end));
+    let end = list
+        .and_then(|l| l.get(gap.saturating_add(1)))
+        .map_or(start, |t| i64::from(t.start));
+    (start, end)
+}
+
 fn sides(
     measured: &Measured<'_>,
     arrangement: &Arrangement,
@@ -546,7 +752,19 @@ fn sides(
         }
     }
     let mut demand = Demand::default();
+    let mut counts = vec![[0_usize; 2]; plans.len()];
+    for (_, ends) in groups.values() {
+        for end in ends {
+            if let Some(count) = counts
+                .get_mut(end.plan)
+                .and_then(|c| c.get_mut(usize::from(end.target)))
+            {
+                *count = ends.len();
+            }
+        }
+    }
     let mut made = Sides {
+        counts,
         ports: Vec::new(),
         ends: vec![[None, None]; plans.len()],
     };
@@ -561,6 +779,32 @@ fn sides(
             .map(|p| p.pen.apart)
             .max()
             .unwrap_or(0);
+        // Level lines that carry their labels here are far enough apart to take one between.
+        let labelled: Vec<i64> = ends
+            .iter()
+            .filter_map(|end| {
+                let plan = plans.get(end.plan)?;
+                let text = measured.labels.get(&plan.number)?;
+                let count = made.counts.get(end.plan).copied().unwrap_or_default();
+                label_end(plan.way()?, count)
+                    .is_none_or(|target| target == end.target)
+                    .then(|| {
+                        let room = add(add(plan.pen.label_gap, plan.pen.label_gap), plan.pen.width);
+                        let size = if sideways(side) {
+                            text.height()
+                        } else {
+                            text.width
+                        };
+                        up_whole(add(size, add(room, 2 * UNIT)))
+                    })
+            })
+            .collect();
+        // Upright lines side by side likewise, a label's width apart.
+        let apart = if labelled.len() > 1 {
+            apart.max(labelled.into_iter().max().unwrap_or(0))
+        } else {
+            apart
+        };
         let wanted: Vec<_> = ends
             .iter()
             .map(|e| {
@@ -691,6 +935,7 @@ fn geometry(measured: &Measured<'_>, arrangement: &Arrangement, plans: &[Plan<'_
         }
     }
     let mut turns: BTreeMap<usize, i64> = BTreeMap::new();
+    let mut homes = BTreeMap::new();
     let mut misfits = Vec::new();
     for ((grid, columns, gap), routes) in channels {
         let pens = || {
@@ -709,22 +954,94 @@ fn geometry(measured: &Measured<'_>, arrangement: &Arrangement, plans: &[Plan<'_
         let runs: Vec<Run> = routes.iter().map(|(_, run)| *run).collect();
         let (track, count) = tracks(&runs, near);
         let span = pitch.saturating_mul(i64::try_from(count.saturating_sub(1)).unwrap_or(0));
-        require_gap(&mut need, grid, columns, gap, add(add(lead, lead), span));
-        let list = arrangement
-            .grids
-            .get(&grid.cloned())
-            .map(|t| if columns { &t.columns } else { &t.rows });
-        let start = list
-            .and_then(|l| l.get(gap))
-            .map_or(0, |t| i64::from(t.end));
-        let end = list
-            .and_then(|l| l.get(gap.saturating_add(1)))
-            .map_or(start, |t| i64::from(t.start));
+        let (start, end) = gap_size(arrangement, grid, columns, gap);
+
+        // The room on each side of the tracks: a route's own, or more for a label there.
+        let mut leads = (lead, lead);
+        let mut ends = Vec::new();
+        // Lines that go straight through the gap carry their labels beside the turns, so they
+        // need the same room as those that turn.
+        let through = plans.iter().enumerate().filter_map(|(p, plan)| {
+            let way = plan.way()?;
+            let here = way.shape == Shape::Straight
+                && plan.grid == grid
+                && sideways(way.leave) == columns
+                && gap_between(plan, columns) == Some(gap);
+            here.then_some((p, None))
+        });
+        for (p, run) in routes.iter().map(|&(p, run)| (p, Some(run))).chain(through) {
+            let Some((plan, way)) = plans.get(p).and_then(|plan| Some((plan, plan.way()?))) else {
+                continue;
+            };
+            let Some(text) = measured.labels.get(&plan.number) else {
+                continue;
+            };
+            let count = sides.counts.get(p).copied().unwrap_or_default();
+            // A straight line has its label at the end a Z would.
+            let target = label_end(way, count).unwrap_or(count[0] > count[1]);
+            let pen = plan.pen;
+            // The source is on the low side when the route leaves east or south.
+            let low = target != matches!(way.leave, Side::E | Side::S);
+            let level_middle = !columns
+                && run.is_some_and(|run| {
+                    sub(run.low, run.high).saturating_abs() >= label_need(pen, text, true, false)
+                });
+            if level_middle {
+                let above = add(add(pen.label_gap, pen.label_gap), pen.width);
+                leads.0 = leads.0.max(add(text.height(), above));
+                homes.insert(p, (1, None));
+                continue;
+            }
+            let (name, side) = if target {
+                (&plan.decl.to.value, way.enter)
+            } else {
+                (&plan.decl.from.value, way.leave)
+            };
+            let port = border(frame(arrangement, name), side);
+            let edge = if low { start } else { end };
+            // A label stands wholly inside a container or wholly outside it, so for a box
+            // inside one only the gap itself counts.
+            let nested = measured.figure.parent_of(name) != plan.grid;
+            let outside = if nested {
+                0
+            } else {
+                sub(port, edge).saturating_abs()
+            };
+            let need = sub(label_need(pen, text, columns, target), outside);
+            if low {
+                leads.0 = leads.0.max(up_whole(need));
+            } else {
+                leads.1 = leads.1.max(up_whole(need));
+            }
+            let from = if nested { edge } else { port };
+            let leg = if target && run.is_some() { 2 } else { 0 };
+            ends.push((p, leg, low, from));
+        }
+        require_gap(
+            &mut need,
+            grid,
+            columns,
+            gap,
+            add(add(leads.0, leads.1), span),
+        );
         let size = sub(end, start);
         if size < add(least, span) && fixed_gap(measured, grid, columns, gap).is_some() {
             misfits.push((grid.cloned(), columns, gap, size, add(least, span)));
         }
-        let first = add(start, half(sub(size, span)));
+        let spare = sub(size, add(add(leads.0, leads.1), span));
+        let first = if spare >= 0 {
+            add(add(start, leads.0), half(spare))
+        } else {
+            add(start, half(sub(size, span)))
+        };
+        for (p, leg, low, port) in ends {
+            let home = if low {
+                (port, add(start, leads.0))
+            } else {
+                (sub(end, leads.1), port)
+            };
+            homes.insert(p, (leg, Some(home)));
+        }
         for ((p, _), t) in routes.iter().zip(track) {
             let t = i64::try_from(t).unwrap_or(0);
             turns.insert(*p, floor_whole(add(first, pitch.saturating_mul(t))));
@@ -740,9 +1057,69 @@ fn geometry(measured: &Measured<'_>, arrangement: &Arrangement, plans: &[Plan<'_
             }
             route(arrangement, plan, &sides, p, turns.get(&p).copied())
         })
-        .collect();
+        .collect::<Vec<_>>();
+
+    // Labels of the other routes: each on one leg, and a gap it crosses grows to hold it.
+    for (p, plan) in plans.iter().enumerate() {
+        let (Some(text), Some(way), Some(Some(corners))) =
+            (measured.labels.get(&plan.number), plan.way(), points.get(p))
+        else {
+            continue;
+        };
+        if homes.contains_key(&p) {
+            continue;
+        }
+        let legs = corners.len().saturating_sub(1);
+        let level_leg = corners
+            .windows(2)
+            .position(|w| matches!(w, [a, b] if a.1 == b.1));
+        let leg = match way.shape {
+            Shape::Elbow => level_leg.unwrap_or(0),
+            Shape::Straight | Shape::Channel(_) => 0,
+        };
+        homes.insert(p, (leg, None));
+        let Some(&[a, b]) = corners.windows(2).nth(leg) else {
+            continue;
+        };
+        let level = a.1 == b.1;
+        // Beside an upright line in a container, the label needs the container that wide: the
+        // boxes at its ends widen it. Outside every container the canvas grows instead.
+        if !level && plan.grid.is_some() {
+            let pen = plan.pen;
+            let beside = add(
+                add(text.width, pen.label_gap),
+                add(pen.label_gap, pen.label_gap),
+            );
+            let width = sub(add(beside, beside), add(pen.label_margin, pen.label_margin));
+            for end in [&plan.decl.from.value, &plan.decl.to.value] {
+                need.require_box(end, to_i32(even_up(width.max(0))), 0);
+            }
+        }
+        let head = leg.saturating_add(1) == legs;
+        let wanted = label_need(plan.pen, text, level, head);
+        let (longest, middle) = stretches(measured, arrangement, plan, a, b);
+        let short = if longest >= wanted {
+            0
+        } else {
+            sub(wanted, middle)
+        };
+        if short > 0
+            && let Some(gap) = gap_between(plan, level)
+        {
+            let (start, end) = gap_size(arrangement, plan.grid, level, gap);
+            require_gap(
+                &mut need,
+                plan.grid,
+                level,
+                gap,
+                up_whole(add(sub(end, start), short)),
+            );
+        }
+    }
+    align_homes(measured, plans, &points, &mut homes);
     Geometry {
         points,
+        homes,
         need,
         misfits,
     }
@@ -928,7 +1305,7 @@ fn draw(
                 points: drawn,
                 radius,
                 width,
-                color: plan.color,
+                color: plan.color.line,
             },
         });
         if let Some(head) = head {
@@ -942,7 +1319,7 @@ fn draw(
                 item: mark,
                 kind: OpKind::Polygon {
                     points: head.iter().map(|&p| point(p)).collect(),
-                    fill: plan.color,
+                    fill: plan.color.line,
                 },
             });
         }
@@ -1030,6 +1407,83 @@ fn misfit(
     diagnostic
 }
 
+/// Puts every edge's label beside its route, in the order of the edges.
+fn label(
+    measured: &Measured<'_>,
+    arrangement: &mut Arrangement,
+    out: &mut Out,
+    plans: &[Plan<'_>],
+    geometry: &Geometry,
+    routed: &[usize],
+) -> Result<(), Vec<Diagnostic>> {
+    let mut found = Vec::new();
+    let mut canvas = arrangement.canvas;
+    for (edge, &p) in routed.iter().enumerate() {
+        let Some(plan) = plans.get(p) else { continue };
+        let (Some(text), Some(Some(points)), Some(&(leg, home))) = (
+            measured.labels.get(&plan.number),
+            geometry.points.get(p),
+            geometry.homes.get(&p),
+        ) else {
+            continue;
+        };
+        let count = points.len().saturating_sub(1);
+        let forced = plan
+            .decl
+            .label_at
+            .as_ref()
+            .map(|at| (at, at.value.get().saturating_sub(1)));
+        if let Some((at, leg)) = forced
+            && leg >= count
+        {
+            let mut diagnostic = Diagnostic::new(
+                Code::S013,
+                format!(
+                    "{} is {}, and the route has {count} legs, counted from 1 at 'from'.",
+                    at.path,
+                    at.value.get()
+                ),
+            );
+            let item = ItemRef::EdgeLabel(plan.number);
+            diagnostic
+                .subjects
+                .push(measured.figure.subject(Some(&item), &at.path, at.span));
+            found.push(diagnostic);
+            continue;
+        }
+        let pen = plan.pen;
+        let offset = plan
+            .decl
+            .label_offset
+            .as_ref()
+            .map_or((0, 0), |o| (i64::from(o.value.x), i64::from(o.value.y)));
+        let wanted = labels::Wanted {
+            text,
+            color: plan.color.text,
+            edge,
+            number: plan.number,
+            points,
+            leg,
+            home,
+            forced: forced.map(|(_, leg)| leg),
+            offset,
+            stroke: pen.width,
+            gap: pen.label_gap,
+            margin: pen.label_margin,
+            head: pen.head_length,
+        };
+        let containers: BTreeSet<usize> = (0..out.items.len())
+            .filter(|&i| {
+                matches!(out.what(i), Some(ItemRef::Box(name))
+                    if measured.boxes.get(name).is_some_and(|b| b.decl.container.is_some()))
+            })
+            .collect();
+        labels::place(out, &|i| containers.contains(&i), &mut canvas, &wanted);
+    }
+    arrangement.canvas = canvas;
+    if found.is_empty() { Ok(()) } else { Err(found) }
+}
+
 /// Places the figure with its edges.
 pub(crate) fn place(measured: &Measured<'_>) -> Result<Placed, Vec<Diagnostic>> {
     let mut plans = plans(measured)?;
@@ -1038,7 +1492,7 @@ pub(crate) fn place(measured: &Measured<'_>) -> Result<Placed, Vec<Diagnostic>> 
     loop {
         let mut demand = Demand::default();
         let mut round = 0_usize;
-        let (arrangement, found) = loop {
+        let (mut arrangement, found) = loop {
             let arrangement = measured.arrange(&demand)?;
             let found = geometry(measured, &arrangement, &plans);
             let mut more = demand.clone();
@@ -1109,6 +1563,14 @@ pub(crate) fn place(measured: &Measured<'_>) -> Result<Placed, Vec<Diagnostic>> 
                 advance(measured, &mut plans, which, &mut lost);
             }
             None if lost.is_empty() => {
+                label(
+                    measured,
+                    &mut arrangement,
+                    &mut out,
+                    &plans,
+                    &found,
+                    &routed,
+                )?;
                 return scene::finish(measured, &arrangement, out, edges);
             }
             None => return Err(lost),

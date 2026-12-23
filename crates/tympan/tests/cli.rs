@@ -238,7 +238,8 @@ fn an_edge_is_drawn_and_its_route_listed() {
     let (status, out) = tympan(&dir, &arguments);
     assert_eq!(status, 0);
     let geometry = report(&out)["geometry"].clone();
-    // The line ends at the base of its head, on the level it left at.
+    // The route runs from border to border, on one level, though the drawn line stops under
+    // its head.
     let routes = geometry["routes"].as_array().unwrap();
     assert_eq!(routes.len(), 1);
     assert_eq!(routes[0]["id"], "edge[0]");
@@ -248,4 +249,11 @@ fn an_edge_is_drawn_and_its_route_listed() {
     let items = geometry["items"].as_array().unwrap();
     let of = |id: &str| items.iter().filter(|i| i["id"] == id).count();
     assert_eq!((of("edge[0]"), of("edge[0].mark")), (1, 1));
+    let rect = |id: &str, field: &str| {
+        let item = items.iter().find(|i| i["id"] == id).unwrap();
+        item["rect"][field].as_f64().unwrap()
+    };
+    let x = |point: usize| points[point][0].as_f64().unwrap();
+    assert_eq!(x(0), rect("a", "x") + rect("a", "width"));
+    assert_eq!(x(1), rect("b", "x"));
 }

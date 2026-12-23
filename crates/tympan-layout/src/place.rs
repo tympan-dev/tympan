@@ -17,6 +17,7 @@ use tympan_model::text::{Measure, TextError};
 
 use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
 use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps, open_gaps};
+use crate::labels::Text;
 use crate::of_file;
 
 /// Where one box is.
@@ -114,6 +115,8 @@ pub(crate) struct Measured<'a> {
     /// its capitals rather than of its line.
     pub title_lift: i64,
     pub boxes: BTreeMap<&'a Name, MeasuredBox<'a>>,
+    /// The label of each edge that has one, by the edge's number.
+    pub labels: BTreeMap<usize, Text>,
     /// The figure's grid first, and every container's after the grid that holds it.
     pub grids: Vec<(Option<&'a Name>, &'a Grid)>,
 }
@@ -157,11 +160,12 @@ impl<'a> Measured<'a> {
             next = next.saturating_add(1);
         }
 
-        // The title, then an item for each box, label and note at most.
+        // The title, then an item for each box, label and note, and for each edge's label.
         let items = figure.boxes.iter().fold(1_usize, |n, b| {
             n.saturating_add(2)
                 .saturating_add(usize::from(b.note.is_some()))
         });
+        let items = items.saturating_add(figure.edges.len());
         if items > ITEM_LIMIT {
             found.push(of_file(
                 figure,
@@ -187,6 +191,8 @@ impl<'a> Measured<'a> {
             }
         }
 
+        let labels = edge_labels(figure, kit, measure, &mut found);
+
         let title_lift = title
             .as_ref()
             .map_or(0, |title| above_capitals(title, &kit.text.title, measure));
@@ -199,6 +205,7 @@ impl<'a> Measured<'a> {
                 title,
                 title_lift: floor_whole(title_lift).clamp(0, top),
                 boxes,
+                labels,
                 grids,
             })
         } else {
@@ -566,6 +573,47 @@ fn cell(tracks: &[Track], first: usize, span: usize) -> (i64, i64) {
     let start = tracks.get(first).map_or(0, |t| i64::from(t.start));
     let end = tracks.get(last).map_or(start, |t| i64::from(t.end));
     (start, end)
+}
+
+/// Shapes every edge label that says something.
+fn edge_labels(
+    figure: &Figure,
+    kit: &Kit,
+    measure: &dyn Measure,
+    found: &mut Vec<Diagnostic>,
+) -> BTreeMap<usize, Text> {
+    let mut labels = BTreeMap::new();
+    for (number, edge) in figure.edges.iter().enumerate() {
+        let Some(label) = edge.label.as_ref().filter(|l| !l.value.trim().is_empty()) else {
+            continue;
+        };
+        let item = ItemRef::EdgeLabel(number);
+        let style = match &edge.text {
+            Some(name) => {
+                let style = kit.text_style(name.value.as_str());
+                if style.is_none() {
+                    let mut diagnostic = Diagnostic::new(
+                        Code::K003,
+                        format!("The kit '{}' has no text role '{}'.", kit.name, name.value),
+                    );
+                    diagnostic
+                        .subjects
+                        .push(figure.subject(Some(&item), &name.path, name.span));
+                    found.push(diagnostic);
+                }
+                style
+            }
+            None => Some(&kit.text.edge),
+        };
+        let Some(style) = style else { continue };
+        match Text::shape(&label.value, style, measure) {
+            Ok(text) => {
+                labels.insert(number, text);
+            }
+            Err(error) => found.push(text_fault(figure, &item, label, error)),
+        }
+    }
+    labels
 }
 
 /// The room between the top of a caption and the top of a capital on its first line. The
