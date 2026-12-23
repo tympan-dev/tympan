@@ -287,12 +287,17 @@ impl Around {
 
     /// Whether a straight stub from a box's port to `to` runs into something.
     pub(crate) fn stub_blocked(&self, port: Point, to: Point) -> bool {
+        self.stub_within(port, to, 1024)
+    }
+
+    /// Whether the stub meets a box, or comes within `passing` of a heading.
+    fn stub_within(&self, port: Point, to: Point, passing: i64) -> bool {
         let ground = Ground {
             obstacles: self
                 .others
                 .iter()
                 .copied()
-                .chain(self.headings.iter().map(|&h| grown(sides_of(h), 1024)))
+                .chain(self.headings.iter().map(|&h| grown(sides_of(h), passing)))
                 .collect(),
             ..Ground::default()
         };
@@ -379,14 +384,16 @@ impl Around {
         Some(search::corners(&all))
     }
 
-    /// A place along a side of `name`'s box, near `at`, from which a stub clears the headings.
+    /// A place along a side of `r`, near `at`, from which a stub passes the headings by the
+    /// first of the distances `passing` that the side has a place for. `None` when `at` will
+    /// do, or nothing is better.
     pub(crate) fn clear_port(
         &self,
         r: Rect,
         side: Side,
         at: i64,
         stub: i64,
-        inset: i64,
+        (inset, passing): (i64, &[i64]),
     ) -> Option<i64> {
         let (x0, y0, x1, y1) = sides_of(r);
         let along_x = !sideways(side);
@@ -395,7 +402,7 @@ impl Around {
         } else {
             (add(y0, inset), sub(y1, inset))
         };
-        let blocked = |at: i64| {
+        let blocked = |at: i64, by: i64| {
             let port = match side {
                 Side::N => (at, y0),
                 Side::E => (x1, at),
@@ -408,23 +415,29 @@ impl Around {
                 Side::S => (at, add(y1, stub)),
                 Side::W => (sub(x0, stub), at),
             };
-            self.stub_blocked(port, to)
+            self.stub_within(port, to, by)
         };
-        if !blocked(at) {
-            return None;
+        for &by in passing {
+            if !blocked(at, by) {
+                return None;
+            }
+            let found = self
+                .headings
+                .iter()
+                .flat_map(|&h| {
+                    let (hx0, hy0, hx1, hy1) = sides_of(h);
+                    let (from, to) = if along_x { (hx0, hx1) } else { (hy0, hy1) };
+                    // The search that follows wants 4 units, so no nearer than 5.
+                    let off = by.max(5 * 1024);
+                    [up_whole(add(to, off)), floor_whole(sub(from, off))]
+                })
+                .chain([floor_whole(high), up_whole(low)])
+                .filter(|&c| low <= c && c <= high && !blocked(c, by))
+                .min_by_key(|&c| sub(c, at).saturating_abs());
+            if found.is_some() {
+                return found;
+            }
         }
-        self.headings
-            .iter()
-            .flat_map(|&h| {
-                let (hx0, hy0, hx1, hy1) = sides_of(h);
-                let (from, to) = if along_x { (hx0, hx1) } else { (hy0, hy1) };
-                [
-                    up_whole(add(to, 5 * 1024)),
-                    floor_whole(sub(from, 5 * 1024)),
-                ]
-            })
-            .chain([floor_whole(high), up_whole(low)])
-            .filter(|&c| low <= c && c <= high && !blocked(c))
-            .min_by_key(|&c| sub(c, at).saturating_abs())
+        None
     }
 }

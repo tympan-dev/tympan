@@ -9,6 +9,7 @@ use tympan_layout::layout;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::{BoxDecl, Container, EdgeDecl, FigureParts, Lane};
+use tympan_model::id::ItemRef;
 use tympan_model::kit::{ArrowHead, Kit, KitParts};
 use tympan_model::placed::Placed;
 use tympan_model::span::Span;
@@ -169,4 +170,66 @@ fn edges_of_one_trunk_leave_as_one_line() {
     // Both from one port, parting at the turn.
     assert_eq!(found[0][0], found[1][0], "{found:?}");
     assert!(placed.scene().edges.iter().all(|e| e.trunk == Some(0)));
+}
+
+#[test]
+fn a_self_loop_leaves_a_straight_line_in_the_middle_of_its_side() {
+    // Straight lines end on both sides of b, so whichever corner the loop takes has one.
+    let placed = place(with(
+        &["a b c"],
+        boxes("abc"),
+        &[("a", "b", None), ("b", "c", None), ("b", "b", None)],
+    ));
+    let routes = routes(&placed);
+    let middle = routes[0][0].1;
+    assert_eq!(routes[1][0].1, middle, "{routes:?}");
+    // The boxes are 52 tall: the lines run half way down, and the loop comes back above.
+    let end = routes[2].last().expect("an end").1;
+    assert_eq!(middle - routes[2][0].1, 26, "{routes:?}");
+    assert!(end < middle, "{routes:?}");
+}
+
+#[test]
+fn a_self_loop_takes_a_corner_no_straight_line_uses() {
+    let placed = place(with(
+        &["a b"],
+        boxes("ab"),
+        &[("a", "b", None), ("a", "a", None)],
+    ));
+    let routes = routes(&placed);
+    // Out of the top and back into the left side.
+    let (first, last) = (routes[1][0], routes[1][routes[1].len() - 1]);
+    assert!(last.0 < first.0 && last.1 < routes[0][0].1, "{routes:?}");
+}
+
+#[test]
+fn a_line_keeps_the_kit_clearance_from_a_heading_it_passes() {
+    let mut office = leaf("o", "wwwwwwwwww");
+    office.container = Some(Container {
+        grid: grid(&["a"]),
+        heading: None,
+    });
+    let placed = place(with(
+        &["o d"],
+        vec![office, leaf("a", "abcdefghij"), leaf("d", "ab")],
+        &[("d", "a", Some(Lane::Above))],
+    ));
+    let rect = |id: &str| {
+        let what = ItemRef::Box(name(id));
+        let index = placed
+            .items()
+            .iter()
+            .position(|r| *r == what)
+            .expect("a box");
+        placed.scene().items[index].rect
+    };
+    // The heading is ten characters of 7 units, from the container's padding and border.
+    let heading_ends = rect("o").x0 / U + 21 + 70;
+    let found = &routes(&placed)[0];
+    let down = found[found.len() - 1].0;
+    assert!(
+        down >= heading_ends + 12,
+        "{found:?}, heading ends {heading_ends}"
+    );
+    assert!(down < rect("a").x1 / U, "{found:?}");
 }

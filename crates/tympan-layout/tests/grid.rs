@@ -510,3 +510,44 @@ fn rows_beside_a_tall_box_line_up_with_it() {
     let (a, b, t) = beside(true);
     assert_eq!((a.y0 - t.y0, t.y1 - b.y1), (16 * U, 16 * U));
 }
+
+#[test]
+fn boxes_in_one_row_are_as_tall_as_the_tallest() {
+    let mut noted = leaf("b", "ab");
+    noted.note = Some(at("cd".to_owned(), "box.b.note"));
+    let mut fixed = leaf("c", "ab");
+    fixed.height = Some(at(40 * U, "box.c.height"));
+    let placed = place(parts(
+        &["a b c o d", "a . . . ."],
+        vec![
+            leaf("a", "ab"),
+            noted,
+            fixed,
+            container("o", "", &["e", "f"]),
+            leaf("e", "ab"),
+            leaf("f", "ab"),
+            leaf("d", "ab"),
+        ],
+    ));
+    let height = |id: &str| boxed(&placed, id).y1 - boxed(&placed, id).y0;
+    assert_eq!(height("d"), height("b"));
+    assert_eq!(height("c"), 40 * U);
+    // The container neither gives its height nor takes one, and a box over two rows keeps
+    // its own.
+    assert!(height("o") > height("b"));
+    assert_eq!(height("a"), height("e"));
+    assert!(height("e") < height("b"));
+}
+
+#[test]
+fn a_box_over_three_rows_is_centred_on_the_middle_one() {
+    let mut noted = leaf("a", "ab");
+    noted.note = Some(at("cd".to_owned(), "box.a.note"));
+    let placed = place(parts(
+        &["a m", "b m", "c m"],
+        vec![noted, leaf("b", "ab"), leaf("c", "ab"), leaf("m", "ab")],
+    ));
+    let middle = |id: &str| boxed(&placed, id).y0 + boxed(&placed, id).y1;
+    assert_eq!(middle("m"), middle("b"));
+    assert_ne!(middle("a") + middle("c"), 2 * middle("b"));
+}
