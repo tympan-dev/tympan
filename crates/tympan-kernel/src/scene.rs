@@ -12,6 +12,9 @@ use crate::{CANVAS_LIMIT_UNITS, SUBUNITS_PER_UNIT};
 /// The most items a scene may hold. It bounds the pairwise rules at about 2^24 tests.
 pub const ITEM_LIMIT: usize = 4096;
 
+/// The most exceptions a scene may declare. It bounds the findings the checker can return.
+pub const ALLOW_LIMIT: usize = 65_536;
+
 /// The largest canvas side in sub-units.
 pub const CANVAS_LIMIT: i32 = CANVAS_LIMIT_UNITS * SUBUNITS_PER_UNIT;
 
@@ -130,6 +133,8 @@ pub struct Finding {
 pub enum Refusal {
     /// More than [`ITEM_LIMIT`] items.
     TooManyItems,
+    /// More than [`ALLOW_LIMIT`] exceptions.
+    TooManyAllows,
     /// A negative clearance.
     NegativeClearance,
     /// The canvas is malformed, out of range or larger than [`CANVAS_LIMIT`] on a side.
@@ -180,6 +185,9 @@ pub fn admit(whole: Scene) -> Result<Admitted, Refusal> {
 fn first_refusal(whole: &Scene) -> Option<Refusal> {
     if whole.items.len() > ITEM_LIMIT {
         return Some(Refusal::TooManyItems);
+    }
+    if whole.allows.len() > ALLOW_LIMIT {
+        return Some(Refusal::TooManyAllows);
     }
     if whole.clearance < 0 {
         return Some(Refusal::NegativeClearance);
@@ -426,6 +434,12 @@ mod tests {
         assert_eq!(
             refusal(|s| s.items.resize(ITEM_LIMIT + 1, extra)),
             Some(Refusal::TooManyItems)
+        );
+        let excused = good().allows[0];
+        assert_eq!(refusal(|s| s.allows.resize(ALLOW_LIMIT, excused)), None);
+        assert_eq!(
+            refusal(|s| s.allows.resize(ALLOW_LIMIT + 1, excused)),
+            Some(Refusal::TooManyAllows)
         );
         assert_eq!(
             refusal(|s| s.clearance = -1),
