@@ -1,7 +1,7 @@
 //! The command line's arguments, parsed by hand: a handful of options does not pay for a
 //! dependency.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
 use crate::markdown::{self, MdJob};
@@ -15,6 +15,7 @@ usage:
   tympan md check FILE.md...               exit 1 if any of them is out of date
   tympan explain CODE                      the catalogue entry for a diagnostic code
   tympan guide [TOPIC]                     how to write and refine a figure; read it first
+  tympan kit check DIR [-o OUT.svg|.png]   read a kit alone, and draw its specimen
   tympan schema figure|kit                 the JSON Schema of a figure or a kit
   tympan --version | --help
 
@@ -81,11 +82,23 @@ pub enum Command {
     Version,
     /// The guide, or the part of it that is named.
     Guide(Option<String>),
+    KitCheck(KitJob),
     /// The JSON Schema of the format that is named.
     Schema(String),
     Explain(String),
     Run(Job),
     Md(MdJob),
+}
+
+/// What `kit check` was asked for.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct KitJob {
+    /// The kit's directory.
+    pub kit: PathBuf,
+    /// Where the specimen is drawn: a picture to each theme, and the figure beside them.
+    pub out: Option<PathBuf>,
+    pub format: Format,
+    pub deny_warnings: bool,
 }
 
 /// Parses the arguments after the program's name, or says what is wrong with them.
@@ -103,6 +116,10 @@ pub fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
             )),
             _ => Err("'guide' takes at most one topic, such as charts.".to_owned()),
         },
+        Some("kit") => match arguments.next().as_deref().and_then(OsStr::to_str) {
+            Some("check") => kit_check(arguments).map(Command::KitCheck),
+            _ => Err("'kit' has one command: 'tympan kit check DIR'.".to_owned()),
+        },
         Some("schema") => match (arguments.next(), arguments.next()) {
             (Some(format), None) => Ok(Command::Schema(format.to_string_lossy().into_owned())),
             _ => Err("'schema' takes one format: figure or kit.".to_owned()),
@@ -119,6 +136,47 @@ pub fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
             first.to_string_lossy()
         )),
     }
+}
+
+fn kit_check(mut arguments: impl Iterator<Item = OsString>) -> Result<KitJob, String> {
+    let (mut kit, mut out, mut format) = (None, None, None);
+    let mut deny_warnings = false;
+    while let Some(argument) = arguments.next() {
+        match argument.to_str() {
+            Some(name @ ("-o" | "--output")) => {
+                let value = arguments.next().filter(|v| !v.is_empty());
+                let value = value.ok_or_else(|| format!("'{name}' needs a value."))?;
+                once(name, &mut out, PathBuf::from(value))?;
+            }
+            Some(name @ "--format") => {
+                let given = match arguments.next().as_deref().and_then(OsStr::to_str) {
+                    Some("json") => Format::Json,
+                    Some("text") => Format::Text,
+                    _ => return Err("'--format' is json or text.".to_owned()),
+                };
+                once(name, &mut format, given)?;
+            }
+            Some("--deny-warnings") => deny_warnings = true,
+            Some(option) if option.starts_with('-') => {
+                return Err(format!("'{option}' is not an option of 'kit check'."));
+            }
+            _ if kit.is_none() => kit = Some(PathBuf::from(argument)),
+            _ => return Err("'kit check' takes one kit directory.".to_owned()),
+        }
+    }
+    let kit = kit.ok_or("No kit directory was given.")?;
+    let drawable = out
+        .as_deref()
+        .is_none_or(|o: &Path| o.extension().is_some_and(|e| e == "svg" || e == "png"));
+    if !drawable {
+        return Err("The specimen is written as OUT.svg or OUT.png.".to_owned());
+    }
+    Ok(KitJob {
+        kit,
+        out,
+        format: format.unwrap_or(Format::Json),
+        deny_warnings,
+    })
 }
 
 fn alone(command: Command, next: Option<OsString>) -> Result<Command, String> {

@@ -11,6 +11,7 @@ mod args;
 mod command;
 mod files;
 mod human;
+mod kit;
 mod markdown;
 mod themes;
 

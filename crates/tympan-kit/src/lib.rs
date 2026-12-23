@@ -126,6 +126,13 @@ pub fn resolve(files: &dyn KitFiles, theme: &str) -> Result<Kit, Vec<Diagnostic>
     read::resolve(files, theme, &[], &mut Vec::new())
 }
 
+/// The names of the themes of the kit whose files are `files`, in the order a kit gives them; none
+/// where `kit.toml` cannot be read, which [`resolve`] reports.
+#[must_use]
+pub fn themes(files: &dyn KitFiles) -> Vec<String> {
+    read::themes(files)
+}
+
 /// A kit, and which of the stated colours it refused, by their place in the list.
 pub type Resolved = (Kit, Vec<(usize, Refused)>);
 

@@ -12,7 +12,7 @@ use tympan_engine::{
 use crate::args::{self, Command, Format, Job, Output, USAGE};
 use crate::files::{self, DirData, DirKit};
 use crate::human;
-use crate::{markdown, themes};
+use crate::{kit, markdown, themes};
 
 /// The authoring guide, carried in the binary so that it is there wherever Tympan is.
 const GUIDE: &str = include_str!("../../../docs/guide.md");
@@ -66,6 +66,7 @@ pub fn execute(arguments: Vec<OsString>) -> Printed {
             env!("TYMPAN_COMMIT_SUFFIX")
         )),
         Ok(Command::Guide(topic)) => guide(topic.as_deref()),
+        Ok(Command::KitCheck(job)) => kit::check(&job),
         Ok(Command::Schema(format)) => schema(&format),
         Ok(Command::Explain(code)) => explain(&code),
         Ok(Command::Run(job)) => carry_out(&job),
