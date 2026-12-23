@@ -7,6 +7,13 @@ pre-release and Linux x86_64 only.
 
 The first render: figures of boxes, containers and edges between neighbours.
 
+### Changed
+
+- Figures with many edges route far faster, and draw the same. A figure whose routes would take
+  more than a fixed amount of work to find is refused with S016 within about a second instead of
+  running for minutes, and tried fixes are not run again for it
+  ([#79](https://github.com/tympan-dev/tympan/issues/79)).
+
 ### Added
 
 - A failing report now offers **fixes that were tried**: each is the bytes of the source to
