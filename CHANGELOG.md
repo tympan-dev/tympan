@@ -84,6 +84,13 @@ on Linux x86_64 only.
   under it. Text moves by less than a unit and no figure changes size
   ([#188](https://github.com/tympan-dev/tympan/issues/188)).
 
+- Small text is crisp: the top of the lowercase and the top of the capitals stand on pixel
+  edges, as baselines do, in a PNG, a GIF and an SVG with `--snap-width` at the size exported,
+  and in the plain SVG at the figure's own size. Only heights move, by half a pixel at most;
+  widths, places and the size of every box and canvas stay. Formulas, and type whose capitals
+  are under four pixels, are drawn as before. The `rect` of a label in `--geometry` is that of
+  the fitted letters ([#189](https://github.com/tympan-dev/tympan/issues/189)).
+
 ### Fixed
 
 - A line refused for want of a place on an outline (G017) says which side, and which edge holds

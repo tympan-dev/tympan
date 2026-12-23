@@ -187,7 +187,8 @@ fn look(seed: u64, n: usize, charts: &[(String, Vec<u8>)]) -> Looked {
         looked.painted += 1;
         alone(name, &subject, &fonts, &mut looked.faults);
         of_a_chart(name, &subject, &fonts, &mut looked.faults);
-        in_the_svg(name, &subject, &file, &mut looked.faults);
+        let (drawing, scene) = (subject.placed.drawing(), subject.placed.scene());
+        in_the_svg(name, drawing, scene, &file, &mut looked.faults);
         let width = 200 + Rng(n as u64).below(1400) as u32;
         for width in [None, Some(width)] {
             at_width(

@@ -7,8 +7,9 @@ use skrifa::metrics::Metrics;
 use skrifa::outline::DrawSettings;
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 use tympan_model::kit::FontId;
-use tympan_model::text::{FontInstance, Outline};
+use tympan_model::text::{FontInstance, Lines, Outline};
 
+use crate::heights;
 use crate::outline::{self, Bounds, Recorder};
 
 /// A font file that has outlines and can be shaped with.
@@ -108,6 +109,17 @@ impl<'a> Located<'a> {
         let metrics = self.tables.glyph_metrics(Size::unscaled(), self.location());
         let width = metrics.advance_width(GlyphId::from(glyph))?;
         Some(i64::from(outline::whole(width.ceil())?))
+    }
+
+    /// The lines the letters of this cut share; `None` for a font without the letters they
+    /// are measured from.
+    pub(crate) fn lines(&self) -> Option<Lines> {
+        let charmap = self.tables.charmap();
+        let outline = |c: char| {
+            let id = u16::try_from(charmap.map(c)?.to_u32()).ok()?;
+            self.draw(id).map(|(outline, _)| outline)
+        };
+        heights::lines(&outline('x')?, &outline('H')?, &outline('o')?)
     }
 
     /// The glyph's path and the box of its points; no box for a blank glyph.

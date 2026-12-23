@@ -134,7 +134,7 @@ changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
   canvas: 770 x 281 -> 858 x 281
   what the edit names:
-    resized edge[1].label: 66.04 x 13.48 -> 154.04 x 13.48, its corner 0.07 left
+    resized edge[1].label: 66.04 x 13.68 -> 154.04 x 13.68, its corner 0.07 left
     same path, new lengths: edge[1]
   what followed:
     moved 88 right: edge[2], edge[3], press, dispatch, paper
@@ -170,7 +170,7 @@ changes against before.toml:
   source: figure.column_gap added ["fit", 104, "fit"]
   source: edge[1].label "signed off" -> "signed off\nby the client"
   what the edit names:
-    resized edge[1].label: 66.04 x 13.48 -> 82.7 x 31.31, its corner 8.21 left, 18 up
+    resized edge[1].label: 66.04 x 13.68 -> 82.7 x 31.51, its corner 8.21 left, 18 up
   unmoved: 13 other(s)
 ```
 
@@ -218,7 +218,7 @@ $ tympan check broken.toml --format text
 broken.toml: failed, 2 error(s), 0 warning(s), canvas 366 x 128
 
 error G004 label-overflow at broken.toml:5:9
-  The label "Front desk of the library" of box 'desk' is 57.08 units wider than the room reserved for it (195.08 x 16.07 against 138 x 24) and sticks out by 28.11 units on the left and 28.98 units on the right (set here: width = 180 on 'desk').
+  The label "Front desk of the library" of box 'desk' is 57.08 units wider than the room reserved for it (195.08 x 16.5 against 138 x 24) and sticks out by 28.11 units on the left and 28.98 units on the right (set here: width = 180 on 'desk').
   fix: Set box.desk.width from 180 to 238 (line 5): tried, ok
   fix: Remove box.desk.width = 180 (line 5): tried, ok
 

@@ -146,7 +146,7 @@ impl Block {
                 Flush::Center => sub(0, half(visible)),
                 Flush::Right => sub(0, visible),
             };
-            let ink = shaped.ink;
+            let ink = shaped.unfitted;
             let inked = ink.x0 < ink.x1 && ink.y0 < ink.y1;
             let mut top = add(block.height, over);
             let mut baseline = add(
@@ -206,8 +206,11 @@ fn parting(label: &Block, note: &Block, apart: i64, style: Option<&TextStyle>) -
     if last.shaped.under <= 0 && first.shaped.over <= 0 {
         return 0;
     }
-    let lowest = add(last.baseline, i64::from(last.shaped.ink.y1));
-    let highest = add(add(apart, first.baseline), i64::from(first.shaped.ink.y0));
+    let lowest = add(last.baseline, i64::from(last.shaped.unfitted.y1));
+    let highest = add(
+        add(apart, first.baseline),
+        i64::from(first.shaped.unfitted.y0),
+    );
     up_whole(sub(air(style), sub(highest, lowest))).max(0)
 }
 
@@ -373,18 +376,20 @@ mod air_tests {
     impl Measure for Tall {
         fn shape(&self, line: &str, _: &TextStyle) -> Result<Line, TextError> {
             let over = if line.contains('^') { EM } else { 0 };
+            let ink = Rect {
+                x0: 0,
+                y0: -(EM * 7 / 10) - over,
+                x1: EM,
+                y1: EM / 4,
+            };
             Ok(Line {
                 parts: Vec::new(),
                 advance: EM,
                 em: EM,
                 ascent: EM * 3 / 4 + over,
                 descent: EM / 4,
-                ink: Rect {
-                    x0: 0,
-                    y0: -(EM * 7 / 10) - over,
-                    x1: EM,
-                    y1: EM / 4,
-                },
+                ink,
+                unfitted: ink,
                 over,
                 under: 0,
             })
@@ -408,7 +413,10 @@ mod air_tests {
         let (label, note) = (made.label.expect("label"), made.note.expect("note"));
         let lowest = add(made.label_top, label.lines[0].baseline + i64::from(EM / 4));
         let highest = add(made.note_top, note.lines[0].baseline);
-        sub(add(highest, i64::from(note.lines[0].shaped.ink.y0)), lowest)
+        sub(
+            add(highest, i64::from(note.lines[0].shaped.unfitted.y0)),
+            lowest,
+        )
     }
 
     /// A label over `note`, in one style.
