@@ -168,7 +168,7 @@ pub fn a_route() -> Op {
 
 pub fn an_arrowhead() -> Op {
     Op {
-        item: 4,
+        item: 6,
         kind: OpKind::Polygon {
             points: vec![
                 u(260, 174),
@@ -182,7 +182,7 @@ pub fn an_arrowhead() -> Op {
 
 pub fn a_line_of_text() -> Op {
     Op {
-        item: 5,
+        item: 7,
         kind: OpKind::Glyphs {
             run: run(&[1, 2, 3, 0, 1, 3], 24 * U),
             origin: u(48, 64),
@@ -216,7 +216,7 @@ pub fn a_symbol() -> Op {
     ];
     let stop = |at, color| Stop { at, color };
     Op {
-        item: 6,
+        item: 8,
         kind: OpKind::Symbol {
             origin: u(260, 204),
             shapes: vec![

@@ -6,11 +6,10 @@
 //!
 //! - a box's border is painted inside its rectangle, as the whole shape in the border's colour
 //!   with the inside painted over it, so no half widths and no seam at the outer edge;
-//! - a route is stroked with butt ends, centred on its points. A segment item is exactly as
-//!   wide as its stroke ([kernel RFC, "The segment convention"]), so a bend's arc may have a
-//!   radius of at most half the stroke width, and half of each adjoining leg: a wider arc
-//!   leaves both segments on the inner side of the turn, where nothing was checked. An odd
-//!   width in sub-units is drawn one sub-unit thinner, for the same reason;
+//! - a route is stroked with butt ends, centred on its points, with the bends of
+//!   [`tympan_model::drawing::bends`], whose ink the scene holds as marks. A segment item is
+//!   exactly as wide as its stroke ([kernel RFC, "The segment convention"]), so an odd width in
+//!   sub-units is drawn one sub-unit thinner;
 //! - a glyph's outline is defined once and placed with `<use>`, in font units, under one exact
 //!   transform for its line.
 //!
@@ -21,7 +20,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use tympan_kernel::geom::{height, width};
-use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::drawing::{Drawing, Op, OpKind, bends};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
 use tympan_model::text::{FontInstance, Outlines, Run};
@@ -186,15 +185,9 @@ impl Writer<'_> {
         if width <= 0 || points.len() < 2 {
             return;
         }
-        // The elbow stays inside the two segments only up to this radius.
-        let radius = radius.min(half(width));
         let mut d = format!("M{}", pair(*first));
-        for ((before, corner), after) in points
-            .iter()
-            .zip(points.iter().skip(1))
-            .zip(points.iter().skip(2))
-        {
-            match bend(*before, *corner, *after, radius) {
+        for (corner, bend) in points.iter().skip(1).zip(bends(points, radius, width)) {
+            match bend {
                 Some(b) => d.push_str(&format!(
                     "L{}A{r} {r} 0 0 {} {}",
                     pair(b.enter),
@@ -325,50 +318,6 @@ impl Writer<'_> {
         }
         self.gradients.push(paint.clone());
         id
-    }
-}
-
-/// A rounded corner of a route: the straight leg ends at `enter`, the next starts at `leave`.
-struct Bend {
-    enter: Point,
-    leave: Point,
-    radius: i32,
-    clockwise: bool,
-}
-
-/// The arc at `corner`, or `None` where the line stays sharp or does not turn. Its radius is at
-/// most half of each leg, so two bends never share any of one.
-fn bend(before: Point, corner: Point, after: Point, radius: i32) -> Option<Bend> {
-    let (ix, iy, length_in) = leg(before, corner)?;
-    let (ox, oy, length_out) = leg(corner, after)?;
-    let turn = ix.saturating_mul(oy).saturating_sub(iy.saturating_mul(ox));
-    let radius = radius.min(half(length_in)).min(half(length_out));
-    if turn == 0 || radius <= 0 {
-        return None;
-    }
-    Some(Bend {
-        enter: Point {
-            x: corner.x.saturating_sub(ix.saturating_mul(radius)),
-            y: corner.y.saturating_sub(iy.saturating_mul(radius)),
-        },
-        leave: Point {
-            x: corner.x.saturating_add(ox.saturating_mul(radius)),
-            y: corner.y.saturating_add(oy.saturating_mul(radius)),
-        },
-        radius,
-        clockwise: turn > 0,
-    })
-}
-
-/// The direction and length of a horizontal or vertical leg; `None` for any other.
-fn leg(from: Point, to: Point) -> Option<(i32, i32, i32)> {
-    let dx = to.x.saturating_sub(from.x);
-    let dy = to.y.saturating_sub(from.y);
-    match (dx, dy) {
-        (0, 0) => None,
-        (_, 0) => Some((dx.signum(), 0, dx.saturating_abs())),
-        (0, _) => Some((0, dy.signum(), dy.saturating_abs())),
-        (_, _) => None,
     }
 }
 

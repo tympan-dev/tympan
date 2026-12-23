@@ -52,7 +52,7 @@ pub enum ItemRef {
     BoxLabel(Name),
     /// A box's note, the quieter second line.
     BoxNote(Name),
-    /// An edge's route: every segment of it.
+    /// An edge's route: every segment and every bend of it.
     Edge(usize),
     /// An edge's label.
     EdgeLabel(usize),
@@ -76,7 +76,7 @@ impl fmt::Display for ItemRef {
 
 /// For each kernel item, by its index in `Scene::items`, what it stands for
 /// ([architecture RFC, "Pipeline"]). Several items may stand for one thing: a route has one
-/// segment item per leg.
+/// segment item per leg and one mark item per bend.
 ///
 /// [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
