@@ -57,6 +57,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- `[figure.target]` is checked: type smaller than `min_pt` at `width_mm` is G011. Before, such a
+  figure was refused ([#35](https://github.com/tympan-dev/tympan/issues/35)).
+- Warnings, which never block a render: edges that cross (W001), labels too small on a page (W005),
+  and a bend that moving one box would remove, with the tried move as a fix (W006)
+  ([#35](https://github.com/tympan-dev/tympan/issues/35)).
 - Line charts from data: a figure with one `[chart.<id>]` draws up to eight series from a `.csv`
   file beside it or from columns in the figure, over numbers or dates, with gaps kept as gaps and
   values placed exactly. The report counts what was drawn and what the data lacks. New codes:

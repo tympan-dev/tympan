@@ -423,7 +423,9 @@ fn every_x002_names_a_width_that_works() {
                 continue;
             }
             refused += 1;
-            for diagnostic in outcome.report.diagnostics() {
+            // Warnings of taste come with the refusal and name no width.
+            let found = outcome.report.diagnostics().iter();
+            for diagnostic in found.filter(|d| d.code().to_string() == "X002") {
                 let passes = named_width(&diagnostic.message);
                 assert!(
                     at(source, passes).artifact.is_some(),

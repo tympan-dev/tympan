@@ -97,10 +97,18 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
   | `T` | Text: missing glyph, unshapeable run | error, exit 2 |
   | `G` | Geometry: the checker's rules G001 to G009, track misfit G010, declared type size not met G011, no route without a lane G012 | error, exit 1 |
   | `A` | Exceptions: an `[[allow]]` that matches nothing (A001) | error, exit 1 |
-  | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004 | warning |
+  | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006 (W002 to W004 are not given yet) | warning |
   | `X` | Export: output too large, snapping made a finding at this size, an embedded image out of date (X003) | error, exit 1 |
   | `M` | Markdown embedding: a marker, a path or a file that cannot be used (M001 to M003) | error, exit 2 |
   | `I` | Internal: Tympan could not finish. Never treat a missing report as clean | error, exit 2 |
+
+Warnings are few and sure, and are given only for a figure with no error. W001 names each pair of
+edges that cross. W005: shown 1000 pixels wide, the smallest label other than a heading is under
+10 pixels high; a figure with `[figure.target]` states its own requirement instead (G011). W006: an
+edge with two bends, alone on both of its box sides and not routed by hand, that aligning or nudging
+one of its boxes draws straight with nothing else bent more, no larger canvas and no more crossings.
+Its fix is the move that was tried. G011 is `em * width_mm * 720 >= min_pt * canvas * 254` in exact
+integers; it is computed in the engine until the kernel has `print` (theorem T6).
 
 - **Measurements are exact.** Numbers are scene units. Sub-units are 1/1024, so every value is an
   exact binary fraction and prints without rounding. **Messages are for reading**: a computed
