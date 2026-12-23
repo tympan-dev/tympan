@@ -67,6 +67,9 @@ pub enum Shape {
         rect: B,
         border: f64,
         outline: Vec<(f64, f64)>,
+        /// The outer edge of the border's ink at the mitred corners of a diamond, which
+        /// reaches further than half the border; empty for other shapes.
+        tips: Vec<(f64, f64)>,
     },
     /// A route: its straight legs and bends, in order, and its ends.
     Line {
@@ -434,12 +437,53 @@ fn shaped(element: &str) -> Shape {
             other => panic!("`{other}` in an outline: {d}"),
         }
     }
-    let rect = outline_bounds(d).grown(border / 2.0);
+    let mut rect = outline_bounds(d).grown(border / 2.0);
+    let tips = if outline.len() == 4 && !d.contains('C') {
+        mitred(&outline, border / 2.0)
+    } else {
+        Vec::new()
+    };
+    // Outward to the eighth of a unit that lengths are counted in.
+    for &(x, y) in &tips {
+        rect.add((x * 8.0).floor() / 8.0, (y * 8.0).floor() / 8.0);
+        rect.add((x * 8.0).ceil() / 8.0, (y * 8.0).ceil() / 8.0);
+    }
     Shape::Shaped {
         rect,
         border,
         outline,
+        tips,
     }
+}
+
+/// The corners of a convex polygon moved outward by `half` a stroke, joined as SVG joins them
+/// when no join is named: the two edges run on until they meet.
+fn mitred(corners: &[(f64, f64)], half: f64) -> Vec<(f64, f64)> {
+    let count = corners.len();
+    let area: f64 = (0..count)
+        .map(|i| {
+            let (a, b) = (corners[i], corners[(i + 1) % count]);
+            a.0 * b.1 - b.0 * a.1
+        })
+        .sum();
+    let turn = if area > 0.0 { 1.0 } else { -1.0 };
+    let outward = |a: (f64, f64), b: (f64, f64)| {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let length = dx.hypot(dy);
+        (turn * dy / length, -turn * dx / length)
+    };
+    (0..count)
+        .map(|i| {
+            let corner = corners[i];
+            let one = outward(corners[(i + count - 1) % count], corner);
+            let two = outward(corner, corners[(i + 1) % count]);
+            let scale = half / (1.0 + one.0 * two.0 + one.1 * two.1);
+            (
+                corner.0 + scale * (one.0 + two.0),
+                corner.1 + scale * (one.1 + two.1),
+            )
+        })
+        .collect()
 }
 
 fn symbol(element: &str) -> Shape {

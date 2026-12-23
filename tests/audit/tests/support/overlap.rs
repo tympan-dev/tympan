@@ -80,6 +80,8 @@ struct Framed<'a> {
     border: f64,
     /// The outline of a shaped box.
     outline: Option<Vec<(f64, f64)>>,
+    /// The outer tips of a diamond's mitred corners, where a line may end too.
+    tips: Vec<(f64, f64)>,
 }
 
 struct Words {
@@ -249,12 +251,14 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                     rect: *rect,
                     border: *border,
                     outline: None,
+                    tips: Vec::new(),
                 });
             }
             Shape::Shaped {
                 rect,
                 border,
                 outline,
+                tips,
             } => {
                 let ItemRef::Box(name) = what else {
                     panic!("an outline for {what}")
@@ -264,6 +268,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                     rect: *rect,
                     border: *border,
                     outline: Some(outline.clone()),
+                    tips: tips.clone(),
                 });
             }
             Shape::Symbol { ink } => {
@@ -764,9 +769,12 @@ fn on_box(parts: &Parts, point: (f64, f64), name: &Name) -> bool {
     parts.boxes.iter().any(|b| {
         b.name == name
             && on_border(point, b.rect)
-            && b.outline
-                .as_ref()
-                .is_none_or(|o| away(o, point) <= b.border.max(1.0))
+            && b.outline.as_ref().is_none_or(|o| {
+                // The same slack from the outer edge of a mitre as from any outline: a
+                // snapped line may sit half a pixel beside a diamond's point.
+                let slack = b.border.max(1.0);
+                away(o, point) <= slack || (!b.tips.is_empty() && away(&b.tips, point) <= slack)
+            })
     })
 }
 
