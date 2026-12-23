@@ -99,6 +99,8 @@ fn errors(found: &[Diagnostic]) -> BTreeMap<Key, usize> {
 struct Outcome {
     after: BTreeMap<Key, usize>,
     clean: bool,
+    /// What is wrong after and was not before: each error's subjects.
+    new: Vec<Vec<String>>,
     canvas: Option<Size>,
     errors: usize,
 }
@@ -106,7 +108,18 @@ struct Outcome {
 impl Outcome {
     /// Every one of `target` is gone and nothing is new.
     fn solves(&self, target: &[Key]) -> bool {
-        self.clean && target.iter().all(|k| !self.after.contains_key(k))
+        self.clean && self.gone(target)
+    }
+
+    fn gone(&self, target: &[Key]) -> bool {
+        target.iter().all(|k| !self.after.contains_key(k))
+    }
+
+    /// Every one of `target` is gone, and what is new is about other items: a fault that was
+    /// there already, met now that the run goes further.
+    fn uncovers(&self, target: &[Key]) -> bool {
+        let theirs: Vec<&String> = target.iter().flat_map(|(_, about)| about).collect();
+        self.gone(target) && self.new.iter().flatten().all(|a| !theirs.contains(&a))
     }
 }
 
@@ -123,6 +136,10 @@ struct Trial<'a> {
     most: usize,
     /// The routing work of the runs so far.
     work: u64,
+    /// The first run computed no scene, so that it did not look at everything.
+    stopped: bool,
+    /// Accept a fix that lets a stopped run go on and meet errors about other items.
+    uncovering: bool,
 }
 
 /// The source with `edits` made, `None` if they do not fit it.
@@ -156,9 +173,15 @@ impl Trial<'_> {
             .iter()
             .all(|(k, n)| self.before.get(k).is_some_and(|had| n <= had));
         let count = after.values().sum();
+        let new = after
+            .iter()
+            .filter(|(k, n)| self.before.get(*k).is_none_or(|had| had < *n))
+            .map(|((_, about), _)| about.clone())
+            .collect();
         let outcome = Outcome {
             after,
             clean,
+            new,
             canvas: ran.canvas,
             errors: count,
         };
@@ -167,7 +190,8 @@ impl Trial<'_> {
 
     fn solved(&mut self, edits: &[Edit], target: &[Key]) -> Option<Outcome> {
         let (outcome, _) = self.run(edits)?;
-        outcome.solves(target).then_some(outcome)
+        let uncovered = self.uncovering && self.stopped && outcome.uncovers(target);
+        (outcome.solves(target) || uncovered).then_some(outcome)
     }
 
     fn line_of(&self, at: usize) -> usize {
@@ -290,6 +314,8 @@ fn enlarge(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [Di
         limit: MAX_RUNS,
         most: MAX_RUNS,
         work: 0,
+        stopped: false,
+        uncovering: false,
     };
     let units = |v: i32| v.checked_div(1024).unwrap_or(0);
     let (width, height) = chart
@@ -340,6 +366,8 @@ pub(crate) fn assign(
         limit: 0,
         most: 0,
         work: 0,
+        stopped: false,
+        uncovering: false,
     };
     match stated {
         Some(span) => Some(trial.set(path, span, value)),
@@ -364,6 +392,8 @@ fn widen(
         limit: MAX_RUNS,
         most: MAX_RUNS,
         work: 0,
+        stopped: false,
+        uncovering: false,
     };
     for candidate in candidates {
         let Some(diagnostic) = found.iter_mut().find(|d| {
@@ -590,6 +620,8 @@ fn centred(
         limit: budget(figure),
         most: budget(figure),
         work,
+        stopped: false,
+        uncovering: false,
     };
     for diagnostic in found.iter_mut().filter(|d| d.code() == Code::G017) {
         // The subject is the edge's `from` or `to`, whichever end misses.
@@ -1242,6 +1274,18 @@ fn fixes_of(
             all.push((ports, outcome));
         }
     }
+    // Nothing mends it without more being met: what was there before is better mended first.
+    if all.is_empty() && trial.stopped {
+        trial.uncovering = true;
+        for &n in group.knobs.iter().take(3) {
+            let Some(knob) = knobs.get(n) else { continue };
+            all.extend(corrected(trial, figure, knob, &target, &members, None));
+            if all.len() >= MAX_OFFERED {
+                break;
+            }
+        }
+        trial.uncovering = false;
+    }
     offered(all)
 }
 
@@ -1278,8 +1322,10 @@ pub fn offer(
     pipeline: &Pipeline<'_>,
     boxes: &BTreeMap<Name, (i64, i64)>,
     work: u64,
+    stopped: bool,
     found: &mut [Diagnostic],
 ) {
+    suggestions(source, pipeline, stopped, found);
     if let Some(chart) = figure.chart() {
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
         enlarge(source, pipeline, chart, found);
@@ -1305,6 +1351,8 @@ pub fn offer(
         limit: MAX_RUNS,
         most: budget(figure),
         work,
+        stopped,
+        uncovering: false,
     };
     let knobs = knobs(figure);
     let (mut groups, without) = grouped(&mut trial, figure, &knobs, found, &open);
@@ -1371,9 +1419,15 @@ fn suggested<'a>(message: &'a str, lead: &str) -> Option<&'a str> {
     message.split_once(lead)?.1.split('`').next()
 }
 
-/// Fixes for a source that does not parse: a misspelt key or name, put as the message suggests,
-/// and a lane or a port that cannot be read.
+/// Fixes for a source that does not parse, or a kit that has no theme of the name: a misspelt key
+/// or name, put as the message suggests, and a lane or a port that cannot be read.
 pub fn offer_for_source(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diagnostic]) {
+    suggestions(source, pipeline, true, found);
+}
+
+/// The fixes that a diagnostic's own words suggest, each tried. `stopped` says that the run
+/// computed no scene.
+fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut [Diagnostic]) {
     let mut trial = Trial {
         source,
         pipeline,
@@ -1383,12 +1437,14 @@ pub fn offer_for_source(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diag
         limit: MAX_CAUSE_RUNS,
         most: MAX_CAUSE_RUNS,
         work: 0,
+        stopped,
+        uncovering: false,
     };
     for i in 0..found.len() {
         let Some(diagnostic) = found.get(i) else {
             continue;
         };
-        if diagnostic.cause.is_some() {
+        if diagnostic.cause.is_some() || diagnostic.severity() != Severity::Error {
             continue;
         }
         let message = &diagnostic.message;
@@ -1404,13 +1460,16 @@ pub fn offer_for_source(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diag
         };
         let quoted = source
             .get(span.start()..span.end())
-            .is_some_and(|old| old.starts_with('"'));
+            .is_some_and(|old| old.starts_with(['"', '\'']));
         // A lane or a port that cannot be read is one of four.
         let choices: &[&str] = match (diagnostic.code(), path.rsplit('.').next()) {
             (Code::S014, Some("lane")) => &["above", "below", "left", "right"],
             (Code::S014, Some("from_port" | "to_port")) => &["n", "e", "s", "w"],
             _ => &[],
         };
+        // The name a kit lacks is what the author meant to write, whatever the figure then
+        // turns out to need.
+        let named = matches!(diagnostic.code(), Code::K003 | Code::K006);
         let target = [key(diagnostic)];
         let mut edits: Vec<Edit> = word
             .into_iter()
@@ -1432,7 +1491,10 @@ pub fn offer_for_source(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diag
             if worked.len() >= MAX_OFFERED {
                 break;
             }
-            if let Some(outcome) = trial.solved(std::slice::from_ref(&edit), &target) {
+            let Some((outcome, _)) = trial.run(std::slice::from_ref(&edit)) else {
+                break;
+            };
+            if outcome.solves(&target) || (named && trial.stopped && outcome.gone(&target)) {
                 worked.push((vec![edit], outcome));
             }
         }

@@ -14,6 +14,7 @@ use tympan_model::kit::{
     ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, Ports,
     Rgb8, Spacing, Symbol, TextRoles, TextStyle,
 };
+use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
 
 use crate::color::{self, Color, Rule};
@@ -1226,10 +1227,12 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
         } else {
             names.join(", ")
         };
+        let meant = near::only(wanted, names.iter().copied())
+            .map_or_else(String::new, |n| format!("; did you mean `{n}`?"));
         faults.add(
             Code::K006,
             "theme",
-            format!("the kit has no theme `{wanted}`; it has {has}"),
+            format!("the kit has no theme `{wanted}`; it has {has}{meant}"),
         );
     }
     let (theme, mut boxes) = chosen?;

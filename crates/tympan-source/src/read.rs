@@ -4,10 +4,11 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 use tympan_model::diag::Code;
 use tympan_model::id::Name;
+use tympan_model::near::closest;
 use tympan_model::span::{Located, Span};
 
 use crate::number::{self, Refusal};
-use crate::sink::{Sink, closest, list, quote};
+use crate::sink::{Sink, list, quote};
 
 pub(crate) fn span_of<T>(spanned: &Spanned<T>) -> Span {
     let range = spanned.span();
