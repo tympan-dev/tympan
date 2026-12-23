@@ -217,7 +217,7 @@ $ tympan check broken.toml --format text
 broken.toml: failed, 2 error(s), 0 warning(s), canvas 366 x 128
 
 error G004 label-overflow at broken.toml:5:9
-  The label "Front desk of the library" of box 'desk' is 57.08 units wider than the room reserved for it (195.08 x 16.07 against 138 x 24) and sticks out by 28.11 units on the left and 28.98 units on the right (set here: width = 180 on 'desk').
+  The label "Front desk of the library" of box 'desk' is 57.08 units wider than the room reserved for it (195.08 x 16.5 against 138 x 24) and sticks out by 28.11 units on the left and 28.98 units on the right (set here: width = 180 on 'desk').
   fix: Set box.desk.width from 180 to 238 (line 5): tried, ok
   fix: Remove box.desk.width = 180 (line 5): tried, ok
 
