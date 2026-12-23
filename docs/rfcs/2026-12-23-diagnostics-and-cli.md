@@ -130,6 +130,22 @@ it is set in: the scripts and fraction parts of math are not counted.
   exact binary fraction and prints without rounding. **Messages are for reading**: a computed
   number there has at most two decimals, rounded up for what is painted, needed or to be moved and
   down for the room there is. What is quoted from the source is as written.
+- **What an amount says to do depends on the code.** An agent repairs from these, so
+  `tympan explain CODE` says for each which measurement is a move and which only a size. Where
+  those words and the statement of what a finding claims (`proofs/Proofs/Exact.lean`) disagree,
+  the statement wins.
+
+  | Code | Measurements | What they are |
+  |---|---|---|
+  | G001, G002, G004 | `overflow_x`, `overflow_y`; `overflow_left` and the other sides | How far it sticks out, the worse side of each axis and not their sum. Sticking out on both sides of an axis, it is not cured by a move of that size |
+  | G003 | `missing_x`, `missing_y` | The clearance less the gap: a move of one of the two, on either axis alone |
+  | G005 | `overlap_x`, `overlap_y` | The size of the shared area, not a move |
+  | G006, G008 | `past_left` and the other ways | A move of the line, bend or arrowhead that way alone |
+  | G006 along a border | `clear_x` or `clear_y` | A move away from one side only, the first it runs along of top, bottom, left, right |
+  | G007 | `clear_x`, `clear_y` | A move of one of the two, on either axis alone |
+  | G009 | `overlap_x`, `overlap_y`, or `gap_x`, `gap_y` | A size where a route meets itself, and the space between what should meet; neither is a move |
+  | G013, chart lines, A001 | none | |
+
 - **Subjects point at the source**: the id, the TOML path, and the line, column and byte span of
   the value that produced the item.
 - **Fixes are tried before they are offered**, and errors of one cause are grouped: see
@@ -369,3 +385,6 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
 - 2026-12-23: the report gains `colors`, the stated colours drawn other than written (#175).
 - 2026-12-23: `check --before` (#44): OLD is an earlier source, the report's `changes`, and the
   code S023. Accepted under the owner's delegation.
+- 2026-12-23: The report section says which measurements are moves and which are sizes, code by
+  code, and `tympan explain` says the same. G005 stays a size: changing it would break readers of
+  the report. Accepted under the owner's delegation.
