@@ -1,0 +1,11 @@
+[figure]
+areas = """
+a b
+a
+"""
+
+[box.a]
+label = "A"
+
+[box.b]
+label = "B"

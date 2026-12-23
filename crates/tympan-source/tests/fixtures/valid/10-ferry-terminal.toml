@@ -1,0 +1,192 @@
+# gallery/briefs/10-ferry-terminal.md
+[figure]
+title = "A morning at the ferry terminal"
+alt = "Bookings, the timetable, tides and weather drive planning of berths, crew and deck space, which drives the gate, the boards, alerts and boarding, all ending in the ship's log."
+areas = """
+web      .          .       .
+kiosk    bookings   alerts  .
+harbour  deck       gate    .
+weather  timetable  board   log
+tides    berths     queue   .
+.        roster     ramp    .
+"""
+column_gap = [96, 144, 96]
+
+[box.web]
+label = "Web booking"
+color = "blue"
+
+[box.kiosk]
+label = "Kiosk"
+color = "blue"
+
+[box.harbour]
+label = "Harbour office"
+color = "blue"
+
+[box.weather]
+label = "Weather mast"
+color = "orange"
+
+[box.tides]
+label = "Tide tables"
+color = "blue"
+
+[box.bookings]
+label = "Bookings"
+color = "slate"
+symbol = "store"
+
+[box.timetable]
+label = "Timetable"
+color = "iris"
+
+[box.berths]
+label = "Berth plan"
+color = "iris"
+
+[box.roster]
+label = "Crew roster"
+color = "iris"
+
+[box.deck]
+label = "Deck plan"
+color = "iris"
+
+[box.gate]
+label = "Gate scanner"
+color = "jade"
+
+[box.alerts]
+label = "Text alerts"
+color = "orange"
+
+[box.board]
+label = "Departures board"
+color = "jade"
+
+[box.queue]
+label = "Vehicle lanes"
+color = "jade"
+
+[box.ramp]
+label = "Boarding ramp"
+color = "jade"
+
+[box.log]
+label = "Ship's log"
+color = "slate"
+symbol = "store"
+
+[[edge]]
+from = "web"
+to = "bookings"
+label = "orders"
+trunk = "sales"
+
+[[edge]]
+from = "kiosk"
+to = "bookings"
+label = "tickets"
+trunk = "sales"
+
+[[edge]]
+from = "harbour"
+to = "timetable"
+label = "sailings"
+
+[[edge]]
+from = "weather"
+to = "timetable"
+label = "gales"
+
+[[edge]]
+from = "timetable"
+to = "berths"
+label = "arrivals"
+
+[[edge]]
+from = "tides"
+to = "berths"
+label = "depth"
+
+[[edge]]
+from = "timetable"
+to = "roster"
+label = "shifts"
+lane = "column:1"
+
+[[edge]]
+from = "bookings"
+to = "deck"
+label = "vehicle sizes"
+
+[[edge]]
+from = "bookings"
+to = "gate"
+label = "passes"
+trunk = "passengers"
+
+[[edge]]
+from = "bookings"
+to = "alerts"
+label = "numbers"
+trunk = "passengers"
+
+[[edge]]
+from = "timetable"
+to = "alerts"
+label = "delays"
+lane = "column:2"
+trunk = "news"
+
+[[edge]]
+from = "timetable"
+to = "board"
+label = "times"
+trunk = "news"
+
+[[edge]]
+from = "berths"
+to = "board"
+label = "berth"
+
+[[edge]]
+from = "berths"
+to = "ramp"
+label = "position"
+lane = "row:5"
+
+[[edge]]
+from = "roster"
+to = "ramp"
+label = "deckhands"
+
+[[edge]]
+from = "deck"
+to = "queue"
+label = "load order"
+lane = "column:2"
+
+[[edge]]
+from = "gate"
+to = "queue"
+label = "cleared"
+lane = "column:2"
+
+[[edge]]
+from = "queue"
+to = "ramp"
+label = "next lane"
+
+[[edge]]
+from = "gate"
+to = "log"
+label = "headcount"
+
+[[edge]]
+from = "ramp"
+to = "log"
+label = "departed"
+from_port = "e"
+to_port = "s"
