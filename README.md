@@ -21,7 +21,7 @@ agent that cannot see the figure still knows exactly what does not fit.
 (source: <a href="docs/studies/readings.toml">docs/studies/readings.toml</a>).</sub>
 
 **An agent writing figures should start with [the guide](docs/guide.md)**, one page that the
-binary also prints: `tympan guide`.
+binary also prints: `tympan guide`. Charts have their own: `tympan guide charts`.
 
 ## Status
 

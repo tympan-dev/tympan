@@ -9,6 +9,8 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- `tympan guide charts`: charts have their own guide, and the main guide stays short enough to
+  load whole ([#167](https://github.com/tympan-dev/tympan/issues/167)).
 - `from_label` and `to_label` on an edge: a short text beside the line next to that end, placed
   clear of the head and checked like any label
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).

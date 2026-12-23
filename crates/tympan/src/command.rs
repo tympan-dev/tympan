@@ -17,6 +17,9 @@ use crate::{markdown, themes};
 /// The authoring guide, carried in the binary so that it is there wherever Tympan is.
 const GUIDE: &str = include_str!("../../../docs/guide.md");
 
+/// The guide's further parts, each read by name.
+const TOPICS: [(&str, &str); 1] = [("charts", include_str!("../../../docs/guide/charts.md"))];
+
 /// What goes to standard output, and the exit status.
 #[derive(Debug)]
 pub struct Printed {
@@ -51,7 +54,7 @@ pub fn execute(arguments: Vec<OsString>) -> Printed {
     match args::parse(arguments) {
         Ok(Command::Help) => text(USAGE.to_owned()),
         Ok(Command::Version) => text(format!("tympan {VERSION}\n")),
-        Ok(Command::Guide) => text(GUIDE.to_owned()),
+        Ok(Command::Guide(topic)) => guide(topic.as_deref()),
         Ok(Command::Explain(code)) => explain(&code),
         Ok(Command::Run(job)) => carry_out(&job),
         Ok(Command::Md(job)) => markdown::carry_out(&job),
@@ -64,6 +67,24 @@ fn text(out: String) -> Printed {
         out: out.into_bytes(),
         status: 0,
     }
+}
+
+fn guide(topic: Option<&str>) -> Printed {
+    let Some(topic) = topic else {
+        return text(GUIDE.to_owned());
+    };
+    if let Some((_, part)) = TOPICS.iter().find(|(name, _)| *name == topic) {
+        return text((*part).to_owned());
+    }
+    let names: Vec<&str> = TOPICS.iter().map(|(name, _)| *name).collect();
+    refused(
+        "",
+        Code::S019,
+        format!(
+            "There is no topic '{topic}' in the guide. Topics: {}.",
+            names.join(", ")
+        ),
+    )
 }
 
 fn explain(code: &str) -> Printed {
