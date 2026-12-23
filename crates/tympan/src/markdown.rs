@@ -319,6 +319,10 @@ impl<'a> Page<'a> {
         let base = self.path.parent().unwrap_or(Path::new(""));
         let shown = |relative: &str| base.join(relative).to_string_lossy().into_owned();
         let kit = target.kit.as_ref().map(|k| -> &dyn KitFiles { k });
+        let want = marker.png.map_or(Want::Svg, |png| Want::Png {
+            width: Some(png.width),
+            scale: png.scale,
+        });
         let Embedded {
             images,
             mut report,
@@ -328,7 +332,7 @@ impl<'a> Page<'a> {
             &target.source,
             kit,
             &THEMES,
-            Want::Svg,
+            want,
             false,
         );
         let passed = report.ok() && !(self.job.deny_warnings && report.counts().warning > 0);
@@ -358,7 +362,7 @@ impl<'a> Page<'a> {
         let mut outputs = Vec::new();
         let mut clash = false;
         for image in images {
-            let relative = markdown::image_name(&marker.source, &image.theme);
+            let relative = marker.image_name(&image.theme);
             let name = Path::new(&relative).file_name().unwrap_or_default();
             let real = target.directory.join(name);
             let before = drawn.insert(real.clone(), image.digest.clone());
@@ -377,7 +381,7 @@ impl<'a> Page<'a> {
                 theme: image.theme.clone(),
                 state,
             });
-            outputs.push((real, image.bytes));
+            outputs.push((real, image.bytes, image.size));
         }
         if clash {
             let message = format!(
@@ -397,7 +401,7 @@ impl<'a> Page<'a> {
             && let Some(wanted) = wanted
         {
             let mut complete = true;
-            for (image, (real, bytes)) in figure.images.iter_mut().zip(outputs) {
+            for (image, (real, bytes, size)) in figure.images.iter_mut().zip(outputs) {
                 let (State::Stale | State::Missing, Some(bytes)) = (image.state, bytes) else {
                     continue;
                 };
@@ -408,12 +412,15 @@ impl<'a> Page<'a> {
                     continue;
                 }
                 image.state = State::Written;
-                if let Some(canvas) = report.canvas() {
+                if let Some(size) = size {
                     let recorded = report.add_artifact(Artifact {
                         path: image.path.clone(),
-                        format: ArtifactFormat::Svg,
-                        width: canvas.width,
-                        height: canvas.height,
+                        format: match marker.png {
+                            Some(_) => ArtifactFormat::Png,
+                            None => ArtifactFormat::Svg,
+                        },
+                        width: size.width,
+                        height: size.height,
                     });
                     debug_assert!(recorded);
                 }

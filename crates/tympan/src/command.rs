@@ -113,6 +113,7 @@ pub fn wanted(output: Option<Output>) -> Want {
             snap_width: Some(width),
         }) => Want::SnappedSvg { width },
         Some(Output::Png { width, scale }) => Want::Png { width, scale },
+        Some(Output::Gif { width, scale }) => Want::Gif { width, scale },
     }
 }
 
@@ -163,14 +164,17 @@ fn carry_out(job: &Job) -> Printed {
                 out.display()
             ));
         }
-        if let Some(size) = outcome.size {
+        let format = match job.output {
+            Some(Output::Png { .. }) => Some(ArtifactFormat::Png),
+            Some(Output::Svg { .. }) => Some(ArtifactFormat::Svg),
+            Some(Output::Gif { .. }) => Some(ArtifactFormat::Gif),
+            None => None,
+        };
+        if let (Some(format), Some(size)) = (format, outcome.size) {
             // The report is `ok`, so it takes the artifact.
             let recorded = outcome.report.add_artifact(Artifact {
                 path: out.to_string_lossy().into_owned(),
-                format: match job.output {
-                    Some(Output::Png { .. }) => ArtifactFormat::Png,
-                    Some(Output::Svg { .. }) | None => ArtifactFormat::Svg,
-                },
+                format,
                 width: size.width,
                 height: size.height,
             });

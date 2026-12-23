@@ -24,7 +24,7 @@ at, so it can put every rule on whole device pixels for that size. This RFC defi
 first outputs, SVG and PNG, the snapping pass between the drawing and a raster, and how figures
 reach Markdown.
 
-Not in this RFC: GIF (0.3.0, its own RFC), PDF, Display P3.
+Not in this RFC: PDF, Display P3.
 
 ## Observable behaviour
 
@@ -34,6 +34,7 @@ $ tympan render f.toml -o f.png --width 830          # snapped for exactly 830 d
 $ tympan render f.toml -o f.png --width 830 --scale 2   # 1660 pixels, snapped at 2x
 $ tympan render f.toml -o f.svg --snap-width 830     # an SVG whose rules are crisp at 830 px
 $ tympan render f.toml -o f.svg --theme dark
+$ tympan render f.toml -o f.gif --width 830          # the edges traced in their stated order
 ```
 
 ### SVG
@@ -64,6 +65,27 @@ $ tympan render f.toml -o f.svg --theme dark
   light text on a dark ground has its coverage raised so that it looks as heavy as dark on light.
   Glyphs are not hinted.
 
+### GIF
+
+An animation of the order of a figure's edges. The source says nothing new: **the order is that
+of the `[[edge]]` tables.**
+
+- The first frame is the whole figure, snapped and checked as for PNG, so a viewer that shows
+  only one frame shows the figure. It stays for 2 s.
+- Then each edge in turn: the other edges and their labels are faded towards the background, and
+  this edge's line is traced from its start to its end, where its arrowhead appears. It stays for
+  0.7 s. The animation loops.
+- Frames change paint only. Nothing moves and no pixel is painted that the still does not paint,
+  so the check of the still covers every frame.
+- One palette of at most 255 colours, and no dithering. The figure's own colours and their faded
+  forms are exact; the rest of the palette is chosen from the antialiasing blends. A frame holds
+  only the rectangle that changed.
+- All frames together are at most 512 million pixels; past that is X001.
+- `--width` and `--scale` as for PNG. Bytes are promised stable on Linux x86_64 only.
+
+Steps that reveal boxes, edges drawn together, chosen timing and highlighting need keys in the
+source; none is added until a figure needs one.
+
 ### Snapping
 
 At an export of `P` device pixels across a canvas `W` sub-units wide, the kernel maps each
@@ -92,8 +114,8 @@ minimum text size is set here.
 
 `--theme` selects a kit theme. `tympan render f.toml -o f.svg --themes light,dark` writes
 `f.light.svg` and `f.dark.svg`, for use with `<picture>` and `prefers-color-scheme`. Both pass or
-neither is written. Plain SVGs carry the digest described below, so they are the same bytes that
-`md render` writes; PNGs and snapped SVGs take the same names and carry no digest.
+neither is written. Plain SVGs and PNGs carry the digest described below, so they are the same bytes
+that `md render` writes; snapped SVGs and GIFs take the same names and carry no digest.
 
 ### Markdown (0.2.0)
 
@@ -129,6 +151,9 @@ The author writes one line, an HTML comment naming the source relative to the Ma
 
 - The images are `<stem>.light.svg` and `<stem>.dark.svg` beside the source. `alt` is the
   figure's `alt`, else its `title`; a figure with neither is refused.
+- `format=png width=PX` (and `scale=N`, default 1) after the path embeds PNGs of that size,
+  snapped as `render` snaps them, with `width="PX"` on the `<img>`. SVG is the default. GIFs are
+  not embedded.
 - `kit=DIR` after the path draws with the kit in `DIR`, relative to the Markdown file. It is
   written in the marker, not given on the command line, so that `md check` needs no flags and
   cannot disagree with `md render`.
@@ -156,8 +181,8 @@ The author writes one line, an HTML comment naming the source relative to the Ma
 
 #### Staleness
 
-Each image carries, in a `<metadata>` element, a digest of the
-figure's source, the kit's digest, the theme and Tympan's version. No timestamps. `md check`
+Each image carries, in a `<metadata>` element (a `tEXt` chunk in a PNG), a digest of the
+figure's source, the kit's digest, the theme, the kind and size of image and Tympan's version. No timestamps. `md check`
 recomputes it; an image whose digest matches but whose bytes differ from a fresh rendering, line
 endings apart, is stale too. A missing or stale image or markup is X003, and its message names the
 command that repairs it. `md check` also runs the checker, so a figure that no longer passes is
@@ -171,10 +196,6 @@ The digest is FNV-1a, 128 bits: it detects change, and is no defence against a f
 `diagnostics` (M001 to M003 and X003) and its `figures`, each with its `line`, `source`, the
 state of its `markup` and `images`, and the figure's whole `tympan.report/v1`. Exit status is as
 for one figure: 0, 1 (findings, staleness included) or 2 (an input that could not be used).
-
-Markdown embeds SVG only. PNG images, when they come to it, are options of the marker
-(`format=png width=830`) with the digest in a `tEXt` chunk; the states and the report already
-hold them.
 
 ## Proof obligations
 
@@ -218,7 +239,6 @@ assertions above, and the pixel audit that ties the drawing to the checked scene
 ## Unresolved questions
 
 - Whether the default PNG width should come from `[figure.target]` when it is declared.
-- How GIF frames are described in the source (0.3.0).
 
 ## Decision log
 
@@ -233,6 +253,9 @@ assertions above, and the pixel audit that ties the drawing to the checked scene
   from SVG text, which would put a parser and float formatting between the snapped drawing and
   the pixels; `zeno` computes exact coverage where tiny-skia supersamples. Both are MIT or
   Apache-2.0. Accepted under the owner's delegation, 2026-12-23.
+- 2026-12-23: GIF traces the edges in their stated order over the checked still, with no new
+  source keys; the `gif` crate (MIT or Apache-2.0) encodes, and the palette is Tympan's own.
+  Accepted under the owner's delegation, 2026-12-23. Open to the owner's revision.
 - 2026-12-23: A Markdown file names a figure with an HTML comment marker, and `md render` owns
   the image markup up to a closing marker. A sibling-file convention (`![](f.svg)` beside
   `f.toml`) was refused: nothing tells an image Tympan should keep fresh from any other, a

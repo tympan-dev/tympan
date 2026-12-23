@@ -217,7 +217,7 @@ fn paths_stay_inside_the_repository_and_bad_markers_are_reported() {
         ("gone.toml", "M002"),
         ("../in.txt", "M002"),
         ("../in.toml kit=../../figs", "M002"),
-        ("../in.toml width=3", "M001"),
+        ("../in.toml depth=3", "M001"),
     ] {
         md_of(&format!("<!-- tympan: {source} -->\n"));
         let (status, _, codes) = md(&dir, &["render", "repo/docs/p.md"]);
@@ -237,6 +237,46 @@ fn paths_stay_inside_the_repository_and_bad_markers_are_reported() {
     assert_eq!((status, codes), (2, vec!["M002".to_owned()]));
     let (status, _, codes) = md(&dir, &["check", "repo/nowhere.md"]);
     assert_eq!((status, codes), (2, vec!["I001".to_owned()]));
+}
+
+#[test]
+fn a_marker_can_ask_for_png() {
+    let dir = scratch("md-png");
+    let page = "<!-- tympan: figs/one.toml format=png width=300 scale=2 -->\n";
+    fs::write(dir.join("page.md"), page).unwrap();
+    let (status, report, _) = md(&dir, &["render", "page.md"]);
+    assert_eq!(status, 0, "{report:#}");
+    let artifact = &report["files"][0]["figures"][0]["report"]["artifacts"][0];
+    assert_eq!(
+        (&artifact["format"], &artifact["width"]),
+        (&"png".into(), &600.into())
+    );
+    assert!(read(dir.join("page.md")).contains("width=\"300\" src=\"figs/one.light.png\""));
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 0);
+    // The same pair from `render --themes`.
+    let dark = fs::read(dir.join("figs/one.dark.png")).unwrap();
+    let line = [
+        "render",
+        "figs/one.toml",
+        "-o",
+        "figs/one.png",
+        "--themes",
+        "light,dark",
+        "--width",
+        "300",
+        "--scale",
+        "2",
+    ];
+    assert_eq!(tympan(&dir, &line).0, 0);
+    assert_eq!(fs::read(dir.join("figs/one.dark.png")).unwrap(), dark);
+    // Another width is another image.
+    fs::write(
+        dir.join("page.md"),
+        read(dir.join("page.md")).replace("width=300 ", "width=320 "),
+    )
+    .unwrap();
+    let (status, _, codes) = md(&dir, &["check", "page.md"]);
+    assert_eq!((status, codes), (1, vec!["X003".to_owned()]));
 }
 
 #[test]

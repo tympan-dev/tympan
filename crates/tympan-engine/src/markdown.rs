@@ -19,6 +19,8 @@ pub struct Marker {
     pub source: String,
     /// The kit directory, as written.
     pub kit: Option<String>,
+    /// For `format=png`; `None` for SVG.
+    pub png: Option<Png>,
     /// The spaces before the marker.
     indent: String,
     /// The line ending written after the lines of this block.
@@ -29,6 +31,15 @@ pub struct Marker {
     ended: bool,
     /// The bytes between the two markers' lines; `None` before a first rendering.
     body: Option<Span>,
+}
+
+/// The size of the PNGs a marker asks for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Png {
+    /// The width shown, and the width before the scale.
+    pub width: u32,
+    /// Device pixels to one of `width`.
+    pub scale: u32,
 }
 
 /// Something that looks like a marker and cannot be used.
@@ -49,11 +60,18 @@ pub struct Document {
     pub faults: Vec<Fault>,
 }
 
-/// The names of the two images of a source: `dir/name.toml` gives `dir/name.<theme>.svg`.
-#[must_use]
-pub fn image_name(source: &str, theme: &str) -> String {
+impl Marker {
+    /// The names of the two images: `dir/name.toml` gives `dir/name.<theme>.svg`, or `.png`.
+    #[must_use]
+    pub fn image_name(&self, theme: &str) -> String {
+        image_name(&self.source, theme, self.png.is_some())
+    }
+}
+
+fn image_name(source: &str, theme: &str, png: bool) -> String {
+    let extension = if png { "png" } else { "svg" };
     format!(
-        "{}.{theme}.svg",
+        "{}.{theme}.{extension}",
         source.strip_suffix(".toml").unwrap_or(source)
     )
 }
@@ -73,13 +91,17 @@ pub fn plain_path(path: &str) -> bool {
 #[must_use]
 pub fn block(marker: &Marker, alt: &str) -> String {
     let (indent, eol) = (&marker.indent, marker.eol);
-    let light = image_name(&marker.source, "light");
-    let dark = image_name(&marker.source, "dark");
+    let light = marker.image_name("light");
+    let dark = marker.image_name("dark");
+    // A PNG has a size of its own, and more pixels than it is shown at when scaled.
+    let width = marker
+        .png
+        .map_or_else(String::new, |png| format!(" width=\"{}\"", png.width));
     let alt = escape(alt);
     [
         "<picture>".to_owned(),
         format!("  <source media=\"(prefers-color-scheme: dark)\" srcset=\"{dark}\">"),
-        format!("  <img alt=\"{alt}\" src=\"{light}\">"),
+        format!("  <img alt=\"{alt}\"{width} src=\"{light}\">"),
         "</picture>".to_owned(),
     ]
     .iter()
@@ -119,7 +141,9 @@ fn generated(line: &str) -> bool {
             && line.find('>') == Some(line.len().saturating_sub(1))
             && line.split_once(attribute).is_some_and(|(_, rest)| {
                 rest.split_once('"').is_some_and(|(value, _)| {
-                    value.ends_with(".light.svg") || value.ends_with(".dark.svg")
+                    [".light.svg", ".dark.svg", ".light.png", ".dark.png"]
+                        .iter()
+                        .any(|end| value.ends_with(end))
                 })
             })
     };
@@ -331,7 +355,7 @@ fn runs(text: &str) -> impl Iterator<Item = usize> + '_ {
 
 /// What a comment says, when it is meant as a marker.
 enum Meant {
-    Open(String, Option<String>),
+    Open(String, Option<String>, Option<Png>),
     Close,
     Wrong(String),
 }
@@ -371,17 +395,42 @@ fn meant(comment: &str) -> Option<Meant> {
         return wrong();
     };
     let mut kit = None;
+    let (mut format, mut width, mut scale) = (None, None, None);
     for word in words {
-        match word.strip_prefix("kit=") {
-            Some(dir) if kit.is_none() && !dir.is_empty() => kit = Some(dir.to_owned()),
-            _ => {
-                return Some(Meant::Wrong(format!(
-                    "'{word}' is not something a marker takes: after the path, only kit=DIR."
-                )));
-            }
+        let (key, value) = word.split_once('=').unwrap_or((word, ""));
+        let count = || value.parse::<u32>().ok().filter(|&n| n > 0);
+        let taken = match key {
+            "kit" if !value.is_empty() => kit.replace(value.to_owned()).is_none(),
+            "format" if matches!(value, "svg" | "png") => format.replace(value).is_none(),
+            "width" => count().is_some_and(|n| width.replace(n).is_none()),
+            "scale" => count().is_some_and(|n| scale.replace(n).is_none()),
+            _ => false,
+        };
+        if !taken {
+            return Some(Meant::Wrong(format!(
+                "'{word}' is not something a marker takes: after the path, kit=DIR, and for a \
+                 PNG format=png width=PX scale=N."
+            )));
         }
     }
-    Some(Meant::Open(source.to_owned(), kit))
+    let png = match (format, width, scale) {
+        (Some("png"), Some(width), scale) => Some(Png {
+            width,
+            scale: scale.unwrap_or(1),
+        }),
+        (Some("png"), None, _) => {
+            return Some(Meant::Wrong(
+                "format=png needs the width it is shown at: width=PX.".to_owned(),
+            ));
+        }
+        (_, None, None) => None,
+        _ => {
+            return Some(Meant::Wrong(
+                "width and scale go with format=png; an SVG has no pixel size.".to_owned(),
+            ));
+        }
+    };
+    Some(Meant::Open(source.to_owned(), kit, png))
 }
 
 /// The scan's state between lines.
@@ -435,7 +484,7 @@ impl Scan {
     fn marker(&mut self, file: &str, line: &Line<'_>, meant: Meant, span: Span) {
         match meant {
             Meant::Wrong(message) => self.fault(span, message),
-            Meant::Open(source, kit) => {
+            Meant::Open(source, kit, png) => {
                 self.finish(file);
                 let ending = match line.ending {
                     "" if file.contains("\r\n") => "\r\n",
@@ -448,6 +497,7 @@ impl Scan {
                     span,
                     source,
                     kit,
+                    png,
                     indent: " ".repeat(indent),
                     eol: ending,
                     after: line.next,

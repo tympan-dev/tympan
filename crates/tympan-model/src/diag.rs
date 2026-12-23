@@ -573,6 +573,8 @@ pub enum Format {
     Svg,
     /// PNG.
     Png,
+    /// Animated GIF.
+    Gif,
 }
 
 /// One file a run wrote ([diagnostics RFC, "The report"]).

@@ -9,6 +9,10 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- `tympan render -o FILE.gif`: the whole figure first, then each edge traced in the order the
+  source states them, the others faded. Takes `--width` and `--scale` like PNG. The report does
+  not yet list a GIF under `artifacts`
+  ([#41](https://github.com/tympan-dev/tympan/issues/41)).
 - `tympan render -o FILE.png`, with `--width` and `--scale`: the drawing is snapped to whole
   device pixels for exactly that size, so borders and lines are solid at any width, and the
   snapped figure is checked again. `--snap-width` writes an SVG snapped for one width. A size
@@ -17,8 +21,9 @@ The first render: figures of boxes, containers and edges between neighbours.
   ([#25](https://github.com/tympan-dev/tympan/issues/25)).
 - Figures in Markdown: `<!-- tympan: figure.toml -->` names a figure, `tympan md render` writes
   its light and dark SVG and the `<picture>` markup, and `tympan md check` exits 1 when either is
-  missing or out of date, by a content digest in each image. `render --themes light,dark` writes
-  the same pair without Markdown. New codes: X003 (out of date), M001 (bad marker), M002 (bad
+  missing or out of date, by a content digest in each image. `format=png width=PX` in the
+  comment embeds PNGs instead. `render --themes light,dark` writes the same pair without
+  Markdown. New codes: X003 (out of date), M001 (bad marker), M002 (bad
   figure path), M003 (would overwrite); the report is `tympan.md-report/v1`
   ([#37](https://github.com/tympan-dev/tympan/issues/37)).
 - A `dark` theme in the built-in kit, with the light theme's hues on a deep blue paper, and the

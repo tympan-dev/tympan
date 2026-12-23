@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "c706712299eff9f1",
+        "item:crates/tympan-model/src/diag.rs": "4ebaa9788137571f",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -16,7 +16,18 @@
         },
         {
           "disposition": "identical",
-          "to": "9570ad6088c3edbb",
+          "to": "409effb0ea039718",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "The artifact format gains the value gif; reports without a GIF encode to the same bytes",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
+        },
+        {
+          "disposition": "identical",
+          "to": "3e62da3456b2db07",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

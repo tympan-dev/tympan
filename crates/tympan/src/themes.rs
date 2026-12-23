@@ -59,6 +59,7 @@ pub fn carry_out(
                     path: out.to_string_lossy().into_owned(),
                     format: match job.output {
                         Some(Output::Png { .. }) => ArtifactFormat::Png,
+                        Some(Output::Gif { .. }) => ArtifactFormat::Gif,
                         Some(Output::Svg { .. }) | None => ArtifactFormat::Svg,
                     },
                     width: size.width,

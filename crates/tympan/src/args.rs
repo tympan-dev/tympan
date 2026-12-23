@@ -10,7 +10,7 @@ use crate::markdown::{self, MdJob};
 pub const USAGE: &str = "\
 usage:
   tympan check FIGURE [options]            report only
-  tympan render FIGURE -o OUT.svg|OUT.png [options]
+  tympan render FIGURE -o OUT.svg|OUT.png|OUT.gif [options]
   tympan md render FILE.md...              write the figures Markdown files name
   tympan md check FILE.md...               exit 1 if any of them is out of date
   tympan explain CODE                      the catalogue entry for a diagnostic code
@@ -22,10 +22,10 @@ options:
   --format json|text  how the report is printed (default: json)
   --geometry          add where every item was placed (json only)
   --deny-warnings     warnings fail the run
-  --width PX          png: the width in pixels (default: one to a scene unit)
-  --scale N           png: device pixels to one of --width (default: 1)
+  --width PX          png, gif: the width in pixels (default: one to a scene unit)
+  --scale N           png, gif: device pixels to one of --width (default: 1)
   --snap-width PX     svg: put the rules on whole pixels at this width
-  --themes light,dark render: OUT.light.svg and OUT.dark.svg (or .png)
+  --themes light,dark render: OUT.light.svg and OUT.dark.svg (or .png, .gif)
 
 A Markdown file names a figure with <!-- tympan: path/figure.toml --> on a line of its own.
 md takes only --format and --deny-warnings.
@@ -48,6 +48,8 @@ pub enum Output {
     Svg { snap_width: Option<u32> },
     /// A PNG.
     Png { width: Option<u32>, scale: u32 },
+    /// An animated GIF.
+    Gif { width: Option<u32>, scale: u32 },
 }
 
 /// A run of `check` or `render`.
@@ -167,7 +169,7 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
     }
     let figure = figure.ok_or("No figure file was given.")?;
     if render && out.is_none() {
-        return Err("'render' needs the file to write: -o OUT.svg or -o OUT.png.".to_owned());
+        return Err("'render' needs the file to write: -o OUT.svg, OUT.png or OUT.gif.".to_owned());
     }
     let output = match &out {
         Some(out) => Some(output_of(out, width, scale, snap_width)?),
@@ -211,17 +213,19 @@ fn output_of(
             );
         }
         Ok(Output::Svg { snap_width })
-    } else if is("png") {
+    } else if is("png") || is("gif") {
         if snap_width.is_some() {
-            return Err("'--snap-width' is for SVG; a PNG takes '--width'.".to_owned());
+            return Err("'--snap-width' is for SVG; a PNG or a GIF takes '--width'.".to_owned());
         }
-        Ok(Output::Png {
-            width,
-            scale: scale.unwrap_or(1),
+        let scale = scale.unwrap_or(1);
+        Ok(if is("gif") {
+            Output::Gif { width, scale }
+        } else {
+            Output::Png { width, scale }
         })
     } else {
         Err(format!(
-            "Tympan writes SVG and PNG, and '{}' ends in neither .svg nor .png.",
+            "Tympan writes SVG, PNG and GIF, and '{}' ends in none of .svg, .png and .gif.",
             out.display()
         ))
     }
@@ -317,6 +321,13 @@ mod tests {
                 snap_width: Some(830)
             })
         );
+        assert_eq!(
+            output("render a.toml -o b.gif --width 600"),
+            Some(Output::Gif {
+                width: Some(600),
+                scale: 1
+            })
+        );
         assert_eq!(output("check a.toml"), None);
     }
 
@@ -332,7 +343,8 @@ mod tests {
             "check a.toml --geometry --format text",
             "check a.toml --width 800",
             "render a.toml",
-            "render a.toml -o b.gif",
+            "render a.toml -o b.apng",
+            "render a.toml -o b.gif --snap-width 800",
             "render a.toml -o b.png --width 0",
             "render a.toml -o b.png --width 8.5",
             "render a.toml -o b.png --snap-width 800",

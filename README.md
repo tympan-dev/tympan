@@ -27,7 +27,8 @@ figure.svg` lays out a grid of boxes and containers with the built-in kit's font
 edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
 `tympan check figure.toml` prints the JSON report alone. Waypoints (`via`), `align`, `offset` and
 `[figure.target]` are not drawn yet: a figure that asks for one is refused rather than drawn
-without it. `-o figure.png --width 830` writes a PNG snapped to whole pixels for that width.
+without it. `-o figure.png --width 830` writes a PNG snapped to whole pixels for that width,
+and `-o figure.gif` traces the edges in turn.
 Still to come: those and suggested fixes.
 Nothing is released. Follow the
 [0.1.0 milestone](https://github.com/tympan-dev/tympan/milestone/1). Website:
@@ -55,7 +56,7 @@ Keep the figure's source beside the page and name it in a comment:
 ```
 
 `tympan md render README.md` draws it in light and dark and writes a `<picture>` after the
-comment, with the figure's `alt`. `tympan md check README.md` exits 1 when an image or that
+comment, with the figure's `alt` (`format=png width=830` in the comment gives PNGs). `tympan md check README.md` exits 1 when an image or that
 markup is missing or older than its source, kit or Tympan, and names the command that repairs
 it. For a pre-commit hook or CI: `tympan md check $(git ls-files '*.md')`. A working page is in
 [examples/markdown](examples/markdown/README.md).

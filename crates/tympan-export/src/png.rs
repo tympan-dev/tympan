@@ -48,27 +48,7 @@ pub fn png(drawing_px: &Drawing, outlines: &dyn Outlines) -> Result<Vec<u8>, Exp
     let (width, height) = size(across, down, u64::try_from(across).unwrap_or(0))?;
     let mut canvas = Canvas::new(width, height, drawing_px.background)?;
     for op in &drawing_px.ops {
-        match &op.kind {
-            OpKind::Rect {
-                rect,
-                radius,
-                fill,
-                stroke,
-            } => canvas.rect(*rect, *radius, *fill, stroke.map(|s| (s.width, s.color))),
-            OpKind::Route {
-                points,
-                radius,
-                width,
-                color,
-            } => canvas.fill(&route(points, *radius, *width), Fill::NonZero, *color),
-            OpKind::Polygon { points, fill } => {
-                canvas.fill(&polygon(points), Fill::NonZero, *fill);
-            }
-            OpKind::Glyphs { run, origin, color } => {
-                canvas.text(&text(run, *origin, outlines)?, *color);
-            }
-            OpKind::Symbol { origin, shapes } => canvas.symbol(*origin, shapes),
-        }
+        canvas.op(&op.kind, outlines)?;
     }
     canvas.encode()
 }
@@ -96,10 +76,13 @@ fn at(p: Point) -> Vector {
 }
 
 /// The image being painted, three bytes a pixel.
-struct Canvas {
-    width: u32,
-    height: u32,
-    data: Vec<u8>,
+#[derive(Clone)]
+pub(crate) struct Canvas {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) data: Vec<u8>,
+    /// When given, nothing outside these rectangles of whole pixels is painted.
+    pub(crate) clip: Option<Vec<Rect>>,
 }
 
 /// The colour of each pixel a shape covers.
@@ -180,14 +163,41 @@ fn stop_colour(stops: &[Stop<Rgb8>], t: f32) -> Rgb8 {
 }
 
 impl Canvas {
-    fn new(width: u32, height: u32, background: Rgb8) -> Result<Canvas, ExportError> {
+    pub(crate) fn new(width: u32, height: u32, background: Rgb8) -> Result<Canvas, ExportError> {
         let count = u64::from(width).saturating_mul(u64::from(height));
         let count = usize::try_from(count).ok().ok_or(ExportError::TooSmall)?;
         Ok(Canvas {
             width,
             height,
             data: [background.r, background.g, background.b].repeat(count),
+            clip: None,
         })
+    }
+
+    /// Paints one entry of a drawing in device pixels.
+    pub(crate) fn op(&mut self, kind: &OpKind, outlines: &dyn Outlines) -> Result<(), ExportError> {
+        match kind {
+            OpKind::Rect {
+                rect,
+                radius,
+                fill,
+                stroke,
+            } => self.rect(*rect, *radius, *fill, stroke.map(|s| (s.width, s.color))),
+            OpKind::Route {
+                points,
+                radius,
+                width,
+                color,
+            } => self.fill(&route(points, *radius, *width), Fill::NonZero, *color),
+            OpKind::Polygon { points, fill } => {
+                self.fill(&polygon(points), Fill::NonZero, *fill);
+            }
+            OpKind::Glyphs { run, origin, color } => {
+                self.text(&text(run, *origin, outlines)?, *color);
+            }
+            OpKind::Symbol { origin, shapes } => self.symbol(*origin, shapes),
+        }
+        Ok(())
     }
 
     fn paint<'s>(&mut self, path: &[Command], style: impl Into<Style<'s>>, source: &Source<'_>) {
@@ -200,6 +210,7 @@ impl Canvas {
             return;
         };
         let wide = usize::try_from(self.width).unwrap_or(0);
+        let clip = self.clip.as_deref();
         for (row, covered) in (placement.top..).zip(mask.chunks_exact(across.max(1))) {
             let Some(line) = usize::try_from(row).ok().and_then(|y| {
                 self.data
@@ -210,7 +221,7 @@ impl Canvas {
             };
             let (pixels, _) = line.as_chunks_mut::<3>();
             for (column, &coverage) in (placement.left..).zip(covered) {
-                if coverage == 0 {
+                if coverage == 0 || clipped(clip, column, row) {
                     continue;
                 }
                 let Some([r, g, b]) = usize::try_from(column).ok().and_then(|x| pixels.get_mut(x))
@@ -327,6 +338,14 @@ impl Canvas {
         writer.finish().map_err(failed)?;
         Ok(out)
     }
+}
+
+fn clipped(clip: Option<&[Rect]>, x: i32, y: i32) -> bool {
+    clip.is_some_and(|clip| {
+        !clip
+            .iter()
+            .any(|r| r.x0 <= x && x < r.x1 && r.y0 <= y && y < r.y1)
+    })
 }
 
 /// The path with every curve as chords: one for each pixel of its control polygon, at least 4

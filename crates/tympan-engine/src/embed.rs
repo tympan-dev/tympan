@@ -34,7 +34,7 @@ pub struct Embedded {
 }
 
 /// Runs a figure once to a theme. Either every image has bytes or the report is not `ok`.
-/// `want` is what each image is; only a plain [`Want::Svg`] is stamped, since that is what
+/// `want` is what each image is. A plain SVG and a PNG are stamped, since those are what
 /// Markdown embeds.
 #[must_use]
 pub fn embed(
@@ -45,6 +45,12 @@ pub fn embed(
     want: Want,
     geometry: bool,
 ) -> Embedded {
+    // What the digest says of the kind of image; `None` for one that is not stamped.
+    let kind = match want {
+        Want::Svg => Some("svg".to_owned()),
+        Want::Png { width, scale } => Some(format!("png {} {scale}", width.unwrap_or(0))),
+        Want::ReportOnly | Want::Gif { .. } | Want::SnappedSvg { .. } => None,
+    };
     let mut images = Vec::new();
     let mut first: Option<Report> = None;
     let mut failed: Option<Report> = None;
@@ -58,10 +64,11 @@ pub fn embed(
         let digest = outcome
             .report
             .kit()
-            .map(|kit| digest(source, &kit.digest, theme));
+            .zip(kind.as_deref())
+            .map(|(kit, kind)| digest(source, &kit.digest, theme, kind));
         let bytes = match (&outcome.artifact, &digest) {
-            (Some(svg), Some(digest)) if want == Want::Svg => stamp(svg, digest),
-            (artifact, _) if want != Want::Svg => artifact.clone(),
+            (Some(image), Some(digest)) => stamp(image, digest),
+            (artifact, _) if kind.is_none() => artifact.clone(),
             _ => None,
         };
         let mut report = outcome.report;
