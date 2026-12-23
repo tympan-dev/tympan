@@ -17,7 +17,9 @@
 //!   fixes all of those do the rows take it.
 //! - **Cells.** A box fills the width of its cell and keeps its own height, centred. Borders
 //!   are on whole units.
-//! - **Text.** A line sits in a box `line_height` high with the font's ascent and descent
+//! - **Text.** A line whose ink would meet the line above, under marks stacked high, stands
+//!   lower; no other line moves.
+//! - **Lines.** A line sits in a box `line_height` high with the font's ascent and descent
 //!   centred in it, and a caption is centred by those line boxes, never by its ink: boxes with
 //!   the same number of lines share baselines whatever their letters are.
 //! - **Containers.** The heading has its own band at the top or bottom, aligned left, centre

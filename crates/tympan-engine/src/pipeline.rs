@@ -24,7 +24,7 @@ use tympan_model::span::Located;
 use tympan_text::Fonts;
 
 use crate::allows;
-use crate::findings::{from_findings, tidy};
+use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
 use crate::raster;
 use crate::report::build;
@@ -184,10 +184,7 @@ fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
     let (placed, work) = tympan_layout::layout_counted(figure, kit, fonts);
     let placed = match placed {
         Ok(placed) => placed,
-        Err(mut more) => {
-            for diagnostic in &mut more {
-                diagnostic.message = tidy(&diagnostic.message);
-            }
+        Err(more) => {
             found.extend(more);
             return Judged {
                 placed: None,

@@ -19,7 +19,7 @@ use tympan_model::placed::Placed;
 use crate::block::{Block, Caption, Flush, add, half, rect, sub, to_i32};
 use crate::draw;
 use crate::of_file;
-use crate::place::{Arrangement, Frame, Measured, MeasuredBox, Sides, shown};
+use crate::place::{Arrangement, Frame, Measured, MeasuredBox, Sides, needed};
 
 #[derive(Default, Clone)]
 pub(crate) struct Out {
@@ -261,10 +261,31 @@ fn contents(
             sub(y, i64::from(symbol.bounds.y0)),
         );
         let item = if b.decl.container.is_some() {
+            // The kit promises that the bounds hold the ink. A stroke that ends on them may
+            // still be taken to reach half its width past, so the room is that much larger,
+            // as far as the caption beside it, the sides of the container and the top and
+            // bottom of the heading band allow.
+            let stroke = symbol.shapes.iter().filter_map(|shape| shape.stroke);
+            let widest = stroke.map(|s| i64::from(s.width)).max().unwrap_or(0);
+            let by = half(add(widest, 1));
+            let grown = |from: i32, to: i32, low: i64, high: i64| {
+                (
+                    sub(i64::from(from), by).max(low.min(i64::from(from))),
+                    add(i64::from(to), by).min(high.max(i64::from(to))),
+                )
+            };
+            let beside = if caption.is_empty() {
+                i64::from(outer.x1)
+            } else {
+                add(group_left, symbol_room).min(i64::from(outer.x1))
+            };
+            let (x0, x1) = grown(painted.x0, painted.x1, i64::from(outer.x0), beside);
+            let (y0, y1) = grown(painted.y0, painted.y1, top, bottom);
+            let ink = rect(x0, y0, x1, y1);
             let item = Item {
                 role: Role::Label,
-                rect: painted,
-                slot: painted,
+                rect: ink,
+                slot: ink,
                 parent: Some(index),
                 edge: None,
             };
@@ -352,8 +373,8 @@ fn symbol_outside(
         Code::G002,
         format!(
             "The symbol of '{name}' sticks out of its box by {} by {} units.",
-            shown(dx),
-            shown(dy)
+            needed(dx),
+            needed(dy)
         ),
     );
     if let Some(symbol) = &b.decl.symbol {

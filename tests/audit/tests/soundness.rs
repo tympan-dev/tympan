@@ -135,9 +135,9 @@ to = "b4"
     Known {
         issue: 77,
         kind: "text-lines",
-        width: None,
-        source: "[figure]\nareas = \"a\"\n\n[box.a]\nlabel = \"gy\\nZ\u{302}\u{301}\u{308}\u{30a}\"\n",
-        matches: stacked_marks,
+        width: Some(51),
+        source: "[figure]\nareas = \"a\"\n\n[box.a]\nlabel = \"gjpqy\\nÅÉÎ Ž\"\n",
+        matches: lines_at_a_tiny_width,
     },
     Known {
         issue: 78,
@@ -291,12 +291,10 @@ fn on_a_border(_: &str, finding: &str) -> bool {
     kind(finding) == "on-border"
 }
 
-/// Lines of one block, in a figure that stacks marks on a letter, or in a file snapped to under
-/// 600 pixels, where each baseline is rounded on its own.
-fn stacked_marks(source: &str, finding: &str) -> bool {
-    let marks = |c: char| ('\u{300}'..='\u{36f}').contains(&c);
-    kind(finding) == "text-lines"
-        && (source.chars().any(marks) || snapped_to(finding).is_some_and(|w| w < 600))
+/// Lines of one block in a file snapped to under 600 pixels, where each baseline is rounded on
+/// its own.
+fn lines_at_a_tiny_width(_: &str, finding: &str) -> bool {
+    kind(finding) == "text-lines" && snapped_to(finding).is_some_and(|w| w < 600)
 }
 
 /// A route that runs over itself in a file snapped to under 600 pixels.
