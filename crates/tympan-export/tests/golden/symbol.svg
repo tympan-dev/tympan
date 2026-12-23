@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="248" viewBox="0 0 320 248" role="img">
+<title>Readings</title>
+<desc>A box sends to a store.</desc>
+<defs>
+<linearGradient id="t1-p0" gradientUnits="userSpaceOnUse" x1="-24" y1="-24" x2="24" y2="24"><stop offset="0" stop-color="#e8553f"/><stop offset="0.5" stop-color="#d6f5ef"/><stop offset="1" stop-color="#008f86"/></linearGradient>
+</defs>
+<rect width="320" height="248" fill="#fffdf8"/>
+<g transform="translate(260 204)"><path d="M-16 -24L16 -24Q24 -24 24 -16L24 16Q24 24 16 24L-16 24Q-24 24 -24 16L-24 -16Q-24 -24 -16 -24Z" fill="url(#t1-p0)" stroke="#1c2433" stroke-width="1.5"/><path d="M0 -10C6 -10 10 -6 10 0C10 6 6 10 0 10C-6 10 -10 6 -10 0C-10 -6 -6 -10 0 -10Z" fill="#fffdf8"/></g>
+</svg>

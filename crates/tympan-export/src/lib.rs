@@ -1,4 +1,11 @@
-//! Export: the drawing to SVG and, after per-size pixel snapping, to PNG.
+//! Export: the drawing to SVG ([export RFC]). PNG, with per-size pixel snapping, comes later.
 //!
-//! This crate is a skeleton: its contract is in `docs/rfcs/` and its first issues are in the
-//! `0.1.0` milestone. It deliberately contains no code yet.
+//! The crate does no I/O: it takes a [`tympan_model::drawing::Drawing`] and returns bytes.
+//!
+//! [export RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md
+
+mod decimal;
+mod svg;
+
+pub use decimal::decimal;
+pub use svg::{SvgError, SvgOptions, svg};
