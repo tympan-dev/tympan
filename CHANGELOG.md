@@ -46,6 +46,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Changed
 
+- The lines and points of a chart are judged by the kernel's proved rules (G001, G002, G013),
+  at the chart's size and on the snapped grid. A line chart no longer lists G013 as tested only
+  ([#91](https://github.com/tympan-dev/tympan/issues/91)).
 - Charts write every number of four digits or more with its separators, on axes, at values and in
   labels alike ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - Charts write negative numbers with the minus sign (U+2212), not a hyphen
