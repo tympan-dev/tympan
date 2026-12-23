@@ -420,6 +420,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tympan-chart"
+version = "0.0.0"
+dependencies = [
+ "tympan-kernel",
+ "tympan-model",
+]
+
+[[package]]
 name = "tympan-engine"
 version = "0.0.0"
 dependencies = [

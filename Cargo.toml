@@ -10,6 +10,7 @@ members = [
     "crates/tympan-kit",
     "crates/tympan-text",
     "crates/tympan-layout",
+    "crates/tympan-chart",
     "crates/tympan-export",
     "crates/tympan-engine",
     "crates/tympan",
@@ -25,7 +26,7 @@ license = "MIT"
 publish = false
 
 [workspace.metadata.tauten]
-layers = ["kernel", "model", "source", "kit", "text", "layout", "export", "engine", "main"]
+layers = ["kernel", "model", "source", "kit", "text", "layout", "chart", "export", "engine", "main"]
 
 # Shapes that are read outside the run that wrote them (TAU-R005). Whole files, because parts of
 # the report's serialisation are hand-written there.
@@ -41,6 +42,7 @@ tympan-source = { path = "crates/tympan-source" }
 tympan-kit = { path = "crates/tympan-kit" }
 tympan-text = { path = "crates/tympan-text" }
 tympan-layout = { path = "crates/tympan-layout" }
+tympan-chart = { path = "crates/tympan-chart" }
 tympan-export = { path = "crates/tympan-export" }
 tympan-engine = { path = "crates/tympan-engine" }
 
