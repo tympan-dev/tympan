@@ -138,8 +138,8 @@ and nothing else. In JSON this is `changes`; an unusable old version is the erro
 **Look hard at `rerouted`.** Edges are routed afresh on every run, so an edit elsewhere (even a
 longer title) can send one another way. Pin it with `lane`, `from_port` or `to_port`.
 
-**A longer edge label with nothing else moving.** Take the gap as it is now (the next box's
-`x` minus this box's `x + width`, from `check --geometry`), pin it in `column_gap`, and break
+**A longer edge label with nothing else moving.** Take the gap as it is now (`column_gaps` in
+`geometry.grids`, from `check --geometry`), pin it in `column_gap`, and break
 the label with `\n` until `check` passes (G004 says by how much it is too wide; a gap holds a
 label about 20 narrower than itself). The gap above was 104 before the edit:
 

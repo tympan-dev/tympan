@@ -682,6 +682,24 @@ pub struct PlacedRoute {
     pub points: Vec<[Units; 2]>,
 }
 
+/// One grid's sizes ([diagnostics RFC, "Observable behaviour"], `--geometry`): what `columns`,
+/// `rows`, `column_gap` and `row_gap` fix when written back.
+///
+/// [diagnostics RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct PlacedGrid {
+    /// The container whose grid it is; `null` is the figure's.
+    pub id: Option<String>,
+    /// The width of each column, left to right.
+    pub columns: Vec<Units>,
+    /// The width of each gap between two columns.
+    pub column_gaps: Vec<Units>,
+    /// The height of each row, top to bottom.
+    pub rows: Vec<Units>,
+    /// The height of each gap between two rows.
+    pub row_gaps: Vec<Units>,
+}
+
 /// Where everything is, on request ([diagnostics RFC, "Observable behaviour"], `--geometry`).
 ///
 /// [diagnostics RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
@@ -691,6 +709,8 @@ pub struct Geometry {
     pub items: Vec<PlacedItem>,
     /// Every route, in edge order.
     pub routes: Vec<PlacedRoute>,
+    /// The sizes of every grid, the figure's first.
+    pub grids: Vec<PlacedGrid>,
 }
 
 /// What a report says of one chart ([charts RFC, "Report and codes"]).
