@@ -12,6 +12,7 @@ use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, TrackSpe
 use tympan_model::geom::Insets;
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
+use tympan_model::near;
 use tympan_model::span::{Located, Span};
 use tympan_model::text::{Measure, TextError};
 
@@ -754,7 +755,12 @@ fn edge_labels(
                 if style.is_none() {
                     let mut diagnostic = Diagnostic::new(
                         Code::K003,
-                        format!("The kit '{}' has no text role '{}'.", kit.name, name.value),
+                        format!(
+                            "The kit '{}' has no text role '{}'{}",
+                            kit.name,
+                            name.value,
+                            near::ending(name.value.as_str(), kit.text_style_names())
+                        ),
                     );
                     diagnostic
                         .subjects
@@ -832,10 +838,13 @@ fn measured_box<'a>(
     found: &mut Vec<Diagnostic>,
 ) -> Option<MeasuredBox<'a>> {
     let item = ItemRef::Box(decl.name.value.clone());
-    let mut unknown = |kind: &str, name: &Located<Name>| {
+    let mut unknown = |kind: &str, name: &Located<Name>, ending: String| {
         let mut diagnostic = Diagnostic::new(
             Code::K003,
-            format!("The kit '{}' has no {kind} '{}'.", kit.name, name.value),
+            format!(
+                "The kit '{}' has no {kind} '{}'{ending}",
+                kit.name, name.value
+            ),
         );
         diagnostic
             .subjects
@@ -850,7 +859,8 @@ fn measured_box<'a>(
     };
     let style = match &decl.style {
         Some(name) => kit.box_style(name.value.as_str()).or_else(|| {
-            unknown("box style", name);
+            let ending = near::ending(name.value.as_str(), kit.box_style_names());
+            unknown("box style", name, ending);
             None
         }),
         None => Some(default_style),
@@ -859,7 +869,8 @@ fn measured_box<'a>(
         Some(name) => match kit.colors.get(&name.value) {
             Some(color) => Some(Some(*color)),
             None => {
-                unknown("colour", name);
+                let colors = kit.colors.keys().map(Name::as_str);
+                unknown("colour", name, near::ending(name.value.as_str(), colors));
                 None
             }
         },
@@ -872,7 +883,8 @@ fn measured_box<'a>(
     };
     let text = match &decl.text {
         Some(name) => kit.text_style(name.value.as_str()).or_else(|| {
-            unknown("text role", name);
+            let ending = near::ending(name.value.as_str(), kit.text_style_names());
+            unknown("text role", name, ending);
             None
         }),
         None => Some(default_text),
@@ -881,7 +893,8 @@ fn measured_box<'a>(
         Some(name) => match kit.symbols.get(&name.value) {
             Some(symbol) => Some(Some(symbol)),
             None => {
-                unknown("symbol", name);
+                let symbols = kit.symbols.keys().map(Name::as_str);
+                unknown("symbol", name, near::ending(name.value.as_str(), symbols));
                 None
             }
         },

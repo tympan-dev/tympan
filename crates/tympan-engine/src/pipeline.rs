@@ -260,7 +260,12 @@ fn carried_out(
     let kit = match kit_of(&figure, kit_files, options.theme) {
         Ok(kit) => kit,
         Err(more) => {
-            return unlaid(info, more, also);
+            let mut found = more;
+            if let Ok(text) = std::str::from_utf8(source) {
+                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, options.theme);
+                fixes::offer_for_source(text, &pipeline, &mut found);
+            }
+            return unlaid(info, found, also);
         }
     };
     info.kit = Some(KitInfo {
@@ -283,7 +288,8 @@ fn carried_out(
             Err(found) => unplaced(found),
         };
         let boxes = placed.as_ref().map(box_sizes).unwrap_or_default();
-        fixes::offer(&figure, text, &pipeline, &boxes, work, &mut found);
+        let stopped = placed.is_none();
+        fixes::offer(&figure, text, &pipeline, &boxes, work, stopped, &mut found);
     }
     let Some(placed) = placed else {
         return unlaid(info, found, also);
@@ -562,7 +568,9 @@ fn themed(figure: &Figure, mut found: Vec<Diagnostic>) -> Vec<Diagnostic> {
     for diagnostic in found.iter_mut().filter(|d| d.code() == Code::K006) {
         let mut letters = diagnostic.message.chars();
         if let Some(first) = letters.next() {
-            diagnostic.message = format!("{}{}.", first.to_uppercase(), letters.as_str());
+            let rest = letters.as_str();
+            let stop = if rest.ends_with('?') { "" } else { "." };
+            diagnostic.message = format!("{}{rest}{stop}", first.to_uppercase());
         }
         if let Some(subject) = fixes::theme_subject(figure) {
             diagnostic.subjects.insert(0, subject);

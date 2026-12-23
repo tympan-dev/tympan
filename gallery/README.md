@@ -1,9 +1,8 @@
 # Gallery
 
-Ten invented figures. They decide whether Tympan goes on: the renderer must be clearly better
-than D2 0.12 with the same kit, or only the kit and the checker are kept
-([decision D-stop](../docs/spec/decisions.md)). This directory holds what Tympan has to beat,
-prepared before Tympan can draw anything.
+Ten invented figures. They decided whether Tympan goes on: the renderer had to be clearly better
+than D2 0.12 with the same kit ([decision D-stop](../docs/spec/decisions.md); the owner's answer
+was to continue). **The side-by-side comparison is [the sheet](sheet/README.md).**
 
 | Path | Holds |
 |---|---|
@@ -11,7 +10,10 @@ prepared before Tympan can draw anything.
 | `tympan/` | The Tympan sources |
 | `d2/`, `typst/` | One source per figure per tool, and a shared kit file for each |
 | `baseline/` | SVG, PNG at 830 and 1660 px, `d2 validate --json` output, defect crops |
+| `sheet/` | The comparison images and their verdicts |
+| `out/` | Not committed: Tympan's SVG and PNG renders in both themes, the sheet at 2x |
 | `render-baselines.sh` | Regenerates `baseline/`; pinned versions are at its top |
+| `render.sh` | Regenerates `sheet/` and `out/`, all or the figures named; `cargo test` fails for a figure whose picture or baseline has changed |
 
 ```console
 $ D2=/path/to/d2-0.12.0 gallery/render-baselines.sh
@@ -89,47 +91,20 @@ D2 and Typst counts are the hand-set boxes (and waypoints) of the table above.
 | 03 museum ticket | 0 | 5 | 5 + 4 |
 | 04 parcel lockers | 1 | 5 | 5 + 2 |
 | 05 school timetable | 1 | 9 | 7 + 2 |
-| 06 greenhouse | 1 | 8 | 5 + 0 |
+| 06 greenhouse | 0 | 8 | 5 + 0 |
 | 07 book loan | 2 | 0 | 4 + 6 |
 | 08 bike scheme | 0 | 0 | 7 + 8 |
 | 09 seed library | 1 | 5 | 5 + 2 |
 | 10 ferry terminal | 0 | 16 | 16 + 22 |
 
-These counts are a start on [#29](https://github.com/tympan-dev/tympan/issues/29); the judgement
-of the renders against the baselines is still to be made there.
+Edit turns were not recorded while these were written. The renders are compared on
+[the sheet](sheet/README.md).
 
-## Defects observed
+## Defects in the baselines
 
-These are the checklist for [#29](https://github.com/tympan-dev/tympan/issues/29): Tympan's
-render of the same figure must not have them.
-
-| Figure | D2 | Typst |
-|---|---|---|
-| 01 | none seen | edge labels do not share a baseline ([crop](baseline/defects/typst-01-label-baselines.png)) |
-| 02 | the store is much taller than its neighbours | none seen |
-| 03 | fan-out is lopsided: two edges leave the top, one the side, one the bottom | four ports bunched; the middle two edges run close together |
-| 04 | back edge runs above the row, the brief asks for below, and there is no way to ask | none seen |
-| 05 | a label lies across a container border ([crop](baseline/defects/d2-05-label-on-border.png)); labels carry white patches on the grey fill; the office frame is far taller than its content needs beside the service | both headings moved by hand to dodge edges, so they sit in different corners; `constraints` fills its gap edge to edge ([crop](baseline/defects/typst-05-label-touches.png)) |
-| 06 | white patches behind labels ([crop](baseline/defects/d2-06-label-patch.png)); padding differs widely between the three frames | frame headings crowd each other and the first row |
-| 07 | the two return labels sit on opposite sides of their lines | the self-loop is a circle among square routes and its head lands on a corner ([crop](baseline/defects/typst-07-loop.png)) |
-| 08 | every label cuts its line ([crop](baseline/defects/d2-08-label-breaks-line.png)) | none seen |
-| 09 | the store dwarfs the other boxes | none seen |
-| 10 | the `shifts` edge collapses to a stub with its label across the shared trunk ([crop](baseline/defects/d2-10-collapsed-edge.png)); `times` crosses `depth` | arrowheads sit on a bend with no straight run before them ([crop](baseline/defects/typst-10-head-on-corner.png)) |
-
-**Soft rules, both tools, every figure wider than 830 px:** the 1 px box border is scaled below a
-pixel and lands between pixels ([D2](baseline/defects/d2-10-soft-rule.png),
-[Typst](baseline/defects/typst-10-soft-rule.png), 800%). Neither tool snaps for an export size.
-
-## What the Tympan versions may not be able to express
-
-From reading the [source RFC](../docs/rfcs/2026-12-23-source-and-kit.md) against the briefs,
-before any layout code exists:
-
-- **10.** `lane` only goes around the outside of the grid. Long edges that need an inner
-  channel (bookings to text alerts, timetable to departures board) have only `via`, in absolute
-  scene units the author cannot know before a layout. This is the likeliest failure.
-- **7.** The RFC does not say how a self-loop is written or which side it takes.
-- **5 and 6.** No key moves a container heading. Unless the router keeps clear of it, an edge
-  entering from above will hit it and only `via` helps.
-- **2, 3 and 8.** Shared trunks are an error (G007), so every branch needs its own port. The
-  briefs permit a trunk; Tympan cannot draw one.
+The crops in `baseline/defects/` show what the sheet names: [01](baseline/defects/typst-01-label-baselines.png),
+[05 D2](baseline/defects/d2-05-label-on-border.png), [05 Typst](baseline/defects/typst-05-label-touches.png),
+[06](baseline/defects/d2-06-label-patch.png), [07](baseline/defects/typst-07-loop.png),
+[08](baseline/defects/d2-08-label-breaks-line.png), [10 D2](baseline/defects/d2-10-collapsed-edge.png),
+[10 Typst](baseline/defects/typst-10-head-on-corner.png), and soft rules in
+[D2](baseline/defects/d2-10-soft-rule.png) and [Typst](baseline/defects/typst-10-soft-rule.png).

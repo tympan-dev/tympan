@@ -399,6 +399,26 @@ impl Kit {
         Ok(Kit { parts })
     }
 
+    /// Every text role's name, the required ones first.
+    pub fn text_style_names(&self) -> impl Iterator<Item = &str> {
+        let more = self.parts.text_styles.keys().map(Name::as_str);
+        ["title", "box", "note", "group", "edge"]
+            .into_iter()
+            .chain(more)
+    }
+
+    /// Every box style's name, the required ones first.
+    pub fn box_style_names(&self) -> impl Iterator<Item = &str> {
+        let more = self.parts.box_styles.keys().map(Name::as_str);
+        ["plain", "container"].into_iter().chain(more)
+    }
+
+    /// Every edge style's name, the required one first.
+    pub fn edge_style_names(&self) -> impl Iterator<Item = &str> {
+        let more = self.parts.edge_styles.keys().map(Name::as_str);
+        ["default"].into_iter().chain(more)
+    }
+
     /// The text role of this name.
     #[must_use]
     pub fn text_style(&self, name: &str) -> Option<&TextStyle> {

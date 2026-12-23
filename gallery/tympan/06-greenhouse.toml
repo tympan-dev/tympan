@@ -18,8 +18,7 @@ color = "blue"
 [box.house]
 label = "Greenhouse"
 areas = """
-climate
-bench
+bench climate
 """
 
 [box.climate]
@@ -29,7 +28,8 @@ color = "iris"
 [box.bench]
 label = "Bench A"
 areas = """
-valve probe
+valve
+probe
 """
 
 [box.probe]
@@ -68,4 +68,3 @@ label = "alerts"
 from = "phone"
 to = "valve"
 label = "water now"
-lane = "below"

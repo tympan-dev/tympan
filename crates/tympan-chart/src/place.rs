@@ -16,6 +16,7 @@ use tympan_model::figure::Figure;
 use tympan_model::geom::{Point, Rect};
 use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
 use tympan_model::kit::{ColorRole, Feature, Kit, Rgb8, TextStyle};
+use tympan_model::near;
 use tympan_model::placed::Placed;
 use tympan_model::span::{Located, Span};
 use tympan_model::text::{Measure, Run, TextError};
@@ -936,7 +937,7 @@ fn colors(figure: &Figure, chart: &Chart, kit: &Kit) -> Result<Vec<ColorRole>, D
             };
             name.and_then(role).ok_or_else(|| {
                 let message = match name {
-                    Some(name) => format!("{path}: the kit has no colour `{name}`."),
+                    Some(name) => no_colour(kit, path, name),
                     None => format!(
                         "{path}: there are {} series colours, all taken; name a `color` for \
                          this series.",
@@ -969,11 +970,16 @@ fn role(
         let (path, span) = color.map_or((chart.name.path.as_str(), chart.span), |c| {
             (c.path.as_str(), c.span)
         });
-        let message = format!("{path}: the kit has no colour `{name}`.");
+        let message = no_colour(kit, path, name);
         let mut diagnostic = Diagnostic::new(Code::K003, message);
         diagnostic.subjects.push(figure.subject(None, path, span));
         diagnostic
     })
+}
+
+fn no_colour(kit: &Kit, path: &str, name: &str) -> String {
+    let ending = near::ending(name, kit.colors.keys().map(Name::as_str));
+    format!("{path}: the kit has no colour `{name}`{ending}")
 }
 
 /// The most decimals any value of a series is written with.
