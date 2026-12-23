@@ -266,11 +266,10 @@ fn title(measured: &Measured<'_>, out: &mut Out) {
     let margin = Sides::new(measured.kit.spacing.margin, 0);
     let (x, y) = (margin.left, sub(margin.top, measured.title_lift));
     let slot = rect(x, y, add(x, caption.width), add(y, caption.height));
-    let top = add(y, caption.label_top);
     let spot = Spot {
         anchor: add(x, caption.left),
-        top,
-        room: top,
+        top: add(caption.on_whole(y), caption.label_top),
+        room: add(y, caption.label_top),
         edge: Some(x),
     };
     out.text(block, spot, slot, None, ItemRef::Figure, measured.kit.ink);
@@ -333,9 +332,9 @@ fn contents(
         top
     };
     let caption_top = if centred {
-        sub(centre_y, caption.middle())
+        caption.centred(centre_y)
     } else {
-        room_top
+        caption.on_whole(room_top)
     };
 
     if let Some(symbol) = b.symbol {

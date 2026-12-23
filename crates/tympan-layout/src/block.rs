@@ -6,7 +6,7 @@
 
 use tympan_kernel::{COORD_LIMIT, Rect, SUBUNITS_PER_UNIT};
 use tympan_model::kit::TextStyle;
-use tympan_model::text::{Line as Shaped, Measure, TextError, capitals};
+use tympan_model::text::{Line as Shaped, Measure, TextError, capitals, centred, whole};
 
 const UNIT: i64 = 1024;
 const _: () = assert!(SUBUNITS_PER_UNIT == 1024);
@@ -301,28 +301,47 @@ impl Caption {
         self.label.is_none() && self.note.is_none()
     }
 
-    /// From the top of the reserved room to the middle of the text: half way between the top
-    /// of the capitals of its first line and the baseline of its last. It reads the styles
-    /// and the number of lines, never the words, so that boxes in a row share their baselines.
-    /// A font without an `H` has no such height: its text is centred by its line boxes.
-    pub(crate) fn middle(&self) -> i64 {
+    /// From the top of the reserved room to the first baseline and to the last, with the
+    /// height of the first line's capitals.
+    fn ends(&self) -> Option<(i64, i64, i64)> {
         let blocks = [(&self.label, self.label_top), (&self.note, self.note_top)];
-        let first = blocks
+        let (first, top) = blocks
             .iter()
-            .find_map(|(block, top)| Some((block.as_ref()?, *top)));
-        let first = first
-            .filter(|(block, _)| block.capitals > 0)
-            .and_then(|(block, top)| {
-                let line = block.lines.first()?;
-                Some(sub(add(top, line.baseline), block.capitals))
-            });
+            .find_map(|(block, top)| Some((block.as_ref()?, *top)))?;
         let last = blocks.iter().rev().find_map(|(block, top)| {
             let line = block.as_ref()?.lines.last()?;
             Some(add(*top, line.baseline))
-        });
-        match (first, last) {
-            (Some(first), Some(last)) => half(add(first, last)),
-            _ => half(self.height),
+        })?;
+        Some((
+            add(top, first.lines.first()?.baseline),
+            last,
+            first.capitals,
+        ))
+    }
+
+    /// The top of the reserved room that puts the first baseline on the whole unit nearest
+    /// where `top` puts it. The lines below then go to whole units by their distance from the
+    /// first, so that a label and its note keep theirs to within half a unit.
+    pub(crate) fn on_whole(&self, top: i64) -> i64 {
+        self.ends().map_or(top, |(first, _, _)| {
+            sub(i64::from(whole(to_i32(add(top, first)))), first)
+        })
+    }
+
+    /// The top of the reserved room that centres the text on `centre`: half way between the
+    /// top of the capitals of its first line and the baseline of its last, with every
+    /// baseline on a whole unit. It reads the styles and the number of lines, never the
+    /// words, so that boxes in a row share their baselines. A font without an `H` has no such
+    /// height: its text is centred by its line boxes.
+    pub(crate) fn centred(&self, centre: i64) -> i64 {
+        match self.ends() {
+            Some((first, last, capitals)) if capitals > 0 => {
+                // The first baseline to the last, as it will be drawn.
+                let down = i64::from(whole(to_i32(sub(last, first))));
+                let baseline = centred(to_i32(sub(centre, half(down))), to_i32(capitals));
+                sub(i64::from(baseline), first)
+            }
+            _ => self.on_whole(sub(centre, half(self.height))),
         }
     }
 }

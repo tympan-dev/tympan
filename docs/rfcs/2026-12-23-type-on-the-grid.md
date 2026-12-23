@@ -59,7 +59,10 @@ Nothing is written differently. What changes is seen in the outputs and in `--ge
 - A single line in a box is placed so that the middle between its baseline and the top of its
   style's capitals is the middle of the box, and then moved to the nearer whole unit (a tie goes
   down). A block of several lines, or a label with its note, is centred from the top of the
-  capitals of its first line to the baseline of its last. This is the rule charts follow since
+  capitals of its first line to the baseline of its last. Each line below the first stands at
+  its distance from the first baseline, to the nearest whole unit, so that a label and its note
+  keep their distance to within half a unit; were every line sent to its own nearest unit, the
+  two could part by nearly one (0.84 in the built-in kit). This is the rule charts follow since
   #179, and it replaces centring the line box, which with DM Sans differs from it by 0.47 units
   and with another face by half the difference between the room above its capitals and the room
   below its baseline.
@@ -356,9 +359,10 @@ Independently safe steps, in this order (issues of the Crisp type milestone):
    Finish line: every baseline in the drawing is a whole unit (the report does not state
    baselines, so the tests read the drawing); capitals within half a unit of the middle with
    the built-in kit and with a test font of unequal room above and below; no canvas changes
-   size. Done: in the gallery a box label moves down by 0.2 of a unit, a heading up by 0.15,
-   the title down by 0.4 and left by 0.5 to 1.2 onto the margin; nothing moves by a whole unit,
-   and every status, canvas and diagnostic of the committed figures is unchanged.
+   size. Done: over the 31 committed figures a box label moves down by 0.2 of a unit, a label
+   with a note up by 0.7 and its note by 0.9, a heading up by 0.15, and a title down by 0.4;
+   titles and headings move left by 0.2 to 1.7 onto the edge. No box, line or canvas moves,
+   and every status and diagnostic is unchanged.
 3. **Fitted heights** ([#189](https://github.com/tympan-dev/tympan/issues/189)): the kernel
    function with its tests, then rasters, then the SVG. Finish line: for chosen labels at 1x, 2x,
    830 wide and 1.25x, the row at the top of the lowercase holds at least 85% of the ink of the
