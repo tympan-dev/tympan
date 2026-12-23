@@ -11,9 +11,11 @@ the owner's own decisions); the RFCs in `docs/rfcs/`; `docs/spec/`.
 
 ## State of the project
 
-Bootstrap. The crates are skeletons; the design is in five accepted RFCs; the work is in the
-`0.1.0` milestone. Read the milestone description before picking an issue: it gives the order
-and says which issues can run at the same time.
+The pipeline works end to end: a figure with boxes, containers, edges, labels, lanes and symbols
+is checked and drawn as SVG in the light and dark themes. The ten gallery figures
+(`gallery/tympan/`) draw completely. Nothing is released. README "Status" says what a user can do
+today, `docs/spec/kernel.md` what is proved, and the `0.1.0` milestone what is left; its
+description gives the order of the issues.
 
 ## Build and test
 
@@ -110,5 +112,7 @@ here.
 | `crates/tympan` | `main` (edge) |
 | `docs/rfcs/` | Accepted designs; `docs/spec/decisions.md` the decision log; `docs/spec/kernel.md` what is proved |
 | `docs/prior/` | Notes and sources carried over from the Plate prototype |
+| `gallery/` | Ten invented figures as Tympan sources, with D2 and Typst baselines to compare against |
+| `proofs/` | The Lean theorems, their translation of the kernel, and the record the gate checks |
 | `assets/` | The logo; `docs/studies/` a design study used in the README |
 | `scripts/` | `gate`, `rfc_frontmatter.py`, `labels.sh` |
