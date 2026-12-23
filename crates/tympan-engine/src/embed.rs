@@ -51,6 +51,19 @@ impl DataFiles for Reading<'_> {
             .insert(path.to_owned(), bytes.clone());
         Some(bytes)
     }
+
+    // The kit's files are in its own digest.
+    fn kit(&self, directory: &str) -> Result<(), String> {
+        self.files.kit(directory)
+    }
+
+    fn kit_file(&self, directory: &str, path: &str) -> Option<Vec<u8>> {
+        self.files.kit_file(directory, path)
+    }
+
+    fn kit_file_name(&self, directory: &str, path: &str) -> String {
+        self.files.kit_file_name(directory, path)
+    }
 }
 
 impl Reading<'_> {

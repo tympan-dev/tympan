@@ -218,6 +218,7 @@ impl Trial<'_> {
             line: self.line_of(span.start()),
             span,
             text,
+            file: None,
         }
     }
 
@@ -1384,7 +1385,7 @@ pub fn offer(
     stopped: bool,
     found: &mut [Diagnostic],
 ) {
-    suggestions(source, pipeline, stopped, found);
+    suggestions(source, None, pipeline, stopped, found);
     if let Some(chart) = figure.chart() {
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
         lie_down(source, pipeline, chart, found);
@@ -1481,8 +1482,13 @@ fn suggested<'a>(message: &'a str, lead: &str) -> Option<&'a str> {
 
 /// Fixes for a source that does not parse, or a kit that has no theme of the name: a misspelt key
 /// or name, put as the message suggests, and a lane or a port that cannot be read.
-pub fn offer_for_source(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diagnostic]) {
-    suggestions(source, pipeline, true, found);
+pub fn offer_for_source(
+    source: &str,
+    file: &str,
+    pipeline: &Pipeline<'_>,
+    found: &mut [Diagnostic],
+) {
+    suggestions(source, Some(file), pipeline, true, found);
 }
 
 /// For a colour value written where a name goes (S005): the value put in `[colors]`, under the
@@ -1595,7 +1601,15 @@ fn caused(found: &[Diagnostic], before: &BTreeMap<Key, usize>, path: &str) -> bo
 
 /// The fixes that a diagnostic's own words suggest, each tried. `stopped` says that the run
 /// computed no scene.
-fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut [Diagnostic]) {
+/// Tries what a message suggests at the value or key it points to. With `file`, only for the
+/// diagnostics about that file, which `source` is.
+fn suggestions(
+    source: &str,
+    file: Option<&str>,
+    pipeline: &Pipeline<'_>,
+    stopped: bool,
+    found: &mut [Diagnostic],
+) {
     let mut trial = Trial {
         source,
         pipeline,
@@ -1613,6 +1627,9 @@ fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut
             continue;
         };
         if diagnostic.cause.is_some() || diagnostic.severity() != Severity::Error {
+            continue;
+        }
+        if file.is_some_and(|f| diagnostic.subjects.first().is_none_or(|s| s.file != f)) {
             continue;
         }
         let message = &diagnostic.message;

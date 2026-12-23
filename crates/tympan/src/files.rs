@@ -41,12 +41,19 @@ impl KitFiles for DirKit {
         // A kit is a directory of plain files; a device or a pipe in it would never end.
         path.is_file().then(|| read(&path).ok()).flatten()
     }
+
+    fn name_of(&self, path: &str) -> String {
+        self.0.join(path).to_string_lossy().into_owned()
+    }
 }
 
-/// The data files beside a figure, and no further than `root` through any link.
+/// The files beside a figure. Its data lies no further than `root` through any link; a kit it
+/// names, no further than its repository.
 pub struct DirData {
     directory: PathBuf,
     root: Option<PathBuf>,
+    /// The directory as reports name it: none for a figure that Markdown names.
+    shown: PathBuf,
 }
 
 impl DirData {
@@ -56,6 +63,7 @@ impl DirData {
         DirData {
             directory: parent.unwrap_or(Path::new(".")).to_owned(),
             root: None,
+            shown: parent.map(Path::to_owned).unwrap_or_default(),
         }
     }
 
@@ -65,7 +73,16 @@ impl DirData {
         DirData {
             directory,
             root: Some(root.to_owned()),
+            shown: PathBuf::new(),
         }
+    }
+
+    /// The directory no kit of this figure may lie outside, links followed: the nearest at or
+    /// above the figure's that holds `.git`, else the figure's own.
+    fn kits_within(&self) -> Option<PathBuf> {
+        let directory = fs::canonicalize(&self.directory).ok()?;
+        let repository = directory.ancestors().find(|d| d.join(".git").exists());
+        Some(repository.unwrap_or(&directory).to_owned())
     }
 }
 
@@ -79,6 +96,42 @@ impl DataFiles for DirData {
             }
         }
         path.is_file().then(|| read(&path).ok()).flatten()
+    }
+
+    fn kit(&self, kit: &str) -> Result<(), String> {
+        let real = fs::canonicalize(self.directory.join(kit))
+            .ok()
+            .filter(|p| p.is_dir())
+            .ok_or("there is no such directory beside the figure.")?;
+        if !self
+            .kits_within()
+            .is_some_and(|root| real.starts_with(root))
+        {
+            return Err(
+                "it leads outside the figure's repository (the nearest directory with .git, \
+                 else the figure's own), so it is not followed."
+                    .to_owned(),
+            );
+        }
+        if !real.join("kit.toml").is_file() {
+            return Err("that directory has no kit.toml.".to_owned());
+        }
+        Ok(())
+    }
+
+    fn kit_file(&self, kit: &str, path: &str) -> Option<Vec<u8>> {
+        let path = fs::canonicalize(self.directory.join(kit).join(path)).ok()?;
+        let inside = self
+            .kits_within()
+            .is_some_and(|root| path.starts_with(root));
+        (inside && path.is_file())
+            .then(|| read(&path).ok())
+            .flatten()
+    }
+
+    fn kit_file_name(&self, kit: &str, path: &str) -> String {
+        let name = self.shown.join(kit).join(path);
+        name.to_string_lossy().into_owned()
     }
 }
 
