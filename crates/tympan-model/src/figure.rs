@@ -431,8 +431,9 @@ pub struct EdgeDecl {
     pub to: Located<Name>,
     /// The text; lines are separated by `\n`.
     pub label: Option<Located<String>>,
-    /// A short text beside the line next to its start, and one next to its end.
+    /// A short text beside the line next to its start.
     pub from_label: Option<Located<String>>,
+    /// The same next to its end.
     pub to_label: Option<Located<String>>,
     /// A kit colour role. Absent, layout chooses.
     pub color: Option<Located<Name>>,
