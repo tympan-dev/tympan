@@ -131,6 +131,29 @@ fn a_line_that_would_not_be_seen_is_moved_and_said() {
     }
 }
 
+/// What only one theme draws amiss is warned of when both are drawn.
+#[test]
+fn a_figure_drawn_in_both_themes_warns_of_what_either_hides() {
+    let source = OWN.replace("#B4530F", "#0A0A0C");
+    assert_eq!(codes(&check(&source, "light")), []);
+    for themes in [["light", "dark"], ["dark", "light"]] {
+        let drawn = tympan_engine::embed::embed(
+            "figure.toml",
+            source.as_bytes(),
+            None,
+            &tympan_model::chart::NoData,
+            &themes,
+            Want::Svg,
+            false,
+        );
+        let found = drawn.report.diagnostics();
+        let codes: Vec<Code> = found.iter().map(Diagnostic::code).collect();
+        assert_eq!(codes, [Code::W011], "{themes:?}");
+        assert_eq!(drawn.report.counts().warning, 1);
+        assert!(found[0].message.contains("dark theme"));
+    }
+}
+
 #[test]
 fn a_figure_drawn_in_both_themes_states_the_moves_of_both() {
     let source = OWN
