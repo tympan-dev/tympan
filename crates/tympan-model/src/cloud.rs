@@ -230,17 +230,20 @@ pub(crate) fn outline(x0: i64, y0: i64, x1: i64, y1: i64) -> Vec<PathCommand> {
     arc(&mut path, right, (x1, ym), first);
     let second = notch(large, small);
     arc(&mut path, small, first, second);
+    // The large lobe is drawn to its top and from it, so that a point of the path stands there.
+    let top = (large.x, y0);
+    arc(&mut path, large, second, top);
     match extra {
         Some(extra) => {
             let third = notch(extra, large);
-            arc(&mut path, large, second, third);
+            arc(&mut path, large, top, third);
             let fourth = notch(left, extra);
             arc(&mut path, extra, third, fourth);
             arc(&mut path, left, fourth, (x0, ym));
         }
         None => {
             let third = notch(left, large);
-            arc(&mut path, large, second, third);
+            arc(&mut path, large, top, third);
             arc(&mut path, left, third, (x0, ym));
         }
     }
