@@ -1,0 +1,91 @@
+[figure]
+title = "What the seed bank keeps"
+alt = "Records of a seed bank. A donor gives many accessions, each of one species. An accession is split into jars on vault shelves and is tested for germination from time to time."
+areas = """
+.      donor      .
+test   accession  species
+.      jar        shelf
+"""
+column_gap = 170
+row_gap = 88
+
+[box.donor]
+label = "Donor"
+note = "name\nvillage\nfirst gift"
+color = "blue"
+
+[box.species]
+label = "Species"
+note = "latin name\nfamily\nhow it sleeps"
+color = "jade"
+
+[box.accession]
+label = "Accession"
+note = "number\nharvest year\nseed count"
+color = "jade"
+
+[box.test]
+label = "Germination test"
+note = "date\nsown\nsprouted"
+color = "orange"
+
+[box.jar]
+label = "Jar"
+note = "weight\nsealed on"
+color = "iris"
+
+[box.shelf]
+label = "Vault shelf"
+note = "aisle\n−18 °C"
+color = "iris"
+
+[[edge]]
+from = "donor"
+to = "accession"
+label = "gives"
+from_label = "1"
+to_label = "0..*"
+to_head = "none"
+
+[[edge]]
+from = "accession"
+to = "species"
+label = "is of"
+from_label = "0..*"
+to_label = "1"
+to_head = "none"
+
+[[edge]]
+from = "accession"
+to = "test"
+label = "is checked by"
+from_label = "1"
+to_label = "0..*"
+to_head = "none"
+
+[[edge]]
+from = "accession"
+to = "jar"
+label = "fills"
+from_label = "1"
+to_label = "1..*"
+from_head = "diamond"
+to_head = "none"
+
+[[edge]]
+from = "jar"
+to = "shelf"
+label = "stands on"
+from_label = "0..*"
+to_label = "1"
+to_head = "none"
+
+[[edge]]
+from = "species"
+to = "species"
+label = "subspecies of"
+from_port = "n"
+to_port = "e"
+from_label = "0..*"
+to_label = "0..1"
+to_head = "hollow-triangle"

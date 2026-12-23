@@ -1,0 +1,79 @@
+[figure]
+title = "Keeping a sourdough starter alive"
+alt = "A starter sleeps in the fridge until it is fed, then rises. If a spoonful floats it is ready to bake with, and a little goes back to the fridge. If it has not risen yet it waits; if it has collapsed it is hungry and is fed again."
+areas = """
+fridge  fed     rising  float  bake
+.       hungry  .       .      .
+"""
+row_gap = 90
+
+[box.fridge]
+label = "Asleep"
+note = "in the fridge"
+color = "blue"
+
+[box.fed]
+label = "Fed"
+note = "flour and water"
+color = "jade"
+
+[box.rising]
+label = "Rising"
+note = "a warm corner"
+color = "jade"
+
+[box.float]
+label = "Does a spoonful float?"
+shape = "hexagon"
+color = "iris"
+
+[box.bake]
+label = "Bake!"
+note = "the good day"
+color = "orange"
+
+[box.hungry]
+label = "Hungry"
+note = "sunken, sharp smell"
+color = "red"
+
+[[edge]]
+from = "fridge"
+to = "fed"
+label = "wake it"
+
+[[edge]]
+from = "fed"
+to = "rising"
+
+[[edge]]
+from = "rising"
+to = "float"
+label = "4 to 8 h"
+
+[[edge]]
+from = "float"
+to = "bake"
+label = "it floats"
+
+[[edge]]
+from = "float"
+to = "rising"
+label = "not yet"
+lane = "above"
+
+[[edge]]
+from = "float"
+to = "hungry"
+label = "it has collapsed"
+
+[[edge]]
+from = "hungry"
+to = "fed"
+label = "feed again"
+
+[[edge]]
+from = "bake"
+to = "fridge"
+label = "keep one spoonful back"
+lane = "above"
