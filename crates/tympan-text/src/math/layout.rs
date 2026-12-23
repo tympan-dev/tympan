@@ -119,6 +119,12 @@ struct Setter<'a> {
     size: i64,
     /// Below this no script shrinks.
     smallest: i64,
+    bold: bool,
+}
+
+/// The bold letters and digits of `\mathbf`, which are heavy as they are.
+fn bold_alphabet(c: char) -> bool {
+    matches!(c, '\u{1d400}'..='\u{1d433}' | '\u{1d6a8}'..='\u{1d6e1}' | '\u{1d7ce}'..='\u{1d7d7}')
 }
 
 /// A length of the font, at an em of `size`.
@@ -167,11 +173,42 @@ impl Setter<'_> {
         Some(record.value().to_i16())
     }
 
+    /// Which of the font's script forms draws `text`: 0 is the plain glyph, 1 and 2 are drawn
+    /// for scripts, each heavier than the last. A bold label takes them at full size, where
+    /// the first matches its letters' weight and the second its signs'.
+    fn form(&self, text: &str, style: Style) -> u8 {
+        let step = if !self.bold || text.starts_with(bold_alphabet) {
+            0
+        } else if text.starts_with(char::is_alphanumeric) {
+            1
+        } else {
+            2
+        };
+        style.level.saturating_add(step).min(2)
+    }
+
+    /// The thickness of a rule: the font's, or in a bold label that of its heavier minus sign.
+    fn thickness(&self, style: Style) -> Result<i64, MathError> {
+        let plain = self.at(
+            self.constants.fraction_rule_thickness().value().to_i16(),
+            style,
+        );
+        if !self.bold {
+            return Ok(plain.max(1));
+        }
+        let minus = self.word("\u{2212}", style)?;
+        let ink = minus
+            .ink
+            .map_or(plain, |ink| ink.top.saturating_sub(ink.bottom));
+        Ok(ink.max(plain).max(1))
+    }
+
     /// Glyphs for `text`, as one box.
     fn word(&self, text: &str, style: Style) -> Result<Block, MathError> {
         // The script forms of the font: wider and heavier than the letter merely shrunk.
-        let features: Vec<Feature> = (style.level > 0)
-            .then(|| Feature::new("ssty", u32::from(style.level)))
+        let form = self.form(text, style);
+        let features: Vec<Feature> = (form > 0)
+            .then(|| Feature::new("ssty", u32::from(form)))
             .flatten()
             .into_iter()
             .collect();
@@ -369,7 +406,7 @@ impl Setter<'_> {
             self.at(record.value().to_i16(), style)
         };
         let axis = value(c.axis_height());
-        let thickness = value(c.fraction_rule_thickness()).max(1);
+        let thickness = self.thickness(style)?;
         let low = axis.saturating_sub(thickness.checked_div(2).unwrap_or(0));
         let high = low.saturating_add(thickness);
         let up = value(c.fraction_numerator_shift_up()).max(
@@ -443,7 +480,7 @@ pub(super) fn set(fonts: &Fonts, nodes: &[Node], style: &MathStyle) -> Result<Fo
         font,
         size,
         smallest,
-        bold: _,
+        bold,
     } = *style;
     if size <= 0 {
         return Err(TextError::TooLarge.into());
@@ -466,6 +503,7 @@ pub(super) fn set(fonts: &Fonts, nodes: &[Node], style: &MathStyle) -> Result<Fo
         constants,
         size: i64::from(size),
         smallest: i64::from(smallest.min(size)),
+        bold,
     };
     let block = setter.list(
         nodes,

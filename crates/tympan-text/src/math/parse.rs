@@ -200,14 +200,13 @@ pub(crate) struct Parsed {
     pub(crate) words: Vec<Range<usize>>,
 }
 
-/// Reads a formula; `bold` sets its letters and digits from the bold alphabets.
-pub(crate) fn parse(source: &str, bold: bool) -> Result<Parsed, Refusal> {
+/// Reads a formula.
+pub(crate) fn parse(source: &str) -> Result<Parsed, Refusal> {
     let mut reader = Reader {
         source,
         at: 0,
         atoms: 0,
         alphabet: Alphabet::Italic,
-        bold,
         letters: Vec::new(),
     };
     if let Some((at, c)) = source.char_indices().find(|(_, c)| c.is_control()) {
@@ -234,7 +233,6 @@ struct Reader<'a> {
     at: usize,
     atoms: usize,
     alphabet: Alphabet,
-    bold: bool,
     /// The runs of letters typed side by side and set as variables.
     letters: Vec<Range<usize>>,
 }
@@ -259,14 +257,6 @@ impl Reader<'_> {
     fn blanks(&mut self) {
         while self.peek() == Some(' ') {
             self.bump();
-        }
-    }
-
-    fn alphabet(&self) -> Alphabet {
-        if self.bold {
-            self.alphabet.bold()
-        } else {
-            self.alphabet
         }
     }
 
@@ -378,7 +368,7 @@ impl Reader<'_> {
             .find(|(_, known, _)| *known == c)
             .map_or(Class::Ord, |(.., class)| *class);
         Node::Symbol {
-            c: symbols::styled(c, self.alphabet()),
+            c: symbols::styled(c, self.alphabet),
             class,
         }
     }
@@ -430,13 +420,6 @@ impl Reader<'_> {
         }
         if name == "text" || name == "operatorname" {
             let text = self.literal(start)?;
-            let text = if self.bold {
-                text.chars()
-                    .map(|c| symbols::styled(c, Alphabet::Bold))
-                    .collect()
-            } else {
-                text
-            };
             let class = if name == "text" {
                 Class::Ord
             } else {
@@ -445,18 +428,8 @@ impl Reader<'_> {
             return Ok(Node::Word { text, class });
         }
         if OPERATORS.contains(&name) {
-            let text = name
-                .chars()
-                .map(|c| {
-                    if self.bold {
-                        symbols::styled(c, Alphabet::Bold)
-                    } else {
-                        c
-                    }
-                })
-                .collect();
             return Ok(Node::Word {
-                text,
+                text: name.to_owned(),
                 class: Class::Op,
             });
         }
@@ -466,7 +439,7 @@ impl Reader<'_> {
         if let Some((_, c, class)) = SYMBOLS.iter().find(|(known, ..)| *known == name) {
             // TeX leans the small Greek letters and the partial sign, and stands the capitals.
             return Ok(Node::Symbol {
-                c: symbols::styled(*c, self.alphabet()),
+                c: symbols::styled(*c, self.alphabet),
                 class: *class,
             });
         }
@@ -539,10 +512,10 @@ mod tests {
     use super::*;
 
     fn nodes(source: &str) -> Vec<Node> {
-        parse(source, false).expect(source).nodes
+        parse(source).expect(source).nodes
     }
 
-    fn symbols_of(source: &str, bold: bool) -> String {
+    fn symbols_of(source: &str) -> String {
         fn walk(nodes: &[Node], out: &mut String) {
             for node in nodes {
                 match node {
@@ -554,30 +527,26 @@ mod tests {
             }
         }
         let mut out = String::new();
-        walk(&parse(source, bold).expect(source).nodes, &mut out);
+        walk(&parse(source).expect(source).nodes, &mut out);
         out
     }
 
     fn refused(source: &str) -> (&str, Fault) {
-        let refusal = parse(source, false).expect_err(source);
+        let refusal = parse(source).expect_err(source);
         (&source[refusal.span], refusal.fault)
     }
 
     #[test]
     fn letters_take_their_alphabet() {
-        assert_eq!(symbols_of("ah-2", false), "\u{1d44e}\u{210e}\u{2212}2");
+        assert_eq!(symbols_of("ah-2"), "\u{1d44e}\u{210e}\u{2212}2");
         assert_eq!(
-            symbols_of("\\mathbb{R} \\mathcal{L} \\mathrm{m s} \\mathbf{v1}", false),
+            symbols_of("\\mathbb{R} \\mathcal{L} \\mathrm{m s} \\mathbf{v1}"),
             "\u{211d}\u{2112}ms\u{1d42f}\u{1d7cf}"
         );
         // Small Greek leans, capitals stand.
         assert_eq!(
-            symbols_of("\\alpha\\Delta\\partial\\phi", false),
+            symbols_of("\\alpha\\Delta\\partial\\phi"),
             "\u{1d6fc}\u{394}\u{1d715}\u{1d719}"
-        );
-        assert_eq!(
-            symbols_of("x2\\alpha\\sin", true),
-            "\u{1d499}\u{1d7d0}\u{1d736}\u{1d42c}\u{1d422}\u{1d427}"
         );
     }
 
@@ -589,7 +558,7 @@ mod tests {
         for name in OPERATORS {
             assert_eq!(nodes(&format!("\\{name}")).len(), 1, "{name}");
         }
-        assert_eq!(symbols_of("\\text{per day}", false), "per day");
+        assert_eq!(symbols_of("\\text{per day}"), "per day");
     }
 
     #[test]
@@ -623,7 +592,7 @@ mod tests {
     #[test]
     fn a_close_name_is_offered_and_tried() {
         let said = |source: &str| {
-            let refusal = parse(source, false).expect_err(source);
+            let refusal = parse(source).expect_err(source);
             (refusal.message(source), refusal.fix(source))
         };
         assert_eq!(
@@ -644,14 +613,14 @@ mod tests {
             } else {
                 (*meant).to_owned()
             };
-            assert!(parse(&tried, false).is_ok(), "{word}: {meant}");
+            assert!(parse(&tried).is_ok(), "{word}: {meant}");
         }
     }
 
     #[test]
     fn three_plain_letters_in_a_row_are_a_word() {
         let words = |source: &str| {
-            let parsed = parse(source, false).expect(source);
+            let parsed = parse(source).expect(source);
             parsed
                 .words
                 .into_iter()
@@ -678,7 +647,7 @@ mod tests {
     #[test]
     fn depth_and_length_are_bounded() {
         let deep = format!("{}x{}", "{".repeat(64), "}".repeat(64));
-        let fault = |source: &str| parse(source, false).map(|_| ()).map_err(|e| e.fault);
+        let fault = |source: &str| parse(source).map(|_| ()).map_err(|e| e.fault);
         assert_eq!(fault(&deep), Err(Fault::TooLarge));
         assert_eq!(fault(&"x".repeat(600)), Err(Fault::TooLarge));
     }

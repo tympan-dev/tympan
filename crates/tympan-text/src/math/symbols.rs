@@ -9,21 +9,8 @@ pub(crate) enum Alphabet {
     Italic,
     Roman,
     Bold,
-    BoldItalic,
     Blackboard,
     Script,
-}
-
-impl Alphabet {
-    /// The alphabet this one becomes in a bold label.
-    pub(crate) fn bold(self) -> Alphabet {
-        match self {
-            Alphabet::Italic | Alphabet::BoldItalic => Alphabet::BoldItalic,
-            Alphabet::Roman | Alphabet::Bold => Alphabet::Bold,
-            Alphabet::Blackboard => Alphabet::Blackboard,
-            Alphabet::Script => Alphabet::Script,
-        }
-    }
 }
 
 /// `\name`, the character it stands for before any alphabet, and its class.
@@ -232,14 +219,6 @@ pub(crate) fn styled(c: char, alphabet: Alphabet) -> char {
             Some(0x1D6A8),
             Some(0x1D6C2),
             Some(0x1D6DC),
-        ),
-        Alphabet::BoldItalic => (
-            0x1D468,
-            0x1D482,
-            Some(0x1D7CE),
-            Some(0x1D6A8),
-            Some(0x1D736),
-            Some(0x1D750),
         ),
         Alphabet::Blackboard => (0x1D538, 0x1D552, Some(0x1D7D8), None, None, None),
         Alphabet::Script => (0x1D49C, 0x1D4B6, None, None, None, None),

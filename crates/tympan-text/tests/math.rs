@@ -194,6 +194,30 @@ fn the_font_has_every_name_in_every_alphabet() {
 }
 
 #[test]
+fn a_bold_label_takes_heavier_forms_at_full_size() {
+    let of = |source: &str, bold: bool| {
+        fonts()
+            .formula(source, &MathStyle { bold, ..style(0) })
+            .expect(source)
+    };
+    let source = "m = \\frac{1}{2}";
+    let (plain, bold) = (of(source, false), of(source, true));
+    assert_eq!(plain.glyphs.len(), bold.glyphs.len());
+    for (p, b) in plain.glyphs.iter().zip(&bold.glyphs) {
+        assert_eq!(p.size, b.size);
+    }
+    let m = |f: &Formula| f.glyphs[0].glyph;
+    let equals = |f: &Formula| f.glyphs[1].glyph;
+    assert!(m(&plain) != m(&bold) && equals(&plain) != equals(&bold));
+    let thick = |f: &Formula| f.rules[0].y1 - f.rules[0].y0;
+    assert!(thick(&bold) > thick(&plain));
+    assert_eq!(
+        of("\\mathbf{v}", true).glyphs,
+        of("\\mathbf{v}", false).glyphs
+    );
+}
+
+#[test]
 fn a_subscript_sits_as_low_after_a_word_as_after_a_letter() {
     let low = |source: &str| set(source).glyphs.last().map(|g| g.y);
     for word in [
