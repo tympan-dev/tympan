@@ -50,9 +50,10 @@ does and does not do is in the [release notes](docs/releases/0.1.0.md).
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
 - `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
   read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
-- The kernel has a proved rule for the straight pieces of a chart's lines (a label within one
-  unit of one is G013). Charts do not use it yet, and their reports still say G013 is tested only
-  ([#91](https://github.com/tympan-dev/tympan/issues/91)).
+- The checker is now proved sound for routes too: when it reports nothing, every edge is one
+  unbroken chain from box to box that keeps its distance from other boxes, borders, labels and
+  edges, except where an `[[allow]]` names the pair
+  ([#32](https://github.com/tympan-dev/tympan/issues/32)).
 
 ### Changed
 
