@@ -49,8 +49,8 @@ fn outside_canvas(whole: &Scene, out: &mut Vec<Finding>) {
     }
 }
 
-/// G002: the room of a box or a label is not inside its parent's `rect`. The finding names the
-/// child and then the parent.
+/// G002: the room of a box or a label is not inside its parent's border, which is the parent's
+/// `slot`. The finding names the child and then the parent.
 fn outside_parent(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
     while i < whole.items.len() {
@@ -70,7 +70,7 @@ fn inside_parent(whole: &Scene, i: usize, item: Item, out: &mut Vec<Finding>) {
             Rule::OutsideParent,
             i,
             Some(p),
-            parent.rect,
+            parent.slot,
             room(item),
             out,
         );
@@ -374,6 +374,34 @@ mod tests {
 
     fn unused(k: usize) -> Finding {
         finding(Rule::UnusedAllow, k, None, 0, 0)
+    }
+
+    /// A parent holds what is in it within its border: at the border is inside, one sub-unit
+    /// over it is not, for a box and for a label, at every level of nesting.
+    #[test]
+    fn a_parent_holds_its_children_inside_its_border() {
+        let framed = |rect: Rect, slot: Rect, parent| Item {
+            slot,
+            ..boxed(rect, parent)
+        };
+        let nest = |inner: Rect, text: Rect| {
+            vec![
+                framed(r(0, 0, 100, 100), r(2, 2, 98, 98), None),
+                framed(r(2, 2, 60, 60), r(4, 4, 58, 58), Some(0)),
+                boxed(inner, Some(1)),
+                label(text, text, Some(1)),
+            ]
+        };
+        let (inner, text) = (r(4, 4, 20, 20), r(30, 30, 58, 40));
+        assert_eq!(found(nest(inner, text)), []);
+        assert_eq!(
+            found(nest(r(3, 4, 20, 20), text)),
+            [finding(Rule::OutsideParent, 2, Some(1), 1, 0)]
+        );
+        assert_eq!(
+            found(nest(inner, r(30, 30, 59, 40))),
+            [finding(Rule::OutsideParent, 3, Some(1), 1, 0)]
+        );
     }
 
     #[test]

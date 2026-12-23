@@ -685,7 +685,10 @@ fn painted(drawing_px: &Drawing) -> Painted {
     for op in &drawing_px.ops {
         if let OpKind::Rect { rect, stroke, .. } = &op.kind {
             let border = stroke.map_or(0, |s| s.width);
-            inside.insert(op.item, grown(*rect, border.saturating_neg()));
+            // The first is the box's frame.
+            inside
+                .entry(op.item)
+                .or_insert_with(|| grown(*rect, border.saturating_neg()));
         }
     }
     Painted {
@@ -723,9 +726,14 @@ pub fn snapped_scene(
         .map(|(n, item)| {
             let rect = scale.rect(item.rect);
             if item.role != Role::Label {
+                // A box keeps the inside of the border it is painted with.
+                let slot = match painted.inside.get(&n) {
+                    Some(&inner) if item.role == Role::Box => clipped(rect, inner),
+                    _ => rect,
+                };
                 return Item {
                     rect,
-                    slot: rect,
+                    slot,
                     ..*item
                 };
             }

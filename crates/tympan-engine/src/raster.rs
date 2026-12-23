@@ -203,32 +203,16 @@ fn ancestor(scene: &Scene, a: usize, of: usize) -> bool {
     false
 }
 
-/// Whether two items are ones that may not meet.
+/// Whether two items are boxes or labels that may not meet. Pairs with a line in them are left to
+/// the checker: on the grid one unit is one pixel, so G006, G007 and G008 report a route that
+/// comes to touch anything. Its box and label rules only report what overlaps, or what comes
+/// within a clearance that may round to nothing.
 fn must_part(scene: &Scene, (i, a): (usize, &Item), (j, b): (usize, &Item)) -> bool {
-    let line = |item: &Item| matches!(item.role, Role::Segment | Role::Mark);
-    let foreign_to_line = |line: &Item, at: usize| {
-        line.edge
-            .and_then(|e| scene.edges.get(e))
-            .is_some_and(|e| !ancestor(scene, at, e.from) && !ancestor(scene, at, e.to))
-    };
     match (a.role, b.role) {
-        (Role::Box, Role::Box) => !ancestor(scene, i, j),
-        (Role::Box, Role::Label) => !ancestor(scene, i, j),
+        (Role::Box, Role::Box) | (Role::Box, Role::Label) => !ancestor(scene, i, j),
         (Role::Label, Role::Box) => !ancestor(scene, j, i),
         (Role::Label, Role::Label) => true,
-        (Role::Box, Role::Segment | Role::Mark) => foreign_to_line(b, i),
-        (Role::Segment | Role::Mark, Role::Box) => foreign_to_line(a, j),
-        (Role::Label, Role::Segment | Role::Mark) | (Role::Segment | Role::Mark, Role::Label) => {
-            true
-        }
-        (Role::Segment | Role::Mark, Role::Segment | Role::Mark) => {
-            let trunk = |item: &Item| {
-                item.edge
-                    .and_then(|e| scene.edges.get(e))
-                    .and_then(|e| e.trunk)
-            };
-            line(a) && a.edge != b.edge && (trunk(a).is_none() || trunk(a) != trunk(b))
-        }
+        (Role::Segment | Role::Mark, _) | (_, Role::Segment | Role::Mark) => false,
     }
 }
 
@@ -438,4 +422,54 @@ fn of_file(figure: &Figure, code: Code, message: String) -> Diagnostic {
 
 fn internal(figure: &Figure, message: String) -> Diagnostic {
     of_file(figure, Code::I001, message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tympan_kernel::Rect;
+
+    /// Two boxes and two labels that were apart and touch on the grid are reported; a line's
+    /// pairs are the checker's to report.
+    #[test]
+    fn boxes_and_labels_that_come_to_touch_are_merged() {
+        let scene = |second: i32| {
+            let item = |role, x0: i32, x1: i32| {
+                let rect = Rect {
+                    x0,
+                    y0: 0,
+                    x1,
+                    y1: 10,
+                };
+                Item {
+                    role,
+                    rect,
+                    slot: rect,
+                    parent: None,
+                    edge: None,
+                }
+            };
+            Scene {
+                canvas: Rect {
+                    x0: 0,
+                    y0: 0,
+                    x1: 100,
+                    y1: 100,
+                },
+                clearance: 0,
+                items: vec![
+                    item(Role::Box, 0, 10),
+                    item(Role::Box, second, 30),
+                    item(Role::Label, 30, 40),
+                    item(Role::Mark, 40, 50),
+                ],
+                edges: Vec::new(),
+                allows: Vec::new(),
+            }
+        };
+        // Apart before, and on the grid flush.
+        assert_eq!(merged(&scene(11), &scene(10)), [(0, 1)]);
+        // Flush before is nothing new.
+        assert_eq!(merged(&scene(10), &scene(10)), []);
+    }
 }

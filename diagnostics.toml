@@ -144,7 +144,7 @@ description = "Something reaches outside the canvas. Usually an offset or a labe
 [G002]
 slug = "outside-parent"
 severity = "error"
-description = "A box or label reaches outside the box that encloses it. Usually fixed by removing the offset, or by enlarging or unfixing the width or height of the container or the child."
+description = "A box or label reaches outside the box that encloses it, or onto its border. Usually fixed by removing the offset, or by enlarging or unfixing the width or height of the container or the child."
 
 [G003]
 slug = "box-overlap"
@@ -164,7 +164,7 @@ description = "A label meets another label or a box that does not own it. Usuall
 [G006]
 slug = "edge-through-box"
 severity = "error"
-description = "An edge goes through a box. Usually fixed by sending the edge round it with lane, changing a port, correcting via, or arranging the areas so that the boxes it joins are neighbours."
+description = "An edge goes through a box, or runs along the border of its container, which it may only cross at right angles. Usually fixed by sending the edge round it with lane, changing a port, correcting via, or arranging the areas so that the boxes it joins are neighbours."
 
 [G007]
 slug = "edge-overlap"

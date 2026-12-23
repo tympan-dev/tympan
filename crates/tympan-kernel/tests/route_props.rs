@@ -64,7 +64,6 @@ fn shift(a: u64, b: u64, grown: u32) -> i32 {
     let reach = |set: u128| (0..=grown).fold(set, |all, n| all | (set << n) | (set >> n));
     (0..96)
         .find(|&n| reach(a << n) & b == 0 || reach(a >> n) & b == 0)
-        .map(|n| i32::try_from(n).unwrap())
         .unwrap()
 }
 
@@ -268,11 +267,18 @@ fn violations(scene: &Scene) -> Vec<Row> {
         for (j, other) in scene.items.iter().enumerate() {
             match other.role {
                 Role::Box => {
-                    if !is_ancestor(scene, j, edge.from)
-                        && !is_ancestor(scene, j, edge.to)
-                        && let Some((dx, dy)) =
-                            nearer(ink, cells(other.rect), apart_from(scene, i, j))
-                    {
+                    let around = is_ancestor(scene, j, edge.from) || is_ancestor(scene, j, edge.to);
+                    let met = if !around {
+                        nearer(ink, cells(other.rect), apart_from(scene, i, j))
+                    } else if item.role == Role::Segment {
+                        // The first side of the border that the segment runs along.
+                        sides_along(item.rect, other.rect, other.slot)
+                            .into_iter()
+                            .find_map(|side| nearer(ink, cells(side), 1))
+                    } else {
+                        None
+                    };
+                    if let Some((dx, dy)) = met {
                         out.push((THROUGH_BOX, i, Some(j), dx, dy));
                     }
                 }
@@ -374,6 +380,34 @@ fn in_sub_units(scene: &Scene) -> Scene {
         item.slot = grow(item.slot);
     }
     out
+}
+
+/// The sides of the border between `outer` and `inner` that run the way the segment does: top
+/// and bottom for one that is not higher than wide, left and right for one not wider than high.
+fn sides_along(segment: Rect, outer: Rect, inner: Rect) -> Vec<Rect> {
+    let (wide, high) = (segment.x1 - segment.x0, segment.y1 - segment.y0);
+    let mut sides = Vec::new();
+    if wide >= high {
+        sides.push(Rect {
+            y1: inner.y0,
+            ..outer
+        });
+        sides.push(Rect {
+            y0: inner.y1,
+            ..outer
+        });
+    }
+    if high >= wide {
+        sides.push(Rect {
+            x1: inner.x0,
+            ..outer
+        });
+        sides.push(Rect {
+            x0: inner.x1,
+            ..outer
+        });
+    }
+    sides
 }
 
 fn rank(rule: Rule) -> Option<usize> {
@@ -627,6 +661,14 @@ fn generate(random: &mut Random) -> Scene {
             y1: 13,
         };
         items.push(item(Role::Box, rect, Some(0), None));
+        // The container has a border.
+        let outer = items[0].rect;
+        items[0].slot = Rect {
+            x0: outer.x0 + 1,
+            y0: outer.y0 + 1,
+            x1: outer.x1 - 1,
+            y1: outer.y1 - 1,
+        };
     }
     for _ in 0..random.below(3) {
         let (x, y) = (random.within(1, 48), random.within(1, 48));

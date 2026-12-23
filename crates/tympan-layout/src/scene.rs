@@ -105,7 +105,7 @@ pub(crate) fn boxes<'a>(
             let item = Item {
                 role: Role::Box,
                 rect: frame.rect,
-                slot: frame.rect,
+                slot: within_border(frame.rect, b.style.stroke),
                 parent,
                 edge: None,
             };
@@ -121,6 +121,17 @@ pub(crate) fn boxes<'a>(
         return Err(out.found);
     }
     Ok((out, indexes))
+}
+
+/// Where a box's contents may lie: inside its border, which is painted within its rectangle. A
+/// border wider than half the box leaves no inside.
+fn within_border(outer: Rect, border: i32) -> Rect {
+    let axis = |from: i32, to: i32| {
+        let low = from.saturating_add(border.max(0)).min(from.midpoint(to));
+        (low, to.saturating_sub(border.max(0)).max(low))
+    };
+    let ((x0, x1), (y0, y1)) = (axis(outer.x0, outer.x1), axis(outer.y0, outer.y1));
+    Rect { x0, y0, x1, y1 }
 }
 
 /// The scene the items make on this canvas.

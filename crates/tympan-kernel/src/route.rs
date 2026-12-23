@@ -120,21 +120,91 @@ fn boxes_met(whole: &Scene, i: usize, item: Item, edge: Edge, out: &mut Vec<Find
     while j < whole.items.len() {
         if let Some(other) = whole.items.get(j)
             && other.role == Role::Box
-            && !is_ancestor(whole, j, edge.from)
-            && !is_ancestor(whole, j, edge.to)
         {
-            let least = least_from_box(i, item.role, edge, j);
-            require_clear(
-                Rule::EdgeThroughBox,
-                least,
-                i,
-                j,
-                item.rect,
-                other.rect,
-                out,
-            );
+            box_met(whole, (i, item), edge, (j, *other), out);
         }
         j = j.saturating_add(1);
+    }
+}
+
+/// One box against one item of a route. A route keeps off a box that holds neither of its
+/// ends. It may be inside one that does and may cross its border, but not run along it.
+fn box_met(
+    whole: &Scene,
+    (i, item): (usize, Item),
+    edge: Edge,
+    (j, other): (usize, Item),
+    out: &mut Vec<Finding>,
+) {
+    if holds_an_end(whole, j, edge) {
+        if item.role == Role::Segment
+            && let Some(side) = run_along(item.rect, other.rect, other.slot)
+        {
+            require_clear(Rule::EdgeThroughBox, INK_GAP, i, j, item.rect, side, out);
+        }
+    } else {
+        let least = least_from_box(i, item.role, edge, j);
+        require_clear(
+            Rule::EdgeThroughBox,
+            least,
+            i,
+            j,
+            item.rect,
+            other.rect,
+            out,
+        );
+    }
+}
+
+fn holds_an_end(whole: &Scene, j: usize, edge: Edge) -> bool {
+    if is_ancestor(whole, j, edge.from) {
+        true
+    } else {
+        is_ancestor(whole, j, edge.to)
+    }
+}
+
+/// The side of a border that a segment comes within [`INK_GAP`] of while running the same way:
+/// the top or bottom for a segment at least as wide as it is high, the left or right for one at
+/// least as high as it is wide. The border is what `outer` has and `inner` has not.
+fn run_along(segment: Rect, outer: Rect, inner: Rect) -> Option<Rect> {
+    let across = geom::width(segment) >= geom::height(segment);
+    let upright = geom::height(segment) >= geom::width(segment);
+    let top = Rect {
+        y1: inner.y0,
+        ..outer
+    };
+    let bottom = Rect {
+        y0: inner.y1,
+        ..outer
+    };
+    let left = Rect {
+        x1: inner.x0,
+        ..outer
+    };
+    let right = Rect {
+        x0: inner.x1,
+        ..outer
+    };
+    if across && near(segment, top) {
+        Some(top)
+    } else if across && near(segment, bottom) {
+        Some(bottom)
+    } else if upright && near(segment, left) {
+        Some(left)
+    } else if upright && near(segment, right) {
+        Some(right)
+    } else {
+        None
+    }
+}
+
+/// Whether two rectangles with area are closer than [`INK_GAP`] on both axes.
+fn near(a: Rect, b: Rect) -> bool {
+    if has_area(a) && has_area(b) {
+        geom::gap_x(a, b) < INK_GAP && geom::gap_y(a, b) < INK_GAP
+    } else {
+        false
     }
 }
 

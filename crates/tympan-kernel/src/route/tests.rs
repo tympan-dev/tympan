@@ -601,3 +601,47 @@ fn what_joins_a_box_may_touch_it_and_not_enter_it() {
     joined.items[3] = mark(0, r(27, 2, 31, 8));
     assert_eq!(run(joined), [hit(Rule::EdgeThroughBox, 3, 1, 1, 8)]);
 }
+
+/// Inside a box that holds an end, a leg may cross the border and may not run along it.
+#[test]
+fn a_leg_crosses_an_enclosing_border_and_does_not_run_along_it() {
+    let in_frame = |line: Rect| {
+        let mut s = straight(line);
+        let parent = s.items.len();
+        let mut frame = boxed(r(0, 0, 40, 30));
+        frame.slot = r(2, 2, 38, 28);
+        s.items.push(frame);
+        s.items[0].parent = Some(parent);
+        s.items[1].parent = Some(parent);
+        // Parents come first.
+        s.items.rotate_right(1);
+        for item in &mut s.items[1..3] {
+            item.parent = Some(0);
+        }
+        s.edges[0] = Edge {
+            from: 1,
+            to: 2,
+            first: 3,
+            ..s.edges[0]
+        };
+        s
+    };
+    let along = |line: Rect| {
+        run(in_frame(line))
+            .into_iter()
+            .filter(|f| (f.rule, f.b) == (Rule::EdgeThroughBox, Some(0)))
+            .map(|f| (f.dx, f.dy))
+            .collect::<Vec<_>>()
+    };
+    // One unit inside the border is clear; nearer is not, nor on it, nor just outside.
+    assert_eq!(along(r(10, 3, 30, 5)), []);
+    assert_eq!(along(r(10, 2, 30, 4)).len(), 1);
+    assert_eq!(along(r(10, 0, 30, 2)).len(), 1);
+    assert_eq!(along(r(10, 25, 30, 27)), []);
+    assert_eq!(along(r(10, 26, 30, 28)).len(), 1);
+    // Outside the box, a unit away is clear and touching is not.
+    assert_eq!(along(r(10, 31, 30, 33)), []);
+    assert_eq!(along(r(10, 30, 30, 32)).len(), 1);
+    // Across the left and right borders, at right angles.
+    assert_eq!(along(r(0, 10, 40, 12)), []);
+}

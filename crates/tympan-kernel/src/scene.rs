@@ -38,7 +38,9 @@ pub struct Item {
     pub role: Role,
     /// A rectangle containing all of the item's ink.
     pub rect: Rect,
-    /// The room reserved for a label; equal to `rect` for every other role.
+    /// The room something is given. For a label, the room reserved for its ink. For a box, the
+    /// inside of its border, where its contents may lie; it is within `rect`. Equal to `rect`
+    /// for a segment or a mark.
     pub slot: Rect,
     /// The enclosing box, which comes earlier in the item list.
     pub parent: Option<usize>,
@@ -141,8 +143,8 @@ pub enum Refusal {
     BadCanvas,
     /// An item has a coordinate beyond [`crate::COORD_LIMIT`].
     OutOfRange(usize),
-    /// An item's `rect` or `slot` has its sides out of order, or a slot that is not a label's
-    /// differs from the `rect`.
+    /// An item's `rect` or `slot` has its sides out of order, a box's slot reaches out of its
+    /// `rect`, or the slot of a segment or mark differs from it.
     MalformedRect(usize),
     /// An item's parent is not an earlier box.
     BadParent(usize),
@@ -244,7 +246,8 @@ fn item_refusal(whole: &Scene, i: usize, item: Item) -> Option<Refusal> {
 fn slot_ok(item: Item) -> bool {
     match item.role {
         Role::Label => true,
-        Role::Box | Role::Segment | Role::Mark => item.slot == item.rect,
+        Role::Box => geom::contains(item.rect, item.slot),
+        Role::Segment | Role::Mark => item.slot == item.rect,
     }
 }
 
@@ -471,8 +474,10 @@ mod tests {
             refusal(|s| s.items[4].slot = r(9, 0, 8, 1)),
             Some(Refusal::MalformedRect(4))
         );
+        // A box's slot is the inside of its border: anywhere within, and nowhere else.
+        assert_eq!(refusal(|s| s.items[0].slot = r(1, 1, 9, 9)), None);
         assert_eq!(
-            refusal(|s| s.items[0].slot = r(0, 0, 9, 9)),
+            refusal(|s| s.items[0].slot = r(0, 0, 21, 9)),
             Some(Refusal::MalformedRect(0))
         );
         assert_eq!(

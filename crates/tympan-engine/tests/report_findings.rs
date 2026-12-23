@@ -465,8 +465,8 @@ fn g006_names_the_leg_the_box_and_the_way_past_it() {
             Rule::EdgeThroughBox,
             first + 1,
             Some(obstacle),
-            2,
-            30,
+            22,
+            51,
         )],
         include_str!("report_golden/G006.json"),
     );
@@ -479,12 +479,12 @@ fn g007_names_both_legs_and_how_far_they_share() {
     let from = hand.boxed("stations", r(10, 120, 70, 160), None);
     let third = hand.route(2, from, 1, &[r(70, 139, 180, 141)]);
     // The second route also stops short, so the kernel finds more than the one shown.
-    let shared = found(Rule::EdgeOverlap, first, Some(third), 31, 2);
+    let shared = found(Rule::EdgeOverlap, first, Some(third), 32, 3);
     assert!(hand.checked().contains(&shared));
     golden(
         "G007",
         &hand,
-        &[found(Rule::EdgeOverlap, first, Some(third), 31, 2)],
+        &[found(Rule::EdgeOverlap, first, Some(third), 32, 3)],
         include_str!("report_golden/G007.json"),
     );
 }
@@ -502,7 +502,7 @@ fn g008_points_at_the_nudge_of_the_label() {
     golden_checked(
         "G008",
         &hand,
-        &[found(Rule::EdgeOverLabel, first, Some(label), 40, 2)],
+        &[found(Rule::EdgeOverLabel, first, Some(label), 46, 5)],
         include_str!("report_golden/G008.json"),
     );
 }
@@ -707,9 +707,10 @@ fn lanes_may_bend_side_by_side_but_nothing_may_cross_a_bend() {
     };
     let between = |hand: &Hand| -> Vec<Finding> {
         let found = hand.checked();
+        // The two routes' boxes stand on top of one another and against the other route.
         found
             .into_iter()
-            .filter(|f| f.rule != Rule::BoxOverlap)
+            .filter(|f| !matches!(f.rule, Rule::BoxOverlap | Rule::EdgeThroughBox))
             .collect()
     };
     // The kit's lane pitch is 16.
