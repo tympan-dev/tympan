@@ -117,7 +117,7 @@ fn mix(under: u8, over: u8, coverage: u8) -> u8 {
 }
 
 /// The mix of two sRGB values as light (prototype).
-fn mix_light(under: u8, over: u8, coverage: u8) -> u8 {
+fn mix_light(under: u8, over: u8, coverage: u8, strength: f32) -> u8 {
     let light = |v: u8| {
         let v = f32::from(v) / 255.0;
         if v <= 0.040_45 {
@@ -133,7 +133,9 @@ fn mix_light(under: u8, over: u8, coverage: u8) -> u8 {
     } else {
         1.055 * mixed.powf(1.0 / 2.4) - 0.055
     };
-    step(coded * 255.0 + 0.5)
+    let plain = f32::from(mix(under, over, coverage)) / 255.0;
+    let strength = strength.clamp(0.0, 1.0);
+    step((plain * (1.0 - strength) + coded * strength) * 255.0 + 0.5)
 }
 
 /// Rec. 709 luma of the sRGB values, from 0 to 255.
@@ -344,12 +346,15 @@ impl Canvas {
                     Source::Text(c) => {
                         // Prototype: light text on dark is mixed as light, so it covers what
                         // its outline covers.
-                        if luma(*c) > luma(under)
-                            && std::env::var_os("TYMPAN_TEXT_LINEAR").is_some()
-                        {
-                            *r = mix_light(under.r, c.r, coverage);
-                            *g = mix_light(under.g, c.g, coverage);
-                            *b = mix_light(under.b, c.b, coverage);
+                        // TYMPAN_TEXT_LIGHT=0 mixes on the sRGB values with no raise, 1 as
+                        // light, and a value between them that share of the way.
+                        let strength = std::env::var("TYMPAN_TEXT_LIGHT")
+                            .ok()
+                            .and_then(|v| v.parse::<f32>().ok());
+                        if let Some(strength) = strength.filter(|_| luma(*c) > luma(under)) {
+                            *r = mix_light(under.r, c.r, coverage, strength);
+                            *g = mix_light(under.g, c.g, coverage, strength);
+                            *b = mix_light(under.b, c.b, coverage, strength);
                             continue;
                         }
                         (*c, weighted(coverage, *c, under))
@@ -579,6 +584,43 @@ impl Fit {
         })
     }
 
+    /// Whether an outline has two points in the band of the lowercase line.
+    pub(crate) fn touches_x(&self, commands: &[PathCommand]) -> bool {
+        let slack = 3.0;
+        let mut count = 0;
+        let mut see = |p: Point| {
+            let y = float(p.y);
+            if y >= self.x - slack && y <= self.x + self.over.max(16.0) + slack {
+                count += 1;
+            }
+        };
+        for command in commands {
+            match *command {
+                PathCommand::MoveTo(p) | PathCommand::LineTo(p) => see(p),
+                PathCommand::QuadTo(c, p) => {
+                    see(c);
+                    see(p);
+                }
+                PathCommand::CubicTo(a, b, p) => {
+                    see(a);
+                    see(b);
+                    see(p);
+                }
+                PathCommand::Close => {}
+            }
+        }
+        count >= 2
+    }
+
+    /// The fit that keeps only the baseline and the line of the capitals.
+    pub(crate) fn without_x(self) -> Fit {
+        Fit {
+            x: self.cap,
+            x_px: self.cap_px,
+            ..self
+        }
+    }
+
     pub(crate) fn at(&self, y: f32) -> f32 {
         if y <= 0.0 {
             if y >= -self.over {
@@ -590,7 +632,7 @@ impl Fit {
             y * self.x_px / self.x
         } else if y <= self.x + self.over {
             self.x_px
-        } else if y <= self.cap {
+        } else if y <= self.cap && self.cap > self.x + self.over {
             let from = self.x + self.over;
             self.x_px + (y - from) * (self.cap_px - self.x_px) / (self.cap - from)
         } else if y <= self.cap + self.over {
@@ -618,6 +660,15 @@ fn text(run: &Run, origin: Point, outlines: &dyn Outlines) -> Result<Vec<Command
                     instance: run.instance,
                     glyph: glyph.id,
                 })?;
+        // A letter takes the line of the lowercase only when it has a flat or a round top
+        // there: two points of its outline in that band. Capitals and figures have none.
+        let fit = fit.map(|fit| {
+            if fit.touches_x(&outline.commands) || std::env::var_os("TYMPAN_FIT_ALL").is_some() {
+                fit
+            } else {
+                fit.without_x()
+            }
+        });
         // Font units have y upwards.
         let place = |p: Point| {
             let up = float(glyph.y.saturating_add(p.y));

@@ -318,7 +318,9 @@ impl Writer<'_> {
         }
         if !uses.is_empty() {
             let scale = font_scale(run.size, run.upem);
-            let origin = if std::env::var_os("TYMPAN_SVG_FIT").is_some() {
+            let origin = if std::env::var_os("TYMPAN_SVG_FIT").is_some()
+                || std::env::var_os("TYMPAN_SVG_BASE").is_some()
+            {
                 Point {
                     x: origin.x,
                     y: origin
@@ -364,7 +366,14 @@ impl Writer<'_> {
             let fit = fitted
                 .then(|| self.outlines.zones(instance))
                 .flatten()
-                .and_then(|zones| crate::png::Fit::levelled(zones, scale, false));
+                .and_then(|zones| crate::png::Fit::levelled(zones, scale, false))
+                .map(|fit| {
+                    if fit.touches_x(&outline.commands) {
+                        fit
+                    } else {
+                        fit.without_x()
+                    }
+                });
             let d = path_data(&outline.commands, |p| match fit {
                 None => format!("{} {}", p.x, p.y),
                 Some(fit) => {
