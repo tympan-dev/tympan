@@ -19,11 +19,6 @@ const CAP: i64 = 8 * U;
 const WAVE: i64 = 6 * U;
 /// How far a hexagon's points stand out from its flat sides.
 const POINT: i64 = 14 * U;
-/// How far the lobes of a cloud rise above its ends, and how far inside those its words stay.
-const PUFF: i64 = 22 * U;
-const FLANK: i64 = 16 * U;
-/// The widest round of a cloud's two ends.
-const END: i64 = 28 * U;
 /// The width and height of a person's head, and the air between it and the body.
 const HEAD: i64 = 28 * U;
 const NECK: i64 = 4 * U;
@@ -58,12 +53,10 @@ pub enum BoxShape {
     Circle,
     /// A head over a body.
     Person,
-    /// A scalloped border.
-    Cloud,
 }
 
 /// Every shape by the name a figure and a kit write.
-const NAMES: [(&str, BoxShape); 11] = [
+const NAMES: [(&str, BoxShape); 10] = [
     ("rectangle", BoxShape::Rectangle),
     ("cylinder", BoxShape::Cylinder),
     ("document", BoxShape::Document),
@@ -74,7 +67,6 @@ const NAMES: [(&str, BoxShape); 11] = [
     ("oval", BoxShape::Oval),
     ("circle", BoxShape::Circle),
     ("person", BoxShape::Person),
-    ("cloud", BoxShape::Cloud),
 ];
 
 /// Words people write for a shape that are not its name. They are suggested, never read as it.
@@ -165,35 +157,6 @@ fn diagonal(w: i64, h: i64) -> i64 {
     i64::try_from(root.saturating_add(up)).unwrap_or(i64::MAX)
 }
 
-/// The round of each end of a cloud along its foot: three eighths of its height.
-fn cloud_end(wide: i64, tall: i64, most: i64) -> i64 {
-    (tall.saturating_mul(3) >> 3)
-        .min(wide >> 2)
-        .min(most)
-        .max(0)
-}
-
-/// One lobe of a cloud as two cubic curves, from the foot `from` over `crest`, where it is
-/// level, to the foot `to`. It leaves and reaches its feet at a slant, so that it opens into
-/// what is beside it.
-fn lobe(from: (i64, i64), crest: (i64, i64), to: (i64, i64)) -> [PathCommand; 2] {
-    let slant = |foot: (i64, i64)| {
-        let across = less(crest.0, foot.0);
-        let up = less(foot.1, crest.1).saturating_mul(9) >> 4;
-        let step = (across.saturating_abs() >> 2).min(up.saturating_mul(13) >> 4);
-        point(
-            plus(foot.0, step.saturating_mul(across.signum())),
-            less(foot.1, up),
-        )
-    };
-    let level = |foot: (i64, i64)| point(mid(foot.0, crest.0), crest.1);
-    let top = point(crest.0, crest.1);
-    [
-        PathCommand::CubicTo(slant(from), level(from), top),
-        PathCommand::CubicTo(level(to), slant(to), point(to.0, to.1)),
-    ]
-}
-
 /// A quarter of an ellipse from `from` to `to` as one cubic curve, both its controls towards
 /// `corner`.
 fn quarter(from: (i64, i64), corner: (i64, i64), to: (i64, i64)) -> PathCommand {
@@ -256,8 +219,7 @@ impl BoxShape {
             | BoxShape::Document
             | BoxShape::Hexagon
             | BoxShape::Queue
-            | BoxShape::Person
-            | BoxShape::Cloud => content,
+            | BoxShape::Person => content,
         }
     }
 
@@ -284,8 +246,7 @@ impl BoxShape {
             | BoxShape::Document
             | BoxShape::Hexagon
             | BoxShape::Queue
-            | BoxShape::Person
-            | BoxShape::Cloud => wide >= w && tall >= h,
+            | BoxShape::Person => wide >= w && tall >= h,
         }
     }
 
@@ -311,8 +272,7 @@ impl BoxShape {
             | BoxShape::Diamond
             | BoxShape::Pill
             | BoxShape::Oval
-            | BoxShape::Circle
-            | BoxShape::Cloud => 0,
+            | BoxShape::Circle => 0,
         }
     }
 
@@ -339,7 +299,6 @@ impl BoxShape {
             BoxShape::Queue => (0, two, 0, CAP),
             // The words may stand between the shoulders, which the padding at the sides clears.
             BoxShape::Person => (plus(plus(HEAD, NECK), SHOULDER.1 >> 1), 0, 0, 0),
-            BoxShape::Cloud => (PUFF, FLANK, U * 4, FLANK),
             // Their room is in their size.
             BoxShape::Diamond | BoxShape::Pill | BoxShape::Oval | BoxShape::Circle => (0, 0, 0, 0),
         };
@@ -365,7 +324,6 @@ impl BoxShape {
         let end = less(y1, y0) >> 1;
         match (self, side) {
             (BoxShape::Diamond | BoxShape::Oval | BoxShape::Circle, _)
-            | (BoxShape::Cloud, Edge::Top | Edge::Left | Edge::Right)
             | (BoxShape::Pill, Edge::Left | Edge::Right)
             | (BoxShape::Person, Edge::Top) => middle,
             (BoxShape::Pill, Edge::Top | Edge::Bottom) => {
@@ -376,12 +334,6 @@ impl BoxShape {
                 let from = plus(y0, plus(plus(HEAD, NECK), SHOULDER.1)).min(y1);
                 // As far above the middle of the body as below it, where a line meets it.
                 all(from, less(y1, SHOULDER.1).max(from))
-            }
-            (BoxShape::Cloud, Edge::Bottom) => {
-                let centre = mid(x0, x1);
-                // The flat of the foot, which the border stands a little inside.
-                let end = plus(cloud_end(less(x1, x0), less(y1, y0), END), plus(U, U));
-                all(plus(x0, end).min(centre), less(x1, end).max(centre))
             }
             (BoxShape::Person, Edge::Bottom) => {
                 let centre = mid(x0, x1);
@@ -598,67 +550,6 @@ impl BoxShape {
                     ],
                     Vec::new(),
                 )
-            }
-            BoxShape::Cloud => {
-                let end = cloud_end(wide, tall, sized(END));
-                let puff = sized(PUFF).min(tall.saturating_mul(5) >> 4);
-                // Where the lobes stand: on the two ends, and in the valley between them.
-                let join = plus(y0, puff.saturating_mul(13) >> 4);
-                let valley = (
-                    plus(xm, (wide.saturating_mul(11) >> 6).min(twice(puff))),
-                    plus(y0, puff),
-                );
-                let left = (plus(x0, end), join);
-                let right = (less(x1, end.saturating_mul(7) >> 4), join);
-                // The lobes keep their size on a wide cloud, which has shoulders beside them.
-                // A shoulder shorter than a lobe is high is taken into its lobe.
-                let outer = less(xm, twice(twice(puff)));
-                let outer = (
-                    if less(outer, left.0) > puff {
-                        outer
-                    } else {
-                        left.0
-                    },
-                    join,
-                );
-                let inner = plus(valley.0, twice(puff).saturating_add(puff));
-                let inner = (
-                    if less(right.0, inner) > puff {
-                        inner
-                    } else {
-                        right.0
-                    },
-                    join,
-                );
-                let shoulder = |a: (i64, i64), b: (i64, i64)| {
-                    let quarter_of = less(b.0, a.0) >> 2;
-                    PathCommand::CubicTo(
-                        point(plus(a.0, quarter_of), less(a.1, puff >> 3)),
-                        point(less(b.0, quarter_of), less(b.1, puff >> 3)),
-                        point(b.0, b.1),
-                    )
-                };
-                // The small lobe on the right, then the large one, which leans left and is
-                // highest at the middle, where a line from above meets it.
-                let small = (
-                    mid(valley.0, inner.0),
-                    plus(y0, puff.saturating_mul(7) >> 4),
-                );
-                let mut path = vec![from(left.0, y1), to(less(x1, end), y1)];
-                path.push(quarter((less(x1, end), y1), (x1, y1), (x1, ym)));
-                path.push(quarter((x1, ym), (x1, join), right));
-                if inner.0 < right.0 {
-                    path.push(shoulder(right, inner));
-                }
-                path.extend(lobe(inner, small, valley));
-                path.extend(lobe(valley, (xm, y0), outer));
-                if outer.0 > left.0 {
-                    path.push(shoulder(outer, left));
-                }
-                path.push(quarter(left, (x0, join), (x0, ym)));
-                path.push(quarter((x0, ym), (x0, y1), (left.0, y1)));
-                path.push(PathCommand::Close);
-                (path, Vec::new())
             }
         };
         let mut shapes = vec![Shape {

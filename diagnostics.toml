@@ -164,6 +164,11 @@ slug = "kit-without-math"
 severity = "error"
 description = "The figure says math = true and the kit it uses has no math font. Use a kit that names one in its math table, or take the key out."
 
+[K009]
+slug = "round-corner"
+severity = "error"
+description = "The round corner of a box reaches into its padding, so words, a symbol or a box inside it would be drawn across the border. Write at least the padding the message names, for the box style in the kit or for the container in the figure, or lessen the radius."
+
 [T001]
 slug = "missing-glyph"
 severity = "error"

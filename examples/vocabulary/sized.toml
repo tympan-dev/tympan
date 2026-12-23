@@ -1,4 +1,4 @@
-# The shapes sized from their words: diamond, pill, oval, circle, person and cloud.
+# The shapes sized from their words: diamond, pill, oval, circle and person.
 [figure]
 title = "Borrowing from the seed library"
 alt = "A gardener asks for seed. If the packet is in stock it is lent and logged, otherwise it is ordered from the growers, and the season ends when the seed comes back."
@@ -39,7 +39,6 @@ note = "for next month"
 
 [box.growers]
 label = "Growers"
-shape = "cloud"
 color = "cyan"
 
 [[edge]]

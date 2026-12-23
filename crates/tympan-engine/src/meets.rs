@@ -4,11 +4,11 @@
 
 use std::collections::BTreeSet;
 
+use tympan_export::{glyph_ink, symbol_ink};
 use tympan_kernel::geom::{contains, gap_x, gap_y};
 use tympan_kernel::{Rect, Role, Scene};
-use tympan_model::drawing::{Drawing, Op, OpKind};
-use tympan_model::geom::{Insets, PathCommand, Point};
-use tympan_model::kit::{Rgb8, Shape};
+use tympan_model::drawing::{Drawing, OpKind};
+use tympan_model::geom::Insets;
 
 fn apart(a: Rect, b: Rect) -> bool {
     gap_x(a, b) > 0 || gap_y(a, b) > 0
@@ -39,7 +39,9 @@ pub(crate) fn heads(drawing: &Drawing, scene: &Scene, on_grid: &Scene) -> Vec<us
     heads.iter().copied().filter(met).collect()
 }
 
-/// The boxes whose symbol comes onto the border or onto a caption of the box.
+/// The symbols that come onto the border of their box or touch a caption of it, by their item:
+/// the box itself, or for a container the item its symbol has. Touching counts whether or not
+/// the two were apart before: a symbol and words are never meant to meet.
 pub(crate) fn symbols(
     scene: &Scene,
     drawing: &Drawing,
@@ -49,19 +51,24 @@ pub(crate) fn symbols(
     let mut found = Vec::new();
     for (was, now) in drawing.ops.iter().zip(&snapped.ops) {
         let item = was.item;
-        // A container's symbol is an item of its own, which the checker judges.
-        if scene.items.get(item).map(|i| i.role) != Some(Role::Box) {
-            continue;
-        }
         let (Some(before), Some(after)) = (symbol_ink(was), symbol_ink(now)) else {
             continue;
         };
-        let over_border = inside(drawing, item).is_some_and(|r| contains(r, before))
-            && !inside(snapped, item).is_some_and(|r| contains(r, after));
+        let Some(symbol) = scene.items.get(item) else {
+            continue;
+        };
+        // A box paints its own symbol; a container's symbol is an item inside the container.
+        let owner = match symbol.role {
+            Role::Box => Some(item),
+            Role::Label | Role::Segment | Role::Mark => symbol.parent,
+        };
+        let Some(owner) = owner else { continue };
+        let over_border = inside(drawing, owner).is_some_and(|r| contains(r, before))
+            && !inside(snapped, owner).is_some_and(|r| contains(r, after));
         let over_caption = scene.items.iter().enumerate().any(|(i, caption)| {
-            caption.role == Role::Label
-                && caption.parent == Some(item)
-                && apart(before, caption.rect)
+            i != item
+                && caption.role == Role::Label
+                && caption.parent == Some(owner)
                 && on_grid.items.get(i).is_some_and(|c| !apart(after, c.rect))
         });
         if over_border || over_caption {
@@ -69,6 +76,92 @@ pub(crate) fn symbols(
         }
     }
     found
+}
+
+/// What a drawing paints across the round corner of a box, as (what, the box): words, a symbol,
+/// or a box inside, whose own corner is round too.
+///
+/// A kit keeps its padding clear of the corner (K009). A container's own padding may still be
+/// short of that, and rounding radius, border and places to whole pixels may take back the little
+/// there was to spare, so both drawings are looked at.
+pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
+    let mut found = Vec::new();
+    for frame in &drawing.ops {
+        let OpKind::Rect {
+            rect,
+            radius,
+            stroke,
+            ..
+        } = &frame.kind
+        else {
+            continue;
+        };
+        let is_box = scene
+            .items
+            .get(frame.item)
+            .is_some_and(|i| i.role == Role::Box);
+        let border = stroke.map_or(0, |s| s.width);
+        let round = drawn_radius(*rect, *radius).saturating_sub(border);
+        if !is_box || round <= 0 {
+            continue;
+        }
+        let inner = Rect {
+            x0: rect.x0.saturating_add(border),
+            y0: rect.y0.saturating_add(border),
+            x1: rect.x1.saturating_sub(border),
+            y1: rect.y1.saturating_sub(border),
+        };
+        for op in &drawing.ops {
+            // What is painted, and how round its own corners are.
+            let painted = match &op.kind {
+                OpKind::Rect { rect, radius, .. } => Some((*rect, drawn_radius(*rect, *radius))),
+                OpKind::Outline { rect, .. } => Some((*rect, 0)),
+                OpKind::Glyphs { .. } | OpKind::Symbol { .. } => {
+                    glyph_ink(op).or_else(|| symbol_ink(op)).map(|ink| (ink, 0))
+                }
+                // Lines, heads and marks are the route's and the chart's, checked as such.
+                OpKind::Route { .. }
+                | OpKind::Head { .. }
+                | OpKind::Polygon { .. }
+                | OpKind::Rule { .. }
+                | OpKind::Line { .. }
+                | OpKind::Dot { .. } => None,
+            };
+            let Some((ink, own)) = painted else { continue };
+            if ink != *rect && contains(*rect, ink) && crosses(inner, round, ink, own) {
+                found.push((op.item, frame.item));
+            }
+        }
+    }
+    found
+}
+
+/// A corner radius as the SVG draws it: no more than half a side.
+fn drawn_radius(rect: Rect, radius: i32) -> i32 {
+    let half = |a: i32, b: i32| b.saturating_sub(a) >> 1;
+    radius
+        .min(half(rect.x0, rect.x1))
+        .min(half(rect.y0, rect.y1))
+        .max(0)
+}
+
+/// Whether a corner of `ink`, itself rounded by `own`, lies outside the round corner of `inner`.
+/// Past one straight side alone is for the rules of rectangles.
+fn crosses(inner: Rect, radius: i32, ink: Rect, own: i32) -> bool {
+    let radius = i64::from(radius.saturating_sub(own));
+    let out = |from_edge: i32| radius.saturating_sub(i64::from(from_edge)).max(0);
+    let left = out(ink.x0.saturating_sub(inner.x0));
+    let right = out(inner.x1.saturating_sub(ink.x1));
+    let top = out(ink.y0.saturating_sub(inner.y0));
+    let bottom = out(inner.y1.saturating_sub(ink.y1));
+    [(left, top), (right, top), (right, bottom), (left, bottom)]
+        .into_iter()
+        .any(|(dx, dy)| {
+            dx > 0
+                && dy > 0
+                && dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy))
+                    > radius.saturating_mul(radius)
+        })
 }
 
 /// The inside of the border of a box, which is painted within its rectangle.
@@ -119,50 +212,4 @@ fn scaled(room: Insets, unit: i32) -> Insets {
         bottom: one(room.bottom),
         left: one(room.left),
     }
-}
-
-/// A rectangle containing the ink of a symbol: its points, control points included, and half of
-/// each stroke beyond them.
-fn symbol_ink(op: &Op) -> Option<Rect> {
-    let OpKind::Symbol { origin, shapes } = &op.kind else {
-        return None;
-    };
-    shapes
-        .iter()
-        .filter_map(|shape| shape_ink(*origin, shape))
-        .reduce(|a, b| Rect {
-            x0: a.x0.min(b.x0),
-            y0: a.y0.min(b.y0),
-            x1: a.x1.max(b.x1),
-            y1: a.y1.max(b.y1),
-        })
-}
-
-fn shape_ink(origin: Point, shape: &Shape<Rgb8>) -> Option<Rect> {
-    let reach = shape.stroke.map_or(0, |s| s.width.saturating_add(1) >> 1);
-    shape
-        .path
-        .iter()
-        .flat_map(|command| match *command {
-            PathCommand::MoveTo(p) | PathCommand::LineTo(p) => [Some(p), None, None],
-            PathCommand::QuadTo(c, p) => [Some(c), Some(p), None],
-            PathCommand::CubicTo(a, b, p) => [Some(a), Some(b), Some(p)],
-            PathCommand::Close => [None, None, None],
-        })
-        .flatten()
-        .map(|p| {
-            let (x, y) = (origin.x.saturating_add(p.x), origin.y.saturating_add(p.y));
-            Rect {
-                x0: x.saturating_sub(reach),
-                y0: y.saturating_sub(reach),
-                x1: x.saturating_add(reach),
-                y1: y.saturating_add(reach),
-            }
-        })
-        .reduce(|a, b| Rect {
-            x0: a.x0.min(b.x0),
-            y0: a.y0.min(b.y0),
-            x1: a.x1.max(b.x1),
-            y1: a.y1.max(b.y1),
-        })
 }

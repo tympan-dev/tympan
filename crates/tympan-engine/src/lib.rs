@@ -12,6 +12,7 @@ pub mod catalogue;
 mod changes;
 mod colors;
 mod contrast;
+mod corners;
 mod crossing;
 mod detour;
 pub mod embed;

@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "7fb2b7c0de031499",
+        "item:crates/tympan-model/src/diag.rs": "2e2ed58b4afb05b2",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -192,6 +192,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "New diagnostic codes only (K008, T002 to T006, W012, W013); no field or key of the report changed."
+        },
+        {
+          "disposition": "identical",
+          "to": "8a76a5420e9af05f",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "K009 is a new diagnostic code; reports written before are unchanged"
         }
       ]
     }

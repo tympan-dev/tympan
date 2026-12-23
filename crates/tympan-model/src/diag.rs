@@ -178,6 +178,7 @@ codes! {
     K006 = Kit 6 "Unknown theme.";
     K007 = Kit 7 "Unsafe symbol.";
     K008 = Kit 8 "Math in a kit without a math font.";
+    K009 = Kit 9 "A round corner reaches into a box's padding.";
     T001 = Text 1 "Missing glyph.";
     T002 = Text 2 "Unknown math command.";
     T003 = Text 3 "Math outside what is supported.";

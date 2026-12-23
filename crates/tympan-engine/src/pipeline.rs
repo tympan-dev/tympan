@@ -28,6 +28,7 @@ use crate::allows;
 use crate::changes::{self, Laid};
 use crate::colors;
 use crate::contrast;
+use crate::corners;
 use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
 use crate::kits;
@@ -455,6 +456,15 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
         }
     };
     let placed = outlines::dressed(figure, kit, placed);
+    let crossing = corners::crossed(figure, kit, &placed);
+    if !crossing.is_empty() {
+        found.extend(crossing);
+        return Judged {
+            placed: None,
+            found,
+            work,
+        };
+    }
     found.extend(taste::target(figure, &placed));
     found.extend(judge(figure, placed.scene(), placed.items()));
     found.extend(outlines::findings(figure, &placed));
