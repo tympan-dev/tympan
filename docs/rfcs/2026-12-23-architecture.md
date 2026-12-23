@@ -63,7 +63,7 @@ RFC owns the **trust statement**, which every later document must stay consisten
 | A symbol's declared bounds contain what it paints | **Tested** per kit by rasterise-and-measure | `tympan-kit` |
 | The drawing shows the same rectangles the checker saw | **Tested** by the pixel audit: every drawn item's ink lies inside its checked rectangle | `tests/audit` |
 | The source parser, the router and the SVG writer do what they say | **Tested** (fixtures, property tests, byte-stable goldens). The router is not proved: its output is checked on every run, which is what the proof is for | core crates |
-| HarfRust shapes correctly; resvg and tiny-skia rasterise correctly; a viewer displays the SVG as specified | **Trusted** third parties, covered only by golden images and pixel assertions on Linux x86_64 | |
+| HarfRust shapes correctly; zeno rasterises and png encodes correctly; a viewer displays the SVG as specified | **Trusted** third parties, covered only by golden images and pixel assertions on Linux x86_64 | |
 | Charon, Aeneas, Lean and its three standard axioms | **Trusted** toolchain | `proofs/TRUST.md` once proofs exist |
 | That a figure is clear or beautiful | **Not checkable.** The gallery review is a human judgement | |
 
@@ -111,7 +111,7 @@ fonts ───────shape───▶ Runs ───┘                 �
 | `tympan-kit` | core | kit | Kit files to `Kit`; the built-in kit; colour conversion | model | `toml` |
 | `tympan-text` | core | text | Shaping, measurement, outlines | model | `harfrust`, `skrifa` |
 | `tympan-layout` | core | layout | Placement, ports, routing, label slots, overrides | kernel, model | none |
-| `tympan-export` | core | export | SVG writer; snapped drawing; PNG (and later GIF) encoding | kernel, model | `resvg`, `tiny-skia`, `png` |
+| `tympan-export` | core | export | SVG writer; snapped drawing; PNG (and later GIF) encoding | kernel, model | `zeno`, `png` |
 | `tympan-engine` | core | engine | The pipeline, the report, trying fixes, Markdown staleness | all of the above | `serde_json` |
 | `tympan` | edge | main | `main`: arguments, files, exit status | engine | none |
 
@@ -129,7 +129,7 @@ anywhere in the output path, so output is deterministic by construction.
 
 Linux x86_64 only, like the sibling projects. Byte-identical SVG is expected everywhere the
 code builds, because the SVG path is integer. PNG bytes are promised only on Linux x86_64:
-tiny-skia selects SIMD code at compile time.
+the rasteriser works in floating point.
 
 ## Compatibility and reversibility
 

@@ -15,3 +15,6 @@ layer = "export"
 [dependencies]
 tympan-kernel = { workspace = true }
 tympan-model = { workspace = true }
+# Exact-area path coverage and stroking for PNG, and the encoder.
+zeno = { version = "0.3", default-features = false, features = ["std", "eval"] }
+png = "0.18"
