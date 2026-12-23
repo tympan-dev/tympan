@@ -55,3 +55,4 @@ values and that each index row agrees with its file.
 | [Vocabulary: box shapes, line styles, arrowheads and hues](2026-12-23-vocabulary.md) | 2026-12-23 | accepted | in-progress | [#86](https://github.com/tympan-dev/tympan/issues/86) |
 | [Charts from data](2026-12-23-charts.md) | 2026-12-23 | accepted | partial | [#91](https://github.com/tympan-dev/tympan/issues/91) |
 | [Math in labels](2026-12-23-math.md) | 2026-12-23 | accepted | in-progress | [#95](https://github.com/tympan-dev/tympan/issues/95) |
+| [Type on the grid: whole baselines, capital centring, fitted heights and light text](2026-12-23-type-on-the-grid.md) | 2026-12-23 | draft | not-started | [#186](https://github.com/tympan-dev/tympan/issues/186) |
