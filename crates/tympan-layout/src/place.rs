@@ -21,6 +21,7 @@ use tympan_model::text::{Measure, TextError};
 use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
 use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps, open_gaps};
 use crate::labels::Text;
+use crate::search;
 use crate::{of_file, overrides};
 
 /// Where one box is.
@@ -128,6 +129,8 @@ pub(crate) struct Measured<'a> {
     pub ends: BTreeMap<(usize, bool), Text>,
     /// The figure's grid first, and every container's after the grid that holds it.
     pub grids: Vec<(Option<&'a Name>, &'a Grid)>,
+    /// What the path searches of this figure have found, over every arrangement tried.
+    pub paths: search::Memo,
 }
 
 /// The size of a box before it is stretched to its cell.
@@ -214,6 +217,7 @@ impl<'a> Measured<'a> {
                 labels,
                 ends,
                 grids,
+                paths: search::Memo::default(),
             })
         } else {
             Err(found)
