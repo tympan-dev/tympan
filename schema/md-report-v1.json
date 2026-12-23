@@ -166,6 +166,12 @@
             "type": "number"
           }
         },
+        "cause": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "fixes": {
           "type": "array",
           "items": {
@@ -180,6 +186,7 @@
         "message",
         "subjects",
         "measurements",
+        "cause",
         "fixes"
       ],
       "additionalProperties": false
@@ -255,14 +262,34 @@
           "type": "object",
           "properties": {
             "ok": {
-              "const": true
+              "type": "boolean"
+            },
+            "errors": {
+              "type": "integer"
             },
             "canvas": {
-              "$ref": "#/$defs/size"
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "width": {
+                  "type": "number"
+                },
+                "height": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
             "ok",
+            "errors",
             "canvas"
           ],
           "additionalProperties": false
@@ -283,28 +310,49 @@
           "type": "string"
         },
         "op": {
-          "const": "set"
+          "enum": [
+            "set",
+            "add",
+            "remove"
+          ]
+        },
+        "old": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "value": {
-          "$ref": "#/$defs/value"
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": "integer"
+        },
+        "span": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "text": {
+          "type": "string"
         }
       },
       "required": [
         "path",
         "op",
-        "value"
+        "old",
+        "value",
+        "line",
+        "span",
+        "text"
       ],
       "additionalProperties": false
-    },
-    "value": {
-      "type": [
-        "string",
-        "number",
-        "array"
-      ],
-      "items": {
-        "$ref": "#/$defs/value"
-      }
     },
     "size": {
       "type": "object",

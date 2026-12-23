@@ -2,7 +2,7 @@
 
 use tympan_kernel::Rect;
 use tympan_model::diag::{
-    Artifact, Class, Code, Diagnostic, Edit, EditValue, Fix, Format, Geometry, KitInfo, Location,
+    Artifact, Class, Code, Diagnostic, Edit, EditOp, Fix, Format, Geometry, KitInfo, Location,
     PlacedItem, Report, RunInfo, Severity, Size, Subject, Units,
 };
 use tympan_model::span::{LineIndex, Span};
@@ -50,6 +50,7 @@ const GOLDEN: &str = r#"{
         "overflow_x": 41.5,
         "overflow_y": 0
       },
+      "cause": null,
       "fixes": [
         {
           "title": "Widen the column gap after 'validate' to 138",
@@ -57,17 +58,20 @@ const GOLDEN: &str = r#"{
             {
               "path": "figure.column_gap",
               "op": "set",
-              "value": [
-                "fit",
-                "fit",
-                138,
-                "fit"
-              ]
+              "old": "40",
+              "value": "138",
+              "line": 6,
+              "span": [
+                120,
+                122
+              ],
+              "text": "138"
             }
           ],
           "tried": true,
           "result": {
             "ok": true,
+            "errors": 0,
             "canvas": {
               "width": 1232,
               "height": 412
@@ -128,17 +132,19 @@ fn overflow() -> Diagnostic {
     d.measurements.set("slot_width", units(90));
     d.measurements.set("overflow_x", Units(41 * 1024 + 512));
     d.measurements.set("overflow_y", units(0));
-    let gaps = ["fit", "fit", "138", "fit"].map(|g| match g {
-        "fit" => EditValue::Text(g.into()),
-        _ => EditValue::Number(units(138)),
-    });
     d.fixes.push(Fix::tried(
         "Widen the column gap after 'validate' to 138",
         vec![Edit {
             path: "figure.column_gap".into(),
-            value: EditValue::List(gaps.to_vec()),
+            op: EditOp::Set,
+            old: Some("40".into()),
+            value: Some("138".into()),
+            line: 6,
+            span: Span::new(120, 122),
+            text: "138".into(),
         }],
-        size(1232, 412),
+        0,
+        Some(size(1232, 412)),
     ));
     d
 }

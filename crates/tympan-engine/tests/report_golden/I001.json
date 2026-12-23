@@ -36,6 +36,7 @@
         "dx": 1,
         "dy": 0
       },
+      "cause": null,
       "fixes": []
     }
   ],

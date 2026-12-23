@@ -36,6 +36,7 @@
         }
       ],
       "measurements": {},
+      "cause": null,
       "fixes": []
     }
   ],

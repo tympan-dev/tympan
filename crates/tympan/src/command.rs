@@ -26,7 +26,7 @@ pub fn guarded(body: impl FnOnce() -> Printed + UnwindSafe) -> Printed {
     catch_unwind(body).unwrap_or_else(|panic| {
         let what = said(panic.as_ref());
         let message = format!("Tympan stopped on an internal error, which is a bug: {what}.");
-        refused("", message)
+        refused("", Code::I001, message)
     })
 }
 
@@ -40,12 +40,8 @@ fn said(panic: &(dyn Any + Send)) -> &str {
 }
 
 /// A JSON report of a run that could not be carried out.
-fn refused(file_name: &str, message: String) -> Printed {
-    printed(
-        &failure(file_name, Code::I001, message),
-        Format::Json,
-        false,
-    )
+fn refused(file_name: &str, code: Code, message: String) -> Printed {
+    printed(&failure(file_name, code, message), Format::Json, false)
 }
 
 pub fn execute(arguments: Vec<OsString>) -> Printed {
@@ -55,7 +51,7 @@ pub fn execute(arguments: Vec<OsString>) -> Printed {
         Ok(Command::Explain(code)) => explain(&code),
         Ok(Command::Run(job)) => carry_out(&job),
         Ok(Command::Md(job)) => markdown::carry_out(&job),
-        Err(message) => refused("", message),
+        Err(message) => refused("", Code::S019, message),
     }
 }
 
@@ -74,6 +70,7 @@ fn explain(code: &str) -> Printed {
         )),
         _ => refused(
             "",
+            Code::S019,
             format!("There is no diagnostic code '{code}' in the catalogue."),
         ),
     }
@@ -119,28 +116,39 @@ pub fn wanted(output: Option<Output>) -> Want {
 
 fn carry_out(job: &Job) -> Printed {
     let name = job.figure.to_string_lossy();
-    let fail = |message: String| {
+    let fail = |code: Code, message: String| {
         printed(
-            &failure(&name, Code::I001, message),
+            &failure(&name, code, message),
             job.format,
             job.deny_warnings,
         )
     };
     let source = match files::read_source(&job.figure) {
         Ok(source) => source,
-        Err(error) => return fail(format!("The figure could not be read: {error}.")),
+        Err(error) => {
+            return fail(
+                Code::S018,
+                format!("The figure could not be read: {error}."),
+            );
+        }
     };
     if let Some(out) = &job.out
         && files::same_file(&job.figure, out)
     {
-        return fail(format!(
-            "The output '{}' is the figure itself; nothing is written over a source.",
-            out.display()
-        ));
+        return fail(
+            Code::S019,
+            format!(
+                "The output '{}' is the figure itself; nothing is written over a source.",
+                out.display()
+            ),
+        );
     }
     let kit = match &job.kit {
         Some(dir) if !dir.is_dir() => {
-            return fail(format!("'{}' is not a kit directory.", dir.display()));
+            return fail(
+                Code::S019,
+                format!("'{}' is not a kit directory.", dir.display()),
+            );
         }
         Some(dir) => Some(DirKit(dir.clone())),
         None => None,
@@ -159,10 +167,13 @@ fn carry_out(job: &Job) -> Printed {
     let passed = status(&outcome.report, job.deny_warnings) == 0;
     if let (true, Some(out), Some(bytes)) = (passed, &job.out, &outcome.artifact) {
         if let Err(error) = files::write_atomic(out, bytes) {
-            return fail(format!(
-                "The output '{}' could not be written: {error}.",
-                out.display()
-            ));
+            return fail(
+                Code::S018,
+                format!(
+                    "The output '{}' could not be written: {error}.",
+                    out.display()
+                ),
+            );
         }
         let format = match job.output {
             Some(Output::Png { .. }) => Some(ArtifactFormat::Png),

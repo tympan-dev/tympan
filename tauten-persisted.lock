@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "4ebaa9788137571f",
+        "item:crates/tympan-model/src/diag.rs": "7972a8cae50162d5",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -32,6 +32,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "New diagnostic codes and their class only; no field or key of the report changed."
+        },
+        {
+          "disposition": "rewritten",
+          "to": "a50302a25ed6005e",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Unreleased: diagnostics gain cause, an edit is a span of source to replace, a fix result counts errors left. Reports are written afresh by each run and none is read back."
         }
       ]
     }

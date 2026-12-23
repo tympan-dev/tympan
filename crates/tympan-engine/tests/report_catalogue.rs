@@ -7,9 +7,10 @@ use tympan_engine::report::{build, encode};
 use tympan_model::diag::Bounds;
 use tympan_model::diag::KitInfo;
 use tympan_model::diag::{
-    Artifact, Code, Diagnostic, Edit, EditValue, Fix, Format, Geometry, PlacedItem, PlacedRoute,
+    Artifact, Code, Diagnostic, Edit, EditOp, Fix, Format, Geometry, PlacedItem, PlacedRoute,
     RunInfo, Severity, Size, Units,
 };
+use tympan_model::span::Span;
 
 mod report_schema_support;
 use report_schema_support::validate;
@@ -113,12 +114,15 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
         "x",
         vec![Edit {
             path: "figure.gap".into(),
-            value: EditValue::List(vec![
-                EditValue::Text("fit".into()),
-                EditValue::Number(Units(1)),
-            ]),
+            op: EditOp::Add,
+            old: None,
+            value: Some("8".into()),
+            line: 2,
+            span: Span::new(9, 9),
+            text: "\ngap = 8".into(),
         }],
-        size,
+        0,
+        Some(size),
     ));
     let mut full = build(run, vec![warning]);
     assert!(full.add_artifact(Artifact {

@@ -43,6 +43,7 @@
         "canvas_width": 400,
         "canvas_height": 200
       },
+      "cause": null,
       "fixes": []
     }
   ],

@@ -6,6 +6,8 @@
 //!
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
+use std::collections::BTreeMap;
+
 use tympan_export::{SvgOptions, svg};
 use tympan_kernel::{Item, Role, Scene, admit, check};
 use tympan_kit::{BUILTIN_NAME, KitFiles, builtin, resolve};
@@ -15,14 +17,15 @@ use tympan_model::diag::{
 };
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
-use tympan_model::id::{ItemRef, ItemTable};
+use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 use tympan_model::span::Located;
 use tympan_text::Fonts;
 
 use crate::allows;
-use crate::findings::from_findings;
+use crate::findings::{from_findings, tidy};
+use crate::fixes::{self, Ran};
 use crate::raster;
 use crate::report::build;
 
@@ -104,13 +107,19 @@ pub fn run(
     let mut info = run_info(file_name);
     let figure = match tympan_source::parse(file_name, source) {
         Ok(figure) => figure,
-        Err(found) => return failed(info, found),
+        Err(mut found) => {
+            if let Ok(text) = std::str::from_utf8(source) {
+                let pipeline = |text: &[u8]| candidate(file_name, text, kit_files, options.theme);
+                fixes::offer_for_source(text, &pipeline, &mut found);
+            }
+            return failed(info, found);
+        }
     };
-    let mut found = Vec::new();
-    unchecked_target(&figure, &mut found);
     let kit = match kit_of(&figure, kit_files, options.theme) {
         Ok(kit) => kit,
         Err(more) => {
+            let mut found = Vec::new();
+            unchecked_target(&figure, &mut found);
             found.extend(more);
             return failed(info, found);
         }
@@ -121,21 +130,22 @@ pub fn run(
         digest: kit.digest.clone(),
     });
     let fonts = Fonts::new(&kit.fonts);
-    let placed = match tympan_layout::layout(&figure, &kit, &fonts) {
-        Ok(placed) => placed,
-        Err(more) => {
-            found.extend(more);
-            return failed(info, found);
-        }
-    };
-    let canvas = placed.scene().canvas;
-    info.canvas = Some(Size {
-        width: Units(canvas.x1),
-        height: Units(canvas.y1),
-    });
-    found.extend(judge(&figure, placed.scene(), placed.items()));
-
+    let Judged { placed, mut found } = judged(&figure, &kit, &fonts);
+    info.canvas = placed.as_ref().map(canvas_of);
     let passed = found.iter().all(|d| d.severity() != Severity::Error);
+    if !passed && let Ok(text) = std::str::from_utf8(source) {
+        // The kit does not change with the figure's arrangement, so it is read once.
+        let pipeline = |text: &[u8]| match tympan_source::parse(file_name, text) {
+            Ok(figure) => ran(judged(&figure, &kit, &fonts)),
+            Err(found) => unplaced(found),
+        };
+        let boxes = placed.as_ref().map(box_sizes).unwrap_or_default();
+        fixes::offer(&figure, text, &pipeline, &boxes, &mut found);
+    }
+    let Some(placed) = placed else {
+        return failed(info, found);
+    };
+
     let (mut artifact, mut size) = (None, None);
     if passed && options.want != Want::ReportOnly {
         match output(options.want, &figure, &kit, source, &placed, &fonts) {
@@ -153,6 +163,93 @@ pub fn run(
         report,
         artifact,
         size,
+    }
+}
+
+/// A figure placed, if it could be, and everything said of it.
+struct Judged {
+    placed: Option<Placed>,
+    found: Vec<Diagnostic>,
+}
+
+/// Lays the figure out and judges its scene: the whole of a check after the source and the kit.
+fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
+    let mut found = Vec::new();
+    unchecked_target(figure, &mut found);
+    let placed = match tympan_layout::layout(figure, kit, fonts) {
+        Ok(placed) => placed,
+        Err(mut more) => {
+            for diagnostic in &mut more {
+                diagnostic.message = tidy(&diagnostic.message);
+            }
+            found.extend(more);
+            return Judged {
+                placed: None,
+                found,
+            };
+        }
+    };
+    found.extend(judge(figure, placed.scene(), placed.items()));
+    Judged {
+        placed: Some(placed),
+        found,
+    }
+}
+
+fn canvas_of(placed: &Placed) -> Size {
+    let canvas = placed.scene().canvas;
+    Size {
+        width: Units(canvas.x1),
+        height: Units(canvas.y1),
+    }
+}
+
+/// The width and height of each box, in whole units rounded up.
+fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
+    let up = |v: i32| i64::from(v).saturating_add(1023).div_euclid(1024);
+    let items = placed.scene().items.iter().zip(placed.items().iter());
+    items
+        .filter_map(|(item, what)| match what {
+            ItemRef::Box(name) => {
+                let r = item.rect;
+                let size = (up(r.x1.saturating_sub(r.x0)), up(r.y1.saturating_sub(r.y0)));
+                Some((name.clone(), size))
+            }
+            ItemRef::Figure
+            | ItemRef::BoxLabel(_)
+            | ItemRef::BoxNote(_)
+            | ItemRef::Edge(_)
+            | ItemRef::EdgeLabel(_)
+            | ItemRef::EdgeMark(_) => None,
+        })
+        .collect()
+}
+
+fn ran(judged: Judged) -> Ran {
+    Ran {
+        canvas: judged.placed.as_ref().map(canvas_of),
+        boxes: judged.placed.as_ref().map(box_sizes).unwrap_or_default(),
+        found: judged.found,
+    }
+}
+
+fn unplaced(found: Vec<Diagnostic>) -> Ran {
+    Ran {
+        found,
+        canvas: None,
+        boxes: BTreeMap::new(),
+    }
+}
+
+/// A run from the text alone, for a candidate of a figure that did not parse.
+fn candidate(file_name: &str, source: &[u8], kit_files: Option<&dyn KitFiles>, theme: &str) -> Ran {
+    let figure = match tympan_source::parse(file_name, source) {
+        Ok(figure) => figure,
+        Err(found) => return unplaced(found),
+    };
+    match kit_of(&figure, kit_files, theme) {
+        Ok(kit) => ran(judged(&figure, &kit, &Fonts::new(&kit.fonts))),
+        Err(found) => unplaced(found),
     }
 }
 
@@ -247,7 +344,7 @@ fn kit_of(
         (given, _) => given,
     };
     if let Some(files) = kit_files {
-        return resolve(files, theme);
+        return resolve(files, theme).map_err(|found| themed(figure, found));
     }
     if let Some(declared) = &figure.kit
         && declared.value != BUILTIN_NAME
@@ -265,7 +362,21 @@ fn kit_of(
             .push(figure.subject(None, &declared.path, declared.span));
         return Err(vec![diagnostic]);
     }
-    builtin(theme)
+    builtin(theme).map_err(|found| themed(figure, found))
+}
+
+/// An unknown theme that the figure names is pointed at in the figure.
+fn themed(figure: &Figure, mut found: Vec<Diagnostic>) -> Vec<Diagnostic> {
+    for diagnostic in found.iter_mut().filter(|d| d.code() == Code::K006) {
+        let mut letters = diagnostic.message.chars();
+        if let Some(first) = letters.next() {
+            diagnostic.message = format!("{}{}.", first.to_uppercase(), letters.as_str());
+        }
+        if let Some(subject) = fixes::theme_subject(figure) {
+            diagnostic.subjects.insert(0, subject);
+        }
+    }
+    found
 }
 
 /// The file of a figure that passed, and its size; or why it cannot be had at that size.

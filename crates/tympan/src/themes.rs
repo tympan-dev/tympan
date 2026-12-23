@@ -26,20 +26,19 @@ pub fn carry_out(
     kit_files: Option<&dyn KitFiles>,
     out: &Path,
 ) -> Printed {
-    let fail = |message: String| {
-        printed(
-            &failure(name, Code::I001, message),
-            job.format,
-            job.deny_warnings,
-        )
+    let fail = |code: Code, message: String| {
+        printed(&failure(name, code, message), job.format, job.deny_warnings)
     };
     let themes: Vec<&str> = job.themes.iter().map(String::as_str).collect();
     let outs: Vec<PathBuf> = themes.iter().map(|theme| named(out, theme)).collect();
     if let Some(out) = outs.iter().find(|out| files::same_file(&job.figure, out)) {
-        return fail(format!(
-            "The output '{}' is the figure itself; nothing is written over a source.",
-            out.display()
-        ));
+        return fail(
+            Code::S019,
+            format!(
+                "The output '{}' is the figure itself; nothing is written over a source.",
+                out.display()
+            ),
+        );
     }
     let want = wanted(job.output);
     let mut drawn = embed(name, source, kit_files, &themes, want, job.geometry);
@@ -49,10 +48,13 @@ pub fn carry_out(
                 continue;
             };
             if let Err(error) = files::write_atomic(out, bytes) {
-                return fail(format!(
-                    "The output '{}' could not be written: {error}.",
-                    out.display()
-                ));
+                return fail(
+                    Code::S018,
+                    format!(
+                        "The output '{}' could not be written: {error}.",
+                        out.display()
+                    ),
+                );
             }
             if let Some(size) = image.size {
                 let recorded = drawn.report.add_artifact(Artifact {

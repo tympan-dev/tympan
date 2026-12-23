@@ -125,7 +125,7 @@ fn a_failed_render_leaves_the_output_as_it_was() {
     for (figure, status, code) in [
         ("overflow.toml", 1, "G004"),
         ("broken.toml", 2, "S002"),
-        ("missing.toml", 2, "I001"),
+        ("missing.toml", 2, "S018"),
         ("loop.toml", 1, "G012"),
     ] {
         let (got, found) = codes(&dir, &["render", figure, "-o", "out.svg"]);
@@ -168,7 +168,7 @@ fn the_output_is_never_the_source() {
         ("link.svg", "figure.svg"),
     ] {
         let (status, found) = codes(&dir, &["render", source, "-o", out]);
-        assert_eq!((status, found[0].as_str()), (2, "I001"), "{source} {out}");
+        assert_eq!((status, found[0].as_str()), (2, "S019"), "{source} {out}");
         assert_eq!(fs::read_to_string(&absolute).unwrap(), GOOD);
     }
     assert!(dir.join("link.svg").is_symlink());
@@ -181,7 +181,7 @@ fn an_output_that_cannot_be_written_is_a_report() {
     fs::create_dir(dir.join("taken.svg")).unwrap();
     for out in ["taken.svg", "nowhere/out.svg"] {
         let (status, found) = codes(&dir, &["render", "good.toml", "-o", out]);
-        assert_eq!((status, found[0].as_str()), (2, "I001"), "{out}");
+        assert_eq!((status, found[0].as_str()), (2, "S018"), "{out}");
     }
     assert_eq!(files_in(&dir), ["good.toml", "taken.svg"]);
 }
@@ -199,7 +199,7 @@ fn bad_arguments_are_a_report() {
         let (status, found) = codes(&dir, arguments);
         assert_eq!(
             (status, found),
-            (2, vec!["I001".to_owned()]),
+            (2, vec!["S019".to_owned()]),
             "{arguments:?}"
         );
     }
