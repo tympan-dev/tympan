@@ -153,6 +153,7 @@ pub(crate) fn scene(
         items,
         edges,
         allows: Vec::new(),
+        strokes: Vec::new(),
     }
 }
 

@@ -1536,6 +1536,8 @@ fn drawn(
         items: sheet.items,
         edges: Vec::new(),
         allows: Vec::new(),
+        // Bars are fills, not lines: the stroke rule has nothing to judge here yet.
+        strokes: Vec::new(),
     };
     let drawing = Drawing {
         width: canvas.x1,

@@ -6,17 +6,8 @@
 /// The kernel's rectangle, so that a stage needs only the model to build one.
 pub use tympan_kernel::Rect;
 
-/// A position, or a displacement ([kernel RFC, "Numbers"]): sub-units, except in a glyph
-/// outline, where it is in font units.
-///
-/// [kernel RFC, "Numbers"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#numbers
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct Point {
-    /// To the right.
-    pub x: i32,
-    /// Downwards; upwards in a glyph outline.
-    pub y: i32,
-}
+/// The kernel's position: sub-units, except in a glyph outline, where it is in font units.
+pub use tympan_kernel::Point;
 
 /// Room on the four sides of a rectangle ([source and kit RFC, "Overrides" and "A kit"]).
 ///

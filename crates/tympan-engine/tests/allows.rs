@@ -75,6 +75,7 @@ fn scene() -> (Scene, ItemTable) {
             trunk: None,
         }],
         allows: Vec::new(),
+        strokes: Vec::new(),
     };
     (scene, table)
 }
@@ -203,6 +204,7 @@ fn piled_routes(first: usize, second: usize) -> Vec<Diagnostic> {
         items,
         edges,
         allows: Vec::new(),
+        strokes: Vec::new(),
     };
     judge(&figure, &scene, &table)
 }

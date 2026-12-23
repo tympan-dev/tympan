@@ -19,6 +19,7 @@ use alloc::vec::Vec;
 use crate::geom::{self, Rect};
 use crate::route::check_routes;
 use crate::scene::{Admitted, Allow, Finding, Item, Role, Rule, Scene, same_index};
+use crate::stroke::check_strokes;
 
 /// Every violation in the scene that no exception excuses, then every exception that excuses
 /// nothing. Empty means `ok`. Sorted by `(rule, a, b)`.
@@ -32,6 +33,7 @@ pub fn check(admitted: &Admitted) -> Vec<Finding> {
     label_overflow(whole, &mut violations);
     label_collision(whole, &mut violations);
     check_routes(admitted, &mut violations);
+    check_strokes(admitted, &mut violations);
     let mut findings = unexcused(whole, &violations);
     unused_allows(whole, &violations, &mut findings);
     findings
@@ -273,12 +275,20 @@ fn is_excused(whole: &Scene, finding: Finding) -> bool {
     false
 }
 
-/// Whether an exception names exactly this finding: its rule and its items, a pair in either
-/// order.
+/// Whether an exception names exactly this finding: its rule and its indexes, a pair of items in
+/// either order.
 fn names(allow: Allow, finding: Finding) -> bool {
     let straight = allow.a == finding.a && same_index(allow.b, finding.b);
-    let swapped = same_index(allow.b, Some(finding.a)) && same_index(finding.b, Some(allow.a));
+    let swapped = either_order(finding.rule)
+        && same_index(allow.b, Some(finding.a))
+        && same_index(finding.b, Some(allow.a));
     allow.rule == finding.rule && (straight || swapped)
+}
+
+/// Whether a rule's two indexes are of one kind. A stroke rule that names a group names it beside
+/// an item, and the two are not interchangeable.
+fn either_order(rule: Rule) -> bool {
+    !matches!(rule, Rule::StrokeOutsideParent | Rule::LabelOnStroke)
 }
 
 /// A001: an exception that names no violation. `a` is the index of the exception.
@@ -350,6 +360,7 @@ mod tests {
             items,
             edges: Vec::new(),
             allows,
+            strokes: Vec::new(),
         }
     }
 
