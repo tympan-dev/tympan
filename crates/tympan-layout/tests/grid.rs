@@ -9,7 +9,7 @@ use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::{BoxDecl, Container};
 use tympan_model::figure::{FigureParts, Heading, TrackSpec};
-use tympan_model::geom::Insets;
+use tympan_model::geom::{Insets, Point};
 use tympan_model::id::ItemRef;
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
@@ -106,7 +106,9 @@ fn a_row_of_three() {
     assert_eq!(a.slot, units(43, 39, 75, 61));
     assert_eq!((a.rect.x0, a.rect.x1), (43 * U, 75 * U));
     assert_eq!(a.parent, Some(item(&placed, &ItemRef::Box(name("a")))));
-    assert_eq!(origins(&placed, &label("a")), [(43 * U, 54 * U)]);
+    // The capitals, 11.2 high, are centred on the middle of the box at 50: a baseline at 55.6,
+    // which goes to the nearest whole unit.
+    assert_eq!(origins(&placed, &label("a")), [(43 * U, 56 * U)]);
 }
 
 #[test]
@@ -153,7 +155,8 @@ fn a_container_is_its_padding_heading_and_grid() {
     let heading = &placed.scene().items[item(&placed, &label("g"))];
     // No wider than the text, so that a route may pass beside it.
     assert_eq!(heading.slot, units(139, 45, 160, 65));
-    assert_eq!(origins(&placed, &label("g")), [(139 * U, 58 * U + U / 2)]);
+    // The line box puts the baseline at 58.5, and it goes to a whole unit: a tie goes down.
+    assert_eq!(origins(&placed, &label("g")), [(139 * U, 59 * U)]);
     assert_eq!(findings(&placed), []);
 }
 
@@ -196,7 +199,7 @@ fn headings_take_their_six_places() {
         assert_eq!(taken, Some(units(from, band_top, to, band_top + 20)));
         let placed = place(parts);
         assert_eq!(findings(&placed), []);
-        let baseline = band_top * U + 13 * U + U / 2;
+        let baseline = band_top * U + 14 * U;
         assert_eq!(
             origins(&placed, &label("g")),
             [(x, baseline)],
@@ -241,9 +244,9 @@ fn label_and_note_are_one_block() {
     assert_eq!(boxed(&placed, "a"), units(24, 24, 98, 116));
     assert_eq!(
         origins(&placed, &label("a")),
-        [(53 * U, 54 * U), (45 * U, 76 * U)]
+        [(53 * U, 55 * U), (45 * U, 77 * U)]
     );
-    assert_eq!(origins(&placed, &note("a")), [(43 * U, 95 * U)]);
+    assert_eq!(origins(&placed, &note("a")), [(43 * U, 96 * U)]);
     let items = placed.scene().items.clone();
     let (l, n) = (
         &items[item(&placed, &label("a"))],
@@ -517,4 +520,85 @@ fn a_box_over_three_rows_is_centred_on_the_middle_one() {
     let middle = |id: &str| boxed(&placed, id).y0 + boxed(&placed, id).y1;
     assert_eq!(middle("m"), middle("b"));
     assert_ne!(middle("a") + middle("c"), 2 * middle("b"));
+}
+
+/// The baselines of every line of text in a drawing.
+fn all_baselines(placed: &Placed) -> Vec<i32> {
+    let ops = placed.drawing().ops.iter();
+    ops.filter_map(|op| match &op.kind {
+        OpKind::Glyphs { origin, .. } => Some(origin.y),
+        _ => None,
+    })
+    .collect()
+}
+
+#[test]
+fn every_baseline_is_on_a_whole_unit() {
+    let mut noted = three();
+    for b in &mut noted.boxes {
+        b.note = Some(at("note".to_owned(), "note"));
+    }
+    let mut titled = nested();
+    titled.title = Some(at("A title".to_owned(), "figure.title"));
+    for parts in [three(), noted, nested(), titled] {
+        let placed = place(parts);
+        let baselines = all_baselines(&placed);
+        assert!(!baselines.is_empty());
+        assert!(baselines.iter().all(|y| y % U == 0), "{baselines:?}");
+    }
+}
+
+#[test]
+fn a_box_is_centred_by_the_capitals_of_its_text() {
+    // The test font leaves a twentieth of an em above its capitals and a quarter below its
+    // baseline. Centred by its line box, the capitals would sit 1.6 units above the middle.
+    let capital = 16 * U * 7 / 10;
+    let mut noted = leaf("b", "ab\nabcd");
+    noted.note = Some(at("abcdee".to_owned(), "note"));
+    let placed = place(parts(&["a b"], vec![leaf("a", "abcd"), noted]));
+    assert_eq!(findings(&placed), []);
+    for id in ["a", "b"] {
+        let frame = boxed(&placed, id);
+        let first = origins(&placed, &label(id))[0].1;
+        let texts = [note(id), label(id)];
+        let last = texts.iter().find_map(|what| {
+            let found = placed.items().iter().any(|r| r == what);
+            found.then(|| origins(&placed, what).last().map(|o| o.1))?
+        });
+        // Twice the middle of the text against twice the middle of the box: half a unit.
+        let text = (first - capital) + last.expect("a last line");
+        let middle = frame.y0 + frame.y1;
+        assert!((text - middle).abs() <= U, "{id}: {}", text - middle);
+    }
+}
+
+/// `Â` reaches above its line box and `q` below it, and the label's room is made for exactly
+/// that ink: from 39.5 to 75.5 with the baseline at 59.5, in a room from 39 to 75.5.
+fn tight() -> BoxDecl {
+    let mut tight = leaf("a", "Âq");
+    tight.note = Some(at("ab".to_owned(), "note"));
+    tight
+}
+
+#[test]
+fn text_that_would_leave_its_room_moves_back_by_whole_units() {
+    // Centred by its capitals the baseline would be at 60.6, and at 61 the ink would reach
+    // into the note's room: it goes back to 59, the whole baseline its room holds.
+    let placed = place(parts(&["a"], vec![tight()]));
+    assert_eq!(findings(&placed), []);
+    assert_eq!(origins(&placed, &label("a")), [(43 * U, 59 * U)]);
+}
+
+#[test]
+fn text_whose_ink_fills_its_room_stands_where_the_room_is() {
+    // A quarter of a unit lower, the room holds a baseline from 59.25 to 59.75 and none of
+    // them is whole: the label stands where its room puts it, as it did before.
+    let mut moved = tight();
+    moved.offset = Some(at(Point { x: 0, y: U / 4 }, "box.a.offset"));
+    let placed = place(parts(&["a"], vec![moved]));
+    assert_eq!(findings(&placed), []);
+    assert_eq!(
+        origins(&placed, &label("a")),
+        [(43 * U, 59 * U + 3 * U / 4)]
+    );
 }

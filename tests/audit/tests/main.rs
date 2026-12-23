@@ -6,4 +6,5 @@ mod kits;
 mod look;
 mod pixels;
 mod soundness;
+mod standing;
 mod support;
