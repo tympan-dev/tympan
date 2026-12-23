@@ -77,15 +77,18 @@ pub(super) fn names(
     Ok(all)
 }
 
+/// The left end and the row of each name, and how many rows they take.
+type Rows = (Vec<(i32, usize)>, usize);
+
 /// The names set in rows over the plot, each centred on its span and kept between `low` and
-/// `high`: the left end and the row of each, and how many rows they take.
+/// `high`.
 pub(super) fn rows(
     figure: &Figure,
     chart: &Chart,
     names: &[Name],
     middle: impl Fn(usize) -> i32,
     (low, high): (i32, i32),
-) -> Result<(Vec<(i32, usize)>, usize), Vec<Diagnostic>> {
+) -> Result<Rows, Vec<Diagnostic>> {
     let room = high.saturating_sub(low);
     let mut lefts = Vec::with_capacity(names.len());
     for name in names {
