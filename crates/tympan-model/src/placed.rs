@@ -50,6 +50,25 @@ pub struct Placed {
     grids: Vec<GridSizes>,
 }
 
+/// Whether the table, the scene and the drawing fit one another.
+fn fit(scene: &Scene, items: &ItemTable, drawing: &Drawing) -> Result<(), PlacedError> {
+    if items.len() != scene.items.len() {
+        return Err(PlacedError::ItemCount);
+    }
+    if let Some(i) = drawing
+        .ops
+        .iter()
+        .position(|op| op.items().end > items.len())
+    {
+        return Err(PlacedError::Op(i));
+    }
+    let canvas = scene.canvas;
+    if (canvas.x0, canvas.y0, canvas.x1, canvas.y1) != (0, 0, drawing.width, drawing.height) {
+        return Err(PlacedError::Canvas);
+    }
+    Ok(())
+}
+
 impl Placed {
     /// Checks that the table, the scene and the drawing fit one another.
     ///
@@ -57,26 +76,25 @@ impl Placed {
     ///
     /// The first [`PlacedError`].
     pub fn new(scene: Scene, items: ItemTable, drawing: Drawing) -> Result<Placed, PlacedError> {
-        if items.len() != scene.items.len() {
-            return Err(PlacedError::ItemCount);
-        }
-        if let Some(i) = drawing
-            .ops
-            .iter()
-            .position(|op| op.items().end > items.len())
-        {
-            return Err(PlacedError::Op(i));
-        }
-        let canvas = scene.canvas;
-        if (canvas.x0, canvas.y0, canvas.x1, canvas.y1) != (0, 0, drawing.width, drawing.height) {
-            return Err(PlacedError::Canvas);
-        }
+        fit(&scene, &items, &drawing)?;
         Ok(Placed {
             scene,
             items,
             drawing,
             grids: Vec::new(),
         })
+    }
+
+    /// The same figure painted another way, with everything else it holds.
+    ///
+    /// # Errors
+    ///
+    /// The first [`PlacedError`], as of [`Placed::new`].
+    pub fn with_drawing(&self, drawing: Drawing) -> Result<Placed, PlacedError> {
+        fit(&self.scene, &self.items, &drawing)?;
+        let mut placed = self.clone();
+        placed.drawing = drawing;
+        Ok(placed)
     }
 
     /// The rectangles the kernel judges.

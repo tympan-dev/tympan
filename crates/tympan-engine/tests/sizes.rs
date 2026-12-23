@@ -44,6 +44,14 @@ fn every_gap_written_back_draws_the_same_figure() {
     for source in figures {
         let free = report(source);
         let grids = &free["geometry"]["grids"];
+        // The figure's own grid comes first; an empty list would pin nothing and pass.
+        assert!(
+            !grids[0]["column_gaps"]
+                .as_array()
+                .expect("sizes")
+                .is_empty(),
+            "{grids}"
+        );
         assert!(grids[0]["id"].is_null());
         let fixed = report(&pinned(source, grids));
         assert_eq!(free["geometry"], fixed["geometry"]);
