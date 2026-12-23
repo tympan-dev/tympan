@@ -1,0 +1,59 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.1.0",
+  "ok": false,
+  "figure": "readings.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:0000"
+  },
+  "canvas": {
+    "width": 400,
+    "height": 200
+  },
+  "counts": {
+    "error": 1,
+    "warning": 0
+  },
+  "diagnostics": [
+    {
+      "code": "G008",
+      "slug": "edge-over-label",
+      "severity": "error",
+      "message": "Leg 1 of 2 (horizontal) of edge 'replay' ('quarantine' to 'ingest') runs through its own label \"replay\" in a 40 x 2 unit area, and to clear it the leg would have to move 12 units upwards or 4 units downwards (set here: lane = 'below' on edge 'replay' and label_offset = [0, 9] on edge 'replay').",
+      "subjects": [
+        {
+          "id": "replay",
+          "path": "edge[1].lane",
+          "file": "readings.toml",
+          "line": 44,
+          "column": 8,
+          "span": [
+            591,
+            598
+          ]
+        },
+        {
+          "id": "replay.label",
+          "path": "edge[1].label_offset",
+          "file": "readings.toml",
+          "line": 43,
+          "column": 16,
+          "span": [
+            577,
+            583
+          ]
+        }
+      ],
+      "measurements": {
+        "overlap_x": 40,
+        "overlap_y": 2,
+        "past_top": 12,
+        "past_bottom": 4
+      },
+      "fixes": []
+    }
+  ],
+  "artifacts": []
+}

@@ -1,0 +1,50 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.1.0",
+  "ok": false,
+  "figure": "readings.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:0000"
+  },
+  "canvas": {
+    "width": 400,
+    "height": 200
+  },
+  "counts": {
+    "error": 1,
+    "warning": 0
+  },
+  "diagnostics": [
+    {
+      "code": "G001",
+      "slug": "outside-canvas",
+      "severity": "error",
+      "message": "Box 'quarantine' reaches outside the 400 x 200 canvas by 3 units on the left and 7 units at the top (set here: offset = [0, -20] on 'quarantine').",
+      "subjects": [
+        {
+          "id": "quarantine",
+          "path": "box.quarantine.offset",
+          "file": "readings.toml",
+          "line": 28,
+          "column": 10,
+          "span": [
+            384,
+            392
+          ]
+        }
+      ],
+      "measurements": {
+        "overflow_x": 3,
+        "overflow_y": 7,
+        "overflow_left": 3,
+        "overflow_top": 7,
+        "canvas_width": 400,
+        "canvas_height": 200
+      },
+      "fixes": []
+    }
+  ],
+  "artifacts": []
+}

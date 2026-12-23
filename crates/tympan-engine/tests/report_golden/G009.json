@@ -1,0 +1,57 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.1.0",
+  "ok": false,
+  "figure": "readings.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:0000"
+  },
+  "canvas": {
+    "width": 400,
+    "height": 200
+  },
+  "counts": {
+    "error": 1,
+    "warning": 0
+  },
+  "diagnostics": [
+    {
+      "code": "G009",
+      "slug": "route-broken",
+      "severity": "error",
+      "message": "Leg 1 of 2 (horizontal) of edge 'replay' ('quarantine' to 'ingest') does not start on its source box 'quarantine': there are 4 units horizontally between them (set here: lane = 'below' on edge 'replay' and offset = [0, -20] on 'quarantine').",
+      "subjects": [
+        {
+          "id": "replay",
+          "path": "edge[1].lane",
+          "file": "readings.toml",
+          "line": 44,
+          "column": 8,
+          "span": [
+            591,
+            598
+          ]
+        },
+        {
+          "id": "quarantine",
+          "path": "box.quarantine.offset",
+          "file": "readings.toml",
+          "line": 28,
+          "column": 10,
+          "span": [
+            384,
+            392
+          ]
+        }
+      ],
+      "measurements": {
+        "gap_x": 4,
+        "gap_y": 0
+      },
+      "fixes": []
+    }
+  ],
+  "artifacts": []
+}
