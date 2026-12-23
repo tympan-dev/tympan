@@ -16,47 +16,6 @@ use tympan_engine::Want;
 /// when one of them stops showing, so that it is taken off the list.
 const KNOWN: &[Known] = &[
     Known {
-        issue: 75,
-        kind: "edge-symbol",
-        width: None,
-        source: r#"[figure]
-areas = """
-b0
-b1
-"""
-
-[box.b0]
-label = "x"
-areas = """
-b0-0 .
-"""
-
-[box.b0-0]
-label = "Harbour"
-
-[box.b1]
-label = "(draft) Bake"
-symbol = "queue"
-areas = """
-b1-0
-"""
-heading = "ne"
-
-[box.b1-0]
-label = "x"
-
-[[edge]]
-from = "b1-0"
-to = "b1-0"
-lane = "above"
-
-[[edge]]
-from = "b0-0"
-to = "b1-0"
-"#,
-        matches: of_a_container_symbol,
-    },
-    Known {
         issue: 76,
         kind: "flush-box",
         width: None,
@@ -322,11 +281,6 @@ struct Known {
     source: &'static str,
     /// Whether a finding of a generated figure is this bug.
     matches: fn(source: &str, finding: &str) -> bool,
-}
-
-fn of_a_container_symbol(_: &str, finding: &str) -> bool {
-    matches!(kind(finding), "edge-symbol" | "text-symbol")
-        && finding.contains("symbol of container")
 }
 
 fn touching_with_no_gap(_: &str, finding: &str) -> bool {

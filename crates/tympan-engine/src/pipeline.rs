@@ -218,12 +218,14 @@ fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
     let items = placed.scene().items.iter().zip(placed.items().iter());
     items
         .filter_map(|(item, what)| match what {
-            ItemRef::Box(name) => {
+            // A container's symbol goes by its name too.
+            ItemRef::Box(name) if item.role == Role::Box => {
                 let r = item.rect;
                 let size = (up(r.x1.saturating_sub(r.x0)), up(r.y1.saturating_sub(r.y0)));
                 Some((name.clone(), size))
             }
-            ItemRef::Figure
+            ItemRef::Box(_)
+            | ItemRef::Figure
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
             | ItemRef::Edge(_)
@@ -501,7 +503,10 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
         .iter()
         .zip(placed.items().iter())
         .map(|(item, what)| PlacedItem {
-            id: figure.report_id(what),
+            id: match (what, item.role) {
+                (ItemRef::Box(_), Role::Label) => format!("{}.symbol", figure.report_id(what)),
+                _ => figure.report_id(what),
+            },
             role: match item.role {
                 Role::Box => "box",
                 Role::Label => "label",

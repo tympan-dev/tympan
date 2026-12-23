@@ -586,7 +586,23 @@ impl Run<'_> {
     }
 
     fn party_at(&self, index: usize, cause: Cause) -> Option<Party> {
-        self.party(self.reference(index)?, cause)
+        let reference = self.reference(index)?;
+        let party = self.party(reference, cause)?;
+        // A label that goes by its box's name is that container's symbol.
+        match (reference, self.item(index)?.role) {
+            (ItemRef::Box(id), Role::Label) => Some(self.symbol(party, id)),
+            _ => Some(party),
+        }
+    }
+
+    /// The party of a box as its symbol.
+    fn symbol(&self, mut party: Party, id: &Name) -> Party {
+        if let Some(symbol) = self.box_decl(id).and_then(|decl| decl.symbol.as_ref()) {
+            party.name = format!("the symbol of box '{id}'");
+            party.path.clone_from(&symbol.path);
+            party.span = symbol.span;
+        }
+        party
     }
 
     fn subject(&self, party: &Party) -> Subject {

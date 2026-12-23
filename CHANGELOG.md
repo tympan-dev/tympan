@@ -14,6 +14,12 @@ The first render: figures of boxes, containers and edges between neighbours.
   running for minutes, and tried fixes are not run again for it
   ([#79](https://github.com/tympan-dev/tympan/issues/79)).
 
+### Fixed
+
+- A route or an edge label could be drawn over the symbol in a container's heading and the
+  report said `ok`. The symbol is now kept clear like a text, and `--geometry` lists it as
+  `NAME.symbol` ([#75](https://github.com/tympan-dev/tympan/issues/75)).
+
 ### Added
 
 - The checker is proved sound for boxes and labels: when it reports nothing, every box and label

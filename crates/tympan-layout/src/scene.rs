@@ -1,5 +1,10 @@
-//! The scene and the drawing, item for item: each box, then its captions; children after their
-//! container, which also paints them on top of it. Routes come after all of them.
+//! The scene and the drawing, item for item: each box, then its symbol and captions; children
+//! after their container, which also paints them on top of it. Routes come after all of them.
+//!
+//! A leaf box's symbol is part of the box, which nothing else may enter. A container's symbol
+//! stands where routes and the container's own contents may be, so it is an item of its own: a
+//! label under the container, whose ink is its room, so that the checker keeps it clear as it
+//! does a text.
 
 use std::collections::BTreeMap;
 
@@ -255,8 +260,20 @@ fn contents(
             sub(group_left, i64::from(symbol.bounds.x0)),
             sub(y, i64::from(symbol.bounds.y0)),
         );
+        let item = if b.decl.container.is_some() {
+            let item = Item {
+                role: Role::Label,
+                rect: painted,
+                slot: painted,
+                parent: Some(index),
+                edge: None,
+            };
+            out.push(item, ItemRef::Box(b.decl.name.value.clone()))
+        } else {
+            index
+        };
         out.ops.push(draw::symbol(
-            index,
+            item,
             symbol,
             (to_i32(origin.0), to_i32(origin.1)),
             b.color,
@@ -315,8 +332,8 @@ fn contents(
     }
 }
 
-/// A symbol has no item of its own, so the checker cannot see it leave a box that was fixed
-/// too small for it: layout says so.
+/// A symbol too large for a box that was fixed too small for it: layout says so, naming the
+/// symbol, since a leaf's has no item of its own for the checker to see.
 fn symbol_outside(
     measured: &Measured<'_>,
     b: &MeasuredBox<'_>,

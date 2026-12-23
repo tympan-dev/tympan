@@ -229,7 +229,9 @@ Curves are judged by a conservative outline. A route's rounded bend leaves its t
 the inner side of the turn, so each bend is a `Mark` of its edge: the rectangle from the far side
 of the corner square to where the curve meets the two straight legs. The segments stay as they
 are, sharp corner included, so the scene holds a little more than the drawing paints. A rounded box is judged by its
-bounding rectangle, a symbol by its declared bounds.
+bounding rectangle, a symbol by its declared bounds. A leaf box's symbol is inside the box and
+has no item; a container's symbol, which routes and the container's children could otherwise
+cover, is a `Label` item under the container with its bounds as both ink and slot.
 
 ### Theorems
 

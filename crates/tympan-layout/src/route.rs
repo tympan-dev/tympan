@@ -2455,8 +2455,10 @@ fn misfit(
 fn containers(measured: &Measured<'_>, out: &Out) -> BTreeSet<usize> {
     (0..out.items.len())
         .filter(|&i| {
-            matches!(out.what(i), Some(ItemRef::Box(name))
-                if measured.boxes.get(name).is_some_and(|b| b.decl.container.is_some()))
+            // A container's symbol goes by its name too, and holds nothing.
+            out.items.get(i).is_some_and(|item| item.role == Role::Box)
+                && matches!(out.what(i), Some(ItemRef::Box(name))
+                    if measured.boxes.get(name).is_some_and(|b| b.decl.container.is_some()))
         })
         .collect()
 }
