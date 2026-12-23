@@ -1,4 +1,5 @@
-//! CSV with a header row, commas and RFC 4180 quoting, as columns of cells.
+//! CSV with a header row and RFC 4180 quoting, as columns of cells. The fields are separated
+//! by commas unless the chart declares another separator.
 
 /// A header and its cells, `None` for an empty one.
 pub(crate) type Column = (String, Vec<Option<String>>);
@@ -12,7 +13,7 @@ pub(crate) const MOST_COLUMNS: usize = 1000;
 /// # Errors
 ///
 /// Why the bytes are not such a file, naming the line.
-pub(crate) fn columns(bytes: &[u8], most: usize) -> Result<Vec<Column>, String> {
+pub(crate) fn columns(bytes: &[u8], most: usize, separator: char) -> Result<Vec<Column>, String> {
     let text = std::str::from_utf8(bytes).map_err(|_bytes| "the file is not UTF-8.".to_owned())?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut columns: Vec<Column> = Vec::new();
@@ -41,7 +42,7 @@ pub(crate) fn columns(bytes: &[u8], most: usize) -> Result<Vec<Column>, String> 
         }
         match c {
             Some('"') if field.is_empty() => quoted = true,
-            Some(',') => row.push(std::mem::take(&mut field)),
+            Some(c) if c == separator => row.push(std::mem::take(&mut field)),
             Some('\r') if chars.peek() == Some(&'\n') => {}
             Some('\n') | None => {
                 let blank = row.is_empty() && field.is_empty();
@@ -91,7 +92,12 @@ pub(crate) fn columns(bytes: &[u8], most: usize) -> Result<Vec<Column>, String> 
 
 #[cfg(test)]
 mod tests {
-    use super::columns;
+    use super::Column;
+
+    /// A comma-separated file's columns.
+    fn columns(bytes: &[u8], most: usize) -> Result<Vec<Column>, String> {
+        super::columns(bytes, most, ',')
+    }
 
     #[test]
     fn quoting_line_ends_and_empty_cells() {

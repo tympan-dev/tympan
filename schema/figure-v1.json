@@ -427,6 +427,21 @@
             "type": "array"
           }
         },
+        "separator": {
+          "description": "What separates the fields of a .csv file",
+          "enum": [
+            ",",
+            ";",
+            "\t"
+          ]
+        },
+        "decimal": {
+          "description": "The decimal mark of the numbers of a .csv file",
+          "enum": [
+            ".",
+            ","
+          ]
+        },
         "x": {
           "description": "The column along the x axis",
           "type": [
@@ -442,6 +457,13 @@
             },
             "unit": {
               "type": "string"
+            },
+            "time": {
+              "description": "The column counts Unix time",
+              "enum": [
+                "unix",
+                "unix-ms"
+              ]
             }
           },
           "required": [

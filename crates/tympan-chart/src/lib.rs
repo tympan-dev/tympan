@@ -15,7 +15,7 @@ pub mod stroke;
 
 use std::collections::BTreeSet;
 use tympan_kernel::{Finding, Role, Rule, Scene};
-use tympan_model::chart::{Chart, Kind, XColumn};
+use tympan_model::chart::{Chart, Kind, Number, XColumn};
 use tympan_model::diag::{ChartSummary, Code, Diagnostic, SeriesSummary};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -65,6 +65,7 @@ pub fn findings(
     found.extend(merged(figure, chart, drawing));
     found.extend(alike(figure, chart, drawing));
     found.extend(hidden(figure, chart, drawing));
+    found.extend(unix_like(figure, chart));
     for (group, over) in leaders::over(&drawing.ops).into_iter().take(SHOWN) {
         let mut diagnostic = Diagnostic::new(
             Code::G016,
@@ -707,6 +708,53 @@ pub fn crowded(
     Some(diagnostic)
 }
 
+/// The key that would read a column of numbers as Unix time, `"unix"` or `"unix-ms"`, when it
+/// looks like one: whole numbers, rising, within 2001 to 2100. An x with a unit is a number.
+#[must_use]
+pub fn looks_like_unix_time(chart: &Chart) -> Option<&'static str> {
+    let XColumn::Numbers(all) = &chart.x else {
+        return None;
+    };
+    if chart.kind != Kind::Line || chart.x_unit.is_some() || all.len() < 2 {
+        return None;
+    }
+    // A line's x rises, so its ends bound it.
+    let (first, last) = (all.first()?.parts(), all.last()?.parts());
+    let one = Number::ONE.parts();
+    if all.iter().any(|n| n.parts().rem_euclid(one) != 0) {
+        return None;
+    }
+    // 2001-01-01 and 2101-01-01, in seconds from 1970.
+    let within = |per: i128| {
+        let from = one.saturating_mul(per).saturating_mul(978_307_200);
+        let to = one.saturating_mul(per).saturating_mul(4_133_980_800);
+        first >= from && last < to
+    };
+    if within(1) {
+        Some("unix")
+    } else {
+        within(1000).then_some("unix-ms")
+    }
+}
+
+/// W016: numbers along x that look like Unix time are never drawn as times without a word.
+fn unix_like(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
+    let kind = looks_like_unix_time(chart)?;
+    let mut diagnostic = Diagnostic::new(
+        Code::W016,
+        format!(
+            "The x of {} looks like Unix time and is drawn as plain numbers. If it is a time, \
+             give x the key time = \"{kind}\", and it is drawn as UTC.",
+            chart.name.value
+        ),
+    );
+    let column = &chart.x_column;
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &column.path, column.span));
+    Some(diagnostic)
+}
+
 /// A group of lines as a source names it.
 fn group_name(chart: &Chart, group: usize) -> String {
     let id = &chart.name.value;
@@ -749,6 +797,7 @@ pub fn summary(chart: &Chart) -> ChartSummary {
         ]
         .into_iter()
         .chain((chart.kind == Kind::Bar).then_some(Code::W015))
+        .chain((chart.kind == Kind::Line).then_some(Code::W016))
         .collect(),
     }
 }

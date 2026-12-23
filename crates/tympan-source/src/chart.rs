@@ -27,9 +27,26 @@ struct Data {
     columns: Vec<csv::Column>,
     /// How a message names the place of the data.
     place: String,
+    /// `decimal = ","`: a number's decimals follow a comma.
+    comma: bool,
 }
 
 impl Data {
+    /// A number as a cell of this data writes it, or why it is none.
+    fn number(&self, text: &str) -> Result<Number, &'static str> {
+        if !self.comma {
+            return Number::parse(text).map_err(explain);
+        }
+        // Read as a decimal point, `1.234` would be a thousandth of what its writer meant.
+        if text.contains('.') {
+            return Err(
+                "has a point, and with decimal = \",\" a comma is the decimal mark: thousands \
+                 separators are not read, so take the point out",
+            );
+        }
+        Number::parse(&text.replacen(',', ".", 1)).map_err(explain)
+    }
+
     fn column(&self, name: &str) -> Option<&[Option<String>]> {
         let (_, cells) = self.columns.iter().find(|(n, _)| n == name)?;
         Some(cells)
@@ -115,7 +132,18 @@ pub(crate) fn chart(
     let table = Table::new(inner, path.clone(), Some(key.to_owned()), node.span);
     let kind = chart_kind(sink, &table);
     let shared = [
-        "kind", "subtitle", "data", "x", "y", "series", "size", "lines", "bands", "marks",
+        "kind",
+        "subtitle",
+        "data",
+        "separator",
+        "decimal",
+        "x",
+        "y",
+        "series",
+        "size",
+        "lines",
+        "bands",
+        "marks",
     ];
     let mut keys = shared.to_vec();
     if kind == Some(Kind::Bar) {
@@ -130,7 +158,12 @@ pub(crate) fn chart(
     }
     let subtitle = table.string(sink, "subtitle");
     let data = data(sink, &table, files);
-    let (x_name, x_title, x_unit) = x_column(sink, &table);
+    let XKey {
+        column: x_name,
+        title: x_title,
+        unit: x_unit,
+        time,
+    } = x_column(sink, &table);
     let y = value_axis(sink, &table);
     let size = size(sink, &table);
     let series = series(sink, &table);
@@ -141,8 +174,21 @@ pub(crate) fn chart(
     let x_name = x_name?;
     let kind = kind?;
     let x = column(sink, &table, &data, &x_name).and_then(|cells| match kind {
-        Kind::Line => x_values(sink, &table, &data, &x_name, cells),
-        Kind::Bar => categories(sink, &table, &data, &x_name, cells),
+        Kind::Line => match time {
+            Some(unix) => unix_times(sink, &table, &data, &x_name, cells, unix),
+            None => x_values(sink, &table, &data, &x_name, cells),
+        },
+        Kind::Bar => {
+            if time.is_some() {
+                let message = format!(
+                    "chart.{}.x.time is for a line chart: a bar chart's x is categories.",
+                    table.id.as_deref().unwrap_or_default()
+                );
+                sink.error(Code::S013, Some(key), Some(&path), node.span, || message);
+                return None;
+            }
+            categories(sink, &table, &data, &x_name, cells)
+        }
     });
     let mut drawn = Vec::new();
     let mut whole = true;
@@ -185,16 +231,17 @@ pub(crate) fn chart(
         return None;
     }
     let marks = if whole {
-        placed_marks(sink, &table, &data, &x, &drawn, marks?)
+        placed_marks(sink, &table, &data, (&x, time), &drawn, marks?)
     } else {
         None
     };
     let (lines, (bands, asked), marks) = (lines?, bands?, marks?);
-    let spans = placed_spans(sink, &table, &data, &x, asked)?;
+    let spans = placed_spans(sink, &table, &data, (&x, time), asked)?;
     whole.then(|| Chart {
         kind,
         bars,
         name: Located::new(name, key_span, path),
+        x_column: x_name,
         span: node.span,
         subtitle,
         x,
@@ -289,34 +336,88 @@ fn categories(
     Some(XColumn::Names(names))
 }
 
-/// What `x` says: the column, and the title and unit of the axis.
-type Along = (
-    Option<Located<String>>,
-    Option<Located<String>>,
-    Option<Located<String>>,
-);
+/// The unit of Unix time a column counts.
+#[derive(Clone, Copy)]
+enum Unix {
+    Seconds,
+    Millis,
+}
+
+impl Unix {
+    /// The time a number stands for, in microseconds from 1970.
+    fn micros(self, n: Number) -> Result<i64, &'static str> {
+        // A number counts 10^-12, so a microsecond is 10^6 of a second and 10^9 of a millisecond.
+        let per: i128 = match self {
+            Unix::Seconds => 1_000_000,
+            Unix::Millis => 1_000_000_000,
+        };
+        if n.parts().rem_euclid(per) != 0 {
+            return Err("is finer than a microsecond, the finest step a chart holds");
+        }
+        // The years 1 to 9999.
+        i64::try_from(n.parts().div_euclid(per))
+            .ok()
+            .filter(|micro| (-62_135_596_800 * SECOND..253_402_300_800 * SECOND).contains(micro))
+            .ok_or(match self {
+                Unix::Seconds => {
+                    "is past the year 9999 as seconds; milliseconds are time = \"unix-ms\""
+                }
+                Unix::Millis => "is past the year 9999 as milliseconds",
+            })
+    }
+}
+
+/// What `x` says.
+struct XKey {
+    column: Option<Located<String>>,
+    title: Option<Located<String>>,
+    unit: Option<Located<String>>,
+    time: Option<Unix>,
+}
 
 /// `x = "month"`, or `x = { column = "month", title = "Month" }`.
-fn x_column(sink: &mut Sink, table: &Table<'_, '_>) -> Along {
+fn x_column(sink: &mut Sink, table: &Table<'_, '_>) -> XKey {
+    let mut x = XKey {
+        column: None,
+        title: None,
+        unit: None,
+        time: None,
+    };
     let Some(field) = table.require(sink, "x", "the column along the x axis") else {
-        return (None, None, None);
+        return x;
     };
     if let Some(inner) = field.node.value.as_table() {
         let inner = Table::new(inner, field.path.clone(), table.id.clone(), field.node.span);
-        inner.known_keys(sink, &["column", "title", "unit"], |_, _| None);
-        let column = inner
+        inner.known_keys(sink, &["column", "title", "unit", "time"], |_, _| None);
+        x.column = inner
             .require(sink, "column", "the column's name")
             .and_then(|_| inner.string(sink, "column"));
-        return (
-            column,
-            inner.string(sink, "title"),
-            inner.string(sink, "unit"),
-        );
+        x.title = inner.string(sink, "title");
+        x.unit = inner.string(sink, "unit");
+        if let Some(field) = inner.get("time")
+            && let Some(text) = inner.text(sink, &field)
+        {
+            x.time = match text {
+                "unix" => Some(Unix::Seconds),
+                "unix-ms" => Some(Unix::Millis),
+                other => {
+                    let message = format!(
+                        "{} = {} is not a kind of time; write \"unix\" or \"unix-ms\". Dates \
+                         and times written as such need no key.",
+                        field.path,
+                        quote(other)
+                    );
+                    inner.error(sink, Code::S013, &field, || message);
+                    None
+                }
+            };
+        }
+        return x;
     }
-    let column = table
+    x.column = table
         .text(sink, &field)
         .map(|text| Located::new(text.to_owned(), field.node.span, field.path));
-    (column, None, None)
+    x
 }
 
 fn value_axis(sink: &mut Sink, table: &Table<'_, '_>) -> ValueAxis {
@@ -577,7 +678,7 @@ fn placed_spans(
     sink: &mut Sink,
     table: &Table<'_, '_>,
     data: &Data,
-    x: &XColumn,
+    (x, unix): (&XColumn, Option<Unix>),
     asked: Vec<AskedSpan>,
 ) -> Option<Vec<Stretch>> {
     let point = |text: &str| match x {
@@ -586,7 +687,9 @@ fn placed_spans(
             let at = all.iter().position(|v| v == text)?;
             i128::try_from(at).ok()
         }
-        XColumn::Times { form, offset, .. } => on_the_axis(text, *form, *offset).map(i128::from),
+        XColumn::Times { form, offset, .. } => {
+            on_the_axis(text, *form, *offset, unix).map(i128::from)
+        }
     };
     let (first, last) = match x {
         XColumn::Numbers(all) => (
@@ -696,7 +799,7 @@ fn placed_marks(
     sink: &mut Sink,
     table: &Table<'_, '_>,
     data: &Data,
-    x: &XColumn,
+    (x, unix): (&XColumn, Option<Unix>),
     drawn: &[Series],
     asked: Vec<AskedMark>,
 ) -> Option<Vec<Mark>> {
@@ -752,7 +855,7 @@ fn placed_marks(
                         .ok()
                         .and_then(|n| all.iter().position(|v| *v == n)),
                     XColumn::Names(all) => all.iter().position(|v| v == text),
-                    XColumn::Times { form, offset, at } => on_the_axis(text, *form, *offset)
+                    XColumn::Times { form, offset, at } => on_the_axis(text, *form, *offset, unix)
                         .and_then(|p| at.iter().position(|v| *v == p)),
                 };
                 row.filter(|&row| values.get(row).copied().flatten().is_some())
@@ -851,15 +954,54 @@ fn written(value: &DeValue<'_>) -> Option<String> {
     }
 }
 
+/// `separator` and `decimal`, which say how a .csv file is written.
+struct Dialect {
+    separator: Option<char>,
+    comma: bool,
+}
+
+fn dialect(sink: &mut Sink, table: &Table<'_, '_>) -> Dialect {
+    let mut dialect = Dialect {
+        separator: None,
+        comma: false,
+    };
+    let mut one_of = |key: &str, all: &[(&str, char)], written: &str| {
+        let field = table.get(key)?;
+        let text = table.text(sink, &field)?;
+        let found = all.iter().find(|(name, _)| *name == text).map(|(_, c)| *c);
+        if found.is_none() {
+            let message = format!("{} = {} must be {written}.", field.path, quote(text));
+            table.error(sink, Code::S013, &field, || message);
+        }
+        found
+    };
+    let separators = [(",", ','), (";", ';'), ("\t", '\t')];
+    dialect.separator = one_of("separator", &separators, "\",\", \";\" or \"\\t\" (a tab)");
+    dialect.comma = one_of("decimal", &[(".", '.'), (",", ',')], "\".\" or \",\"") == Some(',');
+    dialect
+}
+
 fn data(sink: &mut Sink, table: &Table<'_, '_>, files: &dyn DataFiles) -> Option<Data> {
     let field = table.require(
         sink,
         "data",
         "a .csv or .json file beside the figure, or a table of columns",
     )?;
+    let dialect = dialect(sink, table);
+    let is_csv = matches!(field.node.value, DeValue::String(path) if path.ends_with(".csv"));
+    for key in ["separator", "decimal"] {
+        if !is_csv && let Some(said) = table.get(key) {
+            let message = format!(
+                "{} says how a .csv file is written; data written here or in JSON takes no such key.",
+                said.path
+            );
+            table.error(sink, Code::S013, &said, || message);
+            return None;
+        }
+    }
     match field.node.value {
         DeValue::Table(inner) => inline(sink, table, &field, inner),
-        DeValue::String(path) => file(sink, table, &field, path, files),
+        DeValue::String(path) => file(sink, table, &field, path, files, &dialect),
         DeValue::Integer(_)
         | DeValue::Float(_)
         | DeValue::Boolean(_)
@@ -907,6 +1049,7 @@ fn inline(
     }
     Some(Data {
         columns,
+        comma: false,
         place: "the inline data".to_owned(),
     })
 }
@@ -926,6 +1069,7 @@ fn file(
     field: &Field<'_, '_>,
     path: &str,
     files: &dyn DataFiles,
+    dialect: &Dialect,
 ) -> Option<Data> {
     let mut refuse = |why: String| {
         let message = format!("{} = {}: {why}", field.path, quote(path));
@@ -935,11 +1079,8 @@ fn file(
     if !beside(path) {
         return refuse("a data file is named relative to the figure, without `..`.".to_owned());
     }
-    let columns = if path.ends_with(".csv") {
-        csv::columns
-    } else if path.ends_with(".json") {
-        json::columns
-    } else {
+    let is_csv = path.ends_with(".csv");
+    if !is_csv && !path.ends_with(".json") {
         return refuse(
             "a data file is a .csv or .json file, or the data is written inline as \
              [chart.<id>.data]."
@@ -952,10 +1093,31 @@ fn file(
     if bytes.len() > MAX_DATA_BYTES {
         return refuse(format!("the file is larger than {MAX_DATA_BYTES} bytes."));
     }
-    match columns(&bytes, MAX_VALUES) {
+    // The separator is never guessed, but a header that shows another one is told of it.
+    let header = bytes.split(|&b| b == b'\n').next().unwrap_or_default();
+    if is_csv && dialect.separator.is_none() && !header.contains(&b',') {
+        let other = [(b';', ";"), (b'\t', "\\t")]
+            .into_iter()
+            .find(|(b, _)| header.contains(b));
+        if let Some((_, written)) = other {
+            let id = table.id.as_deref().unwrap_or_default();
+            return refuse(format!(
+                "the file is read as comma-separated, and its header is separated otherwise. Add \
+                 separator = \"{written}\" to [chart.{id}], and decimal = \",\" if its numbers are \
+                 written like 1,5."
+            ));
+        }
+    }
+    let read = if is_csv {
+        csv::columns(&bytes, MAX_VALUES, dialect.separator.unwrap_or(','))
+    } else {
+        json::columns(&bytes, MAX_VALUES)
+    };
+    match read {
         Ok(columns) => Some(Data {
             columns,
             place: quote(path),
+            comma: dialect.comma,
         }),
         Err(why) => refuse(why),
     }
@@ -987,7 +1149,7 @@ fn bad_cell(
         named.span,
         || {
             let plain = cell.replace(',', "");
-            let why = if cell.contains(',') && Number::parse(&plain).is_ok() {
+            let why = if !data.comma && cell.contains(',') && Number::parse(&plain).is_ok() {
                 format!("{why}: thousands separators are not read, so write {plain}")
             } else {
                 why.to_owned()
@@ -1016,7 +1178,7 @@ fn y_values(
             values.push(None);
             continue;
         };
-        match Number::parse(text.trim()) {
+        match data.number(text.trim()) {
             Ok(n) => values.push(Some(n)),
             Err(why) => {
                 let word = text.trim().to_ascii_lowercase();
@@ -1024,7 +1186,7 @@ fn y_values(
                     if ["na", "n/a", "#n/a", "nan", "null", "none", "-"].contains(&word.as_str()) {
                         "is not a number: a missing value is left empty, and is drawn as a gap"
                     } else {
-                        explain(why)
+                        why
                     };
                 bad_cell(sink, table, data, named, row, text, why);
                 return None;
@@ -1156,12 +1318,18 @@ fn date(text: &str) -> Option<Stamp> {
     let Some(time) = time else {
         return Some(stamp(TimeForm::Day, days));
     };
-    let (time, offset) = match time.find(['Z', 'z', '+', '-']) {
-        Some(at) => {
+    // `+02:00` and `Z` may stand after a space, and UTC and GMT always do.
+    let zone = time
+        .strip_suffix(" UTC")
+        .or_else(|| time.strip_suffix(" GMT"));
+    let (time, offset) = match (zone, time.find(['Z', 'z', '+', '-'])) {
+        (Some(time), _) => (time, Some(0)),
+        (None, Some(at)) => {
             let (time, offset) = time.split_at_checked(at)?;
+            let time = time.strip_suffix(' ').unwrap_or(time);
             (time, Some(offset_of(offset)?))
         }
-        None => (time, None),
+        (None, None) => (time, None),
     };
     let (of_day, finer) = clock(time)?;
     Some(Stamp {
@@ -1172,9 +1340,34 @@ fn date(text: &str) -> Option<Stamp> {
     })
 }
 
+/// What to say of a cell that was meant for a date and is written as none is read.
+fn why_no_date(text: &str) -> Option<&'static str> {
+    let day = text.split([' ', 'T']).next().unwrap_or_default();
+    let mut parts = day.split('/');
+    let number = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
+    if parts.clone().count() == 3 && parts.all(number) {
+        return Some(
+            "is written with slashes, so the order of day and month cannot be known: write it as \
+             2026-03-04",
+        );
+    }
+    let (before, zone) = text.rsplit_once(' ')?;
+    let named = (2..=5).contains(&zone.len()) && zone.bytes().all(|b| b.is_ascii_alphabetic());
+    (named && date(before).is_some_and(|s| s.form == TimeForm::Clock)).then_some(
+        "names a time zone, and only UTC and GMT are read, since a name such as CST means more \
+         than one: write the offset, such as +02:00, or export in UTC",
+    )
+}
+
 /// Where a `x` the author writes stands on an axis of times: of the column's form, no finer than
 /// it is held, and with the column's offset or none.
-fn on_the_axis(text: &str, form: TimeForm, offset: Option<i16>) -> Option<i64> {
+fn on_the_axis(text: &str, form: TimeForm, offset: Option<i16>, unix: Option<Unix>) -> Option<i64> {
+    // On a column of Unix time, a number is one as the column counts it.
+    if let Some(unix) = unix
+        && let Ok(n) = Number::parse(text)
+    {
+        return unix.micros(n).ok();
+    }
     date(text)
         .filter(|s| s.form == form && !s.finer)
         .filter(|s| s.offset.is_none() || s.offset == offset)
@@ -1194,6 +1387,54 @@ fn mixed(data: &Data, column: &str, first: (usize, &str), now: (usize, &str)) ->
         quote(first.1),
         quote(now.1)
     )
+}
+
+/// The x of a column of Unix time, drawn as UTC.
+fn unix_times(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    named: &Located<String>,
+    cells: &[Option<String>],
+    unix: Unix,
+) -> Option<XColumn> {
+    let mut at: Vec<i64> = Vec::with_capacity(cells.len());
+    for (row, cell) in cells.iter().enumerate() {
+        let text = cell.as_deref().map(str::trim).unwrap_or_default();
+        let found = match cell {
+            None => Err("is empty, and every row needs an x"),
+            Some(_) => data.number(text).and_then(|n| unix.micros(n)),
+        };
+        let why = match found {
+            Ok(micro) if at.last().is_none_or(|last| *last < micro) => {
+                at.push(micro);
+                continue;
+            }
+            Ok(_) => "does not come after the row before it: sort the rows by this column",
+            Err(why) => why,
+        };
+        bad_cell(sink, table, data, named, row, text, why);
+        return None;
+    }
+    if at.is_empty() {
+        no_rows(sink, table, data, named);
+        return None;
+    }
+    Some(XColumn::Times {
+        form: TimeForm::Clock,
+        offset: Some(0),
+        at,
+    })
+}
+
+fn no_rows(sink: &mut Sink, table: &Table<'_, '_>, data: &Data, named: &Located<String>) {
+    sink.error(
+        Code::S021,
+        table.id.as_deref(),
+        Some(&named.path),
+        named.span,
+        || format!("{} has no rows.", data.place),
+    );
 }
 
 fn x_values(
@@ -1232,15 +1473,9 @@ fn x_values(
         let rises = match form {
             Some(form) => {
                 let Some(stamp) = date(text).filter(|s| s.form == form) else {
-                    bad_cell(
-                        sink,
-                        table,
-                        data,
-                        named,
-                        row,
-                        text,
-                        "is not a date of the form the first row has",
-                    );
+                    let why =
+                        why_no_date(text).unwrap_or("is not a date of the form the first row has");
+                    bad_cell(sink, table, data, named, row, text, why);
                     return None;
                 };
                 if stamp.finer {
@@ -1276,14 +1511,15 @@ fn x_values(
                 at.push(stamp.point);
                 rises
             }
-            None => match Number::parse(text) {
+            None => match data.number(text) {
                 Ok(n) => {
                     let rises = numbers.last().is_none_or(|last| *last < n);
                     numbers.push(n);
                     rises
                 }
                 Err(why) => {
-                    bad_cell(sink, table, data, named, row, text, explain(why));
+                    let why = why_no_date(text).unwrap_or(why);
+                    bad_cell(sink, table, data, named, row, text, why);
                     return None;
                 }
             },
@@ -1302,13 +1538,7 @@ fn x_values(
         }
     }
     if cells.is_empty() {
-        sink.error(
-            Code::S021,
-            table.id.as_deref(),
-            Some(&named.path),
-            named.span,
-            || format!("{} has no rows.", data.place),
-        );
+        no_rows(sink, table, data, named);
         return None;
     }
     Some(match form {

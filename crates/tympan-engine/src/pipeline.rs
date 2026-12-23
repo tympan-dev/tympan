@@ -392,6 +392,7 @@ fn carried_out(
             Err(found) => unplaced(found),
         };
         fixes::offer_left_out(text, &pipeline, chart, &mut found);
+        fixes::offer_unix_time(text, &pipeline, chart, &mut found);
     }
     let (said, repairs) = math::check(&figure, &kit);
     if !said.is_empty()
