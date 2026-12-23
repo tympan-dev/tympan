@@ -9,6 +9,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- A crossing of two edges (W001) comes with a tried fix when exchanging two boxes in `areas`, a
+  lane or another side parts them and makes nothing worse
+  ([#160](https://github.com/tympan-dev/tympan/issues/160)).
 - `from_label` and `to_label` on an edge: a short text beside the line next to that end, placed
   clear of the head and checked like any label
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
