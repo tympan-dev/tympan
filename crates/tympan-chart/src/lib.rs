@@ -20,7 +20,7 @@ use tympan_model::diag::{ChartSummary, Code, Diagnostic, SeriesSummary};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
 use tympan_model::geom::{Point, Rect};
-use tympan_model::id::{ChartPart, ItemRef, ItemTable};
+use tympan_model::id::{ChartPart, Drawn as Lines, ItemRef, ItemTable};
 use tympan_model::kit::Rgb8;
 use tympan_model::span::Span;
 
@@ -210,9 +210,25 @@ pub fn stroke_finding(
                 (x, _) if x < 0 => (x.saturating_neg(), "left"),
                 (x, _) => (x, "right"),
             };
+            let moved = match what {
+                ItemRef::Chart(_, part) => chart.label_offset(*part).is_some(),
+                ItemRef::Figure
+                | ItemRef::Box(_)
+                | ItemRef::BoxLabel(_)
+                | ItemRef::BoxNote(_)
+                | ItemRef::Edge(_)
+                | ItemRef::EdgeLabel(_)
+                | ItemRef::EndLabel(..)
+                | ItemRef::EdgeMark(_) => false,
+            };
+            let remedy = if moved {
+                "Change or take out its label_offset."
+            } else {
+                "Shorten the label."
+            };
             let message = format!(
                 "The label {} is less than 1 unit from {}; it would clear {} units {way}. \
-                 Shorten the label.",
+                 {remedy}",
                 figure.report_id(what),
                 group_name(chart, group),
                 distance.saturating_add(1023).div_euclid(1024),
@@ -694,18 +710,12 @@ pub fn crowded(
 /// A group of lines as a source names it.
 fn group_name(chart: &Chart, group: usize) -> String {
     let id = &chart.name.value;
-    let Some(n) = group.checked_sub(1) else {
-        return format!("the gridlines of {id}");
-    };
-    let Some(past) = n.checked_sub(chart.series.len()) else {
-        return format!("{id}.series[{n}]");
-    };
-    let Some(mark) = past.checked_sub(chart.lines.len()) else {
-        return format!("{id}.line[{past}]");
-    };
-    match mark.checked_sub(chart.marks.len()) {
-        Some(band) => format!("{id}.band[{band}]"),
-        None => format!("the point of {id}.mark[{mark}]"),
+    match chart.drawn(group) {
+        Lines::Grid => format!("the gridlines of {id}"),
+        Lines::Series(n) => format!("{id}.series[{n}]"),
+        Lines::Line(n) => format!("{id}.line[{n}]"),
+        Lines::Mark(n) => format!("the point of {id}.mark[{n}]"),
+        Lines::Band(n) => format!("{id}.band[{n}]"),
     }
 }
 

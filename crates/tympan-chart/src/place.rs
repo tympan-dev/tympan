@@ -124,6 +124,14 @@ struct Sheet<'a> {
     ops: Vec<Op>,
 }
 
+/// The `label_offset` of a chart's label.
+fn moved(figure: &Figure, what: &ItemRef) -> Option<Point> {
+    let ItemRef::Chart(_, part) = what else {
+        return None;
+    };
+    figure.chart()?.label_offset(*part)
+}
+
 /// Where a label stands against its `x`.
 #[derive(Clone, Copy)]
 enum At {
@@ -198,6 +206,11 @@ impl Sheet<'_> {
         parent: Option<usize>,
         what: ItemRef,
     ) {
+        // `label_offset` moves a name from where it was placed; it is judged where it lands.
+        let (x, y) = match moved(self.figure, &what) {
+            Some(by) => (x.saturating_add(by.x), y.saturating_add(by.y)),
+            None => (x, y),
+        };
         let origin = origin(&set, at, x, y);
         let ink = set.line.ink;
         if ink.x0 >= ink.x1 || ink.y0 >= ink.y1 {
@@ -2037,7 +2050,17 @@ fn drawn(
             let Some(block) = block(&all) else {
                 continue;
             };
-            let lead = may_have_leader.then(|| Sheet::leader(at, block)).flatten();
+            // A moved name has its leader to where it goes.
+            let by = mark.offset.as_ref().map(|o| o.value);
+            let block = by.map_or(block, |by| Rect {
+                x0: block.x0.saturating_add(by.x),
+                y0: block.y0.saturating_add(by.y),
+                x1: block.x1.saturating_add(by.x),
+                y1: block.y1.saturating_add(by.y),
+            });
+            let lead = (may_have_leader || by.is_some())
+                .then(|| Sheet::leader(at, block))
+                .flatten();
             if lead.is_some_and(|(from, to)| !sheet.may_lead(from, to, group)) {
                 continue;
             }

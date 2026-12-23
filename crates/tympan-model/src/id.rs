@@ -93,6 +93,23 @@ pub enum ChartPart {
     Value(usize, usize),
     /// The total written at the end of a stack: the row.
     Total(usize),
+    /// Something drawn and not written, which an `[[allow]]` may name.
+    Drawn(Drawn),
+}
+
+/// The lines a chart draws, as the kernel groups their strokes.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum Drawn {
+    /// The gridlines and the axes.
+    Grid,
+    /// A series' line and dots.
+    Series(usize),
+    /// A reference line.
+    Line(usize),
+    /// A marked point and its leader.
+    Mark(usize),
+    /// The edges of a band.
+    Band(usize),
 }
 
 impl fmt::Display for ItemRef {
@@ -121,6 +138,11 @@ impl fmt::Display for ItemRef {
                 ChartPart::MarkNote(n) => write!(f, "{name}.mark[{n}].note"),
                 ChartPart::Value(s, r) => write!(f, "{name}.series[{s}].value[{r}]"),
                 ChartPart::Total(r) => write!(f, "{name}.x[{r}].total"),
+                ChartPart::Drawn(Drawn::Grid) => write!(f, "{name}.y"),
+                ChartPart::Drawn(Drawn::Series(n)) => write!(f, "{name}.series[{n}]"),
+                ChartPart::Drawn(Drawn::Line(n)) => write!(f, "{name}.line[{n}]"),
+                ChartPart::Drawn(Drawn::Mark(n)) => write!(f, "{name}.mark[{n}]"),
+                ChartPart::Drawn(Drawn::Band(n)) => write!(f, "{name}.band[{n}]"),
             },
         }
     }

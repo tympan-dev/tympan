@@ -511,6 +511,7 @@ impl AllowedRule {
             Rule::EdgeOverlap,
             Rule::EdgeOverLabel,
             Rule::RouteBroken,
+            Rule::LabelOnStroke,
         ]
         .into_iter()
         .find(|&rule| Code::of_rule(rule) == code)

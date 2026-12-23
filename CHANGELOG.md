@@ -7,6 +7,8 @@ on Linux x86_64 only.
 
 ### Added
 
+- A figure with a chart takes `[[allow]]` (G001, G002, G004, G005 and G013, naming labels and
+  lines), and marks, lines and `y` bands take `label_offset`.
 - A bar chart that cannot write every value says so (W015), naming them, and a fix that was
   tried lays the bars down or enlarges the chart. Before, they were left out without a word.
 - `check --before` compares two versions of a chart: which series and rows came or went, how
