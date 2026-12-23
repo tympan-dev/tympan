@@ -22,7 +22,7 @@ use super::{
     At, LEVEL, LEVEL_DASH, NOWHERE, Obstacles, SIZE, Set, Sheet, Spot, U, baseline, boxed, colors,
     down, grown, level_group, line_box, mix, not_zero, outside, overlap, places, role,
     series_group, series_name, span, spread, styled, tabular, titles, too_wide, up, with_level,
-    worded,
+    with_unit, worded,
 };
 use crate::scale;
 use crate::stroke;
@@ -159,6 +159,25 @@ struct Missed {
     value: bool,
     /// A series could not be named on its bars.
     name: bool,
+}
+
+/// The total written for a row: of a stack of several series, where it is one end of one pile.
+fn total_of(chart: &Chart, row: usize) -> Option<Number> {
+    let whole = chart
+        .series
+        .iter()
+        .all(|s| s.values.get(row).copied().flatten().is_some());
+    let (above, under) = sums(chart, row);
+    (chart.bars.stack && chart.series.len() > 1 && whole && (above == 0 || under == 0))
+        .then(|| Number::from_parts(above.saturating_add(under)))
+        .flatten()
+}
+
+/// The rows that have a total to write.
+pub(crate) fn totalled(chart: &Chart) -> Vec<usize> {
+    (0..chart.x.len())
+        .filter(|&row| total_of(chart, row).is_some())
+        .collect()
 }
 
 pub(super) fn place(
@@ -547,15 +566,8 @@ fn drawn(
     }
     let mut totals: Vec<Option<(Set, bool)>> = Vec::new();
     for row in 0..chart.x.len() {
-        let whole = chart
-            .series
-            .iter()
-            .all(|s| s.values.get(row).copied().flatten().is_some());
-        let (above, under) = sums(chart, row);
-        // A total is written where it is one end of one pile.
-        let total = (stack && series > 1 && whole && (above == 0 || under == 0))
-            .then(|| Number::from_parts(above.saturating_add(under)))
-            .flatten();
+        let (_, under) = sums(chart, row);
+        let total = total_of(chart, row);
         totals.push(match total {
             Some(t) => {
                 let written = set(&sheet, &word(t), &strong)?;
@@ -616,7 +628,7 @@ fn drawn(
             .and_then(|s| s.values.get(mark.row).copied().flatten());
         let Some(value) = value else { continue };
         let fill = |t: &str| {
-            let (x, y) = (scale::moment(&chart.x, mark.row), word(value));
+            let (x, y) = (super::along_x(chart, mark.row), word(value));
             let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
             if figure.math {
                 outside_math(t, |words| put(words, &literal(&x)))
@@ -701,7 +713,26 @@ fn drawn(
         let deep = line_box(&written, &note);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTitle);
         sheet.label(written, At::Left, left, y, kit.muted, Some(0), what);
-        plot_top = plot_top.saturating_add(up(deep).saturating_add(4 * U));
+        plot_top = plot_top.saturating_add(up(deep).saturating_add(8 * U));
+    }
+    // The title of the category axis heads the names of lying bars and stands under those of
+    // standing ones.
+    let mut under_title = None;
+    let mut title_room = 0;
+    if let Some(title) = &chart.x_title {
+        let written = sheet
+            .set(&title.value, &note, &title.path, title.span)
+            .map_err(one)?;
+        let deep = up(line_box(&written, &note)).saturating_add(4 * U);
+        if turn.across {
+            let y = plot_top.saturating_add(baseline(&written, &note));
+            let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
+            sheet.label(written, At::Left, left, y, kit.muted, Some(0), what);
+            plot_top = plot_top.saturating_add(deep);
+        } else {
+            title_room = deep;
+            under_title = Some(written);
+        }
     }
     // The category axis's labels.
     let categories: &[String] = match &chart.x {
@@ -725,11 +756,20 @@ fn drawn(
         low_end = from.unwrap_or_else(|| low.div_euclid(step.max(1)).saturating_mul(step));
         high_end = to.unwrap_or_else(|| scale::up(high, step).saturating_mul(step));
         let decimals = Number::from_parts(step).map_or(0, Number::places);
-        for tick in scale::multiples(low_end, high_end, step) {
+        let mut all = scale::multiples(low_end, high_end, step)
+            .into_iter()
+            .peekable();
+        while let Some(tick) = all.next() {
             let text = Number::from_parts(tick)
                 .map_or_else(String::new, |v| scale::minus(&v.written(decimals)));
-            let mut written = set(&sheet, &text, &note)?;
-            sheet.stacked(&mut written, &text, &note);
+            // A unit is seen at least once: on the last label of the axis.
+            let shown = if all.peek().is_none() {
+                with_unit(chart, text.clone())
+            } else {
+                text.clone()
+            };
+            let mut written = set(&sheet, &shown, &note)?;
+            sheet.stacked(&mut written, &shown, &note);
             ticks.push((tick, written));
             axis.push(text);
         }
@@ -898,7 +938,8 @@ fn drawn(
             0
         });
         let height = up(chart.size.as_ref().map_or(SIZE.1, |s| s.value.1));
-        let foot = top.saturating_add(height);
+        let frame_foot = top.saturating_add(height);
+        let foot = frame_foot.saturating_sub(title_room);
         bottom_labels = line.saturating_mul(lines_of).saturating_add(6 * U);
         let room = down(x1.saturating_sub(x0).checked_div(count).unwrap_or(0));
         let middle = |n: usize| {
@@ -939,7 +980,15 @@ fn drawn(
             let under = if plan.axis { line >> 1 } else { U };
             v1 = foot.saturating_sub(tail.max(under));
         }
-        (c_start, c_end, v_start, v_end, frame_bottom) = (x0, x1, v0, v1, foot);
+        (c_start, c_end, v_start, v_end, frame_bottom) = (x0, x1, v0, v1, frame_foot);
+        if let Some(written) = under_title.take() {
+            let middle = x0.saturating_add(x1) >> 1;
+            let y = foot
+                .saturating_add(2 * U)
+                .saturating_add(baseline(&written, &note));
+            let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
+            sheet.label(written, At::Centre, middle, y, kit.muted, Some(0), what);
+        }
         span_bounds = (under_names, v0.max(v1));
     }
     let frame = Rect {

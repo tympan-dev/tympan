@@ -393,3 +393,8 @@ description = "A label holds a dollar sign followed by a command, and the figure
 slug = "small-type"
 severity = "warning"
 description = "At the width asked for, on the command line or as the figure's width_px, the smallest type is under the kit's floor (min_px, 8 pixels unless the kit says). Make the canvas narrower, as the message says how wide it may be, or show the figure wider. A figure that states no width is not judged."
+
+[W015]
+slug = "value-left-out"
+severity = "warning"
+description = "A bar chart with values = true has values or totals with no room at their bars. They are not written, and the value axis and its gridlines are drawn so that the bars can still be read. Give the chart a larger size, lay the bars down with horizontal = true, or drop values. This check is tested and not proved."

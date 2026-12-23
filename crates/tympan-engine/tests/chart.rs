@@ -635,3 +635,163 @@ fn the_kernel_finds_a_label_moved_onto_a_line() {
         "{found:?}"
     );
 }
+
+/// One series over the times given.
+fn timed(times: &[&str], x: &str) -> String {
+    let at: Vec<String> = times.iter().map(|t| format!("\"{t}\"")).collect();
+    let values: Vec<String> = (1..=times.len()).map(|n| n.to_string()).collect();
+    format!(
+        "[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\nx = {x}\nseries = [{{ column = \
+         \"v\" }}]\n[chart.c.data]\nt = [{}]\nv = [{}]\n",
+        at.join(", "),
+        values.join(", ")
+    )
+}
+
+#[test]
+fn times_are_read_as_exports_write_them() {
+    for times in [
+        ["2026-03-04T09:00:00Z", "2026-03-04T09:00:30+00:00"],
+        [
+            "2026-03-04 09:00:00.000001+02",
+            "2026-03-04 09:00:00.000002+0200",
+        ],
+        ["2026-03-04T09:00", "2026-03-04T09:00:00.5000000000"],
+        ["2026-03-04T23:59:59-05:30", "2026-03-05T00:00:00-05:30"],
+    ] {
+        let (ok, json, drawn) = report(&timed(&times, "\"t\""), Want::Svg);
+        assert!(ok && drawn, "{times:?}: {json}");
+    }
+}
+
+#[test]
+fn times_that_differ_in_offset_or_are_too_fine_are_refused() {
+    let said = |times: &[&str]| {
+        let (ok, json, _) = report(&timed(times, "\"t\""), Want::Svg);
+        assert!(!ok && json.contains("\"S021\""), "{times:?}: {json}");
+        json
+    };
+    // The night the clocks go forward.
+    let json = said(&[
+        "2026-03-29T00:30:00+01:00",
+        "2026-03-29T01:30:00+01:00",
+        "2026-03-29T03:30:00+02:00",
+    ]);
+    assert!(
+        json.contains("Rows 1 and 3 of column `t`") && json.contains("in UTC"),
+        "{json}"
+    );
+    let json = said(&["2026-03-04T09:00", "2026-03-04T10:00Z"]);
+    assert!(json.contains("Rows 1 and 2"), "{json}");
+    let json = said(&["2026-03-04T09:00:00.0000001", "2026-03-04T10:00"]);
+    assert!(json.contains("finer than a microsecond"), "{json}");
+}
+
+#[test]
+fn a_word_for_a_missing_value_is_told_what_a_gap_is() {
+    let source = figure("").replace("[120, 135.5, nan, 160]", "[120, 135.5, \"NA\", 160]");
+    let (ok, json, _) = report(&source, Want::Svg);
+    assert!(
+        !ok && json.contains("left empty, and is drawn as a gap"),
+        "{json}"
+    );
+}
+
+#[test]
+fn an_x_axis_takes_a_title_and_numbers_a_unit() {
+    let numbers = "[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\nx = { column = \"d\", title = \
+                   \"Distance\", unit = \"km\" }\nseries = [{ column = \"v\" }]\nmarks = [{ x = \
+                   \"max\", label = \"Top at {x}\" }]\n[chart.c.data]\nd = [1, 2, 3]\nv = [4, 6, 5]\n";
+    let outcome = run(
+        "c.toml",
+        numbers.as_bytes(),
+        None,
+        &Options {
+            theme: "",
+            want: Want::Svg,
+            geometry: true,
+        },
+    );
+    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
+    assert!(json.contains("c.x.title"), "{json}");
+    let dated = timed(
+        &["2026-01-01", "2026-01-02"],
+        "{ column = \"t\", unit = \"d\" }",
+    );
+    let (ok, json, _) = report(&dated, Want::Svg);
+    assert!(!ok && json.contains("\"S013\""), "{json}");
+}
+
+/// The widths of the y axis's labels, from the bottom up.
+fn y_label_widths(y: &str) -> Vec<f64> {
+    let outcome = run(
+        "c.toml",
+        figure(y).as_bytes(),
+        None,
+        &Options {
+            theme: "",
+            want: Want::Svg,
+            geometry: true,
+        },
+    );
+    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
+    (0..)
+        .map_while(|n| {
+            let item = json.split_once(&format!("\"visits.y[{n}]\""))?.1;
+            let width = item.split_once("\"width\": ")?.1;
+            width.split([',', '\n']).next()?.trim().parse().ok()
+        })
+        .collect()
+}
+
+#[test]
+fn a_unit_the_author_writes_is_on_the_topmost_label_of_the_axis() {
+    let plain = y_label_widths("");
+    let with = y_label_widths("y = { unit = \"visits\" }");
+    assert_eq!(plain.len(), with.len());
+    let (top, rest) = with.split_last().expect("labels");
+    assert_eq!(rest, &plain[..rest.len()]);
+    assert!(*top > plain[rest.len()]);
+}
+
+#[test]
+fn a_moved_name_is_judged_where_it_lands_and_may_be_excused() {
+    let chart = "[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\nx = \"t\"\nseries = [{ column = \
+                 \"v\" }]\nlines = [{ y = 20, label = \"Limit\", label_offset = [0, 12] }]\n\
+                 [chart.c.data]\nt = [1, 2, 3, 4, 5]\nv = [10, 40, 15, 35, 12]\n";
+    let (ok, json, _) = report(chart, Want::Svg);
+    assert!(!ok && json.contains("\"G013\""), "{json}");
+    assert!(
+        json.contains("Change or take out its label_offset"),
+        "{json}"
+    );
+    let allow = |item: &str| {
+        format!(
+            "[[allow]]\ncode = \"G013\"\nitems = [\"c.line[0].label\", \"{item}\"]\nreason = \
+             \"r\"\n"
+        )
+    };
+    let excused = format!("{chart}{}{}", allow("c.line[0]"), allow("c.y"));
+    let (ok, json, drawn) = report(&excused, Want::Svg);
+    assert!(ok && drawn, "{json}");
+    let (ok, json, _) = report(&format!("{excused}{}", allow("c.series[0]")), Want::Svg);
+    assert!(!ok && json.contains("\"A001\""), "{json}");
+    let (ok, json, _) = report(&format!("{chart}{}", allow("c.nothing")), Want::Svg);
+    assert!(!ok && json.contains("\"S013\""), "{json}");
+}
+
+#[test]
+fn an_exception_may_name_each_title_of_the_axes() {
+    for title in ["c.x.title", "c.y.title"] {
+        let source = format!(
+            "{}[[allow]]\ncode = \"G005\"\nitems = [\"{title}\", \"c.x[0]\"]\nreason = \"r\"\n",
+            timed(&["2026-01-01", "2026-01-02"], "\"t\"")
+        );
+        // The name is known, so what is wrong is only that nothing needs the exception.
+        let (ok, json, _) = report(&source, Want::Svg);
+        assert!(!ok && json.contains("\"A001\""), "{title}: {json}");
+        assert!(!json.contains("\"S013\""), "{title}: {json}");
+    }
+}

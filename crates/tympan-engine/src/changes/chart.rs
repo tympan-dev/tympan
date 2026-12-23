@@ -193,9 +193,11 @@ impl Matched {
             ChartPart::Total(r) => ChartPart::Total(of(&self.rows, r)?),
             ChartPart::Subtitle
             | ChartPart::YTitle
+            | ChartPart::XTitle
             | ChartPart::XTick(_)
             | ChartPart::XPeriod(_)
-            | ChartPart::YTick(_) => part,
+            | ChartPart::YTick(_)
+            | ChartPart::Drawn(_) => part,
         })
     }
 }
@@ -235,6 +237,7 @@ pub(super) fn named(
     match part {
         ChartPart::Subtitle => under("subtitle"),
         ChartPart::YTitle => under("y.title"),
+        ChartPart::XTitle => under("x.title"),
         ChartPart::SeriesName(n) | ChartPart::SeriesValue(n) => {
             under(&format!("series[{n}]"))
                 || chart
@@ -252,7 +255,8 @@ pub(super) fn named(
         | ChartPart::XPeriod(_)
         | ChartPart::YTick(_)
         | ChartPart::Value(..)
-        | ChartPart::Total(_) => false,
+        | ChartPart::Total(_)
+        | ChartPart::Drawn(_) => false,
     }
 }
 

@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "95dc2d83fd4a25ce",
+        "item:crates/tympan-model/src/diag.rs": "abd2b54b5f39ef82",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -232,6 +232,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Optional keys of an artifact entry and a new warning code; reports written before are unchanged and still valid"
+        },
+        {
+          "disposition": "identical",
+          "to": "af4ed16e9e9a4c1c",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "A new diagnostic code, W015; reports already written read as before."
         }
       ]
     }

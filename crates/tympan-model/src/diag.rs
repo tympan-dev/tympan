@@ -218,6 +218,7 @@ codes! {
     W012 = Taste 12 "Letters of a word set as math.";
     W013 = Taste 13 "Math in a figure that does not say it has math.";
     W014 = Taste 14 "Type too small at the size shown.";
+    W015 = Taste 15 "A value of a bar chart left out.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";

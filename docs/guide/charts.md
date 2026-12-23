@@ -30,11 +30,16 @@ $ tympan check chart.toml
 ```
 
 `data` may instead name a `.csv` or `.json` file beside the figure: `data = "visits.csv"`. A line's `x` rises:
-numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00`. A missing value
-(`nan`, an empty cell) leaves a gap. `y` takes `from`, `to`, `title`, `unit` (written in
-labels) and `scale = "log"`; a series takes `end_label = false`; a mark's `x` is a value, `"max"` or `"min"` (with
-`series` if several); `size = [width, height]`. Up to 8 series. Labels place themselves. Not yet:
-several charts, `[[allow]]`.
+numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00` (a space for
+the `T`, seconds and fractions to a microsecond are read). Times may end in `Z` or `+02:00` if
+every row ends alike; they are shown as written, so export in UTC if offsets differ. A missing
+value is left empty (`nan` inline, `null` in JSON) and leaves a gap; `NA` is refused. `x` as
+`{ column = "t", title = "Time, UTC" }` titles the axis. `y` takes `from`, `to`, `title`,
+`unit` (written in labels and on the top y label) and `scale = "log"`; a series takes
+`end_label = false`; a mark's `x` is a value, `"max"` or `"min"` (with `series` if several);
+`size = [width, height]`. Up to 8 series. Labels place themselves; `label_offset = [dx, dy]` on
+a mark, line or `y` band nudges one, and `[[allow]]` excuses a G013 with
+`items = ["c.mark[0].label", "c.series[0]"]`. Not yet: several charts.
 
 ## Refining a chart
 
