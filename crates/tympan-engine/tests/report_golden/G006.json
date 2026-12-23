@@ -1,0 +1,59 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.1.0",
+  "ok": false,
+  "figure": "readings.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:0000"
+  },
+  "canvas": {
+    "width": 400,
+    "height": 200
+  },
+  "counts": {
+    "error": 1,
+    "warning": 0
+  },
+  "diagnostics": [
+    {
+      "code": "G006",
+      "slug": "edge-through-box",
+      "severity": "error",
+      "message": "Leg 2 of 2 (vertical) of edge 'replay' ('quarantine' to 'ingest') goes through box 'archive' in a 2 x 30 unit area, and to clear it the leg would have to move 21 units to the left or 21 units to the right (set here: lane = 'below' on edge 'replay').",
+      "subjects": [
+        {
+          "id": "replay",
+          "path": "edge[1].lane",
+          "file": "readings.toml",
+          "line": 44,
+          "column": 8,
+          "span": [
+            591,
+            598
+          ]
+        },
+        {
+          "id": "archive",
+          "path": "box.archive",
+          "file": "readings.toml",
+          "line": 30,
+          "column": 1,
+          "span": [
+            394,
+            407
+          ]
+        }
+      ],
+      "measurements": {
+        "overlap_x": 2,
+        "overlap_y": 30,
+        "past_left": 21,
+        "past_right": 21
+      },
+      "fixes": []
+    }
+  ],
+  "artifacts": []
+}

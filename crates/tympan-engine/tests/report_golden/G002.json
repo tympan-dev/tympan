@@ -1,0 +1,58 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.1.0",
+  "ok": false,
+  "figure": "readings.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:0000"
+  },
+  "canvas": {
+    "width": 400,
+    "height": 200
+  },
+  "counts": {
+    "error": 1,
+    "warning": 0
+  },
+  "diagnostics": [
+    {
+      "code": "G002",
+      "slug": "outside-parent",
+      "severity": "error",
+      "message": "Box 'hourly' reaches outside its enclosing box 'forecasts' by 4 units on the right (set here: offset = [6, 0] on 'hourly').",
+      "subjects": [
+        {
+          "id": "hourly",
+          "path": "box.hourly.offset",
+          "file": "readings.toml",
+          "line": 24,
+          "column": 10,
+          "span": [
+            329,
+            335
+          ]
+        },
+        {
+          "id": "forecasts",
+          "path": "box.forecasts",
+          "file": "readings.toml",
+          "line": 18,
+          "column": 1,
+          "span": [
+            236,
+            251
+          ]
+        }
+      ],
+      "measurements": {
+        "overflow_x": 4,
+        "overflow_y": 0,
+        "overflow_right": 4
+      },
+      "fixes": []
+    }
+  ],
+  "artifacts": []
+}

@@ -1,0 +1,403 @@
+//! The measured rectangle of a run contains its ink, shaping and outlines use one location of
+//! a variable font, and a font file can do no worse than be refused.
+//!
+//! The containment test does not take the crate's word for where the ink is: it draws every
+//! glyph itself with skrifa, at a location it computes itself from the axes, and compares the
+//! unrounded points with `Run::ink` without rounding anything. A Bezier curve lies inside the
+//! hull of its points, so points inside mean curves inside.
+
+use skrifa::instance::{Location, Size};
+use skrifa::outline::{DrawSettings, OutlinePen};
+use skrifa::{FontRef, GlyphId, MetadataProvider};
+use tympan_model::geom::{PathCommand, Point};
+use tympan_model::kit::{Feature, FontData, FontId, TextStyle};
+use tympan_model::text::{Measure, Outlines, Run, TextError};
+use tympan_text::Fonts;
+
+const SANS: &[u8] = include_bytes!("fonts/DMSans-Variable.ttf");
+
+fn fonts_of(bytes: &[u8]) -> Fonts {
+    Fonts::new(&[FontData {
+        id: FontId(0),
+        bytes: bytes.to_vec(),
+    }])
+}
+
+fn style(size: i32, weight: u16) -> TextStyle {
+    TextStyle {
+        font: FontId(0),
+        size: size * 1024,
+        weight,
+        optical_size: None,
+        tracking: 0,
+        features: Vec::new(),
+        line_height: size * 1500,
+        uppercase: false,
+    }
+}
+
+fn feature(tag: &str, value: u32) -> Feature {
+    Feature::new(tag, value).unwrap()
+}
+
+/// Every point of a glyph as skrifa draws it, unrounded.
+#[derive(Default)]
+struct Points(Vec<(f32, f32)>);
+
+impl OutlinePen for Points {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.0.push((x, y));
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.0.push((x, y));
+    }
+    fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+        self.0.extend([(cx, cy), (x, y)]);
+    }
+    fn curve_to(&mut self, ax: f32, ay: f32, bx: f32, by: f32, x: f32, y: f32) {
+        self.0.extend([(ax, ay), (bx, by), (x, y)]);
+    }
+    fn close(&mut self) {}
+}
+
+/// The location of a run's cut, worked out from the font's axes and `avar`.
+fn location(run: &Run) -> Location {
+    let optical = f64::from(run.instance.optical_size) / 1024.0;
+    FontRef::new(SANS).unwrap().axes().location([
+        ("wght", f32::from(run.instance.weight)),
+        ("opsz", optical as f32),
+    ])
+}
+
+fn raw_points(run: &Run, glyph: u16) -> Vec<(f32, f32)> {
+    let font = FontRef::new(SANS).unwrap();
+    let location = location(run);
+    let mut points = Points::default();
+    font.outline_glyphs()
+        .get(GlyphId::from(glyph))
+        .unwrap()
+        .draw(
+            DrawSettings::unhinted(Size::unscaled(), &location),
+            &mut points,
+        )
+        .unwrap();
+    points.0
+}
+
+fn path_points(commands: &[PathCommand]) -> Vec<Point> {
+    let mut points = Vec::new();
+    for command in commands {
+        match *command {
+            PathCommand::MoveTo(a) | PathCommand::LineTo(a) => points.push(a),
+            PathCommand::QuadTo(a, b) => points.extend([a, b]),
+            PathCommand::CubicTo(a, b, c) => points.extend([a, b, c]),
+            PathCommand::Close => {}
+        }
+    }
+    points
+}
+
+/// Asserts that the run's rectangle holds both the font's points and the path export draws,
+/// and is no looser than a font unit and a sub-unit on any side.
+fn assert_contains_ink(fonts: &Fonts, run: &Run, label: &str) {
+    // Both sides are multiplied by upem, so nothing is divided. Every value is an f32 point
+    // plus a small integer times an integer below 2^24, which f64 holds exactly.
+    let size = f64::from(run.size);
+    let upem = f64::from(run.upem);
+    let [x0, y0, x1, y1] =
+        [run.ink.x0, run.ink.y0, run.ink.x1, run.ink.y1].map(|v| f64::from(v) * upem);
+    let mut hull: Option<[f64; 4]> = None;
+    for glyph in &run.glyphs {
+        let (gx, gy) = (f64::from(glyph.x), f64::from(glyph.y));
+        let outline = fonts.outline(run.instance, glyph.id).unwrap();
+        let drawn = path_points(&outline.commands)
+            .into_iter()
+            .map(|p| (f64::from(p.x), f64::from(p.y)));
+        let raw = raw_points(run, glyph.id);
+        assert_eq!(
+            raw.len(),
+            path_points(&outline.commands).len(),
+            "{label}: the two drawings differ in shape"
+        );
+        let raw = raw.into_iter().map(|(x, y)| (f64::from(x), f64::from(y)));
+        for (px, py) in raw.chain(drawn) {
+            let x = (gx + px) * size;
+            let y = -(gy + py) * size;
+            assert!(
+                x0 <= x && x <= x1 && y0 <= y && y <= y1,
+                "{label}: {:?} glyph {} point ({px}, {py}) is outside {:?}",
+                run.text,
+                glyph.id,
+                run.ink
+            );
+            let h = hull.get_or_insert([x, y, x, y]);
+            *h = [h[0].min(x), h[1].min(y), h[2].max(x), h[3].max(y)];
+        }
+    }
+    let slack = size + upem;
+    if let Some([hx0, hy0, hx1, hy1]) = hull {
+        assert!(
+            hx0 - x0 < slack && hy0 - y0 < slack && x1 - hx1 < slack && y1 - hy1 < slack,
+            "{label}: {:?} rectangle {:?} is loose",
+            run.text,
+            run.ink
+        );
+    }
+}
+
+#[test]
+fn ink_is_inside_the_rectangle() {
+    let fonts = fonts_of(SANS);
+    let lines = [
+        "jiffy fjord",
+        "AVATAR Wave, To. Yo!",
+        "ÅÉÎÕÜ ççç gjpqy",
+        "q\u{301}x\u{308}J\u{30A}",
+        "office flow 1/2 (a-b) → 0123456789",
+        "straße",
+        "f) ff] 'J'",
+    ];
+    let features: [&[Feature]; 3] = [
+        &[],
+        &[feature("kern", 0), feature("liga", 0)],
+        &[
+            feature("ss01", 1),
+            feature("ss02", 1),
+            feature("frac", 1),
+            feature("case", 1),
+            feature("smcp", 1),
+        ],
+    ];
+    let (mut left, mut right) = (false, false);
+    for line in lines {
+        for size in [7 * 1024, 11 * 1024 + 341, 16 * 1024, 97 * 1024 + 1] {
+            for weight in [100, 400, 650, 1000] {
+                for (n, set) in features.iter().enumerate() {
+                    for (tracking, uppercase) in [(0, false), (1500, true), (-300, false)] {
+                        let style = TextStyle {
+                            size,
+                            tracking,
+                            uppercase,
+                            features: set.to_vec(),
+                            // Every third cut pins the optical size away from the size.
+                            optical_size: (n == 2).then_some(40 * 1024),
+                            ..style(16, weight)
+                        };
+                        let run = fonts.shape(line, &style).unwrap();
+                        let label = format!("size {size} weight {weight} set {n} {tracking}");
+                        assert_contains_ink(&fonts, &run, &label);
+                        left |= run.ink.x0 < 0;
+                        right |= run.ink.x1 > run.advance;
+                    }
+                }
+            }
+        }
+    }
+    assert!(left && right, "no case overhangs the advance box");
+}
+
+#[test]
+fn shaping_and_outlines_use_the_same_location() {
+    let fonts = fonts_of(SANS);
+    let font = FontRef::new(SANS).unwrap();
+    let mut widths = std::collections::BTreeSet::new();
+    for weight in [100, 250, 400, 733, 1000] {
+        for optical in [9, 14, 27, 40] {
+            let style = TextStyle {
+                optical_size: Some(optical * 1024),
+                features: vec![feature("kern", 0), feature("liga", 0)],
+                ..style(16, weight)
+            };
+            let run = fonts.shape("Hamburgefonstiv", &style).unwrap();
+            let location = location(&run);
+            let metrics = font.glyph_metrics(Size::unscaled(), &location);
+            // HarfRust's advances are HarfBuzz's whole units of skrifa's.
+            let mut pen = 0;
+            for glyph in &run.glyphs {
+                let off = (glyph.x - pen) as f32;
+                assert!(off.abs() < 0.5, "weight {weight} opsz {optical}");
+                let advance = metrics.advance_width(GlyphId::from(glyph.id)).unwrap();
+                pen = glyph.x + advance.round() as i32;
+
+                let drawn = fonts.outline(run.instance, glyph.id).unwrap();
+                let rounded: Vec<Point> = raw_points(&run, glyph.id)
+                    .into_iter()
+                    .map(|(x, y)| Point {
+                        x: x.round() as i32,
+                        y: y.round() as i32,
+                    })
+                    .collect();
+                assert_eq!(path_points(&drawn.commands), rounded);
+            }
+            widths.insert(run.advance);
+        }
+    }
+    // Both axes move the advances, so the comparison above can tell two locations apart.
+    assert_eq!(widths.len(), 20);
+}
+
+#[test]
+fn optical_size_follows_the_size_when_absent() {
+    let fonts = fonts_of(SANS);
+    let run = fonts.shape("a", &style(33, 400)).unwrap();
+    assert_eq!(run.instance.optical_size, 33 * 1024);
+}
+
+#[test]
+fn kerning_tracking_and_advance() {
+    let fonts = fonts_of(SANS);
+    let plain = style(16, 400);
+    let unkerned = TextStyle {
+        features: vec![feature("kern", 0)],
+        ..plain.clone()
+    };
+    let kerned = fonts.shape("AVAV", &plain).unwrap();
+    let apart = fonts.shape("AVAV", &unkerned).unwrap();
+    assert!(kerned.advance < apart.advance);
+
+    // 1.5 scene units at 16 is 93.75 font units a cluster: rounded from the start each time.
+    let tracked = TextStyle {
+        tracking: 1536,
+        ..plain.clone()
+    };
+    let wide = fonts.shape("AVAV", &tracked).unwrap();
+    let shifts: Vec<i32> = wide
+        .glyphs
+        .iter()
+        .zip(&kerned.glyphs)
+        .map(|(w, k)| w.x - k.x)
+        .collect();
+    assert_eq!(shifts, [0, 94, 188, 281]);
+    assert!((wide.advance - kerned.advance - 4 * 1536).abs() <= 1);
+    assert_eq!(wide.ascent, kerned.ascent);
+    assert!(wide.ascent > 0 && wide.descent > 0);
+
+    // An accent with no precomposed form keeps its place on its base.
+    let mark = |run: &Run| run.glyphs[1].x - run.glyphs[0].x;
+    let loose = fonts.shape("q\u{301}", &tracked).unwrap();
+    let close = fonts.shape("q\u{301}", &plain).unwrap();
+    assert_eq!(loose.glyphs.len(), 2);
+    assert_eq!(mark(&loose), mark(&close));
+}
+
+#[test]
+fn capitals_and_clusters() {
+    let fonts = fonts_of(SANS);
+    let upper = TextStyle {
+        uppercase: true,
+        ..style(16, 400)
+    };
+    let run = fonts.shape("é straße", &upper).unwrap();
+    assert_eq!(run.text, "É STRASSE");
+    let clusters: Vec<usize> = run.glyphs.iter().map(|g| g.cluster).collect();
+    assert_eq!(clusters, [0, 2, 3, 4, 5, 6, 7, 8, 9]);
+}
+
+#[test]
+fn blank_lines_paint_nothing() {
+    let fonts = fonts_of(SANS);
+    for line in ["", "   "] {
+        let run = fonts.shape(line, &style(16, 400)).unwrap();
+        let ink = run.ink;
+        assert_eq!((ink.x0, ink.y0, ink.x1, ink.y1), (0, 0, 0, 0));
+        assert_eq!(run.advance > 0, !line.is_empty());
+    }
+    let lines = fonts.shape_lines("one\n\ntwo", &style(16, 400)).unwrap();
+    assert_eq!(lines.len(), 3);
+}
+
+#[test]
+fn a_missing_glyph_is_named_by_its_byte() {
+    let fonts = fonts_of(SANS);
+    let plain = style(16, 400);
+    let upper = TextStyle {
+        uppercase: true,
+        ..plain.clone()
+    };
+    let missing = |line: &str, style: &TextStyle| match fonts.shape(line, style) {
+        Err(TextError::MissingGlyph { cluster }) => cluster,
+        other => panic!("{line:?} gave {other:?}"),
+    };
+    assert_eq!(missing("中", &plain), 0);
+    assert_eq!(missing("ab中cd中", &plain), 2);
+    assert_eq!(missing("é→中", &plain), 5);
+    // A mark the font lacks, on a letter it has.
+    assert_eq!(missing("ax\u{1AB0}", &plain), 2);
+    // Capitals move bytes; the offset is in the line given.
+    assert_eq!(missing("ß\u{131}é中", &upper), 6);
+    // Right to left text is reported at its first byte too.
+    assert_eq!(missing("ab שלום", &plain), 3);
+}
+
+#[test]
+fn errors_name_the_font_or_the_size() {
+    let fonts = fonts_of(SANS);
+    let other = TextStyle {
+        font: FontId(3),
+        ..style(16, 400)
+    };
+    assert_eq!(
+        fonts.shape("a", &other),
+        Err(TextError::UnknownFont(FontId(3)))
+    );
+    assert_eq!(
+        fonts_of(b"not a font").shape("a", &style(16, 400)),
+        Err(TextError::BadFont(FontId(0)))
+    );
+    for size in [0, -1024, i32::MAX] {
+        let style = TextStyle {
+            size,
+            ..style(16, 400)
+        };
+        assert_eq!(fonts.shape("W", &style), Err(TextError::TooLarge), "{size}");
+    }
+    let instance = fonts.shape("a", &style(16, 400)).unwrap().instance;
+    assert!(fonts.outline(instance, u16::MAX).is_none());
+}
+
+#[test]
+fn the_same_input_gives_the_same_run() {
+    let style = style(15, 550);
+    let first = fonts_of(SANS).shape("Deterministic AV fi", &style);
+    let fonts = fonts_of(SANS);
+    for _ in 0..3 {
+        assert_eq!(fonts.shape("Deterministic AV fi", &style), first);
+    }
+}
+
+#[test]
+fn damaged_fonts_are_refused_or_measured_but_never_panic() {
+    let style = TextStyle {
+        tracking: 100,
+        ..style(16, 700)
+    };
+    let poke = |bytes: &[u8]| {
+        let fonts = fonts_of(bytes);
+        if let Ok(run) = fonts.shape("AVfi é q\u{301} →", &style) {
+            for glyph in &run.glyphs {
+                let _ = fonts.outline(run.instance, glyph.id);
+            }
+        }
+    };
+    for length in (0..64).chain((64..SANS.len()).step_by(1999)) {
+        poke(&SANS[..length]);
+    }
+    // A fixed xorshift sequence, so a failure can be run again. Half of the runs damage the
+    // table directory and the tables near it, half anywhere.
+    let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+    let mut next = |below: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state % below as u64) as usize
+    };
+    for round in 0..600 {
+        let mut bytes = SANS.to_vec();
+        let reach = if round % 2 == 0 { 4096 } else { bytes.len() };
+        for _ in 0..=next(24) {
+            let at = next(reach);
+            bytes[at] = [0, 0xFF, 0x7F, 0x80, next(256) as u8][next(5)];
+        }
+        poke(&bytes);
+    }
+}

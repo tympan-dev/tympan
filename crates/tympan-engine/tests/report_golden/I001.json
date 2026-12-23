@@ -1,0 +1,43 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.1.0",
+  "ok": false,
+  "figure": "readings.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:0000"
+  },
+  "canvas": {
+    "width": 400,
+    "height": 200
+  },
+  "counts": {
+    "error": 1,
+    "warning": 0
+  },
+  "diagnostics": [
+    {
+      "code": "I001",
+      "slug": "internal",
+      "severity": "error",
+      "message": "Tympan could not describe a G001 finding (items 9 and none), which is a bug in Tympan; the figure did not pass.",
+      "subjects": [
+        {
+          "id": null,
+          "path": null,
+          "file": "readings.toml",
+          "line": null,
+          "column": null,
+          "span": null
+        }
+      ],
+      "measurements": {
+        "dx": 1,
+        "dy": 0
+      },
+      "fixes": []
+    }
+  ],
+  "artifacts": []
+}

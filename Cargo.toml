@@ -27,6 +27,13 @@ publish = false
 [workspace.metadata.tauten]
 layers = ["kernel", "model", "source", "kit", "text", "layout", "export", "engine", "main"]
 
+# Shapes that are read outside the run that wrote them (TAU-R005). Whole files, because parts of
+# the report's serialisation are hand-written there.
+[[workspace.metadata.tauten.persisted]]
+name = "tympan.report/v1"
+items = ["crates/tympan-model/src/diag.rs", "crates/tympan-model/src/span.rs"]
+codec = ["serde_json"]
+
 [workspace.dependencies]
 tympan-kernel = { path = "crates/tympan-kernel" }
 tympan-model = { path = "crates/tympan-model" }

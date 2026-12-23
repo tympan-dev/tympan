@@ -1,0 +1,57 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.1.0",
+  "ok": false,
+  "figure": "readings.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:0000"
+  },
+  "canvas": {
+    "width": 400,
+    "height": 200
+  },
+  "counts": {
+    "error": 1,
+    "warning": 0
+  },
+  "diagnostics": [
+    {
+      "code": "G005",
+      "slug": "label-collision",
+      "severity": "error",
+      "message": "The label \"readings\" of edge[0] ('stations' to 'ingest') overlaps box 'ingest' (below and to the right of the label) in a 10 x 4 unit area, and to clear it the label would have to move 10 units to the left or 4 units upwards.",
+      "subjects": [
+        {
+          "id": "edge[0].label",
+          "path": "edge[0].label",
+          "file": "readings.toml",
+          "line": 36,
+          "column": 9,
+          "span": [
+            476,
+            486
+          ]
+        },
+        {
+          "id": "ingest",
+          "path": "box.ingest",
+          "file": "readings.toml",
+          "line": 11,
+          "column": 1,
+          "span": [
+            141,
+            153
+          ]
+        }
+      ],
+      "measurements": {
+        "overlap_x": 10,
+        "overlap_y": 4
+      },
+      "fixes": []
+    }
+  ],
+  "artifacts": []
+}

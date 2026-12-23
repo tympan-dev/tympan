@@ -1,0 +1,63 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.1.0",
+  "ok": false,
+  "figure": "readings.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:0000"
+  },
+  "canvas": {
+    "width": 400,
+    "height": 200
+  },
+  "counts": {
+    "error": 1,
+    "warning": 0
+  },
+  "diagnostics": [
+    {
+      "code": "G004",
+      "slug": "label-overflow",
+      "severity": "error",
+      "message": "The label \"Validate incoming readings\" of box 'validate' is 41.5 units wider than the room reserved for it (131.5 x 20 against 90 x 20) and sticks out by 20.75 units on the left and 20.75 units on the right (set here: width = 90 on 'validate').",
+      "subjects": [
+        {
+          "id": "validate",
+          "path": "box.validate.width",
+          "file": "readings.toml",
+          "line": 16,
+          "column": 9,
+          "span": [
+            232,
+            234
+          ]
+        },
+        {
+          "id": "validate.label",
+          "path": "box.validate.label",
+          "file": "readings.toml",
+          "line": 15,
+          "column": 9,
+          "span": [
+            195,
+            223
+          ]
+        }
+      ],
+      "measurements": {
+        "ink_width": 131.5,
+        "slot_width": 90,
+        "ink_height": 20,
+        "slot_height": 20,
+        "overflow_x": 20.75,
+        "overflow_y": 0,
+        "overflow_left": 20.75,
+        "overflow_right": 20.75
+      },
+      "fixes": []
+    }
+  ],
+  "artifacts": []
+}
