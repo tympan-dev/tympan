@@ -1894,6 +1894,51 @@ fn loops_apart(measured: &Measured<'_>, plans: &[Plan<'_>], p: usize, need: &mut
     }
 }
 
+/// A line that goes over the top row keeps the title's gap from the title, as the boxes do:
+/// the grid moves down by what the line, and a label on it, reach above the first row. A line
+/// through waypoints is the author's, and moves nothing.
+fn room_below_title(
+    measured: &Measured<'_>,
+    arrangement: &Arrangement,
+    plans: &[Plan<'_>],
+    points: &[Option<Vec<(i64, i64)>>],
+    need: &mut Demand,
+) {
+    if arrangement.title == 0 {
+        return;
+    }
+    let root = arrangement.grids.get(&None);
+    let Some(first) = root.and_then(|t| t.rows.first()) else {
+        return;
+    };
+    let top = i64::from(first.start);
+    for (plan, route) in plans.iter().zip(points) {
+        let Some(route) = route else { continue };
+        if plan.way().is_none_or(|w| w.shape == Shape::Via) {
+            continue;
+        }
+        let Some(highest) = route.iter().map(|p| p.1).min().filter(|&y| y < top) else {
+            continue;
+        };
+        // A label stands above a level leg that far up.
+        let level = route
+            .windows(2)
+            .any(|w| matches!(w, [a, b] if a.1 == highest && b.1 == highest));
+        let label = measured
+            .labels
+            .get(&plan.number)
+            .filter(|_| level)
+            .map_or(0, |t| {
+                add(t.height(), add(plan.pen.label_gap, plan.pen.label_gap))
+            });
+        let room = Insets {
+            top: to_i32(up_whole(add(sub(top, highest), label))),
+            ..Insets::default()
+        };
+        need.require_lanes(None, room);
+    }
+}
+
 /// The room a self-loop needs beside its box: a wider gap, or a lane at the edge of its grid.
 fn loop_room(measured: &Measured<'_>, plan: &Plan<'_>, way: Way, need: &mut Demand) {
     let pen = plan.pen;
@@ -2383,6 +2428,7 @@ fn geometry(
     }
     align_homes(measured, plans, &points, &mut homes);
     room_between_rows(measured, arrangement, plans, &points, &mut need);
+    room_below_title(measured, arrangement, plans, &points, &mut need);
     Geometry {
         points,
         homes,

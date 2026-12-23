@@ -90,7 +90,7 @@ fn pale(kind: &OpKind, background: Rgb8) -> OpKind {
             *color = faded(*color, background);
         }
         OpKind::Polygon { fill, .. } => *fill = faded(*fill, background),
-        OpKind::Rect { .. } | OpKind::Symbol { .. } => {}
+        OpKind::Rect { .. } | OpKind::Outline { .. } | OpKind::Symbol { .. } => {}
     }
     kind
 }
@@ -219,6 +219,10 @@ fn own_colours(drawing: &Drawing, steps: &[Step]) -> Vec<[u8; 3]> {
         match &op.kind {
             OpKind::Rect { fill, stroke, .. } => {
                 own.extend(*fill);
+                own.extend(stroke.map(|s| s.color));
+            }
+            OpKind::Outline { fill, stroke, .. } => {
+                own.push(*fill);
                 own.extend(stroke.map(|s| s.color));
             }
             OpKind::Route { color, .. }

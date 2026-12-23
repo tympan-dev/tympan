@@ -41,6 +41,7 @@ pub(crate) fn over(ops: &[Op]) -> Vec<(usize, usize)> {
             | OpKind::Polygon { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Rule { .. }
+            | OpKind::Outline { .. }
             | OpKind::Symbol { .. } => {}
         }
     }
@@ -85,6 +86,7 @@ pub(crate) fn hits(ops: &[Op], (a, b): (Point, Point), group: usize) -> bool {
         } => *other != group && on_point((a, b), *centre, *radius),
         OpKind::Line { .. }
         | OpKind::Rect { .. }
+        | OpKind::Outline { .. }
         | OpKind::Route { .. }
         | OpKind::Head { .. }
         | OpKind::Polygon { .. }

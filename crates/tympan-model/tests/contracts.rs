@@ -7,9 +7,10 @@ use tympan_model::figure::{
     AllowedRule, Areas, AreasError, BoxDecl, Container, EdgeDecl, Figure, FigureError, FigureParts,
     Fraction, Grid, TrackSpec,
 };
-use tympan_model::geom::Point;
+use tympan_model::geom::{PathCommand, Point};
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::{Feature, Rgb8};
+use tympan_model::outline::{BoxShape, Edge};
 use tympan_model::placed::{Placed, PlacedError};
 use tympan_model::span::{LineIndex, Located, Position, Span};
 
@@ -347,5 +348,42 @@ fn a_dashed_line_keeps_its_ends_and_bends() {
             let gap = (b.x - a.x).abs() + (b.y - a.y).abs();
             assert!(gap > 0 && gap <= 9 * U, "{length}: {gap}");
         }
+    }
+}
+
+/// Every outline is drawn inside its box, border included, and touches it on every side.
+#[test]
+fn an_outline_stays_in_its_box() {
+    const U: i32 = 1024;
+    let rect = Rect {
+        x0: 0,
+        y0: 0,
+        x1: 120 * U,
+        y1: 70 * U,
+    };
+    for name in BoxShape::names() {
+        let shape = BoxShape::from_name(name).expect("a name");
+        assert_eq!(shape.name(), name);
+        let fill = Rgb8 { r: 0, g: 0, b: 0 };
+        let shapes = shape.paint(rect, U, fill, None);
+        let points: Vec<Point> = shapes
+            .iter()
+            .flat_map(|s| &s.path)
+            .flat_map(|c| match *c {
+                PathCommand::MoveTo(a) | PathCommand::LineTo(a) => vec![a],
+                PathCommand::CubicTo(_, _, a) | PathCommand::QuadTo(_, a) => vec![a],
+                PathCommand::Close => Vec::new(),
+            })
+            .collect();
+        for p in &points {
+            assert!(p.x >= rect.x0 && p.x <= rect.x1, "{name}: {p:?}");
+            assert!(p.y >= rect.y0 && p.y <= rect.y1, "{name}: {p:?}");
+        }
+        if shape != BoxShape::Rectangle {
+            assert_eq!(points.iter().map(|p| p.x).min(), Some(rect.x0), "{name}");
+            assert_eq!(points.iter().map(|p| p.x).max(), Some(rect.x1), "{name}");
+            assert_eq!(points.iter().map(|p| p.y).min(), Some(rect.y0), "{name}");
+        }
+        assert!(shape.attaches(rect, Edge::Top, 60 * U), "{name}");
     }
 }

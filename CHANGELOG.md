@@ -7,6 +7,13 @@ pre-release and Linux x86_64 only.
 
 The first render: figures of boxes, containers and edges between neighbours.
 
+### Added
+
+- `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
+  read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
+- `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
+  read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
+
 ### Changed
 
 - Return lines look as a person would draw them
@@ -31,6 +38,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- A line or edge label going over the top row ran against the title; the grid now moves down so
+  that it keeps the title's gap, as a `lane = "above"` does
+  ([#123](https://github.com/tympan-dev/tympan/issues/123)).
 - A self-loop with no lane whose preferred corner is shut takes another one
   ([#82](https://github.com/tympan-dev/tympan/issues/82)).
 - A label nudged into a container that holds neither end of its edge was reported `ok`; it is
@@ -57,6 +67,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- Boxes can be a `shape = "cylinder"`, `"document"`, `"hexagon"` or `"queue"`. A line that would
+  end where the outline is not is refused (G017)
+  ([#92](https://github.com/tympan-dev/tympan/issues/92)).
 - Line charts from data: a figure with one `[chart.<id>]` draws up to eight series from a `.csv`
   file beside it or from columns in the figure, over numbers or dates, with gaps kept as gaps and
   values placed exactly. The report counts what was drawn and what the data lacks. New codes:

@@ -9,12 +9,13 @@
 use std::collections::BTreeMap;
 
 use tympan_kernel::geom::contains;
+use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Edge, Item, Rect, Role, Scene};
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::{Drawing, Op};
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::Rgb8;
-use tympan_model::placed::Placed;
+use tympan_model::placed::{GridSizes, Placed};
 
 use crate::block::{Block, Caption, Flush, add, half, rect, sub, to_i32};
 use crate::draw;
@@ -169,13 +170,41 @@ pub(crate) fn finish(
         background: measured.kit.paper,
         ops: out.ops,
     };
-    Placed::new(scene, out.table, drawing).map_err(|error| {
+    let placed = Placed::new(scene, out.table, drawing).map_err(|error| {
         vec![of_file(
             measured.figure,
             Code::I001,
             format!("The scene and the drawing do not fit one another: {error:?}."),
         )]
-    })
+    })?;
+    Ok(placed.with_grids(grid_sizes(arrangement)))
+}
+
+/// The tracks of every grid and the gaps between them.
+fn grid_sizes(arrangement: &Arrangement) -> Vec<GridSizes> {
+    let sizes = |tracks: &[Track]| {
+        let each = tracks.iter().map(|t| t.end.saturating_sub(t.start));
+        let between = tracks.windows(2).filter_map(|pair| match pair {
+            [before, after] => Some(after.start.saturating_sub(before.end)),
+            _ => None,
+        });
+        (each.collect(), between.collect())
+    };
+    arrangement
+        .grids
+        .iter()
+        .map(|(container, grid)| {
+            let (columns, column_gaps) = sizes(&grid.columns);
+            let (rows, row_gaps) = sizes(&grid.rows);
+            GridSizes {
+                container: container.clone(),
+                columns,
+                column_gaps,
+                rows,
+                row_gaps,
+            }
+        })
+        .collect()
 }
 
 /// The title, top left inside the margin.
