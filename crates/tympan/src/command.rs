@@ -6,11 +6,11 @@ use std::panic::{UnwindSafe, catch_unwind};
 
 use tympan_engine::{
     Artifact, Before, Code, Format as ArtifactFormat, KitFiles, Options, Report, Severity, VERSION,
-    Want, catalogue, failure, report, run, run_against,
+    Want, catalogue, failure, report, run_against_with, run_with,
 };
 
 use crate::args::{self, Command, Format, Job, Output, USAGE};
-use crate::files::{self, DirKit};
+use crate::files::{self, DirData, DirKit};
 use crate::human;
 use crate::{markdown, themes};
 
@@ -166,15 +166,16 @@ fn carry_out(job: &Job) -> Printed {
     if let (false, Some(out)) = (job.themes.is_empty(), &job.out) {
         return themes::carry_out(job, &name, &source, kit_files, out);
     }
+    let data = DirData::of(&job.figure);
     let mut outcome = match &job.before {
-        None => run(&name, &source, kit_files, &options),
+        None => run_with(&name, &source, kit_files, &data, &options),
         Some(path) => {
             let earlier = files::read_earlier(path).map_err(|error| error.to_string());
             let before = Before {
                 name: &path.to_string_lossy(),
                 source: earlier.as_deref().map_err(String::as_str),
             };
-            run_against(&name, &source, before, kit_files, &options)
+            run_against_with(&name, &source, before, kit_files, &data, &options)
         }
     };
 

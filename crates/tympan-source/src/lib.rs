@@ -24,6 +24,8 @@
 
 mod areas;
 mod boxes;
+mod chart;
+mod csv;
 mod diff;
 mod edges;
 mod number;
@@ -32,6 +34,7 @@ mod sink;
 mod structure;
 mod syntax;
 
+use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::Figure;
 use tympan_model::span::Span;
@@ -50,13 +53,26 @@ pub const MAX_DEPTH: usize = 32;
 /// The most diagnostics of one run; the last says how many more there were.
 pub const MAX_DIAGNOSTICS: usize = 100;
 
-/// Parses a figure file. `file_name` is only reported back.
+/// Parses a figure file that names no data file. `file_name` is only reported back.
 ///
 /// # Errors
 ///
 /// The `S` diagnostics of the file, in source order, never an empty list. Their slugs are empty
 /// until they are put in a report.
 pub fn parse(file_name: &str, bytes: &[u8]) -> Result<Figure, Vec<Diagnostic>> {
+    parse_with(file_name, bytes, &NoData)
+}
+
+/// Parses a figure file, reading the data files a chart names through `data`.
+///
+/// # Errors
+///
+/// As [`parse`].
+pub fn parse_with(
+    file_name: &str,
+    bytes: &[u8],
+    data: &dyn DataFiles,
+) -> Result<Figure, Vec<Diagnostic>> {
     if bytes.len() > MAX_BYTES {
         let mut sink = Sink::new(file_name, "");
         let message = format!(
@@ -82,5 +98,5 @@ pub fn parse(file_name: &str, bytes: &[u8]) -> Result<Figure, Vec<Diagnostic>> {
     let Some(root) = syntax::read(&mut sink, text) else {
         return Err(sink.finish());
     };
-    structure::figure(sink, text, &root, file_name)
+    structure::figure(sink, text, &root, file_name, data)
 }

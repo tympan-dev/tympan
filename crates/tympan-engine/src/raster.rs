@@ -55,7 +55,20 @@ pub(crate) fn snap(
     let (pixels, height) = size(canvas.width, canvas.height, asked)
         .map_err(|error| vec![refused(figure, placed, asked, scale, &error)])?;
     let across = i32::try_from(pixels).unwrap_or(i32::MAX);
-    match attempt(figure, placed, across) {
+    let attempted = attempt(figure, placed, across);
+    // Snapping moves a chart's labels and rules, never its data: what a label must not touch is
+    // asked again on the grid.
+    if let (Some(chart), Ok((drawing, _))) = (figure.chart(), &attempted)
+        && let Ok(on_grid) = snapped_scene(placed.scene(), placed.drawing(), drawing, across)
+        && !tympan_chart::findings(figure, chart, &on_grid, placed.items(), drawing).is_empty()
+    {
+        let message = format!(
+            "At {pixels} by {height} pixels a label of the chart touches a line or a point; ask \
+             for a larger --width or --scale."
+        );
+        return Err(vec![of_file(figure, Code::X002, message)]);
+    }
+    match attempted {
         Ok((drawing, problems)) if problems.is_empty() => Ok(Snapped {
             drawing,
             size: Size {
