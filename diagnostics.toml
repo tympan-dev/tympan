@@ -222,7 +222,7 @@ description = "No route exists without a lane. Give the edge a lane, or arrange 
 [G013]
 slug = "label-on-data"
 severity = "error"
-description = "A label of a chart touches a line or a point. Give the chart a larger size, or shorten the label. This check is tested and not yet proved."
+description = "A label of a chart touches a line or a point. Shorten the label; a larger size is offered as a fix when one was tried and works. This check is tested and not yet proved."
 
 [G014]
 slug = "value-outside-axis"
@@ -232,7 +232,7 @@ description = "A value lies outside the range the axis states. Widen the range o
 [G016]
 slug = "leader-over-data"
 severity = "error"
-description = "The line from a series to its name at the right runs over a point of another series or crosses another such line. Set end_label = false on that series and name it in the subtitle, or give the chart a larger size. This check is tested and not proved."
+description = "The line from a series to its name at the right runs over a point of another series or crosses another such line. Set end_label = false on that series and name it in the subtitle, or mark fewer points. This check is tested and not proved."
 
 [G017]
 slug = "off-outline"
