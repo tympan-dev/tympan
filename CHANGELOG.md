@@ -20,6 +20,9 @@ on Linux x86_64 only.
 
 ### Changed
 
+- Lines of different colours that share a stem no longer paint over each other: the shared
+  stretch is drawn in the kit's neutral line colour, up to where the lines part
+  ([#173](https://github.com/tympan-dev/tympan/issues/173)).
 - A port layout places stands at least 8 units from a corner of its box, also where the kit's
   boxes are square. The built-in kit's figures are as before
   ([#202](https://github.com/tympan-dev/tympan/issues/202)).

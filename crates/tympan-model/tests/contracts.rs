@@ -2,7 +2,7 @@
 
 use tympan_kernel::{Item, Rect, Role, Rule, Scene};
 use tympan_model::diag::Code;
-use tympan_model::drawing::{Dash, Drawing, Op, OpKind, bends, dashes};
+use tympan_model::drawing::{Dash, Drawing, Op, OpKind, Stem, Stretch, bends, dashes, parted};
 use tympan_model::figure::{
     AllowedRule, Areas, AreasError, BoxDecl, Container, EdgeDecl, Figure, FigureError, FigureParts,
     Fraction, Grid, TrackSpec,
@@ -256,6 +256,7 @@ fn a_placed_figure_fits_together() {
             width: 1,
             color: Rgb8 { r: 0, g: 0, b: 0 },
             dash: None,
+            stem: None,
         },
     };
     let drawing = |ops| Drawing {
@@ -310,6 +311,7 @@ fn a_bend_holds_its_curve_and_is_an_item() {
             width: 3,
             color: Rgb8 { r: 0, g: 0, b: 0 },
             dash: None,
+            stem: None,
         },
     };
     assert_eq!(op(8).items(), 5..10);
@@ -388,5 +390,40 @@ fn an_outline_stays_in_its_box() {
             assert_eq!(points.iter().map(|p| p.y).min(), Some(rect.y0), "{name}");
         }
         assert!(shape.attaches(rect, Edge::Top, 60 * U), "{name}");
+    }
+}
+
+/// The two paints of a stem are the whole line's pieces cut in two: dashes run on across the
+/// change of colour, and the line's own paint reaches into the stem.
+#[test]
+fn a_stem_keeps_the_dashes_of_the_whole_line() {
+    let at = |x, y| Point { x, y };
+    let points = [at(0, 0), at(0, 100), at(100, 100)];
+    let whole = dashes(
+        &points,
+        10,
+        2,
+        Dash {
+            on: 6,
+            off: 4,
+            grid: 1,
+        },
+    );
+    let stem = Stem {
+        until: at(0, 53),
+        at_end: false,
+        color: Rgb8 { r: 1, g: 2, b: 3 },
+    };
+    let (own, shared) = parted(&points, &whole, stem, 2);
+    let painted = |stretches: &[Stretch], y: i32| {
+        stretches.iter().any(|s| {
+            let (first, last) = (s.points[0], s.points[s.points.len() - 1]);
+            first.x == 0 && first.y <= y && y < last.y
+        })
+    };
+    for y in 0..89 {
+        let had = painted(&whole, y);
+        assert_eq!(painted(&shared, y), had && y < 53, "the stem at {y}");
+        assert_eq!(painted(&own, y), had && y >= 51, "the line at {y}");
     }
 }

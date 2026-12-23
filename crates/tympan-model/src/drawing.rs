@@ -59,6 +59,8 @@ pub enum OpKind {
         color: Rgb8,
         /// The pattern of a line that is not solid; [`dashes`] says what is painted.
         dash: Option<Dash>,
+        /// Where it is painted in another colour.
+        stem: Option<Stem>,
     },
     /// An arrowhead that is not the filled triangle.
     Head {
@@ -213,6 +215,110 @@ pub struct Bend {
     ///
     /// [kernel RFC, "The segment convention"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#the-segment-convention
     pub ink: Rect,
+}
+
+/// Where a route runs together with another of a different colour, and what that stretch is
+/// painted in. Paint only: the line and its items are as without it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stem {
+    /// Where the colour changes, on a straight part of the route.
+    pub until: Point,
+    /// Whether the shared stretch runs from `until` to the end of the route, else from its
+    /// start to `until`.
+    pub at_end: bool,
+    /// The colour of the shared stretch.
+    pub color: Rgb8,
+}
+
+/// The two paints of a route with a stem, as the stretches of each: first those in the route's
+/// own colour, then those in the stem's, to be painted over them. `stretches` are the whole
+/// route's ([`dashes`], or the route as one piece), so dashes run on across the change of
+/// colour. The route's own paint reaches `overlap` into the stem, so that no seam shows.
+#[must_use]
+pub fn parted(
+    points: &[Point],
+    stretches: &[Stretch],
+    stem: Stem,
+    overlap: i32,
+) -> (Vec<Stretch>, Vec<Stretch>) {
+    let cut = travelled(points, stem.until);
+    let by = i64::from(overlap);
+    let (own, shared) = if stem.at_end {
+        ((i64::MIN, cut.saturating_add(by)), (cut, i64::MAX))
+    } else {
+        ((cut.saturating_sub(by), i64::MAX), (i64::MIN, cut))
+    };
+    let clip = |range| {
+        stretches
+            .iter()
+            .filter_map(|s| clipped(points, s, range))
+            .collect()
+    };
+    (clip(own), clip(shared))
+}
+
+/// How far along a route a point on one of its legs is.
+fn travelled(points: &[Point], at: Point) -> i64 {
+    let mut before = 0_i64;
+    for (&from, &to) in points.iter().zip(points.iter().skip(1)) {
+        let length = distance(from, to);
+        if distance(from, at).saturating_add(distance(at, to)) == length {
+            return before.saturating_add(distance(from, at));
+        }
+        before = before.saturating_add(length);
+    }
+    before
+}
+
+fn distance(a: Point, b: Point) -> i64 {
+    let across = i64::from(a.x)
+        .saturating_sub(i64::from(b.x))
+        .saturating_abs();
+    let down = i64::from(a.y)
+        .saturating_sub(i64::from(b.y))
+        .saturating_abs();
+    across.saturating_add(down)
+}
+
+/// The part of a stretch between two distances along its route. A corner and its bend are kept
+/// with the part that holds the corner.
+fn clipped(route: &[Point], stretch: &Stretch, (low, high): (i64, i64)) -> Option<Stretch> {
+    let mut points = Vec::new();
+    let mut bends = Vec::new();
+    let marks: Vec<i64> = stretch
+        .points
+        .iter()
+        .map(|&p| travelled(route, p))
+        .collect();
+    let at = |from: Point, to: Point, from_mark: i64, mark: i64| {
+        let step = i32::try_from(mark.saturating_sub(from_mark)).unwrap_or(0);
+        Point {
+            x: from
+                .x
+                .saturating_add(to.x.saturating_sub(from.x).signum().saturating_mul(step)),
+            y: from
+                .y
+                .saturating_add(to.y.saturating_sub(from.y).signum().saturating_mul(step)),
+        }
+    };
+    let pairs = stretch.points.iter().zip(stretch.points.iter().skip(1));
+    let spans = marks.iter().zip(marks.iter().skip(1));
+    for (i, ((&from, &to), (&a, &b))) in pairs.zip(spans).enumerate() {
+        let (start, end) = (a.max(low), b.min(high));
+        if start >= end {
+            continue;
+        }
+        if points.is_empty() {
+            points.push(at(from, to, a, start));
+        }
+        points.push(at(from, to, a, end));
+        // The corner this leg ends at, when the part goes on through it.
+        if b < high && i.saturating_add(2) < stretch.points.len() {
+            bends.push(stretch.bends.get(i).copied().flatten());
+        }
+    }
+    bends.truncate(points.len().saturating_sub(2));
+    (points.len() > 1).then_some(Stretch { points, bends })
 }
 
 /// The bend at each inner point of a route, `None` where the line stays sharp or does not turn.

@@ -163,6 +163,7 @@ pub fn a_route() -> Op {
             width: 1536,
             color: TEAL,
             dash: None,
+            stem: None,
         },
     }
 }

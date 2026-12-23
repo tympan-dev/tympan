@@ -515,7 +515,28 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                 }
             }
             OpKind::Outline { .. } => shaped(body.next().expect("a shaped box")),
-            OpKind::Route { .. } => route(body.next().expect("a route")),
+            OpKind::Route { stem: None, .. } => route(body.next().expect("a route")),
+            // A line with a stem is two paths, its own colour's and the stem's; read as one,
+            // in the order the line runs.
+            OpKind::Route {
+                stem: Some(stem), ..
+            } => {
+                let own = body.next().expect("a route");
+                let shared = body.next().expect("a route's stem");
+                let (first, then) = if stem.at_end {
+                    (own, shared)
+                } else {
+                    (shared, own)
+                };
+                let d = |element| attribute(element, "d").expect("d");
+                let whole = format!(
+                    "<path d=\"{}{}\" stroke-width=\"{}\"/>",
+                    d(first),
+                    d(then),
+                    number(own, "stroke-width")
+                );
+                route(&whole)
+            }
             OpKind::Polygon { .. } => {
                 let element = body.next().expect("a polygon");
                 let corners = commands(attribute(element, "d").expect("d"))

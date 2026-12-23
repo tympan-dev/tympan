@@ -27,7 +27,7 @@ use std::fmt;
 use tympan_kernel::geom::intersects;
 use tympan_kernel::snap::{Ratio, ratio, snap, snap_rect, snap_span, snap_width};
 use tympan_kernel::{Item, Role, Scene};
-use tympan_model::drawing::{Bend, Dash, Drawing, Op, OpKind, bends};
+use tympan_model::drawing::{Bend, Dash, Drawing, Op, OpKind, Stem, bends};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
@@ -484,6 +484,26 @@ fn snapped_head(drawn: Drawn, leg: Leg, scale: &Scale) -> Result<(i32, i32, Head
     }
 }
 
+/// Where a point of a route lies on the route snapped: on the centre line of its leg, and on a
+/// pixel edge along it.
+fn on_line(points: &[Point], line: &Line, at: Point, scale: &Scale) -> Point {
+    let holds = |(from, to): (&Point, &Point)| {
+        from.x.min(to.x) <= at.x
+            && at.x <= from.x.max(to.x)
+            && from.y.min(to.y) <= at.y
+            && at.y <= from.y.max(to.y)
+    };
+    let found = points
+        .iter()
+        .zip(points.iter().skip(1))
+        .position(holds)
+        .and_then(|n| line.legs.get(n));
+    found.map_or_else(
+        || scale.corner(at),
+        |leg| leg.at(scale.edge(leg.along(at)), leg.centre()),
+    )
+}
+
 /// A route on the grid, with the heads at its end and its start as they are painted.
 fn line(
     points: &[Point],
@@ -780,6 +800,7 @@ fn snapped_op(
             width,
             color,
             dash,
+            stem,
         } => {
             let line = plan.lines.get(&n);
             OpKind::Route {
@@ -795,6 +816,14 @@ fn snapped_op(
                     on: scale.stroke(d.on),
                     off: scale.stroke(d.off),
                     grid: PIXEL,
+                }),
+                // On a pixel edge along the line, and on the line across it.
+                stem: stem.map(|stem| Stem {
+                    until: line.map_or_else(
+                        || scale.corner(stem.until),
+                        |l| on_line(points, l, stem.until, scale),
+                    ),
+                    ..stem
                 }),
             }
         }

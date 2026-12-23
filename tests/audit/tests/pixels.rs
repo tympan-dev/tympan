@@ -133,6 +133,7 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
             width,
             color,
             dash,
+            stem,
         } => OpKind::Route {
             points: points.iter().map(|p| at(*p)).collect(),
             radius: radius * ZOOM,
@@ -142,6 +143,10 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
                 d.on *= ZOOM;
                 d.off *= ZOOM;
                 d
+            }),
+            stem: stem.map(|mut s| {
+                s.until = at(s.until);
+                s
             }),
         },
         OpKind::Outline {

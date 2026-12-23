@@ -2,7 +2,7 @@
 //! arrowheads, the limits.
 
 use tympan_export::{ExportError, per_metre, png, png_at, size, snapped};
-use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::drawing::{Drawing, Op, OpKind, Stem};
 use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::{Rgb8, Stroke};
 use tympan_model::text::{FontInstance, Outline, Outlines};
@@ -124,6 +124,7 @@ fn bent(width: i32) -> Image {
             width: width * PX,
             color: INK,
             dash: None,
+            stem: None,
         }],
     ))
 }
@@ -191,6 +192,7 @@ fn arrow(line: i32) -> Drawing {
                 width: line,
                 color: INK,
                 dash: None,
+                stem: None,
             },
             OpKind::Polygon {
                 points: vec![tip, wing(1), wing(-1)],
@@ -336,4 +338,65 @@ fn a_png_states_its_density_when_given_one() {
 fn the_same_drawing_gives_the_same_bytes() {
     let px = snapped(&arrow(2048), 120 * 1024, 333).unwrap();
     assert_eq!(png(&px, &NoText).unwrap(), png(&px, &NoText).unwrap());
+}
+
+/// A line with a stem in a second colour, which changes on its first leg.
+fn stemmed() -> (Drawing, Rgb8) {
+    const STEM: Rgb8 = Rgb8 {
+        r: 120,
+        g: 130,
+        b: 140,
+    };
+    let at = |x: i32, y: i32| Point {
+        x: x * PX + 300,
+        y: y * PX + 500,
+    };
+    let route = OpKind::Route {
+        points: vec![at(60, 10), at(60, 60), at(20, 60), at(20, 90)],
+        radius: 8 * PX,
+        width: 2 * PX,
+        color: INK,
+        dash: None,
+        stem: Some(Stem {
+            until: at(60, 31),
+            at_end: false,
+            color: STEM,
+        }),
+    };
+    (drawing(120 * PX, 100 * PX, vec![route]), STEM)
+}
+
+/// The two colours meet with nothing between: along the line's centre and across its whole
+/// width, every pixel of the first leg is the stem's colour as far as the change and the line's
+/// own from there.
+#[test]
+fn a_stem_changes_colour_with_no_seam() {
+    let (figure, stem_color) = stemmed();
+    // 0.64, 1.25 and 2 pixels to a unit of 120.
+    for pixels in [77, 150, 240] {
+        let px = snapped(&figure, figure.width, pixels).unwrap();
+        let image = drawn(&px);
+        let OpKind::Route {
+            points,
+            width,
+            radius,
+            stem: Some(stem),
+            ..
+        } = &px.ops[0].kind
+        else {
+            panic!("a route with a stem");
+        };
+        assert_eq!(stem.until.y % PX, 0, "{pixels}: on a pixel edge");
+        let left = (points[0].x - width / 2) / PX;
+        let change = stem.until.y / PX;
+        let bend = (points[1].y - radius) / PX;
+        assert!(change < bend, "{pixels}");
+        for x in left..left + width / PX {
+            for y in points[0].y / PX..bend {
+                let want = if y < change { stem_color } else { INK };
+                let at = image.at(usize::try_from(x).unwrap(), usize::try_from(y).unwrap());
+                assert_eq!(at, want, "{pixels}: ({x}, {y})");
+            }
+        }
+    }
 }
