@@ -527,6 +527,50 @@ fn broken(figure: &Figure, source: &str, pipeline: &Pipeline<'_>, found: &mut [D
     }
 }
 
+/// A box fixed at both sizes, too small for its outline, is offered both sizes at once: neither
+/// alone would do.
+fn both_sizes(figure: &Figure, source: &str, pipeline: &Pipeline<'_>, found: &mut [Diagnostic]) {
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: budget(figure),
+        most: budget(figure),
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    for diagnostic in found.iter_mut().filter(|d| d.code() == Code::G010) {
+        let needed = |key| diagnostic.measurements.get(key).map(|v| ceiling(v.0));
+        let (Some(width), Some(height)) = (needed("width_needed"), needed("height_needed")) else {
+            continue;
+        };
+        let Some(fixed) = figure.boxes.iter().find_map(|decl| {
+            let fixed = (decl.width.as_ref()?, decl.height.as_ref()?);
+            let named = diagnostic
+                .subjects
+                .iter()
+                .any(|s| s.path.as_deref() == Some(&fixed.0.path));
+            named.then_some(fixed)
+        }) else {
+            continue;
+        };
+        let target = [key(diagnostic)];
+        let edits = vec![
+            trial.set(&fixed.0.path, fixed.0.span, width.to_string()),
+            trial.set(&fixed.1.path, fixed.1.span, height.to_string()),
+        ];
+        if let Some(outcome) = trial.solved(&edits, &target) {
+            let name = title(&edits);
+            diagnostic
+                .fixes
+                .push(Fix::tried(name, edits, outcome.errors, outcome.canvas));
+        }
+    }
+}
+
 /// An override the figure states.
 #[derive(Clone)]
 struct Knob {
@@ -1525,6 +1569,7 @@ pub fn offer(
     }
     // Last: no override accounts for a label, so what the groups found for it is nothing.
     broken(figure, source, pipeline, found);
+    both_sizes(figure, source, pipeline, found);
 }
 
 /// The word a message offers: what is between the backticks after `lead`.

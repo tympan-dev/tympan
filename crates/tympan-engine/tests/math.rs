@@ -4,12 +4,13 @@
 
 use tympan_engine::{Options, Outcome, Want, run};
 
-const FIGURES: [(&str, &str); 3] = [
+const FIGURES: [(&str, &str); 4] = [
     (
         "cooling",
         include_str!("../../../examples/math/cooling.toml"),
     ),
     ("decay", include_str!("../../../examples/math/decay.toml")),
+    ("fall", include_str!("../../../examples/math/fall.toml")),
     (
         "formulas",
         include_str!("../../../examples/math/formulas.toml"),
@@ -129,4 +130,24 @@ fn a_tall_formula_takes_its_room() {
 #[test]
 fn a_character_the_fonts_lack_is_a_missing_glyph() {
     assert_eq!(codes(&report(&one_box("'$x \u{4e2d}$'"))), ["T001"]);
+}
+
+/// A formula wider than the width its box is fixed at is refused with the overflow, and the
+/// width that holds it is offered.
+#[test]
+fn a_formula_too_wide_for_its_box_is_refused_with_the_overflow() {
+    let wide = one_box(r"'$x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$'") + "width = 60\n";
+    let outcome = report(&wide);
+    let first = &outcome.report.diagnostics()[0];
+    assert_eq!(first.code().to_string(), "G004", "{:?}", outcome.report);
+    assert!(
+        first.message.contains("units wider than the room"),
+        "{}",
+        first.message
+    );
+    let mended = wide.replace(
+        "width = 60",
+        &format!("width = {}", first.fixes[0].edits()[0].text),
+    );
+    assert!(report(&mended).report.ok(), "{mended}");
 }
