@@ -1,0 +1,191 @@
+//! A label of a figure with math as one line: its words in the style's cut and its formulas
+//! beside them, on one baseline.
+
+use tympan_model::geom::{Point, Rect};
+use tympan_model::kit::{MathFace, TextStyle};
+use tympan_model::text::{FontInstance, Glyph, Line, Part, Run, TextError};
+
+use super::{Formula, MathError, MathStyle, Piece, split};
+use crate::{Fonts, to_i32};
+
+/// A label at least this heavy is bold, and its math takes the font's heavier forms.
+const BOLD: u16 = 600;
+
+/// The line as it grows.
+struct Pieces {
+    parts: Vec<Part>,
+    pen: i32,
+    ascent: i32,
+    descent: i32,
+    ink: Option<Rect>,
+}
+
+impl Pieces {
+    /// `rect`, given from where the pen is, from the start of the line.
+    fn moved(&self, rect: Rect) -> Result<Rect, TextError> {
+        let along = |x: i32| to_i32(i128::from(x).saturating_add(i128::from(self.pen)));
+        Ok(Rect {
+            x0: along(rect.x0)?,
+            x1: along(rect.x1)?,
+            ..rect
+        })
+    }
+
+    fn cover(&mut self, rect: Rect) -> Result<(), TextError> {
+        if rect.x0 >= rect.x1 || rect.y0 >= rect.y1 {
+            return Ok(());
+        }
+        let rect = self.moved(rect)?;
+        self.ink = Some(self.ink.map_or(rect, |ink| Rect {
+            x0: ink.x0.min(rect.x0),
+            y0: ink.y0.min(rect.y0),
+            x1: ink.x1.max(rect.x1),
+            y1: ink.y1.max(rect.y1),
+        }));
+        Ok(())
+    }
+
+    fn advance(&mut self, by: i32) -> Result<(), TextError> {
+        self.pen = self.pen.checked_add(by).ok_or(TextError::TooLarge)?;
+        Ok(())
+    }
+
+    fn words(&mut self, run: Run) -> Result<(), TextError> {
+        self.cover(run.ink)?;
+        let advance = run.advance;
+        let at = Point { x: self.pen, y: 0 };
+        self.parts.push(Part::Run { at, run });
+        self.advance(advance)
+    }
+
+    fn formula(
+        &mut self,
+        formula: &Formula,
+        source: &str,
+        at: usize,
+        font: &FontInstance,
+        upem: u16,
+    ) -> Result<(), TextError> {
+        self.cover(formula.ink)?;
+        // The whole formula is the text of its first glyph, so that no reader meets it twice.
+        let mut text = Some(source.to_owned());
+        for set in &formula.glyphs {
+            let start = Point {
+                x: to_i32(i128::from(set.x).saturating_add(i128::from(self.pen)))?,
+                y: set.y,
+            };
+            let run = Run {
+                text: text.take().unwrap_or_default(),
+                instance: FontInstance {
+                    optical_size: set.size,
+                    ..*font
+                },
+                upem,
+                size: set.size,
+                glyphs: vec![Glyph {
+                    id: set.glyph,
+                    x: 0,
+                    y: 0,
+                    cluster: at,
+                }],
+                advance: 0,
+                ascent: 0,
+                descent: 0,
+                ink: Rect {
+                    x0: 0,
+                    y0: 0,
+                    x1: 0,
+                    y1: 0,
+                },
+            };
+            self.parts.push(Part::Run { at: start, run });
+        }
+        for rule in &formula.rules {
+            let rect = self.moved(*rule)?;
+            self.parts.push(Part::Rule { rect });
+        }
+        self.ascent = self.ascent.max(formula.ascent);
+        self.descent = self.descent.max(formula.descent);
+        self.advance(formula.advance)
+    }
+}
+
+impl Fonts {
+    /// A line of a figure with math.
+    pub(crate) fn mathed(
+        &self,
+        line: &str,
+        style: &TextStyle,
+        face: MathFace,
+    ) -> Result<Line, TextError> {
+        // What cannot be cut or set was refused when the figure was read.
+        let pieces = split(line).map_err(|_refused| TextError::Math)?;
+        match pieces.as_slice() {
+            [] => return self.run("", style).map(Line::from),
+            [Piece::Text { words, .. }] => return self.run(words, style).map(Line::from),
+            _ => {}
+        }
+        // The metrics of the style, which a line of math keeps as its least.
+        let plain = self.run("", style)?;
+        let mut made = Pieces {
+            parts: Vec::new(),
+            pen: 0,
+            ascent: plain.ascent,
+            descent: plain.descent,
+            ink: None,
+        };
+        let math = MathStyle {
+            font: face.font,
+            size: style.size,
+            smallest: face.smallest,
+            bold: style.weight >= BOLD,
+        };
+        let font = FontInstance {
+            font: face.font,
+            weight: 400,
+            optical_size: style.size,
+        };
+        for piece in pieces {
+            match piece {
+                Piece::Text { at, words } => {
+                    let run = self.run(&words, style).map_err(|error| moved(error, at))?;
+                    made.words(run)?;
+                }
+                Piece::Math { at, source } => {
+                    let formula = self.formula(source, &math).map_err(|error| match error {
+                        MathError::MissingGlyph(c) => TextError::MissingGlyph {
+                            cluster: at.saturating_add(source.find(c).unwrap_or(0)),
+                        },
+                        MathError::Text(error) => error,
+                        MathError::NoMathTable => TextError::BadFont(face.font),
+                        MathError::Refused(_) => TextError::Math,
+                    })?;
+                    let upem = self.located(font)?.upem();
+                    made.formula(&formula, source, at, &font, upem)?;
+                    // Tracking follows the last glyph of a formula as of a word.
+                    made.advance(style.tracking)?;
+                }
+            }
+        }
+        Ok(Line {
+            parts: made.parts,
+            advance: made.pen.max(0),
+            ascent: made.ascent,
+            descent: made.descent,
+            ink: made.ink.unwrap_or(plain.ink),
+            over: made.ascent.saturating_sub(plain.ascent),
+            under: made.descent.saturating_sub(plain.descent),
+        })
+    }
+}
+
+/// An error in a piece that starts at byte `at` of its line.
+fn moved(error: TextError, at: usize) -> TextError {
+    match error {
+        TextError::MissingGlyph { cluster } => TextError::MissingGlyph {
+            cluster: cluster.saturating_add(at),
+        },
+        TextError::UnknownFont(_) | TextError::BadFont(_) | TextError::TooLarge => error,
+        TextError::Math => error,
+    }
+}

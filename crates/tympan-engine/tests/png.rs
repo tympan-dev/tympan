@@ -202,6 +202,34 @@ fn a_scale_multiplies_the_width_and_the_report_gives_pixels() {
     assert_eq!(natural.size.unwrap().width.0 / 1024, 716);
 }
 
+/// The pixels to a metre a PNG states, both ways the same.
+fn density(outcome: &Outcome) -> u32 {
+    let bytes = outcome.artifact.as_ref().unwrap();
+    let reader = png::Decoder::new(std::io::Cursor::new(bytes))
+        .read_info()
+        .unwrap();
+    let stated = reader.info().pixel_dims.unwrap();
+    assert!(matches!(stated.unit, png::Unit::Meter));
+    assert_eq!(stated.xppu, stated.yppu);
+    stated.xppu
+}
+
+#[test]
+fn a_png_states_the_density_that_shows_it_at_the_size_of_the_figure() {
+    let scaled = |source: &str, scale| made(source, "", Want::Png { width: None, scale });
+    // One unit is a CSS pixel, 96 to the inch, whatever the scale: 3779.53 to the metre.
+    assert_eq!(
+        [1, 2, 3].map(|scale| density(&scaled(PIPELINE, scale))),
+        [3780, 7559, 11339]
+    );
+    // A narrower image of the same figure is as much less dense: 529 of 716 pixels.
+    assert_eq!(density(&at(PIPELINE, 529)), 2792);
+    // A figure that says how wide it is placed is shown that wide: 716 pixels over 160 mm.
+    let placed = format!("{PIPELINE}\n[figure.target]\nwidth_mm = 160\nmin_pt = 1\n");
+    assert_eq!(density(&scaled(&placed, 1)), 4475);
+    assert_eq!(density(&scaled(&placed, 2)), 8950);
+}
+
 #[test]
 fn a_snapped_svg_is_in_pixels_and_has_its_own_ids() {
     let outcome = made(PIPELINE, "", Want::SnappedSvg { width: 830 });

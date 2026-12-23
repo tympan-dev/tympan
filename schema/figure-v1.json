@@ -95,6 +95,10 @@
           "description": "\"tympan\" or the path of a kit directory",
           "type": "string"
         },
+        "math": {
+          "description": "Set what stands between dollars as math",
+          "type": "boolean"
+        },
         "target": {
           "description": "Where the figure is placed",
           "type": "object",

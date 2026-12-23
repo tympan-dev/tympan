@@ -72,3 +72,6 @@ on its bars, or in a key when there is no room.
 or two categories, both included. Its name stands over it (beside it for lying bars). Spans with the same label
 are named once. Two spans may not cross.
 
+
+In a figure with `math = true` the title, subtitle, axis title and unit, series names and the labels and notes of
+lines, bands and marks take math between `$`; data does not.

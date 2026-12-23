@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::geom::Point;
+use tympan_model::text::Part;
 
 /// A closed rectangle, in the file's units.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -60,8 +61,8 @@ impl B {
 /// One painted element.
 #[derive(Clone, Debug)]
 pub enum Shape {
-    /// A box: the outer rectangle and how thick its border is.
-    Frame { rect: B, border: f64 },
+    /// A box: the outer rectangle, how thick its border is, and the radius of its corners.
+    Frame { rect: B, border: f64, radius: f64 },
     /// A shaped box: the rectangle round its ink, and its outline as a closed polyline.
     Shaped {
         rect: B,
@@ -442,6 +443,51 @@ fn shaped(element: &str) -> Shape {
     }
 }
 
+/// The bounds of a stroked symbol path: half the width beyond its points, except past the open
+/// end of a level or upright line, which a butt cap ends where the line ends.
+fn stroked(d: &str, own: B, half: f64) -> B {
+    let all = commands(d);
+    let points: Vec<(f64, f64)> = all
+        .iter()
+        .flat_map(|(_, n)| n.chunks_exact(2).map(|p| (p[0], p[1])))
+        .collect();
+    let mut ink = own.grown(half);
+    let open = all.iter().all(|(letter, _)| *letter != 'Z');
+    let (Some(&first), Some(&last), true) = (points.first(), points.last(), open) else {
+        return ink;
+    };
+    let count = points.len();
+    let ends = match all.as_slice() {
+        [_, ('L', _), ..] => Some((first, points[1], 0)),
+        _ => None,
+    };
+    let finish = match all.last() {
+        Some(('L', _)) if count > 1 => Some((last, points[count - 2], count - 1)),
+        _ => None,
+    };
+    // Where every point at a side's edge is such an end of a level line, the side stops there.
+    let level = |end: &((f64, f64), (f64, f64), usize)| end.0.1 == end.1.1;
+    let flat: Vec<usize> = [ends, finish]
+        .iter()
+        .flatten()
+        .filter(|end| level(end))
+        .map(|end| end.2)
+        .collect();
+    let stops = |at: f64| {
+        points
+            .iter()
+            .enumerate()
+            .all(|(n, p)| p.0 != at || flat.contains(&n))
+    };
+    if stops(own.x0) {
+        ink.x0 = own.x0;
+    }
+    if stops(own.x1) {
+        ink.x1 = own.x1;
+    }
+    ink
+}
+
 fn symbol(element: &str) -> Shape {
     let origin = argument(
         attribute(element, "transform").expect("a transform"),
@@ -449,9 +495,11 @@ fn symbol(element: &str) -> Shape {
     );
     let mut ink = B::NONE;
     for path in element.split("<path").skip(1) {
-        let mut own = outline_bounds(attribute(path, "d").expect("d"));
+        let d = attribute(path, "d").expect("d");
+        let mut own = outline_bounds(d);
         if let Some(width) = attribute(path, "stroke-width") {
-            own = own.grown(width.parse::<f64>().expect("a width") / 2.0);
+            let half = width.parse::<f64>().expect("a width") / 2.0;
+            own = stroked(d, own, half);
         }
         ink.union(own);
     }
@@ -501,7 +549,11 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                             rect.add(n[n.len() - 2], n[n.len() - 1]);
                         }
                     }
-                    Shape::Frame { rect, border: 0.0 }
+                    Shape::Frame {
+                        rect,
+                        border: 0.0,
+                        radius: 0.0,
+                    }
                 } else {
                     let rect = frame_of(outer);
                     let mut border = 0.0;
@@ -510,7 +562,13 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                         assert!(rect.holds(inner, 0.0), "not a box's inside: {inner:?}");
                         border = inner.x0 - rect.x0;
                     }
-                    Shape::Frame { rect, border }
+                    let radius =
+                        attribute(outer, "rx").map_or(0.0, |r| r.parse().expect("a radius"));
+                    Shape::Frame {
+                        rect,
+                        border,
+                        radius,
+                    }
                 }
             }
             OpKind::Outline { .. } => shaped(body.next().expect("a shaped box")),
@@ -537,13 +595,38 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                 }
             }
             // A line of blank glyphs writes nothing, and the next element is another's: a
-            // line's element is told by where it starts.
-            OpKind::Glyphs { origin, .. } => match body.peek() {
-                Some(l) if l.starts_with("<g ") && l.contains("<use") && starts_at(l, *origin) => {
-                    text(body.next().unwrap(), &glyphs)
+            // run's element is told by where it starts. A formula writes several, and a
+            // filled outline for each of its rules; all of their ink is the line's.
+            OpKind::Glyphs { line, origin, .. } => {
+                let mut inks = Vec::new();
+                for part in &line.parts {
+                    match part {
+                        Part::Run { at, .. } => {
+                            let start = Point {
+                                x: origin.x + at.x,
+                                y: origin.y + at.y,
+                            };
+                            if body.peek().is_some_and(|l| {
+                                l.starts_with("<g ") && l.contains("<use") && starts_at(l, start)
+                            }) && let Shape::Text { glyphs } =
+                                text(body.next().expect("a run"), &glyphs)
+                            {
+                                inks.extend(glyphs);
+                            }
+                        }
+                        Part::Rule { .. } => {
+                            let element = body.next().expect("a formula's rule");
+                            assert!(element.starts_with("<path d="), "not a rule: {element}");
+                            inks.push(outline_bounds(attribute(element, "d").expect("d")));
+                        }
+                    }
                 }
-                _ => Shape::Blank,
-            },
+                if inks.is_empty() {
+                    Shape::Blank
+                } else {
+                    Shape::Text { glyphs: inks }
+                }
+            }
             OpKind::Rule { .. } | OpKind::Line { .. } => {
                 stroke(body.next().expect("a chart's line"))
             }

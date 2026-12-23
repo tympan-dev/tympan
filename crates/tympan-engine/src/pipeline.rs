@@ -28,9 +28,11 @@ use crate::allows;
 use crate::changes::{self, Laid};
 use crate::colors;
 use crate::contrast;
+use crate::corners;
 use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
 use crate::kits;
+use crate::math;
 use crate::outlines;
 use crate::raster;
 use crate::report::build;
@@ -223,8 +225,13 @@ fn earlier<'a>(
         return Err("is a chart, and charts are not compared yet.".to_owned());
     }
     let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
-    let placed = tympan_layout::layout(&figure, &kit, &Fonts::new(&kit.fonts)).map_err(because)?;
+    let placed = tympan_layout::layout(&figure, &kit, &fonts_of(&figure, &kit)).map_err(because)?;
     Ok((figure, placed, text))
+}
+
+/// The kit's fonts as this figure reads its text: with math where it says so.
+fn fonts_of(figure: &Figure, kit: &Kit) -> Fonts {
+    Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math))
 }
 
 /// An outcome, and the figure as it was laid out, when it could be.
@@ -279,43 +286,54 @@ fn carried_out(
         theme: kit.theme.clone(),
         digest: kit.digest.clone(),
     });
-    let fonts = Fonts::new(&kit.fonts);
+    let fonts = fonts_of(&figure, &kit);
     let Judged {
         placed,
         mut found,
         work,
-    } = judged(&figure, &kit, &fonts);
+    } = judged(&figure, &kit);
     info.canvas = placed.as_ref().map(canvas_of);
     let passed = found.iter().all(|d| d.severity() != Severity::Error);
     if !passed && let Ok(text) = std::str::from_utf8(source) {
         // The kit does not change with the figure's arrangement, so it is read once.
         let pipeline = |text: &[u8]| match parse(text) {
-            Ok(figure) => ran(judged(&figure, &kit, &fonts)),
+            Ok(figure) => ran(judged(&figure, &kit)),
             Err(found) => unplaced(found),
         };
         let boxes = placed.as_ref().map(box_sizes).unwrap_or_default();
         let stopped = placed.is_none();
         fixes::offer(&figure, text, &pipeline, &boxes, work, stopped, &mut found);
     }
+    let (said, repairs) = math::check(&figure, &kit);
+    if !said.is_empty()
+        && let Ok(text) = std::str::from_utf8(source)
+    {
+        let pipeline = |text: &[u8]| match parse(text) {
+            Ok(figure) => ran(judged(&figure, &kit)),
+            Err(found) => unplaced(found),
+        };
+        let stopped = placed.is_none();
+        fixes::offer_math(&figure, text, &pipeline, &repairs, stopped, &mut found);
+    }
     let Some(placed) = placed else {
         return unlaid(info, found, also);
     };
     if passed && let Ok(text) = std::str::from_utf8(source) {
         let pipeline = |text: &[u8]| {
-            let judged = judged(&parse(text).ok()?, &kit, &fonts);
+            let judged = judged(&parse(text).ok()?, &kit);
             let clean = judged.found.iter().all(|d| d.severity() != Severity::Error);
             judged.placed.filter(|_| clean)
         };
         // Another theme may colour what the run's own does not.
         let themed = |theme: &str| {
             let kit = kit_of(&figure, kit_files, data, theme).ok()?;
-            judged(&figure, &kit, &Fonts::new(&kit.fonts)).placed
+            judged(&figure, &kit).placed
         };
         let kit_in = |theme: &str| kit_of(&figure, kit_files, data, theme).ok();
         let drawn = |text: &[u8], theme: &str| {
             let figure = parse(text).ok()?;
             let kit = kit_of(&figure, kit_files, data, theme).ok()?;
-            let judged = judged(&figure, &kit, &Fonts::new(&kit.fonts));
+            let judged = judged(&figure, &kit);
             let placed = judged.placed.as_ref()?;
             Some(colors::Drawn {
                 passed: judged.found.iter().all(|d| d.severity() != Severity::Error),
@@ -339,7 +357,7 @@ fn carried_out(
                 let Some(other) = kit_in(theme) else {
                     continue;
                 };
-                let more = judged(&figure, &other, &Fonts::new(&other.fonts)).found;
+                let more = judged(&figure, &other).found;
                 colors::add_alike(&mut found, more, theme);
             }
         }
@@ -409,8 +427,18 @@ struct Judged {
 }
 
 /// Lays the figure out and judges its scene: the whole of a check after the source and the kit.
-fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
-    let mut found = Vec::new();
+fn judged(figure: &Figure, kit: &Kit) -> Judged {
+    let (mut found, _) = math::check(figure, kit);
+    // Math that cannot be set is not drawn at all, never half drawn.
+    if found.iter().any(|d| d.severity() == Severity::Error) {
+        return Judged {
+            placed: None,
+            found,
+            work: 0,
+        };
+    }
+    // Each figure that is judged reads its text by its own switch, a repaired one too.
+    let fonts = &fonts_of(figure, kit);
     // A chart is placed by its own stage; a diagram by layout, which counts its work.
     let (placed, work) = match figure.chart() {
         Some(chart) => (tympan_chart::place(figure, chart, kit, fonts), 0),
@@ -428,6 +456,15 @@ fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
         }
     };
     let placed = outlines::dressed(figure, kit, placed);
+    let crossing = corners::crossed(figure, kit, &placed);
+    if !crossing.is_empty() {
+        found.extend(crossing);
+        return Judged {
+            placed: None,
+            found,
+            work,
+        };
+    }
     found.extend(taste::target(figure, &placed));
     found.extend(judge(figure, placed.scene(), placed.items()));
     found.extend(outlines::findings(figure, &placed));
@@ -510,7 +547,7 @@ fn candidate(
         Err(found) => return unplaced(found),
     };
     match kit_of(&figure, kit_files, data, theme) {
-        Ok(kit) => ran(judged(&figure, &kit, &Fonts::new(&kit.fonts))),
+        Ok(kit) => ran(judged(&figure, &kit)),
         Err(found) => unplaced(found),
     }
 }
@@ -677,7 +714,7 @@ fn output(
     match want {
         Want::Png { width, scale } => {
             let snapped = raster::snap(figure, placed, width, scale)?;
-            let bytes = raster::raster(figure, &snapped, fonts)?;
+            let bytes = raster::raster(figure, placed, &snapped, fonts)?;
             Ok((bytes, snapped.size))
         }
         Want::Gif { width, scale } => {

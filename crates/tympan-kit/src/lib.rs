@@ -92,6 +92,10 @@ const BUILTIN_FILES: &[(&str, &[u8])] = &[
         "fonts/SpaceGrotesk-Variable.ttf",
         include_bytes!("../../../kits/tympan/fonts/SpaceGrotesk-Variable.ttf"),
     ),
+    (
+        "fonts/NotoSansMath-subset.ttf",
+        include_bytes!("../../../kits/tympan/fonts/NotoSansMath-subset.ttf"),
+    ),
 ];
 
 impl KitFiles for Builtin {
@@ -157,7 +161,8 @@ mod tests {
     use super::{BUILTIN_FILES, Builtin, KIT_FILE, KitFiles};
     use crate::sha256::hex_digest;
 
-    /// The files as fetched from google/fonts at ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9.
+    /// The files as fetched from google/fonts at ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9, and
+    /// last the math font, which is a cut of upstream's made as `NOTICE.md` says.
     const UPSTREAM: &[(&str, &str)] = &[
         (
             "fonts/DMSans-Variable.ttf",
@@ -166,6 +171,10 @@ mod tests {
         (
             "fonts/SpaceGrotesk-Variable.ttf",
             "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72",
+        ),
+        (
+            "fonts/NotoSansMath-subset.ttf",
+            "7026fb4a7b277bb1694b151ffec3c3c574c03ce88b628d7ece78d6ff7809c3e6",
         ),
     ];
 
@@ -199,7 +208,11 @@ mod tests {
             );
             assert_eq!(std::fs::read(dir.join(name)).expect(name), *bytes, "{name}");
         }
-        for licence in ["fonts/DMSans-OFL.txt", "fonts/SpaceGrotesk-OFL.txt"] {
+        for licence in [
+            "fonts/DMSans-OFL.txt",
+            "fonts/SpaceGrotesk-OFL.txt",
+            "fonts/NotoSansMath-OFL.txt",
+        ] {
             let text = std::fs::read_to_string(dir.join(licence)).expect(licence);
             assert!(
                 text.contains("SIL Open Font License, Version 1.1"),

@@ -26,7 +26,7 @@ const GRID_KEYS: [&str; 7] = [
     "row_gap",
     "padding",
 ];
-const FIGURE_KEYS: [&str; 5] = ["title", "alt", "kit", "theme", "target"];
+const FIGURE_KEYS: [&str; 6] = ["title", "alt", "kit", "theme", "target", "math"];
 const BOX_KEYS: [&str; 14] = [
     "label",
     "note",

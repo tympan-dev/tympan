@@ -95,6 +95,13 @@ A font of your own is a file in the kit, stated with its SHA-256 (`sha256sum` pr
     file = "fonts/MySerif.ttf"
     sha256 = "<64 hex digits>"
 
+Math (`math = true` in a figure) is set with the font `[math]` names, which needs a `MATH` table;
+a kit that extends the built-in one has it already. Without it such a figure is K008.
+
+    [math]
+    font = "math"            # a [font.<name>]
+    smallest = 9             # scripts are not set smaller
+
 ## Colour roles and tints
 
 A role is a `base`, and each theme says how `fill`, `line` and `text` are made of it:

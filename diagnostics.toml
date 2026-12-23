@@ -159,10 +159,45 @@ slug = "unsafe-symbol"
 severity = "error"
 description = "A symbol uses SVG outside the safe subset, such as a script, text, image or external reference, or paints outside its declared bounds. Remove or redraw what the message names."
 
+[K008]
+slug = "kit-without-math"
+severity = "error"
+description = "The figure says math = true and the kit it uses has no math font. Use a kit that names one in its math table, or take the key out."
+
+[K009]
+slug = "round-corner"
+severity = "error"
+description = "The round corner of a box reaches into its padding, so words, a symbol or a box inside it would be drawn across the border. Write at least the padding the message names, for the box style in the kit or for the container in the figure, or lessen the radius."
+
 [T001]
 slug = "missing-glyph"
 severity = "error"
 description = "The font has no glyph for a character of a text. Change the character, or use a kit whose font has it."
+
+[T002]
+slug = "unknown-math-command"
+severity = "error"
+description = "A name between dollars is no command. Use the command the message names, or check the spelling."
+
+[T003]
+slug = "unsupported-math"
+severity = "error"
+description = "LaTeX has what is written and Tympan does not draw it: a matrix or another environment, colour, a macro or chemistry. Write it another way; nothing is drawn half right."
+
+[T004]
+slug = "malformed-math"
+severity = "error"
+description = "The math between the dollars cannot be read: a brace without its partner, a missing argument, a second script on one base, or a formula too deep or long."
+
+[T005]
+slug = "stray-dollar"
+severity = "error"
+description = "A dollar sign has no partner, is doubled, or stands bare inside math. A dollar sign that is money is written with a backslash before it."
+
+[T006]
+slug = "control-character-in-math"
+severity = "error"
+description = "A control character or line break between dollars, usually a backslash read as an escape in a TOML string. Write the label in single quotes."
 
 [G001]
 slug = "outside-canvas"
@@ -343,3 +378,13 @@ description = "A series of a line chart lies under later ones along more than ha
 slug = "colour-adjusted"
 severity = "warning"
 description = "A line made from a [colors] value would not be seen on the paper of a theme, with less contrast than the theme's line_contrast asks for, so it is drawn darker or lighter in the same hue, and so far that it would not be taken for the value. A smaller move is only stated, in the report under colors. Write a value that is seen in every theme. A fix that writes the drawn colour is offered only when it changes no other theme noticeably; without one the value may be left as it is."
+
+[W012]
+slug = "word-in-math"
+severity = "warning"
+description = "Three or more plain letters in a row inside math are set as a product of variables. Write a word as mathrm, and a dollar sign that is money with a backslash. A product of variables is good math, and then the warning stands."
+
+[W013]
+slug = "math-not-switched-on"
+severity = "warning"
+description = "A label holds a dollar sign followed by a command, and the figure does not say math = true, so it is drawn as written. Add the key to the figure table."

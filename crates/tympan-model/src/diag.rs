@@ -177,7 +177,14 @@ codes! {
     K005 = Kit 5 "Unsupported kit version.";
     K006 = Kit 6 "Unknown theme.";
     K007 = Kit 7 "Unsafe symbol.";
+    K008 = Kit 8 "Math in a kit without a math font.";
+    K009 = Kit 9 "A round corner reaches into a box's padding.";
     T001 = Text 1 "Missing glyph.";
+    T002 = Text 2 "Unknown math command.";
+    T003 = Text 3 "Math outside what is supported.";
+    T004 = Text 4 "Math that cannot be read.";
+    T005 = Text 5 "A dollar sign that does not open or close math.";
+    T006 = Text 6 "A control character in math.";
     G001 = Geometry 1 "Outside the canvas.";
     G002 = Geometry 2 "Outside the enclosing box.";
     G003 = Geometry 3 "Boxes closer than the clearance.";
@@ -207,6 +214,8 @@ codes! {
     W009 = Taste 9 "More data points than pixels to show them.";
     W010 = Taste 10 "A series of a chart hidden under another.";
     W011 = Taste 11 "A stated colour drawn other than written.";
+    W012 = Taste 12 "Letters of a word set as math.";
+    W013 = Taste 13 "Math in a figure that does not say it has math.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";

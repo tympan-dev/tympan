@@ -16,6 +16,7 @@
 //! sub-units once, in exact integers, rounding down on the low sides and up on the high ones.
 
 mod face;
+mod marks;
 pub mod math;
 mod outline;
 
@@ -23,16 +24,19 @@ use std::collections::BTreeMap;
 
 use harfrust::{Buffer, BufferFlags, ShapeOptions, ShaperFont, Tag};
 use tympan_model::geom::Rect;
-use tympan_model::kit::{Feature, FontData, FontId, TextStyle};
+use tympan_model::kit::{Feature, FontData, FontId, MathFace, TextStyle};
 use tympan_model::text::{FontInstance, Glyph, Line, Measure, Outline, Outlines, Run, TextError};
 
 use crate::face::{Face, Located};
+use crate::marks::Set;
 use crate::outline::Bounds;
 
 /// The fonts of one kit, ready to measure and to outline.
 #[derive(Clone)]
 pub struct Fonts {
     faces: BTreeMap<FontId, Option<Face>>,
+    /// Set for a figure with math.
+    math: Option<MathFace>,
 }
 
 impl Fonts {
@@ -44,7 +48,15 @@ impl Fonts {
             .iter()
             .map(|data| (data.id, Face::new(&data.bytes)))
             .collect();
-        Fonts { faces }
+        Fonts { faces, math: None }
+    }
+
+    /// The same fonts for a figure with math: every label is cut at its dollars, and what is
+    /// between them is set in `face`.
+    #[must_use]
+    pub fn with_math(mut self, face: Option<MathFace>) -> Fonts {
+        self.math = face;
+        self
     }
 
     fn located(&self, instance: FontInstance) -> Result<Located<'_>, TextError> {
@@ -60,7 +72,10 @@ impl Fonts {
 
 impl Measure for Fonts {
     fn shape(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
-        self.run(line, style).map(Line::from)
+        match self.math {
+            Some(face) => self.mathed(line, style, face),
+            None => self.run(line, style).map(Line::from),
+        }
     }
 }
 
@@ -71,6 +86,21 @@ impl Fonts {
     ///
     /// A [`TextError`].
     pub fn run(&self, line: &str, style: &TextStyle) -> Result<Run, TextError> {
+        self.set(line, style, None)
+    }
+
+    /// As [`Fonts::run`], for words that follow something else on their line, as the words
+    /// after a formula do: `before` is the character they follow, any letter for a formula.
+    /// A quotation mark at their start then closes, and an apostrophe is one.
+    ///
+    /// # Errors
+    ///
+    /// A [`TextError`].
+    pub fn run_after(&self, line: &str, style: &TextStyle, before: char) -> Result<Run, TextError> {
+        self.set(line, style, Some(before))
+    }
+
+    fn set(&self, line: &str, style: &TextStyle, before: Option<char>) -> Result<Run, TextError> {
         // An em of nothing, or a mirrored one, has no measurement that could be trusted.
         if style.size <= 0 {
             return Err(TextError::TooLarge);
@@ -81,7 +111,10 @@ impl Fonts {
             optical_size: style.optical_size.unwrap_or(style.size),
         };
         let located = self.located(instance)?;
-        let cased = Cased::new(line, style.uppercase);
+        let charmap = located.font().charmap();
+        let cased = Set::new(line, before, style.uppercase, |c| {
+            charmap.map_unicode(c).is_some()
+        });
 
         let shaped = shape_buffer(&located, &cased.text, &style.features)?;
         if let Some(byte) = first_missing(&located, &cased.text, &shaped) {
@@ -180,41 +213,6 @@ impl Outlines for Fonts {
     }
 }
 
-/// The line as it is shaped, and where each of its characters was in the line given.
-struct Cased {
-    text: String,
-    /// `(byte in text, byte in the line given)` for each character given; empty when the two
-    /// are the same.
-    starts: Vec<(usize, usize)>,
-}
-
-impl Cased {
-    fn new(line: &str, uppercase: bool) -> Cased {
-        if !uppercase {
-            return Cased {
-                text: line.to_owned(),
-                starts: Vec::new(),
-            };
-        }
-        let mut text = String::with_capacity(line.len());
-        let mut starts = Vec::new();
-        for (byte, c) in line.char_indices() {
-            starts.push((text.len(), byte));
-            text.extend(c.to_uppercase());
-        }
-        Cased { text, starts }
-    }
-
-    /// The byte of the line given that this byte of [`Cased::text`] comes from.
-    fn source(&self, byte: usize) -> usize {
-        self.starts
-            .iter()
-            .take_while(|(at, _)| *at <= byte)
-            .last()
-            .map_or(byte, |(_, source)| *source)
-    }
-}
-
 fn shape_buffer(
     located: &Located<'_>,
     text: &str,
@@ -304,17 +302,6 @@ mod tests {
         assert_eq!(
             (round_div(5, 2), round_div(-5, 2), round_div(-7, 3)),
             (3, -2, -2)
-        );
-    }
-
-    #[test]
-    fn an_offset_in_capitals_maps_back_to_the_line_given() {
-        // The sharp s grows into two letters and the dotless i shrinks to one byte.
-        let cased = Cased::new("a\u{df}\u{131}z", true);
-        assert_eq!(cased.text, "ASSIZ");
-        assert_eq!(
-            [0, 1, 2, 3, 4].map(|byte| cased.source(byte)),
-            [0, 1, 1, 3, 5]
         );
     }
 }

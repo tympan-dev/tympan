@@ -62,8 +62,13 @@ $ tympan render f.toml -o f.gif --width 830          # the edges traced in their
 - Without `--width` the PNG is one device pixel to a scene unit.
 - Rasterising uses `zeno` for exact-area coverage and the `png` crate for the file. PNGs are
   8-bit RGB, sRGB, with an `sRGB` chunk. Antialiasing is greyscale, composited on the sRGB values;
-  light text on a dark ground has its coverage raised so that it looks as heavy as dark on light.
-  Glyphs are not hinted.
+  text that is lighter than its ground is mixed as light, by the size of its type
+  ([type RFC, "Light text"](2026-12-23-type-on-the-grid.md#light-text)). Glyphs are not hinted.
+- A PNG states its density in a `pHYs` chunk, in pixels to a metre, so that a program which
+  places an image by its density (Typst, LaTeX, a word processor) shows it at the size of the
+  figure whatever its scale: one unit of the figure to a CSS pixel, 96 to the inch, so 3780 at
+  one pixel to a unit and 7559 at two. A figure with `[figure.target]` states the density that
+  shows it `width_mm` wide. Browsers ignore the chunk. A GIF has no such field.
 
 ### GIF
 
@@ -110,9 +115,12 @@ Two text blocks' baselines are rounded one by one, so ink can meet where it did 
 scene sees that: it is G005 and so X002. On the grid one unit is one pixel, so the route rules
 ask a whole pixel around every line and report a gap that snapping closes. Boxes and labels that
 come to touch, which their rules allow once the clearance rounds to nothing, are compared with
-the unsnapped scene and are X002 too. So
-are an arrowhead that comes to touch a bend or leg of its own route, and a leaf box's symbol
-that comes onto its border or a caption: neither is a pair the scene's rules judge. A
+the unsnapped scene and are X002 too. So is an arrowhead that comes to touch a bend or leg of its
+own route. Two kinds of pair may not touch on the grid at all, whether or not they were apart
+before: two texts, and a symbol and a caption of its box, a container's symbol as much as a
+leaf's. So is a symbol that comes onto its box's border. A symbol is judged by what the snapped
+drawing paints, strokes rounded to whole pixels, not by its rectangle scaled. Words, a symbol or
+a box inside that rounding brings across the round corner of a box are X002 as well. A
 size where a side has no pixels or an arrowhead is a tick is X002 too. Every X002 names a width that
 was tried and passes: the next one up, else the next one down, a multiple of the scale. No
 minimum text size is set here.
@@ -250,6 +258,10 @@ assertions above, and the pixel audit that ties the drawing to the checked scene
 - Whether the default PNG width should come from `[figure.target]` when it is declared.
 
 ## Decision log
+
+- 2026-12-23: A PNG states its density (`pHYs`), and light text on dark is mixed as the type RFC
+  says: as light from 14 pixels of type up, with the raised coverage kept for 9 pixels and under
+  (#193, #187). Accepted under the owner's delegation.
 
 - 2026-12-23: SVG text is outlined by default; selectable text is an option. Accepted by the
   owner (D5).

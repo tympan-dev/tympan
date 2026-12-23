@@ -43,7 +43,7 @@ impl Subject {
         let figure = tympan_source::parse("figure.toml", source).ok()?;
         let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::resolve(files, theme).ok()?;
-        let fonts = tympan_text::Fonts::new(&kit.fonts);
+        let fonts = tympan_text::Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
         let placed = match figure.chart() {
             Some(chart) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
             None => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
@@ -101,6 +101,7 @@ struct Framed<'a> {
     name: &'a Name,
     rect: B,
     border: f64,
+    radius: f64,
     /// The outline of a shaped box.
     outline: Option<Vec<(f64, f64)>>,
 }
@@ -263,7 +264,11 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
         match shape {
             // A chart's lines are checked against its labels in the pixel audit.
             Shape::Data { .. } => {}
-            Shape::Frame { rect, border } => {
+            Shape::Frame {
+                rect,
+                border,
+                radius,
+            } => {
                 let ItemRef::Box(name) = what else {
                     panic!("a frame for {what}")
                 };
@@ -271,6 +276,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                     name,
                     rect: *rect,
                     border: *border,
+                    radius: *radius,
                     outline: None,
                 });
             }
@@ -286,6 +292,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                     name,
                     rect: *rect,
                     border: *border,
+                    radius: 0.0,
                     outline: Some(outline.clone()),
                 });
             }
@@ -403,6 +410,7 @@ pub fn detect(subject: &Subject, file: &[u8]) -> Vec<String> {
     let mut found = Vec::new();
     on_canvas(&picture, &parts, &mut found);
     boxes(subject, &parts, &mut found);
+    corners(&parts, &mut found);
     words(subject, &parts, &mut found);
     ways(subject, &parts, &mut found);
     outlines(&parts, &mut found);
@@ -439,6 +447,55 @@ fn on_canvas(picture: &Picture, parts: &Parts, found: &mut Vec<String>) {
     }
 }
 
+/// Words, symbols and boxes inside a box keep off the round corners of its border.
+fn corners(parts: &Parts, found: &mut Vec<String>) {
+    for b in &parts.boxes {
+        let round = b.radius - b.border;
+        if round <= 0.0 {
+            continue;
+        }
+        let inner = b.rect.grown(-b.border);
+        // `own` is how round what is painted is itself. Past one straight side alone is for the
+        // rules of rectangles.
+        let crosses = |ink: B, own: f64| {
+            let reach = round - own;
+            let out = |from_edge: f64| (reach - from_edge).max(0.0);
+            let across = [out(ink.x0 - inner.x0), out(inner.x1 - ink.x1)];
+            let down = [out(ink.y0 - inner.y0), out(inner.y1 - ink.y1)];
+            b.rect.holds(ink, 0.0)
+                && across.iter().any(|x| {
+                    down.iter()
+                        .any(|y| *x > 0.0 && *y > 0.0 && x.hypot(*y) > reach + TOUCH)
+                })
+        };
+        let name = b.name.as_str();
+        for w in &parts.words {
+            if w.lines
+                .iter()
+                .any(|glyphs| crosses(line_bounds(glyphs), 0.0))
+            {
+                found.push(format!("corner: {} crosses the corner of {name}", w.what));
+            }
+        }
+        for (symbol, ink) in &parts.symbols {
+            if crosses(*ink, 0.0) {
+                found.push(format!(
+                    "corner: the symbol of {} crosses the corner of {name}",
+                    symbol.as_str()
+                ));
+            }
+        }
+        for other in &parts.boxes {
+            if other.name != b.name && crosses(other.rect, other.radius) {
+                found.push(format!(
+                    "corner: {} crosses the corner of {name}",
+                    other.name.as_str()
+                ));
+            }
+        }
+    }
+}
+
 fn boxes(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
     for (i, a) in parts.boxes.iter().enumerate() {
         for b in &parts.boxes[i + 1..] {
@@ -448,7 +505,9 @@ fn boxes(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
             } else if subject.holds(b.name, a.name) {
                 (b, a)
             } else {
-                if meet(a.rect, b.rect) {
+                // A kit that asks no clearance lets boxes touch; they still may not overlap.
+                let touching = subject.placed.scene().clearance == 0;
+                if meet(a.rect, b.rect) && !(touching && !overlap(a.rect, b.rect)) {
                     found.push(format!("box-box: {names} meet, {}", how(a.rect, b.rect)));
                 }
                 continue;
@@ -698,10 +757,11 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
         let groups = grouped(&way.pieces);
         for (a, first) in groups.iter().enumerate() {
             for (b, second) in groups.iter().enumerate().skip(a + 2) {
-                // Two bends with one short leg between them share ink: one line still.
-                let both_bends =
-                    matches!(first[0], Piece::Arc { .. }) && matches!(second[0], Piece::Arc { .. });
-                if !(both_bends && b == a + 2)
+                // Two bends with one short leg between them share ink: one line still. So do
+                // two legs about a bend tighter than half the line.
+                let bend = |g: &[Piece]| matches!(g[0], Piece::Arc { .. });
+                let one_line = (bend(first) && bend(second)) || bend(&groups[a + 1]);
+                if !(one_line && b == a + 2)
                     && first
                         .iter()
                         .any(|p| second.iter().any(|q| overlap(p.ink(), q.ink())))

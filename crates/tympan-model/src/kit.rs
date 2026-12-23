@@ -372,6 +372,17 @@ pub struct KitParts {
     pub symbols: BTreeMap<Name, Symbol>,
     /// Gaps, clearance, lane pitch and margins.
     pub spacing: Spacing,
+    /// What sets the math of a figure that has it; a kit without one refuses math.
+    pub math: Option<MathFace>,
+}
+
+/// The math font of a kit and how small its scripts may get.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct MathFace {
+    /// A font with a `MATH` table.
+    pub font: FontId,
+    /// Scripts are not set smaller than this.
+    pub smallest: i32,
 }
 
 /// A font that is not where its id says ([source and kit RFC, "A kit"]).
@@ -419,6 +430,11 @@ impl Kit {
             if style.font.0 >= parts.fonts.len() {
                 return Err(UnknownFont(style.font));
             }
+        }
+        if let Some(math) = parts.math
+            && math.font.0 >= parts.fonts.len()
+        {
+            return Err(UnknownFont(math.font));
         }
         Ok(Kit { parts })
     }

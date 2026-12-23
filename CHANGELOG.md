@@ -7,6 +7,13 @@ on Linux x86_64 only.
 
 ### Added
 
+- Math in labels: with `math = true` in `[figure]`, what stands between `$` in any text of a
+  diagram or a chart is set as math from a LaTeX subset (scripts, Greek, operators, fractions,
+  roots, sums with limits, growing delimiters, accents) in Noto Sans Math. What cannot be set is
+  refused (T002 to T006, K008) with a tried fix where there is one; letters of a word set as
+  math (W012) and a forgotten switch (W013) are warnings. `tympan guide math` is the guide to it,
+  and a kit names its math font in `[math]`
+  ([#95](https://github.com/tympan-dev/tympan/issues/95)).
 - `tympan kit check DIR` reads a kit alone: its faults, the contrast of every colour in every
   theme, and a specimen figure to look at
   ([#178](https://github.com/tympan-dev/tympan/issues/178)). `kits/drafting` passes it: two of
@@ -15,6 +22,19 @@ on Linux x86_64 only.
   Schema of each in `schema/`; `tympan schema figure` and `tympan schema kit` print them. A test
   holds the schemas to what the readers read. An unknown key of a kit now lists the valid ones
   ([#178](https://github.com/tympan-dev/tympan/issues/178)).
+
+### Fixed
+
+- A symbol and its words that came to touch at a snapped width were reported `ok`, most easily
+  with a kit of little or no side padding; in a container's heading the symbol's strokes, rounded
+  to whole pixels, were not looked at. Such a width is now X002, and a symbol always stands at
+  least four units from its words, whatever the padding
+  ([#208](https://github.com/tympan-dev/tympan/issues/208)).
+- Words, a symbol or a box inside were drawn across the round corner of a box, and reported
+  `ok`, where the radius was large beside the padding. A kit whose corner reaches into a box
+  style's padding is now refused (K009, naming the least padding, with a tried fix), and so is a
+  container whose own `padding` lets something cross, as `padding = 0` does with the built-in
+  kit ([#215](https://github.com/tympan-dev/tympan/issues/215)).
 
 ## [0.1.0]
 
@@ -61,15 +81,29 @@ does and does not do is in the [release notes](docs/releases/0.1.0.md).
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
 - `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
   read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
-- The kernel has a proved rule for the straight pieces of a chart's lines (a label within one
-  unit of one is G013). Charts do not use it yet, and their reports still say G013 is tested only
-  ([#91](https://github.com/tympan-dev/tympan/issues/91)).
+- The checker is now proved sound for routes too: when it reports nothing, every edge is one
+  unbroken chain from box to box that keeps its distance from other boxes, borders, labels and
+  edges, except where an `[[allow]]` names the pair
+  ([#32](https://github.com/tympan-dev/tympan/issues/32)).
 
 ### Changed
 
 - The lines and points of a chart are judged by the kernel's proved rules (G001, G002, G013),
   at the chart's size and on the snapped grid. A line chart no longer lists G013 as tested only
   ([#91](https://github.com/tympan-dev/tympan/issues/91)).
+- Labels are set with the marks a compositor would choose: `'` and `"` become ’ ‘ “ ”, and
+  `...` becomes …, in every label, note, title and heading. After a digit they stay as typed,
+  hyphens are never changed, and nothing inside a formula is. A figure whose label holds one
+  of them may grow by a unit or two, since the marks are wider
+  ([#190](https://github.com/tympan-dev/tympan/issues/190)).
+- In a PNG or GIF, text lighter than its ground carries the weight of its outline from 14
+  pixels of type up, where it is mixed as light. At 9 pixels and under it is drawn as before,
+  since its letters would run together, and between the two sizes in proportion. Dark text on
+  light is unchanged, and so is every SVG
+  ([#187](https://github.com/tympan-dev/tympan/issues/187)).
+- A PNG states its pixel density (`pHYs`), so that a program which places images by their
+  density shows a `--scale 2` image at the size of the figure, or as wide as `[figure.target]`
+  says ([#193](https://github.com/tympan-dev/tympan/issues/193)).
 - Charts write every number of four digits or more with its separators, on axes, at values and in
   labels alike ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - Charts write negative numbers with the minus sign (U+2212), not a hyphen

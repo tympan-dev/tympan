@@ -54,6 +54,7 @@ is never written at a `color` (S005). A label breaks at `\n`; nothing wraps.
 | `alt` | string | the title | What the picture says, for readers who cannot see it |
 | `theme` | name | `"light"` | A theme of the kit; `--theme` comes first |
 | `kit` | path or `"tympan"` | `"tympan"` | [Which kit draws a figure](kit.md#which-kit-draws-a-figure) |
+| `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
 
 A figure of boxes has these too. A chart figure takes none of them.
 

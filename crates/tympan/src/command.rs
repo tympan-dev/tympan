@@ -23,9 +23,10 @@ const SCHEMAS: [(&str, &str); 2] = [
 ];
 
 /// The guide's further parts, each read by name.
-const TOPICS: [(&str, &str); 2] = [
+const TOPICS: [(&str, &str); 3] = [
     ("charts", include_str!("../../../docs/guide/charts.md")),
     ("kit", include_str!("../../../docs/guide/kit.md")),
+    ("math", include_str!("../../../docs/guide/math.md")),
 ];
 
 /// What goes to standard output, and the exit status.

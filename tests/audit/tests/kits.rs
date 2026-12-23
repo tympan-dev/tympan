@@ -60,35 +60,34 @@ fn kit(seed: u64) -> String {
     }
     for style in ["plain", "container"] {
         if rng.chance(70) {
+            let (radius, stroke) = (length(rng, 0, 40), length(rng, 0, 12));
+            let (mut down, mut across) = (length(rng, 0, 32), length(rng, 0, 32));
+            // The least a corner asks, as the kit reader has it (K009); often exactly that.
+            let round = (radius - stroke).max(0.0);
+            let least = (round * (1.0 - 0.5_f64.sqrt())).ceil();
+            let short = |side: f64| (round - side).max(0.0);
+            if rng.chance(30) || short(down).hypot(short(across)) > round {
+                (down, across) = (down.max(least), across.max(least));
+                if rng.chance(50) {
+                    (down, across) = (least, least);
+                }
+            }
             let _ = write!(
                 out,
-                "\n[box.{style}]\nradius = {}\nstroke = {}\npadding = [{}, {}]\nheading_gap = {}\n",
-                length(rng, 0, 40),
-                length(rng, 0, 12),
-                length(rng, 0, 32),
-                // Half the side padding is all that parts a symbol from its words.
-                length(rng, 2, 32),
+                "\n[box.{style}]\nradius = {radius}\nstroke = {stroke}\npadding = [{down}, {across}]\n\
+                 heading_gap = {}\n",
                 length(rng, 0, 24),
             );
         }
     }
     for style in ["default", "dashed", "dotted", "thick"] {
         if rng.chance(if style == "default" { 80 } else { 30 }) {
-            // A bend tighter than half the line is two legs that share a corner, which the
-            // detector reads as a line over itself: a bend is square or at least that round.
-            let stroke = length(rng, 1, 12);
-            let corner = length(rng, 0, 40);
-            let corner = if corner == 0.0 {
-                corner
-            } else {
-                corner.max((stroke * 4.0).ceil() / 8.0)
-            };
             let _ = write!(
                 out,
                 "\n[edge.{style}]\nstroke = {}\ncorner = {}\nhead = \"{}\"\nhead_length = {}\n\
                  head_width = {}\nlabel_gap = {}\nlabel_margin = {}\n",
-                stroke,
-                corner,
+                length(rng, 1, 12),
+                length(rng, 0, 40),
                 rng.pick(&["arrow", "arrow", "none"]),
                 1 + rng.below(12),
                 1 + rng.below(12),
@@ -104,8 +103,7 @@ fn kit(seed: u64) -> String {
              margin = {}\ntitle_gap = {}\n",
             length(rng, 0, 80),
             length(rng, 0, 80),
-            // With no clearance, boxes may touch, which the detector does not allow.
-            length(rng, 0, 32).max(0.125),
+            length(rng, 0, 32),
             length(rng, 1, 40),
             length(rng, 0, 48),
             length(rng, 0, 48),

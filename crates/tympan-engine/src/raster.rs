@@ -8,7 +8,9 @@
 //!
 //! [export RFC, "Snapping"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#snapping
 
-use tympan_export::{ExportError, PngOptions, Step, gif, png, size, snapped, snapped_scene};
+use tympan_export::{
+    ExportError, PngOptions, Step, gif, per_metre, png_at, size, snapped, snapped_scene,
+};
 use tympan_kernel::geom::{gap_x, gap_y, intersects};
 use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
 use tympan_model::diag::{Code, Diagnostic, Severity, Size, Units};
@@ -83,13 +85,34 @@ pub(crate) fn snap(
     }
 }
 
-/// The bytes of the PNG of a snapped drawing.
+/// The pixels to a metre of a PNG `pixels` wide: those that show it as wide as
+/// `[figure.target]` says, or else at one unit to a CSS pixel, 96 to the inch.
+fn density(figure: &Figure, placed: &Placed, pixels: i32) -> u32 {
+    let pixels = u64::try_from(pixels).unwrap_or(0);
+    match &figure.target {
+        // The width is in 1024ths of a millimetre: ten times it, in 1024ths of a tenth.
+        Some(target) => per_metre(
+            pixels,
+            u64::try_from(target.width_mm.value)
+                .unwrap_or(0)
+                .saturating_mul(10),
+            254 * 1024,
+        ),
+        None => per_metre(pixels, u64::from(natural_width(placed)), 96),
+    }
+}
+
+/// The bytes of the PNG of a snapped drawing, which states the density that shows it at the
+/// figure's size.
 pub(crate) fn raster(
     figure: &Figure,
+    placed: &Placed,
     snapped: &Snapped,
     fonts: &Fonts,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
-    png(&snapped.drawing, fonts).map_err(|error| {
+    let pixels = snapped.size.width.0.checked_div(ONE).unwrap_or(0);
+    let density = density(figure, placed, pixels);
+    png_at(&snapped.drawing, fonts, Some(density)).map_err(|error| {
         let message = format!("The PNG could not be written: {error}.");
         vec![internal(figure, message)]
     })
@@ -148,6 +171,8 @@ enum Problem {
     Finding(Finding),
     /// Two items the figure keeps apart, which come to touch.
     Merged(usize, usize),
+    /// Something painted across the round corner of a box.
+    Corner(usize, usize),
     /// An arrowhead that comes to cover a bend or a leg of its own line.
     Head(usize),
     /// A box's symbol that comes onto its border or a caption.
@@ -174,13 +199,20 @@ fn attempt(
     let heads = meets::heads(placed.drawing(), &scene, &on_grid);
     problems.extend(heads.into_iter().map(Problem::Head));
     let symbols = meets::symbols(&scene, placed.drawing(), &drawing, &on_grid);
-    problems.extend(symbols.into_iter().map(Problem::Symbol));
+    problems.extend(symbols.iter().copied().map(Problem::Symbol));
+    let corners = meets::corners(&scene, &drawing);
+    problems.extend(corners.into_iter().map(|(a, b)| Problem::Corner(a, b)));
     match admit(on_grid) {
         Ok(admitted) => problems.extend(
             check(&admitted)
                 .into_iter()
                 // An exception that snapping leaves nothing to excuse hides nothing new.
                 .filter(|f| f.rule != Rule::UnusedAllow)
+                // A symbol over its border is said once, as a symbol.
+                .filter(|f| {
+                    let held = matches!(f.rule, Rule::OutsideParent | Rule::LabelOverflow);
+                    !(held && symbols.contains(&f.a))
+                })
                 .map(Problem::Finding),
         ),
         Err(_) => return Err(ExportError::TooSmall),
@@ -214,7 +246,10 @@ fn merged(scene: &Scene, on_grid: &Scene) -> Vec<(usize, usize)> {
             .enumerate()
             .skip(i.saturating_add(1))
         {
-            let apart = gap_x(a.rect, b.rect) > 0 || gap_y(a.rect, b.rect) > 0;
+            // Two texts that touch are never what was meant, whether or not they were apart.
+            let apart = gap_x(a.rect, b.rect) > 0
+                || gap_y(a.rect, b.rect) > 0
+                || (a.role == Role::Label && b.role == Role::Label);
             let (p, q) = (snapped_a.rect, snapped_b.rect);
             let touching = gap_x(p, q) <= 0 && gap_y(p, q) <= 0 && !intersects(p, q);
             if apart && touching && must_part(scene, (i, a), (j, b)) && !excused(scene, i, j) {
@@ -353,7 +388,7 @@ fn findings(
     let mut found: Vec<Diagnostic> = Vec::new();
     for problem in problems {
         let (a, b, what, amounts) = match *problem {
-            Problem::Merged(a, b) => (a, Some(b), None, None),
+            Problem::Merged(a, b) | Problem::Corner(a, b) => (a, Some(b), None, None),
             Problem::Head(a) | Problem::Symbol(a) => (a, None, None, None),
             Problem::Finding(f) => (f.a, f.b, Some(f.rule), Some((f.dx, f.dy))),
         };
@@ -371,6 +406,9 @@ fn findings(
                 "brings the symbol of {} onto its border or its text",
                 name(*n)
             ),
+            (Problem::Corner(..), _) => {
+                format!("draws {first} across the round corner of {second}")
+            }
             (_, Some(rule)) => format!(
                 "makes a {} finding: {}",
                 Code::of_rule(rule),
@@ -511,6 +549,9 @@ fn internal(figure: &Figure, message: String) -> Diagnostic {
 mod tests {
     use super::*;
     use tympan_kernel::Rect;
+    use tympan_model::drawing::{Op, OpKind};
+    use tympan_model::geom::{PathCommand, Point};
+    use tympan_model::kit::{Rgb8, Shape};
 
     /// The charts of `examples/`, which are the goldens, and four that put other text at the
     /// edges: a value axis with a title, lines and bands with names, long series names, lying
@@ -615,5 +656,106 @@ mod tests {
         assert_eq!(merged(&scene(11), &scene(10)), [(0, 1)]);
         // Flush before is nothing new.
         assert_eq!(merged(&scene(10), &scene(10)), []);
+    }
+
+    /// A symbol against words is found whether or not the two were apart before, and so are
+    /// two texts; #208 was a pair that the check passed over because it was not apart.
+    #[test]
+    fn a_symbol_or_a_text_that_touches_words_is_found_though_it_already_did() {
+        let rect = |x0: i32, x1: i32| Rect {
+            x0,
+            y0: 0,
+            x1,
+            y1: 10,
+        };
+        let item = |role, at: Rect, parent| Item {
+            role,
+            rect: at,
+            slot: at,
+            parent,
+            edge: None,
+        };
+        let scene = |items: Vec<Item>| Scene {
+            canvas: rect(0, 100),
+            clearance: 0,
+            items,
+            edges: Vec::new(),
+            allows: Vec::new(),
+            strokes: Vec::new(),
+        };
+        let texts = scene(vec![
+            item(Role::Label, rect(0, 10), None),
+            item(Role::Label, rect(10, 20), None),
+        ]);
+        assert_eq!(merged(&texts, &texts), [(0, 1)]);
+
+        // A box, its words from 10, and a symbol it paints that ends where they begin.
+        let boxed = scene(vec![
+            item(Role::Box, rect(0, 40), None),
+            item(Role::Label, rect(10, 20), Some(0)),
+        ]);
+        let end = |x: i32| PathCommand::LineTo(Point { x, y: 0 });
+        let drawing = Drawing {
+            width: 100,
+            height: 100,
+            background: Rgb8 { r: 0, g: 0, b: 0 },
+            ops: vec![Op {
+                item: 0,
+                kind: OpKind::Symbol {
+                    origin: Point { x: 0, y: 0 },
+                    shapes: vec![Shape {
+                        path: vec![PathCommand::MoveTo(Point { x: 2, y: 0 }), end(10)],
+                        fill: None,
+                        stroke: None,
+                    }],
+                },
+            }],
+        };
+        assert_eq!(meets::symbols(&boxed, &drawing, &drawing, &boxed), [0]);
+    }
+
+    /// What rounding pushes past the corner of a box is found: ink in the corner of the box is,
+    /// ink the round's own radius in is not, and a box inside with as round a corner is not.
+    #[test]
+    fn what_crosses_a_round_corner_is_found() {
+        let rect = |x0: i32, y0: i32, x1: i32, y1: i32| Rect { x0, y0, x1, y1 };
+        let item = |at: Rect| Item {
+            role: Role::Box,
+            rect: at,
+            slot: at,
+            parent: None,
+            edge: None,
+        };
+        let scene = Scene {
+            canvas: rect(0, 0, 100, 100),
+            clearance: 0,
+            items: vec![item(rect(0, 0, 80, 80)), item(rect(1, 1, 40, 40))],
+            edges: Vec::new(),
+            allows: Vec::new(),
+            strokes: Vec::new(),
+        };
+        let found = |inner: Rect, radius: i32| {
+            let op = |item, rect, radius| Op {
+                item,
+                kind: OpKind::Rect {
+                    rect,
+                    radius,
+                    fill: None,
+                    stroke: None,
+                },
+            };
+            let drawing = Drawing {
+                width: 100,
+                height: 100,
+                background: Rgb8 { r: 0, g: 0, b: 0 },
+                ops: vec![op(0, rect(0, 0, 80, 80), 20), op(1, inner, radius)],
+            };
+            meets::corners(&scene, &drawing)
+        };
+        assert_eq!(found(rect(1, 1, 40, 40), 0), [(1, 0)]);
+        assert_eq!(found(rect(6, 6, 40, 40), 0), []);
+        assert_eq!(found(rect(1, 1, 40, 40), 19), []);
+        // Past one straight side alone is the rectangles' to report.
+        assert_eq!(found(rect(1, 30, 40, 50), 0), []);
     }
 }

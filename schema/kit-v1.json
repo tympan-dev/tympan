@@ -46,6 +46,24 @@
         "additionalProperties": false
       }
     },
+    "math": {
+      "type": "object",
+      "properties": {
+        "font": {
+          "description": "A font of the kit with a MATH table",
+          "type": "string"
+        },
+        "smallest": {
+          "description": "Scripts are not set smaller; above 0, a multiple of 0.125",
+          "type": "number"
+        }
+      },
+      "required": [
+        "font",
+        "smallest"
+      ],
+      "additionalProperties": false
+    },
     "text": {
       "type": "object",
       "additionalProperties": {

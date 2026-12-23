@@ -18,7 +18,7 @@ use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
 use tympan_model::kit::{ColorRole, Feature, Kit, Rgb8, TextStyle};
 use tympan_model::placed::Placed;
 use tympan_model::span::{Located, Span};
-use tympan_model::text::{Line, Measure, TextError};
+use tympan_model::text::{Line, Measure, TextError, literal, outside_math};
 
 use crate::digits::Digits;
 use crate::leaders;
@@ -161,6 +161,10 @@ impl Sheet<'_> {
                     format!("The font has no glyph for a character at byte {cluster} of {path}."),
                 ),
                 TextError::TooLarge => fail(Code::G001, format!("{path} is too large to place.")),
+                TextError::Math => fail(
+                    Code::I001,
+                    format!("{path} holds math that was not checked; this is a bug."),
+                ),
                 TextError::UnknownFont(font) | TextError::BadFont(font) => fail(
                     Code::I001,
                     format!("{path} could not be shaped with font {}.", font.0),
@@ -654,8 +658,21 @@ fn tabular(style: &TextStyle) -> TextStyle {
 
 /// From the top of a line box to its baseline.
 fn baseline(set: &Set, style: &TextStyle) -> i32 {
-    let leading = style.line_height.saturating_sub(set.line.ascent);
-    (leading.saturating_sub(set.line.descent) >> 1).saturating_add(set.line.ascent)
+    // A formula taller than its line opens the box above and below the words' place in it.
+    let ascent = set.line.ascent.saturating_sub(set.line.over);
+    let descent = set.line.descent.saturating_sub(set.line.under);
+    let leading = style.line_height.saturating_sub(ascent);
+    (leading.saturating_sub(descent) >> 1)
+        .saturating_add(ascent)
+        .saturating_add(set.line.over)
+}
+
+/// How high the line box of `set` is.
+fn line_box(set: &Set, style: &TextStyle) -> i32 {
+    style
+        .line_height
+        .saturating_add(set.line.over)
+        .saturating_add(set.line.under)
 }
 
 /// `percent` of the way from `from` to `to`, channel by channel.
@@ -1077,6 +1094,27 @@ fn no_colour(kit: &Kit, path: &str, name: &str) -> String {
     )
 }
 
+/// A series' name as it is written. A column's name is data, so its dollar sign is one.
+pub(crate) fn series_name(figure: &Figure, series: &Series) -> Located<String> {
+    if let Some(label) = &series.label {
+        return label.clone();
+    }
+    let mut column = series.column.clone();
+    if figure.math {
+        column.value = literal(&column.value);
+    }
+    column
+}
+
+/// The name of a line or band with `{y}` filled in, outside math only.
+pub(crate) fn with_level(figure: &Figure, label: &str, y: &str) -> String {
+    if figure.math {
+        outside_math(label, |words| words.replace("{y}", y))
+    } else {
+        label.replace("{y}", y)
+    }
+}
+
 /// The most decimals any value of a series is written with.
 fn places(series: &Series) -> u32 {
     let all = series.values.iter().flatten();
@@ -1191,9 +1229,10 @@ fn titles(
         let lift = down(reach.clamp(0, margin.top));
         let line = margin.top.saturating_sub(lift);
         let y = line.saturating_add(baseline(&set, &text.title));
+        let deep = line_box(&set, &text.title);
         title_width = set.width();
         sheet.label(set, At::Left, left, y, kit.ink, None, ItemRef::Figure);
-        top = up(line.saturating_add(text.title.line_height));
+        top = up(line.saturating_add(deep));
     }
     if let Some(subtitle) = chart.subtitle.as_ref().filter(|t| !t.value.is_empty()) {
         let set = sheet
@@ -1203,8 +1242,9 @@ fn titles(
         let y = line.saturating_add(baseline(&set, note));
         title_width = title_width.max(set.width());
         let what = ItemRef::Chart(name.clone(), ChartPart::Subtitle);
+        let deep = line_box(&set, note);
         sheet.label(set, At::Left, left, y, kit.muted, None, what);
-        top = up(line.saturating_add(note.line_height));
+        top = up(line.saturating_add(deep));
     }
     if top > margin.top {
         top = top.saturating_add(up(kit.spacing.title_gap));
@@ -1342,7 +1382,7 @@ fn drawn(
             names.push(None);
             continue;
         }
-        let shown = series.label.as_ref().unwrap_or(&series.column);
+        let shown = series_name(figure, series);
         let name_set = sheet
             .set(&shown.value, &strong, &shown.path, shown.span)
             .map_err(one)?;
@@ -1365,7 +1405,7 @@ fn drawn(
         levels_named.push(Level {
             key: (false, n),
             label,
-            text: label.value.replace("{y}", &value),
+            text: with_level(figure, &label.value, &value),
             part: ChartPart::Line(n),
             color: role(figure, chart, kit, level.color.as_ref()).map_err(one)?,
         });
@@ -1378,7 +1418,7 @@ fn drawn(
         levels_named.push(Level {
             key: (true, n),
             label,
-            text: label.value.replace("{y}", &range),
+            text: with_level(figure, &label.value, &range),
             part: ChartPart::Band(n),
             color: role(figure, chart, kit, band.color.as_ref()).map_err(one)?,
         });
@@ -1423,6 +1463,7 @@ fn drawn(
             .set(&title.value, &note, &title.path, title.span)
             .map_err(one)?;
         let line = baseline(&set, &note);
+        let deep = line_box(&set, &note);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTitle);
         let parent = Some(0);
         sheet.label(
@@ -1434,7 +1475,7 @@ fn drawn(
             parent,
             what,
         );
-        plot_top = plot_top.saturating_add(up(note.line_height).saturating_add(4 * U));
+        plot_top = plot_top.saturating_add(up(deep).saturating_add(4 * U));
     }
     // Gridlines are centred on the half unit, so that at 1x one fills one pixel.
     let after = frame.x0.saturating_add(y_width).saturating_add(11 * U - 1);
@@ -1471,7 +1512,7 @@ fn drawn(
     let header = match i32::try_from(span_rows).unwrap_or(0) {
         0 => 0,
         rows => rows
-            .saturating_mul(up(strong.line_height))
+            .saturating_mul(span::row_height(&span_names, &strong))
             .saturating_add(4 * U),
     };
     plot_top = plot_top.saturating_add(header);
@@ -1844,8 +1885,15 @@ fn drawn(
         let color = hues.get(mark.series).map_or(kit.ink, |c| c.line);
         let group = mark_group(chart, n);
         let word = |text: &str| {
-            text.replace("{x}", &scale::moment(&chart.x, mark.row))
-                .replace("{y}", &worded(chart, value, places(series)))
+            let x = scale::moment(&chart.x, mark.row);
+            let y = worded(chart, value, places(series));
+            let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
+            if figure.math {
+                // Between dollars a brace is math's, and a category's dollar sign is money.
+                outside_math(text, |words| put(words, &literal(&x)))
+            } else {
+                put(text, &x)
+            }
         };
         let text = word(&mark.label.value);
         let label = sheet
@@ -1869,10 +1917,21 @@ fn drawn(
                 false,
             )]);
         }
-        let (under, over) = if second.is_some() {
-            (18 * U, 34 * U)
+        // A tall formula parts the two lines, and keeps them off the point.
+        let tail = label.line.under;
+        let (under, over) = if let Some(set) = &second {
+            let mut apart = tail.saturating_add(set.line.over);
+            // Two lines of one style's height leave a formula's ink no room to spare.
+            if apart > 0 {
+                apart = apart.saturating_add(U);
+            }
+            let below = apart.saturating_add(set.line.under);
+            (
+                (18 * U).saturating_add(apart),
+                (34 * U).saturating_add(below),
+            )
         } else {
-            (0, 14 * U)
+            (0, (14 * U).saturating_add(tail))
         };
         let up_over = over.saturating_neg();
         let spots = |side: At, x: i32, y: i32| {
