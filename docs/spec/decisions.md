@@ -36,6 +36,7 @@ Also settled with the owner in the same discussion:
 - **Ground to cover** (owner, 2026-12-23): what D2 and Typst are used for in diagrams, while
   leading on correctness, vibrant and beautiful output, and work with agents. Tracked in
   [coverage](coverage.md).
+- **Charts** (owner, 2026-12-23): charts from data, line charts first, are part of Tympan.
 - **Delegation.** Agents working on Tympan may accept RFCs, merge, and manage issues and
   milestones. The owner can overrule.
 

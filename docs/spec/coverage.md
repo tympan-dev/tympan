@@ -24,6 +24,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Sequence diagrams | yes | by package | wanted (#40) |
 | Entity-relation tables, UML classes | yes | by hand | wanted |
 | Emphasis, code, lists in boxes | Markdown and code | yes | wanted |
+| Charts from data (line, bar, area, scatter) | no | by package | **wanted first** |
 | Steps and scenarios | yes | by hand | wanted |
 | Reuse across figures | classes, vars, imports | functions | wanted |
 | PDF | yes | yes | wanted (#46) |
@@ -31,4 +32,4 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Math | LaTeX by MathJax | native | undecided |
 | Placing boxes without being told where | yes, three engines | no | not by default; a helper that proposes a grid later (#42) |
 | Curved and slanted lines | partly | yes | not planned: lines are upright or level, which is what is checked |
-| Free drawing, plots, 3D, hand-drawn look | partly | CeTZ | not planned |
+| Free drawing, 3D, hand-drawn look | partly | CeTZ | not planned |
