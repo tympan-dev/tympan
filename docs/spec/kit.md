@@ -134,7 +134,7 @@ for with `text = "<name>"`.
 | `size` | length, above 0 | yes | | The em size |
 | `weight` | integer, 1 to 1000 | yes | | The variable font's weight |
 | `optical_size` | length, above 0 | no | follows `size` | The variable font's optical size |
-| `tracking` | length, may be negative | no | 0 | Added after every glyph |
+| `tracking` | length, may be negative | no | 0 | Added after every glyph. Above 0, no optional ligature (`liga`, `clig`) is formed, whatever `features` say |
 | `line_height` | length, above 0 | yes | | Between baselines |
 | `uppercase` | boolean | no | `false` | Set in capitals |
 | `features` | array of feature | no | none | OpenType features that depart from the defaults of the shaper; stating a default changes nothing |
