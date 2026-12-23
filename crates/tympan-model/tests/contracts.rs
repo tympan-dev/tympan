@@ -9,7 +9,7 @@ use tympan_model::figure::{
 };
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::id::{ItemRef, ItemTable, Name};
-use tympan_model::kit::{Feature, Rgb8};
+use tympan_model::kit::{Feature, Rgb8, Stroke};
 use tympan_model::outline::{BoxShape, Edge, Span as Reach};
 use tympan_model::placed::{Placed, PlacedError};
 use tympan_model::span::{LineIndex, Located, Position, Span};
@@ -352,6 +352,87 @@ fn a_dashed_line_keeps_its_ends_and_bends() {
             let (a, b) = (pair[0].points[pair[0].points.len() - 1], pair[1].points[0]);
             let gap = (b.x - a.x).abs() + (b.y - a.y).abs();
             assert!(gap > 0 && gap <= 9 * U, "{length}: {gap}");
+        }
+    }
+}
+
+/// The points a path runs through, its curves in steps: a control may lie outside what is drawn.
+fn along(path: &[PathCommand]) -> Vec<Point> {
+    let mut points: Vec<Point> = Vec::new();
+    for command in path {
+        match *command {
+            PathCommand::MoveTo(a) | PathCommand::LineTo(a) => points.push(a),
+            PathCommand::CubicTo(a, b, c) => {
+                let from = *points.last().expect("a start");
+                for step in 1..=64_i64 {
+                    let back = 64 - step;
+                    let at = |p: i32, q: i32, r: i32, t: i32| {
+                        let sum = i64::from(p) * back * back * back
+                            + 3 * i64::from(q) * back * back * step
+                            + 3 * i64::from(r) * back * step * step
+                            + i64::from(t) * step * step * step;
+                        i32::try_from((sum + (1 << 17)) >> 18).expect("a coordinate")
+                    };
+                    points.push(Point {
+                        x: at(from.x, a.x, b.x, c.x),
+                        y: at(from.y, a.y, b.y, c.y),
+                    });
+                }
+            }
+            PathCommand::QuadTo(..) => panic!("no outline has a quadratic curve"),
+            PathCommand::Close => {}
+        }
+    }
+    points
+}
+
+/// Its joins being round, the ink of an outline is what lies within half the border of its path:
+/// every point of every shape keeps that far inside its box, however flat or tall
+/// the box, at the kit's border widths and at widths and units as snapping leaves them.
+#[test]
+fn a_border_stays_in_its_box_whatever_the_box() {
+    const U: i32 = 1024;
+    let sides = [24, 40, 70, 108, 120, 176, 270, 600, 1400];
+    // The kit's widths, and two that are no whole number of units.
+    let strokes = [U, 2 * U, 3 * U, 1331, 2585];
+    let units = [U, 621, 1613];
+    let fill = Rgb8 { r: 0, g: 0, b: 0 };
+    for name in BoxShape::names() {
+        let shape = BoxShape::from_name(name).expect("a name");
+        for (width, height) in sides.iter().flat_map(|&w| sides.map(|h| (w, h))) {
+            // A cloud is only ever 1.7 to 2.6 times as wide as high: layout refuses the rest.
+            if shape == BoxShape::Cloud && !(17 * height..=26 * height).contains(&(10 * width)) {
+                continue;
+            }
+            for (stroke, unit) in strokes.iter().flat_map(|&s| units.map(|u| (s, u))) {
+                // Off the whole unit, as a snapped box is.
+                let rect = Rect {
+                    x0: 77,
+                    y0: 301,
+                    x1: 77 + width * U + 13,
+                    y1: 301 + height * U + 5,
+                };
+                let half = (stroke + 1) / 2;
+                for painted in shape.paint(
+                    rect,
+                    unit,
+                    fill,
+                    Some(Stroke {
+                        color: fill,
+                        width: stroke,
+                    }),
+                ) {
+                    for p in along(&painted.path) {
+                        assert!(
+                            p.x - half >= rect.x0
+                                && p.x + half <= rect.x1
+                                && p.y - half >= rect.y0
+                                && p.y + half <= rect.y1,
+                            "{name} {width}x{height} stroke {stroke} unit {unit}: {p:?}"
+                        );
+                    }
+                }
+            }
         }
     }
 }

@@ -417,7 +417,7 @@ impl Canvas {
                 };
                 self.fill(&rounded(square, *radius), Fill::NonZero, *color);
             }
-            OpKind::Symbol { origin, shapes } => self.symbol(*origin, shapes),
+            OpKind::Symbol { origin, shapes } => self.symbol(*origin, shapes, Join::Miter),
             OpKind::Outline {
                 rect,
                 shape,
@@ -426,7 +426,7 @@ impl Canvas {
                 stroke,
             } => {
                 let shapes = shape.paint(*rect, *unit, *fill, *stroke);
-                self.symbol(Point { x: 0, y: 0 }, &shapes);
+                self.symbol(Point { x: 0, y: 0 }, &shapes, Join::Round);
             }
         }
         Ok(())
@@ -533,7 +533,7 @@ impl Canvas {
     }
 
     /// The shapes of a symbol, painted in order about its origin.
-    fn symbol(&mut self, origin: Point, shapes: &[Shape<Rgb8>]) {
+    fn symbol(&mut self, origin: Point, shapes: &[Shape<Rgb8>], join: Join) {
         let place = |p: Point| {
             at(Point {
                 x: origin.x.saturating_add(p.x),
@@ -557,8 +557,10 @@ impl Canvas {
             }
             if let Some(stroke) = shape.stroke.filter(|s| s.width > 0) {
                 let width = pixels(stroke.width);
-                // Mitre joins and butt ends, as an SVG viewer draws by default.
-                self.paint(&path, Stroke::new(width), &Source::Solid(stroke.color));
+                // Butt ends, and for a symbol mitre joins, as an SVG viewer draws by default.
+                let mut style = Stroke::new(width);
+                style.join(join);
+                self.paint(&path, style, &Source::Solid(stroke.color));
             }
         }
     }

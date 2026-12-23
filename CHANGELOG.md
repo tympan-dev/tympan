@@ -109,6 +109,9 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- A box of a pointed shape keeps its border inside its box at every proportion: a diamond flatter
+  than twice as wide as high drew its left and right points past it. Outline joins are round
+  ([#92](https://github.com/tympan-dev/tympan/issues/92)).
 - A line refused for want of a place on an outline (G017) says which side, and which edge holds
   it; a diamond, pill, oval, circle or cloud fixed too small at both sizes is offered both at
   once, and the size the message asks for holds the words
