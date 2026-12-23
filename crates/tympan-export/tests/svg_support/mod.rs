@@ -4,7 +4,7 @@ use tympan_export::{SvgOptions, svg};
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{FontId, Paint, Rgb8, Shape, Stop, Stroke};
-use tympan_model::text::{FontInstance, Glyph, Outline, Outlines, Run};
+use tympan_model::text::{FontInstance, Glyph, Outline, Outlines, Run, Takes};
 
 /// Sub-units in a scene unit.
 pub const U: i32 = 1024;
@@ -107,6 +107,12 @@ pub fn run(ids: &[u16], size: i32) -> Run {
         let r = n.div_euclid(1000) + i64::from(up && n.rem_euclid(1000) != 0);
         i32::try_from(r).unwrap()
     };
+    let ink = rect(
+        scaled(40, false),
+        scaled(-710, false),
+        scaled(advance, true),
+        scaled(10, true),
+    );
     Run {
         text: "x".repeat(ids.len()),
         instance: FontInstance {
@@ -124,17 +130,18 @@ pub fn run(ids: &[u16], size: i32) -> Run {
                 x: i32::try_from(i).unwrap() * 620,
                 y: 0,
                 cluster: i,
+                takes: Takes {
+                    x: false,
+                    cap: true,
+                },
             })
             .collect(),
         advance: scaled(advance, true),
         ascent: scaled(800, true),
         descent: scaled(200, true),
-        ink: rect(
-            scaled(40, false),
-            scaled(-710, false),
-            scaled(advance, true),
-            scaled(10, true),
-        ),
+        ink,
+        unfitted: ink,
+        heights: None,
     }
 }
 

@@ -57,8 +57,11 @@ impl Text {
         for (i, line) in measure.shape_lines(text, style)?.into_iter().enumerate() {
             let visible = sub(i64::from(line.advance), tracking).max(0);
             widest = widest.max(visible);
-            made.overhang.0 = made.overhang.0.max(sub(0, i64::from(line.ink.x0)));
-            made.overhang.1 = made.overhang.1.max(sub(i64::from(line.ink.x1), visible));
+            made.overhang.0 = made.overhang.0.max(sub(0, i64::from(line.unfitted.x0)));
+            made.overhang.1 = made
+                .overhang
+                .1
+                .max(sub(i64::from(line.unfitted.x1), visible));
             if i == 0 {
                 made.above = i64::from(line.ascent);
             }
@@ -66,11 +69,11 @@ impl Text {
             if i > 0 {
                 down = add(down, i64::from(line.over));
             }
-            if line.ink.x0 < line.ink.x1 && line.ink.y0 < line.ink.y1 {
-                let ink_top = add(down, i64::from(line.ink.y0));
+            if line.unfitted.x0 < line.unfitted.x1 && line.unfitted.y0 < line.unfitted.y1 {
+                let ink_top = add(down, i64::from(line.unfitted.y0));
                 let air = if line.over > 0 || deep { air(style) } else { 0 };
                 down = add(down, drop_for(floor.map(|f| add(f, air)), ink_top));
-                let lowest = add(down, i64::from(line.ink.y1));
+                let lowest = add(down, i64::from(line.unfitted.y1));
                 floor = Some(floor.map_or(lowest, |f| f.max(lowest)));
             }
             made.below = made.below.max(add(down, i64::from(line.descent)));
@@ -627,12 +630,12 @@ pub(crate) fn place(
             Flush::Right => add(inner, sub(visible_width, *visible)),
         };
         let y = add(baseline, *down);
-        if line.ink.x0 < line.ink.x1 && line.ink.y0 < line.ink.y1 {
+        if line.unfitted.x0 < line.unfitted.x1 && line.unfitted.y0 < line.unfitted.y1 {
             let r = rect(
-                add(x, i64::from(line.ink.x0)),
-                add(y, i64::from(line.ink.y0)),
-                add(x, i64::from(line.ink.x1)),
-                add(y, i64::from(line.ink.y1)),
+                add(x, i64::from(line.unfitted.x0)),
+                add(y, i64::from(line.unfitted.y0)),
+                add(x, i64::from(line.unfitted.x1)),
+                add(y, i64::from(line.unfitted.y1)),
             );
             ink = Some(ink.map_or(r, |i| {
                 rect(

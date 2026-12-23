@@ -60,11 +60,11 @@ impl Out {
         color: Rgb8,
     ) {
         let inked = |line: &Line| {
-            let run = line.shaped.ink;
+            let run = line.shaped.unfitted;
             run.x0 < run.x1 && run.y0 < run.y1
         };
         let x_of = |line: &Line| match spot.edge {
-            Some(edge) if inked(line) => sub(edge, i64::from(line.shaped.ink.x0)),
+            Some(edge) if inked(line) => sub(edge, i64::from(line.shaped.unfitted.x0)),
             _ => add(spot.anchor, line.x),
         };
         let nearest = |line: &Line| i64::from(whole(to_i32(add(spot.top, line.baseline))));
@@ -72,7 +72,7 @@ impl Out {
         let reach = |y_of: &dyn Fn(&Line) -> i64| {
             let lines = block.lines.iter().filter(|line| inked(line));
             lines.fold(None, |reach: Option<(i64, i64)>, line| {
-                let (run, y) = (line.shaped.ink, y_of(line));
+                let (run, y) = (line.shaped.unfitted, y_of(line));
                 let (y0, y1) = (add(y, i64::from(run.y0)), add(y, i64::from(run.y1)));
                 Some(reach.map_or((y0, y1), |(a, b)| (a.min(y0), b.max(y1))))
             })
@@ -94,7 +94,7 @@ impl Out {
 
         let mut ink: Option<(i64, i64, i64, i64)> = None;
         for line in block.lines.iter().filter(|line| inked(line)) {
-            let run = line.shaped.ink;
+            let run = line.shaped.unfitted;
             let (x, y) = (x_of(line), y_of(line));
             let (x0, y0) = (add(x, i64::from(run.x0)), add(y, i64::from(run.y0)));
             let (x1, y1) = (add(x, i64::from(run.x1)), add(y, i64::from(run.y1)));

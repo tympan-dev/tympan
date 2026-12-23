@@ -199,7 +199,7 @@ impl Sheet<'_> {
         what: ItemRef,
     ) {
         let origin = origin(&set, at, x, y);
-        let ink = set.line.ink;
+        let ink = set.line.unfitted;
         if ink.x0 >= ink.x1 || ink.y0 >= ink.y1 {
             return;
         }
@@ -596,7 +596,7 @@ impl Spot<'_> {
     /// Where the ink would be: as [`Sheet::label`] places it.
     fn ink(&self) -> Rect {
         let origin = origin(self.set, self.at, self.x, self.y);
-        let ink = self.set.line.ink;
+        let ink = self.set.line.unfitted;
         Rect {
             x0: origin.x.saturating_add(ink.x0),
             y0: origin.y.saturating_add(ink.y0),
@@ -611,7 +611,7 @@ fn origin(set: &Set, at: At, x: i32, y: i32) -> Point {
     let start = match at {
         At::Ink => {
             return Point {
-                x: x.saturating_sub(set.line.ink.x0),
+                x: x.saturating_sub(set.line.unfitted.x0),
                 y: whole(y),
             };
         }
@@ -1237,7 +1237,7 @@ fn titles(
         let capital = sheet
             .set("H", &text.title, &title.path, title.span)
             .map_err(one)?;
-        let reach = baseline(&capital, &text.title).saturating_add(capital.line.ink.y0);
+        let reach = baseline(&capital, &text.title).saturating_add(capital.line.unfitted.y0);
         let lift = down(reach.clamp(0, margin.top));
         let line = margin.top.saturating_sub(lift);
         let y = line.saturating_add(baseline(&set, &text.title));
@@ -1606,7 +1606,7 @@ fn drawn(
         let color = if at == bottom { base } else { grid };
         sheet.rule((x0, at), (x1, at), color);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTick(n));
-        let y = at.saturating_add(set.line.ink.y0.saturating_abs() >> 1);
+        let y = at.saturating_add(set.line.unfitted.y0.saturating_abs() >> 1);
         let right = x0.saturating_sub(10 * U);
         sheet.label(set, At::Right, right, y, kit.muted, Some(0), what);
     }
@@ -1768,7 +1768,7 @@ fn drawn(
                 .saturating_add(value.width());
             let level = end
                 .y
-                .saturating_add(value.line.ink.y0.saturating_abs() >> 1);
+                .saturating_add(value.line.unfitted.y0.saturating_abs() >> 1);
             let middle = end.x.saturating_sub(wide >> 1);
             let choices = [
                 (end.x.saturating_add(10 * U), level),
@@ -1854,7 +1854,7 @@ fn drawn(
     for (entry, y) in entries.into_iter().zip(at) {
         let (shown, color, what) = entry.name;
         let size = entry.value.as_ref().map_or(&shown, |v| &v.0);
-        let baseline = y.saturating_add(size.line.ink.y0.saturating_abs() >> 1);
+        let baseline = y.saturating_add(size.line.unfitted.y0.saturating_abs() >> 1);
         let after = x.saturating_add(shown.width()).saturating_add(6 * U);
         sheet.label(shown, At::Left, x, baseline, color, Some(0), what);
         if let Some((value, color, what)) = entry.value {

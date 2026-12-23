@@ -31,10 +31,13 @@ use tympan_model::drawing::{Bend, Dash, Drawing, Op, OpKind, Stem, bends};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
-use tympan_model::text::{FontInstance, Line as Shaped, Part, Run};
+use tympan_model::text::{FontInstance, Heights, Line as Shaped, Part, Run};
 
 /// The units of a snapped drawing in one device pixel.
 pub(crate) const PIXEL: i32 = 1024;
+
+/// Half a device pixel: the most a fitted height is over its unfitted one.
+const HALF: i32 = PIXEL >> 1;
 
 /// The most device pixels on a side of an export.
 pub const SIDE_LIMIT: u32 = 16_384;
@@ -961,19 +964,34 @@ fn scaled_line(line: &Shaped, scale: &Scale) -> Shaped {
         x1: up(r.x1),
         y1: up(r.y1),
     };
-    let mut ink = outward(line.ink);
-    let parts = line
+    let unfitted = outward(line.unfitted);
+    // The words are fitted for this size, each run by itself; a formula and what is between
+    // them stay as they are.
+    let words_only =
+        line.runs().all(|run| run.heights.is_some()) && line.runs().count() == line.parts.len();
+    let mut ink = (!words_only).then_some(unfitted);
+    let parts: Vec<Part> = line
         .parts
         .iter()
         .map(|part| match part {
-            Part::Run { at, run } => Part::Run {
-                at: scale.near_point(*at),
-                run: scaled_run(run, scale),
-            },
+            Part::Run { at, run } => {
+                let (at, run) = (scale.near_point(*at), scaled_run(run, scale));
+                let r = run.ink;
+                if r.x0 < r.x1 && r.y0 < r.y1 {
+                    let placed = Rect {
+                        x0: at.x.saturating_add(r.x0),
+                        y0: at.y.saturating_add(r.y0),
+                        x1: at.x.saturating_add(r.x1),
+                        y1: at.y.saturating_add(r.y1),
+                    };
+                    ink = Some(ink.map_or(placed, |all| union(all, placed)));
+                }
+                Part::Run { at, run }
+            }
             Part::Rule { rect } => {
                 let mut rect = outward(*rect);
                 rect.y1 = rect.y1.max(rect.y0.saturating_add(PIXEL));
-                ink = union(ink, rect);
+                ink = Some(ink.map_or(rect, |all| union(all, rect)));
                 Part::Rule { rect }
             }
         })
@@ -983,20 +1001,28 @@ fn scaled_line(line: &Shaped, scale: &Scale) -> Shaped {
         advance: up(line.advance),
         ascent: up(line.ascent),
         descent: up(line.descent),
-        ink,
+        ink: ink.unwrap_or(unfitted),
+        unfitted,
         over: up(line.over),
         under: up(line.under),
     }
 }
 
 /// A run at the export's size. Its glyphs stay in font units, so their places relative
-/// to each other do not change; the ink is that of the size drawn, rounded outward.
+/// to each other do not change; their heights are fitted to the pixels of the export, and the
+/// ink is that of the fitted letters, rounded outward.
 fn scaled_run(run: &Run, scale: &Scale) -> Run {
     let size = scale.near(run.size).max(1);
     let (num, den) = (i128::from(size), i128::from(run.size.max(1)));
     let down = |v: i32| Scale::scaled(v, num, den);
     let up = |v: i32| Scale::scaled(v.saturating_neg(), num, den).saturating_neg();
-    Run {
+    let unfitted = Rect {
+        x0: down(run.unfitted.x0),
+        y0: down(run.unfitted.y0),
+        x1: up(run.unfitted.x1),
+        y1: up(run.unfitted.y1),
+    };
+    let mut scaled = Run {
         text: run.text.clone(),
         instance: run.instance,
         upem: run.upem,
@@ -1005,13 +1031,16 @@ fn scaled_run(run: &Run, scale: &Scale) -> Run {
         advance: up(run.advance),
         ascent: up(run.ascent),
         descent: up(run.descent),
-        ink: Rect {
-            x0: down(run.ink.x0),
-            y0: down(run.ink.y0),
-            x1: up(run.ink.x1),
-            y1: up(run.ink.y1),
-        },
-    }
+        ink: unfitted,
+        unfitted,
+        // A pixel is a pixel: what an overshoot covers of one is levelled.
+        heights: run.heights.map(|heights| Heights {
+            level: true,
+            ..heights
+        }),
+    };
+    scaled.ink = scaled.painted();
+    scaled
 }
 
 fn scaled_shape(shape: &Shape<Rgb8>, scale: &Scale) -> Shape<Rgb8> {
@@ -1114,8 +1143,10 @@ fn painted(drawing_px: &Drawing) -> Painted {
 /// - A box is its snapped rectangle, and every segment, bend and arrowhead what the snapped
 ///   drawing paints; a container's symbol is its rectangle and whatever it paints past it.
 /// - A label's `rect` is the ink of its moved and scaled text, rounded outward. Its room is its
-///   snapped slot, widened by the up to one pixel the two roundings can part ink and slot by,
-///   and never past the inside of its box's border, so text pushed onto a border is G004.
+///   snapped slot, widened by what can part ink and slot: up to one pixel of the two
+///   roundings, and above and below up to a half more, by which the letters are fitted to the
+///   grid (`fit_near` of the kernel). It is never past the inside of its box's border, so text
+///   pushed onto a border is G004.
 /// - The clearance is rounded down to whole pixels: two boxes that kept it keep that much.
 ///
 /// # Errors
@@ -1156,7 +1187,10 @@ pub fn snapped_scene(
                 (None, None) => rect,
             };
             let slot = scale.rect(item.slot);
-            let mut room = union(slot, clipped(ink, grown(slot, PIXEL)));
+            let mut near = grown(slot, PIXEL);
+            near.y0 = near.y0.saturating_sub(HALF);
+            near.y1 = near.y1.saturating_add(HALF);
+            let mut room = union(slot, clipped(ink, near));
             if let Some(inner) = item.parent.and_then(|p| painted.inside.get(&p)) {
                 room = clipped(room, *inner);
             }

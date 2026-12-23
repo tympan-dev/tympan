@@ -1,7 +1,12 @@
 //! The pixel audit: the drawing matches the checked scene. Every entry of the drawing, painted
 //! alone at four pixels to a unit, leaves no ink further than a pixel outside the rectangles the
-//! kernel checked for it; the SVG's shapes lie inside them too; a PNG at several widths has no ink
-//! outside the snapped scene; and a GIF starts on the still.
+//! kernel checked for it; the SVG's shapes lie inside them too, as written and as snapped for
+//! several widths; a PNG at those widths has no ink outside the snapped scene; and a GIF starts on
+//! the still.
+//!
+//! A line of text is held to more, because its heights are fitted to the grid and so differ from
+//! the font's: no point of it, by the file's own numbers, is a hair above or below its rectangle,
+//! and it paints no pixel that its rectangle does not reach into.
 
 use std::io::Cursor;
 
@@ -10,12 +15,12 @@ use crate::support::svg::{self, B, Shape as Painted};
 use crate::support::{generate, parallel, passing, setting};
 use tympan_engine::{KitFiles, Want};
 use tympan_export::{per_metre, png, png_at, size, snapped, snapped_scene};
-use tympan_kernel::Role;
+use tympan_kernel::{Role, Scene};
 use tympan_model::chart::Kind;
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape};
-use tympan_model::text::Part;
+use tympan_model::text::{Outlines, Part, Run};
 use tympan_text::Fonts;
 
 /// Device pixels to a scene unit in the audit.
@@ -69,14 +74,19 @@ fn decode(bytes: &[u8]) -> Image {
 }
 
 impl Image {
-    /// The pixels that differ from `ground` and lie outside every rectangle grown by one pixel.
-    /// The rectangles are in sub-units, `PIXEL` to a pixel.
-    fn strays(&self, ground: Rgb8, rects: &[[i64; 4]]) -> (usize, Option<(usize, usize)>, usize) {
+    /// The pixels that differ from `ground` and lie outside every rectangle grown by `room`
+    /// pixels. The rectangles are in sub-units, `PIXEL` to a pixel.
+    fn strays(
+        &self,
+        ground: Rgb8,
+        rects: &[[i64; 4]],
+        room: i64,
+    ) -> (usize, Option<(usize, usize)>, usize) {
         let mut allowed = vec![false; self.width * self.height];
         for &[x0, y0, x1, y1] in rects {
-            let low = |v: i64| (v.div_euclid(1024) - 1).max(0) as usize;
+            let low = |v: i64| (v.div_euclid(1024) - room).max(0) as usize;
             let high =
-                |v: i64, most: usize| (((v + 1023).div_euclid(1024) + 1).max(0) as usize).min(most);
+                |v: i64, most: usize| (((v + 1023).div_euclid(1024) + room).max(0) as usize).min(most);
             for y in low(y0)..high(y1, self.height) {
                 for x in low(x0)..high(x1, self.width) {
                     allowed[y * self.width + x] = true;
@@ -97,8 +107,44 @@ impl Image {
     }
 }
 
+/// The outlines of a run as they are painted at its own size, `ZOOM` times as large, from the
+/// start of its baseline. A run enlarged by its size would be fitted anew, for that size.
+fn letters(run: &Run, fonts: &Fonts) -> Vec<PathCommand> {
+    let fitted = run.fit();
+    let along = |units: i32| {
+        let scaled = i64::from(units) * i64::from(run.size) * i64::from(ZOOM);
+        i32::try_from(scaled.div_euclid(i64::from(run.upem))).expect("on the canvas")
+    };
+    let mut path = Vec::new();
+    for glyph in &run.glyphs {
+        let place = |p: Point| {
+            let height = glyph.y + p.y;
+            Point {
+                x: along(glyph.x + p.x),
+                y: match &fitted {
+                    Some(on) => -tympan_kernel::fit(height, on, glyph.takes) * ZOOM,
+                    None => along(-height),
+                },
+            }
+        };
+        let outline = fonts.outline(run.instance, glyph.id).expect("an outline");
+        path.extend(outline.commands.iter().map(|c| moved(*c, place)));
+    }
+    path
+}
+
+fn moved(command: PathCommand, place: impl Fn(Point) -> Point) -> PathCommand {
+    match command {
+        PathCommand::MoveTo(p) => PathCommand::MoveTo(place(p)),
+        PathCommand::LineTo(p) => PathCommand::LineTo(place(p)),
+        PathCommand::QuadTo(a, p) => PathCommand::QuadTo(place(a), place(p)),
+        PathCommand::CubicTo(a, b, p) => PathCommand::CubicTo(place(a), place(b), place(p)),
+        PathCommand::Close => PathCommand::Close,
+    }
+}
+
 /// An entry `ZOOM` times as large, moved so that `from` is the origin.
-fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
+fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
     let at = |p: Point| Point {
         x: p.x * ZOOM - from.0,
         y: p.y * ZOOM - from.1,
@@ -199,27 +245,34 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
             color,
         } => {
             // The parts are placed from the line's baseline, so they grow and do not move.
-            let grown = |x: i32, y: i32| Point {
-                x: x * ZOOM,
-                y: y * ZOOM,
-            };
-            let mut line = line.clone();
-            for part in &mut line.parts {
-                match part {
-                    Part::Run { at: start, run } => {
-                        *start = grown(start.x, start.y);
-                        run.size *= ZOOM;
-                    }
+            let shapes = line.parts.iter().map(|part| Shape {
+                path: match part {
+                    Part::Run { at: start, run } => letters(run, fonts)
+                        .into_iter()
+                        .map(|c| {
+                            moved(c, |p| Point {
+                                x: p.x + start.x * ZOOM,
+                                y: p.y + start.y * ZOOM,
+                            })
+                        })
+                        .collect(),
                     Part::Rule { rect } => {
-                        let (low, high) = (grown(rect.x0, rect.y0), grown(rect.x1, rect.y1));
-                        (rect.x0, rect.y0, rect.x1, rect.y1) = (low.x, low.y, high.x, high.y);
+                        let corner = |x: i32, y: i32| own(Point { x, y });
+                        vec![
+                            PathCommand::MoveTo(corner(rect.x0, rect.y0)),
+                            PathCommand::LineTo(corner(rect.x1, rect.y0)),
+                            PathCommand::LineTo(corner(rect.x1, rect.y1)),
+                            PathCommand::LineTo(corner(rect.x0, rect.y1)),
+                            PathCommand::Close,
+                        ]
                     }
-                }
-            }
-            OpKind::Glyphs {
-                line,
+                },
+                fill: Some(Paint::Solid(*color)),
+                stroke: None,
+            });
+            OpKind::Symbol {
                 origin: at(*origin),
-                color: *color,
+                shapes: shapes.collect(),
             }
         }
         OpKind::Rule {
@@ -268,19 +321,7 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
             shapes: shapes
                 .iter()
                 .map(|shape| Shape {
-                    path: shape
-                        .path
-                        .iter()
-                        .map(|c| match *c {
-                            PathCommand::MoveTo(p) => PathCommand::MoveTo(own(p)),
-                            PathCommand::LineTo(p) => PathCommand::LineTo(own(p)),
-                            PathCommand::QuadTo(a, p) => PathCommand::QuadTo(own(a), own(p)),
-                            PathCommand::CubicTo(a, b, p) => {
-                                PathCommand::CubicTo(own(a), own(b), own(p))
-                            }
-                            PathCommand::Close => PathCommand::Close,
-                        })
-                        .collect(),
+                    path: shape.path.iter().map(|c| moved(*c, own)).collect(),
                     fill: shape.fill.as_ref().map(|paint| match paint {
                         Paint::Solid(c) => Paint::Solid(*c),
                         Paint::Linear { from, to, stops } => Paint::Linear {
@@ -320,7 +361,7 @@ pub fn alone(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<Stri
             background: NOTHING,
             ops: vec![Op {
                 item: op.item,
-                kind: zoomed(op, from),
+                kind: zoomed(op, from, fonts),
             }],
         };
         let image = decode(&png(&single, fonts).expect("a PNG of one entry"));
@@ -335,7 +376,7 @@ pub fn alone(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<Stri
                 ]
             })
             .collect();
-        let (strays, first, ink) = image.strays(NOTHING, &allowed);
+        let (strays, first, ink) = image.strays(NOTHING, &allowed, 1);
         let what = subject.placed.items().get(op.item).expect("an item");
         if strays > 0 {
             faults.push(format!(
@@ -362,21 +403,25 @@ fn units(r: Rect) -> B {
     }
 }
 
-/// The SVG's shapes, by their own numbers, lie inside the checked rectangles.
-pub fn in_the_svg(name: &str, subject: &Subject, file: &[u8], faults: &mut Vec<String>) {
-    let picture = svg::read(file, subject.placed.drawing());
-    let scene = subject.placed.scene();
+/// The SVG's shapes, by their own numbers, lie inside the rectangles of `scene`, which was
+/// checked for `drawing`.
+pub fn in_the_svg(
+    name: &str,
+    drawing: &Drawing,
+    scene: &Scene,
+    file: &[u8],
+    faults: &mut Vec<String>,
+) {
+    let picture = svg::read(file, drawing);
     // A sub-unit each way for the odd width the writer draws one thinner and for glyph scales
     // printed to ten places.
     const SLACK: f64 = 2.0 / 1024.0;
-    for (number, (op, shape)) in subject
-        .placed
-        .drawing()
-        .ops
-        .iter()
-        .zip(&picture.shapes)
-        .enumerate()
-    {
+    // Fitted heights are written as whole sub-units, so they are held to the last one.
+    const NONE: f64 = 1.0 / 1_048_576.0;
+    for (number, (op, shape)) in drawing.ops.iter().zip(&picture.shapes).enumerate() {
+        let fitted = matches!(&op.kind, OpKind::Glyphs { line, .. }
+            if line.parts.len() == 1 && line.runs().all(|run| run.fit().is_some()));
+        let upright = if fitted { NONE } else { SLACK };
         let rects: Vec<B> = op.items().map(|i| units(scene.items[i].rect)).collect();
         let inks: Vec<B> = match shape {
             Painted::Frame { rect, .. } | Painted::Shaped { rect, .. } => vec![*rect],
@@ -396,7 +441,9 @@ pub fn in_the_svg(name: &str, subject: &Subject, file: &[u8], faults: &mut Vec<S
             Painted::Blank => Vec::new(),
         };
         for ink in inks {
-            if !rects.iter().any(|r| r.holds(ink, SLACK)) {
+            if !rects.iter().any(|r| {
+                r.holds(ink, SLACK) && ink.y0 >= r.y0 - upright && ink.y1 <= r.y1 + upright
+            }) {
                 faults.push(format!(
                     "{name}: SVG element of entry {number} at {ink:?} is outside {rects:?}"
                 ));
@@ -455,7 +502,25 @@ pub fn at_width(
         .iter()
         .map(|i| [i.rect.x0, i.rect.y0, i.rect.x1, i.rect.y1].map(i64::from))
         .collect();
-    let (strays, first, _) = decode(&written).strays(on_grid.background, &rects);
+    let snapped_file = render_in(
+        source,
+        Want::SnappedSvg {
+            width: width.unwrap_or(natural),
+        },
+        files,
+    );
+    match snapped_file.artifact {
+        Some(file) => in_the_svg(
+            &format!("{name} snapped for {width:?}"),
+            &on_grid,
+            &scene,
+            &file,
+            faults,
+        ),
+        None => faults.push(format!("{name}: no SVG where there is a PNG, at {width:?}")),
+    }
+    words(name, &on_grid, &scene, fonts, faults);
+    let (strays, first, _) = decode(&written).strays(on_grid.background, &rects, 1);
     if strays > 0 {
         faults.push(format!(
             "{name}: the PNG at {width:?} has {strays} pixels outside the snapped scene, the first \
@@ -463,6 +528,52 @@ pub fn at_width(
         ));
     }
     Some(written)
+}
+
+/// Each line of text of a snapped drawing, painted alone as the PNG paints it, touches no pixel
+/// that its rectangle in the snapped scene does not reach into.
+fn words(name: &str, on_grid: &Drawing, scene: &Scene, fonts: &Fonts, faults: &mut Vec<String>) {
+    for (number, op) in on_grid.ops.iter().enumerate() {
+        let OpKind::Glyphs {
+            line,
+            origin,
+            color,
+        } = &op.kind
+        else {
+            continue;
+        };
+        let r = scene.items[op.item].rect;
+        let from = Point {
+            x: (r.x0.div_euclid(PIXEL) - MARGIN) * PIXEL,
+            y: (r.y0.div_euclid(PIXEL) - MARGIN) * PIXEL,
+        };
+        let single = Drawing {
+            width: ((r.x1 - from.x).div_euclid(PIXEL) + 1 + MARGIN) * PIXEL,
+            height: ((r.y1 - from.y).div_euclid(PIXEL) + 1 + MARGIN) * PIXEL,
+            background: NOTHING,
+            ops: vec![Op {
+                item: op.item,
+                kind: OpKind::Glyphs {
+                    line: line.clone(),
+                    origin: Point {
+                        x: origin.x - from.x,
+                        y: origin.y - from.y,
+                    },
+                    color: *color,
+                },
+            }],
+        };
+        let image = decode(&png(&single, fonts).expect("a PNG of one line"));
+        let rect = [r.x0 - from.x, r.y0 - from.y, r.x1 - from.x, r.y1 - from.y].map(i64::from);
+        let (strays, first, _) = image.strays(NOTHING, &[rect], 0);
+        if strays > 0 {
+            faults.push(format!(
+                "{name}: the text of entry {number} paints {strays} pixels its rectangle does \
+                 not reach, {} wide, the first at {first:?}",
+                on_grid.width / PIXEL
+            ));
+        }
+    }
 }
 
 /// How far the first frame of a GIF is from the still: the largest difference of a channel, and
@@ -518,7 +629,7 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
         })
         .map(|op| Op {
             item: op.item,
-            kind: zoomed(op, (0, 0)),
+            kind: zoomed(op, (0, 0), fonts),
         })
         .collect();
     let only = Drawing {
@@ -632,9 +743,13 @@ fn ink_stays_inside_what_was_checked() {
         alone(name, &subject, &fonts, &mut faults);
         of_a_chart(name, &subject, &fonts, &mut faults);
         let file = render(source, Want::Svg).artifact.expect("ok");
-        in_the_svg(name, &subject, &file, &mut faults);
+        let (drawing, scene) = (subject.placed.drawing(), subject.placed.scene());
+        in_the_svg(name, drawing, scene, &file, &mut faults);
         let mut sizes = 0;
-        for width in [None, Some(480), Some(830), Some(1245), Some(1660)] {
+        // The figure's own size, a README's, and 0.64, 1.25 and 2 pixels to a unit.
+        let units = u32::try_from(drawing.width / PIXEL).expect("a width");
+        let ratio = |percent: u32| Some(units * percent / 100);
+        for width in [None, Some(480), Some(830), ratio(64), ratio(125), ratio(200)] {
             sizes += usize::from(
                 at_width(name, source, None, &subject, &fonts, width, &mut faults).is_some(),
             );

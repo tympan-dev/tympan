@@ -14,9 +14,14 @@
 //! curve, and it also contains the path [`Outlines::outline`] returns, whose points are the
 //! same points rounded to the nearest unit. The box of the line is then converted to
 //! sub-units once, in exact integers, rounding down on the low sides and up on the high ones.
+//!
+//! That box is `Run::unfitted`. Words are painted with their heights fitted to the grid, and
+//! `Run::ink` has the top and the bottom that the kernel's fit gives the box: the fit reverses
+//! no two heights, so what held the points holds the fitted ones (T8, `docs/spec/kernel.md`).
 
 mod face;
 mod figures;
+mod heights;
 mod marks;
 pub mod math;
 mod outline;
@@ -26,7 +31,9 @@ use std::collections::BTreeMap;
 use harfrust::{Buffer, BufferFlags, ShapeOptions, ShaperFont, Tag};
 use tympan_model::geom::Rect;
 use tympan_model::kit::{Feature, FontData, FontId, MathFace, TextStyle};
-use tympan_model::text::{FontInstance, Glyph, Line, Measure, Outline, Outlines, Run, TextError};
+use tympan_model::text::{
+    FontInstance, Glyph, Heights, Line, Measure, Outline, Outlines, Run, Takes, TextError,
+};
 
 use crate::face::{Face, Located};
 use crate::figures::Figures;
@@ -168,7 +175,9 @@ impl Fonts {
 
         let infos = shaped.glyph_infos();
         let mut glyphs = Vec::with_capacity(infos.len());
-        let mut boxes: BTreeMap<u16, Option<Bounds>> = BTreeMap::new();
+        let lines = located.lines();
+        // Of each glyph, the box of its points and whether it reaches the lowercase line.
+        let mut seen: BTreeMap<u16, (Option<Bounds>, bool)> = BTreeMap::new();
         let mut ink: Option<Bounds> = None;
         // In font units; `clusters` counts the clusters already set, for the tracking.
         let (mut pen_x, mut pen_y, mut clusters) = (0_i128, 0_i128, 0_i128);
@@ -189,14 +198,26 @@ impl Fonts {
                 x: to_i32(x)?,
                 y: to_i32(y)?,
                 cluster: usize::try_from(info.cluster).map_err(|_overflow| TextError::TooLarge)?,
+                takes: Takes {
+                    x: false,
+                    cap: true,
+                },
             };
-            let bounds = match boxes.get(&id) {
-                Some(bounds) => *bounds,
+            let (bounds, reaches) = match seen.get(&id) {
+                Some(known) => *known,
                 None => {
-                    let (_, bounds) = located.draw(id).ok_or(bad)?;
-                    boxes.insert(id, bounds);
-                    bounds
+                    let (outline, bounds) = located.draw(id).ok_or(bad)?;
+                    let reaches = lines.is_some_and(|lines| heights::reaches(&outline, &lines));
+                    seen.insert(id, (bounds, reaches));
+                    (bounds, reaches)
                 }
+            };
+            let glyph = Glyph {
+                takes: Takes {
+                    x: reaches && heights::may_reach(&cased.text, glyph.cluster),
+                    ..glyph.takes
+                },
+                ..glyph
             };
             if let Some(bounds) = bounds {
                 Bounds::grow(&mut ink, bounds.moved(glyph.x, glyph.y));
@@ -217,9 +238,19 @@ impl Fonts {
         let spread = clusters.saturating_mul(tracking).saturating_mul(per_em);
         let advance = div_ceil(pen_x.saturating_mul(size).saturating_add(spread), per_em).max(0);
         let (ascender, descender) = located.line_metrics().ok_or(bad)?;
+        heights::share(&mut glyphs);
         let ink = ink.unwrap_or_default();
+        let heights = match lines {
+            Some(lines) => Some(Heights {
+                lines,
+                high: to_i32(ink.y_max.into())?,
+                low: to_i32(ink.y_min.into())?,
+                level: false,
+            }),
+            None => None,
+        };
         // Font units have y upwards and the rectangle y downwards, so the sides swap.
-        let ink = Rect::new(
+        let unfitted = Rect::new(
             to_i32(div_floor(scaled(ink.x_min, size), per_em))?,
             to_i32(div_floor(scaled(ink.y_max, size).saturating_neg(), per_em))?,
             to_i32(div_ceil(scaled(ink.x_max, size), per_em))?,
@@ -227,7 +258,7 @@ impl Fonts {
         )
         .ok_or(TextError::TooLarge)?;
 
-        Ok(Run {
+        let mut run = Run {
             text: cased.text,
             instance,
             upem,
@@ -236,8 +267,12 @@ impl Fonts {
             advance: to_i32(advance)?,
             ascent: to_i32(div_ceil(scaled(ascender.into(), size), per_em))?,
             descent: to_i32(div_ceil(scaled(descender.into(), size), per_em))?,
-            ink,
-        })
+            ink: unfitted,
+            unfitted,
+            heights,
+        };
+        run.ink = run.painted();
+        Ok(run)
     }
 }
 

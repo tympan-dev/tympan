@@ -4,7 +4,9 @@
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 //! [kernel RFC, "Types"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#types
 
-use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
+use tympan_kernel::{Fit, Rect, SUBUNITS_PER_UNIT, fit_bottom, fit_lines, fit_top};
+
+pub use tympan_kernel::{Lines, Takes, fit};
 
 use crate::geom::{PathCommand, Point};
 use crate::kit::{FontId, TextStyle};
@@ -37,6 +39,25 @@ pub struct Glyph {
     pub y: i32,
     /// The byte of [`Run::text`] it comes from, for selectable text.
     pub cluster: usize,
+    /// Which of the lines of its cut it is moved to where its run is fitted.
+    pub takes: Takes,
+}
+
+/// What the heights of a run of words are fitted by ([type RFC, "Fitted heights"]), in font
+/// units above the baseline.
+///
+/// [type RFC, "Fitted heights"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#fitted-heights
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Heights {
+    /// The lines of the cut, measured from its outlines.
+    pub lines: Lines,
+    /// No outline point of the run is higher.
+    pub high: i32,
+    /// No outline point of the run is lower.
+    pub low: i32,
+    /// Whether an overshoot too small to be a curve is levelled: in a drawing whose unit is a
+    /// device pixel, and not in one that is shown at any size.
+    pub level: bool,
 }
 
 /// One shaped line, the same for measuring and for drawing ([architecture RFC, "Pipeline"]).
@@ -47,6 +68,10 @@ pub struct Glyph {
 /// `ascent` and `descent` are the font's, both positive: layout stacks and aligns lines with
 /// these three. `ink` is what the kernel is told the line paints; it may leave the advance
 /// box, as an overhanging `j` does.
+///
+/// Words are painted with their heights fitted to the grid ([`Run::fit`]) and `ink` is that of
+/// the fitted outlines. Room is made for the letters as the font draws them, `unfitted`, so
+/// that no layout depends on where a grid happens to lie. The two differ in height alone.
 ///
 /// [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -67,8 +92,50 @@ pub struct Run {
     pub ascent: i32,
     /// Below the baseline.
     pub descent: i32,
-    /// Contains every glyph outline: sub-units from the start of the baseline, y downwards.
+    /// Contains every glyph outline as it is painted: sub-units from the start of the
+    /// baseline, y downwards.
     pub ink: Rect,
+    /// The same of the outlines as the font has them, which layout measures by.
+    pub unfitted: Rect,
+    /// What its heights are fitted by; `None` for what is never fitted, as a formula's glyphs,
+    /// whose places come from the math font.
+    pub heights: Option<Heights>,
+}
+
+/// The least height of capitals, in pixels, that are fitted: smaller type gains nothing.
+const LEAST_CAPITALS: i64 = 4;
+
+impl Run {
+    /// How the heights of this run are fitted at its size: every point of its outlines is
+    /// painted where [`tympan_kernel::fit`] puts it by this, with what its glyph takes. `None`
+    /// when they are painted as the font has them.
+    #[must_use]
+    pub fn fit(&self) -> Option<Fit> {
+        let heights = self.heights?;
+        let upem = i32::from(self.upem);
+        let capitals = i64::from(heights.lines.cap).saturating_mul(i64::from(self.size));
+        let least = LEAST_CAPITALS
+            .saturating_mul(i64::from(SUBUNITS_PER_UNIT))
+            .saturating_mul(i64::from(upem));
+        if capitals < least {
+            return None;
+        }
+        fit_lines(&heights.lines, self.size, upem, heights.level)
+    }
+
+    /// `unfitted` as it is painted at this run's size: its top and bottom are the highest and
+    /// the lowest that the fit puts any letter's.
+    #[must_use]
+    pub fn painted(&self) -> Rect {
+        match (self.heights, self.fit()) {
+            (Some(heights), Some(fit)) if self.unfitted.y0 < self.unfitted.y1 => Rect {
+                y0: fit_top(heights.high, &fit).saturating_neg(),
+                y1: fit_bottom(heights.low, &fit).saturating_neg(),
+                ..self.unfitted
+            },
+            _ => self.unfitted,
+        }
+    }
 }
 
 /// One line as it is drawn: the runs and rules on one baseline ([math RFC, "The contract"]).
@@ -89,8 +156,10 @@ pub struct Line {
     pub ascent: i32,
     /// Below the baseline.
     pub descent: i32,
-    /// Contains every glyph outline and rule.
+    /// Contains every glyph outline and rule as they are painted.
     pub ink: Rect,
+    /// The same with the letters as the font has them, which layout measures by.
+    pub unfitted: Rect,
     /// How much of the ascent is above that of the style's words: a formula that is taller
     /// than its line, which the line box grows by. Zero for words.
     pub over: i32,
@@ -141,6 +210,7 @@ impl From<Run> for Line {
             ascent: run.ascent,
             descent: run.descent,
             ink: run.ink,
+            unfitted: run.unfitted,
             over: 0,
             under: 0,
             parts: vec![Part::Run {
@@ -258,7 +328,7 @@ pub struct Outline {
 pub fn capitals(measure: &dyn Measure, style: &TextStyle) -> i32 {
     measure
         .shape("H", style)
-        .map_or(0, |capital| capital.ink.y0.saturating_neg().max(0))
+        .map_or(0, |capital| capital.unfitted.y0.saturating_neg().max(0))
 }
 
 /// The whole scene unit nearest `y`, where every baseline stands; a tie goes down the page

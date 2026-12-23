@@ -63,7 +63,8 @@ $ tympan render f.toml -o f.gif --width 830          # the edges traced in their
 - Rasterising uses `zeno` for exact-area coverage and the `png` crate for the file. PNGs are
   8-bit RGB, sRGB, with an `sRGB` chunk. Antialiasing is greyscale, composited on the sRGB values;
   text that is lighter than its ground is mixed as light, by the size of its type
-  ([type RFC, "Light text"](2026-12-23-type-on-the-grid.md#light-text)). Glyphs are not hinted.
+  ([type RFC, "Light text"](2026-12-23-type-on-the-grid.md#light-text)). The heights letters
+  share are fitted to pixel edges, as under Snapping; glyphs are not hinted otherwise.
 - A PNG states its density in a `pHYs` chunk, in pixels to a metre, so that a program which
   places an image by its density (Typst, LaTeX, a word processor) shows it at the size of the
   figure whatever its scale: one unit of the figure to a CSS pixel, 96 to the inch, so 3780 at
@@ -101,9 +102,12 @@ coordinate `c` to the device pixel `round(c * P / W)`, in integers, ties upward.
 - **Widths survive.** A stroke's width is snapped to a whole number of pixels, at least one.
 - **Joined things stay joined.** Equal coordinates snap equally, so a route still meets its port
   and corners still close. Order is preserved, so things that did not overlap still do not.
-- **Text is moved, never distorted.** A text block's baseline and left edge are snapped as a
-  whole; glyphs keep their measured positions relative to each other. Glyph edges are
-  antialiased, as they should be.
+- **Text is moved, and only its heights are fitted.** A text block's baseline and left edge are
+  snapped as a whole; glyphs keep their measured positions relative to each other. The top of
+  the lowercase and the top of the capitals go to the nearest pixel edge
+  ([type RFC, "Fitted heights"](2026-12-23-type-on-the-grid.md#fitted-heights)), and the ink of
+  the fitted letters is what the snapped scene holds. Glyph edges are antialiased, as they
+  should be.
 - **Nothing moves more than half a device pixel.** The one exception is a line of a text block
   that the rounding would bring onto the line above: it goes further down by whole pixels, and
   the label's ink is checked where it then lies.
@@ -259,6 +263,9 @@ assertions above, and the pixel audit that ties the drawing to the checked scene
 
 ## Decision log
 
+- 2026-12-23: The heights letters share are fitted to the grid, in the default SVG for the
+  figure's own size and in every snapped output for its size, as the type RFC says (#189).
+  Accepted under the owner's delegation.
 - 2026-12-23: A PNG states its density (`pHYs`), and light text on dark is mixed as the type RFC
   says: as light from 14 pixels of type up, with the raised coverage kept for 9 pixels and under
   (#193, #187). Accepted under the owner's delegation.

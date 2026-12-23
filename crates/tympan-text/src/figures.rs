@@ -57,13 +57,16 @@ impl Figures {
         };
         let up = |v: i32| down(v.saturating_neg()).saturating_neg();
         let to = |v: i64| i32::try_from(v).unwrap_or(i32::MAX);
-        if let Some(ink) = Rect::new(
-            run.ink.x0.saturating_add(to(down(least))),
-            run.ink.y0,
-            run.ink.x1.saturating_add(to(up(most))),
-            run.ink.y1,
-        ) {
-            run.ink = ink;
+        // The digits move sideways only, as they are drawn and as they are painted.
+        for ink in [&mut run.ink, &mut run.unfitted] {
+            if let Some(wider) = Rect::new(
+                ink.x0.saturating_add(to(down(least))),
+                ink.y0,
+                ink.x1.saturating_add(to(up(most))),
+                ink.y1,
+            ) {
+                *ink = wider;
+            }
         }
         run.advance = run.advance.saturating_add(to(up(moved)));
     }
@@ -73,7 +76,7 @@ impl Figures {
 mod tests {
     use tympan_model::geom::Rect;
     use tympan_model::kit::FontId;
-    use tympan_model::text::{FontInstance, Glyph, Run};
+    use tympan_model::text::{FontInstance, Glyph, Run, Takes};
 
     use super::Figures;
 
@@ -85,6 +88,10 @@ mod tests {
             x,
             y: 0,
             cluster: 0,
+            takes: Takes {
+                x: false,
+                cap: true,
+            },
         };
         let mut run = Run {
             text: "1,1".to_owned(),
@@ -100,6 +107,8 @@ mod tests {
             ascent: 800,
             descent: 200,
             ink: Rect::new(0, -700, 800, 0).expect("a rectangle"),
+            unfitted: Rect::new(0, -700, 800, 0).expect("a rectangle"),
+            heights: None,
         };
         let figures = Figures::new(&[('0', 2, 600), ('1', 1, 300)]);
         assert!(!figures.even_already());
