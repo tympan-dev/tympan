@@ -22,6 +22,12 @@ theorem slice_get_spec {α : Type} (s : Slice α) (i : Usize) :
     core.slice.index.Usize.get, WP.spec_ok]
   rfl
 
+theorem slice_get_eq {α : Type} (s : Slice α) (i : Usize) :
+    core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice α) s i = ok (s.val[i.val]?) := by
+  simp only [core.slice.Slice.get, core.slice.index.SliceIndexUsizeSlice,
+    core.slice.index.Usize.get]
+  rfl
+
 theorem sat_add_val (a b : Usize) :
     (core.num.Usize.saturating_add a b).val = min Usize.max (a.val + b.val) := by
   unfold core.num.Usize.saturating_add UScalar.saturating_add
