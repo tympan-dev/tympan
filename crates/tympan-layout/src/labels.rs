@@ -5,6 +5,9 @@
 //! farther from it than its own. The leg is the one the router made room on; the others follow,
 //! longest first. A label with no clear place is put where it belongs all the same, and the
 //! checker says what it runs into: it is never left out.
+//!
+//! A label of an end (`from_label`, `to_label`) is placed the same way but next to that end: as
+//! near it as is clear, on the leg that ends there or, failing that, the one after.
 
 use std::cmp::Reverse;
 
@@ -121,6 +124,8 @@ pub(crate) struct Wanted<'a> {
     pub home: Option<(i64, i64)>,
     /// The leg the figure names, counted from 0.
     pub forced: Option<usize>,
+    /// The end the label belongs next to: true for `to`; `None` for the edge's own label.
+    pub end: Option<bool>,
     pub stroke: i64,
     pub gap: i64,
     pub margin: i64,
@@ -325,6 +330,87 @@ fn legs(points: &[(i64, i64)]) -> Vec<Leg> {
         .collect()
 }
 
+/// The allowed start in `low..=high` nearest to `wanted`.
+fn nearest_start(wanted: i64, low: i64, high: i64, forbidden: &[(i64, i64)]) -> Option<i64> {
+    let allowed =
+        |at: i64| low <= at && at <= high && !forbidden.iter().any(|&(a, b)| a < at && at < b);
+    forbidden
+        .iter()
+        .flat_map(|&(a, b)| [a, b])
+        .chain([wanted, low, high])
+        .flat_map(|at| [floor_whole(at), at])
+        .filter(|&at| allowed(at))
+        .min_by_key(|&at| (sub(at, wanted).saturating_abs(), at))
+}
+
+/// The place for the label of one end: on the leg at that end, else on the next, as near the
+/// end as is clear and never more than its own length further off.
+fn end_spot(
+    out: &Out,
+    containers: &dyn Fn(usize) -> bool,
+    canvas: Rect,
+    wanted: &Wanted<'_>,
+    to: bool,
+) -> Option<Spot> {
+    let mut all = legs(wanted.points);
+    if to {
+        all.reverse();
+    }
+    // Where on a leg the label starts when it is as near the end as it may be.
+    let near = |leg: Leg| {
+        let free = wanted.free(leg, wanted.gap);
+        let length = wanted.along(leg);
+        let rising = if leg.level() {
+            leg.from.0 <= leg.to.0
+        } else {
+            leg.from.1 <= leg.to.1
+        };
+        if rising == to {
+            (sub(free.1, length), free)
+        } else {
+            (free.0, free)
+        }
+    };
+    let open = opened(canvas, wanted);
+    for &leg in all.iter().take(2) {
+        let (start, free) = near(leg);
+        let length = wanted.along(leg);
+        let low = free.0.max(sub(start, length));
+        let high = sub(free.1, length).min(add(start, length));
+        for canvas in [canvas, open] {
+            for first_side in [true, false] {
+                let blocked = forbidden(out, containers, canvas, wanted, leg, first_side);
+                if let Some(start) = nearest_start(start, low, high, &blocked) {
+                    return Some(Spot {
+                        leg,
+                        first_side,
+                        start,
+                        length,
+                    });
+                }
+            }
+        }
+    }
+    // Nowhere clear: where it belongs, for the checker to say what it meets.
+    let &leg = all.first()?;
+    Some(Spot {
+        leg,
+        first_side: true,
+        start: floor_whole(near(leg).0),
+        length: wanted.along(leg),
+    })
+}
+
+/// The canvas widened or deepened by a label's size.
+fn opened(canvas: Rect, wanted: &Wanted<'_>) -> Rect {
+    rect(
+        i64::from(canvas.x0),
+        i64::from(canvas.y0),
+        add(i64::from(canvas.x1), wanted.text.width),
+        add(i64::from(canvas.y1), wanted.text.height()),
+    )
+}
+
 /// The clear place for a label, or else the place it belongs.
 fn spot(
     out: &Out,
@@ -332,6 +418,9 @@ fn spot(
     canvas: Rect,
     wanted: &Wanted<'_>,
 ) -> Option<Spot> {
+    if let Some(to) = wanted.end {
+        return end_spot(out, containers, canvas, wanted, to);
+    }
     let all = legs(wanted.points);
     let preferred = wanted.forced.unwrap_or(wanted.leg);
     let mut order: Vec<usize> = (0..all.len()).collect();
@@ -353,12 +442,7 @@ fn spot(
     };
     // The full margins first; then only the gap off each end; then a canvas that may be
     // widened or deepened, which a label beside a line at its edge needs.
-    let open = rect(
-        i64::from(canvas.x0),
-        i64::from(canvas.y0),
-        add(i64::from(canvas.x1), wanted.text.width),
-        add(i64::from(canvas.y1), wanted.text.height()),
-    );
+    let open = opened(canvas, wanted);
     for (margin, canvas) in [
         (wanted.margin, canvas),
         (wanted.gap, canvas),
@@ -489,7 +573,9 @@ pub(crate) fn place(
             parent,
             edge: Some(wanted.edge),
         },
-        ItemRef::EdgeLabel(wanted.number),
+        wanted.end.map_or(ItemRef::EdgeLabel(wanted.number), |to| {
+            ItemRef::EndLabel(wanted.number, to)
+        }),
     );
     for (run, x, y) in placed {
         if !run.glyphs.is_empty() {

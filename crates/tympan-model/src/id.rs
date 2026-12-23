@@ -56,6 +56,8 @@ pub enum ItemRef {
     Edge(usize),
     /// An edge's label.
     EdgeLabel(usize),
+    /// The label next to one end of an edge: true for the one at `to`.
+    EndLabel(usize, bool),
     /// An arrowhead or other mark an edge paints.
     EdgeMark(usize),
     /// A label of a chart; the chart's box is [`ItemRef::Box`].
@@ -98,6 +100,8 @@ impl fmt::Display for ItemRef {
             ItemRef::BoxNote(name) => write!(f, "{name}.note"),
             ItemRef::Edge(n) => write!(f, "edge[{n}]"),
             ItemRef::EdgeLabel(n) => write!(f, "edge[{n}].label"),
+            ItemRef::EndLabel(n, false) => write!(f, "edge[{n}].from_label"),
+            ItemRef::EndLabel(n, true) => write!(f, "edge[{n}].to_label"),
             ItemRef::EdgeMark(n) => write!(f, "edge[{n}].mark"),
             ItemRef::Chart(name, part) => match part {
                 ChartPart::Subtitle => write!(f, "{name}.subtitle"),

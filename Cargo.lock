@@ -415,6 +415,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 name = "tympan"
 version = "0.0.0"
 dependencies = [
+ "png",
  "serde_json",
  "tympan-engine",
 ]
@@ -490,6 +491,8 @@ dependencies = [
 name = "tympan-source"
 version = "0.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "toml",
  "toml_parser",
  "tympan-model",

@@ -51,7 +51,9 @@ to_label = "0..*"
 ### Hues
 
 `iris`, `blue`, `cyan`, `jade`, `green`, `orange`, `red`, `pink`, and `slate` for what names no
-colour. The first four and slate are unchanged, byte for byte. Amber and yellow were tried and
+colour. Jade, orange and slate are unchanged. Iris and blue moved a little (#7846ED to #6D37DF
+and #2470FA to #1E79FF; dark lines #9F88FF to #A772FD and #659CFF to #7CAEFF) so that they can
+be told apart. Amber and yellow were tried and
 left out: a line must be 3 to 1 against white (WCAG 1.4.11), and at that lightness yellow is
 olive brown. A second violet was left out for sitting on top of iris.
 
@@ -65,10 +67,12 @@ Tests hold these, in both themes:
   is Euclidean distance in OKLab times 100, after Machado, Oliveira and Fernandes (2009),
   severity 1.0, applied to linear sRGB.
 
-This does not make hue safe as the only channel. Under deuteranopia iris and blue, both older
-than this RFC, are all but one colour (0.3 apart in the dark theme), and no set of eight hues
-stays far apart for every reader. Every box and line can carry text, and the line styles give a
-second channel.
+- **iris and blue**, neighbours in hue, are at least 15 apart in normal vision and 8 under each
+  dichromacy.
+
+This does not make hue safe as the only channel: no set of eight hues stays far apart for every
+reader, and pairs among the older hues are held to no floor but the one above. Every box and line
+can carry text, and the line styles give a second channel.
 
 ### Line styles
 
@@ -158,8 +162,10 @@ stays inside the rectangle.
 ### End labels
 
 `from_label`, `to_label`: a short text in the `edge` role beside the line, next to its end. It is
-an ordinary label item, so it is checked against every box, label and line like the label in the
-middle. Placing it is layout's work.
+an ordinary label item (`edge[3].from_label`, `edge[3].to_label`), so it is checked against
+every box, label and line like the label in the middle. Layout places it as near its end as is
+clear, on the leg at that end or the next, and widens the gap a box faces where that leg is too
+short for it. `label_at` and `label_offset` do not move it.
 
 ### What charts take from the kit
 
@@ -219,7 +225,7 @@ the triangle's do, and the head is drawn from them.
 
 ## Compatibility and reversibility
 
-Existing figures draw the same pixels. Adding to the kit changes its digest, and with it the
+Existing figures keep their geometry; those in iris or blue change shade. Adding to the kit changes its digest, and with it the
 digest recorded in committed images and the prefix of the ids in SVG files, so `md check` asks
 for those to be rendered again. The new keys are optional. The names are part of the source
 format, which freezes at 0.1.0.
@@ -260,3 +266,5 @@ None that blocks acceptance.
 - 2026-12-23: Accepted under the owner's delegation (#86): the four hues, the names of styles,
   heads and shapes, one head box per style, ports only where the outline meets the rectangle, and
   the kernel left as it is. Open to the owner's revision.
+- 2026-12-23: Iris and blue moved apart, the smallest change found that reaches 15 and 8. The
+  owner sees the gallery before and after before it is merged.
