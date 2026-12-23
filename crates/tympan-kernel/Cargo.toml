@@ -12,4 +12,28 @@ publish.workspace = true
 tier = "kernel"
 layer = "kernel"
 
+# What Charon leaves out of the translation the proofs are about. Aeneas has no model of
+# `Option`'s `==` or `Debug`, so derived impls that reach them would be axioms. Excluded here:
+# every derived `Debug`, and `PartialEq`/`Eq` of the types holding an `Option`. Only tests and
+# other crates use these; kernel code compares such values field by field (AGENTS.md, "Writing
+# kernel code that translates"), and the translation stage fails if it does not.
+[package.metadata.charon]
+exclude = [
+    "{impl core::fmt::Debug for _}",
+    "{impl core::cmp::PartialEq<_> for tympan_kernel::scene::Item}",
+    "{impl core::cmp::Eq for tympan_kernel::scene::Item}",
+    "{impl core::cmp::PartialEq<_> for tympan_kernel::scene::Edge}",
+    "{impl core::cmp::Eq for tympan_kernel::scene::Edge}",
+    "{impl core::cmp::PartialEq<_> for tympan_kernel::scene::Allow}",
+    "{impl core::cmp::Eq for tympan_kernel::scene::Allow}",
+    "{impl core::cmp::PartialEq<_> for tympan_kernel::scene::Finding}",
+    "{impl core::cmp::Eq for tympan_kernel::scene::Finding}",
+    "{impl core::cmp::PartialEq<_> for tympan_kernel::scene::Scene}",
+    "{impl core::cmp::Eq for tympan_kernel::scene::Scene}",
+    "{impl core::cmp::PartialEq<_> for tympan_kernel::scene::Admitted}",
+    "{impl core::cmp::Eq for tympan_kernel::scene::Admitted}",
+    "{impl core::cmp::PartialEq<_> for tympan_kernel::tracks::Track}",
+    "{impl core::cmp::Eq for tympan_kernel::tracks::Track}",
+]
+
 [dependencies]

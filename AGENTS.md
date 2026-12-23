@@ -18,7 +18,8 @@ and says which issues can run at the same time.
 ## Build and test
 
 ```
-scripts/gate              # dependency policy, fmt, clippy -D warnings, tests, cargo tauten check, empty baseline, RFC front matter
+scripts/gate              # dependency policy, fmt, clippy -D warnings, tests, cargo tauten check, empty baseline, proof record, RFC front matter
+scripts/proofs            # after any kernel or proofs/ change: refresh, commit, run, commit proofs/claims.json
 cargo tauten check        # must report 0 errors; tauten-baseline.json is empty and never grows
 ```
 
@@ -35,8 +36,9 @@ Needs Rust 1.98.0, cargo-tauten 0.10.x, cargo-deny and Python 3.11+. The gate ru
    a real overlap into `ok` is a bug, however small.
 3. **Kernel code** (`tympan-kernel`): `no_std`, no dependencies, no floats, no `as` casts, no
    `unwrap`, no indexing, no closures or iterator chains; owned data; `while` over `get`. It must
-   stay inside what Charon and Aeneas translate. Never weaken a theorem, a mutant or a test to
-   pass; say what is proved and what is only tested (`docs/spec/kernel.md` is the record).
+   stay inside what Charon and Aeneas translate, without axioms: follow "Writing kernel code
+   that translates" below. Never weaken a theorem, a mutant or a test to pass; say what is
+   proved and what is only tested (`docs/spec/kernel.md` is the record).
 4. **Stage crates do not depend on each other.** `source`, `kit`, `text`, `layout` and `export`
    depend on `tympan-model` (and the kernel where the RFC says so). A type two stages share goes
    in the model. Only `tympan-engine` wires stages together; only `tympan` touches files.
@@ -56,6 +58,24 @@ Needs Rust 1.98.0, cargo-tauten 0.10.x, cargo-deny and Python 3.11+. The gate ru
     `NOTICE.md`, in the same change.
 12. Docs, the diagnostics catalogue, the CHANGELOG and the RFC's `implementation` field are
     updated in the same change as the behaviour.
+
+## Writing kernel code that translates
+
+`cargo clippy` and `cargo test` accept code that Charon and Aeneas cannot use. Each of these
+has been seen to fail; run `scripts/proofs extract` to find out before the full gate does.
+
+| Do not write | Because | Write instead |
+|---|---|---|
+| A parameter or local named like a kernel module: `check`, `geom`, `route`, `scene`, `tracks`, `snap`, `print` | It shadows the generated namespace and the Lean does not compile | `whole`, `rows`, or another word that is not a Lean keyword (`given` is one) |
+| `==` or `!=` on an `Option`, also through a derived `PartialEq` of a type holding one | Aeneas has no model: an axiom, which the audit refuses | `match`, `matches!`, or a helper such as `scene::same_index` |
+| `?` on an `Option` (on a `Result` it is fine) | An axiom | `match` or `if let` |
+| `let x = a == b \|\| c == d;` (or with `&&`) of comparisons | Aeneas emits a `Prop` where a `bool` is needed | A small function that returns the expression |
+| `(-LIMIT..=LIMIT).contains(&x)` | Charon refuses the negated constant in the range | Two comparisons |
+| `Option::copied`-style library helpers, `i64::pow` and other methods Aeneas does not model | An axiom | The `match` or the literal |
+
+A derived `Debug`, or `PartialEq` on a type holding an `Option`, is for tests and callers only:
+list it in `exclude` under `[package.metadata.charon]` in the kernel's `Cargo.toml`. A new
+`pub mod` needs nothing: the whole crate is translated.
 
 ## Issues, milestones, RFCs
 

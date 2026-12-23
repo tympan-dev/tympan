@@ -49,5 +49,6 @@ const _: () = {
     assert!(limit.checked_mul(SCALE_LIMIT * 4).is_some());
     // 1/1024 = 0.0009765625 exactly: every sub-unit count is a decimal of at most ten places.
     assert!(SUBUNITS_PER_UNIT == 1 << 10);
-    assert!(10_i64.pow(10) % (1 << 10) == 0);
+    let ten_places: i64 = 10_000_000_000;
+    assert!(ten_places % (1 << 10) == 0);
 };

@@ -5,8 +5,8 @@
 # Needs: Rust 1.98.0 with rustfmt and clippy, cargo-tauten 0.10.x, cargo-deny, Python 3.11+.
 # Runs offline: fetch crates and the advisory database beforehand (CONTRIBUTING.md).
 #
-# There is no proof stage yet because there are no proofs: it is added with proofs/ (see the
-# 0.1.0 milestone) and must then fail when a recorded claim is stale or unproved.
+# The proof stage only reads the committed record (no Docker): it fails when a recorded claim
+# is stale or unproved. `scripts/proofs` produces the record.
 set -eu
 cd "$(dirname "$0")/.."
 export CARGO_NET_OFFLINE=true
@@ -23,6 +23,7 @@ import json, sys
 if json.load(open("tauten-baseline.json")).get("entries"):
     sys.exit("tauten-baseline.json is not empty: the baseline never grows")
 PY
+step "proof record (fresh and proved)"; scripts/proofs check
 step "stage crates stay independent"; python3 scripts/check_star.py
 step "process files"
 python3 scripts/rfc_frontmatter.py --self-test

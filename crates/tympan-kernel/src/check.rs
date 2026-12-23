@@ -18,32 +18,32 @@ use alloc::vec::Vec;
 
 use crate::geom::{self, Rect};
 use crate::route::check_routes;
-use crate::scene::{Admitted, Allow, Finding, Item, Role, Rule, Scene};
+use crate::scene::{Admitted, Allow, Finding, Item, Role, Rule, Scene, same_index};
 
 /// Every violation in the scene that no exception excuses, then every exception that excuses
 /// nothing. Empty means `ok`. Sorted by `(rule, a, b)`.
 #[must_use]
 pub fn check(admitted: &Admitted) -> Vec<Finding> {
-    let scene = admitted.scene();
+    let whole = admitted.scene();
     let mut violations: Vec<Finding> = Vec::new();
-    outside_canvas(scene, &mut violations);
-    outside_parent(scene, &mut violations);
-    box_overlap(scene, &mut violations);
-    label_overflow(scene, &mut violations);
-    label_collision(scene, &mut violations);
+    outside_canvas(whole, &mut violations);
+    outside_parent(whole, &mut violations);
+    box_overlap(whole, &mut violations);
+    label_overflow(whole, &mut violations);
+    label_collision(whole, &mut violations);
     check_routes(admitted, &mut violations);
-    let mut findings = unexcused(scene, &violations);
-    unused_allows(scene, &violations, &mut findings);
+    let mut findings = unexcused(whole, &violations);
+    unused_allows(whole, &violations, &mut findings);
     findings
 }
 
 /// G001: the room of an item is not inside the canvas. `dx` and `dy` are how far it sticks out,
 /// on the worse side of each axis.
-fn outside_canvas(scene: &Scene, out: &mut Vec<Finding>) {
+fn outside_canvas(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
-    while i < scene.items.len() {
-        if let Some(item) = scene.items.get(i) {
-            require_inside(Rule::OutsideCanvas, i, None, scene.canvas, room(*item), out);
+    while i < whole.items.len() {
+        if let Some(item) = whole.items.get(i) {
+            require_inside(Rule::OutsideCanvas, i, None, whole.canvas, room(*item), out);
         }
         i = i.saturating_add(1);
     }
@@ -51,20 +51,20 @@ fn outside_canvas(scene: &Scene, out: &mut Vec<Finding>) {
 
 /// G002: the room of a box or a label is not inside its parent's `rect`. The finding names the
 /// child and then the parent.
-fn outside_parent(scene: &Scene, out: &mut Vec<Finding>) {
+fn outside_parent(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
-    while i < scene.items.len() {
-        if let Some(item) = scene.items.get(i) {
-            inside_parent(scene, i, *item, out);
+    while i < whole.items.len() {
+        if let Some(item) = whole.items.get(i) {
+            inside_parent(whole, i, *item, out);
         }
         i = i.saturating_add(1);
     }
 }
 
-fn inside_parent(scene: &Scene, i: usize, item: Item, out: &mut Vec<Finding>) {
+fn inside_parent(whole: &Scene, i: usize, item: Item, out: &mut Vec<Finding>) {
     if (item.role == Role::Box || item.role == Role::Label)
         && let Some(p) = item.parent
-        && let Some(parent) = scene.items.get(p)
+        && let Some(parent) = whole.items.get(p)
     {
         require_inside(
             Rule::OutsideParent,
@@ -80,13 +80,13 @@ fn inside_parent(scene: &Scene, i: usize, item: Item, out: &mut Vec<Finding>) {
 /// G003: two boxes, neither an ancestor of the other, are closer than the clearance on both
 /// axes. `dx` and `dy` are the missing clearance, which for overlapping boxes is the clearance
 /// plus the depth of the overlap.
-fn box_overlap(scene: &Scene, out: &mut Vec<Finding>) {
+fn box_overlap(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
-    while i < scene.items.len() {
-        if let Some(item) = scene.items.get(i)
+    while i < whole.items.len() {
+        if let Some(item) = whole.items.get(i)
             && item.role == Role::Box
         {
-            overlaps_of(scene, i, item.rect, out);
+            overlaps_of(whole, i, item.rect, out);
         }
         i = i.saturating_add(1);
     }
@@ -94,14 +94,14 @@ fn box_overlap(scene: &Scene, out: &mut Vec<Finding>) {
 
 /// The G003 findings between box `i` and the boxes after it. A later item is never an ancestor
 /// of an earlier one, so one direction of the ancestor test is enough.
-fn overlaps_of(scene: &Scene, i: usize, rect: Rect, out: &mut Vec<Finding>) {
+fn overlaps_of(whole: &Scene, i: usize, rect: Rect, out: &mut Vec<Finding>) {
     let mut j = i.saturating_add(1);
-    while j < scene.items.len() {
-        if let Some(other) = scene.items.get(j)
+    while j < whole.items.len() {
+        if let Some(other) = whole.items.get(j)
             && other.role == Role::Box
-            && !is_ancestor(scene, i, j)
+            && !is_ancestor(whole, i, j)
         {
-            require_apart(scene.clearance, i, j, rect, other.rect, out);
+            require_apart(whole.clearance, i, j, rect, other.rect, out);
         }
         j = j.saturating_add(1);
     }
@@ -123,10 +123,10 @@ fn require_apart(clearance: i32, i: usize, j: usize, a: Rect, b: Rect, out: &mut
 
 /// G004: a label's ink is not inside its slot. `dx` and `dy` are how far it sticks out, on the
 /// worse side of each axis.
-fn label_overflow(scene: &Scene, out: &mut Vec<Finding>) {
+fn label_overflow(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
-    while i < scene.items.len() {
-        if let Some(item) = scene.items.get(i)
+    while i < whole.items.len() {
+        if let Some(item) = whole.items.get(i)
             && item.role == Role::Label
         {
             require_inside(Rule::LabelOverflow, i, None, item.slot, item.rect, out);
@@ -138,23 +138,23 @@ fn label_overflow(scene: &Scene, out: &mut Vec<Finding>) {
 /// G005: the room of a label meets the room of another label, or a box foreign to the label.
 /// `dx` and `dy` are the size of the common rectangle. Two labels are named lower index first; a
 /// label and a box are named label first.
-fn label_collision(scene: &Scene, out: &mut Vec<Finding>) {
+fn label_collision(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
-    while i < scene.items.len() {
-        if let Some(item) = scene.items.get(i)
+    while i < whole.items.len() {
+        if let Some(item) = whole.items.get(i)
             && item.role == Role::Label
         {
-            collisions_of(scene, i, room(*item), out);
+            collisions_of(whole, i, room(*item), out);
         }
         i = i.saturating_add(1);
     }
 }
 
-fn collisions_of(scene: &Scene, i: usize, label: Rect, out: &mut Vec<Finding>) {
+fn collisions_of(whole: &Scene, i: usize, label: Rect, out: &mut Vec<Finding>) {
     let mut j: usize = 0;
-    while j < scene.items.len() {
-        if let Some(other) = scene.items.get(j)
-            && obstructs(scene, i, j, other.role)
+    while j < whole.items.len() {
+        if let Some(other) = whole.items.get(j)
+            && obstructs(whole, i, j, other.role)
             && let Some(common) = geom::intersection(label, room(*other))
         {
             out.push(Finding {
@@ -171,29 +171,29 @@ fn collisions_of(scene: &Scene, i: usize, label: Rect, out: &mut Vec<Finding>) {
 
 /// Whether item `j` is one that label `i` must stay clear of, and this is the turn to say so:
 /// a later label (an earlier one has already been paired with `i`) or a foreign box.
-fn obstructs(scene: &Scene, i: usize, j: usize, role: Role) -> bool {
+fn obstructs(whole: &Scene, i: usize, j: usize, role: Role) -> bool {
     match role {
         Role::Label => i < j,
-        Role::Box => !is_ancestor(scene, j, i),
+        Role::Box => !is_ancestor(whole, j, i),
         Role::Segment | Role::Mark => false,
     }
 }
 
 /// Whether item `a` is reached from item `d` by following `parent` one or more times. Parents
 /// come before their children, so the walk ends.
-pub(crate) fn is_ancestor(scene: &Scene, a: usize, d: usize) -> bool {
-    let mut next = parent_of(scene, d);
+pub(crate) fn is_ancestor(whole: &Scene, a: usize, d: usize) -> bool {
+    let mut next = parent_of(whole, d);
     while let Some(p) = next {
         if p == a {
             return true;
         }
-        next = parent_of(scene, p);
+        next = parent_of(whole, p);
     }
     false
 }
 
-fn parent_of(scene: &Scene, i: usize) -> Option<usize> {
-    match scene.items.get(i) {
+fn parent_of(whole: &Scene, i: usize) -> Option<usize> {
+    match whole.items.get(i) {
         Some(item) => item.parent,
         None => None,
     }
@@ -246,12 +246,12 @@ fn excess(from: i32, to: i32, low: i32, high: i32) -> i32 {
 }
 
 /// The violations that no exception names.
-fn unexcused(scene: &Scene, violations: &[Finding]) -> Vec<Finding> {
+fn unexcused(whole: &Scene, violations: &[Finding]) -> Vec<Finding> {
     let mut out: Vec<Finding> = Vec::new();
     let mut n: usize = 0;
     while n < violations.len() {
         if let Some(finding) = violations.get(n)
-            && !is_excused(scene, *finding)
+            && !is_excused(whole, *finding)
         {
             out.push(*finding);
         }
@@ -260,10 +260,10 @@ fn unexcused(scene: &Scene, violations: &[Finding]) -> Vec<Finding> {
     out
 }
 
-fn is_excused(scene: &Scene, finding: Finding) -> bool {
+fn is_excused(whole: &Scene, finding: Finding) -> bool {
     let mut k: usize = 0;
-    while k < scene.allows.len() {
-        if let Some(allow) = scene.allows.get(k)
+    while k < whole.allows.len() {
+        if let Some(allow) = whole.allows.get(k)
             && names(*allow, finding)
         {
             return true;
@@ -276,16 +276,16 @@ fn is_excused(scene: &Scene, finding: Finding) -> bool {
 /// Whether an exception names exactly this finding: its rule and its items, a pair in either
 /// order.
 fn names(allow: Allow, finding: Finding) -> bool {
-    let straight = allow.a == finding.a && allow.b == finding.b;
-    let swapped = allow.b == Some(finding.a) && finding.b == Some(allow.a);
+    let straight = allow.a == finding.a && same_index(allow.b, finding.b);
+    let swapped = same_index(allow.b, Some(finding.a)) && same_index(finding.b, Some(allow.a));
     allow.rule == finding.rule && (straight || swapped)
 }
 
 /// A001: an exception that names no violation. `a` is the index of the exception.
-fn unused_allows(scene: &Scene, violations: &[Finding], out: &mut Vec<Finding>) {
+fn unused_allows(whole: &Scene, violations: &[Finding], out: &mut Vec<Finding>) {
     let mut k: usize = 0;
-    while k < scene.allows.len() {
-        if let Some(allow) = scene.allows.get(k)
+    while k < whole.allows.len() {
+        if let Some(allow) = whole.allows.get(k)
             && !is_used(*allow, violations)
         {
             out.push(Finding {
