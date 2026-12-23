@@ -1,0 +1,317 @@
+//! The pipeline: bytes to a report and, only when the figure passes, an artifact
+//! ([architecture RFC, "Pipeline"]).
+//!
+//! [`run`] is pure: it takes the source and the kit's files and returns bytes. Writing them is
+//! the caller's work.
+//!
+//! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
+
+use tympan_export::{SvgOptions, svg};
+use tympan_kernel::{Role, Scene, admit, check};
+use tympan_kit::{BUILTIN_NAME, KitFiles, builtin, resolve};
+use tympan_model::diag::{
+    Bounds, Code, Diagnostic, Geometry, KitInfo, PlacedItem, PlacedRoute, Report, RunInfo,
+    Severity, Size, Subject, Units,
+};
+use tympan_model::drawing::OpKind;
+use tympan_model::figure::Figure;
+use tympan_model::id::{ItemRef, ItemTable};
+use tympan_model::kit::Kit;
+use tympan_model::placed::Placed;
+use tympan_model::span::Located;
+use tympan_text::Fonts;
+
+use crate::allows;
+use crate::findings::from_findings;
+use crate::report::build;
+
+/// The version a report states.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The theme of a run that neither the caller nor the figure names one for.
+const DEFAULT_THEME: &str = "light";
+
+/// What a run is to produce.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Want {
+    /// The report alone.
+    ReportOnly,
+    /// The report and, if the figure passes, its SVG.
+    Svg,
+}
+
+/// How to run.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Options<'a> {
+    /// The kit theme. Empty: the figure's `theme`, else `light`.
+    pub theme: &'a str,
+    /// What to produce.
+    pub want: Want,
+    /// Whether the report says where everything is.
+    pub geometry: bool,
+}
+
+/// The result of a run.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Outcome {
+    /// The report. Its `artifacts` are empty: whoever writes a file records it.
+    pub report: Report,
+    /// The file's bytes, `None` unless they were asked for and the report is `ok`.
+    pub artifact: Option<Vec<u8>>,
+}
+
+/// A report of a run that could not start, such as for an unreadable file: not `ok`, with one
+/// diagnostic of the whole `file_name`.
+#[must_use]
+pub fn failure(file_name: &str, code: Code, message: String) -> Report {
+    build(run_info(file_name), vec![of_file(file_name, code, message)])
+}
+
+/// Checks a figure and, when asked and only if it passes, draws it.
+///
+/// `file_name` is how diagnostics name the source. `kit_files` are the files of the kit to use
+/// instead of the built-in one; a figure that names another kit than the built-in one is refused
+/// without them.
+#[must_use]
+pub fn run(
+    file_name: &str,
+    source: &[u8],
+    kit_files: Option<&dyn KitFiles>,
+    options: &Options,
+) -> Outcome {
+    let mut info = run_info(file_name);
+    let figure = match tympan_source::parse(file_name, source) {
+        Ok(figure) => figure,
+        Err(found) => return failed(info, found),
+    };
+    let mut found = Vec::new();
+    unchecked_target(&figure, &mut found);
+    let kit = match kit_of(&figure, kit_files, options.theme) {
+        Ok(kit) => kit,
+        Err(more) => {
+            found.extend(more);
+            return failed(info, found);
+        }
+    };
+    info.kit = Some(KitInfo {
+        name: kit.name.clone(),
+        theme: kit.theme.clone(),
+        digest: kit.digest.clone(),
+    });
+    let fonts = Fonts::new(&kit.fonts);
+    let placed = match tympan_layout::layout(&figure, &kit, &fonts) {
+        Ok(placed) => placed,
+        Err(more) => {
+            found.extend(more);
+            return failed(info, found);
+        }
+    };
+    let canvas = placed.scene().canvas;
+    info.canvas = Some(Size {
+        width: Units(canvas.x1),
+        height: Units(canvas.y1),
+    });
+    found.extend(judge(&figure, placed.scene(), placed.items()));
+
+    let passed = found.iter().all(|d| d.severity() != Severity::Error);
+    let drawn =
+        (passed && options.want == Want::Svg).then(|| draw(&figure, &kit, source, &placed, &fonts));
+    let artifact = match drawn {
+        Some(Ok(bytes)) => Some(bytes),
+        Some(Err(why)) => {
+            found.push(of_file(&figure.file, Code::I001, why));
+            None
+        }
+        None => None,
+    };
+    let mut report = build(info, found);
+    if options.geometry {
+        report.set_geometry(geometry(&figure, &placed));
+    }
+    let artifact = artifact.filter(|_| report.ok());
+    Outcome { report, artifact }
+}
+
+/// What the checker says of a figure's scene, with the figure's exceptions applied: a diagnostic
+/// for each finding that no `[[allow]]` excuses and for each `[[allow]]` that excuses nothing.
+/// `items` says what each scene item stands for; any exception already in `scene` is replaced.
+#[must_use]
+pub fn judge(figure: &Figure, scene: &Scene, items: &ItemTable) -> Vec<Diagnostic> {
+    let mut scene = scene.clone();
+    scene.allows.clear();
+    let admitted = match admit(scene) {
+        Ok(admitted) => admitted,
+        Err(refusal) => {
+            return vec![of_file(
+                &figure.file,
+                Code::I001,
+                format!("The scene was not admitted by the checker: {refusal:?}."),
+            )];
+        }
+    };
+    let violations = check(&admitted);
+    let resolved = allows::resolve(figure, items, &violations);
+    let mut scene = admitted.scene().clone();
+    scene.allows = resolved.allows;
+    // The exceptions name the items of violations just found, so this scene is admitted too;
+    // were it not, every violation would stand.
+    let findings = match admit(scene.clone()) {
+        Ok(admitted) => check(&admitted),
+        Err(_) => violations,
+    };
+    let mut found = from_findings(&findings, &scene, items, figure);
+    found.extend(resolved.unused);
+    found
+}
+
+fn run_info(file_name: &str) -> RunInfo {
+    RunInfo {
+        tympan: VERSION.to_owned(),
+        figure: file_name.to_owned(),
+        kit: None,
+        canvas: None,
+    }
+}
+
+fn failed(info: RunInfo, found: Vec<Diagnostic>) -> Outcome {
+    Outcome {
+        report: build(info, found),
+        artifact: None,
+    }
+}
+
+/// A diagnostic about a whole file.
+fn of_file(file_name: &str, code: Code, message: String) -> Diagnostic {
+    let mut diagnostic = Diagnostic::new(code, message);
+    diagnostic.subjects.push(Subject {
+        id: None,
+        path: None,
+        file: file_name.to_owned(),
+        location: None,
+    });
+    diagnostic
+}
+
+/// `[figure.target]` is a requirement, and it is not checked yet: a report must not say `ok`
+/// for it.
+fn unchecked_target(figure: &Figure, found: &mut Vec<Diagnostic>) {
+    let Some(target) = &figure.target else {
+        return;
+    };
+    let mut diagnostic = Diagnostic::new(
+        Code::I001,
+        "This version of Tympan does not check [figure.target] yet, so it cannot say that the \
+         declared type size is met. Remove the table to check the rest.",
+    );
+    let width = &target.width_mm;
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &width.path, width.span));
+    found.push(diagnostic);
+}
+
+/// The kit of a run: the files given, else the built-in one if the figure names no other.
+fn kit_of(
+    figure: &Figure,
+    kit_files: Option<&dyn KitFiles>,
+    theme: &str,
+) -> Result<Kit, Vec<Diagnostic>> {
+    let theme = match (theme, &figure.theme) {
+        ("", Some(declared)) => declared.value.as_str(),
+        ("", None) => DEFAULT_THEME,
+        (given, _) => given,
+    };
+    if let Some(files) = kit_files {
+        return resolve(files, theme);
+    }
+    if let Some(declared) = &figure.kit
+        && declared.value != BUILTIN_NAME
+    {
+        let mut diagnostic = Diagnostic::new(
+            Code::K001,
+            format!(
+                "The figure names the kit '{}', and no kit files were given; the built-in kit is \
+                 '{BUILTIN_NAME}'. Pass the kit's directory with --kit.",
+                declared.value
+            ),
+        );
+        diagnostic
+            .subjects
+            .push(figure.subject(None, &declared.path, declared.span));
+        return Err(vec![diagnostic]);
+    }
+    builtin(theme)
+}
+
+/// The SVG of a figure that passed.
+fn draw(
+    figure: &Figure,
+    kit: &Kit,
+    source: &[u8],
+    placed: &Placed,
+    fonts: &Fonts,
+) -> Result<Vec<u8>, String> {
+    let prefix = id_prefix(source, &kit.digest, &kit.theme);
+    let options = SvgOptions {
+        title: written(figure.title.as_ref()),
+        desc: written(figure.alt.as_ref()),
+        id_prefix: &prefix,
+    };
+    svg(placed.drawing(), fonts, &options)
+        .map_err(|error| format!("The SVG could not be written: {error}."))
+}
+
+/// The text of an optional value, empty when absent.
+fn written(value: Option<&Located<String>>) -> &str {
+    value.map_or("", |v| v.value.as_str())
+}
+
+/// A prefix for the ids of the SVG, from what is drawn: FNV-1a over the source, the kit's
+/// digest and the theme.
+fn id_prefix(source: &[u8], digest: &str, theme: &str) -> String {
+    let parts = [source, digest.as_bytes(), theme.as_bytes()];
+    let hash = parts
+        .iter()
+        .flat_map(|part| part.iter().chain([&0]))
+        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, &byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        });
+    format!("t{hash:016x}")
+}
+
+/// Every item and route of a placed figure, by the ids an author knows.
+fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
+    let items = placed
+        .scene()
+        .items
+        .iter()
+        .zip(placed.items().iter())
+        .map(|(item, what)| PlacedItem {
+            id: figure.report_id(what),
+            role: match item.role {
+                Role::Box => "box",
+                Role::Label => "label",
+                Role::Segment => "segment",
+                Role::Mark => "mark",
+            },
+            rect: Bounds::from(item.rect),
+            slot: (item.role == Role::Label).then(|| Bounds::from(item.slot)),
+        })
+        .collect();
+    let routes = placed
+        .drawing()
+        .ops
+        .iter()
+        .filter_map(|op| {
+            let OpKind::Route { points, .. } = &op.kind else {
+                return None;
+            };
+            let what: &ItemRef = placed.items().get(op.item)?;
+            Some(PlacedRoute {
+                id: figure.report_id(what),
+                points: points.iter().map(|p| [Units(p.x), Units(p.y)]).collect(),
+            })
+        })
+        .collect();
+    Geometry { items, routes }
+}

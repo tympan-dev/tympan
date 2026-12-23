@@ -1,23 +1,32 @@
-//! The `tympan` command line.
+//! The `tympan` command line ([diagnostics RFC, "Commands"]).
 //!
-//! No command exists yet: this binary reports its version and refuses everything else with
-//! exit status 2, the status the CLI contract reserves for input it cannot act on
-//! (`docs/rfcs/2026-12-23-diagnostics-and-cli.md`).
+//! This is the only code that touches the world. It reads the figure, hands its bytes to
+//! [`tympan_engine::run`], writes the artifact through a temporary file renamed into place and
+//! prints the report. Every failure is a report on standard output with exit status 1 or 2,
+//! bad arguments and a panic included.
+//!
+//! [diagnostics RFC, "Commands"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#commands
+
+mod args;
+mod command;
+mod files;
+mod human;
+
+use std::ffi::OsString;
+use std::io::Write;
 use std::process::ExitCode;
 
+use crate::command::{Printed, guarded};
+
 fn main() -> ExitCode {
-    let mut arguments = std::env::args().skip(1);
-    match (arguments.next().as_deref(), arguments.next()) {
-        (Some("--version" | "-V"), None) => {
-            println!("tympan {}", env!("CARGO_PKG_VERSION"));
-            ExitCode::SUCCESS
-        }
-        _ => {
-            eprintln!(
-                "tympan {}: no commands are implemented yet; see https://github.com/tympan-dev/tympan/milestones",
-                env!("CARGO_PKG_VERSION")
-            );
-            ExitCode::from(2)
-        }
+    // A panic becomes a report: the default hook would put a bare message in its place.
+    std::panic::set_hook(Box::new(|_| {}));
+    let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let Printed { out, status } = guarded(move || command::execute(arguments));
+    let mut stdout = std::io::stdout().lock();
+    match stdout.write_all(&out).and_then(|()| stdout.flush()) {
+        Ok(()) => ExitCode::from(status),
+        // Nobody received the report, so the run must not look clean.
+        Err(_) => ExitCode::from(2),
     }
 }
