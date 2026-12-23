@@ -5,8 +5,17 @@ use super::*;
 use crate::check;
 use crate::scene::{Allow, admit};
 
+/// The unit of these tests: one scene unit, which is also [`INK_GAP`].
+const U: i32 = crate::INK_GAP;
+
+/// A rectangle in scene units.
 fn r(x0: i32, y0: i32, x1: i32, y1: i32) -> Rect {
-    Rect { x0, y0, x1, y1 }
+    Rect {
+        x0: x0 * U,
+        y0: y0 * U,
+        x1: x1 * U,
+        y1: y1 * U,
+    }
 }
 
 fn item(role: Role, rect: Rect, parent: Option<usize>, edge: Option<usize>) -> Item {
@@ -75,8 +84,8 @@ fn hit(rule: Rule, a: usize, b: usize, dx: i32, dy: i32) -> Finding {
         rule,
         a,
         b: Some(b),
-        dx,
-        dy,
+        dx: dx * U,
+        dy: dy * U,
     }
 }
 
@@ -189,7 +198,9 @@ fn a_route_must_leave_by_the_end_that_is_not_joined() {
         ],
         vec![edge(0, 1, 2, 2)],
     );
-    assert_eq!(run(wrong), [cut(2, 0)]);
+    // The second leg also lies along the side of `from`, which only the first may touch.
+    let flush = hit(Rule::EdgeThroughBox, 3, 0, 1, 7);
+    assert_eq!(run(wrong), [flush, cut(2, 0)]);
     // The same mirrored, so that the joined end is the left one.
     let mirrored = scene(
         vec![
@@ -200,7 +211,8 @@ fn a_route_must_leave_by_the_end_that_is_not_joined() {
         ],
         vec![edge(0, 1, 2, 2)],
     );
-    assert_eq!(run(mirrored), [cut(2, 0)]);
+    let flush = hit(Rule::EdgeThroughBox, 3, 0, 1, 7);
+    assert_eq!(run(mirrored), [flush, cut(2, 0)]);
 }
 
 #[test]
@@ -296,21 +308,21 @@ fn a_route_reaches_an_ancestor_from_inside_or_outside() {
     assert_eq!(run(nested(1, 0, r(40, 14, 59, 16))), [cut(2, 0)]);
     // The child is an ordinary endpoint: entering it to reach its far side is G006.
     let through = run(nested(0, 1, r(0, 14, 40, 16)));
-    assert_eq!(through, [hit(Rule::EdgeThroughBox, 2, 1, 10, 2), cut(2, 1)]);
+    assert_eq!(through, [hit(Rule::EdgeThroughBox, 2, 1, 10, 6), cut(2, 1)]);
 }
 
 #[test]
 fn a_route_stops_at_borders_and_passes_only_ancestors() {
     let mut blocked = straight(r(10, 4, 30, 6));
     blocked.items.push(boxed(r(15, 0, 18, 5)));
-    let through = hit(Rule::EdgeThroughBox, 2, 3, 3, 1);
+    let through = hit(Rule::EdgeThroughBox, 2, 3, 9, 2);
     assert_eq!(run(blocked.clone()), [through]);
     excused(blocked);
     // Its own endpoint, entered by one.
     let deep = straight(r(10, 4, 31, 6));
     assert_eq!(
         run(deep),
-        [hit(Rule::EdgeThroughBox, 2, 1, 1, 2), cut(2, 1)]
+        [hit(Rule::EdgeThroughBox, 2, 1, 1, 6), cut(2, 1)]
     );
     // A container of one endpoint is crossed freely.
     let held = scene(
@@ -326,7 +338,7 @@ fn a_route_stops_at_borders_and_passes_only_ancestors() {
     // So is the mark.
     let mut marked = straight(r(10, 4, 30, 6));
     marked.items.push(mark(0, r(27, 2, 31, 8)));
-    assert_eq!(run(marked), [hit(Rule::EdgeThroughBox, 3, 1, 1, 6)]);
+    assert_eq!(run(marked), [hit(Rule::EdgeThroughBox, 3, 1, 1, 8)]);
 }
 
 #[test]
@@ -351,9 +363,11 @@ fn a_route_stays_off_every_label() {
     let mut over = straight(r(10, 4, 30, 6));
     over.items
         .push(item(Role::Label, r(14, 0, 20, 4), None, Some(0)));
+    assert_eq!(run(over.clone()), [hit(Rule::EdgeOverLabel, 2, 3, 11, 1)]);
+    over.items[3] = item(Role::Label, r(14, 0, 20, 3), None, Some(0));
     assert_eq!(run(over.clone()), []);
     over.items[3] = item(Role::Label, r(14, 0, 20, 5), None, Some(0));
-    assert_eq!(run(over.clone()), [hit(Rule::EdgeOverLabel, 2, 3, 6, 1)]);
+    assert_eq!(run(over.clone()), [hit(Rule::EdgeOverLabel, 2, 3, 11, 2)]);
     excused(over);
     // The slot counts as well as the ink.
     let mut slot = straight(r(10, 4, 30, 6));
@@ -361,12 +375,19 @@ fn a_route_stays_off_every_label() {
         slot: r(14, 0, 20, 6),
         ..label(r(14, 0, 20, 3))
     });
-    assert_eq!(run(slot), [hit(Rule::EdgeOverLabel, 2, 3, 6, 2)]);
+    assert_eq!(run(slot), [hit(Rule::EdgeOverLabel, 2, 3, 11, 3)]);
 }
 
 /// Two edges, each one straight segment between its own two boxes.
 fn two(first: Rect, second: Rect) -> Scene {
     let ends = |s: Rect| {
+        // In units again, for `r`.
+        let s = Rect {
+            x0: s.x0 / U,
+            y0: s.y0 / U,
+            x1: s.x1 / U,
+            y1: s.y1 / U,
+        };
         if s.x1 - s.x0 > s.y1 - s.y0 {
             (
                 boxed(r(s.x0 - 3, s.y0, s.x0, s.y1)),
@@ -402,14 +423,14 @@ fn a_crossing_is_counted_and_is_not_an_overlap() {
     assert_eq!(run(least.clone()), []);
     assert_eq!(crossings(&admitted(least)), [(0, 1)]);
     // One less, on any side, reads as a junction.
-    for short in [
-        r(10, 19, 12, 30),
-        r(10, 10, 12, 23),
-        r(1, 10, 3, 30),
-        r(37, 10, 39, 30),
+    for (short, dx, dy) in [
+        (r(10, 19, 12, 30), 13, 4),
+        (r(10, 10, 12, 23), 13, 4),
+        (r(1, 10, 3, 30), 4, 11),
+        (r(37, 10, 39, 30), 4, 11),
     ] {
         let junction = two(across, short);
-        assert_eq!(run(junction.clone()), [overlap(2, 2)], "{short:?}");
+        assert_eq!(run(junction.clone()), [overlap(dx, dy)], "{short:?}");
         assert_eq!(crossings(&admitted(junction)), []);
     }
 }
@@ -425,34 +446,38 @@ fn overlaps(first: Rect, second: Rect) -> Vec<Finding> {
 fn parallel_strokes_may_not_meet_at_all() {
     let first = r(0, 20, 40, 22);
     // Partly over each other, in length and in width.
-    assert_eq!(overlaps(first, r(30, 21, 70, 23)), [overlap(10, 1)]);
-    assert_eq!(overlaps(first, r(39, 20, 70, 22)), [overlap(1, 2)]);
-    // Flank against flank, and end to end with room between.
-    assert_eq!(run(two(first, r(0, 22, 40, 24))), []);
-    assert_eq!(run(two(first, r(46, 20, 70, 22))), []);
+    assert_eq!(overlaps(first, r(30, 21, 70, 23)), [overlap(11, 2)]);
+    assert_eq!(overlaps(first, r(39, 20, 70, 22)), [overlap(2, 3)]);
+    // Flank against flank is one line of double width; a unit between is enough.
+    assert_eq!(overlaps(first, r(0, 22, 40, 24)), [overlap(41, 1)]);
+    assert_eq!(run(two(first, r(0, 23, 40, 25))), []);
+    assert_eq!(run(two(first, r(47, 20, 70, 22))), []);
     excused(two(first, r(30, 21, 70, 23)));
 }
 
 #[test]
 fn marks_of_two_edges_may_not_meet() {
     let mut heads = two(r(0, 20, 40, 22), r(0, 26, 40, 28));
-    heads.items.push(mark(0, r(30, 18, 34, 24)));
+    heads.items.push(mark(0, r(30, 18, 34, 23)));
     heads.items.push(mark(1, r(30, 24, 34, 30)));
     assert_eq!(run(heads.clone()), []);
+    // Two heads that touch.
+    heads.items[6] = mark(0, r(30, 18, 34, 24));
+    assert_eq!(run(heads.clone()), [hit(Rule::EdgeOverlap, 6, 7, 5, 1)]);
     heads.items[7] = mark(1, r(30, 23, 34, 30));
-    assert_eq!(run(heads.clone()), [hit(Rule::EdgeOverlap, 6, 7, 4, 1)]);
+    assert_eq!(run(heads.clone()), [hit(Rule::EdgeOverlap, 6, 7, 5, 2)]);
     // On the other edge's line, even where two segments would be a crossing.
     heads.items[7] = mark(1, r(30, 21, 32, 30));
     assert_eq!(
         run(heads),
         [
-            hit(Rule::EdgeOverlap, 4, 7, 2, 1),
-            hit(Rule::EdgeOverlap, 6, 7, 2, 3),
+            hit(Rule::EdgeOverlap, 4, 7, 11, 2),
+            hit(Rule::EdgeOverlap, 6, 7, 3, 4),
         ]
     );
     let mut upright = two(r(0, 20, 40, 22), r(0, 40, 40, 42));
     upright.items.push(mark(1, r(10, 10, 12, 41)));
-    assert_eq!(run(upright), [hit(Rule::EdgeOverlap, 4, 6, 2, 2)]);
+    assert_eq!(run(upright), [hit(Rule::EdgeOverlap, 4, 6, 13, 13)]);
 }
 
 #[test]
@@ -495,4 +520,128 @@ fn crossings_are_sorted_pairs_of_edges() {
     s.edges.push(edge(6, 7, 8, 1));
     assert_eq!(run(s.clone()), []);
     assert_eq!(crossings(&admitted(s)), [(0, 2), (1, 2)]);
+}
+
+/// The least gap is one unit, on either axis, and one sub-unit less is a finding. The four ways
+/// ink can touch: a line along a box, two lines side by side, two heads, and a line at a bend.
+#[test]
+fn ink_keeps_a_unit_apart_from_what_it_does_not_join() {
+    let found =
+        |scene: Scene, rule: Rule| run(scene).into_iter().filter(|f| f.rule == rule).count();
+    // A line along a box that is not its own.
+    let beside = |top: i32| {
+        let mut s = straight(r(10, 4, 30, 6));
+        let mut other = boxed(r(15, 6, 25, 12));
+        other.rect.y0 = top;
+        other.slot = other.rect;
+        s.items.push(other);
+        s
+    };
+    assert_eq!(found(beside(7 * U), Rule::EdgeThroughBox), 0);
+    assert_eq!(found(beside(7 * U - 1), Rule::EdgeThroughBox), 1);
+    assert_eq!(found(beside(6 * U), Rule::EdgeThroughBox), 1);
+    // The same for a label.
+    let under = |top: i32| {
+        let mut s = straight(r(10, 4, 30, 6));
+        let mut text = label(r(15, 6, 25, 12));
+        text.rect.y0 = top;
+        text.slot = text.rect;
+        s.items.push(text);
+        s
+    };
+    assert_eq!(found(under(7 * U), Rule::EdgeOverLabel), 0);
+    assert_eq!(found(under(7 * U - 1), Rule::EdgeOverLabel), 1);
+    // Two lines side by side.
+    let pair = |top: i32| {
+        let mut s = two(r(0, 20, 40, 22), r(0, 30, 40, 32));
+        let rect = Rect {
+            y0: top,
+            y1: top + 2 * U,
+            ..s.items[5].rect
+        };
+        s.items[5] = seg(1, rect);
+        s
+    };
+    assert_eq!(found(pair(23 * U), Rule::EdgeOverlap), 0);
+    assert_eq!(found(pair(23 * U - 1), Rule::EdgeOverlap), 1);
+    assert_eq!(found(pair(22 * U), Rule::EdgeOverlap), 1);
+    // Two arrowheads, and a line that passes a bend or a head: a mark never crosses, so the
+    // unit holds where a segment alone would be crossing.
+    let heads = |left: i32| {
+        let mut s = two(r(0, 20, 40, 22), r(0, 40, 40, 42));
+        s.items.push(mark(0, r(30, 18, 34, 24)));
+        s.items.push(mark(1, r(34, 18, 40, 41)));
+        s.items[7].rect.x0 = left;
+        s.items[7].slot = s.items[7].rect;
+        s
+    };
+    assert_eq!(
+        run(heads(35 * U))
+            .into_iter()
+            .filter(|f| (f.a, f.b) == (6, Some(7)))
+            .count(),
+        0
+    );
+    assert_eq!(
+        run(heads(35 * U - 1))
+            .into_iter()
+            .filter(|f| (f.a, f.b) == (6, Some(7)))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn what_joins_a_box_may_touch_it_and_not_enter_it() {
+    let mut joined = straight(r(10, 4, 30, 6));
+    // A head against its target, and a dot against its source.
+    joined.items.push(mark(0, r(27, 2, 30, 8)));
+    joined.items.push(mark(0, r(10, 2, 13, 8)));
+    assert_eq!(run(joined.clone()), []);
+    joined.items[3] = mark(0, r(27, 2, 31, 8));
+    assert_eq!(run(joined), [hit(Rule::EdgeThroughBox, 3, 1, 1, 8)]);
+}
+
+/// Inside a box that holds an end, a leg may cross the border and may not run along it.
+#[test]
+fn a_leg_crosses_an_enclosing_border_and_does_not_run_along_it() {
+    let in_frame = |line: Rect| {
+        let mut s = straight(line);
+        let parent = s.items.len();
+        let mut frame = boxed(r(0, 0, 40, 30));
+        frame.slot = r(2, 2, 38, 28);
+        s.items.push(frame);
+        s.items[0].parent = Some(parent);
+        s.items[1].parent = Some(parent);
+        // Parents come first.
+        s.items.rotate_right(1);
+        for item in &mut s.items[1..3] {
+            item.parent = Some(0);
+        }
+        s.edges[0] = Edge {
+            from: 1,
+            to: 2,
+            first: 3,
+            ..s.edges[0]
+        };
+        s
+    };
+    let along = |line: Rect| {
+        run(in_frame(line))
+            .into_iter()
+            .filter(|f| (f.rule, f.b) == (Rule::EdgeThroughBox, Some(0)))
+            .map(|f| (f.dx, f.dy))
+            .collect::<Vec<_>>()
+    };
+    // One unit inside the border is clear; nearer is not, nor on it, nor just outside.
+    assert_eq!(along(r(10, 3, 30, 5)), []);
+    assert_eq!(along(r(10, 2, 30, 4)).len(), 1);
+    assert_eq!(along(r(10, 0, 30, 2)).len(), 1);
+    assert_eq!(along(r(10, 25, 30, 27)), []);
+    assert_eq!(along(r(10, 26, 30, 28)).len(), 1);
+    // Outside the box, a unit away is clear and touching is not.
+    assert_eq!(along(r(10, 31, 30, 33)), []);
+    assert_eq!(along(r(10, 30, 30, 32)).len(), 1);
+    // Across the left and right borders, at right angles.
+    assert_eq!(along(r(0, 10, 40, 12)), []);
 }

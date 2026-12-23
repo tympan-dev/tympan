@@ -241,7 +241,10 @@ fn forbidden(
             // Another edge is farther away than the label's own, and one that crosses the leg
             // well away, so that it cannot be taken for the labelled one.
             Role::Segment | Role::Mark if !own => (item.rect, add(wanted.gap, 1024), beside),
-            Role::Segment | Role::Mark => (item.rect, 0, 0),
+            Role::Segment | Role::Mark => {
+                let gap = i64::from(tympan_kernel::INK_GAP);
+                (item.rect, gap, gap)
+            }
         };
         let (along, across) = ends(seen);
         if to <= sub(across.0, pad) || from >= add(across.1, pad) {
@@ -516,8 +519,9 @@ fn holder(out: &Out, containers: &dyn Fn(usize) -> bool, slot: Rect, ink: Rect) 
         .find(|(i, item)| {
             item.role == Role::Box
                 && containers(*i)
-                && tympan_kernel::geom::contains(item.rect, slot)
-                && tympan_kernel::geom::contains(item.rect, ink)
+                // Inside its border: a label on the border is not inside it.
+                && tympan_kernel::geom::contains(item.slot, slot)
+                && tympan_kernel::geom::contains(item.slot, ink)
         })
         .map(|(i, _)| i)
 }

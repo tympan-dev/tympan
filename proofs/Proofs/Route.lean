@@ -98,23 +98,63 @@ theorem share_trunk_total (s : scene.Scene) (a b : scene.Item) :
       repeat' split
       all_goals simp [WP.spec_ok]
 
-theorem require_clear_spec (rule : scene.Rule) (i j : Usize) (a b : geom.Rect)
+/-- A call that only chooses between pushing one finding and doing nothing: peel its total calls
+and its branches until that is what is left. It survives changes to the conditions. -/
+theorem push_one {out : alloc.vec.Vec scene.Finding} (f : scene.Finding)
+    (room : out.val.length + 1 ≤ Usize.max) :
+    alloc.vec.Vec.push out f ⦃ r => Appends out.val r.val 1 nothing ⦄ := by
+  apply WP.spec_mono (alloc.vec.Vec.push_spec _ _ (by omega))
+  intro r hr
+  rw [hr]
+  exact ⟨[_], rfl, by simp, fun _ h => h.elim⟩
+
+theorem leaves (out : alloc.vec.Vec scene.Finding) (k : Nat) :
+    (ok out : Result (alloc.vec.Vec scene.Finding))
+      ⦃ r => Appends out.val r.val k nothing ⦄ := by
+  simp only [WP.spec_ok]; exact keeps _ _
+
+theorem has_area_total (r : geom.Rect) : route.has_area r ⦃ _ => True ⦄ := by
+  unfold route.has_area
+  apply WP.spec_bind (width_spec r)
+  intro w _
+  split
+  · apply WP.spec_bind (height_spec r)
+    intro h _
+    simp [WP.spec_ok]
+  · simp [WP.spec_ok]
+
+theorem gap_x_total (a b : geom.Rect) : geom.gap_x a b ⦃ _ => True ⦄ := by
+  apply WP.spec_mono (gap_x_spec a b); simp
+
+theorem gap_y_total (a b : geom.Rect) : geom.gap_y a b ⦃ _ => True ⦄ := by
+  apply WP.spec_mono (gap_y_spec a b); simp
+
+theorem require_clear_spec (rule : scene.Rule) (least : I32) (i j : Usize) (a b : geom.Rect)
     (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
-    route.require_clear rule i j a b out ⦃ r => Appends out.val r.val 1 nothing ⦄ := by
+    route.require_clear rule least i j a b out ⦃ r => Appends out.val r.val 1 nothing ⦄ := by
   unfold route.require_clear
+  obtain ⟨x, hx, _⟩ := returns (gap_x_total a b)
+  obtain ⟨y, hy, _⟩ := returns (gap_y_total a b)
+  obtain ⟨m, hm, _⟩ := returns (has_area_total a)
+  obtain ⟨n, hn, _⟩ := returns (has_area_total b)
+  simp only [hx, hy, hm, hn, Std.bind_ok, lift]
+  repeat' split
+  all_goals first | exact leaves _ _ | exact push_one _ room
+
+theorem require_disjoint_spec (rule : scene.Rule) (i j : Usize) (a b : geom.Rect)
+    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
+    route.require_disjoint rule i j a b out ⦃ r => Appends out.val r.val 1 nothing ⦄ := by
+  unfold route.require_disjoint
   apply WP.spec_bind (intersection_spec a b)
   intro o _
   cases o with
-  | none => simp only [WP.spec_ok]; exact keeps _ _
+  | none => exact leaves _ _
   | some c =>
     apply WP.spec_bind (width_spec c)
     intro dx _
     apply WP.spec_bind (height_spec c)
     intro dy _
-    apply WP.spec_mono (alloc.vec.Vec.push_spec _ _ (by omega))
-    intro r hr
-    rw [hr]
-    exact ⟨[_], rfl, by simp, fun _ h => h.elim⟩
+    exact push_one _ room
 
 /-- A loop over the items whose every turn adds at most `K` findings. -/
 theorem items_loop_spec (s : scene.Scene)
@@ -158,12 +198,88 @@ theorem items_carry_loop_spec {C : Type} (c : C) (s : scene.Scene)
 
 /-! ## G006 -/
 
-theorem boxes_met_spec (s : scene.Scene) (hs : ParentsEarlier s) (i : Usize) (ink : geom.Rect)
+theorem last_of_total (edge : scene.Edge) : route.last_of edge ⦃ _ => True ⦄ := by
+  unfold route.last_of
+  simp [lift, WP.spec_ok]
+
+theorem near_total (a b : geom.Rect) : route.near a b ⦃ _ => True ⦄ := by
+  unfold route.near
+  obtain ⟨m, hm, _⟩ := returns (has_area_total a)
+  obtain ⟨n, hn, _⟩ := returns (has_area_total b)
+  obtain ⟨x, hx, _⟩ := returns (gap_x_total a b)
+  obtain ⟨y, hy, _⟩ := returns (gap_y_total a b)
+  simp only [hm, hn, hx, hy, Std.bind_ok]
+  repeat' split
+  all_goals simp [WP.spec_ok]
+
+theorem run_along_total (segment outer inner : geom.Rect) :
+    route.run_along segment outer inner ⦃ _ => True ⦄ := by
+  unfold route.run_along
+  have near : ∀ side, ∃ b, route.near segment side = ok b := fun side =>
+    let ⟨b, hb, _⟩ := returns (near_total segment side)
+    ⟨b, hb⟩
+  obtain ⟨w, hw, _⟩ := returns (width_spec segment)
+  obtain ⟨h, hh, _⟩ := returns (height_spec segment)
+  obtain ⟨b1, h1⟩ := near { outer with y1 := inner.y0 }
+  obtain ⟨b2, h2⟩ := near { outer with y0 := inner.y1 }
+  obtain ⟨b3, h3⟩ := near { outer with x1 := inner.x0 }
+  obtain ⟨b4, h4⟩ := near { outer with x0 := inner.x1 }
+  simp only [hw, hh, h1, h2, h3, h4, Std.bind_ok]
+  repeat' split
+  all_goals simp [WP.spec_ok]
+
+theorem holds_an_end_total (s : scene.Scene) (hs : ParentsEarlier s) (j : Usize)
+    (edge : scene.Edge) : route.holds_an_end s j edge ⦃ _ => True ⦄ := by
+  unfold route.holds_an_end
+  obtain ⟨x, hx, _⟩ := returns (ancestor_total s hs j edge.«from»)
+  obtain ⟨y, hy, _⟩ := returns (ancestor_total s hs j edge.to)
+  simp only [hx, hy, Std.bind_ok]
+  split <;> simp [WP.spec_ok]
+
+theorem least_from_box_total (i : Usize) (role : scene.Role) (edge : scene.Edge) (j : Usize) :
+    route.least_from_box i role edge j ⦃ _ => True ⦄ := by
+  unfold route.least_from_box route.either_end route.either_index
+  obtain ⟨l, hl, _⟩ := returns (last_of_total edge)
+  simp only [hl, Std.bind_ok]
+  cases role <;> repeat' (first | split | simp only [Std.bind_ok])
+  all_goals simp [WP.spec_ok]
+
+theorem box_met_spec (s : scene.Scene) (hs : ParentsEarlier s) (i : Usize) (item : scene.Item)
+    (edge : scene.Edge) (j : Usize) (other : scene.Item) (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + 1 ≤ Usize.max) :
+    route.box_met s (i, item) edge (j, other) out
+      ⦃ r => Appends out.val r.val 1 nothing ⦄ := by
+  unfold route.box_met
+  obtain ⟨x, hx, _⟩ := returns (holds_an_end_total s hs j edge)
+  obtain ⟨y, hy, _⟩ := returns (role_eq_spec item.role .Segment)
+  obtain ⟨o, ho, _⟩ := returns (run_along_total item.rect other.rect other.slot)
+  obtain ⟨least, hl, _⟩ := returns (least_from_box_total i item.role edge j)
+  change (do
+    let b ← route.holds_an_end s j edge
+    if b = true then do
+        let b1 ← scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Segment
+        if b1 = true then do
+            let o ← route.run_along item.rect other.rect other.slot
+            match o with
+              | none => ok out
+              | some side =>
+                route.require_clear scene.Rule.EdgeThroughBox INK_GAP i j item.rect side out
+          else ok out
+      else do
+        let least ← route.least_from_box i item.role edge j
+        route.require_clear scene.Rule.EdgeThroughBox least i j item.rect other.rect out)
+    ⦃ r => Appends out.val r.val 1 nothing ⦄
+  simp only [hx, hy, ho, hl, Std.bind_ok]
+  repeat' split
+  all_goals first | exact leaves _ _ | exact require_clear_spec _ _ _ _ _ _ out room
+
+theorem boxes_met_spec (s : scene.Scene) (hs : ParentsEarlier s) (i : Usize) (item : scene.Item)
     (edge : scene.Edge) (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length ≤ Usize.max) :
-    route.boxes_met s i ink edge out ⦃ r => Appends out.val r.val s.items.val.length nothing ⦄ := by
+    route.boxes_met s i item edge out
+      ⦃ r => Appends out.val r.val s.items.val.length nothing ⦄ := by
   unfold route.boxes_met route.boxes_met_loop
-  have h := items_carry_loop_spec edge s (route.boxes_met_loop.body s i ink) out 0#usize 1
+  have h := items_loop_spec s (route.boxes_met_loop.body s i item edge) out 0#usize 1
     (by simp) (by simpa using room)
   rw [Nat.mul_one] at h
   apply h
@@ -174,20 +290,12 @@ theorem boxes_met_spec (s : scene.Scene) (hs : ParentsEarlier s) (i : Usize) (in
   case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
   obtain ⟨other, _, hlt, hmax, hget⟩ := item_at s j (by assumption)
   simp only [hget, Std.bind_ok]
-  apply turn_tail_carry edge _ _ _ _ _ _ hlt hmax
+  apply turn_tail _ _ _ _ _ _ hlt hmax
   obtain ⟨b, hb, _⟩ := returns (role_eq_spec other.role .Box)
-  obtain ⟨x, hx, _⟩ := returns (ancestor_total s hs j edge.«from»)
-  obtain ⟨y, hy, _⟩ := returns (ancestor_total s hs j edge.to)
-  simp only [hb, hx, hy, Std.bind_ok]
+  simp only [hb, Std.bind_ok]
   split
-  · split
-    · simp only [Std.bind_ok, WP.spec_ok]; exact ⟨by trivial, keeps _ _⟩
-    · split
-      · simp only [Std.bind_ok, WP.spec_ok]; exact ⟨by trivial, keeps _ _⟩
-      · apply WP.spec_bind (require_clear_spec _ _ _ _ _ o (ho hlt))
-        intro r hr
-        simp only [WP.spec_ok]; exact ⟨by trivial, hr⟩
-  · simp only [WP.spec_ok]; exact ⟨by trivial, keeps _ _⟩
+  · exact box_met_spec s hs i item edge j other o (ho hlt)
+  · exact leaves _ _
 
 theorem edge_through_box_spec (s : scene.Scene) (hs : ParentsEarlier s)
     (out : alloc.vec.Vec scene.Finding)
@@ -210,7 +318,7 @@ theorem edge_through_box_spec (s : scene.Scene) (hs : ParentsEarlier s)
   split
   · cases e with
     | none => simp only [WP.spec_ok]; exact keeps _ _
-    | some edge => exact boxes_met_spec s hs i it.rect edge o (ho hlt)
+    | some edge => exact boxes_met_spec s hs i it edge o (ho hlt)
   · simp only [WP.spec_ok]; exact keeps _ _
 
 /-! ## G007 -/
@@ -261,7 +369,7 @@ theorem overlapped_after_spec (s : scene.Scene) (i : Usize) (item : scene.Item)
         | true => simpa only [ite_true, Std.bind_ok] using none
         | false =>
           simp only [Bool.false_eq_true, ite_false]
-          apply WP.spec_bind (require_clear_spec _ _ _ _ _ o (ho hlt))
+          apply WP.spec_bind (require_clear_spec _ _ _ _ _ _ o (ho hlt))
           intro r hr
           simp only [WP.spec_ok]; exact ⟨trivial, hr⟩
 
@@ -309,7 +417,7 @@ theorem labels_met_spec (s : scene.Scene) (i : Usize) (ink : geom.Rect)
   split
   · apply WP.spec_bind (room_spec other)
     intro r _
-    exact require_clear_spec _ _ _ _ _ o (ho hlt)
+    exact require_clear_spec _ _ _ _ _ _ o (ho hlt)
   · simp only [WP.spec_ok]; exact keeps _ _
 
 theorem edge_over_label_spec (s : scene.Scene) (out : alloc.vec.Vec scene.Finding)
@@ -462,10 +570,6 @@ theorem starts_on_total (s : scene.Scene) (hs : ParentsEarlier s) (a : geom.Rect
     · simp only [Std.bind_ok]
       exact free_end_on_total _ _ _ _
 
-theorem last_of_total (edge : scene.Edge) : route.last_of edge ⦃ _ => True ⦄ := by
-  unfold route.last_of
-  simp [lift, WP.spec_ok]
-
 theorem opposite_ends_on_total (s : scene.Scene) (hs : ParentsEarlier s) (a : geom.Rect)
     (edge : scene.Edge) (target : geom.Rect) (inside : Bool) :
     route.opposite_ends_on s a edge target inside ⦃ _ => True ⦄ := by
@@ -596,7 +700,7 @@ theorem break_between_spec (s : scene.Scene) (hs : ParentsEarlier s) (i : Usize)
       intro out1 h1
       have hlen := h1.length_le
       split
-      · apply WP.spec_mono (require_clear_spec _ _ _ _ _ out1 (by omega))
+      · apply WP.spec_mono (require_disjoint_spec _ _ _ _ _ out1 (by omega))
         intro r h2
         exact (h1.trans h2).weaken le_rfl (fun _ h => h.elim)
       · simp only [WP.spec_ok]; exact h1.weaken (by omega) (fun _ h => h)

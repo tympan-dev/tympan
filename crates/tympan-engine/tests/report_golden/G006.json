@@ -21,7 +21,7 @@
       "code": "G006",
       "slug": "edge-through-box",
       "severity": "error",
-      "message": "Leg 2 of 2 (vertical) of edge 'replay' ('quarantine' to 'ingest') goes through box 'archive' in a 2 x 30 unit area, and to clear it the leg would have to move 21 units to the left or 21 units to the right (set here: lane = 'below' on edge 'replay').",
+      "message": "Leg 2 of 2 (vertical) of edge 'replay' ('quarantine' to 'ingest') goes through box 'archive' in a 2 x 30 unit area, and to clear it (keeping 1 unit from it) the leg would have to move 22 units to the left or 22 units to the right (set here: lane = 'below' on edge 'replay').",
       "subjects": [
         {
           "id": "replay",
@@ -49,8 +49,8 @@
       "measurements": {
         "overlap_x": 2,
         "overlap_y": 30,
-        "past_left": 21,
-        "past_right": 21
+        "past_left": 22,
+        "past_right": 22
       },
       "cause": null,
       "fixes": []

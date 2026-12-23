@@ -179,7 +179,7 @@ codes! {
     G003 = Geometry 3 "Boxes closer than the clearance.";
     G004 = Geometry 4 "A label does not fit its slot.";
     G005 = Geometry 5 "A label meets another label or a foreign box.";
-    G006 = Geometry 6 "An edge goes through a box.";
+    G006 = Geometry 6 "An edge goes through a box, or runs along the border of its container.";
     G007 = Geometry 7 "Two edges run along each other.";
     G008 = Geometry 8 "An edge meets a label.";
     G009 = Geometry 9 "A route is broken.";

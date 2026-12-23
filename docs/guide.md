@@ -213,7 +213,7 @@ error G004 label-overflow at broken.toml:5:9
   fix: Remove box.desk.width = 180 (line 5): tried, ok
 
 error G002 outside-parent at broken.toml:5:9
-  The label "Front desk of the library" of box 'desk' reaches outside its enclosing box 'desk' by 7.11 units on the left and 7.98 units on the right (set here: width = 180 on 'desk').
+  The label "Front desk of the library" of box 'desk' reaches onto or past the border of its enclosing box 'desk' by 8.11 units on the left and 8.98 units on the right (set here: width = 180 on 'desk').
   follows from the G004 at line 5: fix that one
 ```
 

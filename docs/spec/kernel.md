@@ -11,7 +11,7 @@ changes only when the facts change.
 | `geom`: `Rect` and its predicates | **Proved** (below). Also tested: unit tests, and every predicate against its point-wise definition for all pairs of rectangles on a small grid |
 | `scene`: the types and `admit` | **Proved** (below). Also tested: one case per refusal |
 | `check`: the box and label rules (G001 to G005) and exceptions (A001) | **Proved** sound: no violation goes unreported (below). That every finding is a real one, with the right `dx` and `dy`, is tested only (T1c is not proved): unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
-| `route`: the route rules (G006 to G009) and `crossings` | Tested: unit tests per rule, and agreement with an independently written oracle on 6,000 generated scenes on a small grid, at stroke width 2. T3 is not proved |
+| `route`: the route rules (G006 to G009) and `crossings` | Tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. T3 is not proved |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | Tested: named ratios with negative coordinates and ties, and its statement (order, half a pixel, width at least one, span width) for every coordinate near zero and near the limit at eleven ratios. T5 is not proved |
 | Everything else | Not written yet |
@@ -31,7 +31,8 @@ For every scene, `admit` returns, and when it admits one, `check` returns (`admi
 
 `admit_spec` says what an admitted scene is (`WellFormed`): at most 4,096 items and 65,536
 exceptions, a clearance of at least zero, a canvas in range and at most 65,536 units a side,
-items in range with ordered rectangles, a slot equal to the rectangle except for a label, a
+items in range with ordered rectangles, a box's slot inside its rectangle, a segment's or mark's
+slot equal to it, a
 parent that is an earlier box, edges between boxes with a non-empty run of their own segments,
 and exceptions that name items. `edges_le_items`: no more edges than items.
 
@@ -41,7 +42,8 @@ and exceptions that name items. `edges_le_items`: no more edges than items.
 | Theorem | Then |
 |---|---|
 | `check_sound_canvas` | every item's `rect` and `slot` are inside the canvas |
-| `check_sound_parent` | a box's or label's `rect` and `slot` are inside its parent's `rect` |
+| `check_sound_parent` | a box's or label's `rect` and `slot` are inside its parent's `slot`, the inside of the parent's border, which is within the parent's `rect` |
+| `check_sound_nested` | where nothing at all is reported, they are inside the border of every ancestor |
 | `check_sound_boxes` | two boxes, neither an ancestor of the other, have at least `clearance` between them on some axis |
 | `check_sound_slot` | a label's ink is inside its slot |
 | `check_sound_labels` | the smallest rectangles around two labels' ink and slot share no point |

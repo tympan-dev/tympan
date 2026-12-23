@@ -56,7 +56,7 @@ exact IEEE double, so reports and SVG can print scene units without rounding.
 pub struct Rect { pub x0: i32, pub y0: i32, pub x1: i32, pub y1: i32 }   // x0 <= x1, y0 <= y1; [x0, x1) x [y0, y1)
 
 pub enum Role {
-    Box,        // a node or a container
+    Box,        // a node or a container: `rect` is all of it, `slot` the inside of its border
     Label,      // a text block: `rect` is its ink bounds, `slot` its reserved room
     Segment,    // one straight, stroked piece of a route, including stroke width
     Mark,       // an arrowhead, a start dot, anything else an edge paints
@@ -65,7 +65,7 @@ pub enum Role {
 pub struct Item {
     pub role: Role,
     pub rect: Rect,
-    pub slot: Rect,              // Label only; equal to `rect` otherwise
+    pub slot: Rect,              // Label: the reserved room. Box: inside the border, within `rect`. Else `rect`
     pub parent: Option<usize>,   // the enclosing Box; smaller than own index
     pub edge: Option<usize>,     // owning edge: required for Segment and Mark, optional for Label
 }
@@ -126,13 +126,13 @@ Write `anc(i)` for the set of ancestors of item `i` through `parent`, and say tw
 | Rule | Code | Violated when |
 |---|---|---|
 | `OutsideCanvas` | G001 | an item's `rect` (and a label's `slot`) is not inside `canvas` |
-| `OutsideParent` | G002 | a box, or a label owned by a box, is not inside its parent's `rect` |
+| `OutsideParent` | G002 | a box, or a label owned by a box, is not inside its parent's `slot`, the inside of the parent's border |
 | `BoxOverlap` | G003 | two unrelated boxes are closer than `clearance` on both axes (overlap is the case distance < 0) |
 | `LabelOverflow` | G004 | a label's ink `rect` is not inside its `slot` |
 | `LabelCollision` | G005 | two labels' slots intersect, or a label slot intersects a box that is not its owner or an ancestor of its owner |
-| `EdgeThroughBox` | G006 | a segment or mark intersects a box that is not an ancestor of either endpoint of its edge. The endpoints themselves count: a route stops at the border |
-| `EdgeOverlap` | G007 | a segment or mark of one edge intersects a segment or mark of another, unless the two are segments that cross. Edges of the same `trunk` that share a `from` or a `to` are exempt |
-| `EdgeOverLabel` | G008 | a segment or mark intersects a label slot, its own edge's label included |
+| `EdgeThroughBox` | G006 | a segment or mark comes within `INK_GAP` of a box that is not an ancestor of either endpoint of its edge (the endpoints themselves count: a route stops at the border and may touch it there), or a segment runs along the border of a box that is an ancestor of one |
+| `EdgeOverlap` | G007 | a segment or mark of one edge comes within `INK_GAP` of a segment or mark of another, unless the two are segments that cross. Edges of the same `trunk` that share a `from` or a `to` are exempt |
+| `EdgeOverLabel` | G008 | a segment or mark comes within `INK_GAP` of a label slot, its own edge's label included |
 | `RouteBroken` | G009 | an edge is not one simple chain from its `from` box border to its `to` box border, or a mark meets no segment of its edge |
 
 `dx` and `dy` are the exact amounts, in sub-units, by which the rule is violated (the size of the
@@ -199,8 +199,25 @@ and the router must write them this way.
   parallel strokes that meet at all. A mark never crosses: a mark on another edge's line or mark
   is G007. The trunk exemption covers everything between the two edges.
 - G008 judges a label's room, as G005 does.
+- **The ink gap.** Ink that only touches reads as joined, and so does ink a fraction of a unit
+  apart. Two rectangles with area are **near** when they are less than `INK_GAP`, one scene unit
+  (1,024 sub-units), apart on both axes. G006 to G008 report near pairs. It is a kernel constant
+  and not a kit value: it is the floor of legibility, a kit that set it to zero would reopen the
+  hole, and the scene needs no new field. On a snapped scene one unit is one device pixel.
+- **What is joined may touch.** An edge's first segment may touch its `from`, its last segment
+  its `to`, and a mark of the edge either of them; none may reach inside. Every other pair of a
+  route and a box keeps the gap.
+- **Enclosing borders.** A route may be inside a box that holds one of its ends and may cross its
+  border, but a segment may not come within `INK_GAP` of that border running the same way. The
+  border is what the box's `rect` has and its `slot` has not. A segment at least as wide as it is
+  high is held clear of the top and bottom sides, one at least as high as it is wide of the left
+  and right. A box without a border has no side to run along. Marks are not judged: a bend's two
+  legs are, and an arrowhead lies along a leg that is.
+- The gap holds at bends and arrowheads because each is a mark, and a mark never crosses.
 - `a`, `b`: G006 the segment or mark, then the box. G007 the lower item index first. G008 the
-  segment or mark, then the label. `dx` and `dy` are the size of the common rectangle.
+  segment or mark, then the label. `dx` and `dy` are, on each axis alone, the least move that
+  parts the two by what the rule asks: `INK_GAP` less the gap between the nearer sides (nothing
+  for a joined pair). For an enclosing box the other rectangle is the side of the border.
 - G009 names a broken joint by its two segments; segments of one edge that meet, lower first; a
   first or last segment that does not reach, then the box (once, when a self-loop misses at both
   ends); a mark alone, with no `b`. `dx` and `dy` are the common rectangle for segments that
@@ -243,9 +260,9 @@ clearance dropped, an `Allow` matched on the rule alone).
 | # | Theorem | Statement | Milestone |
 |---|---|---|---|
 | T0 | `admit_total`, `check_total`, and one per public function | Every public function returns for every input; on admitted scenes no arithmetic check fires | 0.1.0 for `check`, rest 0.2.0 |
-| T1 | `check_sound_boxes` | If `check s = []` then every item is inside the canvas, every child inside its parent, and every pair of unrelated boxes is at least `clearance` apart, except pairs named by an `Allow` | 0.1.0 |
+| T1 | `check_sound_boxes` | If `check s = []` then every item is inside the canvas, every child inside its parent's border, and every pair of unrelated boxes is at least `clearance` apart, except pairs named by an `Allow` | 0.1.0 |
 | T2 | `check_sound_labels` | If `check s = []` then every label's ink is inside its slot, and no slot meets another slot or a foreign box, except as allowed | 0.1.0 |
-| T3 | `check_sound_routes` | If `check s = []` then every edge is a connected chain from its `from` box border to its `to` box border, and no segment or mark meets a foreign box, a label slot or a parallel segment of another edge, except as allowed | 0.2.0 |
+| T3 | `check_sound_routes` | If `check s = []` then every edge is a connected chain from its `from` box border to its `to` box border, and ink keeps its distance, as stated below, except as allowed | 0.2.0 |
 | T1c | `check_exact` | Conversely, every finding names a real violation with the exact `dx`, `dy`. No false alarms inside the kernel | 0.2.0 |
 | T4 | `tracks_fit`, `tracks_tile` | `size_tracks` returns offsets that are ordered and disjoint, each track at least its content size, or exactly its fixed size, consecutive tracks separated by exactly their gap, and the total equal to the sum. A fixed size smaller than content is an error, never a silent clip | 0.2.0 |
 | T5 | `snap_monotone`, `snap_near`, `snap_on_grid`, `snap_width_positive` | At export ratio `P/W`, snapping preserves order and equality of coordinates (joined endpoints stay joined, disjoint rectangles stay disjoint), moves a coordinate by at most half a device pixel, returns whole device pixels, and gives every rule a width of at least one pixel | 0.2.0 |
@@ -255,6 +272,20 @@ clearance dropped, an `Allow` matched on the rule alone).
 Not theorems: determinism (a tier property enforced by lint: no floats, no `HashMap`, no clock)
 and edit stability (layout functions do not take label text for anchors; that is a signature,
 not a proof).
+
+**T3, intended statement.** Say two rectangles are *parted* when one of them has no area or at
+least `INK_GAP` lies between them on some axis. If `check` returns nothing for an admitted scene,
+then, or an `Allow` names the rule and the pair:
+
+1. each edge is one chain: consecutive segments join, others share no point, the first reaches
+   `from` and the last `to`, and every mark meets a segment of its edge;
+2. a segment or mark is parted from every box that holds neither end of its edge, except that the
+   first segment, the last and a mark may touch, without entering, the box they join;
+3. a segment is parted from each side of the border of a box that holds an end of its edge, for
+   the sides that run the way the segment does;
+4. a segment or mark is parted from every label's room;
+5. two segments or marks of different edges are parted, unless they are two segments that cross or
+   their edges share a trunk and an end.
 
 ### What the theorems do not cover
 
@@ -339,3 +370,9 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
 - 2026-12-23: a scene is admitted with at most 65,536 exceptions (`Refusal::TooManyAllows`).
   Without a cap, `check_total` holds only under an assumption about allocation, because one
   unused exception is one finding. Accepted under the owner's delegation.
+- 2026-12-23, ink that touches ([#76](https://github.com/tympan-dev/tympan/issues/76)): G006 to
+  G008 ask `INK_GAP` between what is not joined, where they asked only that nothing be shared,
+  and `dx`, `dy` became the move that clears. Accepted under the owner's delegation.
+- 2026-12-23, borders ([#82](https://github.com/tympan-dev/tympan/issues/82)): a box's `slot` is
+  the inside of its border and G002 holds children there; a leg may cross an enclosing border
+  and not run along it (G006). Padding is not counted. Accepted under the owner's delegation.

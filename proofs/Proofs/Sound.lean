@@ -31,6 +31,28 @@ def Violates (s : scene.Scene) (v : Subject) : Prop :=
   (∃ i, OutCanvas s i v) ∨ (∃ i, OutParent s i v) ∨ (∃ i j, Overlap s i j v) ∨
   (∃ i, Overflow s i v) ∨ (∃ i j, Collide s i j v)
 
+/-! ## Rectangles and their rooms -/
+
+/-- What holds a room holds both of the rectangles it is around. -/
+theorem within_room (outer : geom.Rect) (it : scene.Item) (h : Within outer (roomOf it)) :
+    Within outer it.rect ∧ Within outer it.slot := by
+  unfold Within roomOf at h
+  dsimp only at h
+  unfold Within
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  split at h1 <;> split at h2 <;> split at h3 <;> split at h4 <;>
+    refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩ <;> omega
+
+/-- An item whose slot is within its rectangle has that rectangle for its room. -/
+theorem roomOf_within {it : scene.Item} (h : Within it.rect it.slot) : roomOf it = it.rect := by
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  unfold roomOf
+  simp [h1, h2, h3, h4]
+
+theorem within_trans {a b c : geom.Rect} (h : Within a b) (k : Within b c) : Within a c := by
+  unfold Within at *
+  omega
+
 /-! ## Exceptions -/
 
 theorem rule_eq_spec (a b : scene.Rule) :
@@ -338,23 +360,55 @@ theorem check_sound_canvas (i : Nat) (it : scene.Item) (hi : s.items.val[i]? = s
       refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩ <;> omega
   · exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inl ⟨i, it, hi, rfl, h⟩))
 
-/-- T1: a box or a label, with its slot, is inside its parent. -/
+/-- T1: a box or a label, with its slot, is inside its parent's border: in the parent's slot,
+which is within the parent. -/
 theorem check_sound_parent (i p : Nat) (it parent : scene.Item) (q : Usize)
     (hi : s.items.val[i]? = some it) (hrole : it.role = .Box ∨ it.role = .Label)
     (hq : it.parent = some q) (hp : q.val = p) (hparent : s.items.val[p]? = some parent) :
-    (Within parent.rect it.rect ∧ Within parent.rect it.slot) ∨
+    (Within parent.slot it.rect ∧ Within parent.slot it.slot ∧ Within parent.rect parent.slot) ∨
     Excused s .OutsideParent i (some p) := by
   subst hp
-  by_cases h : Within parent.rect (roomOf it)
+  by_cases h : Within parent.slot (roomOf it)
   · refine Or.inl ?_
-    unfold Within roomOf at h
-    dsimp only at h
-    unfold Within
-    obtain ⟨h1, h2, h3, h4⟩ := h
-    split at h1 <;> split at h2 <;> split at h3 <;> split at h4 <;>
-      refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_⟩ <;> omega
+    have hbox : parent.role = .Box := by
+      obtain ⟨b, hb, hr⟩ := (((admitted s a ha).2.items i it hi).parentIsEarlierBox q hq).2
+      cases hparent.symm.trans hb
+      exact hr
+    have within := ((admitted s a ha).2.items q.val parent hparent).boxSlot hbox
+    have both := within_room _ _ h
+    exact ⟨both.1, both.2, within⟩
   · exact Or.inr (check_sound s a v ha hc hv _ _ _
       (Or.inr (Or.inl ⟨i, it, q, parent, hi, hrole, hq, hparent, rfl, h⟩)))
+
+/-- T1: with no exceptions, a box or a label is inside the border of every box around it. -/
+theorem check_sound_nested (none : s.allows.val = []) (outer i : Nat) (around : scene.Item)
+    (houter : s.items.val[outer]? = some around) (under : Anc s outer i) :
+    ∀ it, s.items.val[i]? = some it → it.role = .Box ∨ it.role = .Label →
+      Within around.slot it.rect ∧ Within around.slot it.slot := by
+  have never : ∀ rule x y, ¬Excused s rule x y := by
+    rintro rule x y ⟨al, hal, _⟩
+    simp [none] at hal
+  have direct : ∀ (d : Nat) (it : scene.Item) (q : Usize) (parent : scene.Item),
+      s.items.val[d]? = some it → it.role = .Box ∨ it.role = .Label → it.parent = some q →
+      s.items.val[q.val]? = some parent →
+      Within parent.slot it.rect ∧ Within parent.slot it.slot ∧ Within parent.rect parent.slot :=
+    fun d it q parent hd hrole hq hparent =>
+      (check_sound_parent s a v ha hc hv d q.val it parent q hd hrole hq rfl hparent).resolve_right
+        (never _ _ _)
+  induction under with
+  | parent hd hq hpo =>
+    intro it hi hrole
+    cases hd.symm.trans hi
+    have h := direct _ _ _ around hi hrole hq (hpo ▸ houter)
+    exact ⟨h.1, h.2.1⟩
+  | above hd hq _ ih =>
+    intro it hi hrole
+    cases hd.symm.trans hi
+    obtain ⟨parent, hparent, hbox⟩ :=
+      (((admitted s a ha).2.items _ _ hi).parentIsEarlierBox _ hq).2
+    have h := direct _ _ _ parent hi hrole hq hparent
+    have up := ih parent hparent (Or.inl hbox)
+    exact ⟨within_trans up.2 h.1, within_trans up.2 h.2.1⟩
 
 /-- T0: two boxes, neither inside the other in the tree, are at least the clearance apart on
 some axis. -/
@@ -417,11 +471,8 @@ theorem check_sound_label_box (i j : Nat) (it box : scene.Item)
   by_cases h : Meet (roomOf it) box.rect
   swap
   · exact Or.inl h
-  have hslot : box.slot = box.rect :=
-    ((admitted s a ha).2.items j box hj).slotIsRect (by simp [hb])
-  have hroom : roomOf box = box.rect := by
-    unfold roomOf
-    simp [hslot]
+  have hroom : roomOf box = box.rect :=
+    roomOf_within (((admitted s a ha).2.items j box hj).boxSlot hb)
   exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
     ⟨i, j, it, box, hi, hj, hl, Or.inr ⟨hb, hn⟩, rfl, hroom ▸ h⟩)))))
 

@@ -13,6 +13,12 @@ The first render: figures of boxes, containers and edges between neighbours.
   or an edge added elsewhere no longer sends a return line to the other side or another gap
   ([#109](https://github.com/tympan-dev/tympan/issues/109),
   [#110](https://github.com/tympan-dev/tympan/issues/110)).
+- Ink that only touches no longer passes. A line or arrowhead keeps one unit from every box it
+  does not join, from every label and from other edges, and a leg may cross the border of its
+  container but not run along it. Two self-loops that were drawn against each other can now be
+  G012 ([#76](https://github.com/tympan-dev/tympan/issues/76)).
+- A container's room is the inside of its border: a box or label drawn onto the border is G002
+  or G005 ([#82](https://github.com/tympan-dev/tympan/issues/82)).
 - Figures with many edges route far faster, and draw the same. A figure whose routes would take
   more than a fixed amount of work to find is refused with S016 within about a second instead of
   running for minutes, and tried fixes are not run again for it

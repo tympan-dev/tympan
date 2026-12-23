@@ -1,0 +1,17 @@
+[package]
+name = "tympan-chart"
+description = "Charts from data: scales, ticks, exact positions, label placement and the drawing of a chart."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.tauten]
+tier = "core"
+layer = "chart"
+
+[dependencies]
+tympan-kernel = { workspace = true }
+tympan-model = { workspace = true }

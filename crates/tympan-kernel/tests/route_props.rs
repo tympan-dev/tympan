@@ -1,9 +1,14 @@
 //! Compares the route rules and `crossings` with an oracle written from the kernel RFC, over
 //! generated scenes that mix well drawn routes with broken ones. The oracle shares no arithmetic
 //! with the kernel: an item is the set of columns and the set of rows of unit cells it covers,
-//! and every definition is restated on those sets. The generator is seeded, so a failure repeats.
+//! and every definition is restated on those sets. A cell is one scene unit, so "closer than a
+//! unit" is "touching once one of the two is grown by a cell", and the amounts are found by
+//! moving one of them a cell at a time. The kernel is given the scenes in sub-units. The
+//! generator is seeded, so a failure repeats.
 
-use tympan_kernel::{Allow, Edge, Finding, Item, Rect, Role, Rule, Scene, admit, check, crossings};
+use tympan_kernel::{
+    Allow, Edge, Finding, INK_GAP, Item, Rect, Role, Rule, Scene, admit, check, crossings,
+};
 
 /// (rank of the rule, a, b, dx, dy): tuples sort in report order.
 type Row = (usize, usize, Option<usize>, i32, i32);
@@ -49,6 +54,27 @@ fn cells(r: Rect) -> Cells {
 fn common(a: Cells, b: Cells) -> Option<(i32, i32)> {
     let (columns, rows) = (a.columns & b.columns, a.rows & b.rows);
     (columns != 0 && rows != 0).then(|| (count(columns), count(rows)))
+}
+
+/// How many cells `a` has to move along the line, the shorter way, to share none with `b` when
+/// each cell of `a` also counts the `grown` cells on both sides.
+fn shift(a: u64, b: u64, grown: u32) -> i32 {
+    // In the middle of the word: what a move pushes out of it could not have met `b`.
+    let (a, b) = (u128::from(a) << 32, u128::from(b) << 32);
+    let reach = |set: u128| (0..=grown).fold(set, |all, n| all | (set << n) | (set >> n));
+    (0..96)
+        .find(|&n| reach(a << n) & b == 0 || reach(a >> n) & b == 0)
+        .unwrap()
+}
+
+/// The two shifts that would part `a` from `b` by `grown` cells, if they are nearer than that:
+/// each axis alone.
+fn nearer(a: Cells, b: Cells, grown: u32) -> Option<(i32, i32)> {
+    let (dx, dy) = (
+        shift(a.columns, b.columns, grown),
+        shift(a.rows, b.rows, grown),
+    );
+    (dx > 0 && dy > 0).then_some((dx, dy))
 }
 
 fn count(set: u64) -> i32 {
@@ -214,6 +240,23 @@ fn painted(item: &Item) -> bool {
     matches!(item.role, Role::Segment | Role::Mark)
 }
 
+/// The cells that must lie between item `i` of a route and box `j`: one, but none where the two
+/// are meant to meet, which is the route's mark or end segment at the box it joins.
+fn apart_from(scene: &Scene, i: usize, j: usize) -> u32 {
+    let item = scene.items[i];
+    let edge = scene.edges[item.edge.unwrap()];
+    let joined = if item.role == Role::Mark {
+        [edge.from, edge.to].contains(&j)
+    } else {
+        [
+            (edge.first, edge.from),
+            (edge.first + edge.count - 1, edge.to),
+        ]
+        .contains(&(i, j))
+    };
+    u32::from(!joined)
+}
+
 /// Every violation of a route rule, excused or not.
 fn violations(scene: &Scene) -> Vec<Row> {
     let mut out = Vec::new();
@@ -224,10 +267,18 @@ fn violations(scene: &Scene) -> Vec<Row> {
         for (j, other) in scene.items.iter().enumerate() {
             match other.role {
                 Role::Box => {
-                    if !is_ancestor(scene, j, edge.from)
-                        && !is_ancestor(scene, j, edge.to)
-                        && let Some((dx, dy)) = common(ink, cells(other.rect))
-                    {
+                    let around = is_ancestor(scene, j, edge.from) || is_ancestor(scene, j, edge.to);
+                    let met = if !around {
+                        nearer(ink, cells(other.rect), apart_from(scene, i, j))
+                    } else if item.role == Role::Segment {
+                        // The first side of the border that the segment runs along.
+                        sides_along(item.rect, other.rect, other.slot)
+                            .into_iter()
+                            .find_map(|side| nearer(ink, cells(side), 1))
+                    } else {
+                        None
+                    };
+                    if let Some((dx, dy)) = met {
                         out.push((THROUGH_BOX, i, Some(j), dx, dy));
                     }
                 }
@@ -240,7 +291,7 @@ fn violations(scene: &Scene) -> Vec<Row> {
                         x1: r.x1.max(s.x1),
                         y1: r.y1.max(s.y1),
                     };
-                    if let Some((dx, dy)) = common(ink, cells(room)) {
+                    if let Some((dx, dy)) = nearer(ink, cells(room), 1) {
                         out.push((OVER_LABEL, i, Some(j), dx, dy));
                     }
                 }
@@ -253,7 +304,7 @@ fn violations(scene: &Scene) -> Vec<Row> {
                         && e != f
                         && !share_trunk(edge, scene.edges[f])
                         && !crossing
-                        && let Some((dx, dy)) = common(ink, cells(other.rect))
+                        && let Some((dx, dy)) = nearer(ink, cells(other.rect), 1)
                     {
                         out.push((OVERLAP, i, Some(j), dx, dy));
                     }
@@ -312,6 +363,51 @@ fn oracle_crossings(scene: &Scene) -> Vec<(usize, usize)> {
     }
     out.sort_unstable();
     out
+}
+
+/// The scene in sub-units, a cell to the unit.
+fn in_sub_units(scene: &Scene) -> Scene {
+    let grow = |r: Rect| Rect {
+        x0: r.x0 * INK_GAP,
+        y0: r.y0 * INK_GAP,
+        x1: r.x1 * INK_GAP,
+        y1: r.y1 * INK_GAP,
+    };
+    let mut out = scene.clone();
+    out.canvas = grow(out.canvas);
+    for item in &mut out.items {
+        item.rect = grow(item.rect);
+        item.slot = grow(item.slot);
+    }
+    out
+}
+
+/// The sides of the border between `outer` and `inner` that run the way the segment does: top
+/// and bottom for one that is not higher than wide, left and right for one not wider than high.
+fn sides_along(segment: Rect, outer: Rect, inner: Rect) -> Vec<Rect> {
+    let (wide, high) = (segment.x1 - segment.x0, segment.y1 - segment.y0);
+    let mut sides = Vec::new();
+    if wide >= high {
+        sides.push(Rect {
+            y1: inner.y0,
+            ..outer
+        });
+        sides.push(Rect {
+            y0: inner.y1,
+            ..outer
+        });
+    }
+    if high >= wide {
+        sides.push(Rect {
+            x1: inner.x0,
+            ..outer
+        });
+        sides.push(Rect {
+            x0: inner.x1,
+            ..outer
+        });
+    }
+    sides
 }
 
 fn rank(rule: Rule) -> Option<usize> {
@@ -565,6 +661,14 @@ fn generate(random: &mut Random) -> Scene {
             y1: 13,
         };
         items.push(item(Role::Box, rect, Some(0), None));
+        // The container has a border.
+        let outer = items[0].rect;
+        items[0].slot = Rect {
+            x0: outer.x0 + 1,
+            y0: outer.y0 + 1,
+            x1: outer.x1 - 1,
+            y1: outer.y1 - 1,
+        };
     }
     for _ in 0..random.below(3) {
         let (x, y) = (random.within(1, 48), random.within(1, 48));
@@ -733,14 +837,14 @@ struct Reached {
 fn route_rules_agree_with_the_oracle() {
     let mut random = Random(0x7479_6d70_616e_0012);
     let mut reached = Reached::default();
-    for case in 0..6_000 {
+    for case in 0..12_000 {
         let scene = generate(&mut random);
-        let admitted = admit(scene.clone()).unwrap();
+        let admitted = admit(in_sub_units(&scene)).unwrap();
         let findings: Vec<Finding> = check(&admitted);
         // The box and label rules have their own oracle.
         let got: Vec<Row> = findings
             .iter()
-            .filter_map(|f| rank(f.rule).map(|r| (r, f.a, f.b, f.dx, f.dy)))
+            .filter_map(|f| rank(f.rule).map(|r| (r, f.a, f.b, f.dx / INK_GAP, f.dy / INK_GAP)))
             .collect();
         let all = violations(&scene);
         assert_eq!(got, oracle(&scene, &all), "case {case}: {scene:?}");

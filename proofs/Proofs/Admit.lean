@@ -38,7 +38,10 @@ structure ItemOk (s : scene.Scene) (i : Nat) (it : scene.Item) : Prop where
   slotInRange : InRange it.slot
   rectOrdered : Ordered it.rect
   slotOrdered : Ordered it.slot
-  slotIsRect : it.role ≠ .Label → it.slot = it.rect
+  /-- A segment or a mark reserves exactly its ink. -/
+  slotIsRect : it.role = .Segment ∨ it.role = .Mark → it.slot = it.rect
+  /-- A box's slot, the inside of its border, is within it. -/
+  boxSlot : it.role = .Box → Within it.rect it.slot
   parentIsEarlierBox : ∀ p, it.parent = some p → p.val < i ∧ IsBox s p.val
   edgeRef : EdgeRef s i it.role it.edge
 
@@ -153,9 +156,12 @@ theorem parent_ok_spec (s : scene.Scene) (i : Usize) (parent : Option Usize) :
   step*
 
 theorem slot_ok_spec (it : scene.Item) :
-    scene.slot_ok it ⦃ r => (r = true → it.role ≠ .Label → it.slot = it.rect) ⦄ := by
+    scene.slot_ok it ⦃ r => (r = true →
+      (it.role = .Segment ∨ it.role = .Mark → it.slot = it.rect) ∧
+      (it.role = .Box → Within it.rect it.slot)) ⦄ := by
   unfold scene.slot_ok
   have h := rect_eq_spec
+  have hc := contains_spec
   step*
 
 theorem item_refusal_spec (s : scene.Scene) (i : Usize) (it : scene.Item) :

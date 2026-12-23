@@ -45,7 +45,7 @@ Needs Rust 1.98.0, cargo-tauten 0.10.x, cargo-deny and Python 3.11+. The gate ru
    stay inside what Charon and Aeneas translate, without axioms: follow "Writing kernel code
    that translates" below. Never weaken a theorem, a mutant or a test to pass; say what is
    proved and what is only tested (`docs/spec/kernel.md` is the record).
-4. **Stage crates do not depend on each other.** `source`, `kit`, `text`, `layout` and `export`
+4. **Stage crates do not depend on each other.** `source`, `kit`, `text`, `layout`, `chart` and `export`
    depend on `tympan-model` (and the kernel where the RFC says so). A type two stages share goes
    in the model. Only `tympan-engine` wires stages together; only `tympan` touches files.
 5. **Deterministic output.** No clock, randomness, `HashMap` iteration, system fonts, environment
@@ -111,7 +111,7 @@ here.
 |---|---|
 | `crates/tympan-kernel` | Integer geometry, the checker, track sizing, snapping (tier `kernel`) |
 | `crates/tympan-model` | Contracts between stages (core) |
-| `crates/tympan-source`, `-kit`, `-text`, `-layout`, `-export` | The stages (core), independent of each other |
+| `crates/tympan-source`, `-kit`, `-text`, `-layout`, `-chart`, `-export` | The stages (core), independent of each other |
 | `crates/tympan-engine` | The pipeline and the report (core) |
 | `crates/tympan` | `main` (edge) |
 | `docs/guide.md` | How an agent writes and refines a figure; `tympan guide` prints it and `crates/tympan/tests/guide.rs` runs every example, so a change of behaviour or output changes it too |

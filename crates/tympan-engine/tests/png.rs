@@ -373,9 +373,7 @@ fn a_gap_that_snapping_closes_is_x002() {
         .map(|d| d.message.as_str())
         .collect();
     assert!(
-        messages
-            .iter()
-            .any(|m| m.contains("closes the gap between")),
+        messages.iter().any(|m| m.contains("makes a G007 finding")),
         "{messages:?}"
     );
 }

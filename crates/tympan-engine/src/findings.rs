@@ -231,6 +231,18 @@ fn ways_past(ink: Rect, hit: Rect) -> [i32; 4] {
     ]
 }
 
+/// How two rectangles with no common area stand: they touch, or are only so far apart.
+fn nearness(a: Rect, b: Rect) -> Option<String> {
+    let apart = geom::gap_x(a, b).max(geom::gap_y(a, b));
+    (apart > 0).then(|| plural(apart, down(apart)))
+}
+
+/// What a route finding leaves between its two items on each axis, taken from the kernel's own
+/// amount: how far apart they must be, which is nothing for a mark or an end leg at its own box.
+fn least_between(finding: Finding, a: Rect, b: Rect) -> i32 {
+    finding.dx.saturating_add(geom::gap_x(a, b))
+}
+
 /// "4 units horizontally", "3 units vertically" or both, naming only the axes with a gap.
 fn gaps(x: i32, y: i32) -> String {
     let parts: Vec<String> = [(x, "horizontally"), (y, "vertically")]
@@ -627,7 +639,14 @@ impl Run<'_> {
 
     fn outside_parent(&self, finding: Finding) -> Option<Diagnostic> {
         let outer = finding.b?;
-        let out = excess(self.item(outer)?.rect, room(self.item(finding.a)?));
+        // The parent's slot is the inside of its border.
+        let container = self.item(outer)?;
+        let out = excess(container.slot, room(self.item(finding.a)?));
+        let reaches = if container.slot == container.rect {
+            "reaches outside"
+        } else {
+            "reaches onto or past the border of"
+        };
         let cause = Cause::Placement {
             x: finding.dx > 0,
             y: finding.dy > 0,
@@ -642,7 +661,7 @@ impl Run<'_> {
             (child.set_here, parent) = (None, sized);
         }
         let message = format!(
-            "{} reaches outside its enclosing {} by {}{}",
+            "{} {reaches} its enclosing {} by {}{}",
             child.name,
             parent.name,
             sides(out)?,
@@ -924,9 +943,13 @@ impl Run<'_> {
     fn line_meets(&self, finding: Finding, verb: &str) -> Option<Diagnostic> {
         let second = finding.b?;
         let item = self.item(finding.a)?;
+        if self.holds_an_end(second, self.edge_at(finding.a)?) {
+            return self.runs_along(finding, second);
+        }
         let ink = item.rect;
         let hit = room(self.item(second)?);
-        let common = geom::intersection(ink, hit)?;
+        let common = geom::intersection(ink, hit);
+        let least = least_between(finding, ink, hit);
         let edge = self.party_at(finding.a, Cause::Route)?;
         let other = self.party_at(second, Cause::Obstacle)?;
         let ends = self.edge_at(finding.a)?;
@@ -939,7 +962,7 @@ impl Run<'_> {
         };
         // A leg clears what it crosses by moving at right angles to itself; a bend or an
         // arrowhead may go any way.
-        let [left, right, up, down] = ways_past(ink, hit);
+        let [left, right, up, down] = ways_past(ink, hit).map(|way| way.saturating_add(least));
         let segment = item.role == Role::Segment;
         let sideways = !segment || !horizontal(ink);
         let vertically = !segment || horizontal(ink);
@@ -957,10 +980,19 @@ impl Run<'_> {
         } else {
             format!("{own}{}", other.name)
         };
+        let met = match (common, nearness(ink, hit)) {
+            (Some(common), _) => format!("{verb} {other_name} in a {}", area(common)),
+            (None, Some(apart)) => format!("comes within {apart} of {other_name}"),
+            (None, None) => format!("touches {other_name}"),
+        };
+        let keep = if least > 0 {
+            format!(" (keeping {} from it)", units(least))
+        } else {
+            String::new()
+        };
         let message = format!(
-            "{} {verb} {other_name} in a {}, and to clear it the {} would have to move {}{}",
+            "{} {met}, and to clear it{keep} the {} would have to move {}{}",
             self.painted(finding.a, &edge)?,
-            area(common),
             if segment {
                 "leg"
             } else if self.is_bend(finding.a) {
@@ -973,8 +1005,9 @@ impl Run<'_> {
         );
         let mut diagnostic = self.diagnostic(finding, &message, &[&edge, &other]);
         let m = &mut diagnostic.measurements;
-        m.set("overlap_x", Units(finding.dx));
-        m.set("overlap_y", Units(finding.dy));
+        // What the two share, and how far one has to move on each axis alone to be clear.
+        m.set("overlap_x", Units(common.map_or(0, geom::width)));
+        m.set("overlap_y", Units(common.map_or(0, geom::height)));
         if sideways {
             m.set("past_left", Units(left));
             m.set("past_right", Units(right));
@@ -983,6 +1016,40 @@ impl Run<'_> {
             m.set("past_top", Units(up));
             m.set("past_bottom", Units(down));
         }
+        Some(diagnostic)
+    }
+
+    /// Whether box `outer` is around either box of an edge.
+    fn holds_an_end(&self, outer: usize, edge: Edge) -> bool {
+        [edge.from, edge.to].into_iter().any(|end| {
+            std::iter::successors(self.item(end).and_then(|item| item.parent), |&p| {
+                self.item(p).and_then(|item| item.parent)
+            })
+            .any(|p| p == outer)
+        })
+    }
+
+    /// G006 for a box the route belongs in: a leg lies along its border.
+    fn runs_along(&self, finding: Finding, second: usize) -> Option<Diagnostic> {
+        let edge = self.party_at(finding.a, Cause::Route)?;
+        let other = self.party_at(second, Cause::Obstacle)?;
+        let level = horizontal(self.item(finding.a)?.rect);
+        let (amount, way) = if level {
+            (finding.dy, "vertically")
+        } else {
+            (finding.dx, "horizontally")
+        };
+        let message = format!(
+            "{} runs along the border of its container, {}, which it may only cross, and to clear it the leg \
+             would have to move {} {way}{}",
+            self.painted(finding.a, &edge)?,
+            other.name,
+            units(amount),
+            set_here(&[&edge, &other])
+        );
+        let mut diagnostic = self.diagnostic(finding, &message, &[&edge, &other]);
+        let name = if level { "clear_y" } else { "clear_x" };
+        diagnostic.measurements.set(name, Units(amount));
         Some(diagnostic)
     }
 
@@ -998,35 +1065,70 @@ impl Run<'_> {
         let second = finding.b?;
         let a = self.item(finding.a)?;
         let b = self.item(second)?;
-        let common = geom::intersection(a.rect, b.rect)?;
+        let common = geom::intersection(a.rect, b.rect);
+        let least = least_between(finding, a.rect, b.rect);
         let first = self.party_at(finding.a, Cause::Route)?;
         let other = self.party_at(second, Cause::Route)?;
         let both_legs = a.role == Role::Segment && b.role == Role::Segment;
-        let state = if both_legs && horizontal(a.rect) && horizontal(b.rect) {
-            format!(
+        let level = both_legs && horizontal(a.rect) && horizontal(b.rect);
+        let upright = both_legs && !horizontal(a.rect) && !horizontal(b.rect);
+        // Two parallel legs: the way they run, how far side by side, and what is between them.
+        let side_by_side = if level {
+            let along = geom::gap_x(a.rect, b.rect).saturating_neg();
+            Some(("horizontally", along, geom::gap_y(a.rect, b.rect)))
+        } else if upright {
+            let along = geom::gap_y(a.rect, b.rect).saturating_neg();
+            Some(("vertically", along, geom::gap_x(a.rect, b.rect)))
+        } else {
+            None
+        };
+        let state = match (common, side_by_side) {
+            (Some(common), _) if level => format!(
                 "run along each other horizontally for {}",
                 units(geom::width(common))
-            )
-        } else if both_legs && !horizontal(a.rect) && !horizontal(b.rect) {
-            format!(
+            ),
+            (Some(common), _) if upright => format!(
                 "run along each other vertically for {}",
                 units(geom::height(common))
-            )
-        } else {
-            format!(
+            ),
+            (Some(common), _) => format!(
                 "touch other than in a clean crossing, in a {}",
                 area(common)
-            )
+            ),
+            (None, Some((way, along, between))) if along > 0 => {
+                let between = if between > 0 {
+                    format!("only {} apart", plural(between, down(between)))
+                } else {
+                    "with nothing between them".to_owned()
+                };
+                format!("run side by side {way} for {}, {between}", units(along))
+            }
+            (None, _) => match nearness(a.rect, b.rect) {
+                Some(apart) => format!("come within {apart} of each other"),
+                None => "touch".to_owned(),
+            },
+        };
+        // Legs side by side part across their length; anything else along either axis.
+        let [across, downwards] = way_out(b.rect, a.rect, least);
+        let part = match side_by_side {
+            Some((_, along, _)) if along > 0 && level => {
+                format!("{} {}", units(downwards.0), downwards.1)
+            }
+            Some((_, along, _)) if along > 0 => format!("{} {}", units(across.0), across.1),
+            _ => moves([across, downwards]),
         };
         let message = format!(
-            "{} and {} {state}{}",
+            "{} and {} {state}, and to part them the second would have to move {part}{}",
             self.painted(finding.a, &first)?,
             self.painted(second, &other)?,
             set_here(&[&first, &other])
         );
         let mut diagnostic = self.diagnostic(finding, &message, &[&first, &other]);
-        diagnostic.measurements.set("overlap_x", Units(finding.dx));
-        diagnostic.measurements.set("overlap_y", Units(finding.dy));
+        let m = &mut diagnostic.measurements;
+        m.set("overlap_x", Units(common.map_or(0, geom::width)));
+        m.set("overlap_y", Units(common.map_or(0, geom::height)));
+        m.set("clear_x", Units(finding.dx));
+        m.set("clear_y", Units(finding.dy));
         Some(diagnostic)
     }
 

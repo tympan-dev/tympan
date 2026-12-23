@@ -175,7 +175,7 @@ theorem outside_canvas_spec (s : scene.Scene) (out : alloc.vec.Vec scene.Finding
 def OutParent (s : scene.Scene) (i : Nat) (v : Subject) : Prop :=
   ∃ it p parent, s.items.val[i]? = some it ∧ (it.role = .Box ∨ it.role = .Label) ∧
     it.parent = some p ∧ s.items.val[p.val]? = some parent ∧
-    v = (.OutsideParent, i, some p.val) ∧ ¬Within parent.rect (roomOf it)
+    v = (.OutsideParent, i, some p.val) ∧ ¬Within parent.slot (roomOf it)
 
 theorem inside_parent_spec (s : scene.Scene) (i : Usize) (it : scene.Item)
     (hit : s.items.val[i.val]? = some it)
@@ -191,7 +191,7 @@ theorem inside_parent_spec (s : scene.Scene) (i : Usize) (it : scene.Item)
           | none => ok out
           | some parent => do
             let r ← check.room it
-            check.require_inside scene.Rule.OutsideParent i it.parent parent.rect r out)
+            check.require_inside scene.Rule.OutsideParent i it.parent parent.slot r out)
       ⦃ r => Appends out.val r.val 1 (OutParent s i.val) ⦄ := by
     intro _
     cases hp : it.parent with

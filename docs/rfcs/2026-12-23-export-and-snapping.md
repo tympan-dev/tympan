@@ -105,7 +105,10 @@ These are kernel theorems (T5). The default `.svg` is unsnapped, since it has no
 `--snap-width` writes an SVG snapped for one stated width.
 
 Two text blocks' baselines are rounded one by one, so ink can meet where it did not. The snapped
-scene sees that: it is G005 and so X002, as is a gap between two lines that snapping closes. A
+scene sees that: it is G005 and so X002. On the grid one unit is one pixel, so the route rules
+ask a whole pixel around every line and report a gap that snapping closes. Boxes and labels that
+come to touch, which their rules allow once the clearance rounds to nothing, are compared with
+the unsnapped scene and are X002 too. A
 size where a side has no pixels or an arrowhead is a tick is X002 too. Every X002 names a width that
 was tried and passes: the next one up, else the next one down, a multiple of the scale. No
 minimum text size is set here.

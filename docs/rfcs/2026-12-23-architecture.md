@@ -111,13 +111,14 @@ fonts ───────shape───▶ Runs ───┘                 �
 | `tympan-kit` | core | kit | Kit files to `Kit`; the built-in kit; colour conversion | model | `toml` |
 | `tympan-text` | core | text | Shaping, measurement, outlines | model | `harfrust`, `skrifa` |
 | `tympan-layout` | core | layout | Placement, ports, routing, label slots, overrides | kernel, model | none |
+| `tympan-chart` | core | chart | Charts: scales, ticks, exact positions, label placement, their drawing (charts RFC, #91) | kernel, model | none |
 | `tympan-export` | core | export | SVG writer; snapped drawing; PNG (and later GIF) encoding | kernel, model | `zeno`, `png`, `gif` |
 | `tympan-engine` | core | engine | The pipeline, the report, trying fixes, Markdown staleness | all of the above | `serde_json` |
 | `tympan` | edge | main | `main`: arguments, files, exit status | engine | none |
 
 Dependencies point inward only: edge to core to kernel. `cargo tauten check` enforces the tiers
 and the layer order (TAU-T rules). The stage crates (`source`, `kit`, `text`, `layout`,
-`export`) depend on `model` and never on each other; only `engine` knows them all. That star is
+`chart`, `export`) depend on `model` and never on each other; only `engine` knows them all. That star is
 deliberate: once `model` is settled, the five stages can be built at the same time by different
 people with disjoint files, each tested against the contract with hand-built values.
 
@@ -170,3 +171,5 @@ foreign SVG is decided after the gallery.
 - 2026-12-23: The crate map, the star around `tympan-model`, the trust statement, the Linux
   x86_64 platform policy and the dependency choices in this RFC were accepted under the owner's
   delegation, 2026-12-23. They are open to the owner's revision.
+- 2026-12-23: a stage crate `tympan-chart`, between `layout` and `export`, with the charts RFC
+  (#91). Accepted under the owner's delegation.

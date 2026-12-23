@@ -21,7 +21,7 @@
       "code": "G008",
       "slug": "edge-over-label",
       "severity": "error",
-      "message": "Leg 1 of 2 (horizontal) of edge 'replay' ('quarantine' to 'ingest') runs through its own label \"replay\" in a 40 x 2 unit area, and to clear it the leg would have to move 12 units upwards or 4 units downwards (set here: lane = 'below' on edge 'replay' and label_offset = [0, 9] on edge 'replay').",
+      "message": "Leg 1 of 2 (horizontal) of edge 'replay' ('quarantine' to 'ingest') runs through its own label \"replay\" in a 40 x 2 unit area, and to clear it (keeping 1 unit from it) the leg would have to move 13 units upwards or 5 units downwards (set here: lane = 'below' on edge 'replay' and label_offset = [0, 9] on edge 'replay').",
       "subjects": [
         {
           "id": "replay",
@@ -49,8 +49,8 @@
       "measurements": {
         "overlap_x": 40,
         "overlap_y": 2,
-        "past_top": 12,
-        "past_bottom": 4
+        "past_top": 13,
+        "past_bottom": 5
       },
       "cause": null,
       "fixes": []

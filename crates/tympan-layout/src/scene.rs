@@ -110,7 +110,7 @@ pub(crate) fn boxes<'a>(
             let item = Item {
                 role: Role::Box,
                 rect: frame.rect,
-                slot: frame.rect,
+                slot: within_border(frame.rect, b.style.stroke),
                 parent,
                 edge: None,
             };
@@ -126,6 +126,17 @@ pub(crate) fn boxes<'a>(
         return Err(out.found);
     }
     Ok((out, indexes))
+}
+
+/// Where a box's contents may lie: inside its border, which is painted within its rectangle. A
+/// border wider than half the box leaves no inside.
+fn within_border(outer: Rect, border: i32) -> Rect {
+    let axis = |from: i32, to: i32| {
+        let low = from.saturating_add(border.max(0)).min(from.midpoint(to));
+        (low, to.saturating_sub(border.max(0)).max(low))
+    };
+    let ((x0, x1), (y0, y1)) = (axis(outer.x0, outer.x1), axis(outer.y0, outer.y1));
+    Rect { x0, y0, x1, y1 }
 }
 
 /// The scene the items make on this canvas.
@@ -263,8 +274,9 @@ fn contents(
         let item = if b.decl.container.is_some() {
             // The kit promises that the bounds hold the ink. A stroke that ends on them may
             // still be taken to reach half its width past, so the room is that much larger,
-            // as far as the caption beside it, the sides of the container and the top and
+            // as far as the caption beside it, the border of the container and the top and
             // bottom of the heading band allow.
+            let inside = within_border(outer, b.style.stroke);
             let stroke = symbol.shapes.iter().filter_map(|shape| shape.stroke);
             let widest = stroke.map(|s| i64::from(s.width)).max().unwrap_or(0);
             let by = half(add(widest, 1));
@@ -275,11 +287,11 @@ fn contents(
                 )
             };
             let beside = if caption.is_empty() {
-                i64::from(outer.x1)
+                i64::from(inside.x1)
             } else {
-                add(group_left, symbol_room).min(i64::from(outer.x1))
+                add(group_left, symbol_room).min(i64::from(inside.x1))
             };
-            let (x0, x1) = grown(painted.x0, painted.x1, i64::from(outer.x0), beside);
+            let (x0, x1) = grown(painted.x0, painted.x1, i64::from(inside.x0), beside);
             let (y0, y1) = grown(painted.y0, painted.y1, top, bottom);
             let ink = rect(x0, y0, x1, y1);
             let item = Item {
