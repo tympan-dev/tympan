@@ -1,0 +1,30 @@
+...@kit
+vars: {d2-config: {layout-engine: tala}}
+direction: right
+title: One ticket, four readers {class: title}
+
+ticket: "" {class: [card; blue]; width: 156
+  t: Ticket issued {class: [name; blue-t]; width: 136}
+  n: at desk or online {class: note; width: 136}
+}
+receipt: Email receipt {class: [plain; iris]; width: 132}
+door: Door list {class: [plain; jade]; width: 132}
+count: Visitor count {class: [plain; jade]; width: 132}
+audio: Audio guides {class: [plain; orange]; width: 132}
+
+ticket -> receipt: price paid {class: to-iris}
+ticket -> door: name {class: to-jade}
+ticket -> count: time slot {class: to-jade}
+ticket -> audio: language {class: to-orange}
+
+# Positions locked (hand-set coordinates).
+receipt.top: 0
+receipt.left: 300
+door.top: 80
+door.left: 300
+count.top: 160
+count.left: 300
+audio.top: 240
+audio.left: 300
+ticket.top: 120
+ticket.left: 0

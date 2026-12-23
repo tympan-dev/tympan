@@ -1,0 +1,45 @@
+# The Tympan kit, light theme, as far as D2 0.12 can express it. Every figure spreads this file.
+# Hues: iris #7846ED, orange #F07219, jade #00A887, blue #2470FA, slate #5F6B85.
+# fill = hue 10% on white; label = hue mixed half with ink #151C34.
+# Font slots (see render-baselines.sh): bold = DM Sans 600, italic = DM Sans 500 (upright),
+# regular = DM Sans 400, mono = Space Grotesk.
+classes: {
+  title: {
+    near: top-center
+    shape: text
+    style: {font: mono; bold: true; font-size: 22; font-color: "#151C34"}
+  }
+
+  iris: {style: {fill: "#F2ECFD"; stroke: "#7846ED"; stroke-width: 1; border-radius: 9; font-color: "#463190"; font-size: 16; bold: true}}
+  orange: {style: {fill: "#FEF1E8"; stroke: "#F07219"; stroke-width: 1; border-radius: 9; font-color: "#824726"; font-size: 16; bold: true}}
+  jade: {style: {fill: "#E6F6F3"; stroke: "#00A887"; stroke-width: 1; border-radius: 9; font-color: "#0A625E"; font-size: 16; bold: true}}
+  blue: {style: {fill: "#E9F1FE"; stroke: "#2470FA"; stroke-width: 1; border-radius: 9; font-color: "#1C4697"; font-size: 16; bold: true}}
+  slate: {style: {fill: "#EFF0F3"; stroke: "#5F6B85"; stroke-width: 1; border-radius: 9; font-color: "#3A4460"; font-size: 16; bold: true}}
+
+  to-iris: {style: {stroke: "#7846ED"; stroke-width: 2; font-color: "#463190"; font-size: 13; italic: true; bold: false; border-radius: 8}}
+  to-orange: {style: {stroke: "#F07219"; stroke-width: 2; font-color: "#824726"; font-size: 13; italic: true; bold: false; border-radius: 8}}
+  to-jade: {style: {stroke: "#00A887"; stroke-width: 2; font-color: "#0A625E"; font-size: 13; italic: true; bold: false; border-radius: 8}}
+  to-blue: {style: {stroke: "#2470FA"; stroke-width: 2; font-color: "#1C4697"; font-size: 13; italic: true; bold: false; border-radius: 8}}
+  to-slate: {style: {stroke: "#5F6B85"; stroke-width: 2; font-color: "#3A4460"; font-size: 13; italic: true; bold: false; border-radius: 8}}
+
+  # A box with a quieter second line: a two-row grid, since one D2 label has one style.
+  card: "" {grid-rows: 2; grid-gap: 0; width: 132; height: 60}
+  name: {shape: rectangle; width: 112; height: 20; style: {fill: transparent; stroke: transparent; font-size: 16; bold: true}}
+  note: {shape: rectangle; width: 112; height: 18; style: {fill: transparent; stroke: transparent; font-size: 13; bold: false; font-color: "#5F6B85"}}
+  iris-t: {style.font-color: "#463190"}
+  orange-t: {style.font-color: "#824726"}
+  jade-t: {style.font-color: "#0A625E"}
+  blue-t: {style.font-color: "#1C4697"}
+  slate-t: {style.font-color: "#3A4460"}
+  plain: {width: 120; height: 50}
+  # The kit's "store" symbol.
+  store: {shape: cylinder; width: 124; height: 100; label.near: center-center}
+
+  group: {
+    label.near: top-center
+    style: {
+      fill: "#F5F6FA"; stroke: "#D9DCE8"; stroke-width: 1; border-radius: 12
+      font: mono; bold: true; font-size: 12; font-color: "#5F6B85"; text-transform: uppercase
+    }
+  }
+}

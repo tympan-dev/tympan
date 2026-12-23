@@ -1,0 +1,22 @@
+...@kit
+vars: {d2-config: {layout-engine: elk; data: {elk-nodeNodeBetweenLayers: 24; elk-nodeNode: 24}}}
+direction: right
+title: A city bike scheme {class: title}
+
+stations: "" {class: [card; blue]
+  t: Stations {class: [name; blue-t]}
+  n: 40 docks {class: note}
+}
+weather: Weather feed {class: [plain; slate]; width: 132}
+help: Help desk {class: [plain; orange]; width: 132}
+control: Control room {class: [plain; iris]; width: 152; height: 60}
+app: Rider app {class: [plain; blue]; width: 132}
+signs: Street signs {class: [plain; jade]; width: 132}
+van: Repair van {class: [plain; orange]; width: 132}
+
+stations -> control: dock counts {class: to-iris}
+weather -> control: rain forecast {class: to-iris}
+help -> control: fault reports {class: to-iris}
+control -> app: free bikes {class: to-blue}
+control -> signs: space totals {class: to-jade}
+control -> van: repair jobs {class: to-orange}

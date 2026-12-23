@@ -1,0 +1,42 @@
+...@kit
+# Engine: TALA, with positions locked on a 196 px pitch. TALA then writes labels beside the
+# lines; ELK and dagre break each line for its label.
+vars: {d2-config: {layout-engine: tala}}
+direction: right
+title: Bread, order to shelf {class: title}
+
+orders: "" {class: [card; blue]
+  t: Order book {class: [name; blue-t]}
+  n: closes 18:00 {class: note}
+}
+mixer: "" {class: [card; iris]
+  t: Mixer {class: [name; iris-t]}
+  n: by 22:00 {class: note}
+}
+proofer: "" {class: [card; iris]
+  t: Proofer {class: [name; iris-t]}
+  n: 12 h, cold {class: note}
+}
+oven: "" {class: [card; orange]
+  t: Oven {class: [name; orange-t]}
+  n: from 04:00 {class: note}
+}
+shelf: "" {class: [card; jade]
+  t: Shelf {class: [name; jade-t]}
+  n: by 07:00 {class: note}
+}
+
+orders -> mixer: tickets {class: to-iris}
+mixer -> proofer: dough {class: to-iris}
+proofer -> oven: risen {class: to-orange}
+oven -> shelf: loaves {class: to-jade}
+orders.top: 0
+orders.left: 0
+mixer.top: 0
+mixer.left: 196
+proofer.top: 0
+proofer.left: 392
+oven.top: 0
+oven.left: 588
+shelf.top: 0
+shelf.left: 784

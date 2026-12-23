@@ -1,0 +1,43 @@
+...@kit
+vars: {d2-config: {layout-engine: tala}}
+direction: right
+title: Building a school timetable {class: title}
+
+office: School office {class: group
+  staff: Staff list {class: [plain; blue]}
+  rooms: Room plan {class: [plain; blue]}
+  terms: Term dates {class: [plain; blue]}
+}
+service: Timetable service {class: group
+  collect: Collect {class: [plain; iris]}
+  solve: Solve {class: [plain; iris]}
+  draft: Draft {class: [plain; orange]}
+  published: Published {class: [plain; jade]}
+}
+
+office.staff -> service.collect: hours {class: to-iris}
+office.rooms -> service.collect: seats {class: to-iris}
+office.terms -> service.collect: weeks {class: to-iris}
+service.collect -> service.solve: constraints {class: to-iris}
+service.solve -> service.draft: best fit {class: to-orange}
+service.draft -> service.published: approved {class: to-jade}
+service.draft -> office.staff: clashes {class: to-blue}
+# Positions locked (hand-set coordinates).
+office.top: 0
+office.left: 0
+office.staff.top: 0
+office.staff.left: 0
+office.rooms.top: 80
+office.rooms.left: 0
+office.terms.top: 160
+office.terms.left: 0
+service.top: 0
+service.left: 320
+service.collect.top: 80
+service.collect.left: 0
+service.solve.top: 80
+service.solve.left: 240
+service.draft.top: 80
+service.draft.left: 440
+service.published.top: 80
+service.published.left: 660

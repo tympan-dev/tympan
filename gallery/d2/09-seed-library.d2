@@ -1,0 +1,27 @@
+...@kit
+vars: {d2-config: {layout-engine: tala}}
+direction: right
+title: A seed library {class: title}
+
+desk: "Donation\nreception desk" {class: [plain; blue]; width: 148; height: 60}
+clean: "Drying and\ncleaning room" {class: [plain; iris]; width: 148; height: 60}
+test: "Germination\ntest bench" {class: [plain; iris]; width: 148; height: 60}
+store: "Long-term\ncold store" {class: [jade; store]; width: 148; height: 124}
+plots: "Community\ngarden plots" {class: [plain; orange]; width: 148; height: 60}
+
+desk -> clean: logs each packet {class: to-iris}
+clean -> test: sends a sample tray {class: to-iris}
+test -> store: keeps the viable lots {class: to-jade}
+test -> plots: replants the weak lots {class: to-orange}
+plots -> desk: returns freshly grown seed {class: to-blue}
+# Positions locked (hand-set coordinates).
+desk.top: 22
+desk.left: 0
+clean.top: 22
+clean.left: 280
+test.top: 22
+test.left: 590
+store.top: 0
+store.left: 910
+plots.top: 140
+plots.left: 910

@@ -1,0 +1,17 @@
+...@kit
+vars: {d2-config: {layout-engine: tala}}
+direction: right
+title: The life of a loan {class: title}
+
+available: Available {class: [plain; jade]}
+reserved: Reserved {class: [plain; iris]}
+loan: On loan {class: [plain; blue]}
+overdue: Overdue {class: [plain; orange]}
+
+available -> reserved: reserve {class: to-iris}
+reserved -> loan: collect {class: to-blue}
+available -> loan: borrow {class: to-blue}
+loan -> loan: renew {class: to-blue}
+loan -> overdue: date passes {class: to-orange}
+loan -> available: return {class: to-jade}
+overdue -> available: return late {class: to-jade}
