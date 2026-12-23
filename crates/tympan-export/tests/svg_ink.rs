@@ -276,6 +276,7 @@ fn route(points: Vec<Point>, radius: i32, width: i32) -> Op {
             width,
             color,
             dash: None,
+            stem: None,
         };
     }
     op
