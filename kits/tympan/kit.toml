@@ -39,6 +39,16 @@ sha256 = "8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d"
 file = "fonts/SpaceGrotesk-Variable.ttf"
 sha256 = "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72"
 
+[font.math]
+file = "fonts/NotoSansMath-subset.ttf"
+sha256 = "7026fb4a7b277bb1694b151ffec3c3c574c03ce88b628d7ece78d6ff7809c3e6"
+
+# Math between dollars, in a figure that says `math = true`. Scripts are not set below the
+# least size.
+[math]
+font = "math"
+smallest = 9
+
 # ---------------------------------------------------------------- type
 
 [text.title]

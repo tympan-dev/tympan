@@ -620,7 +620,8 @@ fn ink_stays_inside_what_was_checked() {
             .as_ref()
             .map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).expect("the kit");
-        let fonts = Fonts::new(&kit.fonts);
+        let math = kit.math.filter(|_| subject.figure.math);
+        let fonts = Fonts::new(&kit.fonts).with_math(math);
         let mut faults = Vec::new();
         alone(name, &subject, &fonts, &mut faults);
         of_a_chart(name, &subject, &fonts, &mut faults);

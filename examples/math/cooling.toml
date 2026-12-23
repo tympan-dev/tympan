@@ -1,0 +1,28 @@
+# Math in the labels of a diagram: `math = true`, and single quotes so that a
+# backslash stays one.
+[figure]
+title = 'Cooling of a $60\,^\circ\mathrm{C}$ cup'
+math = true
+areas = "law sol rate"
+
+[box.law]
+label = 'Rate $\dot{T} = -k\,(T - T_\infty)$'
+note = 'Newton, with $k > 0$'
+
+[box.sol]
+label = '$T(t) = T_\infty + (T_0 - T_\infty)\,e^{-kt}$'
+note = '$\tau = \frac{1}{k}$ is the time constant'
+
+[box.rate]
+label = 'Fit'
+note = '$\hat{k} = \sqrt{\sum_{i=1}^{n} r_i^2}$, costs \$5'
+
+[[edge]]
+from = "law"
+to = "sol"
+label = '$\int dt$'
+
+[[edge]]
+from = "sol"
+to = "rate"
+label = '$k \to \hat{k}$'

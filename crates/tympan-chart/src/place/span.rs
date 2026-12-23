@@ -6,7 +6,7 @@ use tympan_model::figure::Figure;
 use tympan_model::id::{ChartPart, ItemRef};
 use tympan_model::kit::{Kit, Rgb8, TextStyle};
 
-use super::{At, Set, Sheet, U, mix, role, too_wide, up};
+use super::{At, Set, Sheet, U, line_box, mix, role, too_wide, up};
 
 /// How much of its hue a span's tint takes, as a band's does.
 const TINT: u32 = 14;
@@ -77,6 +77,12 @@ pub(super) fn names(
     Ok(all)
 }
 
+/// How high one row of names is: a line, or more where a name holds a tall formula.
+pub(super) fn row_height(names: &[Name], style: &TextStyle) -> i32 {
+    let boxes = names.iter().map(|name| line_box(&name.set, style));
+    up(boxes.max().unwrap_or(style.line_height))
+}
+
 /// The left end and the row of each name, and how many rows they take.
 type Rows = (Vec<(i32, usize)>, usize);
 
@@ -136,7 +142,7 @@ pub(super) fn label(
     style: &TextStyle,
     lift: impl Fn(&Set) -> i32,
 ) {
-    let line = up(style.line_height);
+    let line = row_height(&names, style);
     for (name, &(left, row)) in names.into_iter().zip(placed) {
         let row = i32::try_from(row).unwrap_or(0);
         let y = top

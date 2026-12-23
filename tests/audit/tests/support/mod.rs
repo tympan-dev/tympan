@@ -36,6 +36,7 @@ pub fn corpus() -> Vec<(String, Vec<u8>)> {
         "examples",
         "examples/overrides",
         "examples/vocabulary",
+        "examples/math",
     ];
     for dir in dirs {
         let entries = std::fs::read_dir(root().join(dir)).expect("a corpus directory");
