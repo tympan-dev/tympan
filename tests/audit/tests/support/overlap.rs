@@ -12,8 +12,9 @@
 //!
 //! Everything else must be apart: not overlapping and not touching.
 
-use tympan_engine::{Options, Outcome, Want, run};
+use tympan_engine::{DataFiles, KitFiles, Options, Outcome, Want, run_with};
 use tympan_export::{size, snapped};
+use tympan_kit::Builtin;
 use tympan_model::figure::Figure;
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::placed::Placed;
@@ -33,9 +34,15 @@ impl Subject {
     /// `None` when the source gives no drawing.
     #[must_use]
     pub fn new(source: &[u8]) -> Option<Subject> {
+        Subject::in_kit(source, &Builtin)
+    }
+
+    /// [`Subject::new`] drawn with the kit of `files`.
+    #[must_use]
+    pub fn in_kit(source: &[u8], files: &dyn KitFiles) -> Option<Subject> {
         let figure = tympan_source::parse("figure.toml", source).ok()?;
         let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
-        let kit = tympan_kit::builtin(theme).ok()?;
+        let kit = tympan_kit::resolve(files, theme).ok()?;
         let fonts = tympan_text::Fonts::new(&kit.fonts);
         let placed = match figure.chart() {
             Some(chart) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
@@ -62,16 +69,32 @@ impl Subject {
 /// The report of one run, in process.
 #[must_use]
 pub fn render(source: &[u8], want: Want) -> Outcome {
-    run(
+    render_in(source, want, None)
+}
+
+/// [`render`] with the kit of `files`, where it is given.
+#[must_use]
+pub fn render_in(source: &[u8], want: Want, files: Option<&dyn KitFiles>) -> Outcome {
+    run_with(
         "figure.toml",
         source,
-        None,
+        files,
+        &Alone,
         &Options {
             theme: "",
             want,
             geometry: false,
         },
     )
+}
+
+/// A figure with its data in it reads nothing.
+struct Alone;
+
+impl DataFiles for Alone {
+    fn read(&self, _path: &str) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 struct Framed<'a> {
@@ -342,8 +365,14 @@ fn line_bounds(glyphs: &[B]) -> B {
 /// [`detect`] on the SVG snapped for `width`; `None` when the report there is not `ok`.
 #[must_use]
 pub fn detect_snapped(source: &[u8], width: u32) -> Option<Vec<String>> {
-    let file = render(source, Want::SnappedSvg { width }).artifact?;
-    let subject = Subject::new(source).expect("an ok figure is placed");
+    detect_snapped_in(source, width, &Builtin)
+}
+
+/// [`detect_snapped`] with the kit of `files`.
+#[must_use]
+pub fn detect_snapped_in(source: &[u8], width: u32, files: &dyn KitFiles) -> Option<Vec<String>> {
+    let file = render_in(source, Want::SnappedSvg { width }, Some(files)).artifact?;
+    let subject = Subject::in_kit(source, files).expect("an ok figure is placed");
     let drawing = subject.placed.drawing();
     let (across, _) = size(drawing.width, drawing.height, u64::from(width)).expect("a size");
     let across = i32::try_from(across).expect("a width");

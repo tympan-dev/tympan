@@ -2,6 +2,7 @@
 
 mod determinism;
 mod hostile;
+mod kits;
 mod look;
 mod pixels;
 mod soundness;

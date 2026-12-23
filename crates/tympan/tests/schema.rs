@@ -383,3 +383,28 @@ fn the_kit_schema_has_the_shapes_the_reader_takes() {
         .collect();
     assert_eq!(words, listed);
 }
+
+/// Every key of a schema is written, as code, in the file that defines its format.
+#[test]
+fn every_key_of_a_schema_is_in_its_spec() {
+    for (schema, spec) in [
+        (FIGURE, include_str!("../../../docs/spec/figure.md")),
+        (KIT, include_str!("../../../docs/spec/kit.md")),
+    ] {
+        let schema: Value = serde_json::from_str(schema).unwrap();
+        let mut all = BTreeSet::new();
+        tables(&schema, "", &mut all);
+        // What stands between backticks, and the words of it.
+        let written: BTreeSet<&str> = spec
+            .split('`')
+            .skip(1)
+            .step_by(2)
+            .flat_map(|code| code.split(|c: char| !c.is_ascii_alphanumeric() && c != '_'))
+            .collect();
+        for pointer in &all {
+            for key in schema_keys(&schema, pointer) {
+                assert!(written.contains(key.as_str()), "`{key}` of {pointer}");
+            }
+        }
+    }
+}
