@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use tympan_export::{SvgOptions, svg};
 use tympan_kernel::{Item, Role, Scene, admit, check};
-use tympan_kit::{BUILTIN_NAME, KitFiles, builtin, resolve};
+use tympan_kit::{BUILTIN_NAME, Builtin, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
     Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, PlacedGrid, PlacedItem, PlacedRoute,
@@ -27,6 +27,8 @@ use tympan_text::Fonts;
 
 use crate::allows;
 use crate::changes::{self, Laid};
+use crate::colors;
+use crate::contrast;
 use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
 use crate::raster;
@@ -253,6 +255,7 @@ fn carried_out(
             if let Ok(text) = std::str::from_utf8(source) {
                 let pipeline = |text: &[u8]| candidate(parse(text), kit_files, options.theme);
                 fixes::offer_for_source(text, &pipeline, &mut found);
+                fixes::offer_named(text, &pipeline, &mut found);
             }
             return unlaid(info, found, also);
         }
@@ -305,6 +308,33 @@ fn carried_out(
             let kit = kit_of(&figure, kit_files, theme).ok()?;
             judged(&figure, &kit, &Fonts::new(&kit.fonts)).placed
         };
+        let kit_in = |theme: &str| kit_of(&figure, kit_files, theme).ok();
+        let drawn = |text: &[u8], theme: &str| {
+            let figure = parse(text).ok()?;
+            let kit = kit_of(&figure, kit_files, theme).ok()?;
+            let judged = judged(&figure, &kit, &Fonts::new(&kit.fonts));
+            let placed = judged.placed.as_ref()?;
+            Some(colors::Drawn {
+                passed: judged.found.iter().all(|d| d.severity() != Severity::Error),
+                moved: colors::moved(&figure, &kit)
+                    .into_iter()
+                    .map(|(name, _)| name.clone())
+                    .collect(),
+                faint: contrast::findings(&figure, placed, theme).len(),
+                canvas: Some(canvas_of(placed)),
+            })
+        };
+        found.extend(colors::warnings(&figure, text, &kit, &drawn));
+        // Two stated colours can differ in one theme and come out alike in another.
+        if !figure.colors.is_empty() && figure.chart().is_some() {
+            for theme in kit.themes.iter().filter(|t| **t != kit.theme) {
+                let Some(other) = kit_in(theme) else {
+                    continue;
+                };
+                let more = judged(&figure, &other, &Fonts::new(&other.fonts)).found;
+                colors::add_alike(&mut found, more, theme);
+            }
+        }
         found.extend(taste::warnings(
             &figure,
             text.as_bytes(),
@@ -347,6 +377,7 @@ fn carried_out(
     if let Some(chart) = figure.chart() {
         report.set_charts(vec![tympan_chart::summary(chart)]);
     }
+    report.set_colors(colors::moves(&figure, &kit));
     if options.geometry {
         report.set_geometry(geometry(&figure, &placed));
     }
@@ -537,7 +568,8 @@ fn of_file(file_name: &str, code: Code, message: String) -> Diagnostic {
     diagnostic
 }
 
-/// The kit of a run: the files given, else the built-in one if the figure names no other.
+/// The kit of a run: the files given, else the built-in one if the figure names no other, with
+/// the figure's `[colors]` added.
 fn kit_of(
     figure: &Figure,
     kit_files: Option<&dyn KitFiles>,
@@ -548,10 +580,8 @@ fn kit_of(
         ("", None) => DEFAULT_THEME,
         (given, _) => given,
     };
-    if let Some(files) = kit_files {
-        return resolve(files, theme).map_err(|found| themed(figure, found));
-    }
-    if let Some(declared) = &figure.kit
+    if kit_files.is_none()
+        && let Some(declared) = &figure.kit
         && declared.value != BUILTIN_NAME
     {
         let mut diagnostic = Diagnostic::new(
@@ -567,7 +597,23 @@ fn kit_of(
             .push(figure.subject(None, &declared.path, declared.span));
         return Err(vec![diagnostic]);
     }
-    builtin(theme).map_err(|found| themed(figure, found))
+    let stated: Vec<(&Name, &str)> = figure
+        .colors
+        .iter()
+        .map(|c| (&c.name.value, c.value.value.as_str()))
+        .collect();
+    let files: &dyn KitFiles = kit_files.unwrap_or(&Builtin);
+    let (kit, refused) =
+        resolve_with(files, theme, &stated).map_err(|found| themed(figure, found))?;
+    let found: Vec<Diagnostic> = refused
+        .into_iter()
+        .filter_map(|(at, why)| colors::refused(figure, figure.colors.get(at)?, &why))
+        .collect();
+    if found.is_empty() {
+        Ok(kit)
+    } else {
+        Err(found)
+    }
 }
 
 /// An unknown theme that the figure names is pointed at in the figure.

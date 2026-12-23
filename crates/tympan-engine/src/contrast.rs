@@ -58,7 +58,7 @@ fn luminance(c: Rgb8) -> u64 {
 }
 
 /// The contrast ratio of two colours in hundredths, rounded down.
-fn ratio(a: Rgb8, b: Rgb8) -> u64 {
+pub(crate) fn ratio(a: Rgb8, b: Rgb8) -> u64 {
     let (a, b) = (luminance(a), luminance(b));
     let (light, dark) = (a.max(b), a.min(b));
     let light = light.saturating_add(FLARE).saturating_mul(100);

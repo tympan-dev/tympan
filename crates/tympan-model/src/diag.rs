@@ -169,6 +169,7 @@ codes! {
     S021 = Source 21 "A value of the data that cannot be used.";
     S022 = Source 22 "A column that the data does not have.";
     S023 = Source 23 "An earlier version that cannot be compared with.";
+    S024 = Source 24 "A colour name the kit already has.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -205,6 +206,7 @@ codes! {
     W008 = Taste 8 "Two series given colours that look alike.";
     W009 = Taste 9 "More data points than pixels to show them.";
     W010 = Taste 10 "A series of a chart hidden under another.";
+    W011 = Taste 11 "A stated colour drawn other than written.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -941,8 +943,26 @@ pub struct Report {
     geometry: Option<Geometry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     charts: Option<Vec<ChartSummary>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    colors: Vec<ColorMove>,
     #[serde(skip_serializing_if = "Comparison::not_asked")]
     changes: Comparison,
+}
+
+/// A colour of `[colors]` whose line is drawn other than written, because it would not be seen
+/// as written ([kit format, "[colors]"]). The colours are `#RRGGBB`.
+///
+/// [kit format, "[colors]"]: https://github.com/tympan-dev/tympan/blob/main/docs/spec/kit.md#colors
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ColorMove {
+    /// The name in `[colors]`.
+    pub name: String,
+    /// The value.
+    pub written: String,
+    /// The line as drawn.
+    pub drawn: String,
+    /// The theme it is drawn in.
+    pub theme: String,
 }
 
 /// The `changes` of a report: left out unless a comparison was asked for, and `null` when the
@@ -1008,6 +1028,7 @@ impl Report {
             artifacts: Vec::new(),
             geometry: None,
             charts: None,
+            colors: Vec::new(),
             changes: Comparison::NotAsked,
         }
     }
@@ -1073,6 +1094,17 @@ impl Report {
     /// Says what the figure's charts hold.
     pub fn set_charts(&mut self, charts: Vec<ChartSummary>) {
         self.charts = Some(charts);
+    }
+
+    /// The stated colours drawn other than written.
+    #[must_use]
+    pub fn colors(&self) -> &[ColorMove] {
+        &self.colors
+    }
+
+    /// Says which stated colours are drawn other than written.
+    pub fn set_colors(&mut self, colors: Vec<ColorMove>) {
+        self.colors = colors;
     }
 
     /// The comparison with an earlier version.

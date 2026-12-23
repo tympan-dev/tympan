@@ -3,15 +3,15 @@
 A kit says how a figure looks: fonts, colours, the geometry of boxes and edges, spacing and
 symbols. A figure says what is in it and where. This file is the definition of the format.
 
-**Status: a design, accepted under the owner's delegation on 2026-12-23.** Everything not marked _new_ is what `tympan` reads today. _New_ marks what
-[#175](https://github.com/tympan-dev/tympan/issues/175) (`[colors]`),
+**Accepted under the owner's delegation on 2026-12-23.** Everything not marked _new_ is what
+`tympan` reads today. _New_ marks what
 [#39](https://github.com/tympan-dev/tympan/issues/39) (`kit = "path"`, fault reports) and
 [#178](https://github.com/tympan-dev/tympan/issues/178) (`kit check`, schema) still have to build.
 
 ## Three levels
 
 1. Built-in colour names (`blue`, `iris`, ...). Most figures need nothing else.
-2. `[colors]` in a figure: colours of its own. _New._
+2. `[colors]` in a figure: colours of its own.
 3. A kit directory, for what several figures share.
 
 ```toml
@@ -20,7 +20,7 @@ symbols. A figure says what is in it and where. This file is the definition of t
 kit = "house"              # the directory house/ beside this file (new)
 areas = "api store"
 
-[colors]                   # new
+[colors]
 brand = "#B4530F"
 
 [box.api]
@@ -34,7 +34,7 @@ kit = 1
 name = "house"
 extends = "tympan"
 
-[colors]                   # the same section, moved by cutting and pasting (new)
+[colors]                   # the same section, moved by cutting and pasting
 brand = "#B4530F"
 ```
 
@@ -88,7 +88,7 @@ lower = "a" ... "z" ;  digit = "0" ... "9" ;  ws = space, { space } ;  sp = { sp
 ```
 
 A colour is opaque. `#F60` is refused with a tried fix that writes `#FF6600`, and eight digits
-such as `#B4530FFF` are refused saying that there is no alpha. _New: today both are only K004._
+such as `#B4530FFF` are refused saying that there is no alpha.
 
 A **length** is a TOML number of scene units, a multiple of 0.125, at most 16384 either way
 (so it is stored exactly). **Insets** are one length, or an array of one, two or four, in the
@@ -105,7 +105,7 @@ Unknown keys and tables are faults. "Req." means that a kit without `extends` mu
 | `kit` | integer, `1` | yes, also with `extends` | The format version, checked before anything else |
 | `name` | name | yes; inherited through `extends` | The kit's name in reports |
 | `extends` | `"tympan"` | no | Start from the built-in kit |
-| `colors` | table of name = colour | no | Colours by one value each, in every theme. _New._ |
+| `colors` | table of name = colour | no | Colours by one value each, in every theme |
 | `color_words` | table of role = array of strings | no | Words people write for a colour. A figure that writes one is told the role, with a fix; they are not aliases |
 
 ### `[font.<name>]`
@@ -176,6 +176,7 @@ A theme holds every colour. All themes are checked whichever one is drawn.
 | `ink` | colour | yes | Text on paper |
 | `muted` | colour | yes | Notes and headings |
 | `neutral` | colour role | yes | The role of a thing that names none |
+| `line_contrast` | number, 1 to 7 | no, 3 | What a line made from a `[colors]` value needs against `paper`. The built-in dark theme states 4.5 |
 | `derive.fill`, `derive.line`, `derive.text` | `{ lightness = 0..1, chroma = 0..4 }`, each part optional | no | How a tint is made from a base: an absolute OKLCH lightness and a multiple of the base's chroma |
 | `color.<name>` | `{ base, fill, line, text, solid }`, each a colour, each optional | no | A colour role |
 
@@ -209,7 +210,7 @@ fallback; `#RRGGBB`; `none`. Gradients fill only, with 2 to 16 stops. Every shap
 states its `fill`. Caps are butt and joins miter (limit 4). A stroked shape is not stretched. A
 file is at most 64 KiB, 512 elements, 32 deep and 4096 path steps.
 
-## `[colors]` (new)
+## `[colors]`
 
 One name, one colour, the same in a figure and in a kit:
 
@@ -232,13 +233,19 @@ tables of a kit, `[theme.<name>.color.brand]`.
 name in its `[colors]`) is refused, so a name has one meaning: S024 in a figure, K003 in a kit. A
 kit that wants another `blue` writes `[theme.<name>.color.blue]`, which says so.
 
-**A line that would not be seen.** A line made from a `[colors]` value needs a contrast of 3 to 1
-against the theme's paper (what every built-in hue has). Where it has less, its OKLCH lightness
-moves away from the paper's, keeping the hue, until it has that, and W010 says which colour was
-drawn instead. One value serves every theme, so the fix that writes the drawn colour is offered
-only if, with it, no theme warns about that colour. Fill and text already sit at the theme's
-lightnesses; W002 judges their contrast as for any colour. Lines written in a theme table are
-used as written.
+**The line is the value.** A theme's `derive.line` is for its own hues and does not apply: the
+line of a `[colors]` value is the value itself in every theme, so yellow stays yellow on dark
+paper and two values far apart as written stay apart. `fill` and `text` take the theme's
+lightnesses like any role's, so fills of values that differ only in lightness look alike; the
+line and the label tell them apart. `solid` starts from the line.
+
+**A line that would not be seen.** Where the value has less than the theme's `line_contrast`
+against its paper, its OKLCH lightness moves away from the paper's, keeping the hue, until it has
+that. The report's `colors` states each such move: the name, what was written, what was drawn and
+the theme. W011 warns only where the drawn colour would no longer be taken for the written one,
+10 or more apart in OKLab (times a hundred, the measure of W008): yellow drawn as mustard, not
+terracotta drawn a shade brighter. One value serves every theme, so the fix that writes the drawn
+colour is offered only if, with it, no theme warns about that colour. For a chart, W008 judges the series of every theme, not only the one drawn.
 
 **A colour written where a name goes.** `color = "#B4530F"` stays S005, and offers a tried fix
 that adds the value to `[colors]` as `custom` (then `custom-2`, ...) and names it.
