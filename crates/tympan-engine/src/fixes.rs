@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_layout::ROUTING_LIMIT;
 use tympan_model::chart::Chart;
-use tympan_model::diag::{Code, Diagnostic, Edit, EditOp, Fix, Severity, Size, Subject};
+use tympan_model::diag::{Class, Code, Diagnostic, Edit, EditOp, Fix, Severity, Size, Subject};
 use tympan_model::figure::{Figure, Grid, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, Name};
@@ -1442,6 +1442,26 @@ pub fn offer_for_source(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diag
     suggestions(source, pipeline, true, found);
 }
 
+/// Whether an edit at `path` itself made one of the errors that were not there `before`: one at
+/// the very value it wrote, or a fault of the source in the table it wrote to. Anything else was
+/// hidden behind what stopped the first run.
+fn caused(found: &[Diagnostic], before: &BTreeMap<Key, usize>, path: &str) -> bool {
+    let table = path.rsplit_once('.').map_or(path, |(table, _)| table);
+    found
+        .iter()
+        .filter(|d| d.severity() == Severity::Error && !before.contains_key(&key(d)))
+        .any(|d| {
+            let at = d.subjects.first().and_then(|s| s.path.as_deref());
+            at.is_some_and(|at| {
+                at == path
+                    || d.code().class() == Class::Source
+                        && at
+                            .strip_prefix(table)
+                            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+            })
+        })
+}
+
 /// The fixes that a diagnostic's own words suggest, each tried. `stopped` says that the run
 /// computed no scene.
 fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut [Diagnostic]) {
@@ -1465,7 +1485,12 @@ fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut
             continue;
         }
         let message = &diagnostic.message;
-        let word = suggested(message, "did you mean `").or_else(|| suggested(message, "; write `"));
+        let word = suggested(message, "did you mean `")
+            .or_else(|| suggested(message, "; write `"))
+            .or_else(|| {
+                let its = message.split_once("; its ")?.1;
+                suggested(its, " is `")
+            });
         let span = diagnostic
             .subjects
             .first()
@@ -1484,9 +1509,6 @@ fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut
             (Code::S014, Some("from_port" | "to_port")) => &["n", "e", "s", "w"],
             _ => &[],
         };
-        // The name a kit lacks is what the author meant to write, whatever the figure then
-        // turns out to need.
-        let named = matches!(diagnostic.code(), Code::K003 | Code::K006);
         let target = [key(diagnostic)];
         let mut edits: Vec<Edit> = word
             .into_iter()
@@ -1504,14 +1526,18 @@ fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut
             edits.extend(trial.remove(&path, span));
         }
         let mut worked = Vec::new();
-        for edit in edits {
+        for (n, edit) in edits.into_iter().enumerate() {
             if worked.len() >= MAX_OFFERED {
                 break;
             }
-            let Some((outcome, _)) = trial.run(std::slice::from_ref(&edit)) else {
+            let Some((outcome, ran)) = trial.run(std::slice::from_ref(&edit)) else {
                 break;
             };
-            if outcome.solves(&target) || (named && trial.stopped && outcome.gone(&target)) {
+            // A suggested name is what the author meant to write, whatever a run that goes
+            // further then finds.
+            let meant = n == 0 && word.is_some();
+            let hidden = meant && trial.stopped && outcome.gone(&target);
+            if outcome.solves(&target) || (hidden && !caused(&ran.found, &trial.before, &path)) {
                 worked.push((vec![edit], outcome));
             }
         }

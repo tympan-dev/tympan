@@ -777,8 +777,7 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
         };
         let color = match &decl.color {
             Some(name) => kit.colors.get(&name.value).copied().or_else(|| {
-                let colors = kit.colors.keys().map(Name::as_str);
-                let ending = near::ending(name.value.as_str(), colors);
+                let ending = kit.color_ending(name.value.as_str());
                 unknown("colour", &name.value, ending, &name.path, name.span);
                 None
             }),

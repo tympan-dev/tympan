@@ -190,6 +190,7 @@ pub fn kit_parts() -> KitParts {
         },
         neutral: color(0),
         colors: BTreeMap::from([(name("blue"), color(10)), (name("jade"), color(20))]),
+        color_words: BTreeMap::new(),
         text: TextRoles {
             title: style(24, 32),
             label: style(16, 22),

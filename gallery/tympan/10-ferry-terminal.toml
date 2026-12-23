@@ -30,7 +30,7 @@ label = "Tide tables"
 color = "blue"
 
 [box.bookings]
-symbol = "store"
+shape = "cylinder"
 label = "Bookings"
 color = "slate"
 
@@ -71,7 +71,7 @@ label = "Boarding ramp"
 color = "jade"
 
 [box.log]
-symbol = "store"
+shape = "cylinder"
 label = "Ship's log"
 color = "slate"
 

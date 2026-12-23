@@ -17,6 +17,10 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Changed
 
+- A word that is no misspelling but names a thing the kit calls otherwise is told that name, with
+  the tried fix: `purple` and `violet` are `iris`, `teal` is `cyan`, `navy` is `blue`, `grey` and
+  `gray` are `slate`, `database` and `db` are a `cylinder`. A kit lists its own words under
+  `[color_words]`; they are not aliases ([#81](https://github.com/tympan-dev/tympan/issues/81)).
 - Lines meet the middle of a side, not its corner
   ([#155](https://github.com/tympan-dev/tympan/issues/155)): a line made straight keeps further
   from the corners; a box with room in its row moves to stand level with what it is joined to,

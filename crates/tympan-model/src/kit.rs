@@ -7,6 +7,7 @@
 //!
 //! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 
+use crate::near;
 use crate::outline::BoxShape;
 use std::collections::BTreeMap;
 use std::ops::Deref;
@@ -330,6 +331,9 @@ pub struct KitParts {
     pub neutral: ColorRole,
     /// The colour roles.
     pub colors: BTreeMap<Name, ColorRole>,
+    /// Words people write for a colour that are no role, each with the role it stands for. They
+    /// are suggested, never read as the role.
+    pub color_words: BTreeMap<String, Name>,
     /// The required text roles.
     pub text: TextRoles,
     /// Further text roles.
@@ -397,6 +401,28 @@ impl Kit {
             }
         }
         Ok(Kit { parts })
+    }
+
+    /// How a message goes on about a colour the kit lacks: what it calls that colour, else the
+    /// one close name, else a full stop.
+    #[must_use]
+    pub fn color_ending(&self, word: &str) -> String {
+        match self.parts.color_words.get(&word.to_ascii_lowercase()) {
+            Some(role) => near::its(word, role.as_str()),
+            None => near::ending(word, self.parts.colors.keys().map(Name::as_str)),
+        }
+    }
+
+    /// The same of a box style, which a word for a shape may mean.
+    #[must_use]
+    pub fn box_style_ending(&self, word: &str) -> String {
+        let meant = BoxShape::meant_by(word)
+            .map(BoxShape::name)
+            .filter(|name| self.box_style(name).is_some());
+        match meant {
+            Some(name) => near::its(word, name),
+            None => near::ending(word, self.box_style_names()),
+        }
     }
 
     /// Every text role's name, the required ones first.

@@ -79,10 +79,11 @@ $ tympan render figure.toml -o figure.png
 ```
 
 Without `--format text` you get JSON. Exit status 0: passed. 1: findings. 2: the input could
-not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. Then **open
-the PNG and look**: the checker does not report crossings yet, nor detours, needless bends or
-small type. `--theme dark` draws the dark theme; `--themes light,dark` draws
-`figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
+not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. `--theme dark`
+draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
+**Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour
+(W004), small type (W005), a needless bend (W006), chart levels, colours or points too alike (W007
+to W009). They do not see everything, so **open the PNG and look**.
 
 ## Choosing an arrangement
 
@@ -165,12 +166,11 @@ changes against before.toml:
   unmoved: 13 other(s)
 ```
 
-What moves what: a longer text widens its column or gap, and what is right of or below it moves.
-A box fills its column, so one wide neighbour stretches it (`align = "start"` or `"center"`
-keeps its own size), and boxes in one row are equally tall. Where a row is taller than a box
-in it (beside a container, say), the box stands level with what it is joined to. `label_offset` moves its label
-alone. `offset` moves its box, what it holds and the lines that end on it, and nothing else: gaps
-stay as they were without it, even where the nudge straightens a line. Check with `--before`.
+What moves what: a longer text widens its column or gap, and what is right of or below it moves. A
+box fills its column, so one wide neighbour stretches it (`align = "start"` or `"center"` keeps its
+own size), and boxes in one row are equally tall. In a taller row (beside a container, say) a box
+stands level with what it is joined to. `label_offset` moves its label alone. `offset` moves its
+box, what it holds and the lines that end on it, and nothing else: every gap stays.
 
 ### Which override for which wish
 

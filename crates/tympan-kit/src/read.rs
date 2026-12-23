@@ -957,6 +957,54 @@ fn theme(faults: &mut Faults, node: Node<'_>) -> Option<Theme> {
     })
 }
 
+/// `[color_words]`: under each colour role, the words people write for it.
+fn color_words(
+    faults: &mut Faults,
+    root: Node<'_>,
+    theme: &Theme,
+) -> Option<BTreeMap<String, Name>> {
+    let mut out = BTreeMap::new();
+    if !root.table.contains_key("color_words") {
+        return Some(out);
+    }
+    let table = root.child(faults, "color_words")?;
+    let node = Node {
+        table,
+        path: "color_words",
+    };
+    let mut ok = true;
+    for (role, value) in table {
+        let path = node.path_of(role);
+        let Some(role) = Name::new(role).filter(|n| theme.colors.contains_key(n)) else {
+            faults.add(
+                Code::K003,
+                &path,
+                format!("the theme has no colour role `{role}`"),
+            );
+            ok = false;
+            continue;
+        };
+        let words = value
+            .as_array()
+            .and_then(|all| all.iter().map(Value::as_str).collect::<Option<Vec<_>>>());
+        let Some(words) = words else {
+            faults.shape(&path, "a colour's words are an array of strings".to_owned());
+            ok = false;
+            continue;
+        };
+        for word in words {
+            if out
+                .insert(word.to_ascii_lowercase(), role.clone())
+                .is_some()
+            {
+                faults.shape(&path, format!("the word `{word}` is listed twice"));
+                ok = false;
+            }
+        }
+    }
+    ok.then_some(out)
+}
+
 /// A box style in one theme: its colour name looked up there.
 fn themed(faults: &mut Faults, spec: &BoxSpec, name: &str, theme: &Theme) -> Option<BoxStyle> {
     let color = match &spec.color {
@@ -1164,7 +1212,17 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
     root.only(
         faults,
         &[
-            "kit", "name", "extends", "font", "text", "box", "edge", "spacing", "theme", "symbol",
+            "kit",
+            "name",
+            "extends",
+            "font",
+            "text",
+            "box",
+            "edge",
+            "spacing",
+            "theme",
+            "symbol",
+            "color_words",
         ],
     );
     let name = root.text(faults, "name").and_then(|name| {
@@ -1248,6 +1306,7 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
     let plain = boxes.remove("plain")?;
     let container = boxes.remove("container")?;
     let edge = edges.remove("default")?;
+    let color_words = color_words(faults, root, &theme)?;
     Some(KitParts {
         name: name?,
         theme: wanted.to_owned(),
@@ -1258,6 +1317,7 @@ fn parts(faults: &mut Faults, files: &dyn KitFiles, wanted: &str) -> Option<KitP
         muted: theme.muted,
         neutral: theme.neutral,
         colors: theme.colors,
+        color_words,
         text: roles,
         text_styles: named(text),
         plain,

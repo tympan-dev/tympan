@@ -556,6 +556,14 @@ fn k003_an_unknown_role() {
 }
 
 #[test]
+fn k003_words_for_a_colour_the_kit_lacks() {
+    assert_eq!(
+        faults("k003-word-role", "light"),
+        [at(Code::K003, "color_words.mauve")]
+    );
+}
+
+#[test]
 fn k003_is_found_in_a_theme_that_was_not_asked_for() {
     assert_eq!(
         faults("k003-theme-lacks-role", "light"),
