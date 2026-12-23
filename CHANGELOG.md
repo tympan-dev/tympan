@@ -9,6 +9,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- Charts take bands over a span of x, `bands = [{ x = [from, to], label = "..." }]`: numbers,
+  dates or categories, named once for every span that carries the same label
+  ([#158](https://github.com/tympan-dev/tympan/issues/158)).
 - Bar charts: `kind = "bar"` with grouped, stacked and horizontal bars over categories in the
   order written, values at the bars, stack totals that add up exactly, and names on the bars
   before a key. Bars start at zero (G015). Category names that do not fit are refused with

@@ -6,7 +6,8 @@
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{
     Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_SERIES, MAX_VALUES, Mark,
-    Number, NumberError, Series, TimeForm, ValueAxis, XColumn, civil_from_days, days_from_civil,
+    Number, NumberError, Series, Stretch, TimeForm, ValueAxis, XColumn, civil_from_days,
+    days_from_civil,
 };
 use tympan_model::diag::Code;
 use tympan_model::id::Name;
@@ -173,7 +174,8 @@ pub(crate) fn chart(
     } else {
         None
     };
-    let (lines, bands, marks) = (lines?, bands?, marks?);
+    let (lines, (bands, asked), marks) = (lines?, bands?, marks?);
+    let spans = placed_spans(sink, &table, &data, &x, asked)?;
     whole.then(|| Chart {
         kind,
         bars,
@@ -185,6 +187,7 @@ pub(crate) fn chart(
         series: drawn,
         lines,
         bands,
+        spans,
         marks,
         size,
     })
@@ -432,12 +435,53 @@ fn lines(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Level>> {
     Some(all)
 }
 
-fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Band>> {
+/// A span of x as written, before its ends are found on the axis.
+struct AskedSpan {
+    ends: [Located<String>; 2],
+    path: String,
+    at: Span,
+    label: Option<Located<String>>,
+    color: Option<Located<Name>>,
+}
+
+fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<(Vec<Band>, Vec<AskedSpan>)> {
     let mut all = Vec::new();
-    for inner in each(sink, table, "bands", &["y", "label", "color"])? {
+    let mut spans = Vec::new();
+    for inner in each(sink, table, "bands", &["y", "x", "label", "color"])? {
         let label = level_label(sink, &inner);
         let color = inner.optional_name(sink, "color");
-        let field = inner.require(sink, "y", "the range, as [low, high]")?;
+        if let Some(field) = inner.get("x") {
+            if inner.get("y").is_some() {
+                inner.error(sink, Code::S013, &field, || {
+                    format!("{}: a band spans x or y, not both.", field.path)
+                });
+                return None;
+            }
+            let ends = inner.array(sink, &field, "[from, to]")?;
+            let text = |e: &Field<'_, '_>| {
+                let text = written(e.node.value)?;
+                Some(Located::new(text, e.node.span, e.path.clone()))
+            };
+            let [from, to] = ends.as_slice() else {
+                inner.error(sink, Code::S013, &field, || {
+                    format!("{} must be [from, to].", field.path)
+                });
+                return None;
+            };
+            let (Some(from), Some(to)) = (text(from), text(to)) else {
+                inner.wrong_type(sink, &field, "two numbers, dates or categories");
+                return None;
+            };
+            spans.push(AskedSpan {
+                ends: [from, to],
+                path: field.path,
+                at: field.node.span,
+                label,
+                color,
+            });
+            continue;
+        }
+        let field = inner.require(sink, "y", "the range, as y = [low, high] or x = [from, to]")?;
         let ends = inner.array(sink, &field, "[low, high]")?;
         let [low, high] = ends.as_slice() else {
             inner.error(sink, Code::S013, &field, || {
@@ -459,6 +503,90 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Band>> {
         }
         let y = Located::new((low, high), field.node.span, field.path);
         all.push(Band { y, label, color });
+    }
+    Some((all, spans))
+}
+
+/// Finds both ends of each span on the x axis, and refuses two that lie over one another.
+fn placed_spans(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    x: &XColumn,
+    asked: Vec<AskedSpan>,
+) -> Option<Vec<Stretch>> {
+    let point = |text: &str| match x {
+        XColumn::Numbers(_) => Number::parse(text).ok().map(|n| n.parts()),
+        XColumn::Names(all) => {
+            let at = all.iter().position(|v| v == text)?;
+            i128::try_from(at).ok()
+        }
+        XColumn::Times { form, .. } => date(text)
+            .filter(|(f, _)| f == form)
+            .map(|(_, p)| i128::from(p)),
+    };
+    let (first, last) = match x {
+        XColumn::Numbers(all) => (
+            all.first().map(|n| n.parts()),
+            all.last().map(|n| n.parts()),
+        ),
+        XColumn::Times { at, .. } => (
+            at.first().map(|&p| i128::from(p)),
+            at.last().map(|&p| i128::from(p)),
+        ),
+        // Every category found is one of them.
+        XColumn::Names(_) => (None, None),
+    };
+    let categories = matches!(x, XColumn::Names(_));
+    let mut all: Vec<Stretch> = Vec::new();
+    for span in asked {
+        let mut refuse = |code: Code, path: &str, at: Span, message: String| {
+            sink.error(code, table.id.as_deref(), Some(path), at, || message);
+        };
+        let mut found = [0; 2];
+        for (end, slot) in span.ends.iter().zip(&mut found) {
+            let inside = |p: i128| first.is_none_or(|f| p >= f) && last.is_none_or(|l| p <= l);
+            let Some(p) = point(&end.value).filter(|&p| inside(p)) else {
+                let message = format!(
+                    "{} is {}: {} has no such {} on the x axis.",
+                    end.path,
+                    quote(&end.value),
+                    data.place,
+                    if categories { "category" } else { "place" }
+                );
+                refuse(Code::S021, &end.path, end.span, message);
+                return None;
+            };
+            *slot = p;
+        }
+        let [from, to] = found;
+        if from > to || (from == to && !categories) {
+            let message = format!("{}: `from` comes before `to` on the x axis.", span.path);
+            refuse(Code::S013, &span.path, span.at, message);
+            return None;
+        }
+        // Categories are whole slots; on a line two spans may meet at a point.
+        let over = all.iter().find(|s| {
+            let (a, b) = s.x.value;
+            if categories {
+                from <= b && a <= to
+            } else {
+                from < b && a < to
+            }
+        });
+        if let Some(other) = over {
+            let message = format!(
+                "{} lies over {}: one would hide the other. Give them ends that do not cross.",
+                span.path, other.x.path
+            );
+            refuse(Code::S013, &span.path, span.at, message);
+            return None;
+        }
+        all.push(Stretch {
+            x: Located::new((from, to), span.at, span.path),
+            label: span.label,
+            color: span.color,
+        });
     }
     Some(all)
 }

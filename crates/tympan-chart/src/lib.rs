@@ -180,7 +180,7 @@ fn bars<'a>(
     });
     which
         .into_iter()
-        .zip(fills.skip(chart.bands.len()))
+        .zip(fills.skip(chart.bands.len().saturating_add(chart.spans.len())))
         .map(|(of, (rect, fill))| (of, rect, fill))
 }
 
@@ -252,6 +252,7 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
     let mut lines = Vec::new();
     let mut edges = Vec::new();
     let mut bands = 0_usize;
+    let mut spans = 0_usize;
     for op in &drawing.ops {
         match &op.kind {
             OpKind::Rule {
@@ -264,7 +265,10 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
                 let n = group.saturating_sub(chart.series.len().saturating_add(1));
                 lines.push((from.y, *width >> 1, n));
             }
-            // The bands are the first fills; bars and keys follow.
+            // The spans are the first fills, then the bands; bars and keys follow.
+            OpKind::Polygon { .. } if spans < chart.spans.len() => {
+                spans = spans.saturating_add(1);
+            }
             OpKind::Polygon { points, .. } if bands < chart.bands.len() => {
                 edges.extend(points.first().map(|p| (p.y, bands)));
                 edges.extend(points.get(2).map(|p| (p.y, bands)));

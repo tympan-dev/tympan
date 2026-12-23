@@ -26,6 +26,7 @@ use crate::scale::{self, Tick};
 use crate::stroke::{self, Stroke};
 
 mod bar;
+mod span;
 
 pub(crate) use bar::fills;
 
@@ -1456,6 +1457,23 @@ fn drawn(
     let most = usize::try_from(room.checked_div(widest.max(U)).unwrap_or(1))
         .unwrap_or(1)
         .saturating_add(1);
+    // The names of spans stand in rows over the plot.
+    let span_names = span::names(&sheet, figure, chart, kit, &strong)?;
+    let across = |v: i128| {
+        scale::along(v, first, last, x1.saturating_sub(x0)).map_or(x0, |d| x0.saturating_add(d))
+    };
+    let middle = |n: usize| {
+        let (from, to) = chart.spans.get(n).map_or((first, first), |s| s.x.value);
+        across(from).saturating_add(across(to)) >> 1
+    };
+    let (span_places, span_rows) = span::rows(figure, chart, &span_names, middle, (x0, x1))?;
+    let header = match i32::try_from(span_rows).unwrap_or(0) {
+        0 => 0,
+        rows => rows
+            .saturating_mul(up(strong.line_height))
+            .saturating_add(4 * U),
+    };
+    plot_top = plot_top.saturating_add(header);
     let ticks: Vec<Tick> = scale::x_ticks(&chart.x, most);
     let periods = ticks.iter().any(|t| t.period.is_some());
     let below = if periods { 46 * U } else { 28 * U };
@@ -1481,7 +1499,30 @@ fn drawn(
     let wide = x1.saturating_sub(x0);
     let place_x = |v: i128| scale::along(v, first, last, wide).map_or(x0, |d| x0.saturating_add(d));
 
-    // Bands lie under everything.
+    // Spans lie under everything, then bands.
+    for (span, fill) in chart.spans.iter().zip(span::tints(figure, chart, kit)?) {
+        let (from, to) = span.x.value;
+        let (near, far) = (place_x(from), place_x(to));
+        let corner = |x: i32, y: i32| Point { x, y };
+        sheet.draw(OpKind::Polygon {
+            points: vec![
+                corner(near, y0),
+                corner(far, y0),
+                corner(far, bottom),
+                corner(near, bottom),
+            ],
+            fill,
+        });
+    }
+    span::label(
+        &mut sheet,
+        chart,
+        span_names,
+        &span_places,
+        y0.saturating_sub(header),
+        &strong,
+        |set| baseline(set, &strong),
+    );
     let mut bands = Vec::new();
     for band in &chart.bands {
         let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
