@@ -192,7 +192,9 @@ struct Cased {
 
 impl Cased {
     fn new(line: &str, uppercase: bool) -> Cased {
-        if !uppercase {
+        // Prototype: typewriter quotes become the marks a compositor sets.
+        let curly = std::env::var_os("TYMPAN_SMART").is_some() && line.contains(['\'', '"']);
+        if !uppercase && !curly {
             return Cased {
                 text: line.to_owned(),
                 starts: Vec::new(),
@@ -200,9 +202,27 @@ impl Cased {
         }
         let mut text = String::with_capacity(line.len());
         let mut starts = Vec::new();
+        let mut before: Option<char> = None;
         for (byte, c) in line.char_indices() {
             starts.push((text.len(), byte));
-            text.extend(c.to_uppercase());
+            // After a digit the marks are feet, inches, minutes and seconds, and stay.
+            let opens = before.is_none_or(|b| b.is_whitespace() || "([{\u{2014}\u{2013}".contains(b));
+            let measure = before.is_some_and(|b| b.is_ascii_digit());
+            let set = match c {
+                '\'' if curly && !measure => {
+                    if opens { '\u{2018}' } else { '\u{2019}' }
+                }
+                '"' if curly && !measure => {
+                    if opens { '\u{201C}' } else { '\u{201D}' }
+                }
+                other => other,
+            };
+            if uppercase {
+                text.extend(set.to_uppercase());
+            } else {
+                text.push(set);
+            }
+            before = Some(c);
         }
         Cased { text, starts }
     }
