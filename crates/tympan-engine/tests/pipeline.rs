@@ -48,11 +48,11 @@ fn nothing_that_is_not_ok_is_drawn() {
             "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Far too long\"\nwidth = 30\n",
             "G004",
         ),
-        // A requirement this version cannot check is not passed over.
+        // A stated type size that is not met.
         (
-            "[figure]\nareas = \"a\"\n[figure.target]\nwidth_mm = 80\nmin_pt = 7\n[box.a]\n\
+            "[figure]\nareas = \"a\"\n[figure.target]\nwidth_mm = 10\nmin_pt = 7\n[box.a]\n\
              label = \"A\"\n",
-            "I001",
+            "G011",
         ),
         (
             "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"A\"\noffset = [-40, 0]\n",

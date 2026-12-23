@@ -303,3 +303,13 @@ description = "Writing would overwrite a file that carries no Tympan digest, or 
 slug = "internal"
 severity = "error"
 description = "Tympan could not finish: the command line could not be used, a file could not be read or written, the figure needs a feature this version does not have, or there is a bug in Tympan. The message says which. The figure did not pass."
+
+[W005]
+slug = "small-on-a-page"
+severity = "warning"
+description = "Shown 1000 pixels wide, the smallest label is under 10 pixels high. Stack boxes that stand side by side, break long labels, or state a target."
+
+[W006]
+slug = "needless-bend"
+severity = "warning"
+description = "An edge steps aside although aligning or nudging one of its boxes would draw it straight. The fix offered was tried."

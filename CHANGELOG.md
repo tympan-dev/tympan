@@ -11,8 +11,6 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 - `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
   read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
-- `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
-  read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
 
 ### Changed
 
@@ -67,6 +65,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- `[figure.target]` is checked: type smaller than `min_pt` at `width_mm` is G011. Before, such a
+  figure was refused ([#35](https://github.com/tympan-dev/tympan/issues/35)).
+- Warnings, which never block a render: edges that cross (W001), labels too small on a page (W005),
+  and a bend that moving one box would remove, with the tried move as a fix (W006)
+  ([#35](https://github.com/tympan-dev/tympan/issues/35)).
 - Boxes can be a `shape = "cylinder"`, `"document"`, `"hexagon"` or `"queue"`. A line that would
   end where the outline is not is refused (G017)
   ([#92](https://github.com/tympan-dev/tympan/issues/92)).
