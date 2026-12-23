@@ -72,7 +72,12 @@ pub(crate) struct Located<'a> {
     font: Font,
 }
 
-impl Located<'_> {
+impl<'a> Located<'a> {
+    /// The font's tables, which outlive this view of them.
+    pub(crate) fn tables(&self) -> FontRef<'a> {
+        self.tables.clone()
+    }
+
     pub(crate) fn id(&self) -> FontId {
         self.id
     }

@@ -16,6 +16,7 @@
 //! sub-units once, in exact integers, rounding down on the low sides and up on the high ones.
 
 mod face;
+pub mod math;
 mod outline;
 
 use std::collections::BTreeMap;

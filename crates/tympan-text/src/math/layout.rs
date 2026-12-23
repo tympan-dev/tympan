@@ -1,0 +1,512 @@
+//! A tree of math set as TeX sets it in text style, with the constants of the font's `MATH`
+//! table (Appendix G of The `TeXbook`, as OpenType restates it).
+//!
+//! Lengths are sub-units, y upwards until [`set`] turns them over.
+
+use skrifa::raw::TableProvider;
+use skrifa::raw::tables::math::{Math, MathConstants};
+use tympan_model::geom::Rect;
+use tympan_model::kit::{Feature, FontId};
+use tympan_model::text::{FontInstance, TextError};
+
+use super::parse::{Class, Node};
+use super::{Formula, MathError, Set};
+use crate::face::Located;
+use crate::{Fonts, div_ceil, div_floor, first_missing, round_div, shape_buffer, to_i32};
+
+/// Where a formula is being set.
+#[derive(Clone, Copy)]
+struct Style {
+    /// 0 for the line, 1 for a script, 2 for a script of a script.
+    level: u8,
+    /// Under something, where superscripts are raised less.
+    cramped: bool,
+}
+
+impl Style {
+    fn script(self, cramped: bool) -> Style {
+        Style {
+            level: self.level.saturating_add(1).min(2),
+            cramped: self.cramped || cramped,
+        }
+    }
+}
+
+/// A glyph in a box: its origin from the box's, y upwards.
+#[derive(Clone, Copy)]
+struct Placed {
+    glyph: u16,
+    x: i64,
+    y: i64,
+    size: i64,
+}
+
+/// A rule from its lower left to its upper right.
+#[derive(Clone, Copy)]
+struct Bar {
+    left: i64,
+    bottom: i64,
+    right: i64,
+    top: i64,
+}
+
+#[derive(Default)]
+struct Block {
+    glyphs: Vec<Placed>,
+    rules: Vec<Bar>,
+    width: i64,
+    /// The highest and lowest ink, the second counted downwards; `None` while nothing paints.
+    ink: Option<Bar>,
+    /// The italic correction of the last glyph.
+    italic: i64,
+    /// One character, which scripts are placed on by the font's shifts alone.
+    single: bool,
+}
+
+impl Block {
+    fn height(&self) -> i64 {
+        self.ink.map_or(0, |ink| ink.top.max(0))
+    }
+
+    fn depth(&self) -> i64 {
+        self.ink.map_or(0, |ink| ink.bottom.saturating_neg().max(0))
+    }
+
+    fn cover(&mut self, bar: Bar) {
+        self.ink = Some(self.ink.map_or(bar, |ink| Bar {
+            left: ink.left.min(bar.left),
+            bottom: ink.bottom.min(bar.bottom),
+            right: ink.right.max(bar.right),
+            top: ink.top.max(bar.top),
+        }));
+    }
+
+    fn rule(&mut self, bar: Bar) {
+        self.rules.push(bar);
+        self.cover(bar);
+    }
+
+    /// Puts `other` at (`x`, `y`) without moving the width.
+    fn place(&mut self, other: &Block, x: i64, y: i64) {
+        let moved = |bar: Bar| Bar {
+            left: bar.left.saturating_add(x),
+            bottom: bar.bottom.saturating_add(y),
+            right: bar.right.saturating_add(x),
+            top: bar.top.saturating_add(y),
+        };
+        self.glyphs.extend(other.glyphs.iter().map(|g| Placed {
+            x: g.x.saturating_add(x),
+            y: g.y.saturating_add(y),
+            ..*g
+        }));
+        self.rules.extend(other.rules.iter().map(|bar| moved(*bar)));
+        if let Some(ink) = other.ink {
+            self.cover(moved(ink));
+        }
+    }
+
+    fn append(&mut self, other: &Block) {
+        self.place(other, self.width, 0);
+        self.width = self.width.saturating_add(other.width);
+    }
+}
+
+struct Setter<'a> {
+    font: Located<'a>,
+    math: Math<'a>,
+    constants: MathConstants<'a>,
+    size: i64,
+}
+
+/// A length of the font, at an em of `size`.
+fn scaled(units: i64, size: i64, upem: u16) -> i64 {
+    let value = round_div(
+        i128::from(units).saturating_mul(i128::from(size)),
+        i128::from(upem),
+    );
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+impl Setter<'_> {
+    fn em(&self, style: Style) -> i64 {
+        let percent = match style.level {
+            0 => 100,
+            1 => self.constants.script_percent_scale_down(),
+            _ => self.constants.script_script_percent_scale_down(),
+        };
+        self.size
+            .saturating_mul(i64::from(percent))
+            .checked_div(100)
+            .unwrap_or(self.size)
+    }
+
+    /// A value of the `MATH` table at the style's size.
+    fn at(&self, units: i16, style: Style) -> i64 {
+        scaled(i64::from(units), self.em(style), self.font.upem())
+    }
+
+    /// Eighteenths of the style's em.
+    fn mu(&self, mu: i32, style: Style) -> i64 {
+        self.em(style)
+            .saturating_mul(i64::from(mu))
+            .checked_div(18)
+            .unwrap_or(0)
+    }
+
+    fn italic_correction(&self, glyph: u16) -> Option<i16> {
+        let table = self.math.math_glyph_info().ok()?;
+        let corrections = table.math_italics_correction_info()?.ok()?;
+        let index = corrections.coverage().ok()?.get(glyph)?;
+        let record = corrections
+            .italics_correction()
+            .get(usize::try_from(index).ok()?)?;
+        Some(record.value().to_i16())
+    }
+
+    /// Glyphs for `text`, as one box.
+    fn word(&self, text: &str, style: Style) -> Result<Block, MathError> {
+        // The script forms of the font: wider and heavier than the letter merely shrunk.
+        let features: Vec<Feature> = (style.level > 0)
+            .then(|| Feature::new("ssty", u32::from(style.level)))
+            .flatten()
+            .into_iter()
+            .collect();
+        let shaped = shape_buffer(&self.font, text, &features)?;
+        if let Some(byte) = first_missing(&self.font, text, &shaped) {
+            let c = text.get(byte..).and_then(|rest| rest.chars().next());
+            return Err(MathError::MissingGlyph(c.unwrap_or_default()));
+        }
+        let (em, upem) = (self.em(style), self.font.upem());
+        let bad = TextError::BadFont(self.font.id());
+        let mut block = Block::default();
+        let mut pen = 0_i64;
+        for (info, position) in shaped.glyph_infos().iter().zip(shaped.glyph_positions()) {
+            let glyph = u16::try_from(info.glyph_id).map_err(|_overflow| bad)?;
+            // In font units until here, so that rounding does not build up along the word.
+            let origin = pen.saturating_add(i64::from(position.x_offset));
+            let x = scaled(origin, em, upem);
+            let y = scaled(i64::from(position.y_offset), em, upem);
+            block.glyphs.push(Placed {
+                glyph,
+                x,
+                y,
+                size: em,
+            });
+            let (_, bounds) = self.font.draw(glyph).ok_or(bad)?;
+            if let Some(b) = bounds {
+                let out = |units: i64, up: bool| {
+                    let n = i128::from(units).saturating_mul(i128::from(em));
+                    let d = i128::from(upem);
+                    let v = if up { div_ceil(n, d) } else { div_floor(n, d) };
+                    i64::try_from(v).unwrap_or(i64::MAX)
+                };
+                block.cover(Bar {
+                    left: x.saturating_add(out(b.x_min, false)),
+                    bottom: y.saturating_add(out(b.y_min, false)),
+                    right: x.saturating_add(out(b.x_max, true)),
+                    top: y.saturating_add(out(b.y_max, true)),
+                });
+            }
+            pen = pen.saturating_add(i64::from(position.x_advance));
+            block.italic = self
+                .italic_correction(glyph)
+                .map_or(0, |units| self.at(units, style));
+        }
+        block.width = scaled(pen, em, upem);
+        block.single = text.chars().count() == 1;
+        Ok(block)
+    }
+
+    fn node(&self, node: &Node, style: Style) -> Result<Block, MathError> {
+        match node {
+            Node::Symbol { c, .. } => self.word(c.encode_utf8(&mut [0; 4]), style),
+            Node::Word { text, .. } => self.word(text, style),
+            Node::Space(mu) => Ok(Block {
+                width: self.mu(*mu, style),
+                ..Block::default()
+            }),
+            Node::Group(nodes) => self.list(nodes, style),
+            Node::Script { base, sub, sup } => {
+                self.script(base, sub.as_deref(), sup.as_deref(), style)
+            }
+            Node::Frac { num, den } => self.fraction(num, den, style),
+        }
+    }
+
+    fn list(&self, nodes: &[Node], style: Style) -> Result<Block, MathError> {
+        let mut all = Block::default();
+        let mut before: Option<Class> = None;
+        let mut italic = 0;
+        for (index, node) in nodes.iter().enumerate() {
+            let Some(mut class) = class_of(node) else {
+                all.append(&self.node(node, style)?);
+                continue;
+            };
+            // A sign with nothing to work on is not a binary operator.
+            if class == Class::Bin {
+                let after = index
+                    .checked_add(1)
+                    .and_then(|next| nodes.get(next..))
+                    .and_then(|rest| rest.iter().find_map(class_of));
+                let left = matches!(
+                    before,
+                    None | Some(Class::Bin | Class::Op | Class::Rel | Class::Open | Class::Punct)
+                );
+                let right = matches!(after, None | Some(Class::Rel | Class::Close | Class::Punct));
+                if left || right {
+                    class = Class::Ord;
+                }
+            }
+            // An italic letter leans into an upright bracket after it.
+            if matches!(class, Class::Open | Class::Close) {
+                all.width = all.width.saturating_add(italic);
+            }
+            if let Some(before) = before {
+                let gap = self.mu(space(before, class, style.level), style);
+                all.width = all.width.saturating_add(gap);
+            }
+            let block = self.node(node, style)?;
+            italic = block.italic;
+            all.append(&block);
+            before = Some(class);
+        }
+        all.italic = italic;
+        all.single = matches!(nodes, [Node::Symbol { .. }]);
+        Ok(all)
+    }
+
+    fn script(
+        &self,
+        base: &Node,
+        sub: Option<&Node>,
+        sup: Option<&Node>,
+        style: Style,
+    ) -> Result<Block, MathError> {
+        let base = self.node(base, style)?;
+        let above = sup
+            .map(|node| self.node(node, style.script(false)))
+            .transpose()?;
+        let below = sub
+            .map(|node| self.node(node, style.script(true)))
+            .transpose()?;
+        let c = &self.constants;
+        let value = |record: &skrifa::raw::tables::math::MathValueRecord| {
+            self.at(record.value().to_i16(), style)
+        };
+
+        let mut up = above.as_ref().map(|sup| {
+            let shift = if style.cramped {
+                value(c.superscript_shift_up_cramped())
+            } else {
+                value(c.superscript_shift_up())
+            };
+            let dropped = if base.single {
+                0
+            } else {
+                base.height()
+                    .saturating_sub(value(c.superscript_baseline_drop_max()))
+            };
+            let clear = value(c.superscript_bottom_min()).saturating_add(sup.depth());
+            shift.max(dropped).max(clear)
+        });
+        let mut down = below.as_ref().map(|sub| {
+            let dropped = if base.single {
+                0
+            } else {
+                base.depth()
+                    .saturating_add(value(c.subscript_baseline_drop_min()))
+            };
+            let under = sub.height().saturating_sub(value(c.subscript_top_max()));
+            value(c.subscript_shift_down()).max(dropped).max(under)
+        });
+        // Both: keep them apart, and then keep the superscript from sinking too far.
+        if let (Some(u), Some(v), Some(sup), Some(sub)) =
+            (up.as_mut(), down.as_mut(), &above, &below)
+        {
+            let foot = u.saturating_sub(sup.depth());
+            let gap = foot.saturating_sub(sub.height().saturating_sub(*v));
+            let short = value(c.sub_superscript_gap_min()).saturating_sub(gap);
+            if short > 0 {
+                *v = v.saturating_add(short);
+                let low = value(c.superscript_bottom_max_with_subscript()).saturating_sub(foot);
+                let raise = low.clamp(0, short);
+                *u = u.saturating_add(raise);
+                *v = v.saturating_sub(raise);
+            }
+        }
+
+        let mut all = Block::default();
+        all.append(&base);
+        let start = all.width;
+        let mut widest = 0;
+        if let (Some(sup), Some(up)) = (&above, up) {
+            let x = start.saturating_add(base.italic);
+            all.place(sup, x, up);
+            widest = sup.width.saturating_add(base.italic);
+        }
+        if let (Some(sub), Some(down)) = (&below, down) {
+            all.place(sub, start, down.saturating_neg());
+            widest = widest.max(sub.width);
+        }
+        all.width = start
+            .saturating_add(widest)
+            .saturating_add(value(c.space_after_script()));
+        Ok(all)
+    }
+
+    fn fraction(&self, num: &[Node], den: &[Node], style: Style) -> Result<Block, MathError> {
+        let top = self.list(num, style.script(false))?;
+        let bottom = self.list(den, style.script(true))?;
+        let c = &self.constants;
+        let value = |record: &skrifa::raw::tables::math::MathValueRecord| {
+            self.at(record.value().to_i16(), style)
+        };
+        let axis = value(c.axis_height());
+        let thickness = value(c.fraction_rule_thickness()).max(1);
+        let low = axis.saturating_sub(thickness.checked_div(2).unwrap_or(0));
+        let high = low.saturating_add(thickness);
+        let up = value(c.fraction_numerator_shift_up()).max(
+            high.saturating_add(value(c.fraction_numerator_gap_min()))
+                .saturating_add(top.depth()),
+        );
+        let down = value(c.fraction_denominator_shift_down()).max(
+            bottom
+                .height()
+                .saturating_add(value(c.fraction_denominator_gap_min()))
+                .saturating_sub(low),
+        );
+
+        let width = top.width.max(bottom.width);
+        // TeX's space beside a fraction, so that two of them do not run into one bar.
+        let side = self.mu(2, style);
+        let centred = |block: &Block| {
+            side.saturating_add(
+                width
+                    .saturating_sub(block.width)
+                    .checked_div(2)
+                    .unwrap_or(0),
+            )
+        };
+        let mut all = Block::default();
+        all.place(&top, centred(&top), up);
+        all.place(&bottom, centred(&bottom), down.saturating_neg());
+        all.rule(Bar {
+            left: side,
+            bottom: low,
+            right: side.saturating_add(width),
+            top: high,
+        });
+        all.width = width.saturating_add(side).saturating_add(side);
+        Ok(all)
+    }
+}
+
+/// The class of an atom; `None` for a space, which the classes on either side look through.
+fn class_of(node: &Node) -> Option<Class> {
+    match node {
+        Node::Symbol { class, .. } | Node::Word { class, .. } => Some(*class),
+        Node::Space(_) => None,
+        Node::Group(_) => Some(Class::Ord),
+        Node::Script { base, .. } => class_of(base).or(Some(Class::Ord)),
+        Node::Frac { .. } => Some(Class::Inner),
+    }
+}
+
+/// The space between two atoms, in eighteenths of an em (The `TeXbook`, chapter 18). The
+/// medium and thick spaces, and some thin ones, are left out in scripts.
+fn space(left: Class, right: Class, level: u8) -> i32 {
+    use Class::{Bin, Close, Inner, Op, Open, Ord, Punct, Rel};
+    let always = match (left, right) {
+        (Ord | Close | Inner, Op) | (Op, Ord | Op) => 3,
+        _ => 0,
+    };
+    if always > 0 || level > 0 {
+        return always;
+    }
+    match (left, right) {
+        (Punct, _) | (Ord | Close | Inner, Inner) | (Inner, Ord | Open | Punct) => 3,
+        (Bin, Ord | Op | Open | Inner) | (Ord | Close | Inner, Bin) => 4,
+        (Rel, Ord | Op | Open | Inner) | (Ord | Op | Close | Inner, Rel) => 5,
+        _ => 0,
+    }
+}
+
+pub(super) fn set(
+    fonts: &Fonts,
+    nodes: &[Node],
+    font: FontId,
+    size: i32,
+) -> Result<Formula, MathError> {
+    if size <= 0 {
+        return Err(TextError::TooLarge.into());
+    }
+    let located = fonts.located(FontInstance {
+        font,
+        weight: 400,
+        optical_size: size,
+    })?;
+    let math = located
+        .tables()
+        .math()
+        .map_err(|_none| MathError::NoMathTable)?;
+    let constants = math
+        .math_constants()
+        .map_err(|_bad| MathError::NoMathTable)?;
+    let setter = Setter {
+        font: located,
+        math,
+        constants,
+        size: i64::from(size),
+    };
+    let block = setter.list(
+        nodes,
+        Style {
+            level: 0,
+            cramped: false,
+        },
+    )?;
+
+    let narrow = |v: i64| to_i32(i128::from(v));
+    // y turns over here: what was above the baseline is negative.
+    let rect = |bar: Bar| -> Result<Rect, MathError> {
+        Rect::new(
+            narrow(bar.left)?,
+            narrow(bar.top.saturating_neg())?,
+            narrow(bar.right)?,
+            narrow(bar.bottom.saturating_neg())?,
+        )
+        .ok_or_else(|| TextError::TooLarge.into())
+    };
+    let glyphs = block
+        .glyphs
+        .iter()
+        .map(|g| {
+            Ok(Set {
+                glyph: g.glyph,
+                x: narrow(g.x)?,
+                y: narrow(g.y.saturating_neg())?,
+                size: narrow(g.size)?,
+            })
+        })
+        .collect::<Result<_, TextError>>()?;
+    Ok(Formula {
+        glyphs,
+        rules: block
+            .rules
+            .iter()
+            .map(|bar| rect(*bar))
+            .collect::<Result<_, _>>()?,
+        advance: narrow(block.width)?,
+        ascent: narrow(block.height())?,
+        descent: narrow(block.depth())?,
+        ink: match block.ink {
+            Some(bar) => rect(bar)?,
+            None => rect(Bar {
+                left: 0,
+                bottom: 0,
+                right: 0,
+                top: 0,
+            })?,
+        },
+    })
+}
