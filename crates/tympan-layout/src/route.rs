@@ -37,7 +37,6 @@ use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{ColorRole, EdgeStyle, Rgb8};
 use tympan_model::near;
-use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
 
 use crate::block::{add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
@@ -903,6 +902,7 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
         // corner, only those that take one anywhere along them.
         let mut ways = ways;
         let routed = !ways.is_empty();
+        let tried: Vec<(Side, Side)> = ways.iter().map(|w| (w.leave, w.enter)).collect();
         ways.retain(|w| {
             if decl.via.is_some() {
                 true
@@ -928,7 +928,8 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
             chosen: 0,
         };
         if shut {
-            found.push(no_place(measured, &plan));
+            let why = shut_sides(measured, from, to, &tried);
+            found.push(no_place(measured, &plan, &why));
         } else if plan.ways.is_empty() {
             found.push(no_route(measured, &plan, false));
         }
@@ -3679,7 +3680,7 @@ fn place_as(
             continue;
         }
 
-        if let Some((early, late)) = crowded(measured, &plans) {
+        if let Some((early, late, name, side)) = crowded(measured, &plans) {
             let movable = |p: usize| {
                 plans
                     .get(p)
@@ -3694,9 +3695,13 @@ fn place_as(
                 if !advance(measured, &mut plans, p, &mut lost) {
                     return Err(no_progress(measured));
                 }
-            } else if let Some(plan) = plans.get_mut(late) {
-                plan.chosen = plan.ways.len();
-                lost.push(no_place(measured, plan));
+            } else {
+                let holder = plans.get(early).map_or(0, |plan| plan.number);
+                if let Some(plan) = plans.get_mut(late) {
+                    plan.chosen = plan.ways.len();
+                    let why = Full::Held { name, side, holder };
+                    lost.push(no_place(measured, plan, &why));
+                }
             }
             continue;
         }
@@ -3990,7 +3995,10 @@ fn steer(
 
 /// Two plans that end on a side that takes one line, the earlier first; lines of one trunk are
 /// one line.
-fn crowded(measured: &Measured<'_>, plans: &[Plan<'_>]) -> Option<(usize, usize)> {
+fn crowded<'a>(
+    measured: &Measured<'_>,
+    plans: &[Plan<'a>],
+) -> Option<(usize, usize, &'a Name, Side)> {
     let mut taken: BTreeMap<(&Name, u8), usize> = BTreeMap::new();
     for (p, plan) in plans.iter().enumerate() {
         let Some(way) = plan.way().filter(|w| w.shape != Shape::Via) else {
@@ -4010,27 +4018,107 @@ fn crowded(measured: &Measured<'_>, plans: &[Plan<'_>]) -> Option<(usize, usize)
                 (Some(a), Some(b)) if a.value == b.value
             );
             if first != p && !shared {
-                return Some((first, p));
+                return Some((first, p, name, side));
             }
         }
     }
     None
 }
 
+/// Why the outline of a box leaves a line nowhere to end.
+enum Full<'a> {
+    /// The side takes one line, and the edge of that number has it.
+    Held {
+        name: &'a Name,
+        side: Side,
+        holder: usize,
+    },
+    /// The sides the line could use, which take no line.
+    Shut { name: &'a Name, sides: Vec<Side> },
+}
+
+/// The box and the sides that shut out every way of a line between `from` and `to`: the end
+/// whose box refuses more of the sides tried.
+fn shut_sides<'a>(
+    measured: &Measured<'_>,
+    from: &'a Name,
+    to: &'a Name,
+    tried: &[(Side, Side)],
+) -> Full<'a> {
+    let refused = |name: &Name, sides: &mut dyn Iterator<Item = Side>| {
+        let mut shut: Vec<Side> = Vec::new();
+        for side in sides {
+            let takes = if from == to {
+                outline::spread(measured, name, side)
+            } else {
+                outline::open(measured, name, side)
+            };
+            if !takes && !shut.contains(&side) {
+                shut.push(side);
+            }
+        }
+        shut.sort_by_key(|&side| side_key(side));
+        shut
+    };
+    let leaving = refused(from, &mut tried.iter().map(|way| way.0));
+    let entering = refused(to, &mut tried.iter().map(|way| way.1));
+    let (name, sides) = if entering.len() >= leaving.len() {
+        (to, entering)
+    } else {
+        (from, leaving)
+    };
+    Full::Shut { name, sides }
+}
+
+fn worded(side: Side) -> &'static str {
+    match side {
+        Side::N => "top (`n`)",
+        Side::E => "right (`e`)",
+        Side::S => "bottom (`s`)",
+        Side::W => "left (`w`)",
+    }
+}
+
 /// The outlines of an edge's boxes leave its line nowhere to end.
-fn no_place(measured: &Measured<'_>, plan: &Plan<'_>) -> Diagnostic {
-    let ends = [&plan.decl.from, &plan.decl.to];
-    // The end at a box that is not a rectangle.
-    let end = ends
-        .into_iter()
-        .find(|e| outline::shape_of(measured, &e.value) != BoxShape::Rectangle)
-        .unwrap_or(&plan.decl.to);
-    let shape = outline::shape_of(measured, &end.value).name();
+fn no_place(measured: &Measured<'_>, plan: &Plan<'_>, why: &Full<'_>) -> Diagnostic {
+    let name = match why {
+        Full::Held { name, .. } | Full::Shut { name, .. } => *name,
+    };
+    let end = if *name == plan.decl.from.value {
+        &plan.decl.from
+    } else {
+        &plan.decl.to
+    };
+    let shape = outline::shape_of(measured, name).name();
+    let (reason, trunk) = match why {
+        Full::Held { side, holder, .. } => (
+            format!(
+                "its {} side takes one line, edge[{holder}] has it, and no other side is left",
+                worded(*side)
+            ),
+            format!(" share a trunk with edge[{holder}],"),
+        ),
+        Full::Shut { sides, .. } => {
+            let named: Vec<&str> = sides.iter().map(|&side| worded(side)).collect();
+            let what = match named.as_slice() {
+                [one] => format!("its {one} side takes"),
+                many => format!("its {} sides take", many.join(" and ")),
+            };
+            (format!("{what} no such line"), String::new())
+        }
+    };
+    let advice = if plan.decl.from.value == plan.decl.to.value {
+        "A loop's ends stand by a corner: give the box another shape, or leave the loop out."
+            .to_owned()
+    } else {
+        format!(
+            "Give another side by from_port or to_port,{trunk} or arrange the areas so that \
+             another side faces the other box."
+        )
+    };
     let message = format!(
-        "No place for edge[{}] on the {shape} '{}': the sides it could use take no line there, \
-         or take one line and have it. Give another side by from_port or to_port, share a trunk, \
-         or arrange the areas so that another side faces the other box.",
-        plan.number, end.value
+        "No place for edge[{}] on the {shape} '{name}': {reason}. {advice}",
+        plan.number
     );
     let mut diagnostic = Diagnostic::new(Code::G017, message);
     let item = ItemRef::Edge(plan.number);

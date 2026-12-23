@@ -142,3 +142,40 @@ fn a_cloud_refuses_a_long_line_and_breaks_it() {
         .unwrap_or_default();
     assert!(value.contains("\\n"), "{found}");
 }
+
+/// Every shape refuses words too long for the width it is fixed at, and the first fix offered
+/// mends it. The shapes sized from their words are also refused at two fixed sizes, and offered
+/// both at once.
+#[test]
+fn every_shape_refuses_a_label_too_large_for_it() {
+    let shapes = [
+        ("cylinder", "G004"),
+        ("document", "G004"),
+        ("hexagon", "G004"),
+        ("queue", "G004"),
+        ("person", "G004"),
+        ("diamond", "G010"),
+        ("pill", "G010"),
+        ("oval", "G010"),
+        ("circle", "G010"),
+        ("cloud", "G010"),
+    ];
+    for (shape, code) in shapes {
+        let one = format!(
+            "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Keeper of the long ledger\"\n\
+             shape = \"{shape}\"\nwidth = 60\n"
+        );
+        let found = report(&one);
+        assert_eq!(found["diagnostics"][0]["code"], code, "{shape}: {found}");
+        let fix = &found["diagnostics"][0]["fixes"][0];
+        assert_eq!(fix["result"]["ok"], true, "{shape}: {found}");
+        if code == "G004" {
+            continue;
+        }
+        let found = report(&format!("{one}height = 30\n"));
+        let fix = &found["diagnostics"][0]["fixes"][0];
+        assert_eq!(fix["result"]["ok"], true, "{shape}: {found}");
+        assert_eq!(fix["edits"][0]["path"], "box.a.width", "{shape}: {found}");
+        assert_eq!(fix["edits"][1]["path"], "box.a.height", "{shape}: {found}");
+    }
+}

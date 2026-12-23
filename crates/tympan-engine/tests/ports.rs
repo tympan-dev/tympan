@@ -114,3 +114,45 @@ fn a_line_goes_to_a_side_that_has_room() {
 fn a_line_with_nowhere_to_end_is_refused_before_it_is_drawn() {
     assert_eq!(codes(LOOP), ["G017"]);
 }
+
+/// What the one diagnostic of `source` says.
+fn said(source: &str) -> String {
+    let options = Options {
+        theme: "light",
+        want: Want::Svg,
+        geometry: false,
+    };
+    run("f.toml", source.as_bytes(), None, &options)
+        .report
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.clone())
+        .collect()
+}
+
+/// The refusal names the side, and the edge that holds its point.
+#[test]
+fn a_refusal_names_the_side_and_who_has_it() {
+    let two = "[figure]\nareas = \"\"\"\na .\n. s\nb .\n\"\"\"\n[box.a]\nlabel = \"One\"\n\
+               [box.b]\nlabel = \"Two\"\n[box.s]\nlabel = \"Store\"\nshape = \"diamond\"\n\
+               [[edge]]\nfrom = \"a\"\nto = \"s\"\nto_port = \"w\"\n\
+               [[edge]]\nfrom = \"b\"\nto = \"s\"\nto_port = \"w\"\n";
+    let found = said(two);
+    assert!(
+        found.contains("its left (`w`) side takes one line, edge[0] has it"),
+        "{found}"
+    );
+    let foot = "[figure]\nareas = \"\"\"\nd\nb\n\"\"\"\n[box.d]\nlabel = \"Slip\"\n\
+                shape = \"document\"\n[box.b]\nlabel = \"Two\"\n\
+                [[edge]]\nfrom = \"d\"\nto = \"b\"\nfrom_port = \"s\"\n";
+    let found = said(foot);
+    assert!(
+        found.contains("its bottom (`s`) side takes no such line"),
+        "{found}"
+    );
+    let found = said(LOOP);
+    assert!(
+        found.contains("top (`n`) and bottom (`s`) sides"),
+        "{found}"
+    );
+}
