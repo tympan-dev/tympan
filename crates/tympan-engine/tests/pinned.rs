@@ -5,7 +5,7 @@ use tympan_engine::{Options, Report, Want, run};
 use tympan_model::diag::Code;
 
 const TIMETABLE: &str = include_str!("../../../gallery/tympan/05-school-timetable.toml");
-const OBSERVATORY: &str = include_str!("../../../gallery/showcase/observatory.toml");
+const OBSERVATORY: &str = include_str!("pinned_figures/observatory.toml");
 
 fn report(source: &str) -> Report {
     let options = Options {
