@@ -44,10 +44,12 @@ pub struct Arrangement {
     pub grids: BTreeMap<Option<Name>, Tracks>,
     /// How far down the title reaches; zero without one.
     pub(crate) title: i64,
+    /// The margin and padding kept free round the figure.
+    pub(crate) border: Sides,
 }
 
 /// Room on four sides, each a whole number of units.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) struct Sides {
     pub top: i64,
     pub right: i64,
@@ -554,6 +556,12 @@ impl<'a> Measured<'a> {
         }
 
         let mut arrangement = Arrangement {
+            border: Sides {
+                top: add(margin.top, pad.top),
+                right: add(margin.right, pad.right),
+                bottom: add(margin.bottom, pad.bottom),
+                left: add(margin.left, pad.left),
+            },
             canvas: rect(0, 0, width, height),
             boxes: BTreeMap::new(),
             grids: BTreeMap::new(),
