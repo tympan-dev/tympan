@@ -155,7 +155,8 @@ offered is the very bytes that were run.
   Nothing is hidden: `ok` and `counts` are those of every error. Where the message of the first
   does not name the override, a sentence and a subject are added, so that an edge's broken
   waypoint says which `offset` broke it. A misspelt key or id is the cause of what it breaks.
-- **A fix** removes every error of its group and adds none. `result` is what the figure then is:
+- **A fix** removes every error of its group and adds none, save as under **Not found**.
+  `result` is what the figure then is:
   `ok`, the `errors` left, and the `canvas`, `null` if there is no scene. At most two are listed.
 - **An edit** is `{ path, op, old, value, line, span, text }`. To apply it, replace the bytes
   `span` of the source with `text`; the spans of one fix do not overlap. `op` is `set`, `add`
@@ -167,6 +168,10 @@ offered is the very bytes that were run.
   lane: another side or lane. A waypoint: moved by the distance the message gives. Then removing
   the override. An edge that no override explains may be given a lane, or another leg for its
   label. A misspelt key, id, lane or port that does not parse: the one the message means.
+- **A misspelt name.** A colour, box or edge style, text role, symbol, theme or shape that does
+  not exist, with exactly one close name (at most a third of the letters differ, a swap of
+  neighbours counts once, case not at all): that name. With none or with several close, no fix:
+  a guess between two is not offered. The message ends `; did you mean` with the name.
 - **Never offered**: removing a box or an edge, changing a text a reader sees, an `[[allow]]`,
   or anything for a warning.
 - **The bound.** At most 64 candidate runs for one report, of which at most 12 look for causes
@@ -179,9 +184,11 @@ offered is the very bytes that were run.
   the lattice a route is searched on is one, and every edge on every pass is 64), about a second.
   A figure that needs more is S016, with the edges known by then to have no route.
 - **Not found.** A parse error or a layout error (a misfit, no route) stops the run before the
-  rest is looked at. A fix that lets the run go further and meet another fault of the figure
-  counts as adding an error, and is not offered. Two overrides that must change together are not
-  searched for.
+  rest is looked at. When the run stopped like that, a fix may let it go further and meet a fault
+  that was there already. Such a fix is offered, with `result.ok` false and the errors counted,
+  for a misspelt name; and for an override when nothing else mends the group and no new error is
+  about the items the group is about. Two overrides that must change together are not searched
+  for.
 
 
 ### What changed since an earlier version
@@ -302,6 +309,9 @@ the faulted figures that failed.
 
 A single injected override can always be repaired by removing it, so the first seven rows say
 that the search works, not that any figure can be repaired. No first fix there was a removal.
+Letting a stopped run go further (#81), the same seed, before and after: of 60 two-fault
+figures, first fix `ok` 37 and 37, repeated 49 and 51, nothing offered 10 and 8.
+
 The gallery records how many edit turns an agent needs to reach `ok` on each figure.
 
 ## Unresolved questions

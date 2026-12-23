@@ -7,6 +7,7 @@
 //!
 //! [charts RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#design-and-boundaries
 
+mod apart;
 mod digits;
 mod leaders;
 mod place;
@@ -25,6 +26,9 @@ use tympan_model::id::ItemTable;
 use tympan_model::span::Span;
 
 pub use place::{Widening, place, widenings};
+
+/// A scene unit; a data line is wider.
+const UNIT: i32 = 1024;
 
 /// The most diagnostics of one code of one run.
 const SHOWN: usize = 10;
@@ -73,6 +77,7 @@ pub fn findings(
         found.push(diagnostic);
     }
     found.extend(merged(figure, chart, drawing));
+    found.extend(alike(figure, chart, drawing));
     for (group, over) in leaders::over(&drawing.ops).into_iter().take(SHOWN) {
         let mut diagnostic = Diagnostic::new(
             Code::G016,
@@ -225,6 +230,139 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
     found
 }
 
+/// The least distance, in tenths of an `OKLab` hundredth, between two colours an author gives two
+/// series. The kit's own hues are at least 150 apart.
+const APART: u32 = 100;
+
+/// W008: two series whose colours the author stated, and which are the same or look nearly so.
+/// The colours Tympan gives never warn.
+fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
+    let drawn = |n: usize| {
+        drawing.ops.iter().find_map(|op| match &op.kind {
+            OpKind::Line {
+                width,
+                color,
+                group,
+                ..
+            } if *width > UNIT && *group == n.saturating_add(1) => Some(*color),
+            OpKind::Line { .. }
+            | OpKind::Rule { .. }
+            | OpKind::Dot { .. }
+            | OpKind::Rect { .. }
+            | OpKind::Route { .. }
+            | OpKind::Head { .. }
+            | OpKind::Polygon { .. }
+            | OpKind::Glyphs { .. }
+            | OpKind::Outline { .. }
+            | OpKind::Symbol { .. } => None,
+        })
+    };
+    let stated: Vec<_> = chart
+        .series
+        .iter()
+        .enumerate()
+        .filter_map(|(n, s)| Some((s.color.as_ref()?, drawn(n)?)))
+        .collect();
+    let mut found = Vec::new();
+    for (n, (second, color)) in stated.iter().enumerate() {
+        let near = stated.iter().take(n).find_map(|(first, other)| {
+            let distance = apart::tenths(*color, *other);
+            (distance < APART).then_some((first, distance))
+        });
+        let Some((first, distance)) = near else {
+            continue;
+        };
+        let how = if distance == 0 {
+            "are the same colour".to_owned()
+        } else {
+            format!(
+                "look nearly alike ({}.{} apart, under {})",
+                distance.div_euclid(10),
+                distance.rem_euclid(10),
+                APART.div_euclid(10)
+            )
+        };
+        let mut diagnostic = Diagnostic::new(
+            Code::W008,
+            format!(
+                "{} ({}) and {} ({}) {how}. Give one another colour, or remove `color` and \
+                 Tympan picks colours that differ.",
+                first.path, first.value, second.path, second.value
+            ),
+        );
+        for color in [first, second] {
+            diagnostic
+                .subjects
+                .push(figure.subject(None, &color.path, color.span));
+        }
+        found.push(diagnostic);
+    }
+    found.truncate(SHOWN);
+    found
+}
+
+/// W009: neighbouring points of a series in one column of device pixels, the chart drawn
+/// `pixels` wide. All are drawn, but not all can be seen.
+#[must_use]
+pub fn crowded(
+    figure: &Figure,
+    chart: &Chart,
+    drawing: &Drawing,
+    pixels: u32,
+) -> Option<Diagnostic> {
+    let canvas = u64::try_from(drawing.width).ok().filter(|&w| w > 0)?;
+    let column = |x: i32| {
+        u64::try_from(x)
+            .unwrap_or(0)
+            .saturating_mul(u64::from(pixels))
+            .checked_div(canvas)
+            .unwrap_or(0)
+    };
+    let (mut shared, mut pairs, mut least) = (0_usize, 0_usize, u64::MAX);
+    for op in &drawing.ops {
+        let OpKind::Line {
+            points,
+            width,
+            group,
+            ..
+        } = &op.kind
+        else {
+            continue;
+        };
+        if *width <= UNIT || !(1..=chart.series.len()).contains(group) {
+            continue;
+        }
+        for pair in points.windows(2) {
+            if let [a, b] = pair {
+                pairs = pairs.saturating_add(1);
+                if column(a.x) == column(b.x) {
+                    shared = shared.saturating_add(1);
+                }
+                let step = u64::from(a.x.abs_diff(b.x));
+                if step > 0 {
+                    least = least.min(step);
+                }
+            }
+        }
+    }
+    if shared == 0 {
+        return None;
+    }
+    let enough = canvas.div_ceil(least.max(1));
+    let mut diagnostic = Diagnostic::new(
+        Code::W009,
+        format!(
+            "{shared} of {pairs} steps between neighbouring points fall within one column of \
+             pixels at {pixels} pixels wide: every point is drawn, but not every one can be \
+             seen. Export {enough} pixels wide or more, or give the data at coarser steps."
+        ),
+    );
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &chart.name.path, chart.name.span));
+    Some(diagnostic)
+}
+
 /// A group of lines as a source names it.
 fn group_name(chart: &Chart, group: usize) -> String {
     let id = &chart.name.value;
@@ -258,6 +396,6 @@ pub fn summary(chart: &Chart) -> ChartSummary {
                 missing: s.values.iter().filter(|v| v.is_none()).count(),
             })
             .collect(),
-        tested_only: vec![Code::G013, Code::G016, Code::W007],
+        tested_only: vec![Code::G013, Code::G016, Code::W007, Code::W008, Code::W009],
     }
 }

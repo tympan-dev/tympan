@@ -20,6 +20,10 @@ The first render: figures of boxes, containers and edges between neighbours.
 - Lines keep to the outlines of shaped boxes: ports are spread along what a side offers, a side
   with one point takes one line and the others go to another side, so far fewer figures with
   shapes are refused as G017 ([#124](https://github.com/tympan-dev/tympan/issues/124)).
+- A misspelt colour, style, text role, symbol, theme or shape with exactly one close name is
+  offered that name as a tried fix, and a fix is no longer withheld only because it lets a
+  stopped run go on and find another fault
+  ([#81](https://github.com/tympan-dev/tympan/issues/81)).
 - Return lines look as a person would draw them
   ([#111](https://github.com/tympan-dev/tympan/issues/111)): `lane = "below"` (and `above`,
   `left`, `right`) takes the nearest free gap beyond the two ends instead of going round the
@@ -106,6 +110,8 @@ The first render: figures of boxes, containers and edges between neighbours.
   gridline, that is nearer its own point than another, and that no band's edge runs through. A
   chart with long numbers separates four-digit ones too.
 - Chart data may be a `.json` file: an object of arrays or an array of objects, `null` for a gap.
+- W008: two series given colours that look alike. W009: neighbouring data points that share a
+  column of pixels at the width drawn.
 - W007: two reference lines, or a line and a band's edge, too close to tell apart.
 - `y = { scale = "log" }` gives a chart a logarithmic value axis, between round numbers.
 - `md render`, `md check` and `render --themes` read a chart's data files, inside the Markdown
