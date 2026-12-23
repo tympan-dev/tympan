@@ -48,6 +48,7 @@ pub fn differences(
     boxes(before, after, &mut found);
     edge_tables(before, after, edges, &mut found);
     allows(before, after, &mut found);
+    charts(before, after, &mut found);
     found
 }
 
@@ -251,16 +252,151 @@ fn at<'a, 'i>(list: &[Version<'a, 'i>], i: Option<usize>) -> Option<Version<'a, 
     i.and_then(|i| list.get(i).copied())
 }
 
+/// The settings of each chart: its own keys, those of `y`, and its series, lines, bands and
+/// marks. The rows of a data table are compared as data, not as source.
+fn charts(old: Version<'_, '_>, new: Version<'_, '_>, found: &mut Vec<SourceChange>) {
+    let (a, b) = (table(old, "chart"), table(new, "chart"));
+    let mut all = names(a);
+    all.extend(names(b));
+    for name in all {
+        let path = format!("chart.{name}");
+        let was = a.and_then(|a| table(a, &name));
+        let is = b.and_then(|b| table(b, &name));
+        let (was, is) = match (was, is) {
+            (Some(was), Some(is)) => (was, is),
+            (None, _) => {
+                found.push(whole(ChangeOp::Add, path, None, None));
+                continue;
+            }
+            (_, None) => {
+                found.push(whole(ChangeOp::Remove, path, None, None));
+                continue;
+            }
+        };
+        let mut keys_of = names(Some(was));
+        keys_of.extend(names(Some(is)));
+        for key in keys_of {
+            let path = format!("{path}.{key}");
+            match key.as_str() {
+                "series" | "lines" | "bands" | "marks" => {
+                    elements(&path, &key, tables(was, &key), tables(is, &key), found);
+                }
+                _ => match (table(was, &key), table(is, &key)) {
+                    (Some(_), Some(_)) if key == "data" => {}
+                    (Some(x), Some(y)) => keys(&path, x, y, found),
+                    _ => one_key(&path, &key, was, is, found),
+                },
+            }
+        }
+    }
+}
+
+/// One key of two tables that stand for one thing.
+fn one_key(
+    path: &str,
+    key: &str,
+    old: Version<'_, '_>,
+    new: Version<'_, '_>,
+    found: &mut Vec<SourceChange>,
+) {
+    let (a, b) = (value(old, key), value(new, key));
+    let op = match (a, b) {
+        (Some(a), Some(b)) if meaning(key, a.get_ref()) == meaning(key, b.get_ref()) => return,
+        (Some(_), Some(_)) => ChangeOp::Set,
+        (None, Some(_)) => ChangeOp::Add,
+        (Some(_), None) => ChangeOp::Remove,
+        (None, None) => return,
+    };
+    // A data table written out is data, whatever stood there before.
+    let said = |of, v: Option<Value<'_, '_>>| {
+        v.filter(|v| key != "data" || v.get_ref().as_str().is_some())
+            .map(|v| quoted(of, v))
+    };
+    found.push(whole(op, path.to_owned(), said(old, a), said(new, b)));
+}
+
+/// What of a `series`, line, band or mark says which it is.
+fn known_by<'a, 'i>(kind: &str, of: Version<'a, 'i>) -> Option<(&'static str, Value<'a, 'i>)> {
+    let keys: &[&'static str] = match kind {
+        "series" => &["column"],
+        "lines" => &["label", "y"],
+        "bands" => &["label", "y", "x"],
+        _ => &["label", "x"],
+    };
+    keys.iter()
+        .find_map(|&key| value(of, key).map(|v| (key, v)))
+}
+
+fn said(of: Version<'_, '_>) -> String {
+    let entries: BTreeMap<&str, String> = of
+        .table
+        .iter()
+        .map(|(k, v)| (k.get_ref().as_ref(), meaning(k.get_ref(), v.get_ref())))
+        .collect();
+    format!("{entries:?}")
+}
+
+/// The elements of one of a chart's lists. A series is the one of the same column. A line,
+/// band or mark is the one that says the same, else the one of the same label, else of the same
+/// place in the list.
+fn elements(
+    path: &str,
+    kind: &str,
+    old: Vec<Version<'_, '_>>,
+    new: Vec<Version<'_, '_>>,
+    found: &mut Vec<SourceChange>,
+) {
+    let identity = |of: Version<'_, '_>| {
+        known_by(kind, of).map(|(key, v)| format!("{key}={}", meaning(key, v.get_ref())))
+    };
+    let mut pairs: Vec<Option<usize>> = vec![None; new.len()];
+    let mut free: BTreeSet<usize> = (0..old.len()).collect();
+    for round in 0..3 {
+        for (j, (&is, pair)) in new.iter().zip(&mut pairs).enumerate() {
+            if pair.is_some() {
+                continue;
+            }
+            let like = |&i: &usize| {
+                old.get(i).is_some_and(|&was| match round {
+                    0 => said(was) == said(is),
+                    1 => identity(was) == identity(is),
+                    _ => kind != "series" && i == j,
+                })
+            };
+            if let Some(i) = free.iter().copied().find(like) {
+                free.remove(&i);
+                *pair = Some(i);
+            }
+        }
+    }
+    // An element that came or went is named by what says which it is.
+    let name = |of: Version<'_, '_>| {
+        known_by(kind, of).map(|(key, v)| match key {
+            "column" | "label" => quoted(of, v),
+            _ => format!("{key} = {}", quoted(of, v)),
+        })
+    };
+    for (j, (&is, pair)) in new.iter().zip(&pairs).enumerate() {
+        let path = format!("{path}[{j}]");
+        match pair.and_then(|i| old.get(i)) {
+            Some(&was) => keys(&path, was, is, found),
+            None => found.push(whole(ChangeOp::Add, path, None, name(is))),
+        }
+    }
+    for i in free {
+        if let Some(&was) = old.get(i) {
+            found.push(whole(
+                ChangeOp::Remove,
+                format!("{path}[{i}]"),
+                name(was),
+                None,
+            ));
+        }
+    }
+}
+
 /// Exceptions have no identity but what they say: one that differs is one gone and one new.
 fn allows(old: Version<'_, '_>, new: Version<'_, '_>, found: &mut Vec<SourceChange>) {
-    let said = |of: Version<'_, '_>| {
-        let entries: BTreeMap<&str, String> = of
-            .table
-            .iter()
-            .map(|(k, v)| (k.get_ref().as_ref(), meaning(k.get_ref(), v.get_ref())))
-            .collect();
-        format!("{entries:?}")
-    };
     let (a, b) = (tables(old, "allow"), tables(new, "allow"));
     let only = |mine: &[Version<'_, '_>], theirs: &[Version<'_, '_>]| {
         let mut theirs: Vec<String> = theirs.iter().map(|&t| said(t)).collect();

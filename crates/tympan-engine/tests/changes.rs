@@ -228,3 +228,146 @@ fn an_earlier_version_that_cannot_be_used_is_s020() {
         validate(std::str::from_utf8(&encode(&report)).unwrap()).unwrap();
     }
 }
+
+/// Two series over four months, with a marked maximum.
+const CHART: &str = r#"[figure]
+title = "Visitors"
+alt = "Monthly visitors."
+
+[chart.visits]
+x = "month"
+y = { from = 0 }
+series = [{ column = "people" }, { column = "members" }]
+lines = [{ y = 800, label = "Target" }]
+marks = [{ x = "max", series = "people", label = "Best" }]
+
+[chart.visits.data]
+month = ["2026-01", "2026-02", "2026-03", "2026-04"]
+people = [310, 340, 980, 620]
+members = [100, 120, 130, 140]
+"#;
+
+fn chart_edited(edits: &[(&str, &str)]) -> String {
+    edits.iter().fold(CHART.to_owned(), |source, (from, to)| {
+        assert!(source.contains(from), "{from}");
+        source.replace(from, to)
+    })
+}
+
+fn chart_changes(old: &str, new: &str) -> Changes {
+    let report = against(old, new);
+    validate(std::str::from_utf8(&encode(&report)).unwrap()).unwrap();
+    assert!(report.ok(), "{:?}", report.diagnostics());
+    changes(old, new)
+}
+
+#[test]
+fn a_chart_against_itself_has_no_changes() {
+    let changes = chart_changes(CHART, CHART);
+    assert!(changes.same, "{changes:?}");
+    let data = changes.chart.unwrap();
+    assert_eq!(data.series_same, ["people", "members"]);
+}
+
+#[test]
+fn changed_values_are_counted_with_the_largest() {
+    let new = chart_edited(&[("[310, 340, 980, 620]", "[320, 340, 1980, 640]")]);
+    let changes = chart_changes(CHART, &new);
+    assert!(!changes.same && changes.source.is_empty());
+    let data = changes.chart.unwrap();
+    assert_eq!((data.rows_added, data.rows_removed), (0, 0));
+    let [people] = &data.values[..] else {
+        panic!("{data:?}")
+    };
+    assert_eq!((people.changed, people.added, people.removed), (3, 0, 0));
+    let most = people.largest.as_ref().unwrap();
+    assert_eq!(
+        (most.x.as_str(), most.before.as_str(), most.after.as_str()),
+        ("Mar 2026", "980", "1,980")
+    );
+    assert_eq!(data.series_same, ["members"]);
+    assert!(data.x.is_none() && data.y.is_some());
+    let [mark] = &data.marks[..] else {
+        panic!("{data:?}")
+    };
+    assert_eq!(
+        (mark.before.value.as_str(), mark.after.value.as_str()),
+        ("980", "1,980")
+    );
+}
+
+#[test]
+fn rows_series_and_lines_that_come_and_go_are_told() {
+    // A row in front shifts every index; rows are matched by their x.
+    let new = chart_edited(&[
+        (r#"["2026-01", "#, r#"["2025-12", "2026-01", "#),
+        ("[310, ", "[300, 310, "),
+        ("[100, ", "[90, 100, "),
+        (r#"{ column = "members" }"#, r#"{ column = "friends" }"#),
+        ("members = [", "friends = ["),
+        (
+            r#"lines = [{ y = 800, label = "Target" }]"#,
+            r#"lines = [{ y = 900, label = "Target" }]"#,
+        ),
+    ]);
+    let changes = chart_changes(CHART, &new);
+    let paths: Vec<&str> = changes.source.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "chart.visits.lines[0].y",
+            "chart.visits.series[1]",
+            "chart.visits.series[1]"
+        ]
+    );
+    let data = changes.chart.unwrap();
+    assert_eq!((data.rows_added, data.rows_removed), (1, 0));
+    assert_eq!(data.series_added, ["friends"]);
+    assert_eq!(data.series_removed, ["members"]);
+    let [people] = &data.values[..] else {
+        panic!("{data:?}")
+    };
+    assert_eq!((people.changed, people.added, people.removed), (0, 1, 0));
+    assert_eq!(data.x.unwrap().after.from, "Dec 2025");
+    assert!(data.marks.is_empty());
+    assert!(
+        changes
+            .removed
+            .iter()
+            .any(|id| id == "visits.series[1].label")
+    );
+}
+
+#[test]
+fn bars_are_compared_by_their_names() {
+    let bars = |x: &str, north: &str| {
+        format!(
+            "[figure]\ntitle = \"Fruit\"\nalt = \"Crates.\"\n\n[chart.harvest]\nkind = \
+             \"bar\"\nx = \"fruit\"\nseries = [{{ column = \"north\" }}]\n\n\
+             [chart.harvest.data]\nfruit = {x}\nnorth = {north}\n"
+        )
+    };
+    let old = bars(r#"["Apples", "Pears", "Plums"]"#, "[128, 84, 46]");
+    let new = bars(r#"["Plums", "Apples"]"#, "[46, 130]");
+    let changes = chart_changes(&old, &new);
+    let data = changes.chart.unwrap();
+    assert_eq!((data.rows_added, data.rows_removed), (0, 1));
+    let [north] = &data.values[..] else {
+        panic!("{data:?}")
+    };
+    assert_eq!((north.changed, north.removed), (1, 1));
+}
+
+#[test]
+fn a_chart_and_boxes_are_not_compared() {
+    for (old, new) in [(CHART, CAFE), (CAFE, CHART)] {
+        let report = against(old, new);
+        let codes: Vec<String> = report
+            .diagnostics()
+            .iter()
+            .map(|d| d.code().to_string())
+            .collect();
+        assert_eq!(codes, ["S023"]);
+        assert_eq!(report.changes(), &Comparison::Impossible);
+    }
+}
