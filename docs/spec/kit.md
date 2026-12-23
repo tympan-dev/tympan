@@ -3,7 +3,7 @@
 A kit says how a figure looks: fonts, colours, the geometry of boxes and edges, spacing and
 symbols. A figure says what is in it and where. This file is the definition of the format.
 
-**Status: a design.** Everything not marked _new_ is what `tympan` reads today. _New_ marks what
+**Status: a design, accepted under the owner's delegation on 2026-12-23.** Everything not marked _new_ is what `tympan` reads today. _New_ marks what
 [#175](https://github.com/tympan-dev/tympan/issues/175) (`[colors]`),
 [#39](https://github.com/tympan-dev/tympan/issues/39) (`kit = "path"`, fault reports) and
 [#178](https://github.com/tympan-dev/tympan/issues/178) (`kit check`, schema) still have to build.
@@ -47,11 +47,14 @@ The first of these that is given:
    kit directory. _New: today it is K001 without `--kit`._
 3. The built-in kit `tympan`.
 
-The path of `[figure] kit` follows the rules of a chart's data file: it is relative to the
-figure's directory; its parts are separated by `/`; none is empty, `.` or `..`; there is no
-backslash. So the kit lies in the figure's directory or below it. In Markdown it is read from the
-figure's directory and, through any link, no further than the repository. A path that breaks a
-rule or leads to no kit is K001 at the figure's line. _New._
+The path of `[figure] kit` is relative to the figure's directory, with `/` between parts; it is not
+absolute and has no empty part and no backslash. `..` is allowed, so that figures in different
+folders can share a kit, as long as the directory it leads to, links followed, lies inside the
+figure's repository: the nearest directory at or above the figure's that holds `.git`. Outside a
+repository that is the figure's directory itself, so the kit lies there or below, and K001 says
+why. The rule is the same for a figure drawn alone and for one in Markdown. A path that breaks a
+rule or leads to no kit is K001 at the figure's line. A chart's data file keeps its stricter rule,
+without `..`. _New._
 
 The theme is `--theme`, else `[figure] theme`, else `light`.
 
@@ -69,7 +72,7 @@ replaces what was there. A file is looked for in the kit first, then in the buil
 
 ## Values
 
-TOML 1.0 is the syntax. These values have a smaller syntax of their own (EBNF):
+TOML 1.1 is the syntax. These values have a smaller syntax of their own (EBNF):
 
 ```ebnf
 name    = lower, { lower | digit | "_" | "-" } ;
@@ -83,6 +86,9 @@ feature = 4 * printable, [ "=", digit, { digit } ] ;     (* "kern", "liga=0" *)
 path    = part, { "/", part } ;        (* a part is not "", "." or ".." and has no "\" *)
 lower = "a" ... "z" ;  digit = "0" ... "9" ;  ws = space, { space } ;  sp = { space } ;
 ```
+
+A colour is opaque. `#F60` is refused with a tried fix that writes `#FF6600`, and eight digits
+such as `#B4530FFF` are refused saying that there is no alpha. _New: today both are only K004._
 
 A **length** is a TOML number of scene units, a multiple of 0.125, at most 16384 either way
 (so it is stored exactly). **Insets** are one length, or an array of one, two or four, in the
@@ -171,11 +177,14 @@ A theme holds every colour. All themes are checked whichever one is drawn.
 | `muted` | colour | yes | Notes and headings |
 | `neutral` | colour role | yes | The role of a thing that names none |
 | `derive.fill`, `derive.line`, `derive.text` | `{ lightness = 0..1, chroma = 0..4 }`, each part optional | no | How a tint is made from a base: an absolute OKLCH lightness and a multiple of the base's chroma |
-| `color.<name>` | `{ base, fill, line, text }`, each a colour, each optional | no | A colour role |
+| `color.<name>` | `{ base, fill, line, text, solid }`, each a colour, each optional | no | A colour role |
 
-A role has three tints: `fill` behind text, `line` for borders and routes, `text` for words. A
-tint that is written is used as written. One that is not is made from `base` by the theme's rule,
-or is `base` itself where the theme has no rule. A tint with neither is K004. Charts give
+A role has four tones: `fill` behind text, `line` for borders and routes, `text` for words, and
+`solid`, an area that holds text in the colour of the paper (a bar). `fill`, `line` and `text`
+are used as written; one that is not written is made from `base` by the theme's rule, or is
+`base` itself where the theme has no rule, and one with neither is K004. `solid` is used as
+written; else it is `line`, moved away from the paper in lightness until paper-coloured text on
+it has 4.5 to 1. (`solid` arrives with #179.) Charts give
 unnamed series the roles `blue`, `red`, `cyan`, `orange`, `jade`, `iris`, `pink`, `green`, and
 draw gridlines from `panel` when there is one.
 
@@ -211,9 +220,13 @@ alarm = "oklch(0.60 0.22 25)"
 ```
 
 Each entry is a role whose `base` is the value, derived in every theme by that theme's rules,
-exactly as a `color.<name>` with only a `base`. It works wherever a colour name does: boxes,
+exactly as a `color.<name>` with only a `base`, `solid` included. It works wherever a colour name does: boxes,
 containers, edges, chart series, reference lines and marks. It is used only where named: an
 unnamed series never takes it. At most 64 entries. An entry that nothing names is accepted.
+
+**A value is a string.** The table form `brand = { light = "...", dark = "..." }` is reserved and
+not read: it is refused (S004 in a figure, K005 in a kit) with words that point to the theme
+tables of a kit, `[theme.<name>.color.brand]`.
 
 **Names.** A name the kit already has (`blue`, `slate`, `panel`, a role of the local kit, or a
 name in its `[colors]`) is refused, so a name has one meaning: S024 in a figure, K003 in a kit. A
@@ -222,7 +235,8 @@ kit that wants another `blue` writes `[theme.<name>.color.blue]`, which says so.
 **A line that would not be seen.** A line made from a `[colors]` value needs a contrast of 3 to 1
 against the theme's paper (what every built-in hue has). Where it has less, its OKLCH lightness
 moves away from the paper's, keeping the hue, until it has that, and W010 says which colour was
-drawn instead, with a tried fix that writes it. Fill and text already sit at the theme's
+drawn instead. One value serves every theme, so the fix that writes the drawn colour is offered
+only if, with it, no theme warns about that colour. Fill and text already sit at the theme's
 lightnesses; W002 judges their contrast as for any colour. Lines written in a theme table are
 used as written.
 
@@ -250,13 +264,17 @@ file it edits.
 
 ## `tympan kit check DIR` (new)
 
-Reads a kit alone: every theme, the contrast of every colour's text on its fill and on paper and
-of every line on paper, and writes a specimen figure in each theme to look at.
+Reads a kit alone: every theme, the contrast of every colour's text on its fill and on paper, of
+paper on its `solid` and of every line on paper, and writes a specimen figure in each theme to look at.
 
 ## Compatibility
 
 Within `kit = 1` a new version may add optional keys, tables, shapes and symbol elements whose
 absence means what it meant before. An older `tympan` refuses what it does not know, by name. A
 key that is removed, renamed or given another meaning or default, or a new required key, makes
-`kit = 2`. The built-in kit's look may change between releases; a kit that extends it changes
-with it, and its digest says so.
+`kit = 2`.
+
+The built-in kit gains no colour role within `kit = 1`: a figure or kit may give a new name to a
+colour of its own, and a later release must not take it. Its roles are `blue`, `iris`, `jade`,
+`orange`, `red`, `green`, `pink`, `cyan`, `slate` and `panel`, and a test holds the list. Its
+look may change between releases; a kit that extends it changes with it, and its digest says so.

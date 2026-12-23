@@ -353,4 +353,8 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
   heading it passes. Accepted under the owner's delegation.
 - 2026-12-23: With layout (#26): what `align` and `via` mean in detail, and that an override
   changes only what it names. Accepted under the owner's delegation.
-
+- 2026-12-23: The kit format is defined in [`docs/spec/kit.md`](../spec/kit.md), with `[colors]`
+  in figures and kits, `kit = "path"` in a figure (`..` allowed within the repository) and no new
+  built-in colour role within `kit = 1`. A figure may now state a colour value, in `[colors]` only,
+  which amends "a figure names roles, never raw values". Accepted under the owner's delegation
+  (#175, #39, #178).
