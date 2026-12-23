@@ -18,9 +18,7 @@ use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
 use tympan_model::kit::{ColorRole, Feature, Kit, Rgb8, TextStyle};
 use tympan_model::placed::Placed;
 use tympan_model::span::{Located, Span};
-use tympan_model::text::{
-    Line, Measure, TextError, capitals, literal, outside_math, whole,
-};
+use tympan_model::text::{Line, Measure, TextError, capitals, literal, outside_math, whole};
 
 use crate::leaders;
 use crate::scale::{self, Tick};

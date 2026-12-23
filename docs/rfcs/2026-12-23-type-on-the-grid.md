@@ -73,7 +73,7 @@ Nothing is written differently. What changes is seen in the outputs and in `--ge
   first letter on the edge, not with that letter's side bearing. A heading with a symbol
   before it keeps its bearing: its edge is the gap after the symbol.
 
-Three cases stand otherwise, and each is stated so that the rule is not taken for more than it
+Four cases stand otherwise, and each is stated so that the rule is not taken for more than it
 is:
 
 - **Text whose ink fills its room.** After going to a whole unit, a block whose ink would leave
@@ -86,6 +86,12 @@ is:
 - **A label its author moves.** `label_offset` by a part of a unit moves the baseline by that
   part: the author's number is kept as written.
 - **A font without an `H`** has no height of capitals, and its text is centred by its line box.
+- **Text that a formula makes taller.** Where a formula is taller than the words of its line
+  ([math RFC](2026-12-23-math.md)), the line box grows to hold it, and the text of that box is
+  centred by its line boxes, with its baselines on whole units. Centring by the capitals
+  would leave a tall formula out of the count: in the example of four formulas it put the
+  text of one box two units lower than its line boxes do. Text with a formula no taller than
+  its words is centred by its capitals like any other. Nothing inside a formula is moved.
 
 ### Fitted heights
 
@@ -402,8 +408,8 @@ tenth of its height should be left unfitted (none was seen to look wrong).
 - 2026-12-23: Light text is built (#187). The small end of the rule is today's raised coverage
   and not a strength of a half, which measured worse for the gaps between small letters; the
   rule's promise that nothing changes at 9 pixels and under now holds pixel for pixel.
-- 2026-12-23: Baselines, capitals and flush text are built (#188). Three cases stand otherwise
+- 2026-12-23: Baselines, capitals and flush text are built (#188). Four cases stand otherwise
   and are stated under "Where a line stands": text whose ink fills its room, a label moved by
-  `label_offset`, and a font without an `H`. The slots are where the reserved room is, not
+  `label_offset`, a font without an `H`, and text that a formula makes taller. The slots are where the reserved room is, not
   where the text is centred: moving them with the text made a label reach into its note's room
   (found by a property test of the layout).

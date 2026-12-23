@@ -328,14 +328,25 @@ impl Caption {
         })
     }
 
+    /// Whether a formula makes a line of this text taller than its words.
+    fn tall(&self) -> bool {
+        let blocks = [&self.label, &self.note];
+        let mut lines = blocks.iter().filter_map(|block| block.as_ref());
+        lines.any(|block| {
+            let mut lines = block.lines.iter();
+            lines.any(|line| line.shaped.over > 0 || line.shaped.under > 0)
+        })
+    }
+
     /// The top of the reserved room that centres the text on `centre`: half way between the
     /// top of the capitals of its first line and the baseline of its last, with every
     /// baseline on a whole unit. It reads the styles and the number of lines, never the
-    /// words, so that boxes in a row share their baselines. A font without an `H` has no such
-    /// height: its text is centred by its line boxes.
+    /// words, so that boxes in a row share their baselines. Two kinds of text have no such
+    /// middle and are centred by their line boxes: that of a font without an `H`, and text
+    /// with a line that a formula makes taller, whose line boxes hold the formula.
     pub(crate) fn centred(&self, centre: i64) -> i64 {
         match self.ends() {
-            Some((first, last, capitals)) if capitals > 0 => {
+            Some((first, last, capitals)) if capitals > 0 && !self.tall() => {
                 // The first baseline to the last, as it will be drawn.
                 let down = i64::from(whole(to_i32(sub(last, first))));
                 let baseline = centred(to_i32(sub(centre, half(down))), to_i32(capitals));
@@ -397,6 +408,40 @@ mod air_tests {
         let lowest = add(made.label_top, label.lines[0].baseline + i64::from(EM / 4));
         let highest = add(made.note_top, note.lines[0].baseline);
         sub(add(highest, i64::from(note.lines[0].shaped.ink.y0)), lowest)
+    }
+
+    /// A label over `note`, in one style.
+    fn caption(note: &str) -> Caption {
+        let style = TextStyle {
+            font: FontId(0),
+            size: EM,
+            weight: 400,
+            optical_size: None,
+            tracking: 0,
+            features: Vec::new(),
+            line_height: EM,
+            uppercase: false,
+        };
+        let texts = (Some(("a", &style)), Some((note, &style)));
+        Caption::shape(texts.0, texts.1, Flush::Left, &Tall).expect("shaped")
+    }
+
+    #[test]
+    fn text_with_a_tall_formula_is_centred_by_its_line_boxes() {
+        let centre = 100 * 1024 + 300;
+        let tall = caption("b^");
+        let by_boxes = tall.on_whole(sub(centre, tall.height / 2));
+        assert_eq!(tall.centred(centre), by_boxes);
+        // Words alone are centred by their capitals, which here is not where the boxes are.
+        let words = caption("b");
+        let by_boxes = words.on_whole(sub(centre, words.height / 2));
+        assert_ne!(words.centred(centre), by_boxes);
+        // Either way the first baseline is on a whole unit.
+        for made in [&tall, &words] {
+            let label = made.label.as_ref().expect("label");
+            let first = add(made.label_top, label.lines[0].baseline);
+            assert_eq!(add(made.centred(centre), first) % 1024, 0);
+        }
     }
 
     #[test]
