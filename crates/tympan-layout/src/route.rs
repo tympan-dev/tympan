@@ -3687,7 +3687,7 @@ fn place_as(
     let settles = level.is_some();
     let arrange = |demand: &Demand, held| measured.arrange(demand, held);
     if settles {
-        let mut arrangement = arrange(&Demand::default(), false)?;
+        let (mut arrangement, _) = measured.arrange_grown(&Demand::default(), false)?;
         if settle::settle(measured, &mut arrangement, &level_lines) {
             turn_up(&arrangement, &mut plans);
         }
@@ -3700,19 +3700,23 @@ fn place_as(
     // Every turn of the loop returns, moves a plan on to its next way, or holds the sizes; a
     // plan moves only forward until the offsets are applied, which happens once.
     loop {
-        let (arrangement, found, demand) = if let Some(demand) = &held {
+        let (arrangement, found, demand, short) = if let Some(demand) = &held {
             let mut arrangement = arrange(demand, true)?;
             if settles {
                 moved |= settle::settle(measured, &mut arrangement, &level_lines);
             }
             steer(measured, &arrangement, &mut plans, true)?;
             let found = geometry(measured, &arrangement, &plans, work);
-            (arrangement, found, demand.clone())
+            (arrangement, found, demand.clone(), Vec::new())
         } else {
             let mut demand = Demand::default();
             let mut round = 0_usize;
             loop {
-                let mut arrangement = arrange(&demand, false)?;
+                // What the ways tried here ask for may be more than a pinned size has. They
+                // are judged at the size they ask for all the same: a way that is then given
+                // up takes its demand with it, and the pinned size is refused only if the ways
+                // that stay need more.
+                let (mut arrangement, short) = measured.arrange_grown(&demand, false)?;
                 if settles {
                     moved |= settle::settle(measured, &mut arrangement, &level_lines);
                 }
@@ -3722,7 +3726,7 @@ fn place_as(
                 more.cover(&found.need);
                 round = round.saturating_add(1);
                 if more == demand || round >= ROUNDS || *work > ROUTING_LIMIT {
-                    break (arrangement, found, demand);
+                    break (arrangement, found, demand, short);
                 }
                 demand = more;
             }
@@ -3765,7 +3769,11 @@ fn place_as(
         if !stuck.is_empty() {
             for p in stuck {
                 if !advance(measured, &mut plans, p, &mut lost) {
-                    return Err(no_progress(measured));
+                    return Err(if short.is_empty() {
+                        no_progress(measured)
+                    } else {
+                        short
+                    });
                 }
             }
             continue;
@@ -3817,7 +3825,11 @@ fn place_as(
                 ),
             )]);
         }
-        match conflict(measured, &arrangement, &out, edges.clone(), &routed, &plans)? {
+        let clash = conflict(measured, &arrangement, &out, edges.clone(), &routed, &plans)?;
+        if clash.is_none() && !short.is_empty() {
+            return Err(short);
+        }
+        match clash {
             Some((a, b)) => {
                 let movable = |p: usize| {
                     // A loop's other corners are for when it cannot be drawn: in a collision
