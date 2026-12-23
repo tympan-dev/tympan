@@ -5,14 +5,14 @@ every image. The first image is the size a figure has in a page; the second enla
 
 ## How far to trust it
 
-**We wrote all three sources.** Claude agents working on Tympan wrote the D2 and Typst files as
-well as the Tympan ones, and the verdicts below are theirs too. The D2 and Typst baselines were
-made first, with boxes placed and waypoints set by hand until they looked right
-([what each took](../README.md#figures)), and have not been revisited since. Tympan's layout has
-been improved with these figures in view, figure 06 was rearranged after seeing the Typst one, and the stores in 02, 09 and 10 became
-cylinders, as the baselines draw them. Someone fluent in D2 or Typst could probably do better
-with them; the sources are in [`d2/`](../d2/) and [`typst/`](../typst/), and a better one is
-welcome. Edit turns were not recorded while the Tympan sources were written.
+**We wrote all three sources.** Claude agents working on Tympan wrote the D2 and Typst files as well
+as the Tympan ones, and the verdicts below are theirs too. The D2 and Typst baselines were made
+first, with boxes placed and waypoints set by hand until they looked right ([what each
+took](../README.md#figures)), and have not been revisited since. Tympan's layout has been improved
+with these figures in view, figure 06 was rearranged after seeing the Typst one, and the stores in
+02, 09 and 10 became cylinders, as the baselines draw them. Someone fluent in D2 or Typst could
+probably do better with them; the sources are in [`d2/`](../d2/) and [`typst/`](../typst/), and a
+better one is welcome. Edit turns were not recorded while the Tympan sources were written.
 
 `gallery/render.sh` rebuilds every image here, and writes the figures at 2x, Tympan's own SVG and
 PNG renders and its dark theme to `gallery/out/`, which is not committed; name figures to redo
