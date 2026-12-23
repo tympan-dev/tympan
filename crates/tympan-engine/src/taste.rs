@@ -5,7 +5,7 @@
 //! [diagnostics RFC, "Diagnostic codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#diagnostic-codes
 
 use tympan_layout::ROUTING_LIMIT;
-use tympan_model::diag::{Code, Diagnostic, Fix, Severity, Size, Units};
+use tympan_model::diag::{Code, Diagnostic, Edit, Fix, Severity, Size, Units};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::{Align, Figure};
 use tympan_model::id::{ItemRef, Name};
@@ -16,6 +16,7 @@ use crate::changes::crossed;
 use crate::findings::number;
 use crate::fixes::{apply, assign};
 use crate::pipeline::{canvas_of, routes};
+use crate::{contrast, detour, gaps};
 
 /// The width a page shows a figure at, and the least height in its pixels that the text of a
 /// label should keep there.
@@ -28,6 +29,20 @@ const TRIALS: u64 = 24;
 
 /// The most W001 diagnostics of one run.
 const SHOWN: usize = 10;
+
+/// Candidate sources, laid out until a budget is spent. `pipeline` places one when it passes.
+pub(crate) struct Tries<'a> {
+    pub(crate) source: &'a str,
+    pipeline: &'a dyn Fn(&[u8]) -> Option<Placed>,
+    left: u64,
+}
+
+impl Tries<'_> {
+    pub(crate) fn run(&mut self, edits: &[Edit]) -> Option<Placed> {
+        self.left = self.left.checked_sub(1)?;
+        (self.pipeline)(apply(self.source, edits)?.as_bytes())
+    }
+}
 
 /// The size of the smallest text in sub-units; headings and the title only when `all`.
 fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i64> {
@@ -216,18 +231,9 @@ fn straighter(before: &Placed, after: &Placed, edge: usize) -> bool {
 }
 
 /// W006: an edge that steps aside, though aligning or nudging one of its boxes would draw it
-/// straight and leave everything else no worse. `pipeline` places a candidate source when it
-/// passes. Only a move that was tried is offered.
-fn needless_bends(
-    figure: &Figure,
-    source: &str,
-    placed: &Placed,
-    pipeline: &dyn Fn(&[u8]) -> Option<Placed>,
-    work: u64,
-) -> Vec<Diagnostic> {
+/// straight and leave everything else no worse. Only a move that was tried is offered.
+fn needless_bends(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Diagnostic> {
     let mut found = Vec::new();
-    let affordable = ROUTING_LIMIT.checked_div(work).unwrap_or(TRIALS);
-    let mut left = TRIALS.min(affordable);
     let all = routes(placed);
     let ends_of = |n: usize, points: &[[Units; 2]]| {
         let edge = figure.edges.get(n)?;
@@ -275,20 +281,16 @@ fn needless_bends(
         });
         let ends: [(&Name, i32); 2] = [(&edge.to.value, -1), (&edge.from.value, 1)];
         let mut tried = |name: &Name, key: &str, stated: Option<Span>, value: String| {
-            if left == 0 {
-                return None;
-            }
-            left = left.saturating_sub(1);
             let decl = figure.box_named(name)?;
             let edit = assign(
-                source,
+                tries.source,
                 &format!("box.{}.{key}", name.as_str()),
                 stated,
                 decl.label.span.end(),
                 value.clone(),
             )?;
             let edits = vec![edit];
-            let after = pipeline(apply(source, &edits)?.as_bytes())?;
+            let after = tries.run(&edits)?;
             let what = format!("{key} = {value}");
             straighter(placed, &after, n).then(|| (name.clone(), what, edits, canvas_of(&after)))
         };
@@ -357,18 +359,34 @@ fn needless_bends(
     found
 }
 
-/// The warnings of a figure that has no error.
+/// The warnings of a figure that has no error. `themed` places the figure in another theme.
 pub(crate) fn warnings(
     figure: &Figure,
     source: &[u8],
     placed: &Placed,
+    theme: &str,
+    themed: &dyn Fn(&str) -> Option<Placed>,
     pipeline: &dyn Fn(&[u8]) -> Option<Placed>,
     work: u64,
 ) -> Vec<Diagnostic> {
     let mut found = crossings(figure, placed);
     found.extend(small_type(figure, placed));
+    found.extend(contrast::findings(figure, placed, theme));
+    for other in ["light", "dark"].into_iter().filter(|&t| t != theme) {
+        if let Some(placed) = themed(other) {
+            found.extend(contrast::findings(figure, &placed, other));
+        }
+    }
     if let Ok(source) = std::str::from_utf8(source) {
-        found.extend(needless_bends(figure, source, placed, pipeline, work));
+        let affordable = ROUTING_LIMIT.checked_div(work).unwrap_or(TRIALS);
+        let mut tries = Tries {
+            source,
+            pipeline,
+            left: TRIALS.min(affordable),
+        };
+        found.extend(needless_bends(figure, placed, &mut tries));
+        found.extend(detour::findings(figure, placed, &mut tries));
+        found.extend(gaps::findings(figure, placed, &mut tries));
     }
     debug_assert!(found.iter().all(|d| d.severity() == Severity::Warning));
     found
