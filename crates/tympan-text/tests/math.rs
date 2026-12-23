@@ -422,35 +422,140 @@ fn an_accent_sits_over_its_letter_and_takes_its_dot() {
     }
 }
 
-#[test]
-fn a_script_takes_the_heavier_form_only_where_it_is_set_small() {
-    let script = |size: i32| {
-        let formula = fonts()
-            .formula("x^2", &MathStyle { size, ..style(0) })
-            .expect("x^2");
-        formula.glyphs[1].glyph
-    };
-    let plain = |size: i32| {
-        let formula = fonts()
-            .formula("2", &MathStyle { size, ..style(0) })
-            .expect("2");
-        formula.glyphs[0].glyph
-    };
-    // Scripts are 60% of the label: 19 units give 11.4, 20 give 12.
-    assert!(script(19 * 1024) != plain(19 * 1024));
-    assert_eq!(script(20 * 1024), plain(20 * 1024));
-    assert_eq!(script(48 * 1024), plain(48 * 1024));
-    // A script of a script follows the first, though it is set below 12 units.
-    let deeper = fonts()
-        .formula(
-            "x^{2^2}",
-            &MathStyle {
-                size: 20 * 1024,
-                ..style(0)
-            },
+/// The width of the first inked stretch of a glyph along a scan line `up` of the way up it,
+/// or, `across`, the height of the first along an upright line that far across it. In font
+/// units.
+fn stem(glyph: u16, across: bool, up: f32) -> f32 {
+    // The curves of these strokes are far from the scan line, so their points serve as a
+    // polygon.
+    let font = FontRef::new(MATH).expect("the font");
+    let mut edges = Edges::default();
+    font.outline_glyphs()
+        .get(GlyphId::from(glyph))
+        .expect("the glyph")
+        .draw(
+            DrawSettings::unhinted(Size::new(1000.0), LocationRef::default()),
+            &mut edges,
         )
-        .expect("x^{2^2}");
-    assert_eq!(deeper.glyphs[2].glyph, plain(20 * 1024));
+        .expect("an outline");
+    let turned = |(x, y): (f32, f32)| if across { (y, x) } else { (x, y) };
+    let edges: Vec<_> = edges
+        .all
+        .iter()
+        .map(|&(a, b)| (turned(a), turned(b)))
+        .collect();
+    let low = edges.iter().map(|e| e.0.1).fold(f32::MAX, f32::min);
+    let high = edges.iter().map(|e| e.0.1).fold(f32::MIN, f32::max);
+    let at = low + (high - low) * up;
+    let mut crossings: Vec<(f32, i32)> = edges
+        .iter()
+        .filter(|(a, b)| (a.1 <= at) != (b.1 <= at))
+        .map(|&(a, b)| {
+            let x = a.0 + (at - a.1) / (b.1 - a.1) * (b.0 - a.0);
+            (x, if b.1 > a.1 { 1 } else { -1 })
+        })
+        .collect();
+    crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let (mut winding, mut from) = (0, 0.0);
+    for (x, turn) in crossings {
+        if winding == 0 {
+            from = x;
+        }
+        winding += turn;
+        if winding == 0 {
+            return x - from;
+        }
+    }
+    panic!("glyph {glyph} has no ink {up} of the way");
+}
+
+/// The sides of an outline as straight lines, curves cut into sixteen.
+#[derive(Default)]
+struct Edges {
+    at: (f32, f32),
+    start: (f32, f32),
+    all: Vec<((f32, f32), (f32, f32))>,
+}
+
+impl Edges {
+    fn to(&mut self, p: (f32, f32)) {
+        self.all.push((self.at, p));
+        self.at = p;
+    }
+}
+
+impl OutlinePen for Edges {
+    fn move_to(&mut self, x: f32, y: f32) {
+        (self.at, self.start) = ((x, y), (x, y));
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.to((x, y));
+    }
+    fn quad_to(&mut self, a: f32, b: f32, x: f32, y: f32) {
+        let p = self.at;
+        for i in 1..=16 {
+            let t = i as f32 / 16.0;
+            let u = 1.0 - t;
+            self.to((
+                u * u * p.0 + 2.0 * u * t * a + t * t * x,
+                u * u * p.1 + 2.0 * u * t * b + t * t * y,
+            ));
+        }
+    }
+    fn curve_to(&mut self, _: f32, _: f32, _: f32, _: f32, _: f32, _: f32) {
+        panic!("the font is TrueType");
+    }
+    fn close(&mut self) {
+        let start = self.start;
+        self.to(start);
+    }
+}
+
+/// On paper, a script's stem is at most 85 hundredths of that of the same character on the
+/// line (all of it where the label is no larger than the smallest script), and not under three
+/// fifths ([math RFC, "Script weight"]). The kit's notes are 14 units,
+/// its boxes 17 and its titles 26, with 9 the smallest script.
+#[test]
+fn a_script_is_never_heavier_on_paper_than_its_base() {
+    // Each character with the way its stem is scanned.
+    let characters = [
+        ("k", false, 0.2),
+        ("l", false, 0.5),
+        ("x", false, 0.3),
+        ("P", false, 0.3),
+        ("1", false, 0.4),
+        ("0", false, 0.5),
+        ("-", true, 0.5),
+        ("+", true, 0.2),
+        ("=", true, 0.2),
+        ("(", false, 0.5),
+    ];
+    for bold in [false, true] {
+        for size in [9, 11, 14, 17, 26, 48] {
+            let style = MathStyle {
+                size: size * 1024,
+                smallest: 9 * 1024,
+                bold,
+                ..style(0)
+            };
+            for (character, across, up) in characters {
+                let at = |source: &str, n: usize| {
+                    let formula = fonts().formula(source, &style).expect("a character");
+                    let set = formula.glyphs[n];
+                    stem(set.glyph, across, up) * set.size as f32
+                };
+                for script in [format!("a_{character}"), format!("a^{character}")] {
+                    let ratio = at(&script, 1) / at(character, 0);
+                    // At 9 units the label is no larger than the smallest script.
+                    let most = if size > 9 { 0.851 } else { 1.001 };
+                    assert!(
+                        (0.59..=most).contains(&ratio),
+                        "{script} at {size}, bold {bold}: {ratio}"
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[test]
