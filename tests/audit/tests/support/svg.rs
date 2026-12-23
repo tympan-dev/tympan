@@ -439,10 +439,12 @@ fn shaped(element: &str) -> Shape {
         }
     }
     let mut rect = outline_bounds(d).grown(border / 2.0);
-    let tips = if outline.len() == 4 && !d.contains('C') {
-        mitred(&outline, border / 2.0)
-    } else {
+    // A round join inks no further than half the border. Any other join is taken to run on
+    // until its edges meet: of every straight-sided outline, and of one with curves too.
+    let tips = if attribute(path, "stroke-linejoin") == Some("round") {
         Vec::new()
+    } else {
+        mitred(&outline, border / 2.0)
     };
     // Outward to the eighth of a unit that lengths are counted in.
     for &(x, y) in &tips {
