@@ -6,6 +6,9 @@ it. You never give coordinates and nothing places boxes for you (no sequence dia
 wrapping yet; for line charts see the topics). A report says `ok` only when the checker passed the finished geometry:
 no overlaps, nothing off the canvas, every label inside its room. Heed its `W` warnings too.
 
+No `tympan` here? On Linux x86_64, `curl -fsSL https://tympan-dev.github.io/install.sh | sh`
+installs the newest release, when there is one, without root.
+
 ## A figure
 
 ```toml figure.toml
