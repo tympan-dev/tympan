@@ -228,9 +228,20 @@ impl Canvas {
                 to,
                 width,
                 color,
+                dash,
                 ..
             } => {
-                let path = [Command::MoveTo(at(*from)), Command::LineTo(at(*to))];
+                let ends = |a: Point, b: Point| [Command::MoveTo(at(a)), Command::LineTo(at(b))];
+                let path: Vec<Command> = match dash {
+                    None => ends(*from, *to).to_vec(),
+                    Some(dash) => dashes(&[*from, *to], 0, *width, *dash)
+                        .iter()
+                        .flat_map(|s| match s.points.as_slice() {
+                            [a, .., b] => ends(*a, *b).to_vec(),
+                            _ => Vec::new(),
+                        })
+                        .collect(),
+                };
                 self.paint(&path, Stroke::new(pixels(*width)), &Source::Solid(*color));
             }
             OpKind::Line {

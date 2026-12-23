@@ -180,12 +180,18 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
             width,
             color,
             group,
+            dash,
         } => OpKind::Rule {
             from: at(*from),
             to: at(*to),
             width: width * ZOOM,
             color: *color,
             group: *group,
+            dash: dash.map(|d| tympan_model::drawing::Dash {
+                on: d.on * ZOOM,
+                off: d.off * ZOOM,
+                grid: d.grid * ZOOM,
+            }),
         },
         OpKind::Line {
             points,

@@ -108,20 +108,77 @@ fn month_name(month: i64) -> &'static str {
         .unwrap_or("")
 }
 
+/// The x of one row as a label writes it: `18 Nov, 17:00`, `18 Nov`, `Sep 2026`. The year of a
+/// day or a time is written when the column spans more than one.
+#[must_use]
+pub fn moment(x: &XColumn, row: usize) -> String {
+    let (form, at) = match x {
+        XColumn::Numbers(all) => {
+            let written = all.get(row).map(|v| v.written(v.places()));
+            return written.unwrap_or_default();
+        }
+        XColumn::Times { form, at } => (*form, at),
+    };
+    let Some(&point) = at.get(row) else {
+        return String::new();
+    };
+    let per_day = match form {
+        TimeForm::Year => return point.to_string(),
+        TimeForm::Month => {
+            let month = point.rem_euclid(12).saturating_add(1);
+            return format!("{} {}", month_name(month), point.div_euclid(12));
+        }
+        TimeForm::Day => 1,
+        TimeForm::Minute => 24 * 60,
+    };
+    let day_of = |p: i64| civil_from_days(p.checked_div_euclid(per_day).unwrap_or(0));
+    let (year, month, day) = day_of(point);
+    let mut text = format!("{day} {}", month_name(month));
+    let ends = at.first().zip(at.last());
+    if ends.is_none_or(|(&a, &b)| day_of(a).0 != day_of(b).0) {
+        text = format!("{text} {year}");
+    }
+    if form == TimeForm::Minute {
+        let minutes = point.rem_euclid(per_day);
+        let hour = minutes.checked_div_euclid(60).unwrap_or(0);
+        let minute = minutes.rem_euclid(60);
+        text = format!("{text}, {hour:02}:{minute:02}");
+    }
+    text
+}
+
+/// One style of grouping along an axis: where any number is long enough to have a separator,
+/// those of four digits have one too.
+pub fn alike(labels: &mut [String]) {
+    if !labels.iter().any(|l| l.contains(',')) {
+        return;
+    }
+    for label in labels {
+        let start = usize::from(label.starts_with('-'));
+        let whole = label.find('.').unwrap_or(label.len());
+        if whole.saturating_sub(start) == 4 && !label.contains(',') {
+            label.insert(start.saturating_add(1), ',');
+        }
+    }
+}
+
 /// Ticks of plain numbers, at most `most` of them.
 fn numbers(low: i128, high: i128, most: usize) -> Vec<Tick> {
     let most = i128::try_from(most.max(2)).unwrap_or(2).saturating_sub(1);
     let step = step(low, high, false, false, most);
     let places = Number::from_parts(step).map_or(0, Number::places);
-    multiples(low, high, step)
-        .into_iter()
-        .filter_map(|at| {
-            let value = Number::from_parts(at)?;
-            Some(Tick {
-                at,
-                label: value.written(places),
-                period: None,
-            })
+    let at = multiples(low, high, step);
+    let mut labels: Vec<String> = at
+        .iter()
+        .map(|&at| Number::from_parts(at).map_or_else(String::new, |v| v.written(places)))
+        .collect();
+    alike(&mut labels);
+    at.into_iter()
+        .zip(labels)
+        .map(|(at, label)| Tick {
+            at,
+            label,
+            period: None,
         })
         .collect()
 }
@@ -200,6 +257,15 @@ pub fn x_ticks(x: &XColumn, most: usize) -> Vec<Tick> {
     };
     let most = most.max(2);
     let form = match x {
+        // One value has no step: it is written as it is.
+        XColumn::Numbers(all) if low == high => {
+            let label = all.first().map(|v| v.written(v.places()));
+            return vec![Tick {
+                at: low,
+                label: label.unwrap_or_default(),
+                period: None,
+            }];
+        }
         XColumn::Numbers(_) => return numbers(low, high, most),
         XColumn::Times { form, .. } => *form,
     };

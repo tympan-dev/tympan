@@ -1,0 +1,106 @@
+//! Whether a leader, the hairline from a point to its name, runs over data it does not name.
+
+use tympan_model::drawing::{Drawing, OpKind};
+use tympan_model::geom::{Point, Rect};
+
+use crate::stroke::{self, INK_GAP, Stroke};
+
+/// The width of a leader. No series or reference line is drawn this thin.
+const LEADER: i32 = 1024;
+
+/// The groups of each pair of a leader and what it runs over: a point of another group, or
+/// another group's leader that it crosses. Leaders that start at one place diverge and do not
+/// cross.
+pub(crate) fn over(drawing: &Drawing) -> Vec<(usize, usize)> {
+    let mut leaders = Vec::new();
+    let mut dots = Vec::new();
+    for op in &drawing.ops {
+        match &op.kind {
+            OpKind::Line {
+                points,
+                width: LEADER,
+                group,
+                ..
+            } => {
+                for pair in points.windows(2) {
+                    if let [a, b] = pair {
+                        leaders.push((*a, *b, *group));
+                    }
+                }
+            }
+            OpKind::Dot {
+                centre,
+                radius,
+                group,
+                ..
+            } => dots.push((*centre, *radius, *group)),
+            OpKind::Line { .. }
+            | OpKind::Rect { .. }
+            | OpKind::Route { .. }
+            | OpKind::Head { .. }
+            | OpKind::Polygon { .. }
+            | OpKind::Glyphs { .. }
+            | OpKind::Rule { .. }
+            | OpKind::Symbol { .. } => {}
+        }
+    }
+    let mut found = Vec::new();
+    for (n, &(a, b, group)) in leaders.iter().enumerate() {
+        let line = Stroke {
+            a,
+            b,
+            half: LEADER >> 1,
+            parent: None,
+            group,
+        };
+        for &(centre, radius, other) in &dots {
+            let reach = radius.saturating_sub(INK_GAP).max(1);
+            let room = Rect {
+                x0: centre.x.saturating_sub(reach),
+                y0: centre.y.saturating_sub(reach),
+                x1: centre.x.saturating_add(reach),
+                y1: centre.y.saturating_add(reach),
+            };
+            if other != group && stroke::meets(line, room) {
+                found.push((group, other));
+            }
+        }
+        for &(c, d, other) in leaders.iter().skip(n.saturating_add(1)) {
+            if other != group && cross((a, b), (c, d)) {
+                found.push((group, other));
+            }
+        }
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// Whether two segments cross at a point inside both.
+fn cross((a, b): (Point, Point), (c, d): (Point, Point)) -> bool {
+    let side = |o: Point, p: Point, q: Point| {
+        let of = |v: i32, w: i32| i64::from(v).saturating_sub(i64::from(w));
+        let one = of(p.x, o.x).saturating_mul(of(q.y, o.y));
+        one.saturating_sub(of(p.y, o.y).saturating_mul(of(q.x, o.x)))
+            .signum()
+    };
+    let apart = |x: i64, y: i64| x.saturating_mul(y) < 0;
+    apart(side(a, b, c), side(a, b, d)) && apart(side(c, d, a), side(c, d, b))
+}
+
+#[cfg(test)]
+mod tests {
+    use tympan_model::geom::Point;
+
+    use super::cross;
+
+    #[test]
+    fn crossing_is_inside_both_segments() {
+        let at = |x, y| Point { x, y };
+        let flat = (at(0, 0), at(10, 0));
+        assert!(cross(flat, (at(5, -5), at(5, 5))));
+        assert!(!cross(flat, (at(0, 0), at(10, 5))), "a shared start");
+        assert!(!cross(flat, (at(5, 0), at(5, 5))), "a touch");
+        assert!(!cross(flat, (at(0, 1), at(10, 1))), "parallel");
+    }
+}
