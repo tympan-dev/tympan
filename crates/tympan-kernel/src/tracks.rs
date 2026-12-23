@@ -61,29 +61,31 @@ pub enum TrackError {
     TooLarge,
 }
 
-/// Places `tracks` one after another from `origin`, with `gaps[i]` between tracks `i` and
+/// Places `rows` one after another from `origin`, with `gaps[i]` between tracks `i` and
 /// `i + 1`. Track `i` has its fixed size when it has one, and its content size otherwise.
 ///
 /// # Errors
 ///
 /// [`TrackError::TooLarge`] for an origin out of range and then [`TrackError::GapCount`] for
 /// the wrong number of gaps; otherwise the first fault in order along the axis.
-pub fn size_tracks(origin: i32, tracks: &[Track], gaps: &[i32]) -> Result<Vec<Placed>, TrackError> {
-    if !(-COORD_LIMIT..=COORD_LIMIT).contains(&origin) {
+pub fn size_tracks(origin: i32, rows: &[Track], gaps: &[i32]) -> Result<Vec<Placed>, TrackError> {
+    let above = origin >= -COORD_LIMIT;
+    let below = origin <= COORD_LIMIT;
+    if !(above && below) {
         return Err(TrackError::TooLarge);
     }
-    if gaps.len() != tracks.len().saturating_sub(1) {
+    if gaps.len() != rows.len().saturating_sub(1) {
         return Err(TrackError::GapCount);
     }
-    place_all(origin, tracks, gaps)
+    place_all(origin, rows, gaps)
 }
 
-fn place_all(origin: i32, tracks: &[Track], gaps: &[i32]) -> Result<Vec<Placed>, TrackError> {
+fn place_all(origin: i32, rows: &[Track], gaps: &[i32]) -> Result<Vec<Placed>, TrackError> {
     let mut placed = Vec::new();
     let mut cursor = origin;
     let mut i: usize = 0;
-    while i < tracks.len() {
-        if let Some(track) = tracks.get(i) {
+    while i < rows.len() {
+        if let Some(track) = rows.get(i) {
             let next = place(cursor, i, *track, gaps)?;
             cursor = next.end;
             placed.push(next);
