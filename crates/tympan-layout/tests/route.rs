@@ -8,7 +8,7 @@ use tympan_layout::layout;
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::{
-    BoxDecl, Container, EdgeDecl, FigureParts, Port, PortAt, Side, TrackSpec,
+    BoxDecl, Container, EdgeDecl, FigureParts, Lane, Port, PortAt, Side, TrackSpec,
 };
 use tympan_model::geom::Point;
 use tympan_model::id::ItemRef;
@@ -358,9 +358,9 @@ fn a_fixed_gap_too_small_to_turn_in_is_a_misfit() {
 #[test]
 fn what_is_not_drawn_yet_is_refused() {
     let mut parts = with(&["a b"], boxes("ab"), &[("a", "b")]);
-    parts.edges[0].label = Some(at("yes".to_owned(), "edge[0].label"));
+    parts.edges[0].lane = Some(at(Lane::Above, "edge[0].lane"));
     assert_eq!(codes(&refused(parts.clone())), [Code::I001]);
-    parts.edges[0].label = None;
+    parts.edges[0].lane = None;
     parts.edges[0].style = Some(at(name("bold"), "edge[0].style"));
     assert_eq!(codes(&refused(parts)), [Code::K003]);
 }

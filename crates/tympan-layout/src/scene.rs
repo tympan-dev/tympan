@@ -25,6 +25,10 @@ pub(crate) struct Out {
 }
 
 impl Out {
+    pub(crate) fn what(&self, item: usize) -> Option<&ItemRef> {
+        self.table.get(item)
+    }
+
     pub(crate) fn push(&mut self, item: Item, what: ItemRef) -> usize {
         self.items.push(item);
         self.table.push(what)

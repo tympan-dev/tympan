@@ -7,7 +7,7 @@
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
 use tympan_export::{SvgOptions, svg};
-use tympan_kernel::{Role, Scene, admit, check};
+use tympan_kernel::{Item, Role, Scene, admit, check};
 use tympan_kit::{BUILTIN_NAME, KitFiles, builtin, resolve};
 use tympan_model::diag::{
     Bounds, Code, Diagnostic, Geometry, KitInfo, PlacedItem, PlacedRoute, Report, RunInfo,
@@ -279,6 +279,28 @@ fn id_prefix(source: &[u8], digest: &str, theme: &str) -> String {
     format!("t{hash:016x}")
 }
 
+/// The drawn line stops under its arrowhead, but an author reasons about where the edge arrives:
+/// the box's border, which is where the route's last segment item ends.
+fn reach_the_border(points: &mut [[Units; 2]], first: usize, items: &[Item]) {
+    let legs = points.len().saturating_sub(1);
+    let Some(leg) = legs
+        .checked_sub(1)
+        .and_then(|last| items.get(first.saturating_add(last)))
+        .filter(|item| item.role == Role::Segment)
+    else {
+        return;
+    };
+    let [.., from, tip] = points else { return };
+    let (axis, low, high) = if from[1].0 == tip[1].0 {
+        (0, leg.rect.x0, leg.rect.x1)
+    } else {
+        (1, leg.rect.y0, leg.rect.y1)
+    };
+    if let (Some(&Units(start)), Some(end)) = (from.get(axis), tip.get_mut(axis)) {
+        *end = Units(if end.0 >= start { high } else { low });
+    }
+}
+
 /// Every item and route of a placed figure, by the ids an author knows.
 fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
     let items = placed
@@ -307,9 +329,11 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
                 return None;
             };
             let what: &ItemRef = placed.items().get(op.item)?;
+            let mut points: Vec<_> = points.iter().map(|p| [Units(p.x), Units(p.y)]).collect();
+            reach_the_border(&mut points, op.item, &placed.scene().items);
             Some(PlacedRoute {
                 id: figure.report_id(what),
-                points: points.iter().map(|p| [Units(p.x), Units(p.y)]).collect(),
+                points,
             })
         })
         .collect();

@@ -31,15 +31,19 @@ color = "orange"
 [[edge]]
 from = "intake"
 to = "sort"
+label = "orders"
 
 [[edge]]
 from = "sort"
 to = "pack"
+label = "checked"
 
 [[edge]]
 from = "pack"
 to = "ship"
+label = "parcels"
 
 [[edge]]
 from = "sort"
 to = "returns"
+label = "faulty"

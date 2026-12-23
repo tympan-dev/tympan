@@ -16,8 +16,14 @@ The first render: figures of boxes, containers and edges between neighbours.
   ([#27](https://github.com/tympan-dev/tympan/issues/27)).
 - Edges are drawn: straight, round one elbow, or in a Z through the gap between neighbouring
   columns or rows, with an arrowhead, `from_port` and `to_port`, and gaps and boxes that grow to
-  hold them. An edge with no clear way is G012 and nothing is drawn. Edge labels, `lane`, `via`
-  and self-loops are not drawn yet ([#19](https://github.com/tympan-dev/tympan/issues/19)).
+  hold them. An edge with no clear way is G012 and nothing is drawn. `lane`, `via` and self-loops
+  are not drawn yet ([#19](https://github.com/tympan-dev/tympan/issues/19)).
+- Edge labels are placed beside their own lines, clear of every line, box and label, with
+  `label_at`, `label_offset` and `text`; gaps, ports and boxes grow to fit them, and the canvas
+  widens for one beside a line at its edge. A label with no clear place is drawn where it belongs
+  and `check` says what it meets ([#20](https://github.com/tympan-dev/tympan/issues/20)).
+- The routes in `--geometry` end on the box border, where the edge arrives, not at the base of
+  the arrowhead.
 - Outer boxes line up with a tall box or container that spans their rows, and the top margin of a
   figure ends at the top of its title's capitals.
 - `tympan check` prints the JSON report of a figure and `tympan render -o FILE.svg` draws it,

@@ -1,0 +1,509 @@
+//! Edge labels: the text of each, and the clear place beside its own line.
+//!
+//! A label sits `label_gap` off its line: above a level leg, or below when above is not clear;
+//! right of an upright one, or left. It is never on a line, and every other edge's line is
+//! farther from it than its own. The leg is the one the router made room on; the others follow,
+//! longest first. A label with no clear place is put where it belongs all the same, and the
+//! checker says what it runs into: it is never left out.
+
+use std::cmp::Reverse;
+
+use tympan_kernel::{Item, Rect, Role};
+use tympan_model::id::ItemRef;
+use tympan_model::kit::{Rgb8, TextStyle};
+use tympan_model::text::{Measure, Run, TextError};
+
+use crate::block::{add, floor_whole, half, rect, sub, up_whole};
+use crate::draw;
+use crate::scene::Out;
+
+/// One edge label, shaped.
+pub(crate) struct Text {
+    /// Each line, its baseline below the first one's, and its visible width.
+    lines: Vec<(Run, i64, i64)>,
+    /// How far lines overhang their advance on the left and right.
+    overhang: (i64, i64),
+    pub width: i64,
+    /// From the first baseline up, and down, by the font's metrics.
+    above: i64,
+    below: i64,
+}
+
+impl Text {
+    pub(crate) fn shape(
+        text: &str,
+        style: &TextStyle,
+        measure: &dyn Measure,
+    ) -> Result<Text, TextError> {
+        let line_height = i64::from(style.line_height).max(0);
+        let tracking = i64::from(style.tracking);
+        let mut made = Text {
+            lines: Vec::new(),
+            overhang: (0, 0),
+            width: 0,
+            above: 0,
+            below: 0,
+        };
+        let mut widest = 0;
+        let mut down = 0;
+        for (i, run) in measure.shape_lines(text, style)?.into_iter().enumerate() {
+            let visible = sub(i64::from(run.advance), tracking).max(0);
+            widest = widest.max(visible);
+            made.overhang.0 = made.overhang.0.max(sub(0, i64::from(run.ink.x0)));
+            made.overhang.1 = made.overhang.1.max(sub(i64::from(run.ink.x1), visible));
+            if i == 0 {
+                made.above = i64::from(run.ascent);
+            }
+            made.below = add(down, i64::from(run.descent));
+            made.lines.push((run, down, visible));
+            down = add(down, line_height);
+        }
+        made.width = up_whole(add(widest, add(made.overhang.0, made.overhang.1)));
+        Ok(made)
+    }
+
+    pub(crate) fn height(&self) -> i64 {
+        up_whole(add(self.above, self.below))
+    }
+}
+
+/// How lines of a label line up with one another: by the side of the line the label is on.
+#[derive(Clone, Copy)]
+enum Flush {
+    Left,
+    Center,
+    Right,
+}
+
+/// One leg of a route, between its corners; the last one ends at the border under the head.
+#[derive(Clone, Copy)]
+struct Leg {
+    from: (i64, i64),
+    to: (i64, i64),
+    last: bool,
+}
+
+impl Leg {
+    fn level(self) -> bool {
+        self.from.1 == self.to.1
+    }
+
+    fn length(self) -> i64 {
+        sub(self.to.0, self.from.0)
+            .saturating_abs()
+            .saturating_add(sub(self.to.1, self.from.1).saturating_abs())
+    }
+}
+
+/// What one label needs to be placed.
+pub(crate) struct Wanted<'a> {
+    pub text: &'a Text,
+    pub color: Rgb8,
+    /// The kernel edge, and the figure's edge number.
+    pub edge: usize,
+    pub number: usize,
+    /// The corners of the route, ends on the borders.
+    pub points: &'a [(i64, i64)],
+    /// The leg the router made room on, counted from 0.
+    pub leg: usize,
+    /// The stretch of that leg, along it, that the label is to be centred on.
+    pub home: Option<(i64, i64)>,
+    /// The leg the figure names, counted from 0.
+    pub forced: Option<usize>,
+    pub offset: (i64, i64),
+    pub stroke: i64,
+    pub gap: i64,
+    pub margin: i64,
+    pub head: i64,
+}
+
+/// A place beside a leg: the start along the leg, and which side.
+#[derive(Clone, Copy)]
+struct Spot {
+    leg: Leg,
+    /// Above a level leg, right of an upright one.
+    first_side: bool,
+    start: i64,
+    length: i64,
+}
+
+impl Wanted<'_> {
+    /// The room across the leg: where the label's box begins and ends.
+    fn band(&self, leg: Leg, first_side: bool) -> (i64, i64) {
+        let (low, high) = (half(self.stroke), sub(self.stroke, half(self.stroke)));
+        if leg.level() {
+            let height = self.text.height();
+            if first_side {
+                let end = sub(sub(leg.from.1, low), self.gap);
+                (sub(end, height), end)
+            } else {
+                let start = add(add(leg.from.1, high), self.gap);
+                (start, add(start, height))
+            }
+        } else if first_side {
+            let start = add(add(leg.from.0, high), self.gap);
+            (start, add(start, self.text.width))
+        } else {
+            let end = sub(sub(leg.from.0, low), self.gap);
+            (sub(end, self.text.width), end)
+        }
+    }
+
+    /// The stretch along a leg that a label may take, `margin` clear of both its ends and of
+    /// the head.
+    fn free(&self, leg: Leg, margin: i64) -> (i64, i64) {
+        let (a, b) = if leg.level() {
+            (leg.from.0, leg.to.0)
+        } else {
+            (leg.from.1, leg.to.1)
+        };
+        let head = if leg.last { self.head } else { 0 };
+        if a <= b {
+            (add(a, margin), sub(b, add(margin, head)))
+        } else {
+            (add(b, add(margin, head)), sub(a, margin))
+        }
+    }
+
+    fn along(&self, leg: Leg) -> i64 {
+        if leg.level() {
+            self.text.width
+        } else {
+            self.text.height()
+        }
+    }
+
+    fn room(&self, spot: Spot) -> Rect {
+        let (from, to) = self.band(spot.leg, spot.first_side);
+        let end = add(spot.start, spot.length);
+        if spot.leg.level() {
+            rect(spot.start, from, end, to)
+        } else {
+            rect(from, spot.start, to, end)
+        }
+    }
+}
+
+/// The starts along a leg that something forbids, each an open interval.
+fn forbidden(
+    out: &Out,
+    containers: &dyn Fn(usize) -> bool,
+    canvas: Rect,
+    wanted: &Wanted<'_>,
+    leg: Leg,
+    first_side: bool,
+) -> Vec<(i64, i64)> {
+    let (from, to) = wanted.band(leg, first_side);
+    let length = wanted.along(leg);
+    let level = leg.level();
+    let ends = |r: Rect| {
+        let (x, y) = (
+            (i64::from(r.x0), i64::from(r.x1)),
+            (i64::from(r.y0), i64::from(r.y1)),
+        );
+        if level { (x, y) } else { (y, x) }
+    };
+    let mut found = Vec::new();
+    let mut avoid = |along: (i64, i64), pad: i64| {
+        found.push((sub(sub(along.0, pad), length), add(along.1, pad)));
+    };
+    let beside = wanted.margin.max(add(wanted.gap, 1024));
+    // Nothing leaves the canvas.
+    let (along, across) = ends(canvas);
+    if from < across.0 || to > across.1 {
+        avoid(along, 0);
+    }
+    avoid((along.0, along.0), 0);
+    avoid((along.1, along.1), 0);
+    for (i, item) in out.items.iter().enumerate() {
+        let own = item.edge == Some(wanted.edge);
+        // How far to keep away across the leg, and along it.
+        let (seen, pad, clear) = match item.role {
+            Role::Box => (item.rect, wanted.gap, wanted.gap),
+            Role::Label => {
+                let pad = add(wanted.gap, wanted.gap);
+                (item.slot, pad, pad)
+            }
+            // Another edge is farther away than the label's own, and one that crosses the leg
+            // well away, so that it cannot be taken for the labelled one.
+            Role::Segment | Role::Mark if !own => (item.rect, add(wanted.gap, 1024), beside),
+            Role::Segment | Role::Mark => (item.rect, 0, 0),
+        };
+        let (along, across) = ends(seen);
+        if to <= sub(across.0, pad) || from >= add(across.1, pad) {
+            continue;
+        }
+        if item.role == Role::Box
+            && containers(i)
+            && from >= add(across.0, pad)
+            && to <= sub(across.1, pad)
+        {
+            // Inside a container or outside it, never across its border.
+            avoid((along.0, along.0), pad);
+            avoid((along.1, along.1), pad);
+        } else {
+            avoid(along, clear);
+        }
+    }
+    found
+}
+
+/// The start within `low..=high` to use: `wanted` if it is allowed, else the middle of the
+/// widest clear stretch, so that a label that must move goes well away from what moved it.
+fn clear_start(wanted: i64, low: i64, high: i64, forbidden: &[(i64, i64)]) -> Option<i64> {
+    if low > high {
+        return None;
+    }
+    let allowed =
+        |at: i64| low <= at && at <= high && !forbidden.iter().any(|&(a, b)| a < at && at < b);
+    let wanted = wanted.clamp(low, high);
+    if let Some(at) = [floor_whole(wanted), wanted]
+        .into_iter()
+        .find(|&at| allowed(at))
+    {
+        return Some(at);
+    }
+    let mut blocked = forbidden.to_vec();
+    blocked.sort_unstable();
+    let mut stretches = Vec::new();
+    let mut from = low;
+    for (a, b) in blocked {
+        if a >= from {
+            stretches.push((from, a.min(high)));
+        }
+        from = from.max(b);
+    }
+    stretches.push((from, high));
+    stretches
+        .into_iter()
+        .filter(|&(a, b)| a <= b)
+        .max_by_key(|&(a, b)| {
+            (
+                sub(b, a),
+                Reverse(sub(half(add(a, b)), wanted).saturating_abs()),
+            )
+        })
+        .and_then(|(a, b)| {
+            let middle = half(add(a, b));
+            [floor_whole(middle), middle, a, b]
+                .into_iter()
+                .find(|&at| allowed(at))
+        })
+}
+
+fn legs(points: &[(i64, i64)]) -> Vec<Leg> {
+    let count = points.len().saturating_sub(1);
+    points
+        .windows(2)
+        .enumerate()
+        .filter_map(|(i, pair)| match pair {
+            [from, to] => Some(Leg {
+                from: *from,
+                to: *to,
+                last: i.saturating_add(1) == count,
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The clear place for a label, or else the place it belongs.
+fn spot(
+    out: &Out,
+    containers: &dyn Fn(usize) -> bool,
+    canvas: Rect,
+    wanted: &Wanted<'_>,
+) -> Option<Spot> {
+    let all = legs(wanted.points);
+    let preferred = wanted.forced.unwrap_or(wanted.leg);
+    let mut order: Vec<usize> = (0..all.len()).collect();
+    order.sort_by_key(|&i| {
+        let leg = all.get(i);
+        (
+            i != preferred,
+            leg.is_some_and(|l| !l.level()),
+            leg.map_or(Reverse(0), |l| Reverse(l.length())),
+        )
+    });
+    if wanted.forced.is_some() {
+        order.truncate(1);
+    }
+    let centre = |leg: Leg, i: usize, free: (i64, i64)| {
+        let home = wanted.home.filter(|_| i == wanted.leg);
+        let (a, b) = home.map_or(free, |(a, b)| (a.max(free.0), b.min(free.1)));
+        sub(half(add(a, b)), half(wanted.along(leg)))
+    };
+    // The full margins first; then only the gap off each end; then a canvas that may be
+    // widened or deepened, which a label beside a line at its edge needs.
+    let open = rect(
+        i64::from(canvas.x0),
+        i64::from(canvas.y0),
+        add(i64::from(canvas.x1), wanted.text.width),
+        add(i64::from(canvas.y1), wanted.text.height()),
+    );
+    for (margin, canvas) in [
+        (wanted.margin, canvas),
+        (wanted.gap, canvas),
+        (wanted.gap, open),
+    ] {
+        for &i in &order {
+            let Some(&leg) = all.get(i) else { continue };
+            let margin = if leg.level() { margin } else { wanted.gap };
+            let free = wanted.free(leg, margin);
+            let length = wanted.along(leg);
+            for first_side in [true, false] {
+                let blocked = forbidden(out, containers, canvas, wanted, leg, first_side);
+                let at = clear_start(centre(leg, i, free), free.0, sub(free.1, length), &blocked);
+                if let Some(start) = at {
+                    return Some(Spot {
+                        leg,
+                        first_side,
+                        start,
+                        length,
+                    });
+                }
+            }
+        }
+    }
+    let &leg = all.get(preferred.min(all.len().checked_sub(1)?))?;
+    let free = wanted.free(leg, wanted.gap);
+    let length = wanted.along(leg).min(sub(free.1, free.0).max(0));
+    let start = if length < wanted.along(leg) {
+        free.0.min(free.1)
+    } else {
+        centre(leg, preferred, free)
+    };
+    Some(Spot {
+        leg,
+        first_side: true,
+        start: floor_whole(start),
+        length,
+    })
+}
+
+/// Appends the label and its glyphs. `containers` says which box items hold other boxes.
+pub(crate) fn place(
+    out: &mut Out,
+    containers: &dyn Fn(usize) -> bool,
+    canvas: &mut Rect,
+    wanted: &Wanted<'_>,
+) {
+    let Some(spot) = spot(out, containers, *canvas, wanted) else {
+        return;
+    };
+    let text = wanted.text;
+    let shift = |r: Rect| {
+        let (dx, dy) = wanted.offset;
+        rect(
+            add(i64::from(r.x0), dx),
+            add(i64::from(r.y0), dy),
+            add(i64::from(r.x1), dx),
+            add(i64::from(r.y1), dy),
+        )
+    };
+    let slot = shift(wanted.room(spot));
+    // Where the whole text goes: the slot, unless the leg is too short for it.
+    let (across_from, across_to) = wanted.band(spot.leg, spot.first_side);
+    let whole = wanted.along(spot.leg);
+    let start = sub(add(spot.start, half(spot.length)), half(whole));
+    let full = shift(if spot.leg.level() {
+        rect(start, across_from, add(start, whole), across_to)
+    } else {
+        rect(across_from, start, across_to, add(start, whole))
+    });
+    let flush = match (spot.leg.level(), spot.first_side) {
+        (true, _) => Flush::Center,
+        (false, true) => Flush::Left,
+        (false, false) => Flush::Right,
+    };
+    let (left, width) = (
+        i64::from(full.x0),
+        sub(i64::from(full.x1), i64::from(full.x0)),
+    );
+    // The baseline keeps to whole units, and toward the line's own side of the box.
+    let baseline = floor_whole(add(i64::from(full.y0), text.above));
+    let visible_width = sub(width, add(text.overhang.0, text.overhang.1));
+    let mut ink: Option<Rect> = None;
+    let mut placed = Vec::new();
+    for (run, down, visible) in &text.lines {
+        let inner = add(left, text.overhang.0);
+        let x = match flush {
+            Flush::Left => inner,
+            Flush::Center => add(inner, half(sub(visible_width, *visible))),
+            Flush::Right => add(inner, sub(visible_width, *visible)),
+        };
+        let y = add(baseline, *down);
+        if run.ink.x0 < run.ink.x1 && run.ink.y0 < run.ink.y1 {
+            let r = rect(
+                add(x, i64::from(run.ink.x0)),
+                add(y, i64::from(run.ink.y0)),
+                add(x, i64::from(run.ink.x1)),
+                add(y, i64::from(run.ink.y1)),
+            );
+            ink = Some(ink.map_or(r, |i| {
+                rect(
+                    i64::from(i.x0.min(r.x0)),
+                    i64::from(i.y0.min(r.y0)),
+                    i64::from(i.x1.max(r.x1)),
+                    i64::from(i.y1.max(r.y1)),
+                )
+            }));
+        }
+        placed.push((run, x, y));
+    }
+    let ink = ink.unwrap_or_else(|| {
+        rect(
+            i64::from(slot.x0),
+            i64::from(slot.y0),
+            i64::from(slot.x0),
+            i64::from(slot.y0),
+        )
+    });
+    // The baseline is rounded to a whole unit, so the slot reaches as high as the ink does.
+    let slot = if spot.length == whole {
+        rect(
+            i64::from(slot.x0),
+            i64::from(slot.y0.min(ink.y0.max(slot.y0.saturating_sub(1024)))),
+            i64::from(slot.x1),
+            i64::from(slot.y1),
+        )
+    } else {
+        slot
+    };
+    // Room to the right and below, as much as the label keeps from the ends of a leg twice.
+    let edge = add(wanted.margin, wanted.margin);
+    if slot.x1 > canvas.x1 {
+        canvas.x1 = rect(0, 0, up_whole(add(i64::from(slot.x1), edge)), 0).x1;
+    }
+    if slot.y1 > canvas.y1 {
+        canvas.y1 = rect(0, 0, 0, up_whole(add(i64::from(slot.y1), edge))).y1;
+    }
+    // The innermost container that holds the whole of it.
+    let parent = out
+        .items
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(i, item)| {
+            item.role == Role::Box
+                && containers(*i)
+                && tympan_kernel::geom::contains(item.rect, slot)
+                && tympan_kernel::geom::contains(item.rect, ink)
+        })
+        .map(|(i, _)| i);
+    let index = out.push(
+        Item {
+            role: Role::Label,
+            rect: ink,
+            slot,
+            parent,
+            edge: Some(wanted.edge),
+        },
+        ItemRef::EdgeLabel(wanted.number),
+    );
+    for (run, x, y) in placed {
+        if !run.glyphs.is_empty() {
+            out.ops.push(draw::glyphs(index, run, x, y, wanted.color));
+        }
+    }
+}

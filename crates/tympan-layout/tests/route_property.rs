@@ -6,6 +6,7 @@ mod grid_support;
 use std::collections::BTreeMap;
 
 use grid_support::*;
+use tympan_kernel::Rule;
 use tympan_layout::layout;
 use tympan_model::diag::Code;
 use tympan_model::figure::{Area, BoxDecl, Container, EdgeDecl, Figure, FigureParts, Grid};
@@ -244,17 +245,19 @@ fn a_figure(seed: u64, across: bool, facing: bool, edges: usize) -> Option<(Figu
     let count = 1 + build.rng.pick(edges);
     for _ in 0..count.min(pairs.len()) {
         let (a, b) = pairs.swap_remove(build.rng.pick(pairs.len()));
-        parts
-            .edges
-            .push(EdgeDecl::new(Span::new(0, 0), at(a, "from"), at(b, "to")));
+        let mut edge = EdgeDecl::new(Span::new(0, 0), at(a, "from"), at(b, "to"));
+        let text = ["a", "a label", "two\nlines", "a rather long label"][build.rng.pick(4)];
+        edge.label = Some(at(text.to_owned(), "label"));
+        parts.edges.push(edge);
     }
     Some((parts, kit))
 }
 
 /// Lays out every figure; returns how many there were, how many were given up, and the edges
-/// in all of them and lost.
+/// in all of them and lost. Figures drawn but with a label in the way of something are few.
 fn run(seeds: u64, across: bool, facing: bool, edges: usize) -> (u32, u32, usize, usize) {
     let (mut figures, mut given_up, mut all, mut lost) = (0, 0, 0, 0);
+    let mut crowded = 0;
     for seed in 0..seeds {
         let Some((parts, kit)) = a_figure(seed, across, facing, edges) else {
             continue;
@@ -267,7 +270,25 @@ fn run(seeds: u64, across: bool, facing: bool, edges: usize) -> (u32, u32, usize
         assert_eq!(result, layout(&figure, &kit, &Fake), "seed {seed}");
         match result {
             Ok(placed) => {
-                assert_eq!(findings(&placed), [], "seed {seed}");
+                // Only a label may be left without a clear place, and `check` says so.
+                let found = findings(&placed);
+                assert!(
+                    found.iter().all(|f| matches!(
+                        f.rule,
+                        Rule::LabelCollision
+                            | Rule::EdgeOverLabel
+                            | Rule::OutsideCanvas
+                            | Rule::LabelOverflow
+                    )),
+                    "seed {seed}: {found:?}"
+                );
+                crowded += u32::from(!found.is_empty());
+                let labels = placed
+                    .items()
+                    .iter()
+                    .filter(|r| matches!(r, ItemRef::EdgeLabel(_)))
+                    .count();
+                assert_eq!(labels, wanted, "seed {seed}: a label is gone");
                 assert_eq!(placed.scene().edges.len(), wanted, "seed {seed}");
                 for n in 0..wanted {
                     let drawn = placed.items().iter().any(|r| *r == ItemRef::Edge(n));
@@ -289,6 +310,8 @@ fn run(seeds: u64, across: bool, facing: bool, edges: usize) -> (u32, u32, usize
             }
         }
     }
+    println!("{crowded} of {figures} figures with a label in the way");
+    assert!(crowded * 20 < figures, "{crowded} of {figures}");
     (figures, given_up, all, lost)
 }
 
