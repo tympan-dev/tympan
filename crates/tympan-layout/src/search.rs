@@ -1,8 +1,8 @@
 //! A shortest orthogonal path between two points on lines laid through the gaps of a figure,
 //! for the routes no simple shape gives: round a sibling, or out to a lane and back.
 //!
-//! The cost of a path is its length, a charge for each turn and a smaller one for each line it
-//! crosses. It never enters an obstacle, and never runs along a wall or another route. Ties are
+//! The cost of a path is its length, a large charge for each turn and a larger one for each
+//! line it crosses. It never enters an obstacle, and never runs along a wall or another route. Ties are
 //! broken by the order of the states, so the same figure gives the same path.
 
 use std::cmp::Reverse;
@@ -13,8 +13,30 @@ use crate::block::{add, sub};
 pub(crate) type Point = (i64, i64);
 
 /// What a turn costs, and a crossing, in sub-units of length.
-const TURN: i64 = 200 * 1024;
-const CROSSING: i64 = 150 * 1024;
+#[derive(Clone, Copy)]
+pub(crate) struct Costs {
+    turn: i64,
+    crossing: i64,
+}
+
+impl Costs {
+    /// A turn outweighs any likely difference of length, and a crossing outweighs a turn.
+    pub(crate) const NATURAL: Costs = Costs {
+        turn: 2000 * 1024,
+        crossing: 3000 * 1024,
+    };
+    /// Length counts too: what a figure that fails with [`Costs::NATURAL`] may still take.
+    pub(crate) const PLAIN: Costs = Costs {
+        turn: 200 * 1024,
+        crossing: 150 * 1024,
+    };
+}
+
+impl Default for Costs {
+    fn default() -> Costs {
+        Costs::NATURAL
+    }
+}
 /// The most points the lines may make; a figure with more is not searched.
 const POINTS: usize = 60_000;
 
@@ -33,6 +55,7 @@ pub(crate) struct Ground {
     pub routes: Vec<(Point, Point)>,
     /// How close two parallel strokes may come.
     pub near: i64,
+    pub costs: Costs,
 }
 
 impl Ground {
@@ -66,7 +89,7 @@ impl Ground {
             let (at, (start, end)) = split_across(p, q, !flat);
             along.block((sub(at, self.near), add(at, self.near)), (start, end));
             if route && charged {
-                across.cross(at, (start, end));
+                across.cross(at, (start, end), self.costs.crossing);
             }
         }
         (level, upright)
@@ -128,7 +151,7 @@ impl<'a> Steps<'a> {
 
     /// Charges the step that passes `at` on every line within `span`. Half open, so that a path
     /// through a point counts a crossing once.
-    fn cross(&mut self, at: i64, span: (i64, i64)) {
+    fn cross(&mut self, at: i64, span: (i64, i64), by: i64) {
         let reached = self.stops.partition_point(|&stop| stop < at);
         if reached == 0 || reached >= self.stops.len() {
             return;
@@ -139,7 +162,7 @@ impl<'a> Steps<'a> {
         for line in first..beyond {
             let i = self.index(line, step);
             if let Some(Some(cost)) = self.cost.get_mut(i) {
-                *cost = cost.saturating_add(CROSSING);
+                *cost = cost.saturating_add(by);
             }
         }
     }
@@ -231,7 +254,11 @@ pub(crate) fn path(
             if next == heading.saturating_add(2).checked_rem(4).unwrap_or(0) {
                 continue;
             }
-            let turn = if next == heading { 0 } else { TURN };
+            let turn = if next == heading {
+                0
+            } else {
+                ground.costs.turn
+            };
             // At the goal only the arriving heading is left to take, by turning in place.
             let (dx, dy) = HEADINGS.get(next).copied()?;
             let step = |i: usize, d: i64| match d {

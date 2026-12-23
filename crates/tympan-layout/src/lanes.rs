@@ -18,7 +18,7 @@ use crate::grid::Demand;
 use crate::place::{Arrangement, Measured};
 use crate::ports::sideways;
 use crate::route::count;
-use crate::search::{self, Ground, Point, Wanted};
+use crate::search::{self, Costs, Ground, Point, Wanted};
 
 /// Whether a lane's tracks run level.
 pub(crate) fn level(lane: Lane) -> bool {
@@ -253,6 +253,8 @@ pub(crate) struct Around {
     /// How far a route keeps from a box.
     clear: i64,
     near: i64,
+    /// What a turn and a crossing cost the searches.
+    pub costs: Costs,
 }
 
 impl Around {
@@ -285,6 +287,7 @@ impl Around {
             rows: Vec::new(),
             clear,
             near,
+            costs: Costs::NATURAL,
         };
         for (name, frame) in &arrangement.boxes {
             let (x0, y0, x1, y1) = sides_of(frame.rect);
@@ -403,6 +406,7 @@ impl Around {
             walls: self.walls.clone(),
             routes: routes.to_vec(),
             near: self.near,
+            costs: self.costs,
         };
         // The lines the path must have come first; others too close to one kept are dropped.
         let lines = |must: [i64; 2], line: Option<i64>, others: &[i64]| {
