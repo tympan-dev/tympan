@@ -56,6 +56,10 @@ The first render: figures of boxes, containers and edges between neighbours.
   S020 to S022 for data, G013 for a label within a unit of a line (tested, not yet proved) and
   G014 for a value outside the stated range, with the wider range offered as a tried fix
   ([#91](https://github.com/tympan-dev/tympan/issues/91)).
+- Charts take reference lines, bands and marked points whose labels place themselves, `y.unit`
+  and `end_label`. Names at line ends are centred on the ends they name, and a series that stops
+  early is named beside its last point; a leader over another point or leader is G016. Series
+  take eight hues in the vocabulary's order.
 - Lines can be `style = "dashed"`, `"dotted"` or `"thick"`; `from_head` and `to_head` choose an
   arrowhead at either end, or `"none"`: `triangle`, `open`, `hollow-triangle`, `diamond`,
   `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`, `cf-many`, `cf-one-required`,

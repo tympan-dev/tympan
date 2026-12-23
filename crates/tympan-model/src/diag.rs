@@ -191,6 +191,7 @@ codes! {
     G012 = Geometry 12 "No route without a lane.";
     G013 = Geometry 13 "A label touches a line or a point of a chart.";
     G014 = Geometry 14 "A value outside the stated range of an axis.";
+    G016 = Geometry 16 "A leader of a chart runs over a point or another leader.";
     A001 = Allow 1 "An exception that matches nothing.";
     W001 = Taste 1 "Edges cross.";
     W002 = Taste 2 "Low contrast.";

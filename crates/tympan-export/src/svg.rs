@@ -160,8 +160,12 @@ impl Writer<'_> {
                 to,
                 width,
                 color,
+                dash,
                 ..
-            } => self.stroke(&[*from, *to], *width, *color, "butt"),
+            } => match dash {
+                None => self.stroke(&[*from, *to], *width, *color, "butt"),
+                Some(dash) => self.dashed(&dashes(&[*from, *to], 0, *width, *dash), *width, *color),
+            },
             OpKind::Line {
                 points,
                 width,

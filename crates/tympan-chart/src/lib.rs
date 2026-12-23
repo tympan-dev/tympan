@@ -8,6 +8,7 @@
 //! [charts RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#design-and-boundaries
 
 mod digits;
+mod leaders;
 mod place;
 pub mod scale;
 pub mod stroke;
@@ -73,6 +74,19 @@ pub fn findings(
         subject(&mut diagnostic, None);
         found.push(diagnostic);
     }
+    for (group, over) in leaders::over(drawing).into_iter().take(SHOWN) {
+        let mut diagnostic = Diagnostic::new(
+            Code::G016,
+            format!(
+                "The line from {} to its name runs over {}. Set `end_label = false` on it, or \
+                 give the chart a larger `size`.",
+                group_name(chart, group),
+                group_name(chart, over),
+            ),
+        );
+        subject(&mut diagnostic, None);
+        found.push(diagnostic);
+    }
     let mut touching = 0_usize;
     for (n, item) in scene.items.iter().enumerate() {
         if item.role != Role::Label || touching >= SHOWN {
@@ -120,9 +134,16 @@ pub fn findings(
 
 /// A group of lines as a source names it.
 fn group_name(chart: &Chart, group: usize) -> String {
-    match group.checked_sub(1) {
-        Some(n) => format!("{}.series[{n}]", chart.name.value),
-        None => format!("the gridlines of {}", chart.name.value),
+    let id = &chart.name.value;
+    let Some(n) = group.checked_sub(1) else {
+        return format!("the gridlines of {id}");
+    };
+    let Some(past) = n.checked_sub(chart.series.len()) else {
+        return format!("{id}.series[{n}]");
+    };
+    match past.checked_sub(chart.lines.len()) {
+        Some(mark) => format!("the point of {id}.mark[{mark}]"),
+        None => format!("{id}.line[{past}]"),
     }
 }
 
@@ -141,6 +162,6 @@ pub fn summary(chart: &Chart) -> ChartSummary {
                 missing: s.values.iter().filter(|v| v.is_none()).count(),
             })
             .collect(),
-        tested_only: vec![Code::G013],
+        tested_only: vec![Code::G013, Code::G016],
     }
 }
