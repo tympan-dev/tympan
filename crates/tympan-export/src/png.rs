@@ -9,11 +9,12 @@
 //!   one outline, both sides of each bend being arcs about one centre;
 //! - text is greyscale, at its measured horizontal positions on a whole-pixel baseline. The
 //!   heights its letters share are fitted to pixel edges ([type RFC, "Fitted heights"]), by the
-//!   kernel's integers, and nothing else of it is hinted. Coverage is blended on the sRGB values, which gives dark text on light its
-//!   weight. Light text on dark would look thin that way, so it is mixed as light, where it
-//!   covers what its outline covers, from [`FULL`] pixels of type up. At [`SMALL`] pixels and
-//!   under, where that would close the gaps between letters, its coverage is raised a little
-//!   instead, and between the two sizes it is in proportion ([type RFC, "Light text"]).
+//!   kernel's integers, and nothing else of it is hinted. Coverage is blended on the sRGB values,
+//!   which gives dark text on light its weight. Light text on dark would look thin that way, so
+//!   it is mixed as light, where it covers what its outline covers, from [`FULL`] pixels of type
+//!   up. At [`SMALL`] pixels and under, where that would close the gaps between letters, its
+//!   coverage is raised a little instead, and between the two sizes it is in proportion ([type
+//!   RFC, "Light text"]).
 //!
 //! Floating point starts here, at the rasteriser. The bytes are promised on Linux x86_64 only.
 //!

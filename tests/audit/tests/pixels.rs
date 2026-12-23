@@ -85,8 +85,9 @@ impl Image {
         let mut allowed = vec![false; self.width * self.height];
         for &[x0, y0, x1, y1] in rects {
             let low = |v: i64| (v.div_euclid(1024) - room).max(0) as usize;
-            let high =
-                |v: i64, most: usize| (((v + 1023).div_euclid(1024) + room).max(0) as usize).min(most);
+            let high = |v: i64, most: usize| {
+                (((v + 1023).div_euclid(1024) + room).max(0) as usize).min(most)
+            };
             for y in low(y0)..high(y1, self.height) {
                 for x in low(x0)..high(x1, self.width) {
                     allowed[y * self.width + x] = true;
@@ -749,7 +750,14 @@ fn ink_stays_inside_what_was_checked() {
         // The figure's own size, a README's, and 0.64, 1.25 and 2 pixels to a unit.
         let units = u32::try_from(drawing.width / PIXEL).expect("a width");
         let ratio = |percent: u32| Some(units * percent / 100);
-        for width in [None, Some(480), Some(830), ratio(64), ratio(125), ratio(200)] {
+        for width in [
+            None,
+            Some(480),
+            Some(830),
+            ratio(64),
+            ratio(125),
+            ratio(200),
+        ] {
             sizes += usize::from(
                 at_width(name, source, None, &subject, &fonts, width, &mut faults).is_some(),
             );
