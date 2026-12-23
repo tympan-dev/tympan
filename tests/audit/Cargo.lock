@@ -447,6 +447,8 @@ dependencies = [
 name = "tympan-source"
 version = "0.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "toml",
  "toml_parser",
  "tympan-model",
