@@ -39,6 +39,9 @@ tympan-engine = { path = "crates/tympan-engine" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+toml = { version = "1.2", default-features = false, features = ["std", "parse"] }
+# The lexer under `toml`, used to bound nesting before the tree is built.
+toml_parser = { version = "1.1", default-features = false, features = ["std"] }
 
 # TAU-H001: release builds check integer overflow.
 [profile.release]

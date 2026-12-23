@@ -1,0 +1,75 @@
+[figure]
+title = "Readings from station to forecast"
+alt = "Stations send readings to ingest. Valid readings are archived and feed four forecast views. Rejected readings wait in quarantine and can be replayed."
+areas = """
+stations  ingest  validate    archive  forecasts
+.         .       quarantine  .        forecasts
+"""
+
+[box.stations]
+label = "Stations"
+note = "every 10 min"
+color = "blue"
+
+[box.ingest]
+label = "Ingest"
+
+[box.validate]
+label = "Validate"
+
+[box.archive]
+label = "Archive"
+symbol = "store"
+color = "jade"
+
+[box.quarantine]
+label = "Quarantine"
+color = "orange"
+
+[box.forecasts]
+label = "Forecasts"
+areas = """
+hourly  daily
+alerts  map
+"""
+
+[box.hourly]
+label = "Hourly"
+
+[box.daily]
+label = "Daily"
+
+[box.alerts]
+label = "Alerts"
+
+[box.map]
+label = "Map"
+
+[[edge]]
+from = "stations"
+to = "ingest"
+label = "readings"
+
+[[edge]]
+from = "ingest"
+to = "validate"
+
+[[edge]]
+from = "validate"
+to = "archive"
+label = "valid"
+
+[[edge]]
+from = "validate"
+to = "quarantine"
+label = "rejected"
+
+[[edge]]
+from = "quarantine"
+to = "ingest"
+label = "replay"
+lane = "below"
+
+[[edge]]
+from = "archive"
+to = "forecasts"

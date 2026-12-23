@@ -1,0 +1,12 @@
+[figure]
+areas = "a b"
+
+[box.a]
+label = "A"
+
+[box.b]
+label = "B"
+
+[[allow]]
+code = "G003"
+items = ["a", "b"]

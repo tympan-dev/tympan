@@ -1,0 +1,399 @@
+//! `[figure]`, `[box.<id>]` and the grid keys they share.
+
+use std::collections::BTreeSet;
+
+use toml::de::DeValue;
+use tympan_model::diag::Code;
+use tympan_model::figure::{
+    Align, Alignment, BoxDecl, Container, Grid, Heading, Target, TrackSpec,
+};
+use tympan_model::geom::{Insets, Point};
+use tympan_model::id::Name;
+use tympan_model::span::Located;
+
+use crate::areas::{self, Picture};
+use crate::read::{Field, Least, Table};
+use crate::sink::{Sink, plural, quote};
+
+const GRID_KEYS: [&str; 7] = [
+    "areas",
+    "columns",
+    "rows",
+    "gap",
+    "column_gap",
+    "row_gap",
+    "padding",
+];
+const FIGURE_KEYS: [&str; 5] = ["title", "alt", "kit", "theme", "target"];
+const BOX_KEYS: [&str; 13] = [
+    "label",
+    "note",
+    "symbol",
+    "color",
+    "style",
+    "text",
+    "width",
+    "height",
+    "min_width",
+    "min_height",
+    "align",
+    "offset",
+    "heading",
+];
+
+/// What reading the grids needs besides the table.
+pub(crate) struct Grids<'s> {
+    pub(crate) source: &'s str,
+    /// Cells left of the figure's budget.
+    pub(crate) budget: usize,
+    /// Box ids that are not names, already reported.
+    pub(crate) bad: BTreeSet<String>,
+}
+
+pub(crate) fn figure_keys() -> Vec<&'static str> {
+    FIGURE_KEYS.iter().chain(&GRID_KEYS).copied().collect()
+}
+
+/// Expands a track list, a single size for all gaps, or nothing.
+fn tracks(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    key: &str,
+    count: Option<usize>,
+    between: bool,
+) -> Option<Vec<Located<TrackSpec>>> {
+    let field = table.get(key)?;
+    let expected = "an array with one entry per track, each \"fit\" or a size";
+    let elements = table.array(sink, &field, expected)?;
+    let list: Vec<_> = elements
+        .iter()
+        .map(|element| track(sink, table, element))
+        .collect();
+    let count = count?;
+    if list.len() != count {
+        table.error(sink, Code::S013, &field, || {
+            let what = if between { "gap" } else { "track" };
+            let dimension = if key.starts_with("column") {
+                ("column", "columns")
+            } else {
+                ("row", "rows")
+            };
+            let grid = if between {
+                count.saturating_add(1)
+            } else {
+                count
+            };
+            format!(
+                "{} has {} but the grid has {}, so it needs {count}, one per {what}.",
+                field.path,
+                plural(list.len(), "entry", "entries"),
+                plural(grid, dimension.0, dimension.1),
+            )
+        });
+        return None;
+    }
+    list.into_iter().collect()
+}
+
+fn track(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    field: &Field<'_, '_>,
+) -> Option<Located<TrackSpec>> {
+    let spec = match field.node.value {
+        DeValue::String(text) if text.as_ref() == "fit" => TrackSpec::Fit,
+        DeValue::String(text) => {
+            table.error(sink, Code::S013, field, || {
+                format!(
+                    "{} is {}; it must be \"fit\" or a size.",
+                    field.path,
+                    quote(text)
+                )
+            });
+            return None;
+        }
+        DeValue::Integer(_)
+        | DeValue::Float(_)
+        | DeValue::Boolean(_)
+        | DeValue::Datetime(_)
+        | DeValue::Array(_)
+        | DeValue::Table(_) => TrackSpec::Fixed(table.length(sink, field, Least::Zero)?),
+    };
+    Some(Located::new(spec, field.node.span, field.path.clone()))
+}
+
+/// A number for all four sides, `[vertical, horizontal]` or `[top, right, bottom, left]`.
+fn padding(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<Insets>> {
+    let field = table.get("padding")?;
+    let expected = "a size, [vertical, horizontal] or [top, right, bottom, left]";
+    let sides: Vec<i32> = if field.node.value.as_array().is_some() {
+        let elements = table.array(sink, &field, expected)?;
+        let sides: Vec<_> = elements
+            .iter()
+            .map(|e| table.length(sink, e, Least::Zero))
+            .collect();
+        sides.into_iter().collect::<Option<_>>()?
+    } else {
+        vec![table.length(sink, &field, Least::Zero)?]
+    };
+    let insets = match *sides.as_slice() {
+        [all] => [all; 4],
+        [v, h] => [v, h, v, h],
+        [top, right, bottom, left] => [top, right, bottom, left],
+        _ => {
+            table.error(sink, Code::S013, &field, || {
+                format!(
+                    "{} has {} entries; it must be {expected}.",
+                    field.path,
+                    sides.len()
+                )
+            });
+            return None;
+        }
+    };
+    let [top, right, bottom, left] = insets;
+    let insets = Insets {
+        top,
+        right,
+        bottom,
+        left,
+    };
+    Some(Located::new(insets, field.node.span, field.path))
+}
+
+/// `column_gap` or `row_gap`: one size, one entry per gap, or else what `gap` says. `count` is
+/// the number of tracks, one more than of gaps.
+fn gaps(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    key: &str,
+    both: Option<&Located<TrackSpec>>,
+    count: Option<usize>,
+) -> Option<Vec<Located<TrackSpec>>> {
+    let count = count.map(|n| n.saturating_sub(1));
+    let one = match table.get(key) {
+        Some(field) if field.node.value.as_array().is_some() => {
+            return tracks(sink, table, key, count, true);
+        }
+        Some(field) => track(sink, table, &field),
+        None => both.cloned(),
+    };
+    Some(vec![one?; count?])
+}
+
+/// The grid keys of a table whose `areas` has been read.
+pub(crate) fn grid(sink: &mut Sink, table: &Table<'_, '_>, picture: &Picture) -> Grid {
+    let mut grid = Grid::new(picture.areas.clone());
+    let size = picture.size;
+    grid.columns = tracks(sink, table, "columns", size.map(|s| s.0), false);
+    grid.rows = tracks(sink, table, "rows", size.map(|s| s.1), false);
+    // `gap` is one size for every gap of both kinds; `column_gap` and `row_gap` override it.
+    let both = table.get("gap").and_then(|field| {
+        if field.node.value.as_array().is_some() {
+            table.error(sink, Code::S013, &field, || {
+                format!(
+                    "{} takes one size for every gap; for one entry per gap use `column_gap` \
+                     or `row_gap`.",
+                    field.path
+                )
+            });
+            return None;
+        }
+        track(sink, table, &field)
+    });
+    grid.column_gaps = gaps(sink, table, "column_gap", both.as_ref(), size.map(|s| s.0));
+    grid.row_gaps = gaps(sink, table, "row_gap", both.as_ref(), size.map(|s| s.1));
+    if both.is_some()
+        && table.get("column_gap").is_some()
+        && table.get("row_gap").is_some()
+        && let Some(field) = table.get("gap")
+    {
+        table.error(sink, Code::S013, &field, || {
+            format!(
+                "{} has no effect because `column_gap` and `row_gap` are both set; remove it.",
+                field.path
+            )
+        });
+    }
+    grid.padding = padding(sink, table);
+    grid
+}
+
+/// `[x, y]`.
+pub(crate) fn point(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    field: &Field<'_, '_>,
+) -> Option<Point> {
+    let expected = "a pair of numbers [x, y]";
+    let elements = table.array(sink, field, expected)?;
+    let [x, y] = elements.as_slice() else {
+        table.error(sink, Code::S013, field, || {
+            format!(
+                "{} has {} entries; it must be {expected}.",
+                field.path,
+                elements.len()
+            )
+        });
+        return None;
+    };
+    let x = table.length(sink, x, Least::Any);
+    let y = table.length(sink, y, Least::Any);
+    Some(Point { x: x?, y: y? })
+}
+
+pub(crate) fn located_point(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    key: &str,
+) -> Option<Located<Point>> {
+    let field = table.get(key)?;
+    let value = point(sink, table, &field)?;
+    Some(Located::new(value, field.node.span, field.path))
+}
+
+fn alignment(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<Alignment>> {
+    const WORDS: [(&str, Align); 4] = [
+        ("center", Align::Center),
+        ("start", Align::Start),
+        ("end", Align::End),
+        ("stretch", Align::Stretch),
+    ];
+    let field = table.get("align")?;
+    let value = if field.node.value.as_array().is_some() {
+        let elements = table.array(sink, &field, "a word or [x, y]")?;
+        let [x, y] = elements.as_slice() else {
+            table.error(sink, Code::S013, &field, || {
+                format!(
+                    "{} has {} entries; it must be one word for both axes or [x, y].",
+                    field.path,
+                    elements.len()
+                )
+            });
+            return None;
+        };
+        let x = table.word(sink, x, &WORDS);
+        let y = table.word(sink, y, &WORDS);
+        Alignment { x: x?, y: y? }
+    } else {
+        let both = table.word(sink, &field, &WORDS)?;
+        Alignment { x: both, y: both }
+    };
+    Some(Located::new(value, field.node.span, field.path))
+}
+
+fn heading(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<Heading>> {
+    let field = table.get("heading")?;
+    let words = [
+        ("nw", Heading::Nw),
+        ("n", Heading::N),
+        ("ne", Heading::Ne),
+        ("sw", Heading::Sw),
+        ("s", Heading::S),
+        ("se", Heading::Se),
+    ];
+    let value = table.word(sink, &field, &words)?;
+    Some(Located::new(value, field.node.span, field.path))
+}
+
+/// A `[box.<id>]` table, and its picture when it is a container.
+pub(crate) fn declared(
+    sink: &mut Sink,
+    grids: &mut Grids<'_>,
+    table: &Table<'_, '_>,
+    name: Name,
+) -> (BoxDecl, Option<Picture>) {
+    let valid: Vec<&str> = BOX_KEYS.iter().chain(&GRID_KEYS).copied().collect();
+    let id = name.as_str().to_owned();
+    table.known_keys(sink, &valid, |key, value| {
+        matches!(value, DeValue::Table(_)).then(|| {
+            format!(
+                ". Boxes are not nested: write [box.<id>] for each and name the children in \
+                 {}.areas; {} is not a key.",
+                table.path,
+                quote(key)
+            )
+        })
+    });
+    let label = table
+        .require(sink, "label", "the text of the box")
+        .and_then(|field| {
+            let text = table.text(sink, &field)?;
+            Some(Located::new(text.to_owned(), field.node.span, field.path))
+        });
+    let label = label.unwrap_or_else(|| Located::new(id, table.span, table.path_of("label")));
+    let mut decl = BoxDecl::new(Located::new(name, table.span, table.path.clone()), label);
+    decl.note = table.string(sink, "note");
+    decl.symbol = table.optional_name(sink, "symbol");
+    decl.color = table.optional_name(sink, "color");
+    decl.style = table.optional_name(sink, "style");
+    decl.text = table.optional_name(sink, "text");
+    decl.width = table.optional_length(sink, "width", Least::Above0);
+    decl.height = table.optional_length(sink, "height", Least::Above0);
+    decl.min_width = table.optional_length(sink, "min_width", Least::Zero);
+    decl.min_height = table.optional_length(sink, "min_height", Least::Zero);
+    for (size, least, key) in [
+        (&decl.width, &decl.min_width, "width"),
+        (&decl.height, &decl.min_height, "height"),
+    ] {
+        if let (Some(size), Some(least)) = (size, least)
+            && size.value < least.value
+            && let Some(field) = table.get(key)
+        {
+            table.error(sink, Code::S013, &field, || {
+                format!("{} is smaller than {}.", size.path, least.path)
+            });
+        }
+    }
+    decl.align = alignment(sink, table);
+    decl.offset = located_point(sink, table, "offset");
+
+    let picture = table.get("areas").and_then(|field| {
+        areas::read(
+            sink,
+            grids.source,
+            table,
+            &field,
+            &mut grids.budget,
+            &grids.bad,
+        )
+    });
+    match &picture {
+        Some(picture) => {
+            decl.container = Some(Container {
+                grid: grid(sink, table, picture),
+                heading: heading(sink, table),
+            });
+        }
+        None => {
+            for key in GRID_KEYS.iter().chain(&["heading"]) {
+                if let Some(field) = table.get(key) {
+                    table.error(sink, Code::S003, &field, || {
+                        format!(
+                            "`{key}` applies only to a container, and {} has no `areas`; add \
+                             `areas` or remove the key.",
+                            table.path
+                        )
+                    });
+                }
+            }
+        }
+    }
+    (decl, picture)
+}
+
+/// `[figure.target]`.
+pub(crate) fn target(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Target> {
+    table.known_keys(sink, &["width_mm", "min_pt"], |_, _| None);
+    let mut size = |key: &str, what: &str| {
+        let field = table.require(sink, key, what)?;
+        let value = table.length(sink, &field, Least::Above0)?;
+        Some(Located::new(value, field.node.span, field.path))
+    };
+    let width_mm = size("width_mm", "the placed width in millimetres");
+    let min_pt = size("min_pt", "the smallest type allowed there, in points");
+    Some(Target {
+        width_mm: width_mm?,
+        min_pt: min_pt?,
+    })
+}
