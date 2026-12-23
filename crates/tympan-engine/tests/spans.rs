@@ -90,3 +90,31 @@ fn a_span_that_cannot_be_drawn_is_refused() {
     let (ok, json) = report(&line("{ x = [1, 3] }, { x = [3, 4] }"));
     assert!(ok, "{json}");
 }
+
+/// Two series over five hours; `pond` is drawn over `sea`.
+fn two(pond: &str) -> String {
+    format!(
+        "[figure]\ntitle = \"Tide\"\nalt = \"Sea and pond.\"\n\n[chart.c]\nx = \"hour\"\ny = \
+         {{ from = 0 }}\nseries = [{{ column = \"sea\", color = \"blue\" }}, {{ column = \
+         \"pond\", color = \"jade\" }}]\n\n[chart.c.data]\nhour = [1, 2, 3, 4, 5]\nsea = [1, 2, \
+         3, 4, 5]\npond = [{pond}]\n"
+    )
+}
+
+#[test]
+fn a_series_under_another_for_most_of_its_length_is_a_warning() {
+    // Three steps of four, all four, and a gap that leaves the covered one in the open.
+    for pond in ["1, 2, 3, 4, 7", "1, 2, 3, 4, 5"] {
+        let (ok, json) = report(&two(pond));
+        assert!(ok && json.contains("\"code\": \"W010\""), "{pond}\n{json}");
+        assert!(
+            json.contains("c.series[0] lies under c.series[1]"),
+            "{json}"
+        );
+    }
+    // Half is an ordinary stretch.
+    for pond in ["1, 2, 3, 6, 7", "3, 4, 5, 6, 7", "1, 2, nan, 4, 5"] {
+        let (ok, json) = report(&two(pond));
+        assert!(ok && !json.contains("\"code\": \"W010\""), "{pond}\n{json}");
+    }
+}

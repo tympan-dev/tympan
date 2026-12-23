@@ -9,6 +9,8 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- A warning, W010, for a series that lies under another along more than half of its length
+  ([#159](https://github.com/tympan-dev/tympan/issues/159)).
 - Charts take bands over a span of x, `bands = [{ x = [from, to], label = "..." }]`: numbers,
   dates or categories, named once for every span that carries the same label
   ([#158](https://github.com/tympan-dev/tympan/issues/158)).
