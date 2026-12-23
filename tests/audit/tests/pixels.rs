@@ -10,6 +10,7 @@ use crate::support::svg::{self, B, Shape as Painted};
 use crate::support::{generate, parallel, passing, setting};
 use tympan_engine::Want;
 use tympan_export::{png, size, snapped, snapped_scene};
+use tympan_kernel::Role;
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape};
@@ -173,6 +174,41 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
                 color: *color,
             }
         }
+        OpKind::Rule {
+            from,
+            to,
+            width,
+            color,
+            group,
+        } => OpKind::Rule {
+            from: at(*from),
+            to: at(*to),
+            width: width * ZOOM,
+            color: *color,
+            group: *group,
+        },
+        OpKind::Line {
+            points,
+            width,
+            color,
+            group,
+        } => OpKind::Line {
+            points: points.iter().map(|p| at(*p)).collect(),
+            width: width * ZOOM,
+            color: *color,
+            group: *group,
+        },
+        OpKind::Dot {
+            centre,
+            radius,
+            color,
+            group,
+        } => OpKind::Dot {
+            centre: at(*centre),
+            radius: radius * ZOOM,
+            color: *color,
+            group: *group,
+        },
         OpKind::Symbol { origin, shapes } => OpKind::Symbol {
             origin: at(*origin),
             shapes: shapes
@@ -302,6 +338,7 @@ fn in_the_svg(name: &str, subject: &Subject, file: &[u8], faults: &mut Vec<Strin
                 .collect(),
             Painted::Text { glyphs } => glyphs.clone(),
             Painted::Symbol { ink } => vec![*ink],
+            Painted::Data { ink } => ink.clone(),
             Painted::Blank => Vec::new(),
         };
         for ink in inks {
@@ -387,6 +424,73 @@ fn first_frame(gif_file: &[u8], still: &Image) -> (u8, usize) {
     (most, far)
 }
 
+/// A chart's own promises, asked of the drawing: no line or point paints inside a label's
+/// rectangle, and every value the report counts is a corner of a data line.
+fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<String>) {
+    let Some(chart) = subject.figure.chart() else {
+        return;
+    };
+    let drawing = subject.placed.drawing();
+    let lines: Vec<Op> = drawing
+        .ops
+        .iter()
+        .filter(|op| {
+            matches!(
+                op.kind,
+                OpKind::Rule { .. } | OpKind::Line { .. } | OpKind::Dot { .. }
+            )
+        })
+        .map(|op| Op {
+            item: op.item,
+            kind: zoomed(op, (0, 0)),
+        })
+        .collect();
+    let only = Drawing {
+        width: drawing.width * ZOOM,
+        height: drawing.height * ZOOM,
+        background: NOTHING,
+        ops: lines,
+    };
+    let image = decode(&png(&only, fonts).expect("a PNG of the lines"));
+    let scene = subject.placed.scene();
+    for (n, item) in scene.items.iter().enumerate() {
+        if item.role != Role::Label {
+            continue;
+        }
+        let r = item.rect;
+        let pixel = |v: i32| usize::try_from(v * ZOOM / PIXEL).expect("on the canvas");
+        let painted = (pixel(r.y0)..pixel(r.y1)).any(|y| {
+            (pixel(r.x0)..pixel(r.x1)).any(|x| {
+                let at = 3 * (y * image.width + x);
+                image.rgb.get(at..at + 3) != Some(&[NOTHING.r, NOTHING.g, NOTHING.b][..])
+            })
+        });
+        if painted {
+            let what = subject.placed.items().get(n).expect("an item");
+            faults.push(format!("{name}: a line paints inside the label {what}"));
+        }
+    }
+    // Data lines are the wide ones: rules and leaders are one unit.
+    let corners: usize = drawing
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Line { points, width, .. } if *width > PIXEL => Some(points.len()),
+            _ => None,
+        })
+        .sum();
+    let values: usize = chart
+        .series
+        .iter()
+        .map(|s| s.values.iter().flatten().count())
+        .sum();
+    if corners != values {
+        faults.push(format!(
+            "{name}: {values} values and {corners} corners of data lines"
+        ));
+    }
+}
+
 /// The most a channel of the first frame may differ from the still: the GIF has 255 colours.
 const GIF_MOST: u8 = 32;
 
@@ -405,6 +509,7 @@ fn ink_stays_inside_what_was_checked() {
         let fonts = Fonts::new(&kit.fonts);
         let mut faults = Vec::new();
         alone(name, &subject, &fonts, &mut faults);
+        of_a_chart(name, &subject, &fonts, &mut faults);
         let file = render(source, Want::Svg).artifact.expect("ok");
         in_the_svg(name, &subject, &file, &mut faults);
         let mut sizes = 0;

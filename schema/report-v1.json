@@ -108,6 +108,56 @@
       ],
       "additionalProperties": false
     },
+    "charts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "column": {
+                  "type": "string"
+                },
+                "drawn": {
+                  "type": "integer"
+                },
+                "missing": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "column",
+                "drawn",
+                "missing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tested_only": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "rows",
+          "series",
+          "tested_only"
+        ],
+        "additionalProperties": false
+      }
+    },
     "changes": {
       "type": [
         "object",

@@ -75,6 +75,43 @@ pub enum OpKind {
         /// Its colour.
         color: Rgb8,
     },
+    /// A level or upright stroke of a chart's furniture, with butt ends: snapping puts its
+    /// sides on pixel edges.
+    Rule {
+        /// One end.
+        from: Point,
+        /// The other.
+        to: Point,
+        /// Stroke width, centred.
+        width: i32,
+        /// Its colour.
+        color: Rgb8,
+        /// What it is part of: one number for a series, a set of gridlines or a mark.
+        group: usize,
+    },
+    /// A line through data, with round joins and ends. Snapping scales its points and never
+    /// moves them to a pixel.
+    Line {
+        /// The points, in order.
+        points: Vec<Point>,
+        /// Stroke width, centred.
+        width: i32,
+        /// Its colour.
+        color: Rgb8,
+        /// What it is part of: one number for a series, a set of gridlines or a mark.
+        group: usize,
+    },
+    /// A round point of a chart.
+    Dot {
+        /// Its centre.
+        centre: Point,
+        /// Its radius.
+        radius: i32,
+        /// Its colour.
+        color: Rgb8,
+        /// What it is part of: one number for a series, a set of gridlines or a mark.
+        group: usize,
+    },
     /// A kit symbol with its colours resolved.
     Symbol {
         /// Where the symbol's origin is.
@@ -117,6 +154,9 @@ impl Op {
             | OpKind::Polygon { .. }
             | OpKind::Head { .. }
             | OpKind::Glyphs { .. }
+            | OpKind::Rule { .. }
+            | OpKind::Line { .. }
+            | OpKind::Dot { .. }
             | OpKind::Symbol { .. } => 1,
         };
         self.item..self.item.saturating_add(count)
