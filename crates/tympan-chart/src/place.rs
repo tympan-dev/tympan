@@ -247,7 +247,7 @@ impl Sheet<'_> {
     }
 
     /// Whether a leader covers no label and runs over no point and no other leader.
-    fn may_lead(&mut self, from: Point, to: Point, color: Rgb8, group: usize) -> bool {
+    fn may_lead(&self, from: Point, to: Point, group: usize) -> bool {
         let stroke = Stroke {
             a: from,
             b: to,
@@ -255,20 +255,9 @@ impl Sheet<'_> {
             parent: None,
             group,
         };
-        let labels = self.items.iter().filter(|i| i.role == Role::Label);
-        if labels.into_iter().any(|i| stroke::meets(stroke, i.rect)) {
-            return false;
-        }
-        let before = leaders::over(&self.ops).len();
-        self.draw(OpKind::Line {
-            points: vec![from, to],
-            width: U,
-            color,
-            group,
-        });
-        let after = leaders::over(&self.ops).len();
-        self.ops.pop();
-        after == before
+        let mut labels = self.items.iter().filter(|i| i.role == Role::Label);
+        !labels.any(|i| stroke::meets(stroke, i.rect))
+            && !leaders::hits(&self.ops, (from, to), group)
     }
 
     fn draw(&mut self, kind: OpKind) {
@@ -1545,7 +1534,7 @@ fn drawn(
                     continue;
                 }
                 let lead = block(&all).and_then(|b| Sheet::leader(at, b));
-                if lead.is_none_or(|(from, to)| sheet.may_lead(from, to, color, group)) {
+                if lead.is_none_or(|(from, to)| sheet.may_lead(from, to, group)) {
                     chosen = Some((side, x, y, lead));
                     break;
                 }
