@@ -3,6 +3,7 @@
 
 use tympan_engine::{Diagnostic, judge};
 use tympan_kernel::{Edge, Item, Rect, Role, Scene};
+use tympan_model::diag::Severity;
 use tympan_model::figure::Figure;
 use tympan_model::id::{ItemRef, ItemTable, Name};
 
@@ -152,4 +153,69 @@ fn an_exception_about_a_box_covers_that_box_only() {
     let found = judge(&figure(&[("G003", r#""b", "a""#)]), &scene, &short);
     assert_eq!(codes(&found), ["G003"]);
     assert_eq!(found[0].subjects[1].id.as_deref(), Some("c"));
+}
+
+/// Two routes of `first` and `second` legs, every leg painted on the same spot, so each leg of
+/// one overlaps each leg of the other; one exception names the pair of routes.
+fn piled_routes(first: usize, second: usize) -> Vec<Diagnostic> {
+    let source = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n\
+                  [[edge]]\nid = \"one\"\nfrom = \"a\"\nto = \"b\"\n\
+                  [[edge]]\nid = \"two\"\nfrom = \"a\"\nto = \"b\"\n\
+                  [[allow]]\ncode = \"G007\"\nitems = [\"one\", \"two\"]\nreason = \"Meant.\"\n";
+    let figure = tympan_source::parse("f.toml", source.as_bytes()).unwrap();
+    let name = |text| Name::new(text).unwrap();
+    let mut items = Vec::new();
+    let mut table = ItemTable::default();
+    for (id, at) in [("a", rect(0, 0, 20, 20)), ("b", rect(100, 0, 120, 20))] {
+        items.push(Item {
+            role: Role::Box,
+            rect: at,
+            slot: at,
+            parent: None,
+            edge: None,
+        });
+        table.push(ItemRef::Box(name(id)));
+    }
+    let mut edges = Vec::new();
+    for (edge, legs) in [first, second].into_iter().enumerate() {
+        edges.push(Edge {
+            from: 0,
+            to: 1,
+            first: items.len(),
+            count: legs,
+            trunk: None,
+        });
+        for _ in 0..legs {
+            let leg = rect(20, 9, 100, 11);
+            items.push(Item {
+                role: Role::Segment,
+                rect: leg,
+                slot: leg,
+                parent: None,
+                edge: Some(edge),
+            });
+            table.push(ItemRef::Edge(edge));
+        }
+    }
+    let scene = Scene {
+        canvas: rect(0, 0, 130, 90),
+        clearance: 0,
+        items,
+        edges,
+        allows: Vec::new(),
+    };
+    judge(&figure, &scene, &table)
+}
+
+#[test]
+fn more_exceptions_than_the_kernel_admits_leave_every_violation_standing() {
+    let crossed = |found: &[Diagnostic]| codes(found).iter().any(|code| code == "G007");
+    // A few legs: the one exception covers every overlap.
+    assert!(!crossed(&piled_routes(3, 3)));
+    // 257 by 256 overlaps are more exceptions than `ALLOW_LIMIT`: nothing is excused and the
+    // figure does not pass. (At the limit itself `check` compares 2^33 pairs, too slow for a
+    // test; the kernel's admission test covers the boundary.)
+    let found = piled_routes(257, 256);
+    assert!(crossed(&found));
+    assert!(found.iter().any(|d| d.severity() == Severity::Error));
 }

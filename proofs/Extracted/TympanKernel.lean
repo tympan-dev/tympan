@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace tympan_kernel
 
 /-- [tympan_kernel::scene::Rule]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 64:0-85:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 67:0-88:1
     Visibility: public -/
 @[discriminant isize]
 inductive scene.Rule where
@@ -37,7 +37,7 @@ inductive scene.Rule where
 | UnusedAllow : scene.Rule
 
 /-- [tympan_kernel::scene::Allow]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 89:0-96:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 92:0-99:1
     Visibility: public -/
 structure scene.Allow where
   rule : scene.Rule
@@ -45,7 +45,7 @@ structure scene.Allow where
   b : Option Std.Usize
 
 /-- [tympan_kernel::scene::Edge]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 48:0-60:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 51:0-63:1
     Visibility: public -/
 structure scene.Edge where
   «from» : Std.Usize
@@ -55,7 +55,7 @@ structure scene.Edge where
   trunk : Option Std.U32
 
 /-- [tympan_kernel::scene::Role]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 20:0-29:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 23:0-32:1
     Visibility: public -/
 @[discriminant isize]
 inductive scene.Role where
@@ -74,7 +74,7 @@ structure geom.Rect where
   y1 : Std.I32
 
 /-- [tympan_kernel::scene::Item]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 33:0-44:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 36:0-47:1
     Visibility: public -/
 structure scene.Item where
   role : scene.Role
@@ -84,7 +84,7 @@ structure scene.Item where
   edge : Option Std.Usize
 
 /-- [tympan_kernel::scene::Scene]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 100:0-111:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 103:0-114:1
     Visibility: public -/
 structure scene.Scene where
   canvas : geom.Rect
@@ -94,20 +94,20 @@ structure scene.Scene where
   allows : alloc.vec.Vec scene.Allow
 
 /-- [tympan_kernel::scene::Admitted]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 155:0-157:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 160:0-162:1
     Visibility: public -/
 structure scene.Admitted where
   scene : scene.Scene
 
 /-- [tympan_kernel::scene::{tympan_kernel::scene::Admitted}::scene]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 162:4-164:5
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 167:4-169:5
     Visibility: public -/
 def scene.Admitted.impl.scene
   (self : scene.Admitted) : Result scene.Scene := do
   ok self.scene
 
 /-- [tympan_kernel::scene::Finding]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 115:0-126:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 118:0-129:1
     Visibility: public -/
 structure scene.Finding where
   rule : scene.Rule
@@ -202,7 +202,7 @@ def route.loose_mark
   route.loose_mark_loop whole i ink out «end» edge.first
 
 /-- [tympan_kernel::scene::same_index]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 330:0-336:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 338:0-344:1 -/
 def scene.same_index
   (a : Option Std.Usize) (b : Option Std.Usize) : Result Bool := do
   match a with
@@ -774,7 +774,7 @@ def route.route_broken
   route.route_broken_loop whole out 0#usize
 
 /-- [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Role> for tympan_kernel::scene::Role}::eq]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 19:22-19:31
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 22:22-22:31
     Visibility: public -/
 def scene.Role.Insts.CoreCmpPartialEqRole.eq
   (self : scene.Role) (other : scene.Role) : Result Bool := do
@@ -1263,7 +1263,7 @@ def route.check_routes
   route.route_broken whole1 out3
 
 /-- [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Rule> for tympan_kernel::scene::Rule}::eq]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 63:22-63:31
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 66:22-66:31
     Visibility: public -/
 def scene.Rule.Insts.CoreCmpPartialEqRule.eq
   (self : scene.Rule) (other : scene.Rule) : Result Bool := do
@@ -2482,43 +2482,48 @@ def route.crossings
     Visibility: public -/
 @[global_simps, irreducible] def scene.ITEM_LIMIT : Std.Usize := 4096#usize
 
+/-- [tympan_kernel::scene::ALLOW_LIMIT]
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 16:0-16:38
+    Visibility: public -/
+@[global_simps, irreducible] def scene.ALLOW_LIMIT : Std.Usize := 65536#usize
+
 /-- [tympan_kernel::scene::CANVAS_LIMIT]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 16:0-16:69
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 19:0-19:69
     Visibility: public -/
 @[global_simps, irreducible]
 def scene.CANVAS_LIMIT : Result Std.I32 :=
   CANVAS_LIMIT_UNITS * SUBUNITS_PER_UNIT
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Role}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 19:9-19:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 22:9-22:14
     Visibility: public -/
 def scene.Role.Insts.CoreCloneClone.clone
   (self : scene.Role) : Result scene.Role := do
   ok self
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Role}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 19:9-19:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 22:9-22:14 -/
 @[reducible]
 def scene.Role.Insts.CoreCloneClone : core.clone.Clone scene.Role := {
   clone := scene.Role.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Role}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 19:16-19:20 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 22:16-22:20 -/
 @[reducible]
 def scene.Role.Insts.CoreMarkerCopy : core.marker.Copy scene.Role := {
   cloneInst := scene.Role.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Role}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 19:22-19:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 22:22-22:31 -/
 @[reducible]
 def scene.Role.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Role := {
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Role> for tympan_kernel::scene::Role}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 19:22-19:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 22:22-22:31 -/
 @[reducible]
 def scene.Role.Insts.CoreCmpPartialEqRole : core.cmp.PartialEq scene.Role
   scene.Role := {
@@ -2526,7 +2531,7 @@ def scene.Role.Insts.CoreCmpPartialEqRole : core.cmp.PartialEq scene.Role
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Role}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 19:33-19:35 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 22:33-22:35 -/
 @[reducible]
 impl_def scene.Role.Insts.CoreCmpEq : core.cmp.Eq scene.Role := {
   partialEqInst := scene.Role.Insts.CoreCmpPartialEqRole
@@ -2535,91 +2540,91 @@ impl_def scene.Role.Insts.CoreCmpEq : core.cmp.Eq scene.Role := {
 }
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Item}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 32:9-32:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 35:9-35:14
     Visibility: public -/
 def scene.Item.Insts.CoreCloneClone.clone
   (self : scene.Item) : Result scene.Item := do
   ok self
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Item}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 32:9-32:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 35:9-35:14 -/
 @[reducible]
 def scene.Item.Insts.CoreCloneClone : core.clone.Clone scene.Item := {
   clone := scene.Item.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Item}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 32:16-32:20 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 35:16-35:20 -/
 @[reducible]
 def scene.Item.Insts.CoreMarkerCopy : core.marker.Copy scene.Item := {
   cloneInst := scene.Item.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Item}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 32:22-32:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 35:22-35:31 -/
 @[reducible]
 def scene.Item.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Item := {
 }
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Edge}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 47:9-47:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 50:9-50:14
     Visibility: public -/
 def scene.Edge.Insts.CoreCloneClone.clone
   (self : scene.Edge) : Result scene.Edge := do
   ok self
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Edge}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 47:9-47:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 50:9-50:14 -/
 @[reducible]
 def scene.Edge.Insts.CoreCloneClone : core.clone.Clone scene.Edge := {
   clone := scene.Edge.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Edge}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 47:16-47:20 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 50:16-50:20 -/
 @[reducible]
 def scene.Edge.Insts.CoreMarkerCopy : core.marker.Copy scene.Edge := {
   cloneInst := scene.Edge.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Edge}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 47:22-47:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 50:22-50:31 -/
 @[reducible]
 def scene.Edge.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Edge := {
 }
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Rule}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 63:9-63:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 66:9-66:14
     Visibility: public -/
 def scene.Rule.Insts.CoreCloneClone.clone
   (self : scene.Rule) : Result scene.Rule := do
   ok self
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Rule}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 63:9-63:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 66:9-66:14 -/
 @[reducible]
 def scene.Rule.Insts.CoreCloneClone : core.clone.Clone scene.Rule := {
   clone := scene.Rule.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Rule}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 63:16-63:20 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 66:16-66:20 -/
 @[reducible]
 def scene.Rule.Insts.CoreMarkerCopy : core.marker.Copy scene.Rule := {
   cloneInst := scene.Rule.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Rule}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 63:22-63:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 66:22-66:31 -/
 @[reducible]
 def scene.Rule.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Rule := {
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Rule> for tympan_kernel::scene::Rule}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 63:22-63:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 66:22-66:31 -/
 @[reducible]
 def scene.Rule.Insts.CoreCmpPartialEqRule : core.cmp.PartialEq scene.Rule
   scene.Rule := {
@@ -2627,7 +2632,7 @@ def scene.Rule.Insts.CoreCmpPartialEqRule : core.cmp.PartialEq scene.Rule
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Rule}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 63:33-63:35 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 66:33-66:35 -/
 @[reducible]
 impl_def scene.Rule.Insts.CoreCmpEq : core.cmp.Eq scene.Rule := {
   partialEqInst := scene.Rule.Insts.CoreCmpPartialEqRule
@@ -2636,35 +2641,35 @@ impl_def scene.Rule.Insts.CoreCmpEq : core.cmp.Eq scene.Rule := {
 }
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Allow}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 88:9-88:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 91:9-91:14
     Visibility: public -/
 def scene.Allow.Insts.CoreCloneClone.clone
   (self : scene.Allow) : Result scene.Allow := do
   ok self
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Allow}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 88:9-88:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 91:9-91:14 -/
 @[reducible]
 def scene.Allow.Insts.CoreCloneClone : core.clone.Clone scene.Allow := {
   clone := scene.Allow.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Allow}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 88:16-88:20 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 91:16-91:20 -/
 @[reducible]
 def scene.Allow.Insts.CoreMarkerCopy : core.marker.Copy scene.Allow := {
   cloneInst := scene.Allow.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Allow}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 88:22-88:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 91:22-91:31 -/
 @[reducible]
 def scene.Allow.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Allow := {
 }
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Scene}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 99:9-99:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 102:9-102:14
     Visibility: public -/
 def scene.Scene.Insts.CoreCloneClone.clone
   (self : scene.Scene) : Result scene.Scene := do
@@ -2678,53 +2683,54 @@ def scene.Scene.Insts.CoreCloneClone.clone
   ok { canvas := r, clearance := i, items := v, edges := v1, allows := v2 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Scene}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 99:9-99:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 102:9-102:14 -/
 @[reducible]
 def scene.Scene.Insts.CoreCloneClone : core.clone.Clone scene.Scene := {
   clone := scene.Scene.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Scene}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 99:16-99:25 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 102:16-102:25 -/
 @[reducible]
 def scene.Scene.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Scene := {
 }
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Finding}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 114:9-114:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 117:9-117:14
     Visibility: public -/
 def scene.Finding.Insts.CoreCloneClone.clone
   (self : scene.Finding) : Result scene.Finding := do
   ok self
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Finding}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 114:9-114:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 117:9-117:14 -/
 @[reducible]
 def scene.Finding.Insts.CoreCloneClone : core.clone.Clone scene.Finding := {
   clone := scene.Finding.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Finding}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 114:16-114:20 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 117:16-117:20 -/
 @[reducible]
 def scene.Finding.Insts.CoreMarkerCopy : core.marker.Copy scene.Finding := {
   cloneInst := scene.Finding.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Finding}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 114:22-114:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 117:22-117:31 -/
 @[reducible]
 def scene.Finding.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Finding := {
 }
 
 /-- [tympan_kernel::scene::Refusal]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 130:0-151:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 133:0-156:1
     Visibility: public -/
 @[discriminant isize]
 inductive scene.Refusal where
 | TooManyItems : scene.Refusal
+| TooManyAllows : scene.Refusal
 | NegativeClearance : scene.Refusal
 | BadCanvas : scene.Refusal
 | OutOfRange : Std.Usize → scene.Refusal
@@ -2735,35 +2741,35 @@ inductive scene.Refusal where
 | BadAllow : Std.Usize → scene.Refusal
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Refusal}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 129:9-129:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 132:9-132:14
     Visibility: public -/
 def scene.Refusal.Insts.CoreCloneClone.clone
   (self : scene.Refusal) : Result scene.Refusal := do
   ok self
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Refusal}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 129:9-129:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 132:9-132:14 -/
 @[reducible]
 def scene.Refusal.Insts.CoreCloneClone : core.clone.Clone scene.Refusal := {
   clone := scene.Refusal.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::Copy for tympan_kernel::scene::Refusal}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 129:16-129:20 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 132:16-132:20 -/
 @[reducible]
 def scene.Refusal.Insts.CoreMarkerCopy : core.marker.Copy scene.Refusal := {
   cloneInst := scene.Refusal.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Refusal}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 129:22-129:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 132:22-132:31 -/
 @[reducible]
 def scene.Refusal.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Refusal := {
 }
 
 /-- [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Refusal> for tympan_kernel::scene::Refusal}::eq]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 129:22-129:31
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 132:22-132:31
     Visibility: public -/
 def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
   (self : scene.Refusal) (other : scene.Refusal) : Result Bool := do
@@ -2773,11 +2779,13 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
   then
     match self with
     | scene.Refusal.TooManyItems => ok true
+    | scene.Refusal.TooManyAllows => ok true
     | scene.Refusal.NegativeClearance => ok true
     | scene.Refusal.BadCanvas => ok true
     | scene.Refusal.OutOfRange __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
       | scene.Refusal.NegativeClearance => ok true
       | scene.Refusal.BadCanvas => ok true
       | scene.Refusal.OutOfRange __arg1_0 =>
@@ -2790,6 +2798,7 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
     | scene.Refusal.MalformedRect __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
       | scene.Refusal.NegativeClearance => ok true
       | scene.Refusal.BadCanvas => ok true
       | scene.Refusal.OutOfRange _ => ok true
@@ -2802,6 +2811,7 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
     | scene.Refusal.BadParent __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
       | scene.Refusal.NegativeClearance => ok true
       | scene.Refusal.BadCanvas => ok true
       | scene.Refusal.OutOfRange _ => ok true
@@ -2814,6 +2824,7 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
     | scene.Refusal.BadItemEdge __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
       | scene.Refusal.NegativeClearance => ok true
       | scene.Refusal.BadCanvas => ok true
       | scene.Refusal.OutOfRange _ => ok true
@@ -2826,6 +2837,7 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
     | scene.Refusal.BadEdge __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
       | scene.Refusal.NegativeClearance => ok true
       | scene.Refusal.BadCanvas => ok true
       | scene.Refusal.OutOfRange _ => ok true
@@ -2838,6 +2850,7 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
     | scene.Refusal.BadAllow __self_0 =>
       match other with
       | scene.Refusal.TooManyItems => ok true
+      | scene.Refusal.TooManyAllows => ok true
       | scene.Refusal.NegativeClearance => ok true
       | scene.Refusal.BadCanvas => ok true
       | scene.Refusal.OutOfRange _ => ok true
@@ -2850,7 +2863,7 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal.eq
   else ok false
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::PartialEq<tympan_kernel::scene::Refusal> for tympan_kernel::scene::Refusal}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 129:22-129:31 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 132:22-132:31 -/
 @[reducible]
 def scene.Refusal.Insts.CoreCmpPartialEqRefusal : core.cmp.PartialEq
   scene.Refusal scene.Refusal := {
@@ -2858,14 +2871,14 @@ def scene.Refusal.Insts.CoreCmpPartialEqRefusal : core.cmp.PartialEq
 }
 
 /-- [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Refusal}::assert_fields_are_eq]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 129:33-129:35
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 132:33-132:35
     Visibility: public -/
 def scene.Refusal.Insts.CoreCmpEq.assert_fields_are_eq
   (self : scene.Refusal) : Result Unit := do
   ok ()
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::cmp::Eq for tympan_kernel::scene::Refusal}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 129:33-129:35 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 132:33-132:35 -/
 @[reducible]
 def scene.Refusal.Insts.CoreCmpEq : core.cmp.Eq scene.Refusal := {
   partialEqInst := scene.Refusal.Insts.CoreCmpPartialEqRefusal
@@ -2873,7 +2886,7 @@ def scene.Refusal.Insts.CoreCmpEq : core.cmp.Eq scene.Refusal := {
 }
 
 /-- [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Admitted}::clone]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 154:9-154:14
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 159:9-159:14
     Visibility: public -/
 def scene.Admitted.Insts.CoreCloneClone.clone
   (self : scene.Admitted) : Result scene.Admitted := do
@@ -2881,21 +2894,21 @@ def scene.Admitted.Insts.CoreCloneClone.clone
   ok { scene := s }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::clone::Clone for tympan_kernel::scene::Admitted}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 154:9-154:14 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 159:9-159:14 -/
 @[reducible]
 def scene.Admitted.Insts.CoreCloneClone : core.clone.Clone scene.Admitted := {
   clone := scene.Admitted.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [tympan_kernel::scene::{impl core::marker::StructuralPartialEq for tympan_kernel::scene::Admitted}]
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 154:16-154:25 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 159:16-159:25 -/
 @[reducible]
 def scene.Admitted.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq scene.Admitted := {
 }
 
 /-- [tympan_kernel::scene::allow_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 351:0-357:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 359:0-365:1 -/
 def scene.allow_ok
   (whole : scene.Scene) (allow : scene.Allow) : Result Bool := do
   let (whole1, second) ←
@@ -2909,7 +2922,7 @@ def scene.allow_ok
   else ok false
 
 /-- [tympan_kernel::scene::refused_allow]: loop body 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 340:4-349:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 348:4-357:1 -/
 @[rust_loop_body]
 def scene.refused_allow_loop.body
   (whole : scene.Scene) (k : Std.Usize) :
@@ -2936,7 +2949,7 @@ def scene.refused_allow_loop.body
   else ok (done none)
 
 /-- [tympan_kernel::scene::refused_allow]: loop 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 340:4-349:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 348:4-357:1 -/
 @[rust_loop]
 def scene.refused_allow_loop
   (whole : scene.Scene) (k : Std.Usize) : Result (Option scene.Refusal) := do
@@ -2945,14 +2958,14 @@ def scene.refused_allow_loop
     k
 
 /-- [tympan_kernel::scene::refused_allow]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 338:0-349:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 346:0-357:1 -/
 @[reducible]
 def scene.refused_allow
   (whole : scene.Scene) : Result (Option scene.Refusal) := do
   scene.refused_allow_loop whole 0#usize
 
 /-- [tympan_kernel::scene::is_segment_of]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 321:0-326:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 329:0-334:1 -/
 def scene.is_segment_of
   (whole : scene.Scene) (i : Std.Usize) (e : Std.Usize) : Result Bool := do
   let s := alloc.vec.Vec.deref whole.items
@@ -2968,7 +2981,7 @@ def scene.is_segment_of
     else ok false
 
 /-- [tympan_kernel::scene::run_ok]: loop body 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 312:4-319:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 320:4-327:1 -/
 @[rust_loop_body]
 def scene.run_ok_loop.body
   (whole : scene.Scene) (e : Std.Usize) («end» : Std.Usize) (i : Std.Usize) :
@@ -2984,7 +2997,7 @@ def scene.run_ok_loop.body
   else ok (done true)
 
 /-- [tympan_kernel::scene::run_ok]: loop 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 312:4-319:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 320:4-327:1 -/
 @[rust_loop]
 def scene.run_ok_loop
   (whole : scene.Scene) (e : Std.Usize) («end» : Std.Usize) (i : Std.Usize) :
@@ -2995,7 +3008,7 @@ def scene.run_ok_loop
     i
 
 /-- [tympan_kernel::scene::run_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 310:0-319:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 318:0-327:1 -/
 @[reducible]
 def scene.run_ok
   (whole : scene.Scene) (e : Std.Usize) (first : Std.Usize)
@@ -3005,7 +3018,7 @@ def scene.run_ok
   scene.run_ok_loop whole e «end» first
 
 /-- [tympan_kernel::scene::is_box]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 250:0-255:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 258:0-263:1 -/
 def scene.is_box (whole : scene.Scene) (i : Std.Usize) : Result Bool := do
   let s := alloc.vec.Vec.deref whole.items
   let o ←
@@ -3016,7 +3029,7 @@ def scene.is_box (whole : scene.Scene) (i : Std.Usize) : Result Bool := do
     scene.Role.Insts.CoreCmpPartialEqRole.eq item.role scene.Role.Box
 
 /-- [tympan_kernel::scene::edge_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 299:0-307:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 307:0-315:1 -/
 def scene.edge_ok
   (whole : scene.Scene) (e : Std.Usize) (edge : scene.Edge) : Result Bool := do
   let b ← scene.is_box whole edge.from
@@ -3040,7 +3053,7 @@ def scene.edge_ok
   else ok false
 
 /-- [tympan_kernel::scene::refused_edge]: loop body 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 288:4-297:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 296:4-305:1 -/
 @[rust_loop_body]
 def scene.refused_edge_loop.body
   (whole : scene.Scene) (e : Std.Usize) :
@@ -3067,7 +3080,7 @@ def scene.refused_edge_loop.body
   else ok (done none)
 
 /-- [tympan_kernel::scene::refused_edge]: loop 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 288:4-297:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 296:4-305:1 -/
 @[rust_loop]
 def scene.refused_edge_loop
   (whole : scene.Scene) (e : Std.Usize) : Result (Option scene.Refusal) := do
@@ -3076,14 +3089,14 @@ def scene.refused_edge_loop
     e
 
 /-- [tympan_kernel::scene::refused_edge]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 286:0-297:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 294:0-305:1 -/
 @[reducible]
 def scene.refused_edge
   (whole : scene.Scene) : Result (Option scene.Refusal) := do
   scene.refused_edge_loop whole 0#usize
 
 /-- [tympan_kernel::scene::in_run]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 276:0-284:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 284:0-292:1 -/
 def scene.in_run
   (whole : scene.Scene) (e : Std.Usize) (i : Std.Usize) : Result Bool := do
   let s := alloc.vec.Vec.deref whole.edges
@@ -3100,7 +3113,7 @@ def scene.in_run
                       else ok false
 
 /-- [tympan_kernel::scene::item_edge_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 257:0-273:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 265:0-281:1 -/
 def scene.item_edge_ok
   (whole : scene.Scene) (i : Std.Usize) (item : scene.Item) : Result Bool := do
   match item.role with
@@ -3121,7 +3134,7 @@ def scene.item_edge_ok
                 ok (e < i1)
 
 /-- [tympan_kernel::scene::parent_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 243:0-248:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 251:0-256:1 -/
 def scene.parent_ok
   (whole : scene.Scene) (i : Std.Usize) (parent : Option Std.Usize) :
   Result Bool
@@ -3133,7 +3146,7 @@ def scene.parent_ok
               else ok false
 
 /-- [tympan_kernel::scene::slot_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 236:0-241:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 244:0-249:1 -/
 def scene.slot_ok (item : scene.Item) : Result Bool := do
   match item.role with
   | scene.Role.Box =>
@@ -3145,7 +3158,7 @@ def scene.slot_ok (item : scene.Item) : Result Bool := do
     geom.Rect.Insts.CoreCmpPartialEqRect.eq item.slot item.rect
 
 /-- [tympan_kernel::scene::item_refusal]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 220:0-234:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 228:0-242:1 -/
 def scene.item_refusal
   (whole : scene.Scene) (i : Std.Usize) (item : scene.Item) :
   Result (Option scene.Refusal)
@@ -3180,7 +3193,7 @@ def scene.item_refusal
   else ok (some (scene.Refusal.OutOfRange i))
 
 /-- [tympan_kernel::scene::refused_item]: loop body 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 208:4-218:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 216:4-226:1 -/
 @[rust_loop_body]
 def scene.refused_item_loop.body
   (whole : scene.Scene) (i : Std.Usize) :
@@ -3208,7 +3221,7 @@ def scene.refused_item_loop.body
   else ok (done none)
 
 /-- [tympan_kernel::scene::refused_item]: loop 0:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 208:4-218:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 216:4-226:1 -/
 @[rust_loop]
 def scene.refused_item_loop
   (whole : scene.Scene) (i : Std.Usize) : Result (Option scene.Refusal) := do
@@ -3217,14 +3230,14 @@ def scene.refused_item_loop
     i
 
 /-- [tympan_kernel::scene::refused_item]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 206:0-218:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 214:0-226:1 -/
 @[reducible]
 def scene.refused_item
   (whole : scene.Scene) : Result (Option scene.Refusal) := do
   scene.refused_item_loop whole 0#usize
 
 /-- [tympan_kernel::scene::canvas_ok]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 199:0-204:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 207:0-212:1 -/
 def scene.canvas_ok (canvas : geom.Rect) : Result Bool := do
   let b ← geom.in_range canvas
   if b
@@ -3242,31 +3255,35 @@ def scene.canvas_ok (canvas : geom.Rect) : Result Bool := do
   else ok false
 
 /-- [tympan_kernel::scene::first_refusal]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 180:0-197:1 -/
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 185:0-205:1 -/
 def scene.first_refusal
   (whole : scene.Scene) : Result (Option scene.Refusal) := do
   let i := alloc.vec.Vec.len whole.items
   if i > scene.ITEM_LIMIT
   then ok (some scene.Refusal.TooManyItems)
   else
-    if whole.clearance < 0#i32
-    then ok (some scene.Refusal.NegativeClearance)
+    let i1 := alloc.vec.Vec.len whole.allows
+    if i1 > scene.ALLOW_LIMIT
+    then ok (some scene.Refusal.TooManyAllows)
     else
-      let b ← scene.canvas_ok whole.canvas
-      if b
-      then
-        let o ← scene.refused_item whole
-        match o with
-        | none =>
-          let o1 ← scene.refused_edge whole
-          match o1 with
-          | none => scene.refused_allow whole
-          | some _ => ok o1
-        | some _ => ok o
-      else ok (some scene.Refusal.BadCanvas)
+      if whole.clearance < 0#i32
+      then ok (some scene.Refusal.NegativeClearance)
+      else
+        let b ← scene.canvas_ok whole.canvas
+        if b
+        then
+          let o ← scene.refused_item whole
+          match o with
+          | none =>
+            let o1 ← scene.refused_edge whole
+            match o1 with
+            | none => scene.refused_allow whole
+            | some _ => ok o1
+          | some _ => ok o
+        else ok (some scene.Refusal.BadCanvas)
 
 /-- [tympan_kernel::scene::admit]:
-    Source: 'crates/tympan-kernel/src/scene.rs', lines 173:0-178:1
+    Source: 'crates/tympan-kernel/src/scene.rs', lines 178:0-183:1
     Visibility: public -/
 def scene.admit
   (whole : scene.Scene) :

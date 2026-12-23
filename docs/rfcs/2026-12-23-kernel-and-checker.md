@@ -88,7 +88,7 @@ pub struct Scene {
 
 pub struct Finding { pub rule: Rule, pub a: usize, pub b: Option<usize>, pub dx: i32, pub dy: i32 }
 
-pub fn admit(scene: Scene) -> Result<Admitted, Refusal>;   // bounds, well-formed rects, valid indexes, parent < child
+pub fn admit(scene: Scene) -> Result<Admitted, Refusal>;   // bounds and caps, well-formed rects, valid indexes, parent < child
 pub fn check(scene: &Admitted) -> Vec<Finding>;            // empty means ok; order is by (rule, a, b)
 ```
 
@@ -217,6 +217,11 @@ Admission also ties edges and segments together: every segment lies in the run o
 names, and every item in a run is a segment of that edge. A stray segment cannot escape the
 route rules.
 
+A scene is admitted with at most `ITEM_LIMIT = 4,096` items and `ALLOW_LIMIT = 65,536`
+exceptions. Every edge has a segment of its own, so there are no more edges than items. With
+both caps the findings of one `check` fit a `Vec` on every target, so `check` is total with no
+assumption about the allocator.
+
 An `Allow` that matches no violation is itself a finding (`UnusedAllow`, A001). An exception
 must name what it excuses and stay true, the way `#[expect]` does.
 
@@ -328,3 +333,6 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
   a route that meets itself and a mark that hangs in the air; G008 judges a label's room; an
   ancestor endpoint may be reached from inside; `crossings` returns `usize` edge indexes. Each
   is at least as strict as the table it replaces. Accepted under the owner's delegation.
+- 2026-12-23: a scene is admitted with at most 65,536 exceptions (`Refusal::TooManyAllows`).
+  Without a cap, `check_total` holds only under an assumption about allocation, because one
+  unused exception is one finding. Accepted under the owner's delegation.

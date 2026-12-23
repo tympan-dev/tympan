@@ -274,8 +274,9 @@ pub fn judge(figure: &Figure, scene: &Scene, items: &ItemTable) -> Vec<Diagnosti
     let resolved = allows::resolve(figure, items, &violations);
     let mut scene = admitted.scene().clone();
     scene.allows = resolved.allows;
-    // The exceptions name the items of violations just found, so this scene is admitted too;
-    // were it not, every violation would stand.
+    // The exceptions name the items of violations just found, so the only reason to refuse this
+    // scene is that they are more than the kernel's `ALLOW_LIMIT`. Every violation then stands,
+    // so the figure fails.
     let findings = match admit(scene.clone()) {
         Ok(admitted) => check(&admitted),
         Err(_) => violations,
