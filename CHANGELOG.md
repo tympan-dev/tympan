@@ -28,6 +28,9 @@ on Linux x86_64 only.
 
 ### Changed
 
+- A port layout places stands at least 8 units from a corner of its box, also where the kit's
+  boxes are square. The built-in kit's figures are as before
+  ([#202](https://github.com/tympan-dev/tympan/issues/202)).
 - A 1 on a value axis keeps its own width where other digits follow it, so that "115" no
   longer reads "1 1 5"; a font with tabular figures sets the axis with its own
   ([#192](https://github.com/tympan-dev/tympan/issues/192)).
