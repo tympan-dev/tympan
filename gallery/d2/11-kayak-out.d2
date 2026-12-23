@@ -18,12 +18,18 @@ classes: {
 
 ask: Ask for a boat {class: [jade; pill]}
 swim: Can you swim? {class: [orange; choice]}
-lesson: "Book a lesson\nSaturdays at the pool" {class: [red; pill]; width: 220; height: 66; style.border-radius: 33}
+lesson: "" {class: [card; red; pill]; width: 220; height: 66; style.border-radius: 33
+  t: Book a lesson {class: name; style.font-color: "#771C25"}
+  n: Saturdays at the pool {class: note; width: 160}
+}
 forecast: Tide times {class: [cyan; mid]; shape: cloud; width: 160; height: 96}
 tide: Tide up? {class: [orange; choice]}
 later: Come back later {class: [red; pill]}
 warden: "Warden\nfits your vest" {class: pink; shape: person; width: 90; height: 80}
-log: "Sign the log\nname and hour" {class: [iris; mid]; shape: document; width: 170; height: 80; style.border-radius: 0}
+log: "" {class: [card; iris]; shape: document; width: 170; height: 80; style.border-radius: 0
+  t: Sign the log {class: [name; iris-t]}
+  n: name and hour {class: note}
+}
 out: Out on the water {class: [jade; pill]}
 
 ask -> swim {class: to-orange}
@@ -47,7 +53,7 @@ tide.top: 250
 tide.left: 245
 later.top: 280
 later.left: 580
-warden.top: 400
+warden.top: 410
 warden.left: 45
 log.top: 420
 log.left: 285

@@ -71,7 +71,7 @@ the figure is scaled to 830 px, D2 / Typst.
 | [08 bike scheme, hub](briefs/08-bike-hub.md) | ELK | 20, 0, 3 | 19, 7 + 8, 4 | 12.2 / 14.0 |
 | [09 seed library, long labels](briefs/09-seed-library.md) | TALA | 24, 5, 3 | 15, 5 + 2, 1 | 9.7 / 9.8 |
 | [10 ferry terminal, dense](briefs/10-ferry-terminal.md) | TALA | 72, 16, 4 | 43, 16 + 22, 9 | 8.0 / 8.1 |
-| [11 taking a kayak out, flowchart shapes](briefs/11-kayak-out.md) | TALA | 49, 9, 4 | 78, 9 + 0, 5 | 12.7 / 16.1 |
+| [11 taking a kayak out, flowchart shapes](briefs/11-kayak-out.md) | TALA | 55, 9, 5 | 79, 9 + 0, 6 | 12.7 / 14.7 |
 
 For figures 1, 2 and 5 to 10 all three engines were rendered and compared. ELK won only figure 8:
 TALA lands the three incoming arrows on one point there. Figures 3 and 4 kept TALA from the start.

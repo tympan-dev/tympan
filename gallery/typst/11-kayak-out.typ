@@ -65,7 +65,8 @@
 #let say(c, body) = text(size: 13pt, weight: 500, fill: all.at(c).text, body)
 
 #diagram(
-  spacing: (56pt, 42pt),
+  spacing: (88pt, 42pt),
+  mark-scale: 70%,
   box-of((1, 0), <ask>, "jade", [Ask for a boat], shape: shapes.pill, width: 170pt, height: 48pt),
   box-of((1, 1), <swim>, "orange", [Can you swim?], shape: shapes.diamond, width: 140pt, height: 52pt),
   box-of((2, 1), <lesson>, "red", [Book a lesson], note: [Saturdays at the pool], shape: shapes.pill, width: 190pt, height: 62pt),
@@ -78,7 +79,7 @@
   to("orange", <ask>, <swim>),
   to("red", <swim>, <lesson>, label: say("red")[no], label-side: left),
   to("orange", <swim>, <tide>, label: say("orange")[yes], label-side: left),
-  to("cyan", <forecast>, <tide>, dash: "dashed"),
+  to("cyan", <forecast>, <tide>, dash: (6pt, 4pt)),
   to("red", <tide>, <later>, label: say("red")[no], label-side: left),
   to("iris", <tide>, <log>, label: say("iris")[yes], label-side: left),
   to("iris", <warden>, <log>),

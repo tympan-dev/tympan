@@ -214,8 +214,8 @@ At 800%:
 | | Defects seen |
 |---|---|
 | Tympan | the line into the log from the warden stands 3 units below the line out of it ([#164](https://github.com/tympan-dev/tympan/issues/164)) |
-| D2 | a box takes one text style, so second lines are as heavy as names; the person's words stand below it; smallest type of the three |
-| Typst | the dashed line is so short that it reads as dots; heads are large beside the short lines. Fletcher has no document, person or cloud: the three are drawn here with CeTZ |
+| D2 | the person's words stand below it, both lines alike; smallest type of the three |
+| Typst | the cloud's outline presses on its words. Fletcher has no document, person or cloud: the three are drawn here with CeTZ |
 
 **Verdict:** all three read well. Tympan and D2 have the shapes built in; Tympan needed one width where the others needed nine positions.
 
