@@ -2127,21 +2127,19 @@ fn drawn(
         sheet.between((x0, x1), &heights, mix(kit.paper, panel, 30));
     }
 
+    let drawing = Drawing {
+        width: canvas.x1,
+        height: canvas.y1,
+        background: kit.paper,
+        ops: sheet.ops,
+    };
     let scene = Scene {
         canvas,
         clearance: kit.spacing.clearance,
         items: sheet.items,
         edges: Vec::new(),
         allows: Vec::new(),
-        // The chart stage still judges its own lines (`findings`); the kernel's stroke rule
-        // is not yet fed from here.
-        strokes: Vec::new(),
-    };
-    let drawing = Drawing {
-        width: canvas.x1,
-        height: canvas.y1,
-        background: kit.paper,
-        ops: sheet.ops,
+        strokes: stroke::of_scene(&drawing),
     };
     let placed = Placed::new(scene, sheet.table, drawing).map_err(|error| {
         vec![Diagnostic::new(

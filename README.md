@@ -23,9 +23,24 @@ agent that cannot see the figure still knows exactly what does not fit.
 **An agent writing figures should start with [the guide](docs/guide.md)**, one page that the
 binary also prints: `tympan guide`. Charts have their own: `tympan guide charts`.
 
+## Install
+
+Linux x86_64 (WSL2 included): one static binary, no root. This installs the newest
+[release](https://github.com/tympan-dev/tympan/releases) to `~/.local/bin/tympan`, after checking
+its SHA-256:
+
+```sh
+curl -fsSL https://tympan-dev.github.io/install.sh | sh
+```
+
+For a stated version add `-s -- --version 0.1.0` after `sh`; to remove Tympan, delete the file.
+While the releases page is empty, or to build it yourself (Rust 1.98.0):
+`cargo build --release -p tympan`, which leaves `target/release/tympan`.
+
 ## Status
 
-**Diagrams draw end to end; nothing is released.** `tympan render figure.toml -o
+**Diagrams draw end to end.** What version 0.1.0 does and does not do is in its
+[notes](docs/releases/0.1.0.md). `tympan render figure.toml -o
 figure.svg` lays out a grid of boxes and containers with the built-in kit's fonts, routes the
 edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
 `tympan check figure.toml` prints the JSON report alone. `-o figure.png --width 830` writes a PNG
@@ -34,9 +49,11 @@ layout is not what you want, you can place it by hand: track sizes and gaps, box
 and offsets, ports, lanes, waypoints and label nudges, each still checked. With
 `[figure.target]` the type size at a placed width is checked. A failing report offers fixes it has
 tried, as bytes of the source to replace, and says which errors follow from which.
-The checker is proved sound for boxes and labels; for routes it is tested, and a few wrong `ok`s
-are known and listed in the [0.1.0 milestone](https://github.com/tympan-dev/tympan/milestone/1).
-Next: refining a figure in small steps, more shapes, lines and hues, and line charts from data.
+The checker is proved sound for boxes and labels; for routes it is tested. Line and bar charts,
+with bands over a span of x, are drawn from data written in the figure or in a file
+(`tympan guide charts`). Colours of your own go in `[colors]`, and several figures can share a
+look of their own, a kit (`tympan guide kit`). There are no sequence diagrams, math or PDF yet, and Tympan does not
+arrange boxes for you.
 The order of work is in the [roadmap](https://github.com/tympan-dev/tympan/issues/103), and
 where Tympan stands beside D2 and Typst in [coverage](docs/spec/coverage.md). Website:
 <https://tympan-dev.github.io>.

@@ -1704,20 +1704,19 @@ fn drawn(
         sheet.ops.splice(at..at, under);
     }
 
+    let drawing = Drawing {
+        width: canvas.x1,
+        height: canvas.y1,
+        background: kit.paper,
+        ops: sheet.ops,
+    };
     let scene = Scene {
         canvas,
         clearance,
         items: sheet.items,
         edges: Vec::new(),
         allows: Vec::new(),
-        // Bars are fills, not lines: the stroke rule has nothing to judge here yet.
-        strokes: Vec::new(),
-    };
-    let drawing = Drawing {
-        width: canvas.x1,
-        height: canvas.y1,
-        background: kit.paper,
-        ops: sheet.ops,
+        strokes: stroke::of_scene(&drawing),
     };
     let placed = Placed::new(scene, sheet.table, drawing).map_err(|error| {
         vec![Diagnostic::new(

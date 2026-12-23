@@ -299,7 +299,7 @@ fn arc(out: &mut Vec<Step>, from: P, radii: P, turn: f64, large: bool, sweep: bo
         out.push(Step::Line(to));
         return;
     }
-    let (sin, cos) = turn.to_radians().sin_cos();
+    let (sin, cos) = libm::sincos(turn.to_radians());
     let (dx, dy) = ((from.x - to.x) / 2.0, (from.y - to.y) / 2.0);
     let (x, y) = (cos * dx + sin * dy, -sin * dx + cos * dy);
     let lambda = (x / rx).powi(2) + (y / ry).powi(2);
@@ -320,8 +320,8 @@ fn arc(out: &mut Vec<Step>, from: P, radii: P, turn: f64, large: bool, sweep: bo
         cos * cx - sin * cy + f64::midpoint(from.x, to.x),
         sin * cx + cos * cy + f64::midpoint(from.y, to.y),
     );
-    let first = ((y - cy) / ry).atan2((x - cx) / rx);
-    let last = ((-y - cy) / ry).atan2((-x - cx) / rx);
+    let first = libm::atan2((y - cy) / ry, (x - cx) / rx);
+    let last = libm::atan2((-y - cy) / ry, (-x - cx) / rx);
     let mut span = (last - first).rem_euclid(TAU);
     if !sweep {
         span -= TAU;
@@ -336,7 +336,7 @@ fn arc(out: &mut Vec<Step>, from: P, radii: P, turn: f64, large: bool, sweep: bo
         1
     };
     let each = span / f64::from(parts);
-    let handle = 4.0 / 3.0 * (each / 4.0).tan();
+    let handle = 4.0 / 3.0 * libm::tan(each / 4.0);
     let place = |u: f64, v: f64| {
         p(
             centre.x + cos * rx * u - sin * ry * v,
@@ -345,8 +345,8 @@ fn arc(out: &mut Vec<Step>, from: P, radii: P, turn: f64, large: bool, sweep: bo
     };
     for i in 0..parts {
         let a = first + each * f64::from(i);
-        let (sa, ca) = a.sin_cos();
-        let (sb, cb) = (a + each).sin_cos();
+        let (sa, ca) = libm::sincos(a);
+        let (sb, cb) = libm::sincos(a + each);
         let end = if i.saturating_add(1) == parts {
             to
         } else {
@@ -444,11 +444,11 @@ pub(super) fn transform(text: &str) -> Option<Affine> {
             ("rotate", &[a]) => turned(a),
             ("rotate", &[a, x, y]) => moved(x, y).then(turned(a)).then(moved(-x, -y)),
             ("skewX", &[a]) => Affine {
-                c: a.to_radians().tan(),
+                c: libm::tan(a.to_radians()),
                 ..Affine::IDENTITY
             },
             ("skewY", &[a]) => Affine {
-                b: a.to_radians().tan(),
+                b: libm::tan(a.to_radians()),
                 ..Affine::IDENTITY
             },
             _ => return None,
@@ -477,7 +477,7 @@ fn scaled(x: f64, y: f64) -> Affine {
 }
 
 fn turned(degrees: f64) -> Affine {
-    let (sin, cos) = degrees.to_radians().sin_cos();
+    let (sin, cos) = libm::sincos(degrees.to_radians());
     Affine {
         a: cos,
         b: sin,

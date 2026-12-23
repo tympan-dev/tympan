@@ -257,7 +257,7 @@ description = "No route exists without a lane. Give the edge a lane, or arrange 
 [G013]
 slug = "label-on-data"
 severity = "error"
-description = "A label of a chart touches a line or a point. Shorten the label; a larger size is offered as a fix when one was tried and works. This check is tested and not yet proved."
+description = "A label of a chart touches a line or a point, or lies over a bar. Shorten the label; a larger size is offered as a fix when one was tried and works. That a label keeps off lines and points is proved; off bars, tested."
 
 [G014]
 slug = "value-outside-axis"

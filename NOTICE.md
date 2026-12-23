@@ -12,6 +12,11 @@ that adds the material.
 | Noto Sans Math, a subset made with fontTools' `pyftsubset`; compiled into the binary | `kits/tympan/fonts/NotoSansMath-subset.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/NotoSansMath-OFL.txt` |
 | DM Sans, variable font file (`DMSans[opsz,wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/DMSans-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/DMSans-OFL.txt` |
 | Space Grotesk, variable font file (`SpaceGrotesk[wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/SpaceGrotesk-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/SpaceGrotesk-OFL.txt` |
+| musl's copyright notice; musl is linked into the released static binary | `licenses/musl-COPYRIGHT` | MIT, `licenses/musl-COPYRIGHT` |
+
+The release archive carries in `licenses/` this file's font licences, musl's notice, the Rust
+standard library's notices and the licence files of every third-party crate linked into the
+binary (`scripts/release.py` collects them).
 
 The font files are those of the [google/fonts](https://github.com/google/fonts) repository at
 commit `ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9` (`ofl/dmsans`, `ofl/spacegrotesk`), renamed.

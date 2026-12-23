@@ -213,7 +213,9 @@ fn explain_version_geometry_and_text() {
     assert!(out.starts_with("G004 label-overflow\n\n") && out.contains("never shortens a label"));
 
     let (status, out) = tympan(&root(), &["--version"]);
-    assert_eq!((status, out.starts_with(b"tympan ")), (0, true));
+    // The version, then the commit when the build knew one.
+    let version = format!("tympan {}", env!("CARGO_PKG_VERSION"));
+    assert_eq!((status, out.starts_with(version.as_bytes())), (0, true));
 
     let arguments = ["check", "examples/boxes.toml", "--geometry"];
     let (status, out) = tympan(&root(), &arguments);
