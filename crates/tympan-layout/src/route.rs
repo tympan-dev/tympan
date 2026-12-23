@@ -36,6 +36,7 @@ use tympan_model::geom::Point;
 use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{ColorRole, EdgeStyle};
+use tympan_model::near;
 use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
 
@@ -749,10 +750,10 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
     let mut plans = Vec::new();
     for (number, decl) in edges.iter().enumerate() {
         let (from, to) = (&decl.from.value, &decl.to.value);
-        let mut unknown = |kind: &str, name: &Name, path: &str, span| {
+        let mut unknown = |kind: &str, name: &Name, ending: String, path: &str, span| {
             let mut d = Diagnostic::new(
                 Code::K003,
-                format!("The kit '{}' has no {kind} '{name}'.", kit.name),
+                format!("The kit '{}' has no {kind} '{name}'{ending}", kit.name),
             );
             let item = ItemRef::Edge(number);
             d.subjects
@@ -761,14 +762,17 @@ fn plans<'a>(measured: &Measured<'a>, plain: bool) -> Result<Vec<Plan<'a>>, Vec<
         };
         let style = match &decl.style {
             Some(name) => kit.edge_style(name.value.as_str()).or_else(|| {
-                unknown("edge style", &name.value, &name.path, name.span);
+                let ending = near::ending(name.value.as_str(), kit.edge_style_names());
+                unknown("edge style", &name.value, ending, &name.path, name.span);
                 None
             }),
             None => Some(&kit.edge),
         };
         let color = match &decl.color {
             Some(name) => kit.colors.get(&name.value).copied().or_else(|| {
-                unknown("colour", &name.value, &name.path, name.span);
+                let colors = kit.colors.keys().map(Name::as_str);
+                let ending = near::ending(name.value.as_str(), colors);
+                unknown("colour", &name.value, ending, &name.path, name.span);
                 None
             }),
             // The colour of the box it enters. A container's quiet style colour is for its

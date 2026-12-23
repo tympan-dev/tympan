@@ -35,6 +35,7 @@ pub mod geom;
 pub mod head;
 pub mod id;
 pub mod kit;
+pub mod near;
 pub mod outline;
 pub mod placed;
 pub mod span;

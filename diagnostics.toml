@@ -132,7 +132,7 @@ description = "A font file does not match the SHA-256 in kit.toml. Restore the f
 [K003]
 slug = "unknown-role"
 severity = "error"
-description = "A figure or kit names a role that the kit does not define. Use a role the kit has, or add it to the kit."
+description = "A figure or kit names a role that the kit does not define. Use a role the kit has, or add it to the kit. A misspelt name with one close name is offered as a fix."
 
 [K004]
 slug = "bad-colour"
@@ -147,7 +147,7 @@ description = "The kit file is not a kit this Tympan reads: a TOML syntax error,
 [K006]
 slug = "unknown-theme"
 severity = "error"
-description = "The kit has no theme of this name. Use one of its themes, such as light."
+description = "The kit has no theme of this name. Use one of its themes, such as light. A misspelt name with one close name is offered as a fix."
 
 [K007]
 slug = "unsafe-symbol"

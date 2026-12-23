@@ -1,6 +1,7 @@
 //! `[figure]`, `[box.<id>]` and the grid keys they share.
 
 use std::collections::BTreeSet;
+use tympan_model::near;
 use tympan_model::outline::BoxShape;
 
 use toml::de::DeValue;
@@ -266,7 +267,12 @@ fn shape(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
     if BoxShape::from_name(value).is_none() {
         let names: Vec<&str> = BoxShape::names().collect();
         table.error(sink, Code::S013, &field, || {
-            format!("`{value}` is not a shape: write {}.", names.join(", "))
+            let meant = near::only(value, BoxShape::names())
+                .map_or_else(|| ".".to_owned(), |n| format!("; did you mean `{n}`?"));
+            format!(
+                "`{value}` is not a shape: write {}{meant}",
+                names.join(", ")
+            )
         });
     } else if decl.style.is_some() || table.get("areas").is_some() {
         table.error(sink, Code::S013, &field, || {
