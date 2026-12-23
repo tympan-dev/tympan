@@ -33,10 +33,10 @@ At 800%:
 | | Defects seen |
 |---|---|
 | Tympan | none seen |
-| D2 | none seen |
+| D2 | none seen; the title can only sit in the middle |
 | Typst | edge labels do not share a baseline |
 
-**Verdict:** All three are good. Tympan and Typst set the title with the content; D2 can only centre it.
+**Verdict:** All three are good. D2's labels are the smallest at this width.
 
 [Tympan source](../tympan/01-bakery-bread.toml).
 
@@ -50,11 +50,11 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | the store is a box with a symbol, not a cylinder; the arrows are lighter than Typst's |
+| Tympan | the store is a box with a symbol, not a cylinder: Tympan can draw one (`shape = "cylinder"`), and this source does not |
 | D2 | the store is much taller than its neighbours |
 | Typst | none seen |
 
-**Verdict:** Close. Typst's figure is as clear; its store reads better as a store.
+**Verdict:** Typst, narrowly: its fork leaves `Scan` above and below, the store reads as a store, and its heavier arrows show better at this size. Tympan's is tighter and as easy to follow.
 
 [Tympan source](../tympan/02-library-return.toml).
 
@@ -69,10 +69,10 @@ At 800%:
 | | Defects seen |
 |---|---|
 | Tympan | none seen |
-| D2 | fan-out is lopsided: two edges leave the top, one the side, one the bottom |
-| Typst | four ports bunched; the middle two edges run close together |
+| D2 | the fan-out is lopsided: two edges leave the top, one the side, one the bottom |
+| Typst | four ports bunched on one side; the middle two edges run close together |
 
-**Verdict:** Tympan: four evenly spaced ports with no hand work.
+**Verdict:** Tympan: four evenly spaced ports with nothing set by hand. D2's is uneven but just as easy to read.
 
 [Tympan source](../tympan/03-museum-ticket.toml).
 
@@ -104,11 +104,11 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | none seen (one `lane`) |
+| Tympan | `clashes` loops high above both frames (one `lane`) |
 | D2 | a label lies across a container border; labels carry white patches on the grey fill |
-| Typst | both headings moved by hand to dodge edges, so they sit in different corners; the `constraints` label fills its gap |
+| Typst | both headings were moved by hand to dodge edges, so they sit in different corners; the `constraints` label fills its gap |
 
-**Verdict:** Tympan.
+**Verdict:** Tympan, for readable labels and headings that stay in one corner. D2 is shorter in height: it takes `clashes` straight across.
 
 [Tympan source](../tympan/05-school-timetable.toml).
 
@@ -122,11 +122,11 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | `readings` steps up in an S where the others draw it straight |
-| D2 | white patches behind labels; padding differs between the three frames |
+| Tympan | `readings` steps up in an S where the others draw it straight; `water` and `water now` meet the valve at different heights, and `water now` leaves the phone at its rounded corner |
+| D2 | white patches behind labels; padding differs between the three frames; small type |
 | Typst | frame headings crowd each other and the first row |
 
-**Verdict:** close to Typst, whose `readings` is straight. We rearranged our figure after seeing Typst's: the first arrangement stretched `Climate unit` across its container and sent `water now` the long way round under the whole site, and Typst's was simply better. This one states the same arrangement, with no override.
+**Verdict:** Typst: its lines are level and straight, and ours are not. We had already rearranged our figure after seeing Typst's, because the first arrangement sent `water now` the long way round under the whole site; with the same arrangement and no override, Typst's is still the better drawing.
 
 [Tympan source](../tympan/06-greenhouse.toml).
 
@@ -140,11 +140,11 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | none seen (two `lane`) |
-| D2 | the two return labels sit on opposite sides of their lines |
+| Tympan | `date passes` sits under its line where the other labels sit over theirs (two `lane`) |
+| D2 | the two return labels sit on opposite sides of their lines; small type |
 | Typst | the self-loop is a circle among square routes and its head lands on a corner |
 
-**Verdict:** Tympan. D2 is very good and needed no positions at all.
+**Verdict:** Tympan, mostly for type that stays large at this width. D2 is very good and needed no positions at all.
 
 [Tympan source](../tympan/07-book-loan-states.toml).
 
@@ -176,11 +176,11 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | the store is a box with a symbol; the `replants` edge is short |
+| Tympan | the store is a box with a symbol; the `replants` edge is short and its label sits close |
 | D2 | the store dwarfs the other boxes |
 | Typst | none seen |
 
-**Verdict:** Close; all three are readable.
+**Verdict:** Typst, narrowly: its store is a cylinder of a sensible size and its `replants` edge has room. All three read well.
 
 [Tympan source](../tympan/09-seed-library.toml).
 
@@ -194,10 +194,10 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | none seen |
-| D2 | the `shifts` edge collapses to a stub with its label across the shared trunk; `times` crosses `depth` |
+| Tympan | three crossings, more than the others; `position`, `shifts` and `berth` run close together below the timetable |
+| D2 | `shifts` collapses to a stub with its label across the shared trunk; `times` crosses `depth` |
 | Typst | arrowheads sit on a bend with no straight run before them |
 
-**Verdict:** Tympan, clearly: it needed no positions where the others needed 16 boxes and, in Typst, 22 waypoints.
+**Verdict:** Split. Tympan needed no positions where the others needed 16 boxes and, in Typst, 22 waypoints, and nothing in it is broken. Typst's hand-placed figure has fewer crossings and more air, and is the calmer one to look at.
 
 [Tympan source](../tympan/10-ferry-terminal.toml).
