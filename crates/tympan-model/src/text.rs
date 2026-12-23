@@ -91,6 +91,11 @@ pub struct Line {
     pub descent: i32,
     /// Contains every glyph outline and rule.
     pub ink: Rect,
+    /// How much of the ascent is above that of the style's words: a formula that is taller
+    /// than its line, which the line box grows by. Zero for words.
+    pub over: i32,
+    /// The same of the descent, below.
+    pub under: i32,
 }
 
 /// One thing a [`Line`] paints.
@@ -136,12 +141,47 @@ impl From<Run> for Line {
             ascent: run.ascent,
             descent: run.descent,
             ink: run.ink,
+            over: 0,
+            under: 0,
             parts: vec![Part::Run {
                 at: Point::default(),
                 run,
             }],
         }
     }
+}
+
+/// `label` of a figure with math with `change` applied to what is outside the dollars.
+#[must_use]
+pub fn outside_math(label: &str, change: impl Fn(&str) -> String) -> String {
+    let mut out = String::with_capacity(label.len());
+    let (mut from, mut inside, mut escaped) = (0, false, false);
+    for (at, c) in label.char_indices() {
+        if c == '$' && !escaped {
+            let part = label.get(from..at).unwrap_or_default();
+            if inside {
+                out.push_str(part);
+            } else {
+                out.push_str(&change(part));
+            }
+            out.push('$');
+            (from, inside) = (at.saturating_add(1), !inside);
+        }
+        escaped = c == '\\' && !escaped;
+    }
+    let part = label.get(from..).unwrap_or_default();
+    if inside {
+        out.push_str(part);
+    } else {
+        out.push_str(&change(part));
+    }
+    out
+}
+
+/// `text` as words of a figure with math: a dollar sign of data is not a switch.
+#[must_use]
+pub fn literal(text: &str) -> String {
+    text.replace('$', "\\$")
 }
 
 /// Why text could not be measured; the engine reports these in class T ([diagnostics RFC, "The
@@ -161,6 +201,8 @@ pub enum TextError {
     BadFont(FontId),
     /// A measurement does not fit in sub-units.
     TooLarge,
+    /// Math that cannot be set and was not refused when the figure was read.
+    Math,
 }
 
 /// Measures text ([architecture RFC, "Pipeline", step 3]). Layout takes this so that it can be

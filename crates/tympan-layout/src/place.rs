@@ -984,6 +984,13 @@ fn text_fault(
             ),
         ),
         TextError::TooLarge => (Code::G001, format!("{} is too large to place.", text.path)),
+        TextError::Math => (
+            Code::I001,
+            format!(
+                "{} holds math that was not checked; this is a bug.",
+                text.path
+            ),
+        ),
         TextError::UnknownFont(font) | TextError::BadFont(font) => (
             Code::I001,
             format!("{} could not be shaped with font {}.", text.path, font.0),

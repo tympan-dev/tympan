@@ -1,0 +1,30 @@
+# The formulas of the subset: fractions, roots, sums with limits, growing delimiters and
+# accents. A formula is as tall as it needs, and its box takes it.
+[figure]
+title = 'Four formulas'
+math = true
+areas = "root sum\nset unit"
+
+[box.root]
+label = 'Roots of $ax^2 + bx + c$'
+note = '$x = \dfrac{-b \pm \sqrt{b^2 - 4ac}}{2a}$'
+
+[box.sum]
+label = 'Sum of squares'
+note = '$\displaystyle\sum_{i=1}^{n} i^2 = \frac{n(n+1)(2n+1)}{6}$'
+
+[box.set]
+label = 'A norm and a set'
+note = '$\left\| v \right\| = \sqrt{\vec{v} \cdot \vec{v}}$, $\left\{ x \in \mathbb{R} | x \ge 0 \right\}$'
+
+[box.unit]
+label = 'Error'
+note = '$\bar{e} \pm \hat{\sigma}$ in $\mu\mathrm{s}$, $\lim_{n \to \infty} \overline{x_n}$'
+
+[[edge]]
+from = "root"
+to = "sum"
+
+[[edge]]
+from = "set"
+to = "unit"
