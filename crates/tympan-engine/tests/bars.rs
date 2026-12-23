@@ -252,3 +252,46 @@ fn zero_is_written_without_the_decimals_of_the_others() {
         .collect();
     assert_eq!(glyphs, [5, 1]);
 }
+
+/// Where the two series names of a chart of two branches stand: the foot and the sides of each.
+fn names(hill: &str) -> Vec<Rect> {
+    let source = figure(
+        "series = [{ column = \"harbour\", label = \"Harbour\" }, { column = \"hill\", label = \
+         \"Hill\" }]\n",
+        &format!("k = [\"Q1\", \"Q2\"]\nharbour = [520, 610]\nhill = [{hill}, 360]"),
+    );
+    let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let chart = figure.chart().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
+    (0..placed.scene().items.len())
+        .filter(|&n| {
+            placed
+                .items()
+                .get(n)
+                .map(ToString::to_string)
+                .is_some_and(|id| id.starts_with("c.series") && id.ends_with("].label"))
+        })
+        .filter_map(|n| placed.scene().items.get(n).map(|item| item.rect))
+        .collect()
+}
+
+#[test]
+fn neighbouring_names_stand_apart_or_go_to_a_line_of_keys() {
+    // Bars of clearly different height: each name at the height of its own bar.
+    let [a, b] = names("330")[..] else {
+        panic!("two names");
+    };
+    assert!(a.y1 < b.y0, "{a:?} {b:?}");
+    // Bars nearly level: the names would read as one, so they are keys, over the plot and
+    // side by side from the left.
+    let [a, b] = names("505")[..] else {
+        panic!("two names");
+    };
+    assert!(a.x1 < b.x0 && b.x0 - a.x1 >= 14 * 1024, "{a:?} {b:?}");
+    let [c, _] = names("330")[..] else {
+        panic!("two names");
+    };
+    assert!(a.y1 < c.y0, "{a:?} {c:?}");
+}

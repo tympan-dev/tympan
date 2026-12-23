@@ -127,27 +127,71 @@ fn contrast(a: Rgb8, b: Rgb8) -> f64 {
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
-/// The steps of lightness a solid tone may move.
+/// The steps of lightness a tone may move.
 const SOLID_STEPS: u32 = 200;
+/// What a `[colors]` line needs against the paper where the theme states no `line_contrast`: as
+/// much as every built-in hue has.
+pub(crate) const LINE_CONTRAST: f64 = 3.0;
+/// What text in the paper's colour needs on a solid tone.
+const SOLID_CONTRAST: f64 = 4.5;
 
-/// `line`, darker on a light paper and lighter on a dark one, only as far as text in the colour
-/// of the paper needs to read on it at 4.5 to 1.
-pub(crate) fn solid(line: Rgb8, paper: Rgb8) -> Rgb8 {
-    let lch = from_rgb(line);
-    let step = if from_rgb(paper).l > lch.l {
+/// `tone`, darker on a light paper and lighter on a dark one, only as far as it needs to stand
+/// at `least` to 1 against the paper.
+fn away(tone: Rgb8, paper: Rgb8, least: f64) -> Rgb8 {
+    let lch = from_rgb(tone);
+    // Away from the paper: toward black where black stands farther from it than white.
+    let black = Rgb8 { r: 0, g: 0, b: 0 };
+    let white = Rgb8 {
+        r: 255,
+        g: 255,
+        b: 255,
+    };
+    let step = if contrast(paper, black) >= contrast(paper, white) {
         -0.005
     } else {
         0.005
     };
-    let mut tone = line;
+    let mut moved = tone;
     for n in 1..=SOLID_STEPS {
-        if contrast(paper, tone) >= 4.5 {
+        if contrast(paper, moved) >= least {
             break;
         }
         let l = (lch.l + step * f64::from(n)).clamp(0.0, 1.0);
-        tone = to_rgb(Oklch { l, ..lch });
+        moved = to_rgb(Oklch { l, ..lch });
     }
-    tone
+    moved
+}
+
+/// An area that holds text in the colour of the paper, made from a line.
+pub(crate) fn solid(line: Rgb8, paper: Rgb8) -> Rgb8 {
+    away(line, paper, SOLID_CONTRAST)
+}
+
+/// The line drawn for a `[colors]` value: the value itself, moved from the paper only as far as
+/// it needs to stand at `least` to 1.
+pub(crate) fn seen(value: Rgb8, paper: Rgb8, least: f64) -> Rgb8 {
+    away(value, paper, least)
+}
+
+/// Why [`parse`] refused a value, with what to write where one thing was surely meant.
+pub(crate) fn why_not(text: &str) -> String {
+    let digits = text
+        .strip_prefix('#')
+        .filter(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit()));
+    match digits.map(str::len) {
+        Some(3) => {
+            let long: String = text.chars().skip(1).flat_map(|c| [c, c]).collect();
+            format!(
+                "`{text}` is not a colour: a hex colour has six digits; write `#{}`",
+                long.to_ascii_uppercase()
+            )
+        }
+        Some(4 | 8) => format!(
+            "`{text}` is not a colour: colours are opaque, so a hex colour has six digits and \
+             no alpha"
+        ),
+        _ => format!("`{text}` is not a colour: write #RRGGBB or oklch(L C H)"),
+    }
 }
 
 fn decode(channel: u8) -> f64 {
@@ -155,7 +199,7 @@ fn decode(channel: u8) -> f64 {
     if c <= 0.040_45 {
         c / 12.92
     } else {
-        ((c + 0.055) / 1.055).powf(2.4)
+        libm::pow((c + 0.055) / 1.055, 2.4)
     }
 }
 
@@ -164,7 +208,7 @@ fn encode(linear: f64) -> u8 {
     let c = if c <= 0.003_130_8 {
         12.92 * c
     } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
+        1.055 * libm::pow(c, 1.0 / 2.4) - 0.055
     };
     let target = (c * 255.0).round();
     // The first byte at or above the rounded value: a conversion without a lossy cast.
@@ -176,23 +220,23 @@ fn encode(linear: f64) -> u8 {
 /// Where an sRGB colour sits in OKLCH.
 pub(crate) fn from_rgb(rgb: Rgb8) -> Oklch {
     let (r, g, b) = (decode(rgb.r), decode(rgb.g), decode(rgb.b));
-    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
-    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
-    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    let l = libm::cbrt(0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b);
+    let m = libm::cbrt(0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b);
+    let s = libm::cbrt(0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b);
     let lightness = 0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s;
     let a = 1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s;
     let b = 0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766_0 * s;
     Oklch {
         l: lightness,
-        c: a.hypot(b),
-        h: b.atan2(a).to_degrees().rem_euclid(360.0),
+        c: libm::hypot(a, b),
+        h: libm::atan2(b, a).to_degrees().rem_euclid(360.0),
     }
 }
 
 /// Linear sRGB of an OKLCH colour at a given chroma; the channels may leave `[0, 1]`.
 fn linear(lch: Oklch, chroma: f64) -> [f64; 3] {
     let hue = lch.h.to_radians();
-    let (a, b) = (chroma * hue.cos(), chroma * hue.sin());
+    let (a, b) = (chroma * libm::cos(hue), chroma * libm::sin(hue));
     let l = (lch.l + 0.396_337_777_4 * a + 0.215_803_757_3 * b).powi(3);
     let m = (lch.l - 0.105_561_345_8 * a - 0.063_854_172_8 * b).powi(3);
     let s = (lch.l - 0.089_484_177_5 * a - 1.291_485_548_0 * b).powi(3);

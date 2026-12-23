@@ -1,22 +1,48 @@
 # Changelog
 
-User-visible changes only; each entry links its issue. Format: Keep a Changelog. Tympan is
-pre-release and Linux x86_64 only.
+User-visible changes only; each entry links its issue. Format: Keep a Changelog. Tympan runs
+on Linux x86_64 only.
 
 ## [Unreleased]
 
-The first render: figures of boxes, containers and edges between neighbours.
-
 ### Added
 
+- Six more box shapes, sized from their words: diamond, pill, oval, circle, person and cloud
+  ([#124](https://github.com/tympan-dev/tympan/issues/124)).
 - Layout sizes a diamond, pill, oval or circle from its words, centres its neighbours in a row
   instead of stretching them to its height, and refuses a fixed size that cannot hold the words
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
+
+## [0.1.0]
+
+The first release: checked diagrams and charts from a TOML file, as SVG, PNG and GIF. What it
+does and does not do is in the [release notes](docs/releases/0.1.0.md).
+
+### Added
+
+- A statically linked Linux x86_64 binary that writes the same bytes as an ordinary build, an
+  archive with its SHA-256 and licences, and `install.sh`, which checks it before installing and
+  needs no root. `tympan --version` names the version and the commit
+  ([#183](https://github.com/tympan-dev/tympan/issues/183)).
+- A figure drawn in several themes (`--themes`, or Markdown) reports what any of them warns of,
+  not only the first: a colour that only the dark theme hides warns with `--themes light,dark`
+  ([#175](https://github.com/tympan-dev/tympan/issues/175)).
 - A warning, W010, for a series that lies under another along more than half of its length
   ([#159](https://github.com/tympan-dev/tympan/issues/159)).
 - Charts take bands over a span of x, `bands = [{ x = [from, to], label = "..." }]`: numbers,
   dates or categories, named once for every span that carries the same label
   ([#158](https://github.com/tympan-dev/tympan/issues/158)).
+- `[figure] kit` names a kit directory, within the figure's repository, so that folders can share
+  one. A fault of a kit says the file, line and column, names the near key or role, and where the
+  change is certain offers a tried fix of `kit.toml` (the fix's edits name their `file`).
+  `tympan guide kit` is the guide to your own look, and `kits/drafting` a second kit to read
+  ([#39](https://github.com/tympan-dev/tympan/issues/39)).
+- `[colors]` in a figure and a kit: colours of your own, by one `#RRGGBB` or `oklch()` value,
+  named like the kit's in every `color`. The line is the value itself in each theme, lifted or
+  darkened only where the paper would hide it; the report's `colors` states each such move, and
+  W011 warns where the drawn colour is no longer the written one. The kit format is written down
+  in `docs/spec/kit.md`; kit themes take `line_contrast`
+  ([#175](https://github.com/tympan-dev/tympan/issues/175)).
 - Bar charts: `kind = "bar"` with grouped, stacked and horizontal bars over categories in the
   order written, values at the bars, stack totals that add up exactly, and names on the bars
   before a key. Bars start at zero (G015). Category names that do not fit are refused with
@@ -38,10 +64,16 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Changed
 
+- The lines and points of a chart are judged by the kernel's proved rules (G001, G002, G013),
+  at the chart's size and on the snapped grid. A line chart no longer lists G013 as tested only
+  ([#91](https://github.com/tympan-dev/tympan/issues/91)).
 - Charts write every number of four digits or more with its separators, on axes, at values and in
   labels alike ([#94](https://github.com/tympan-dev/tympan/issues/94)).
 - Charts write negative numbers with the minus sign (U+2212), not a hyphen
   ([#94](https://github.com/tympan-dev/tympan/issues/94)).
+- A label of an edge keeps out of the figure's padding: the canvas grows to the right or below,
+  or room is made on the left ([#157](https://github.com/tympan-dev/tympan/issues/157)).
+- A line's label and the labels of its ends stand on one side of it where they can.
 - A word that is no misspelling but names a thing the kit calls otherwise is told that name, with
   the tried fix: `purple` and `violet` are `iris`, `teal` is `cyan`, `navy` is `blue`, `grey` and
   `gray` are `slate`, `database` and `db` are a `cylinder`. A kit lists its own words under
@@ -86,6 +118,14 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- Float arithmetic in the output path is pure Rust (the `libm` crate), so a statically linked
+  build and an ordinary one write the same bytes; a round join of a chart line could differ by
+  one level in two pixels before ([#183](https://github.com/tympan-dev/tympan/issues/183)).
+- A chart that passed could fail with X002 at some widths, because a label at its edge had no
+  room to be rounded to whole pixels
+  ([#185](https://github.com/tympan-dev/tympan/issues/185)).
+- The two names over the first group of bars could stand so close that they read as one
+  ([#185](https://github.com/tympan-dev/tympan/issues/185)).
 - A line with waypoints beside a nudged box could be given up and taken back for ever, so that
   `check` answered with tens of thousands of copies of one G012
   ([#145](https://github.com/tympan-dev/tympan/issues/145)).

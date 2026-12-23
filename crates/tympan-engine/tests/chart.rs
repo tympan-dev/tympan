@@ -608,3 +608,30 @@ fn points_that_share_a_pixel_column_are_a_warning_at_that_width() {
         "{json}"
     );
 }
+
+/// The kernel judges a chart's lines: a label moved onto one is G013, in the chart's words.
+#[test]
+fn the_kernel_finds_a_label_moved_onto_a_line() {
+    let figure = tympan_source::parse("c.toml", EXAMPLE.as_bytes()).expect("parses");
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let chart = figure.chart().expect("a chart");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
+    let mut scene = placed.scene().clone();
+    assert!(tympan_engine::judge(&figure, &scene, placed.items()).is_empty());
+    let end = scene.strokes.last().expect("a line").a;
+    let label = scene.items.get_mut(1).expect("a label");
+    let (wide, tall) = (label.rect.x1 - label.rect.x0, label.rect.y1 - label.rect.y0);
+    label.rect.x0 = end.x - wide / 2;
+    label.rect.y0 = end.y - tall / 2;
+    label.rect.x1 = label.rect.x0 + wide;
+    label.rect.y1 = label.rect.y0 + tall;
+    label.slot = label.rect;
+    let found = tympan_engine::judge(&figure, &scene, placed.items());
+    assert!(
+        found
+            .iter()
+            .any(|d| d.message.contains("is less than 1 unit from")),
+        "{found:?}"
+    );
+}

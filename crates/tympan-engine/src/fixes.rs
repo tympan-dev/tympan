@@ -218,6 +218,7 @@ impl Trial<'_> {
             line: self.line_of(span.start()),
             span,
             text,
+            file: None,
         }
     }
 
@@ -1384,7 +1385,7 @@ pub fn offer(
     stopped: bool,
     found: &mut [Diagnostic],
 ) {
-    suggestions(source, pipeline, stopped, found);
+    suggestions(source, None, pipeline, stopped, found);
     if let Some(chart) = figure.chart() {
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
         lie_down(source, pipeline, chart, found);
@@ -1481,8 +1482,101 @@ fn suggested<'a>(message: &'a str, lead: &str) -> Option<&'a str> {
 
 /// Fixes for a source that does not parse, or a kit that has no theme of the name: a misspelt key
 /// or name, put as the message suggests, and a lane or a port that cannot be read.
-pub fn offer_for_source(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diagnostic]) {
-    suggestions(source, pipeline, true, found);
+pub fn offer_for_source(
+    source: &str,
+    file: &str,
+    pipeline: &Pipeline<'_>,
+    found: &mut [Diagnostic],
+) {
+    suggestions(source, Some(file), pipeline, true, found);
+}
+
+/// For a colour value written where a name goes (S005): the value put in `[colors]`, under the
+/// name that already has it or a new one, and the name written instead, tried.
+pub fn offer_named(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diagnostic]) {
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_CAUSE_RUNS,
+        most: MAX_CAUSE_RUNS,
+        work: 0,
+        stopped: true,
+        uncovering: false,
+    };
+    for i in 0..found.len() {
+        let Some(diagnostic) = found.get(i) else {
+            continue;
+        };
+        let Some(edits) = named_edits(&trial, diagnostic) else {
+            continue;
+        };
+        let target = [key(diagnostic)];
+        let Some((outcome, ran)) = trial.run(&edits) else {
+            break;
+        };
+        let new_fault = edits
+            .iter()
+            .any(|e| caused(&ran.found, &trial.before, &e.path));
+        if (outcome.solves(&target) || outcome.gone(&target) && !new_fault)
+            && let Some(diagnostic) = found.get_mut(i)
+        {
+            diagnostic.fixes = offered(vec![(edits, outcome)]);
+        }
+    }
+}
+
+fn named_edits(trial: &Trial<'_>, diagnostic: &Diagnostic) -> Option<Vec<Edit>> {
+    let subject = diagnostic.subjects.first()?;
+    let path = subject.path.as_deref()?;
+    if diagnostic.code() != Code::S005 || path.rsplit('.').next() != Some("color") {
+        return None;
+    }
+    let span = subject.location?.span();
+    let written = trial.source.get(span.start()..span.end())?;
+    let value = written.trim_matches(['"', '\'']);
+    let value = match value.strip_prefix('#') {
+        Some(hex) if hex.len() == 3 => {
+            let long: String = hex.chars().flat_map(|c| [c, c]).collect();
+            format!("#{}", long.to_ascii_uppercase())
+        }
+        Some(_) => value.to_owned(),
+        None if value.starts_with("oklch(") => value.to_owned(),
+        None => return None,
+    };
+    let tympan_source::Written { entries, after } = tympan_source::stated_colors(trial.source)?;
+    let known = entries
+        .iter()
+        .find(|(_, had)| had.eq_ignore_ascii_case(&value))
+        .map(|(name, _)| name.clone());
+    let new = known.is_none();
+    let name = known.or_else(|| {
+        let taken = |name: &str| entries.iter().any(|(had, _)| had == name);
+        std::iter::once("custom".to_owned())
+            .chain((2..=entries.len().saturating_add(2)).map(|n| format!("custom-{n}")))
+            .find(|name| !taken(name))
+    })?;
+    let mut edits = vec![trial.set(path, span, format!("\"{name}\""))];
+    if new {
+        let entry = format!("colors.{name}");
+        let quoted = format!("\"{value}\"");
+        edits.push(match after {
+            Some(after) => trial.add(&entry, after, quoted)?,
+            None => {
+                let end = trial.source.len();
+                let gap = if trial.source.ends_with('\n') {
+                    "\n"
+                } else {
+                    "\n\n"
+                };
+                let text = format!("{gap}[colors]\n{name} = {quoted}\n");
+                trial.edit(&entry, EditOp::Add, Span::new(end, end), Some(quoted), text)
+            }
+        });
+    }
+    Some(edits)
 }
 
 /// Whether an edit at `path` itself made one of the errors that were not there `before`: one at
@@ -1507,7 +1601,15 @@ fn caused(found: &[Diagnostic], before: &BTreeMap<Key, usize>, path: &str) -> bo
 
 /// The fixes that a diagnostic's own words suggest, each tried. `stopped` says that the run
 /// computed no scene.
-fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut [Diagnostic]) {
+/// Tries what a message suggests at the value or key it points to. With `file`, only for the
+/// diagnostics about that file, which `source` is.
+fn suggestions(
+    source: &str,
+    file: Option<&str>,
+    pipeline: &Pipeline<'_>,
+    stopped: bool,
+    found: &mut [Diagnostic],
+) {
     let mut trial = Trial {
         source,
         pipeline,
@@ -1525,6 +1627,9 @@ fn suggestions(source: &str, pipeline: &Pipeline<'_>, stopped: bool, found: &mut
             continue;
         };
         if diagnostic.cause.is_some() || diagnostic.severity() != Severity::Error {
+            continue;
+        }
+        if file.is_some_and(|f| diagnostic.subjects.first().is_none_or(|s| s.file != f)) {
             continue;
         }
         let message = &diagnostic.message;

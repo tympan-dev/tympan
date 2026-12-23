@@ -18,7 +18,10 @@ use crate::{markdown, themes};
 const GUIDE: &str = include_str!("../../../docs/guide.md");
 
 /// The guide's further parts, each read by name.
-const TOPICS: [(&str, &str); 1] = [("charts", include_str!("../../../docs/guide/charts.md"))];
+const TOPICS: [(&str, &str); 2] = [
+    ("charts", include_str!("../../../docs/guide/charts.md")),
+    ("kit", include_str!("../../../docs/guide/kit.md")),
+];
 
 /// What goes to standard output, and the exit status.
 #[derive(Debug)]
@@ -53,7 +56,10 @@ fn refused(file_name: &str, code: Code, message: String) -> Printed {
 pub fn execute(arguments: Vec<OsString>) -> Printed {
     match args::parse(arguments) {
         Ok(Command::Help) => text(USAGE.to_owned()),
-        Ok(Command::Version) => text(format!("tympan {VERSION}\n")),
+        Ok(Command::Version) => text(format!(
+            "tympan {VERSION}{}\n",
+            env!("TYMPAN_COMMIT_SUFFIX")
+        )),
         Ok(Command::Guide(topic)) => guide(topic.as_deref()),
         Ok(Command::Explain(code)) => explain(&code),
         Ok(Command::Run(job)) => carry_out(&job),

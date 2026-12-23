@@ -59,7 +59,7 @@ pub(crate) fn snap(
     // Snapping moves a chart's labels and rules, never its data: what a label must not touch is
     // asked again on the grid.
     if let (Some(chart), Ok((drawing, _))) = (figure.chart(), &attempted)
-        && let Ok(on_grid) = snapped_scene(placed.scene(), placed.drawing(), drawing, across)
+        && let Ok(on_grid) = grid_scene(placed.scene(), placed, drawing, across)
         && tympan_chart::findings(figure, chart, &on_grid, placed.items(), drawing)
             .iter()
             .any(|d| d.severity() == Severity::Error)
@@ -166,7 +166,7 @@ fn attempt(
     if let Ok(admitted) = admit(scene.clone()) {
         scene.allows = allows::resolve(figure, placed.items(), &check(&admitted)).allows;
     }
-    let on_grid = snapped_scene(&scene, placed.drawing(), &drawing, pixels)?;
+    let on_grid = grid_scene(&scene, placed, &drawing, pixels)?;
     let mut problems: Vec<Problem> = merged(&scene, &on_grid)
         .into_iter()
         .map(|(a, b)| Problem::Merged(a, b))
@@ -186,6 +186,21 @@ fn attempt(
         Err(_) => return Err(ExportError::TooSmall),
     }
     Ok((drawing, problems))
+}
+
+/// The scene of the snapped drawing, with its lines where that drawing has them: only charts
+/// have strokes, and only the chart stage knows them.
+fn grid_scene(
+    scene: &Scene,
+    placed: &Placed,
+    drawing: &Drawing,
+    pixels: i32,
+) -> Result<Scene, ExportError> {
+    let mut on_grid = snapped_scene(scene, placed.drawing(), drawing, pixels)?;
+    if !scene.strokes.is_empty() {
+        on_grid.strokes = tympan_chart::stroke::of_scene(drawing);
+    }
+    Ok(on_grid)
 }
 
 /// The pairs of items that are apart in `scene` and touch in `on_grid`.
@@ -371,7 +386,25 @@ fn findings(
             continue;
         }
         let mut diagnostic = Diagnostic::new(Code::X002, message);
-        for index in [Some(a), b].into_iter().flatten() {
+        // A stroke rule's group is not an item, nor is what such a rule names first.
+        let named_items = match what {
+            Some(Rule::LabelOnStroke) => [Some(a), None],
+            Some(Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent) => [None, None],
+            Some(
+                Rule::OutsideCanvas
+                | Rule::OutsideParent
+                | Rule::BoxOverlap
+                | Rule::LabelOverflow
+                | Rule::LabelCollision
+                | Rule::EdgeThroughBox
+                | Rule::EdgeOverlap
+                | Rule::EdgeOverLabel
+                | Rule::RouteBroken
+                | Rule::UnusedAllow,
+            )
+            | None => [Some(a), b],
+        };
+        for index in named_items.into_iter().flatten() {
             if let Some(subject) = items.get(index).and_then(|item| subject(figure, item)) {
                 diagnostic.subjects.push(subject);
             }
@@ -478,6 +511,66 @@ fn internal(figure: &Figure, message: String) -> Diagnostic {
 mod tests {
     use super::*;
     use tympan_kernel::Rect;
+
+    /// The charts of `examples/`, which are the goldens, and four that put other text at the
+    /// edges: a value axis with a title, lines and bands with names, long series names, lying
+    /// bars with their values and totals, and values under zero.
+    const CHARTS: [&str; 6] = [
+        include_str!("../../../examples/chart.toml"),
+        include_str!("../../../examples/bars.toml"),
+        "[figure]\ntitle = \"T\"\nalt = \"A.\"\n[chart.c]\nx = \"h\"\ny = { title = \
+         \"Metres of water\" }\nseries = [{ column = \"a\", label = \"The mill pond\" }, { \
+         column = \"b\" }]\nlines = [{ y = 4, label = \"Top of the sluice gate {y}\" }]\nbands \
+         = [{ x = [1, 2], label = \"Grinding\" }, { y = [0, 1], label = \"Mud\" }]\n\
+         [chart.c.data]\nh = [1, 2, 3, 4000]\na = [5, 4, 3, 12345]\nb = [1, 2, 3, 4]\n",
+        "[figure]\ntitle = \"T\"\nalt = \"A.\"\n[chart.c]\nkind = \"bar\"\nhorizontal = \
+         true\nstack = true\nx = \"k\"\nseries = [{ column = \"a\" }, { column = \"b\" \
+         }]\nbands = [{ x = [\"Two\", \"Two\"], label = \"The week of the fair\" }]\n\
+         [chart.c.data]\nk = [\"One\", \"Two\"]\na = [5000, 4000]\nb = [1000, 2345]\n",
+        "[figure]\ntitle = \"T\"\nalt = \"A.\"\n[chart.c]\nkind = \"bar\"\nx = \"k\"\n\
+         series = [{ column = \"a\", label = \"Harbour branch\" }, { column = \"b\", label = \
+         \"Hill\" }]\nlines = [{ y = 4000, label = \"Target for the year\" }]\n\
+         [chart.c.data]\nk = [\"One\", \"Two\"]\na = [5000, 4000]\nb = [1000, -2345]\n",
+        "[figure]\ntitle = \"T\"\nalt = \"A.\"\n[chart.c]\nx = \"d\"\nseries = [{ column \
+         = \"a\", label = \"Readings at the weir\" }]\n[chart.c.data]\nd = [\"2026-03-01\", \
+         \"2026-09-30\"]\na = [-5, 7]\n",
+    ];
+
+    /// Every chart that passes is exported at every width from `from` up to `past`: snapping
+    /// to whole pixels finds nothing, so text at a chart's edge has the room it needs.
+    fn every_width(from: u32, past: u32) {
+        let kit = tympan_kit::builtin("light").expect("a kit");
+        let fonts = Fonts::new(&kit.fonts);
+        for source in CHARTS {
+            let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+            let chart = figure.chart().expect("a chart");
+            let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
+            let failed: Vec<u32> = (from..past)
+                .filter(|&w| snap(&figure, &placed, Some(w), 1).is_err())
+                .collect();
+            assert_eq!(failed, Vec::<u32>::new(), "{}", chart.name.value);
+        }
+    }
+
+    #[test]
+    fn charts_export_from_600_pixels() {
+        every_width(600, 850);
+    }
+
+    #[test]
+    fn charts_export_from_850_pixels() {
+        every_width(850, 1100);
+    }
+
+    #[test]
+    fn charts_export_from_1100_pixels() {
+        every_width(1100, 1350);
+    }
+
+    #[test]
+    fn charts_export_from_1350_to_1600_pixels() {
+        every_width(1350, 1601);
+    }
 
     /// Two boxes and two labels that were apart and touch on the grid are reported; a line's
     /// pairs are the checker's to report.

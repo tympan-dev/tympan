@@ -10,6 +10,7 @@
 pub mod allows;
 pub mod catalogue;
 mod changes;
+mod colors;
 mod contrast;
 mod crossing;
 mod detour;
@@ -17,6 +18,7 @@ pub mod embed;
 pub mod findings;
 pub mod fixes;
 mod gaps;
+mod kits;
 pub mod markdown;
 pub mod mdreport;
 mod meets;

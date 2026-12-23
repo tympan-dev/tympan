@@ -204,7 +204,7 @@ fn luminance(c: Rgb8) -> f64 {
         if v <= 0.04045 {
             v / 12.92
         } else {
-            ((v + 0.055) / 1.055).powf(2.4)
+            libm::pow((v + 0.055) / 1.055, 2.4)
         }
     };
     0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
@@ -363,7 +363,7 @@ fn seen(c: Rgb8, sight: &[[f64; 3]; 3]) -> [f64; 3] {
         if v <= 0.04045 {
             v / 12.92
         } else {
-            ((v + 0.055) / 1.055).powf(2.4)
+            libm::pow((v + 0.055) / 1.055, 2.4)
         }
     };
     let rgb = [linear(c.r), linear(c.g), linear(c.b)];
@@ -371,9 +371,9 @@ fn seen(c: Rgb8, sight: &[[f64; 3]; 3]) -> [f64; 3] {
         let sum: f64 = row.iter().zip(rgb).map(|(m, v)| m * v).sum();
         sum.clamp(0.0, 1.0)
     });
-    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
-    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
-    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    let l = libm::cbrt(0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b);
+    let m = libm::cbrt(0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b);
+    let s = libm::cbrt(0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b);
     [
         0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s,
         1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s,
@@ -650,6 +650,86 @@ fn k006_an_unknown_theme() {
     assert_eq!(faults.len(), 1);
     assert_eq!(summary(&faults[0]), at(Code::K006, "theme"));
     assert!(faults[0].message.contains("`dark`") && faults[0].message.contains("light"));
+}
+
+// ---------------------------------------------------------------- [colors]
+
+/// A kit that is one file over the built-in one.
+struct One(&'static str);
+
+impl KitFiles for One {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        (path == "kit.toml").then(|| self.0.as_bytes().to_vec())
+    }
+}
+
+/// A figure or a kit may name a colour of its own, so a later release must not take a name:
+/// within `kit = 1` the built-in kit has these roles and no others.
+#[test]
+fn the_builtin_kit_gains_no_colour_role() {
+    for theme in ["light", "dark"] {
+        let kit = builtin(theme).expect(theme);
+        let names: Vec<&str> = kit.colors.keys().map(Name::as_str).collect();
+        assert_eq!(
+            names,
+            [
+                "blue", "cyan", "green", "iris", "jade", "orange", "panel", "pink", "red", "slate"
+            ]
+        );
+    }
+}
+
+#[test]
+fn a_kit_states_colours_by_one_value_and_takes_toml_1_1() {
+    let files = One(
+        "kit = 1\nname = \"house\"\nextends = \"tympan\"\ncolors = {\n  brand = \"#B4530F\",\n}\n",
+    );
+    let kit = resolve(&files, "light").expect("a kit with [colors]");
+    let brand = role(&kit, "brand");
+    assert_eq!(hex(brand.line), "#B4530F");
+    assert!(contrast(brand.text, brand.fill) >= 4.5);
+    assert!(contrast(kit.paper, brand.solid) >= 4.5);
+    let dark = resolve(&files, "dark").expect("in every theme");
+    assert!(contrast(role(&dark, "brand").line, dark.paper) >= 4.5);
+}
+
+/// A kit with its own paper may ask more or less of a line.
+#[test]
+fn a_theme_states_how_far_a_colour_line_stands_from_its_paper() {
+    let files = One(
+        "kit = 1\nname = \"house\"\nextends = \"tympan\"\ncolors = { brand = \"#B4530F\" }\n[theme.dark]\nline_contrast = 3\n",
+    );
+    let kit = resolve(&files, "dark").expect("a floor of 3");
+    assert_eq!(hex(role(&kit, "brand").line), "#B4530F");
+    let files =
+        One("kit = 1\nname = \"house\"\nextends = \"tympan\"\n[theme.dark]\nline_contrast = 9\n");
+    let faults = resolve(&files, "dark").expect_err("out of range");
+    assert_eq!(
+        summary(&faults[0]),
+        at(Code::K005, "theme.dark.line_contrast")
+    );
+}
+
+#[test]
+fn a_kit_colour_may_not_take_a_name_or_a_table() {
+    let files = One(
+        "kit = 1\nname = \"house\"\nextends = \"tympan\"\n[colors]\nb = { light = \"#000000\" }\nblue = \"#123456\"\nc = \"#F60\"\n",
+    );
+    let faults = resolve(&files, "light").expect_err("three faults");
+    let found: Vec<_> = faults.iter().map(summary).collect();
+    assert_eq!(
+        found,
+        [
+            at(Code::K005, "colors.b"),
+            at(Code::K003, "colors.blue"),
+            at(Code::K004, "colors.c"),
+        ]
+    );
+    assert!(
+        faults[2].message.contains("#FF6600"),
+        "{}",
+        faults[2].message
+    );
 }
 
 // ---------------------------------------------------------------- extending

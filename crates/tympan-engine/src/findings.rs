@@ -635,9 +635,18 @@ impl Run<'_> {
             Rule::EdgeOverlap => self.edge_overlap(finding),
             Rule::EdgeOverLabel => self.edge_over_label(finding),
             Rule::RouteBroken => self.route_broken(finding),
-            // Strokes are a chart's, and the chart stage words what they break. One that gets
-            // here has no words yet, which fails the figure.
-            Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent | Rule::LabelOnStroke => None,
+            // Strokes are a chart's, and the chart stage words what they break.
+            Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent | Rule::LabelOnStroke => {
+                self.figure.chart().and_then(|chart| {
+                    tympan_chart::stroke_finding(
+                        self.figure,
+                        chart,
+                        self.scene,
+                        self.items,
+                        finding,
+                    )
+                })
+            }
             Rule::UnusedAllow => self.unused_allow(finding),
         }
     }

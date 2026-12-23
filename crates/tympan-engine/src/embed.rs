@@ -31,7 +31,8 @@ pub struct Image {
 pub struct Embedded {
     /// One to each theme asked for, in that order.
     pub images: Vec<Image>,
-    /// The report of the first theme that did not pass, else of the first theme.
+    /// The report of the first theme that did not pass, else of the first theme, with what the
+    /// others warn of.
     pub report: Report,
     /// The text for the image's `alt`: the figure's `alt`, else its `title`.
     pub alt: Option<String>,
@@ -50,6 +51,19 @@ impl DataFiles for Reading<'_> {
             .borrow_mut()
             .insert(path.to_owned(), bytes.clone());
         Some(bytes)
+    }
+
+    // The kit's files are in its own digest.
+    fn kit(&self, directory: &str) -> Result<(), String> {
+        self.files.kit(directory)
+    }
+
+    fn kit_file(&self, directory: &str, path: &str) -> Option<Vec<u8>> {
+        self.files.kit_file(directory, path)
+    }
+
+    fn kit_file_name(&self, directory: &str, path: &str) -> String {
+        self.files.kit_file_name(directory, path)
     }
 }
 
@@ -91,8 +105,7 @@ pub fn embed(
         read: RefCell::default(),
     };
     let mut images = Vec::new();
-    let mut first: Option<Report> = None;
-    let mut failed: Option<Report> = None;
+    let mut reports: Vec<(&str, Report)> = Vec::new();
     for &theme in themes {
         let options = Options {
             theme,
@@ -115,11 +128,7 @@ pub fn embed(
             let why = "The image could not be stamped, which is a bug in Tympan.";
             report = failure(file_name, Code::I001, why.to_owned());
         }
-        if !report.ok() {
-            failed.get_or_insert(report);
-        } else {
-            first.get_or_insert(report);
-        }
+        reports.push((theme, report));
         images.push(Image {
             theme: theme.to_owned(),
             digest,
@@ -127,14 +136,32 @@ pub fn embed(
             size: outcome.size,
         });
     }
-    let report = failed
-        .or(first)
+    let report = one_report(&reports)
         .unwrap_or_else(|| failure(file_name, Code::I001, "No theme was asked for.".to_owned()));
     Embedded {
         images,
         report,
         alt: alt(file_name, source, &data),
     }
+}
+
+/// The report of several themes: that of the first that did not pass, else of the first, with
+/// what the others warn of and the colours each draws other than written.
+fn one_report(reports: &[(&str, Report)]) -> Option<Report> {
+    let chosen = reports.iter().position(|(_, r)| !r.ok()).unwrap_or(0);
+    let mut report = reports.get(chosen)?.1.clone();
+    for (n, (theme, other)) in reports.iter().enumerate() {
+        if n != chosen {
+            report.add_warnings(other.diagnostics(), theme);
+        }
+    }
+    report.set_colors(
+        reports
+            .iter()
+            .flat_map(|(_, r)| r.colors().to_vec())
+            .collect(),
+    );
+    Some(report)
 }
 
 fn alt(file_name: &str, source: &[u8], data: &dyn DataFiles) -> Option<String> {

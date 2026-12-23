@@ -13,20 +13,7 @@ pub use tympan_kernel::INK_GAP;
 /// The most strokes of one scene.
 pub const MAX_STROKES: usize = 65_536;
 
-/// A straight piece of a line with its half width; a point when the ends are one.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Stroke {
-    /// One end.
-    pub a: Point,
-    /// The other.
-    pub b: Point,
-    /// Half the width, rounded up.
-    pub half: i32,
-    /// The scene item the line belongs to, which must hold its ink.
-    pub parent: Option<usize>,
-    /// What it is part of: a series, the gridlines, a mark.
-    pub group: usize,
-}
+pub use tympan_kernel::Stroke;
 
 /// Whether `room` is less than [`INK_GAP`] from the ink of `s`: segment `a b` meets the open
 /// rectangle `room` grown by `half + INK_GAP`. The separating axes are x, y and the segment's
@@ -111,6 +98,19 @@ pub fn clearing(s: Stroke, room: Rect) -> (i32, i32) {
 #[must_use]
 pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
     strokes_of(&drawing.ops)
+}
+
+/// The strokes of a drawing as a scene holds them: listed by group, each group in the order it
+/// was drawn. None past [`MAX_STROKES`], which the kernel would refuse and
+/// [`crate::findings`] reports.
+#[must_use]
+pub fn of_scene(drawing: &Drawing) -> Vec<Stroke> {
+    let mut all = strokes(drawing);
+    if all.len() > MAX_STROKES {
+        return Vec::new();
+    }
+    all.sort_by_key(|s| s.group);
+    all
 }
 
 /// The strokes of entries of a drawing.

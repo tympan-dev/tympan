@@ -6,12 +6,11 @@
 //!
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
-use crate::outlines;
 use std::collections::BTreeMap;
 
 use tympan_export::{SvgOptions, svg};
 use tympan_kernel::{Item, Role, Scene, admit, check};
-use tympan_kit::{BUILTIN_NAME, KitFiles, builtin, resolve};
+use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
     Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, PlacedGrid, PlacedItem, PlacedRoute,
@@ -27,8 +26,12 @@ use tympan_text::Fonts;
 
 use crate::allows;
 use crate::changes::{self, Laid};
+use crate::colors;
+use crate::contrast;
 use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
+use crate::kits;
+use crate::outlines;
 use crate::raster;
 use crate::report::build;
 use crate::taste;
@@ -158,7 +161,7 @@ pub fn run_against_with(
     data: &dyn DataFiles,
     options: &Options,
 ) -> Outcome {
-    let earlier = earlier(before, kit_files, options.theme);
+    let earlier = earlier(before, kit_files, data, options.theme);
     let mut also = Vec::new();
     let earlier = match earlier {
         Ok(earlier) => Some(earlier),
@@ -193,6 +196,7 @@ pub fn run_against_with(
 fn earlier<'a>(
     before: Before<'a>,
     kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
     theme: &str,
 ) -> Result<(Figure, Placed, &'a str), String> {
     let source = before
@@ -218,7 +222,7 @@ fn earlier<'a>(
     if figure.chart().is_some() {
         return Err("is a chart, and charts are not compared yet.".to_owned());
     }
-    let kit = kit_of(&figure, kit_files, theme).map_err(because)?;
+    let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
     let placed = tympan_layout::layout(&figure, &kit, &Fonts::new(&kit.fonts)).map_err(because)?;
     Ok((figure, placed, text))
 }
@@ -251,20 +255,22 @@ fn carried_out(
         Ok(figure) => figure,
         Err(mut found) => {
             if let Ok(text) = std::str::from_utf8(source) {
-                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, options.theme);
-                fixes::offer_for_source(text, &pipeline, &mut found);
+                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, data, options.theme);
+                fixes::offer_for_source(text, file_name, &pipeline, &mut found);
+                fixes::offer_named(text, &pipeline, &mut found);
             }
             return unlaid(info, found, also);
         }
     };
-    let kit = match kit_of(&figure, kit_files, options.theme) {
+    let kit = match kit_of(&figure, kit_files, data, options.theme) {
         Ok(kit) => kit,
         Err(more) => {
             let mut found = more;
             if let Ok(text) = std::str::from_utf8(source) {
-                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, options.theme);
-                fixes::offer_for_source(text, &pipeline, &mut found);
+                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, data, options.theme);
+                fixes::offer_for_source(text, file_name, &pipeline, &mut found);
             }
+            offer_for_kit(&figure, kit_files, data, options.theme, &mut found);
             return unlaid(info, found, also);
         }
     };
@@ -302,9 +308,41 @@ fn carried_out(
         };
         // Another theme may colour what the run's own does not.
         let themed = |theme: &str| {
-            let kit = kit_of(&figure, kit_files, theme).ok()?;
+            let kit = kit_of(&figure, kit_files, data, theme).ok()?;
             judged(&figure, &kit, &Fonts::new(&kit.fonts)).placed
         };
+        let kit_in = |theme: &str| kit_of(&figure, kit_files, data, theme).ok();
+        let drawn = |text: &[u8], theme: &str| {
+            let figure = parse(text).ok()?;
+            let kit = kit_of(&figure, kit_files, data, theme).ok()?;
+            let judged = judged(&figure, &kit, &Fonts::new(&kit.fonts));
+            let placed = judged.placed.as_ref()?;
+            Some(colors::Drawn {
+                passed: judged.found.iter().all(|d| d.severity() != Severity::Error),
+                lines: kit
+                    .colors
+                    .iter()
+                    .map(|(name, role)| (name.clone(), role.line))
+                    .collect(),
+                moved: colors::moved(&figure, &kit)
+                    .into_iter()
+                    .map(|(name, _)| name.clone())
+                    .collect(),
+                faint: contrast::findings(&figure, placed, theme).len(),
+                canvas: Some(canvas_of(placed)),
+            })
+        };
+        found.extend(colors::warnings(&figure, text, &kit, &drawn));
+        // Two stated colours can differ in one theme and come out alike in another.
+        if !figure.colors.is_empty() && figure.chart().is_some() {
+            for theme in kit.themes.iter().filter(|t| **t != kit.theme) {
+                let Some(other) = kit_in(theme) else {
+                    continue;
+                };
+                let more = judged(&figure, &other, &Fonts::new(&other.fonts)).found;
+                colors::add_alike(&mut found, more, theme);
+            }
+        }
         found.extend(taste::warnings(
             &figure,
             text.as_bytes(),
@@ -347,6 +385,7 @@ fn carried_out(
     if let Some(chart) = figure.chart() {
         report.set_charts(vec![tympan_chart::summary(chart)]);
     }
+    report.set_colors(colors::moves(&figure, &kit));
     if options.geometry {
         report.set_geometry(geometry(&figure, &placed));
     }
@@ -463,13 +502,14 @@ pub(crate) fn unplaced(found: Vec<Diagnostic>) -> Ran {
 fn candidate(
     parsed: Result<Figure, Vec<Diagnostic>>,
     kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
     theme: &str,
 ) -> Ran {
     let figure = match parsed {
         Ok(figure) => figure,
         Err(found) => return unplaced(found),
     };
-    match kit_of(&figure, kit_files, theme) {
+    match kit_of(&figure, kit_files, data, theme) {
         Ok(kit) => ran(judged(&figure, &kit, &Fonts::new(&kit.fonts))),
         Err(found) => unplaced(found),
     }
@@ -537,10 +577,11 @@ fn of_file(file_name: &str, code: Code, message: String) -> Diagnostic {
     diagnostic
 }
 
-/// The kit of a run: the files given, else the built-in one if the figure names no other.
+/// The kit of a run: its files (`kits::files`) with the figure's `[colors]` added.
 fn kit_of(
     figure: &Figure,
     kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
     theme: &str,
 ) -> Result<Kit, Vec<Diagnostic>> {
     let theme = match (theme, &figure.theme) {
@@ -548,26 +589,54 @@ fn kit_of(
         ("", None) => DEFAULT_THEME,
         (given, _) => given,
     };
-    if let Some(files) = kit_files {
-        return resolve(files, theme).map_err(|found| themed(figure, found));
+    let files = kits::files(figure, kit_files, data)?;
+    let stated: Vec<(&Name, &str)> = figure
+        .colors
+        .iter()
+        .map(|c| (&c.name.value, c.value.value.as_str()))
+        .collect();
+    let (kit, refused) =
+        resolve_with(&files, theme, &stated).map_err(|found| themed(figure, found))?;
+    let found: Vec<Diagnostic> = refused
+        .into_iter()
+        .filter_map(|(at, why)| colors::refused(figure, figure.colors.get(at)?, &why))
+        .collect();
+    if found.is_empty() {
+        Ok(kit)
+    } else {
+        Err(found)
     }
-    if let Some(declared) = &figure.kit
-        && declared.value != BUILTIN_NAME
-    {
-        let mut diagnostic = Diagnostic::new(
-            Code::K001,
-            format!(
-                "The figure names the kit '{}', and no kit files were given; the built-in kit is \
-                 '{BUILTIN_NAME}'. Pass the kit's directory with --kit.",
-                declared.value
-            ),
-        );
-        diagnostic
-            .subjects
-            .push(figure.subject(None, &declared.path, declared.span));
-        return Err(vec![diagnostic]);
+}
+
+/// The fixes of a kit's own faults: edits of its `kit.toml`, each tried like a figure's, and
+/// named with the file they edit.
+fn offer_for_kit(
+    figure: &Figure,
+    kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
+    theme: &str,
+    found: &mut [Diagnostic],
+) {
+    let Ok(files) = kits::files(figure, kit_files, data) else {
+        return;
+    };
+    let name = files.name_of(KIT_FILE);
+    let text = files.read(KIT_FILE);
+    let Some(Ok(text)) = text.as_deref().map(std::str::from_utf8) else {
+        return;
+    };
+    let pipeline = |text: &[u8]| {
+        let changed = kits::Changed { files, text };
+        candidate(Ok(figure.clone()), Some(&changed), data, theme)
+    };
+    fixes::offer_for_source(text, &name, &pipeline, found);
+    for diagnostic in found {
+        if diagnostic.subjects.first().is_some_and(|s| s.file == name) {
+            for fix in &mut diagnostic.fixes {
+                fix.edit_file(&name);
+            }
+        }
     }
-    builtin(theme).map_err(|found| themed(figure, found))
 }
 
 /// An unknown theme that the figure names is pointed at in the figure.

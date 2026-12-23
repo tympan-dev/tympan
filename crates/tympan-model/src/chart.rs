@@ -20,11 +20,34 @@ const MAX_DIGITS: u32 = 15;
 /// The decimal places a [`Number`] holds.
 const PLACES: u32 = 12;
 
-/// The data files beside a figure. The edge implements it over the figure's directory.
+/// The files beside a figure: the data of its charts and the kit it names. The edge implements
+/// it over the figure's directory.
 pub trait DataFiles {
     /// The bytes of the file at `path`, or `None` when there is none. A caller only asks for a
     /// relative path without `..`, empty parts or backslashes.
     fn read(&self, path: &str) -> Option<Vec<u8>>;
+
+    /// Opens the kit directory that `[figure] kit` names, by a relative path that may hold `..`.
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot be used: there are no files, it leads where it may not, or it holds no kit.
+    fn kit(&self, directory: &str) -> Result<(), String> {
+        let _ = directory;
+        Err("no kit files were given. Pass the kit's directory with --kit.".to_owned())
+    }
+
+    /// The bytes of the file at `path` inside the kit `directory`, which [`DataFiles::kit`] has
+    /// opened. `path` has no `..`, empty parts or backslashes.
+    fn kit_file(&self, directory: &str, path: &str) -> Option<Vec<u8>> {
+        let _ = (directory, path);
+        None
+    }
+
+    /// How a report names the file at `path` inside the kit `directory`.
+    fn kit_file_name(&self, directory: &str, path: &str) -> String {
+        format!("{directory}/{path}")
+    }
 }
 
 /// No files: for a figure given as bytes alone.

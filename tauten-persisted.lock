@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "e5bf45a8bf092ded",
+        "item:crates/tympan-model/src/diag.rs": "8a488d4157a69ee4",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -160,6 +160,30 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "A new warning code, W010, joins the codes; no field of the report changes."
+        },
+        {
+          "disposition": "identical",
+          "to": "d51fb5cce2c1446c",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "The report gains the key colors, left out when no stated colour is drawn other than written; reports of figures without [colors] encode to the same bytes. New code W011."
+        },
+        {
+          "disposition": "identical",
+          "to": "ebda7381f03bfc5b",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "An edit gains the key file, left out for the figure itself; reports without a kit fix encode to the same bytes."
+        },
+        {
+          "disposition": "identical",
+          "to": "b6caa2bd6f197328",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "A function that adds another theme's warnings to a report; no field, key or value changes its form."
         }
       ]
     }

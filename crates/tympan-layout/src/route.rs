@@ -48,7 +48,7 @@ use crate::lanes;
 use crate::of_file;
 use crate::outline;
 use crate::overrides;
-use crate::place::{Arrangement, Measured, needed, there, written};
+use crate::place::{Arrangement, Measured, Sides as Border, needed, there, written};
 use crate::ports::{
     Bearing, Port as Slot, SidePorts, border, extent, opposite, side_key, sideways,
 };
@@ -2927,6 +2927,51 @@ fn containers(measured: &Measured<'_>, out: &Out, edge: &EdgeDecl) -> BTreeSet<u
         .collect()
 }
 
+/// What the labels of a plan's line keep out of. Where keeping out of the padding leaves a
+/// figure the checker refuses, and for a label the author offsets from its place, they are
+/// placed as if there were none.
+fn border_of(arrangement: &Arrangement, plan: &Plan<'_>) -> Border {
+    if plan.tight || plan.decl.label_offset.is_some() {
+        Border::default()
+    } else {
+        arrangement.border
+    }
+}
+
+/// The labels wanted next to the ends of a plan's route.
+fn ends_of<'a>(
+    measured: &'a Measured<'_>,
+    arrangement: &Arrangement,
+    plan: &Plan<'_>,
+    (edge, points): (usize, &'a [(i64, i64)]),
+) -> Vec<labels::Wanted<'a>> {
+    let pen = plan.pen;
+    [false, true]
+        .into_iter()
+        .filter_map(|to| {
+            let text = measured.ends.get(&(plan.number, to))?;
+            Some(labels::Wanted {
+                text,
+                color: plan.color.text,
+                edge,
+                number: plan.number,
+                points,
+                leg: 0,
+                home: None,
+                forced: None,
+                end: Some(to),
+                stroke: pen.width,
+                gap: pen.label_gap,
+                margin: pen.label_margin,
+                head: pen.head_length,
+                tail: pen.tail_length,
+                border: border_of(arrangement, plan),
+                side: None,
+            })
+        })
+        .collect()
+}
+
 /// The canvas with the kit's margin to the right of and below the lines that run through
 /// waypoints, as every other line has it. A waypoint outside the canvas does not grow it: it is
 /// more likely a slip than a wish, and the checker reports it.
@@ -3075,6 +3120,7 @@ fn label(
     let mut found = Vec::new();
     let mut canvas = around_waypoints(measured, arrangement.canvas, plans, geometry);
     let mut nudged = Vec::new();
+    let mut sides: BTreeMap<usize, (Option<bool>, bool)> = BTreeMap::new();
     for (edge, &p) in routed.iter().enumerate() {
         let Some(plan) = plans.get(p) else { continue };
         let (Some(text), Some(Some(points)), Some(&(leg, home))) = (
@@ -3125,8 +3171,23 @@ fn label(
             head: pen.head_length,
             tail: pen.tail_length,
             end: None,
+            border: border_of(arrangement, plan),
+            side: None,
         };
         let containers = containers(measured, out, plan.decl);
+        let ends = ends_of(measured, arrangement, plan, (edge, points));
+        let mut wanted = wanted;
+        if !ends.is_empty() && !plan.tight {
+            let within = |i| containers.contains(&i);
+            let (side, ends_first) = labels::together(out, &within, canvas, &wanted, &ends);
+            sides.insert(plan.number, (side, ends_first));
+            wanted.side = side;
+            if ends_first {
+                for end in &ends {
+                    labels::place(out, &within, &mut canvas, end);
+                }
+            }
+        }
         let index = out.items.len();
         labels::place(out, &|i| containers.contains(&i), &mut canvas, &wanted);
         if let Some(offset) = &plan.decl.label_offset
@@ -3136,31 +3197,18 @@ fn label(
             nudged.push(((index, pen.label_margin), by, containers));
         }
     }
-    // The labels of the ends go in once every edge's own label has its place.
+    // The labels of the ends go in once every edge's own label has its place, but for those of
+    // a line whose ends had to go first.
     for (edge, &p) in routed.iter().enumerate() {
         let (Some(plan), Some(Some(points))) = (plans.get(p), geometry.points.get(p)) else {
             continue;
         };
-        for to in [false, true] {
-            let Some(text) = measured.ends.get(&(plan.number, to)) else {
-                continue;
-            };
-            let pen = plan.pen;
-            let wanted = labels::Wanted {
-                text,
-                color: plan.color.text,
-                edge,
-                number: plan.number,
-                points,
-                leg: 0,
-                home: None,
-                forced: None,
-                end: Some(to),
-                stroke: pen.width,
-                gap: pen.label_gap,
-                margin: pen.label_margin,
-                head: pen.head_length,
-                tail: pen.tail_length,
+        let chosen = sides.get(&plan.number).copied();
+        for wanted in ends_of(measured, arrangement, plan, (edge, points)) {
+            let wanted = match chosen {
+                Some((_, true)) => continue,
+                Some((side, false)) => labels::Wanted { side, ..wanted },
+                None => wanted,
             };
             let containers = containers(measured, out, plan.decl);
             labels::place(out, &|i| containers.contains(&i), &mut canvas, &wanted);
@@ -3178,22 +3226,35 @@ fn label(
 /// figure is placed without. Then boxes with room in their rows are moved level with what
 /// they are joined to, when that costs no crossing and no bend.
 pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, Vec<Diagnostic>> {
-    // Each way of choosing is tried with air beside upright labels and, where the checker
-    // refuses that, without: air never refuses a figure.
+    // Each way of choosing is tried with room and care for labels (air beside upright ones, the
+    // padding kept, one side for the three of a line) and, where the checker refuses that,
+    // without: none of these refuses a figure.
     let mut kind = Kind::default();
-    let mut placed = place_as(measured, kind, None, work);
-    let labelled = measured.figure.edges.iter().any(|e| e.label.is_some());
+    let mut padded = (0, 0);
+    let mut placed = place_as(measured, kind, None, &mut padded, work);
+    let labelled = measured
+        .figure
+        .edges
+        .iter()
+        .any(|e| e.label.is_some() || e.from_label.is_some() || e.to_label.is_some());
     for (plain, hugs) in [(false, false), (false, true), (true, true)] {
         for tight in [false, true] {
             if placed.as_ref().is_ok_and(passes) || *work > ROUTING_LIMIT {
                 break;
             }
-            let other = Kind { plain, hugs, tight };
+            let other = Kind {
+                plain,
+                hugs,
+                tight,
+                room: (0, 0),
+                settled: false,
+            };
             if other == Kind::default() || (tight && !labelled) {
                 continue;
             }
-            match place_as(measured, other, None, work) {
-                Ok(found) if passes(&found) => (placed, kind) = (Ok(found), other),
+            let mut its = (0, 0);
+            match place_as(measured, other, None, &mut its, work) {
+                Ok(found) if passes(&found) => (placed, kind, padded) = (Ok(found), other, its),
                 _ => {}
             }
         }
@@ -3205,10 +3266,25 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
     // it is tried whether or not the other passes.
     let first = placed.as_ref().ok().filter(|p| passes(p));
     let mut moved = false;
-    match place_as(measured, kind, Some(&mut moved), work) {
+    let mut its = (0, 0);
+    let placed = match place_as(measured, kind, Some(&mut moved), &mut its, work) {
         Ok(level) if moved && passes(&level) && first.is_none_or(|f| no_worse(&level, f)) => {
+            (padded, kind.settled) = (its, true);
             Ok(level)
         }
+        _ => placed,
+    };
+    // A label that found no place inside the padding is given room there.
+    if padded == (0, 0) || *work > ROUTING_LIMIT || !placed.as_ref().is_ok_and(passes) {
+        return placed;
+    }
+    let roomy = Kind {
+        room: padded,
+        ..kind
+    };
+    let level = kind.settled.then_some(&mut moved);
+    match place_as(measured, roomy, level, &mut its, work) {
+        Ok(found) if passes(&found) => Ok(found),
         _ => placed,
     }
 }
@@ -3220,8 +3296,13 @@ struct Kind {
     plain: bool,
     /// Straight lines may come as near a corner as a port may.
     hugs: bool,
-    /// Upright labels get the room that keeps them clear, and no more.
+    /// Labels get what keeps them clear, and no more.
     tight: bool,
+    /// Room kept free left of and above the figure's grid, for a label that stood in the
+    /// padding there, where the figure cannot grow by itself.
+    room: (i32, i32),
+    /// Whether the boxes were moved level with what they are joined to.
+    settled: bool,
 }
 
 /// Whether `a` has no more crossings than `b`, and no more legs.
@@ -3293,8 +3374,15 @@ fn passes(placed: &Placed) -> bool {
 
 fn place_as(
     measured: &Measured<'_>,
-    Kind { plain, hugs, tight }: Kind,
+    Kind {
+        plain,
+        hugs,
+        tight,
+        room,
+        settled: _,
+    }: Kind,
     level: Option<&mut bool>,
+    padded: &mut (i32, i32),
     work: &mut u64,
 ) -> Result<Placed, Vec<Diagnostic>> {
     let mut plans = plans(measured, plain)?;
@@ -3318,8 +3406,22 @@ fn place_as(
         .collect();
     let mut moved = false;
     let settles = level.is_some();
+    let arrange = |demand: &Demand, held| {
+        let mut demand = demand.clone();
+        if room != (0, 0) {
+            demand.require_lanes(
+                None,
+                Insets {
+                    left: room.0,
+                    top: room.1,
+                    ..Insets::default()
+                },
+            );
+        }
+        measured.arrange(&demand, held)
+    };
     if settles {
-        let mut arrangement = measured.arrange(&Demand::default(), false)?;
+        let mut arrangement = arrange(&Demand::default(), false)?;
         if settle::settle(measured, &mut arrangement, &level_lines) {
             turn_up(&arrangement, &mut plans);
         }
@@ -3333,7 +3435,7 @@ fn place_as(
     // plan moves only forward until the offsets are applied, which happens once.
     loop {
         let (arrangement, found, demand) = if let Some(demand) = &held {
-            let mut arrangement = measured.arrange(demand, true)?;
+            let mut arrangement = arrange(demand, true)?;
             if settles {
                 moved |= settle::settle(measured, &mut arrangement, &level_lines);
             }
@@ -3344,7 +3446,7 @@ fn place_as(
             let mut demand = Demand::default();
             let mut round = 0_usize;
             loop {
-                let mut arrangement = measured.arrange(&demand, false)?;
+                let mut arrangement = arrange(&demand, false)?;
                 if settles {
                     moved |= settle::settle(measured, &mut arrangement, &level_lines);
                 }
@@ -3484,6 +3586,7 @@ fn place_as(
                     &found,
                     &routed,
                 )?;
+                *padded = in_padding(&out, arrangement.border);
                 if let Some(level) = level {
                     *level = moved;
                 }
@@ -3505,6 +3608,23 @@ fn unroomed(plan: &Plan<'_>, arrangement: &Arrangement, points: &[(i64, i64)]) -
         && points
             .iter()
             .any(|&(x, y)| x < 0 || y < 0 || x >= i64::from(canvas.x1) || y >= i64::from(canvas.y1))
+}
+
+/// How far, on whole units, the labels of edges reach into the padding on the left and at the
+/// top.
+fn in_padding(out: &Out, border: Border) -> (i32, i32) {
+    let reach = |into: &dyn Fn(Rect) -> i64| {
+        let labels = out
+            .items
+            .iter()
+            .filter(|item| item.role == Role::Label && item.edge.is_some());
+        let most = labels.map(|item| into(item.slot)).max().unwrap_or(0);
+        to_i32(up_whole(most.max(0)))
+    };
+    (
+        reach(&|slot| sub(border.left, i64::from(slot.x0))),
+        reach(&|slot| sub(border.top, i64::from(slot.y0))),
+    )
 }
 
 /// The answer when finding the routes takes too long: what had no route by then, and that the

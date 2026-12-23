@@ -169,6 +169,7 @@ codes! {
     S021 = Source 21 "A value of the data that cannot be used.";
     S022 = Source 22 "A column that the data does not have.";
     S023 = Source 23 "An earlier version that cannot be compared with.";
+    S024 = Source 24 "A colour name the kit already has.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -205,6 +206,7 @@ codes! {
     W008 = Taste 8 "Two series given colours that look alike.";
     W009 = Taste 9 "More data points than pixels to show them.";
     W010 = Taste 10 "A series of a chart hidden under another.";
+    W011 = Taste 11 "A stated colour drawn other than written.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -424,6 +426,9 @@ pub struct Edit {
     pub span: Span,
     /// What takes their place.
     pub text: String,
+    /// The file edited, left out for the figure itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
 }
 
 /// A canvas size ([diagnostics RFC, "The report"]).
@@ -477,6 +482,14 @@ impl Fix {
                 canvas,
             },
         }
+    }
+
+    /// Says that the edits are of `file`, not of the figure, in the edits and the title.
+    pub fn edit_file(&mut self, file: &str) {
+        for edit in &mut self.edits {
+            edit.file = Some(file.to_owned());
+        }
+        self.title = format!("{} in {file}", self.title);
     }
 
     /// What the change is, in words.
@@ -941,8 +954,26 @@ pub struct Report {
     geometry: Option<Geometry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     charts: Option<Vec<ChartSummary>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    colors: Vec<ColorMove>,
     #[serde(skip_serializing_if = "Comparison::not_asked")]
     changes: Comparison,
+}
+
+/// A colour of `[colors]` whose line is drawn other than written, because it would not be seen
+/// as written ([kit format, "[colors]"]). The colours are `#RRGGBB`.
+///
+/// [kit format, "[colors]"]: https://github.com/tympan-dev/tympan/blob/main/docs/spec/kit.md#colors
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ColorMove {
+    /// The name in `[colors]`.
+    pub name: String,
+    /// The value.
+    pub written: String,
+    /// The line as drawn.
+    pub drawn: String,
+    /// The theme it is drawn in.
+    pub theme: String,
 }
 
 /// The `changes` of a report: left out unless a comparison was asked for, and `null` when the
@@ -1008,6 +1039,7 @@ impl Report {
             artifacts: Vec::new(),
             geometry: None,
             charts: None,
+            colors: Vec::new(),
             changes: Comparison::NotAsked,
         }
     }
@@ -1073,6 +1105,40 @@ impl Report {
     /// Says what the figure's charts hold.
     pub fn set_charts(&mut self, charts: Vec<ChartSummary>) {
         self.charts = Some(charts);
+    }
+
+    /// Adds the warnings of the same figure in another theme, each one that no diagnostic here
+    /// is about already: by its code and subjects. `theme` is named in a message that names none.
+    /// Errors are left to the report of their own theme.
+    pub fn add_warnings(&mut self, more: &[Diagnostic], theme: &str) {
+        for diagnostic in more {
+            let known = self
+                .diagnostics
+                .iter()
+                .any(|d| d.code == diagnostic.code && d.subjects == diagnostic.subjects);
+            if diagnostic.severity() != Severity::Warning || known {
+                continue;
+            }
+            let mut diagnostic = diagnostic.clone();
+            diagnostic.cause = None;
+            if !diagnostic.message.contains(" theme") {
+                diagnostic.message = format!("In the {theme} theme: {}", diagnostic.message);
+            }
+            self.diagnostics.push(diagnostic);
+            self.counts.warning = self.counts.warning.saturating_add(1);
+        }
+        sort(&mut self.diagnostics);
+    }
+
+    /// The stated colours drawn other than written.
+    #[must_use]
+    pub fn colors(&self) -> &[ColorMove] {
+        &self.colors
+    }
+
+    /// Says which stated colours are drawn other than written.
+    pub fn set_colors(&mut self, colors: Vec<ColorMove>) {
+        self.colors = colors;
     }
 
     /// The comparison with an earlier version.

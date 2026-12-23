@@ -5,116 +5,12 @@
 //! a [`KitFiles`], which the edge implements over a directory; [`builtin`] reads the kit
 //! `tympan` that is compiled into the binary. Nothing here touches the file system.
 //!
-//! # The format, version 1
+//! # The format
 //!
-//! Lengths are scene units with at most three decimal places and must be a whole number of
-//! sub-units (1/1024 of a unit), so they are stored exactly. Unknown keys are faults.
+//! The format, version 1, is defined in [`docs/spec/kit.md`]: every table and key, the colour
+//! and symbol syntax, `[colors]` and the fault codes.
 //!
-//! ```toml
-//! kit = 1                    # the format version, always first
-//! name = "mine"
-//! extends = "tympan"         # optional: start from the built-in kit and override parts of it
-//!
-//! [font.sans]                # a font, named for the text roles
-//! file = "fonts/DMSans-Variable.ttf"
-//! sha256 = "8cd0..."         # of the file; a mismatch is K002
-//!
-//! [text.box]                 # a text role; `title`, `box`, `note`, `group`, `edge` are required
-//! font = "sans"
-//! size = 17
-//! weight = 600               # the variable font's weight, 1 to 1000
-//! optical_size = 14          # optional; absent, it follows `size`
-//! tracking = 0.125           # optional; added after every glyph, may be negative
-//! line_height = 22
-//! uppercase = false          # optional
-//! features = ["kern", "liga", "tnum=0"]   # optional OpenType features
-//!
-//! [box.plain]                # a box style; `plain` and `container` are required
-//! radius = 8
-//! stroke = 1                 # the border, drawn inside the box; 0 for none
-//! padding = [12, 20]         # one, two or four lengths, in the order of CSS
-//! color = "panel"            # optional: the colour role of a box that names none
-//! heading_gap = 12           # optional: between a container's heading and its grid
-//!
-//! [edge.default]             # an edge style; `default` is required
-//! stroke = 2
-//! corner = 8                 # the radius of a bend
-//! head = "arrow"             # or "none"
-//! head_length = 6            # optional, in strokes: the head grows with the stroke
-//! head_width = 5             # optional, in strokes
-//! label_gap = 6              # between a label and its line
-//! label_margin = 12          # optional: kept free at each end of the leg under a label
-//! dash = [6, 4]              # optional: a dash and a gap; absent, the line is solid
-//!
-//! [spacing]
-//! column_gap = 48
-//! row_gap = 36
-//! clearance = 12             # the least distance between unrelated boxes
-//! lane_pitch = 16            # between two routes in one channel
-//! margin = 28                # like `padding`
-//! title_gap = 24
-//!
-//! [theme.light]              # a theme: every colour of the kit, once
-//! paper = "#FFFFFF"          # a colour is #RRGGBB or oklch(L C H)
-//! ink = "oklch(0.24 0.045 270)"
-//! muted = "oklch(50% 0.035 265)"
-//! neutral = "slate"          # the colour role of a thing that names none
-//!
-//! [theme.light.derive]       # optional: how a role's tints are made from its base
-//! fill = { lightness = 0.96, chroma = 0.2 }   # an OKLCH lightness; a multiple of the base's chroma
-//! text = { lightness = 0.38, chroma = 0.62 }  # `line` has no rule here, so it is the base
-//!
-//! [theme.light.color.jade]   # a colour role: a base, or the three tints, or some of each
-//! base = "#00A887"
-//! line = "#009070"           # a tint that is given is used as written
-//! ```
-//!
-//! A second theme is another `[theme.<name>]` table with its own colours and `derive` rules;
-//! styles and text roles are shared. Every theme is checked whichever one is asked for.
-//!
-//! # Symbols
-//!
-//! ```toml
-//! [symbol.store]             # a box says `symbol = "store"`
-//! file = "symbols/store.svg"
-//! bounds = [-11, -11, 22, 22]   # x, y, width, height around the symbol's origin
-//! ports = { n = [0, -11], e = [10, 0], s = [0, 11], w = [-10, 0] }   # inside the bounds
-//! ```
-//!
-//! A symbol file is a subset of SVG in scene units. Anything outside it is refused (K007,
-//! naming the element): nothing is skipped or approximated.
-//!
-//! | Part | What is read |
-//! |---|---|
-//! | Elements | `svg` (the root, with the SVG `xmlns`), `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `defs` holding `linearGradient` and `stop` |
-//! | Painting | `fill`, `stroke`, `stroke-width`, `transform`, `id`; inherited through `g` |
-//! | Colours | `var(--fill)`, `var(--line)`, `var(--text)` (the tints of the box's colour role), `var(--paper)`, `var(--ink)` (the theme's), each with an optional `#RRGGBB` fallback for viewers of the file; `#RRGGBB` (the same in every theme); `none` |
-//! | Gradients | `x1`, `y1`, `x2`, `y2`, `gradientUnits="userSpaceOnUse"`, 2 to 16 stops with `offset` and `stop-color`; as a `fill` only |
-//! | Geometry | all path commands; `rx`, `ry`; every transform function; `viewBox` on the root only as the declared bounds |
-//! | XML | the XML declaration and comments |
-//!
-//! Strokes have butt caps and miter joins (limit 4) and fills the nonzero rule, SVG's
-//! defaults; those attributes cannot be written. Every shape but `line` states its `fill`,
-//! here or on a group, because SVG's default of black means nothing in a dark theme. A stroked
-//! shape may be moved, turned, mirrored and scaled alike in both directions, not stretched.
-//! What a shape paints, stroke and miters included, lies within the declared bounds: the
-//! checker knows a symbol by its bounds alone. A file is at most 64 KiB, 512 elements, 32
-//! deep and 4096 path steps; entities, document types and text are refused.
-//!
-//! Colours are compiled to sRGB here, in floating point (Ottosson's OKLab). An OKLCH colour
-//! that sRGB cannot show keeps its lightness and hue and loses chroma until it fits.
-//!
-//! # Faults
-//!
-//! | Code | Raised when |
-//! |---|---|
-//! | K001 | `kit.toml`, a font file, a symbol file or the kit named by `extends` is missing, or a path leaves the kit |
-//! | K002 | a font file's SHA-256 is not the one stated |
-//! | K003 | a text role names a font, or a style or theme a colour role, that is not there; or a required role is absent |
-//! | K004 | a colour is not `#RRGGBB` or `oklch(L C H)`, or a role has no way to get one of its tints |
-//! | K005 | `kit` is not 1, or the file is not a version 1 kit: TOML syntax, an unknown key, a wrong type, a missing key, a length that is not exact |
-//! | K006 | the kit has no theme of the name asked for |
-//! | K007 | a symbol file uses something outside the subset above, or paints outside its bounds |
+//! [`docs/spec/kit.md`]: https://github.com/tympan-dev/tympan/blob/main/docs/spec/kit.md
 //!
 //! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 
@@ -124,7 +20,10 @@ mod sha256;
 mod symbol;
 
 use tympan_model::diag::Diagnostic;
+use tympan_model::id::Name;
 use tympan_model::kit::Kit;
+
+pub use crate::read::Refused;
 
 /// The file every kit has ([source and kit RFC, "A kit"]).
 ///
@@ -150,6 +49,11 @@ pub trait KitFiles {
     /// The bytes of the file at `path`, or `None` when the kit has no such file. [`resolve`]
     /// only asks for paths without `..`, empty parts or backslashes.
     fn read(&self, path: &str) -> Option<Vec<u8>>;
+
+    /// How a report names the file at `path`.
+    fn name_of(&self, path: &str) -> String {
+        path.to_owned()
+    }
 }
 
 /// The files of the built-in kit `tympan` ([source and kit RFC, "A kit"]).
@@ -219,7 +123,26 @@ pub fn builtin(theme: &str) -> Result<Kit, Vec<Diagnostic>> {
 ///
 /// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 pub fn resolve(files: &dyn KitFiles, theme: &str) -> Result<Kit, Vec<Diagnostic>> {
-    read::resolve(files, theme)
+    read::resolve(files, theme, &[], &mut Vec::new())
+}
+
+/// A kit, and which of the stated colours it refused, by their place in the list.
+pub type Resolved = (Kit, Vec<(usize, Refused)>);
+
+/// [`resolve`] with a figure's `[colors]`, each a name and a value, added to every theme. The
+/// entries that are not used are given back by their place in `stated`, in order.
+///
+/// # Errors
+///
+/// As [`resolve`].
+pub fn resolve_with(
+    files: &dyn KitFiles,
+    theme: &str,
+    stated: &[(&Name, &str)],
+) -> Result<Resolved, Vec<Diagnostic>> {
+    let mut refused = Vec::new();
+    let kit = read::resolve(files, theme, stated, &mut refused)?;
+    Ok((kit, refused))
 }
 
 #[cfg(test)]
