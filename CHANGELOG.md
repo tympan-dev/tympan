@@ -7,6 +7,11 @@ on Linux x86_64 only.
 
 ### Added
 
+- The report of a PNG, GIF or snapped SVG says how large the type is in the file's pixels, and
+  how wide a border and a route are. A width asked for that brings type under 8 pixels (the kit's
+  `min_px`) is warned of (W014). `[figure.target]` takes a screen page, `width_px` with `min_px`
+  or without, beside the print pair
+  ([#191](https://github.com/tympan-dev/tympan/issues/191)).
 - `check --before` compares two versions of a chart: which series and rows came or went, how
   many values changed and the largest change, the axes, marked points and the labels that moved
   ([#128](https://github.com/tympan-dev/tympan/issues/128)).

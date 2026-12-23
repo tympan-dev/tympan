@@ -176,6 +176,7 @@ pub fn kit_parts() -> KitParts {
     };
     let dark = Rgb8 { r: 0, g: 0, b: 0 };
     KitParts {
+        min_px: 8 * 1024,
         name: "test".to_owned(),
         theme: "light".to_owned(),
         digest: "sha256:0".to_owned(),

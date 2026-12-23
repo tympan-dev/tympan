@@ -117,8 +117,12 @@ but by at most a quarter, neither holding an edge label, in a grid that states n
 axis, when pinning the gap was tried and makes them equal. W004: an edge over twice the distance between its ends that a tried
 change (without its `lane` or `via`, or with a lane when it has neither) draws in two thirds of
 the length with nothing else worse.
-G011 is `em * width_mm * 720 >= min_pt * canvas * 254` in exact
-integers; it is computed in the engine until the kernel has `print` (theorem T6).
+W014: shown at the width asked for, on the command line or as the figure's `width_px`, the
+smallest type is under the kit's `min_px`; a fix, where one is offered, was tried.
+G011 is `em * width_mm * 720 >= min_pt * canvas * 254`, or for a stated `min_px`
+`em * min(width_px, canvas) >= min_px * canvas`, in exact integers; it is computed in the engine
+until the kernel has `print` (theorem T6). For W005, W014 and G011 alike a line counts at the size
+it is set in: the scripts and fraction parts of math are not counted.
 
 - **Measurements are exact.** Numbers are scene units. Sub-units are 1/1024, so every value is an
   exact binary fraction and prints without rounding. **Messages are for reading**: a computed

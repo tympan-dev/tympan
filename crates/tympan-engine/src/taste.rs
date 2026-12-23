@@ -9,6 +9,7 @@ use tympan_model::diag::{Code, Diagnostic, Edit, Fix, Severity, Size, Units};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::{Align, Figure};
 use tympan_model::id::{ItemRef, Name};
+use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 
@@ -16,7 +17,7 @@ use crate::changes::crossed;
 use crate::findings::number;
 use crate::fixes::{apply, assign};
 use crate::pipeline::{canvas_of, routes};
-use crate::{contrast, crossing, detour, gaps};
+use crate::{contrast, crossing, detour, gaps, legible};
 
 /// The width a page shows a figure at, and the least height in its pixels that the text of a
 /// label should keep there.
@@ -44,7 +45,8 @@ impl Tries<'_> {
     }
 }
 
-/// The size of the smallest text in sub-units; headings and the title only when `all`.
+/// The size of the smallest text in sub-units; headings and the title only when `all`. A line
+/// counts at the size it is set in, as on a screen: its scripts are not counted.
 fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i64> {
     let heading = |what: Option<&ItemRef>| {
         let container = |name: &Name| {
@@ -64,7 +66,7 @@ fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i64> {
                 return None;
             };
             let counted = all || !heading(placed.items().get(op.item));
-            counted.then(|| line.runs().map(|run| i64::from(run.size)).min())?
+            counted.then(|| i64::from(line.em))
         })
         .min()
 }
@@ -85,7 +87,7 @@ fn tenths(numerator: i128, denominator: i128) -> String {
 /// G011: `[figure.target]` says how wide the figure is placed and how small its type may be
 /// there. The test is exact: `em * mm * 720 >= min_pt * canvas * 254`.
 pub(crate) fn target(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
-    let target = figure.target.as_ref()?;
+    let target = figure.target.as_ref()?.print.as_ref()?;
     let em = i128::from(smallest(figure, placed, true)?);
     let canvas = i128::from(placed.drawing().width);
     let (mm, min_pt) = (&target.width_mm, &target.min_pt);
@@ -121,6 +123,22 @@ pub(crate) fn target(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
         "widest_canvas",
         Units(i32::try_from(widest).unwrap_or(i32::MAX)),
     );
+    Some(diagnostic)
+}
+
+/// The screen page of `[figure.target]`: G011 where the figure states its own `min_px`, else
+/// W014 against the kit's floor. A figure narrower than the page is shown at its own size.
+pub(crate) fn screen(figure: &Figure, kit: &Kit, placed: &Placed) -> Option<Diagnostic> {
+    let screen = figure.target.as_ref()?.screen.as_ref()?;
+    let width = screen.width_px.value.min(placed.drawing().width);
+    let (floor, code, subject) = match &screen.min_px {
+        Some(min) => (min.value, Code::G011, min),
+        None => (kit.min_px, Code::W014, &screen.width_px),
+    };
+    let mut diagnostic = legible::small(figure, placed, width, floor)?.said(code, false);
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &subject.path, subject.span));
     Some(diagnostic)
 }
 

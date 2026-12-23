@@ -67,7 +67,7 @@ lane = "below"
 
 | Table | Keys |
 |---|---|
-| `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `math` (math between `$`: `tympan guide math`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_mm`, `min_pt`: G011 if type would be smaller) |
+| `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `math` (math between `$`: `tympan guide math`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_px`: the page's pixels, W014 if type is small there; with `min_px`, or on paper `width_mm` and `min_pt`: G011) |
 | `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`), `style`, `text` |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
 | `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
@@ -84,13 +84,13 @@ figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 $ tympan render figure.toml -o figure.png
 ```
 
-Without `--format text` you get JSON. Exit status 0: passed. 1: findings. 2: the input could
+State the page first: `target = { width_px = 830 }` (a README). Without `--format text` you get JSON. Exit status 0: passed. 1: findings. 2: the input could
 not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. `--theme dark`
 draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour
 (W004), small type (W005), a needless bend (W006), chart levels, colours or points too alike (W007
-to W011), a word set as math (W012), math without its key (W013). Do **open the PNG and look**.
+to W011), a word set as math (W012), math without its key (W013), type too small at the width asked for (W014). Do **open the PNG and look**.
 
 ## Choosing an arrangement
 
