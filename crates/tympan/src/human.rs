@@ -1,6 +1,8 @@
 //! `--format text`: the report for a person.
 
-use tympan_engine::{Diagnostic, Fix, Report, Severity};
+use tympan_engine::{
+    ChangeOp, Changes, Comparison, Diagnostic, Fix, Report, RouteChange, Severity, Units,
+};
 
 pub fn render(report: &Report) -> String {
     let counts = report.counts();
@@ -33,7 +35,155 @@ pub fn render(report: &Report) -> String {
         .artifacts()
         .iter()
         .map(|artifact| format!("wrote {}\n", artifact.path));
-    std::iter::once(head).chain(found).chain(written).collect()
+    let changed = match report.changes() {
+        Comparison::Made(changes) => compared(changes),
+        Comparison::Impossible => "\nchanges: nothing was compared\n".to_owned(),
+        Comparison::NotAsked => String::new(),
+    };
+    std::iter::once(head)
+        .chain(found)
+        .chain(std::iter::once(changed))
+        .chain(written)
+        .collect()
+}
+
+/// An exact number of 1024ths, for reading: at most two decimals.
+fn short(value: Units) -> String {
+    let text = format!("{:.2}", f64::from(value.0) / 1024.0);
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    if text == "-0" { "0" } else { text }.to_owned()
+}
+
+/// A displacement: `120 right, 4 up`.
+fn went(dx: Units, dy: Units) -> String {
+    let way = |v: Units, less: &str, more: &str| {
+        (v.0 != 0).then(|| {
+            let way = if v.0 < 0 { less } else { more };
+            format!("{} {way}", short(Units(v.0.saturating_abs())))
+        })
+    };
+    [way(dx, "left", "right"), way(dy, "up", "down")]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// `changes` for a person: the source, the canvas, what the edit names and what followed.
+fn compared(changes: &Changes) -> String {
+    if changes.same {
+        return format!("\nno changes against {}\n", changes.before);
+    }
+    let mut out = format!("\nchanges against {}:\n", changes.before);
+    let mut line = |text: String| {
+        out.push_str(&text);
+        out.push('\n');
+    };
+    let quoted = |v: &Option<String>| {
+        v.as_deref()
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    for change in &changes.source {
+        let path = &change.path;
+        line(match change.op {
+            ChangeOp::Set => format!(
+                "  source: {path} {} -> {}",
+                quoted(&change.old),
+                quoted(&change.new)
+            ),
+            ChangeOp::Add => format!("  source: {path} added {}", quoted(&change.new))
+                .trim_end()
+                .to_owned(),
+            ChangeOp::Remove => format!("  source: {path} removed {}", quoted(&change.old))
+                .trim_end()
+                .to_owned(),
+            ChangeOp::Move => format!("  source: {path} was {} before", quoted(&change.old)),
+        });
+    }
+    if let Some(canvas) = &changes.canvas {
+        line(format!(
+            "  canvas: {} x {} -> {} x {}",
+            short(canvas.before.width),
+            short(canvas.before.height),
+            short(canvas.after.width),
+            short(canvas.after.height)
+        ));
+    }
+    if !changes.added.is_empty() {
+        line(format!("  new: {}", changes.added.join(", ")));
+    }
+    if !changes.removed.is_empty() {
+        line(format!("  gone: {}", changes.removed.join(", ")));
+    }
+    for named in [true, false] {
+        let head = if named {
+            "  what the edit names:"
+        } else {
+            "  what followed:"
+        };
+        let moved = changes
+            .moved
+            .iter()
+            .filter(|m| m.named == named)
+            .map(|m| format!("    moved {}: {}", went(m.dx, m.dy), m.ids.join(", ")));
+        let resized = changes
+            .resized
+            .iter()
+            .filter(|r| r.named == named)
+            .map(|r| {
+                let (a, b) = (r.before, r.after);
+                let by = went(
+                    Units(b.x.0.saturating_sub(a.x.0)),
+                    Units(b.y.0.saturating_sub(a.y.0)),
+                );
+                let by = if by.is_empty() {
+                    by
+                } else {
+                    format!(", its corner {by}")
+                };
+                format!(
+                    "    resized {}: {} x {} -> {} x {}{by}",
+                    r.id,
+                    short(a.width),
+                    short(a.height),
+                    short(b.width),
+                    short(b.height)
+                )
+            });
+        // Routes that only stretched are one line; each of the others says what happened.
+        let stretched: Vec<&str> = changes
+            .routes
+            .iter()
+            .filter(|r| r.named == named && r.notes.is_empty())
+            .map(|r| r.id.as_str())
+            .collect();
+        let stretched = (!stretched.is_empty())
+            .then(|| format!("    same path, new lengths: {}", stretched.join(", ")));
+        let routes = changes
+            .routes
+            .iter()
+            .filter(|r| r.named == named && !r.notes.is_empty())
+            .map(|r| {
+                let what = match r.change {
+                    RouteChange::Rerouted => "rerouted",
+                    RouteChange::Reshaped => "reshaped",
+                    RouteChange::Crossing => "crossings of",
+                };
+                let notes = r.notes.join("; ");
+                format!("    {what} {} ({} -> {}): {notes}", r.id, r.from, r.to)
+            })
+            .chain(stretched);
+        let all: Vec<String> = moved.chain(resized).chain(routes).collect();
+        if !all.is_empty() {
+            line(head.to_owned());
+            all.into_iter().for_each(&mut line);
+        }
+    }
+    line(format!("  unmoved: {} other(s)", changes.unmoved));
+    out
 }
 
 pub fn described(diagnostic: &Diagnostic) -> String {

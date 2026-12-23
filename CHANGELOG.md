@@ -7,8 +7,34 @@ pre-release and Linux x86_64 only.
 
 The first render: figures of boxes, containers and edges between neighbours.
 
+### Changed
+
+- Figures with many edges route far faster, and draw the same. A figure whose routes would take
+  more than a fixed amount of work to find is refused with S016 within about a second instead of
+  running for minutes, and tried fixes are not run again for it
+  ([#79](https://github.com/tympan-dev/tympan/issues/79)).
+
+### Fixed
+
+- A route or an edge label could be drawn over the symbol in a container's heading and the
+  report said `ok`. The symbol is now kept clear like a text, and `--geometry` lists it as
+  `NAME.symbol` ([#75](https://github.com/tympan-dev/tympan/issues/75)).
+- Lines of one label, note or title no longer overlap when marks are stacked on a letter: the
+  line moves down as far as its ink needs. Ordinary text is set as before
+  ([#77](https://github.com/tympan-dev/tympan/issues/77)).
+- Numbers in layout messages show at most two decimals, needs rounded up and the room there is
+  rounded down, and values the figure states are shown as written.
+
 ### Added
 
+- [A guide for agents](docs/guide.md): how to write a figure, choose an arrangement, refine it
+  without disturbing the rest and read a report. `tympan guide` prints it
+  ([#85](https://github.com/tympan-dev/tympan/issues/85)).
+- `tympan check FIGURE --before OLD`: the report's `changes` says what differs from an earlier
+  source of the figure (`-` reads it from standard input): the values that changed, what moved,
+  one entry per displacement, what changed size, came or went, and which routes now run another
+  way or cross something else. It never changes the verdict. An earlier version that cannot be
+  used is S023 ([#44](https://github.com/tympan-dev/tympan/issues/44)).
 - The checker is proved sound for boxes and labels: when it reports nothing, every box and label
   is placed as the rules say, except where an `[[allow]]` names the pair. A scene now holds at
   most 65,536 exceptions, one for each violation an `[[allow]]` covers; past that nothing is

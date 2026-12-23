@@ -12,10 +12,14 @@ the owner's own decisions); the RFCs in `docs/rfcs/`; `docs/spec/`.
 ## State of the project
 
 The pipeline works end to end: a figure with boxes, containers, edges, labels, lanes and symbols
-is checked and drawn as SVG in the light and dark themes. The ten gallery figures
-(`gallery/tympan/`) draw completely. Nothing is released. README "Status" says what a user can do
-today, `docs/spec/kernel.md` what is proved, and the `0.1.0` milestone what is left; its
-description gives the order of the issues.
+is checked and drawn as SVG, snapped PNG and GIF in the light and dark themes, embedded in
+Markdown with a staleness check, and a failing report offers fixes that were tried. The ten
+gallery figures (`gallery/tympan/`) draw completely and the owner has said continue. Nothing is
+released. README "Status" says what a user can do today, `docs/spec/kernel.md` what is proved and
+`docs/spec/coverage.md` what is still missing beside D2 and Typst. The order of work is the
+roadmap issue (#103); each milestone description gives its goal, where to start, what can run at
+once and its exit. `Showcase` and `Upkeep` are milestones without a version that run beside the
+releases.
 
 ## Build and test
 
@@ -110,6 +114,7 @@ here.
 | `crates/tympan-source`, `-kit`, `-text`, `-layout`, `-chart`, `-export` | The stages (core), independent of each other |
 | `crates/tympan-engine` | The pipeline and the report (core) |
 | `crates/tympan` | `main` (edge) |
+| `docs/guide.md` | How an agent writes and refines a figure; `tympan guide` prints it and `crates/tympan/tests/guide.rs` runs every example, so a change of behaviour or output changes it too |
 | `docs/rfcs/` | Accepted designs; `docs/spec/decisions.md` the decision log; `docs/spec/kernel.md` what is proved |
 | `docs/prior/` | Notes and sources carried over from the Plate prototype |
 | `gallery/` | Ten invented figures as Tympan sources, with D2 and Typst baselines to compare against |

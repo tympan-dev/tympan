@@ -13,12 +13,15 @@
 //!
 //! A fix never removes a box or an edge, never changes a text a reader sees and never adds an
 //! `[[allow]]`. At most [`MAX_RUNS`] candidate figures are run for one report, and fewer for a
-//! large figure ([`budget`]). There is no clock: the same figure gets the same report.
+//! large figure ([`budget`]). Runs also stop once they have taken as much routing work as one
+//! figure may ([`ROUTING_LIMIT`]), the first run included: a figure that is slow to route is not
+//! run again and again. There is no clock: the same figure gets the same report.
 //!
 //! [diagnostics RFC, "Tried fixes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#tried-fixes
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use tympan_layout::ROUTING_LIMIT;
 use tympan_model::diag::{Code, Diagnostic, Edit, EditOp, Fix, Severity, Size, Subject};
 use tympan_model::figure::{Figure, Grid, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
@@ -59,6 +62,8 @@ pub struct Ran {
     pub canvas: Option<Size>,
     /// The width and height of each box as placed, in scene units rounded up.
     pub boxes: BTreeMap<Name, (i64, i64)>,
+    /// The routing work it took.
+    pub work: u64,
 }
 
 /// The pipeline as fixes are tried on it.
@@ -114,6 +119,8 @@ struct Trial<'a> {
     limit: usize,
     /// Where the report must stop.
     most: usize,
+    /// The routing work of the runs so far.
+    work: u64,
 }
 
 /// The source with `edits` made, `None` if they do not fit it.
@@ -135,12 +142,13 @@ pub fn apply(source: &str, edits: &[Edit]) -> Option<String> {
 impl Trial<'_> {
     /// Runs the figure with `edits` made; `None` when the budget is spent.
     fn run(&mut self, edits: &[Edit]) -> Option<(Outcome, Ran)> {
-        if self.runs >= self.limit.min(self.most) {
+        if self.runs >= self.limit.min(self.most) || self.work >= ROUTING_LIMIT {
             return None;
         }
         let text = apply(self.source, edits)?;
         self.runs = self.runs.saturating_add(1);
         let ran = (self.pipeline)(text.as_bytes());
+        self.work = self.work.saturating_add(ran.work);
         let after = errors(&ran.found);
         let clean = after
             .iter()
@@ -1061,6 +1069,7 @@ pub fn offer(
     source: &str,
     pipeline: &Pipeline<'_>,
     boxes: &BTreeMap<Name, (i64, i64)>,
+    work: u64,
     found: &mut [Diagnostic],
 ) {
     // Only what the arrangement causes is worth another run.
@@ -1081,6 +1090,7 @@ pub fn offer(
         runs: 0,
         limit: MAX_RUNS,
         most: budget(figure),
+        work,
     };
     let knobs = knobs(figure);
     let (mut groups, without) = grouped(&mut trial, figure, &knobs, found, &open);
@@ -1158,6 +1168,7 @@ pub fn offer_for_source(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diag
         runs: 0,
         limit: MAX_CAUSE_RUNS,
         most: MAX_CAUSE_RUNS,
+        work: 0,
     };
     for i in 0..found.len() {
         let Some(diagnostic) = found.get(i) else {

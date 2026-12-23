@@ -36,7 +36,10 @@ Also settled with the owner in the same discussion:
 - **Ground to cover** (owner, 2026-12-23): what D2 and Typst are used for in diagrams, while
   leading on correctness, vibrant and beautiful output, and work with agents. Tracked in
   [coverage](coverage.md).
-- **Charts** (owner, 2026-12-23): charts from data, line charts first, are part of Tympan.
+- **Charts** (owner, 2026-12-23): charts from data, line charts first, are part of Tympan. Series
+  are named at their line ends, with horizontal gridlines only and no frame.
+- **Math** (owner, 2026-12-23): math in labels is wanted, as a nice-to-have, after emphasis and
+  code (#95).
 - **Delegation.** Agents working on Tympan may accept RFCs, merge, and manage issues and
   milestones. The owner can overrule.
 
@@ -60,3 +63,5 @@ Proposals by the founding agent. Each is open to the owner's revision.
 | P12 | The built-in kit starts from DM Sans and Space Grotesk (SIL Open Font License) and the prototype's four-hue palette. | source and kit |
 | P13 | A declared type-size target that is not met is an error (G011), since the author stated the requirement. | diagnostics |
 | P14 | Edges may share a line by naming a `trunk`; lanes can name an inner gap (`row:2`, `column:3`); a self-loop is an edge from a box to itself; containers choose where their `heading` sits. Added after the gallery baselines (#15). | kernel, source and kit |
+| P15 | Charts: a label touching any line or point and bars not starting at zero are errors; labels are placed automatically; `[[allow]]` with a reason excuses one. | charts |
+| P16 | Charts are drawn with exact integer positions and nothing paints over data; slanted lines are checked by an exact stroke rule, tested outside the kernel until it is proved there. | charts |

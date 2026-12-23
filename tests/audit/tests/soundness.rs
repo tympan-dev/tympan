@@ -16,47 +16,6 @@ use tympan_engine::Want;
 /// when one of them stops showing, so that it is taken off the list.
 const KNOWN: &[Known] = &[
     Known {
-        issue: 75,
-        kind: "edge-symbol",
-        width: None,
-        source: r#"[figure]
-areas = """
-b0
-b1
-"""
-
-[box.b0]
-label = "x"
-areas = """
-b0-0 .
-"""
-
-[box.b0-0]
-label = "Harbour"
-
-[box.b1]
-label = "(draft) Bake"
-symbol = "queue"
-areas = """
-b1-0
-"""
-heading = "ne"
-
-[box.b1-0]
-label = "x"
-
-[[edge]]
-from = "b1-0"
-to = "b1-0"
-lane = "above"
-
-[[edge]]
-from = "b0-0"
-to = "b1-0"
-"#,
-        matches: of_a_container_symbol,
-    },
-    Known {
         issue: 76,
         kind: "flush-box",
         width: None,
@@ -176,9 +135,9 @@ to = "b4"
     Known {
         issue: 77,
         kind: "text-lines",
-        width: None,
-        source: "[figure]\nareas = \"a\"\n\n[box.a]\nlabel = \"gy\\nZ\u{302}\u{301}\u{308}\u{30a}\"\n",
-        matches: stacked_marks,
+        width: Some(51),
+        source: "[figure]\nareas = \"a\"\n\n[box.a]\nlabel = \"gjpqy\\nÅÉÎ Ž\"\n",
+        matches: lines_of_a_snapped_file,
     },
     Known {
         issue: 78,
@@ -324,11 +283,6 @@ struct Known {
     matches: fn(source: &str, finding: &str) -> bool,
 }
 
-fn of_a_container_symbol(_: &str, finding: &str) -> bool {
-    matches!(kind(finding), "edge-symbol" | "text-symbol")
-        && finding.contains("symbol of container")
-}
-
 fn touching_with_no_gap(_: &str, finding: &str) -> bool {
     kind(finding).starts_with("flush-")
 }
@@ -337,12 +291,13 @@ fn on_a_border(_: &str, finding: &str) -> bool {
     kind(finding) == "on-border"
 }
 
-/// Lines of one block, in a figure that stacks marks on a letter, or in a file snapped to under
-/// 600 pixels, where each baseline is rounded on its own.
-fn stacked_marks(source: &str, finding: &str) -> bool {
+/// Lines of one block in a snapped file, where each baseline is rounded on its own: under 600
+/// pixels, or at any width where marks stacked on a letter leave the lines little room. The
+/// plain file is kept clear by layout.
+fn lines_of_a_snapped_file(source: &str, finding: &str) -> bool {
     let marks = |c: char| ('\u{300}'..='\u{36f}').contains(&c);
     kind(finding) == "text-lines"
-        && (source.chars().any(marks) || snapped_to(finding).is_some_and(|w| w < 600))
+        && snapped_to(finding).is_some_and(|w| w < 600 || source.chars().any(marks))
 }
 
 /// A route that runs over itself in a file snapped to under 600 pixels.

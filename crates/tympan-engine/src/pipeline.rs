@@ -12,8 +12,8 @@ use tympan_export::{SvgOptions, svg};
 use tympan_kernel::{Item, Role, Scene, admit, check};
 use tympan_kit::{BUILTIN_NAME, KitFiles, builtin, resolve};
 use tympan_model::diag::{
-    Bounds, Code, Diagnostic, Geometry, KitInfo, PlacedItem, PlacedRoute, Report, RunInfo,
-    Severity, Size, Subject, Units,
+    Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, PlacedItem, PlacedRoute, Report,
+    RunInfo, Severity, Size, Subject, Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -24,7 +24,8 @@ use tympan_model::span::Located;
 use tympan_text::Fonts;
 
 use crate::allows;
-use crate::findings::{from_findings, tidy};
+use crate::changes::{self, Laid};
+use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
 use crate::raster;
 use crate::report::build;
@@ -104,6 +105,114 @@ pub fn run(
     kit_files: Option<&dyn KitFiles>,
     options: &Options,
 ) -> Outcome {
+    carried_out(file_name, source, kit_files, options, Vec::new()).outcome
+}
+
+/// An earlier version of a figure, to compare with.
+#[derive(Clone, Copy, Debug)]
+pub struct Before<'a> {
+    /// How the report names it.
+    pub name: &'a str,
+    /// Its source, or why it could not be read.
+    pub source: Result<&'a [u8], &'a str>,
+}
+
+/// [`run`], and in the report's `changes` what differs from an earlier version of the figure
+/// ([diagnostics RFC, "What changed since an earlier version"]). The comparison changes nothing
+/// else of the report. An earlier version that cannot be laid out is S023.
+///
+/// [diagnostics RFC, "What changed since an earlier version"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#what-changed-since-an-earlier-version
+#[must_use]
+pub fn run_against(
+    file_name: &str,
+    source: &[u8],
+    before: Before,
+    kit_files: Option<&dyn KitFiles>,
+    options: &Options,
+) -> Outcome {
+    let earlier = earlier(before, kit_files, options.theme);
+    let mut also = Vec::new();
+    let earlier = match earlier {
+        Ok(earlier) => Some(earlier),
+        Err(why) => {
+            let message = format!("Nothing was compared: the earlier version {why}");
+            also.push(of_file(before.name, Code::S023, message));
+            None
+        }
+    };
+    let Run { mut outcome, laid } = carried_out(file_name, source, kit_files, options, also);
+    let changes = match (earlier, laid, std::str::from_utf8(source)) {
+        (Some((figure, placed, text)), Some((now, at)), Ok(source)) => {
+            let old = Laid {
+                figure: &figure,
+                placed: &placed,
+                source: text,
+            };
+            let new = Laid {
+                figure: &now,
+                placed: &at,
+                source,
+            };
+            Comparison::Made(Box::new(changes::compare(before.name, old, new, routes)))
+        }
+        _ => Comparison::Impossible,
+    };
+    outcome.report.set_changes(changes);
+    outcome
+}
+
+/// The earlier version laid out, or the end of the sentence that says why it cannot be.
+fn earlier<'a>(
+    before: Before<'a>,
+    kit_files: Option<&dyn KitFiles>,
+    theme: &str,
+) -> Result<(Figure, Placed, &'a str), String> {
+    let source = before
+        .source
+        .map_err(|why| format!("could not be read: {why}."))?;
+    if source.iter().all(u8::is_ascii_whitespace) {
+        return Err("is empty.".to_owned());
+    }
+    let because = |found: Vec<Diagnostic>| {
+        let first = found.first();
+        let place = first
+            .and_then(|d| d.subjects.first())
+            .and_then(|s| s.location)
+            .map_or_else(String::new, |l| format!(" at its line {}", l.line()));
+        let said = first.map_or_else(String::new, |d| {
+            format!("{}{place}: {}", d.code(), d.message)
+        });
+        format!("cannot be laid out. {said}")
+    };
+    let figure = tympan_source::parse(before.name, source).map_err(because)?;
+    // It parsed, so it is UTF-8.
+    let text = std::str::from_utf8(source).map_err(|error| format!("is not UTF-8: {error}."))?;
+    let kit = kit_of(&figure, kit_files, theme).map_err(because)?;
+    let placed = tympan_layout::layout(&figure, &kit, &Fonts::new(&kit.fonts)).map_err(because)?;
+    Ok((figure, placed, text))
+}
+
+/// An outcome, and the figure as it was laid out, when it could be.
+struct Run {
+    outcome: Outcome,
+    laid: Option<(Figure, Placed)>,
+}
+
+/// [`run`], with diagnostics of the run that are not of the figure.
+fn carried_out(
+    file_name: &str,
+    source: &[u8],
+    kit_files: Option<&dyn KitFiles>,
+    options: &Options,
+    also: Vec<Diagnostic>,
+) -> Run {
+    let unlaid = |info: RunInfo, mut found: Vec<Diagnostic>, also: Vec<Diagnostic>| {
+        found.extend(also);
+        Run {
+            outcome: failed(info, found),
+            laid: None,
+        }
+    };
     let mut info = run_info(file_name);
     let figure = match tympan_source::parse(file_name, source) {
         Ok(figure) => figure,
@@ -112,7 +221,7 @@ pub fn run(
                 let pipeline = |text: &[u8]| candidate(file_name, text, kit_files, options.theme);
                 fixes::offer_for_source(text, &pipeline, &mut found);
             }
-            return failed(info, found);
+            return unlaid(info, found, also);
         }
     };
     let kit = match kit_of(&figure, kit_files, options.theme) {
@@ -121,7 +230,7 @@ pub fn run(
             let mut found = Vec::new();
             unchecked_target(&figure, &mut found);
             found.extend(more);
-            return failed(info, found);
+            return unlaid(info, found, also);
         }
     };
     info.kit = Some(KitInfo {
@@ -130,7 +239,11 @@ pub fn run(
         digest: kit.digest.clone(),
     });
     let fonts = Fonts::new(&kit.fonts);
-    let Judged { placed, mut found } = judged(&figure, &kit, &fonts);
+    let Judged {
+        placed,
+        mut found,
+        work,
+    } = judged(&figure, &kit, &fonts);
     info.canvas = placed.as_ref().map(canvas_of);
     let passed = found.iter().all(|d| d.severity() != Severity::Error);
     if !passed && let Ok(text) = std::str::from_utf8(source) {
@@ -140,10 +253,10 @@ pub fn run(
             Err(found) => unplaced(found),
         };
         let boxes = placed.as_ref().map(box_sizes).unwrap_or_default();
-        fixes::offer(&figure, text, &pipeline, &boxes, &mut found);
+        fixes::offer(&figure, text, &pipeline, &boxes, work, &mut found);
     }
     let Some(placed) = placed else {
-        return failed(info, found);
+        return unlaid(info, found, also);
     };
 
     let (mut artifact, mut size) = (None, None);
@@ -153,16 +266,20 @@ pub fn run(
             Err(more) => found.extend(more),
         }
     }
+    found.extend(also);
     let mut report = build(info, found);
     if options.geometry {
         report.set_geometry(geometry(&figure, &placed));
     }
     let artifact = artifact.filter(|_| report.ok());
     let size = size.filter(|_| artifact.is_some());
-    Outcome {
-        report,
-        artifact,
-        size,
+    Run {
+        outcome: Outcome {
+            report,
+            artifact,
+            size,
+        },
+        laid: Some((figure, placed)),
     }
 }
 
@@ -170,22 +287,22 @@ pub fn run(
 struct Judged {
     placed: Option<Placed>,
     found: Vec<Diagnostic>,
+    work: u64,
 }
 
 /// Lays the figure out and judges its scene: the whole of a check after the source and the kit.
 fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
     let mut found = Vec::new();
     unchecked_target(figure, &mut found);
-    let placed = match tympan_layout::layout(figure, kit, fonts) {
+    let (placed, work) = tympan_layout::layout_counted(figure, kit, fonts);
+    let placed = match placed {
         Ok(placed) => placed,
-        Err(mut more) => {
-            for diagnostic in &mut more {
-                diagnostic.message = tidy(&diagnostic.message);
-            }
+        Err(more) => {
             found.extend(more);
             return Judged {
                 placed: None,
                 found,
+                work,
             };
         }
     };
@@ -193,6 +310,7 @@ fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
     Judged {
         placed: Some(placed),
         found,
+        work,
     }
 }
 
@@ -210,12 +328,14 @@ fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
     let items = placed.scene().items.iter().zip(placed.items().iter());
     items
         .filter_map(|(item, what)| match what {
-            ItemRef::Box(name) => {
+            // A container's symbol goes by its name too.
+            ItemRef::Box(name) if item.role == Role::Box => {
                 let r = item.rect;
                 let size = (up(r.x1.saturating_sub(r.x0)), up(r.y1.saturating_sub(r.y0)));
                 Some((name.clone(), size))
             }
-            ItemRef::Figure
+            ItemRef::Box(_)
+            | ItemRef::Figure
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
             | ItemRef::Edge(_)
@@ -230,6 +350,7 @@ fn ran(judged: Judged) -> Ran {
         canvas: judged.placed.as_ref().map(canvas_of),
         boxes: judged.placed.as_ref().map(box_sizes).unwrap_or_default(),
         found: judged.found,
+        work: judged.work,
     }
 }
 
@@ -238,6 +359,7 @@ fn unplaced(found: Vec<Diagnostic>) -> Ran {
         found,
         canvas: None,
         boxes: BTreeMap::new(),
+        work: 0,
     }
 }
 
@@ -491,7 +613,10 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
         .iter()
         .zip(placed.items().iter())
         .map(|(item, what)| PlacedItem {
-            id: figure.report_id(what),
+            id: match (what, item.role) {
+                (ItemRef::Box(_), Role::Label) => format!("{}.symbol", figure.report_id(what)),
+                _ => figure.report_id(what),
+            },
             role: match item.role {
                 Role::Box => "box",
                 Role::Label => "label",
@@ -502,7 +627,19 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
             slot: (item.role == Role::Label).then(|| Bounds::from(item.slot)),
         })
         .collect();
-    let routes = placed
+    let routes = routes(placed)
+        .into_iter()
+        .map(|(edge, points)| PlacedRoute {
+            id: figure.report_id(&ItemRef::Edge(edge)),
+            points,
+        })
+        .collect();
+    Geometry { items, routes }
+}
+
+/// Each edge's corners, from the border it leaves to the border it reaches.
+fn routes(placed: &Placed) -> Vec<(usize, Vec<[Units; 2]>)> {
+    placed
         .drawing()
         .ops
         .iter()
@@ -510,14 +647,12 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
             let OpKind::Route { points, .. } = &op.kind else {
                 return None;
             };
-            let what: &ItemRef = placed.items().get(op.item)?;
+            let &ItemRef::Edge(edge) = placed.items().get(op.item)? else {
+                return None;
+            };
             let mut points: Vec<_> = points.iter().map(|p| [Units(p.x), Units(p.y)]).collect();
             reach_the_border(&mut points, op.item, &placed.scene().items);
-            Some(PlacedRoute {
-                id: figure.report_id(what),
-                points,
-            })
+            Some((edge, points))
         })
-        .collect();
-    Geometry { items, routes }
+        .collect()
 }
