@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "535f21e6b7713e71",
+        "item:crates/tympan-model/src/diag.rs": "7fb2b7c0de031499",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -179,7 +179,15 @@
         },
         {
           "disposition": "identical",
-          "to": "4322e5bc7fcb9382",
+          "to": "b6caa2bd6f197328",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "A function that adds another theme's warnings to a report; no field, key or value changes its form."
+        },
+        {
+          "disposition": "identical",
+          "to": "c10b8e7382bd547c",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

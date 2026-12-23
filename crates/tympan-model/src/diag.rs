@@ -1115,6 +1115,29 @@ impl Report {
         self.charts = Some(charts);
     }
 
+    /// Adds the warnings of the same figure in another theme, each one that no diagnostic here
+    /// is about already: by its code and subjects. `theme` is named in a message that names none.
+    /// Errors are left to the report of their own theme.
+    pub fn add_warnings(&mut self, more: &[Diagnostic], theme: &str) {
+        for diagnostic in more {
+            let known = self
+                .diagnostics
+                .iter()
+                .any(|d| d.code == diagnostic.code && d.subjects == diagnostic.subjects);
+            if diagnostic.severity() != Severity::Warning || known {
+                continue;
+            }
+            let mut diagnostic = diagnostic.clone();
+            diagnostic.cause = None;
+            if !diagnostic.message.contains(" theme") {
+                diagnostic.message = format!("In the {theme} theme: {}", diagnostic.message);
+            }
+            self.diagnostics.push(diagnostic);
+            self.counts.warning = self.counts.warning.saturating_add(1);
+        }
+        sort(&mut self.diagnostics);
+    }
+
     /// The stated colours drawn other than written.
     #[must_use]
     pub fn colors(&self) -> &[ColorMove] {
