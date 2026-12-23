@@ -28,6 +28,7 @@ mod chart;
 mod csv;
 mod diff;
 mod edges;
+mod json;
 mod number;
 mod read;
 mod sink;

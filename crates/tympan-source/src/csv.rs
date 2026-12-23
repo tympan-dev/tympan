@@ -3,6 +3,9 @@
 /// A header and its cells, `None` for an empty one.
 pub(crate) type Column = (String, Vec<Option<String>>);
 
+/// The most columns of a data file. Names are compared with one another, so this bounds the work.
+pub(crate) const MOST_COLUMNS: usize = 1000;
+
 /// The columns of a CSV file: each header with its cells, `None` for an empty one. `most` bounds
 /// the cells read.
 ///
@@ -45,6 +48,9 @@ pub(crate) fn columns(bytes: &[u8], most: usize) -> Result<Vec<Column>, String> 
                 if !(blank && (c.is_none() || chars.peek().is_none())) {
                     row.push(std::mem::take(&mut field));
                     if columns.is_empty() {
+                        if row.len() > MOST_COLUMNS {
+                            return Err(format!("it has more than {MOST_COLUMNS} columns."));
+                        }
                         for name in row.drain(..) {
                             if columns.iter().any(|(n, _)| *n == name) {
                                 return Err(format!("the header names `{name}` twice."));
@@ -102,6 +108,16 @@ mod tests {
 
     #[test]
     fn what_is_not_csv_is_refused_by_line() {
+        let wide: Vec<String> = (0..1001).map(|n| format!("c{n}")).collect();
+        assert!(
+            columns(wide.join(",").as_bytes(), 100)
+                .expect_err("wide")
+                .contains("1000 columns")
+        );
+        assert_eq!(
+            columns(wide[..1000].join(",").as_bytes(), 100).map(|c| c.len()),
+            Ok(1000)
+        );
         assert!(
             columns(b"a,b\n1\n", 100)
                 .expect_err("short")
