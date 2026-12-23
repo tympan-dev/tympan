@@ -12,6 +12,11 @@ on Linux x86_64 only.
   `min_px`) is warned of (W014). `[figure.target]` takes a screen page, `width_px` with `min_px`
   or without, beside the print pair
   ([#191](https://github.com/tympan-dev/tympan/issues/191)).
+- A chart reads ` +0000`, ` UTC` and ` GMT` after a time, a `.csv` file with `separator = ";"`
+  and `decimal = ","`, and Unix time where x says `time = "unix"` or `"unix-ms"`. Numbers that
+  look like Unix time are warned of (W016). Dates with slashes, other zone names and a
+  semicolon file read without its key are refused with what to write instead. An `x.unit` is on
+  the last x label.
 - A chart's x takes timestamps as exports write them: seconds, fractions to a microsecond, and
   `Z` or a fixed offset such as `+02:00` when every row has the same one, shown as written.
   `x = { column, title, unit }` titles the x axis.

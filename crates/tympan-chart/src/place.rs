@@ -1165,7 +1165,11 @@ fn with_unit(chart: &Chart, written: String) -> String {
 
 /// The x of a row as a label writes it, with the unit of the axis.
 pub(crate) fn along_x(chart: &Chart, row: usize) -> String {
-    let written = scale::moment(&chart.x, row);
+    with_x_unit(chart, scale::moment(&chart.x, row))
+}
+
+/// `written`, an x, followed by the axis's unit.
+fn with_x_unit(chart: &Chart, written: String) -> String {
     match chart.x_unit.as_ref().map(|u| u.value.as_str()) {
         Some(unit) if unit.starts_with(['%', '\u{b0}']) => format!("{written}{unit}"),
         Some(unit) => format!("{written} {unit}"),
@@ -1543,7 +1547,16 @@ fn drawn(
     let before = frame.x1.saturating_sub(beside);
     let x1 = down(before).saturating_add(U >> 1);
     let room = x1.saturating_sub(x0).max(U);
-    let widest = if points.len() > 1 { 72 * U } else { U };
+    let mut widest = if points.len() > 1 { 72 * U } else { U };
+    // The last label carries the x axis's unit, so ticks stand further apart for a long one.
+    if chart.x_unit.is_some() {
+        let written = along_x(chart, chart.x.len().saturating_sub(1));
+        let set = sheet
+            .set(&written, &note, &chart.name.path, chart.span)
+            .map_err(one)?;
+        let need = set.width().saturating_add(set.width() >> 1);
+        widest = widest.max(need.saturating_add(8 * U));
+    }
     let most = usize::try_from(room.checked_div(widest.max(U)).unwrap_or(1))
         .unwrap_or(1)
         .saturating_add(1);
@@ -1671,8 +1684,14 @@ fn drawn(
         let at = place_x(tick.at);
         let at = down(at).saturating_add(U >> 1);
         sheet.rule((at, bottom), (at, bottom.saturating_add(5 * U)), base);
+        // A unit is seen at least once: on the last label of the axis.
+        let written = if n.saturating_add(1) == ticks.len() {
+            with_x_unit(chart, tick.label.clone())
+        } else {
+            tick.label.clone()
+        };
         let set = sheet
-            .set(&tick.label, &note, &chart.name.path, chart.span)
+            .set(&written, &note, &chart.name.path, chart.span)
             .map_err(one)?;
         let what = ItemRef::Chart(name.clone(), ChartPart::XTick(n));
         let y = bottom.saturating_add(22 * U);
