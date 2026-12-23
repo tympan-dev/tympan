@@ -1,0 +1,150 @@
+//! W002: text with too little contrast against what is painted behind it, by the WCAG 2
+//! ratio in exact integers ([diagnostics RFC, "Diagnostic codes"]). The built-in kit's pairs
+//! are tested to pass; this is for a kit that does not, and for a pairing no test lists.
+//!
+//! [diagnostics RFC, "Diagnostic codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#diagnostic-codes
+
+use std::collections::BTreeSet;
+
+use tympan_model::diag::{Code, Diagnostic};
+use tympan_model::drawing::{Op, OpKind};
+use tympan_model::figure::Figure;
+use tympan_model::id::ItemRef;
+use tympan_model::kit::Rgb8;
+use tympan_model::placed::Placed;
+use tympan_model::span::Span;
+
+/// Each value of an sRGB channel made linear, in hundred thousandths.
+const LINEAR: [u32; 256] = [
+    0, 30, 61, 91, 121, 152, 182, 212, 243, 273, 304, 335, 368, 402, 439, 478, 518, 561, 605, 651,
+    700, 750, 802, 857, 913, 972, 1033, 1096, 1161, 1229, 1298, 1370, 1444, 1521, 1600, 1681, 1764,
+    1850, 1938, 2029, 2122, 2217, 2315, 2416, 2519, 2624, 2732, 2843, 2956, 3071, 3190, 3310, 3434,
+    3560, 3689, 3820, 3955, 4092, 4231, 4374, 4519, 4667, 4817, 4971, 5127, 5286, 5448, 5613, 5781,
+    5951, 6125, 6301, 6480, 6663, 6848, 7036, 7227, 7421, 7619, 7819, 8022, 8228, 8438, 8650, 8866,
+    9084, 9306, 9531, 9759, 9990, 10224, 10462, 10702, 10946, 11193, 11444, 11697, 11954, 12214,
+    12477, 12744, 13014, 13287, 13563, 13843, 14126, 14413, 14703, 14996, 15293, 15593, 15896,
+    16203, 16513, 16827, 17144, 17465, 17789, 18116, 18447, 18782, 19120, 19462, 19807, 20156,
+    20508, 20864, 21223, 21586, 21953, 22323, 22697, 23074, 23455, 23840, 24228, 24620, 25016,
+    25415, 25818, 26225, 26636, 27050, 27468, 27889, 28315, 28744, 29177, 29614, 30054, 30499,
+    30947, 31399, 31855, 32314, 32778, 33245, 33716, 34191, 34670, 35153, 35640, 36131, 36625,
+    37124, 37626, 38133, 38643, 39157, 39676, 40198, 40724, 41254, 41789, 42327, 42869, 43415,
+    43966, 44520, 45079, 45641, 46208, 46778, 47353, 47932, 48515, 49102, 49693, 50289, 50888,
+    51492, 52100, 52712, 53328, 53948, 54572, 55201, 55834, 56471, 57112, 57758, 58408, 59062,
+    59720, 60383, 61050, 61721, 62396, 63076, 63760, 64448, 65141, 65837, 66539, 67244, 67954,
+    68669, 69387, 70110, 70838, 71569, 72306, 73046, 73791, 74540, 75294, 76052, 76815, 77582,
+    78354, 79130, 79910, 80695, 81485, 82279, 83077, 83880, 84687, 85499, 86316, 87137, 87962,
+    88792, 89627, 90466, 91310, 92158, 93011, 93869, 94731, 95597, 96469, 97345, 98225, 99110,
+    100000,
+];
+
+/// Text this high, in sub-units, is large: it needs 3 to 1 and smaller text 4.5 to 1.
+const LARGE: i32 = 24 * 1024;
+
+/// The most W002 diagnostics of one theme.
+const SHOWN: usize = 6;
+
+/// 0.05 in the units of [`luminance`].
+const FLARE: u64 = 50_000_000;
+
+/// The relative luminance in thousand millionths.
+fn luminance(c: Rgb8) -> u64 {
+    let part = |v: u8, weight: u64| {
+        let linear = LINEAR.get(usize::from(v)).copied().unwrap_or_default();
+        u64::from(linear).saturating_mul(weight)
+    };
+    part(c.r, 2126)
+        .saturating_add(part(c.g, 7152))
+        .saturating_add(part(c.b, 722))
+}
+
+/// The contrast ratio of two colours in hundredths, rounded down.
+fn ratio(a: Rgb8, b: Rgb8) -> u64 {
+    let (a, b) = (luminance(a), luminance(b));
+    let (light, dark) = (a.max(b), a.min(b));
+    let light = light.saturating_add(FLARE).saturating_mul(100);
+    light
+        .checked_div(dark.saturating_add(FLARE))
+        .unwrap_or_default()
+}
+
+/// What is painted behind a point before the op at `at`.
+fn behind(ops: &[Op], at: usize, (x, y): (i32, i32), paper: Rgb8) -> Rgb8 {
+    let holds = |r: &tympan_kernel::Rect| r.x0 <= x && x <= r.x1 && r.y0 <= y && y <= r.y1;
+    let painted = ops.iter().take(at).rev().find_map(|op| {
+        let (rect, fill) = match &op.kind {
+            OpKind::Rect { rect, fill, .. } => (rect, *fill),
+            OpKind::Outline { rect, fill, .. } => (rect, Some(*fill)),
+            OpKind::Route { .. }
+            | OpKind::Head { .. }
+            | OpKind::Polygon { .. }
+            | OpKind::Glyphs { .. }
+            | OpKind::Rule { .. }
+            | OpKind::Line { .. }
+            | OpKind::Dot { .. }
+            | OpKind::Symbol { .. } => return None,
+        };
+        fill.filter(|_| holds(rect))
+    });
+    painted.unwrap_or(paper)
+}
+
+fn hex(c: Rgb8) -> String {
+    format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b)
+}
+
+/// The span of what declares an item's text.
+fn declared(figure: &Figure, item: &ItemRef) -> Span {
+    let span = match item {
+        ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
+            figure.box_named(name).map(|b| b.label.span)
+        }
+        ItemRef::Edge(n) | ItemRef::EdgeLabel(n) | ItemRef::EdgeMark(n) => {
+            figure.edges.get(*n).map(|e| e.span)
+        }
+        ItemRef::Figure | ItemRef::Chart(..) => None,
+    };
+    span.unwrap_or_else(|| Span::new(0, 0))
+}
+
+/// W002 for the figure as placed in one theme: one for each pair of colours, at the first
+/// text set in them.
+pub(crate) fn findings(figure: &Figure, placed: &Placed, theme: &str) -> Vec<Diagnostic> {
+    let drawing = placed.drawing();
+    let mut said = BTreeSet::new();
+    let mut found = Vec::new();
+    for (at, op) in drawing.ops.iter().enumerate() {
+        let OpKind::Glyphs { run, color, .. } = &op.kind else {
+            continue;
+        };
+        let Some(ink) = placed.scene().items.get(op.item).map(|i| i.rect) else {
+            continue;
+        };
+        let centre = (i32::midpoint(ink.x0, ink.x1), i32::midpoint(ink.y0, ink.y1));
+        let under = behind(&drawing.ops, at, centre, drawing.background);
+        let least = if run.size >= LARGE { 300 } else { 450 };
+        let have = ratio(*color, under);
+        let pair = (hex(*color), hex(under));
+        if have >= least || found.len() >= SHOWN || !said.insert(pair.clone()) {
+            continue;
+        }
+        let Some(item) = placed.items().get(op.item) else {
+            continue;
+        };
+        let name = figure.report_id(item);
+        let message = format!(
+            "The text of '{name}' is {} on {}, a contrast of {}.{:02} to 1 in the {theme} theme; \
+             text of its size needs {}. Choose another `color`, or change the kit's theme.",
+            pair.0,
+            pair.1,
+            have.saturating_div(100),
+            have.checked_rem(100).unwrap_or_default(),
+            if least == 300 { "3" } else { "4.5" },
+        );
+        let mut diagnostic = Diagnostic::new(Code::W002, message);
+        diagnostic
+            .subjects
+            .push(figure.subject(Some(item), &name, declared(figure, item)));
+        found.push(diagnostic);
+    }
+    found
+}

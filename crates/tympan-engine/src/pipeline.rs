@@ -294,10 +294,17 @@ fn carried_out(
             let clean = judged.found.iter().all(|d| d.severity() != Severity::Error);
             judged.placed.filter(|_| clean)
         };
+        // Another theme may colour what the run's own does not.
+        let themed = |theme: &str| {
+            let kit = kit_of(&figure, kit_files, theme).ok()?;
+            judged(&figure, &kit, &Fonts::new(&kit.fonts)).placed
+        };
         found.extend(taste::warnings(
             &figure,
             text.as_bytes(),
             &placed,
+            &kit.theme,
+            &themed,
             &pipeline,
             work,
         ));
