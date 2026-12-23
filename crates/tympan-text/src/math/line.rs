@@ -6,18 +6,11 @@ use tympan_model::kit::{MathFace, TextStyle};
 use tympan_model::text::{FontInstance, Glyph, Line, Part, Run, Takes, TextError};
 
 use super::{Formula, MathError, MathStyle, Piece, split};
-use crate::{Fonts, to_i32};
+use crate::face::Located;
+use crate::{Fonts, ink_box, to_i32};
 
 /// A label at least this heavy is bold, and its math takes the font's heavier forms.
 const BOLD: u16 = 600;
-
-/// A glyph of a formula says nothing of its ink: the formula's holds it.
-const EMPTY: Rect = Rect {
-    x0: 0,
-    y0: 0,
-    x1: 0,
-    y1: 0,
-};
 
 /// The line as it grows.
 struct Pieces {
@@ -79,8 +72,9 @@ impl Pieces {
         source: &str,
         at: usize,
         font: &FontInstance,
-        upem: u16,
+        located: &Located<'_>,
     ) -> Result<(), TextError> {
+        let upem = located.upem();
         self.cover(formula.ink, formula.ink)?;
         // The whole formula is the text of its first glyph, so that no reader meets it twice.
         let mut text = Some(source.to_owned());
@@ -89,6 +83,10 @@ impl Pieces {
                 x: to_i32(i128::from(set.x).saturating_add(i128::from(self.pen)))?,
                 y: set.y,
             };
+            let (_, bounds) = located
+                .draw(set.glyph)
+                .ok_or(TextError::BadFont(font.font))?;
+            let ink = ink_box(bounds.unwrap_or_default(), set.size.into(), upem.into())?;
             let run = Run {
                 text: text.take().unwrap_or_default(),
                 instance: FontInstance {
@@ -110,8 +108,8 @@ impl Pieces {
                 advance: 0,
                 ascent: 0,
                 descent: 0,
-                ink: EMPTY,
-                unfitted: EMPTY,
+                ink,
+                unfitted: ink,
                 // Its places come from the math font's constants, which must keep agreeing.
                 heights: None,
             };
@@ -178,8 +176,8 @@ impl Fonts {
                         MathError::NoMathTable => TextError::BadFont(face.font),
                         MathError::Refused(_) => TextError::Math,
                     })?;
-                    let upem = self.located(font)?.upem();
-                    made.formula(&formula, source, at, &font, upem)?;
+                    let located = self.located(font)?;
+                    made.formula(&formula, source, at, &font, &located)?;
                     // Tracking follows the last glyph of a formula as of a word.
                     made.advance(style.tracking)?;
                 }

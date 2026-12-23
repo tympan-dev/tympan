@@ -249,14 +249,7 @@ impl Fonts {
             }),
             None => None,
         };
-        // Font units have y upwards and the rectangle y downwards, so the sides swap.
-        let unfitted = Rect::new(
-            to_i32(div_floor(scaled(ink.x_min, size), per_em))?,
-            to_i32(div_floor(scaled(ink.y_max, size).saturating_neg(), per_em))?,
-            to_i32(div_ceil(scaled(ink.x_max, size), per_em))?,
-            to_i32(div_ceil(scaled(ink.y_min, size).saturating_neg(), per_em))?,
-        )
-        .ok_or(TextError::TooLarge)?;
+        let unfitted = ink_box(ink, size, per_em)?;
 
         let mut run = Run {
             text: cased.text,
@@ -333,6 +326,18 @@ fn first_missing(located: &Located<'_>, text: &str, shaped: &Buffer) -> Option<u
             .find(|(_, c)| charmap.map_unicode(*c).is_none())
     });
     Some(start.saturating_add(within.map_or(0, |(byte, _)| byte)))
+}
+
+/// A box in font units as a rectangle at `size`, rounded outward once. Font units have y upwards
+/// and the rectangle y downwards, so the sides swap.
+fn ink_box(ink: Bounds, size: i128, per_em: i128) -> Result<Rect, TextError> {
+    Rect::new(
+        to_i32(div_floor(scaled(ink.x_min, size), per_em))?,
+        to_i32(div_floor(scaled(ink.y_max, size).saturating_neg(), per_em))?,
+        to_i32(div_ceil(scaled(ink.x_max, size), per_em))?,
+        to_i32(div_ceil(scaled(ink.y_min, size).saturating_neg(), per_em))?,
+    )
+    .ok_or(TextError::TooLarge)
 }
 
 /// A length in font units times a size, before the division by units per em.

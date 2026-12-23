@@ -169,7 +169,7 @@ changes against before.toml:
   source: figure.column_gap added ["fit", 104, "fit"]
   source: edge[1].label "signed off" -> "signed off\nby the client"
   what the edit names:
-    resized edge[1].label: 66.04 x 13.68 -> 82.7 x 31.31, its corner 8.21 left, 18 up
+    resized edge[1].label: 66.04 x 13.68 -> 82.7 x 31.51, its corner 8.21 left, 18 up
   unmoved: 13 other(s)
 ```
 

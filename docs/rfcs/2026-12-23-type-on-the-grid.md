@@ -2,7 +2,7 @@
 rfc: "2026-12-23-type-on-the-grid"
 title: "Type on the grid: whole baselines, capital centring, fitted heights and light text"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - claude
 created: 2026-12-23
@@ -395,7 +395,7 @@ among them, since the owner judges by those.
 
 ## Unresolved questions
 
-None. Three choices were proposed above and accepted as they stand; each is
+None. Three choices were proposed above and accepted as they stand; each was
 cheap to change before #189 lands and costly after, since it changes every render again:
 
 - **`fit` is kernel code** with T8. It is the first kernel function about letters, though it

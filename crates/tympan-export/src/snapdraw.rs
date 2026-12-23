@@ -965,11 +965,9 @@ fn scaled_line(line: &Shaped, scale: &Scale) -> Shaped {
         y1: up(r.y1),
     };
     let unfitted = outward(line.unfitted);
-    // The words are fitted for this size, each run by itself; a formula and what is between
-    // them stay as they are.
-    let words_only =
-        line.runs().all(|run| run.heights.is_some()) && line.runs().count() == line.parts.len();
-    let mut ink = (!words_only).then_some(unfitted);
+    // Each part is rounded to its place by itself, and words are fitted for this size: what is
+    // painted is the parts' ink, not the line's scaled.
+    let mut ink: Option<Rect> = None;
     let parts: Vec<Part> = line
         .parts
         .iter()
