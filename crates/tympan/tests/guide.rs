@@ -274,7 +274,7 @@ fn the_binary_prints_each_part_and_the_main_guide_names_the_topics() {
     }
     let (succeeded, printed) = tympan(here, &["guide", "nothing"], None);
     assert!(
-        !succeeded && printed.contains("Topics: charts, kit, math."),
+        !succeeded && printed.contains("Topics: charts, kit, math, trees."),
         "{printed}"
     );
 }

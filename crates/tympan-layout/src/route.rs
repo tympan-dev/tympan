@@ -2513,7 +2513,11 @@ fn geometry(
                 sub(port, edge).saturating_abs()
             };
             let air = if columns { 0 } else { air(measured, plan, gap) };
-            let need = sub(add(label_need(pen, text, columns, target), air), outside);
+            // A branch that turns into a level drop has its label clear of that bend as well,
+            // so that the labels of a fork all find room above their lines.
+            let bend = if branch && columns { pen.radius } else { 0 };
+            let taken = add(add(label_need(pen, text, columns, target), air), bend);
+            let need = sub(taken, outside);
             if low {
                 leads.0 = leads.0.max(up_whole(need));
             } else {

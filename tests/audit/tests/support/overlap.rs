@@ -8,6 +8,8 @@
 //!   the other end; it crosses the border of every container that holds one of its ends;
 //! - two edges may cross, each going straight on past the other;
 //! - two edges of one `trunk` that share a `from` or a `to` may run together;
+//! - so may two edges that leave one box at one point and state no port, lane, waypoints or
+//!   trunk: the branches of a fork;
 //! - whatever an `[[allow]]` names (figures with one are left out of the smoke test).
 //!
 //! Everything else must be apart: not overlapping and not touching.
@@ -15,7 +17,7 @@
 use tympan_engine::{DataFiles, KitFiles, Options, Outcome, Want, run_with};
 use tympan_export::{size, snapped};
 use tympan_kit::Builtin;
-use tympan_model::figure::Figure;
+use tympan_model::figure::{EdgeDecl, Figure};
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::placed::Placed;
 
@@ -800,6 +802,23 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
             if trunk.is_some()
                 && trunk == second.trunk.as_ref().map(|t| &t.value)
                 && (from == &second.from.value || to == &second.to.value)
+            {
+                continue;
+            }
+            let told = |e: &EdgeDecl| {
+                e.trunk.is_some()
+                    || e.lane.is_some()
+                    || e.via.is_some()
+                    || e.from_port.is_some()
+                    || e.to_port.is_some()
+            };
+            if from == &second.from.value
+                && !told(edge)
+                && !told(second)
+                && matches!(
+                    (way.start, other.start),
+                    (Some(a), Some(b)) if (a.0 - b.0).hypot(a.1 - b.1) < TOUCH
+                )
             {
                 continue;
             }
