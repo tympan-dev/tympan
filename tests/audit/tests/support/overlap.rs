@@ -545,24 +545,21 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
         let edge = &subject.figure.edges[n];
         let (from, to) = (&edge.from.value, &edge.to.value);
         let rect_of = |name: &Name| parts.boxes.iter().find(|b| b.name == name).map(|b| b.rect);
-        let tips: Vec<(f64, f64)> = way
-            .heads
-            .iter()
-            .flatten()
-            .copied()
-            .chain(way.end.filter(|_| way.heads.is_empty()))
-            .collect();
-        if !way
-            .start
-            .zip(rect_of(from))
-            .is_some_and(|(p, r)| on_border(p, r))
-        {
+        // An end reaches its box with the line itself, or with the head there where the line
+        // stops short of the tip.
+        let reaches = |point: Option<(f64, f64)>, name: &Name| {
+            point
+                .zip(rect_of(name))
+                .is_some_and(|(p, r)| on_border(p, r))
+                || way.heads.iter().any(|head| touches_box(parts, head, name))
+        };
+        if !reaches(way.start, from) {
             found.push(format!(
                 "ends: edge[{n}] does not start on {}",
                 from.as_str()
             ));
         }
-        if !rect_of(to).is_some_and(|r| tips.iter().any(|&p| on_border(p, r))) {
+        if !reaches(way.end, to) {
             found.push(format!(
                 "ends: edge[{n}] does not arrive on {}",
                 to.as_str()
@@ -662,7 +659,15 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
         }
         for head in &way.heads {
             for (p, piece) in way.pieces.iter().enumerate() {
-                if Some(p) != last && head_meets(head, piece.ink()) {
+                // A head lies on the leg it ends: the last one, unless the edge asks for a head
+                // at `from` too and this is the one there.
+                let asked = edge.from_head.as_ref().is_some_and(|h| h.value.is_some());
+                let own = if asked && nearer(head, way.start, way.end) {
+                    first
+                } else {
+                    last
+                };
+                if Some(p) != own && head_meets(head, piece.ink()) {
                     // A head as long as its last leg reaches the bend before it.
                     found.push(format!(
                         "edge-self: the head of edge[{n}] covers a bend or leg"
@@ -719,6 +724,23 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
             }
         }
     }
+}
+
+/// Whether the middle of a head is nearer the first point than the second.
+fn nearer(head: &[(f64, f64)], one: Option<(f64, f64)>, other: Option<(f64, f64)>) -> bool {
+    let bounds = head_bounds(head);
+    let middle = ((bounds.x0 + bounds.x1) / 2.0, (bounds.y0 + bounds.y1) / 2.0);
+    let away =
+        |p: Option<(f64, f64)>| p.map_or(f64::MAX, |p| (p.0 - middle.0).hypot(p.1 - middle.1));
+    away(one) < away(other)
+}
+
+/// Whether a corner of a head lies on the border of the box of that name.
+fn touches_box(parts: &Parts, head: &[(f64, f64)], name: &Name) -> bool {
+    parts
+        .boxes
+        .iter()
+        .any(|b| b.name == name && head.iter().any(|&p| on_border(p, b.rect)))
 }
 
 /// A route's pieces, the steps of each bend together.

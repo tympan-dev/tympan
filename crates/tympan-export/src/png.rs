@@ -16,7 +16,7 @@
 //!
 //! [export RFC, "PNG"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#png
 
-use tympan_model::drawing::{Drawing, OpKind, bends};
+use tympan_model::drawing::{Bend, Drawing, OpKind, bends, dashes};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stop};
 use tympan_model::text::{Outlines, Run};
@@ -188,7 +188,35 @@ impl Canvas {
                 radius,
                 width,
                 color,
-            } => self.fill(&route(points, *radius, *width), Fill::NonZero, *color),
+                dash,
+            } => match dash {
+                None => {
+                    let turns = bends(points, *radius, *width);
+                    self.fill(&route(points, &turns, *width), Fill::NonZero, *color);
+                }
+                Some(dash) => {
+                    let pieces = dashes(points, *radius, *width, *dash);
+                    let path: Vec<Command> = pieces
+                        .iter()
+                        .flat_map(|s| route(&s.points, &s.bends, *width))
+                        .collect();
+                    self.fill(&path, Fill::NonZero, *color);
+                }
+            },
+            OpKind::Head {
+                kind,
+                tip,
+                direction,
+                size,
+                color,
+            } => {
+                let path: Vec<Command> = kind
+                    .path(*tip, *direction, *size)
+                    .into_iter()
+                    .map(|c| command(c, at))
+                    .collect();
+                self.fill(&path, Fill::NonZero, *color);
+            }
             OpKind::Polygon { points, fill } => {
                 self.fill(&polygon(points), Fill::NonZero, *fill);
             }
@@ -490,17 +518,16 @@ fn direction(from: Point, to: Point) -> (i32, i32) {
 }
 
 /// The outline of a route's stroke: one side from start to end, then the other back.
-fn route(points: &[Point], radius: i32, width: i32) -> Vec<Command> {
+fn route(points: &[Point], turns: &[Option<Bend>], width: i32) -> Vec<Command> {
     let half = width >> 1;
     if points.len() < 2 || half <= 0 {
         return Vec::new();
     }
-    let turns = bends(points, radius, width);
     let mut path = Vec::new();
     // Each side as a chain of commands from its first point to its last.
     for backwards in [false, true] {
         let mut ordered: Vec<Point> = points.to_vec();
-        let mut corners = turns.clone();
+        let mut corners = turns.to_vec();
         if backwards {
             ordered.reverse();
             corners.reverse();

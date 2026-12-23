@@ -14,7 +14,9 @@
 #
 # Colour. A thing that names no colour is slate, so a hue always means something. Every hue
 # gets its fill at one lightness and its text at one lightness (in OKLCH), so no hue shouts,
-# and every text passes WCAG AA on its own fill and on paper. Lines keep the full hue.
+# and every text passes WCAG AA on its own fill and on paper. Lines keep the full hue. Red,
+# green, pink and cyan were chosen for distance from each other and from the older four, also as
+# the colour blind see them (crates/tympan-kit/tests/kit.rs holds both).
 #
 # The dark theme has the same hues from the same bases, not inverted colours: a deep blue-black
 # paper (a step off the black of a dark page, so the figure reads as a sheet), fills a small
@@ -105,6 +107,35 @@ head_width = 5
 label_gap = 4
 label_margin = 12
 
+[edge.dashed]
+stroke = 2
+corner = 8
+head = "arrow"
+head_length = 6
+head_width = 5
+label_gap = 4
+label_margin = 12
+dash = [6, 4]
+
+[edge.dotted]
+stroke = 2
+corner = 8
+head = "arrow"
+head_length = 6
+head_width = 5
+label_gap = 4
+label_margin = 12
+dash = [2, 3]
+
+[edge.thick]
+stroke = 3
+corner = 8
+head = "arrow"
+head_length = 4.5
+head_width = 4
+label_gap = 4
+label_margin = 12
+
 [spacing]
 column_gap = 48
 row_gap = 36
@@ -136,6 +167,18 @@ base = "#00A887"
 
 [theme.light.color.blue]
 base = "#2470FA"
+
+[theme.light.color.red]
+base = "#D02940"
+
+[theme.light.color.green]
+base = "#247E00"
+
+[theme.light.color.pink]
+base = "#D446A1"
+
+[theme.light.color.cyan]
+base = "#008A99"
 
 [theme.light.color.slate]
 base = "#5F6B85"
@@ -170,6 +213,22 @@ line = "oklch(0.72 0.12 172)"
 
 [theme.dark.color.blue]
 base = "#2470FA"
+
+[theme.dark.color.red]
+base = "#D02940"
+line = "#E25A61"
+
+[theme.dark.color.green]
+base = "#247E00"
+line = "#7CD668"
+
+[theme.dark.color.pink]
+base = "#D446A1"
+line = "#FF93D2"
+
+[theme.dark.color.cyan]
+base = "#008A99"
+line = "#00D4EA"
 
 [theme.dark.color.slate]
 base = "#5F6B85"

@@ -162,6 +162,7 @@ pub fn a_route() -> Op {
             radius: 8 * U,
             width: 1536,
             color: TEAL,
+            dash: None,
         },
     }
 }

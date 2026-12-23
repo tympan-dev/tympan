@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use tympan_kernel::geom::{height, width};
-use tympan_model::drawing::{Drawing, Op, OpKind, bends};
+use tympan_model::drawing::{Bend, Drawing, Op, OpKind, Stretch, bends, dashes};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
 use tympan_model::text::{FontInstance, Outlines, Run};
@@ -131,7 +131,28 @@ impl Writer<'_> {
                 radius,
                 width,
                 color,
-            } => self.route(points, *radius, *width, *color),
+                dash: None,
+            } => {
+                let turns = bends(points, *radius, half(*width).saturating_mul(2));
+                self.route(points, &turns, *width, *color);
+            }
+            OpKind::Route {
+                points,
+                radius,
+                width,
+                color,
+                dash: Some(dash),
+            } => {
+                let drawn = half(*width).saturating_mul(2);
+                self.dashed(&dashes(points, *radius, drawn, *dash), *width, *color);
+            }
+            OpKind::Head {
+                kind,
+                tip,
+                direction,
+                size,
+                color,
+            } => self.head(&kind.path(*tip, *direction, *size), *color),
             OpKind::Polygon { points, fill } => self.polygon(points, *fill),
             OpKind::Glyphs { run, origin, color } => self.text(run, *origin, *color)?,
             OpKind::Symbol { origin, shapes } => self.symbol(*origin, shapes),
@@ -176,35 +197,41 @@ impl Writer<'_> {
         }
     }
 
-    fn route(&mut self, points: &[Point], radius: i32, width: i32, color: Rgb8) {
-        let Some(first) = points.first() else {
-            return;
-        };
+    fn route(&mut self, points: &[Point], turns: &[Option<Bend>], width: i32, color: Rgb8) {
         // The segment covers `width / 2`, rounded down, before its centre line.
         let width = half(width).saturating_mul(2);
         if width <= 0 || points.len() < 2 {
             return;
         }
-        let mut d = format!("M{}", pair(*first));
-        for (corner, bend) in points.iter().skip(1).zip(bends(points, radius, width)) {
-            match bend {
-                Some(b) => d.push_str(&format!(
-                    "L{}A{r} {r} 0 0 {} {}",
-                    pair(b.enter),
-                    u8::from(b.clockwise),
-                    pair(b.leave),
-                    r = decimal(b.radius),
-                )),
-                None => d.push_str(&format!("L{}", pair(*corner))),
-            }
+        self.stroked(&line_data(points, turns), width, color);
+    }
+
+    /// The pieces of a dashed line, as one path of many subpaths.
+    fn dashed(&mut self, stretches: &[Stretch], width: i32, color: Rgb8) {
+        let width = half(width).saturating_mul(2);
+        if width <= 0 {
+            return;
         }
-        if let Some(last) = points.last() {
-            d.push_str(&format!("L{}", pair(*last)));
-        }
+        let d: String = stretches
+            .iter()
+            .map(|s| line_data(&s.points, &s.bends))
+            .collect();
+        self.stroked(&d, width, color);
+    }
+
+    fn stroked(&mut self, d: &str, width: i32, color: Rgb8) {
         self.body.push_str(&format!(
             "<path d=\"{d}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{}\"/>\n",
             hex(color),
             decimal(width)
+        ));
+    }
+
+    fn head(&mut self, path: &[PathCommand], fill: Rgb8) {
+        self.body.push_str(&format!(
+            "<path d=\"{}\" fill=\"{}\"/>\n",
+            path_data(path, pair),
+            hex(fill)
         ));
     }
 
@@ -322,6 +349,30 @@ impl Writer<'_> {
 }
 
 /// Half of a length, rounded down.
+/// The path data of one unbroken line.
+fn line_data(points: &[Point], turns: &[Option<Bend>]) -> String {
+    let Some(first) = points.first() else {
+        return String::new();
+    };
+    let mut d = format!("M{}", pair(*first));
+    for (corner, bend) in points.iter().skip(1).zip(turns) {
+        match bend {
+            Some(b) => d.push_str(&format!(
+                "L{}A{r} {r} 0 0 {} {}",
+                pair(b.enter),
+                u8::from(b.clockwise),
+                pair(b.leave),
+                r = decimal(b.radius),
+            )),
+            None => d.push_str(&format!("L{}", pair(*corner))),
+        }
+    }
+    if let Some(last) = points.last() {
+        d.push_str(&format!("L{}", pair(*last)));
+    }
+    d
+}
+
 fn half(length: i32) -> i32 {
     length.checked_div(2).unwrap_or(0)
 }

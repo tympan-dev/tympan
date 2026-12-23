@@ -27,8 +27,9 @@ use std::fmt;
 use tympan_kernel::geom::intersects;
 use tympan_kernel::snap::{Ratio, ratio, snap, snap_rect, snap_span, snap_width};
 use tympan_kernel::{Item, Role, Scene};
-use tympan_model::drawing::{Bend, Drawing, Op, OpKind, bends};
+use tympan_model::drawing::{Bend, Dash, Drawing, Op, OpKind, bends};
 use tympan_model::geom::{PathCommand, Point, Rect};
+use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
 use tympan_model::text::{FontInstance, Run};
 
@@ -266,9 +267,30 @@ struct Line {
     radius: i32,
 }
 
-/// An arrowhead on the pixel grid.
+/// An arrowhead on the pixel grid: the filled triangle's corners, or another head's measures.
 struct Head {
     points: Vec<Point>,
+    other: Option<(Point, HeadSize)>,
+}
+
+/// An arrowhead as layout draws it, at one end of a route.
+#[derive(Clone, Copy)]
+struct Drawn {
+    /// Its entry.
+    entry: usize,
+    tip: Point,
+    /// Where its line stops.
+    stop: Point,
+    /// The way it points: one of the two is zero.
+    towards: (i32, i32),
+    form: Form,
+}
+
+#[derive(Clone, Copy)]
+enum Form {
+    /// The corners of a filled triangle beside its tip.
+    Triangle(Point, Point),
+    Other(HeadKind, HeadSize),
 }
 
 /// Every route and arrowhead of a drawing, by the index of its entry.
@@ -277,22 +299,60 @@ struct Plan {
     heads: BTreeMap<usize, Head>,
 }
 
-/// An arrowhead as layout draws it: the tip and the two corners of its base.
-fn head_of(points: &[Point]) -> Option<(Point, Point, Point, Point)> {
-    let [tip, one, two] = points else {
-        return None;
+/// An entry as the head of the line that stops at `end`.
+fn head_at(entry: usize, op: &Op, end: Point) -> Option<Drawn> {
+    let drawn = match &op.kind {
+        OpKind::Polygon { points, .. } => {
+            let [tip, one, two] = points.as_slice() else {
+                return None;
+            };
+            let middle = |a: i32, b: i32| {
+                let sum = i64::from(a).saturating_add(i64::from(b));
+                (sum & 1 == 0)
+                    .then(|| i32::try_from(sum >> 1).ok())
+                    .flatten()
+            };
+            let base = Point {
+                x: middle(one.x, two.x)?,
+                y: middle(one.y, two.y)?,
+            };
+            ((base.x == tip.x) != (base.y == tip.y)).then_some(())?;
+            Drawn {
+                entry,
+                tip: *tip,
+                stop: base,
+                towards: (
+                    tip.x.saturating_sub(base.x).signum(),
+                    tip.y.saturating_sub(base.y).signum(),
+                ),
+                form: Form::Triangle(*one, *two),
+            }
+        }
+        OpKind::Head {
+            kind,
+            tip,
+            direction: (dx, dy),
+            size,
+            ..
+        } => {
+            let inset = kind.inset(*size);
+            Drawn {
+                entry,
+                tip: *tip,
+                stop: Point {
+                    x: tip.x.saturating_sub(dx.saturating_mul(inset)),
+                    y: tip.y.saturating_sub(dy.saturating_mul(inset)),
+                },
+                towards: (*dx, *dy),
+                form: Form::Other(*kind, *size),
+            }
+        }
+        OpKind::Rect { .. }
+        | OpKind::Route { .. }
+        | OpKind::Glyphs { .. }
+        | OpKind::Symbol { .. } => return None,
     };
-    let middle = |a: i32, b: i32| {
-        let sum = i64::from(a).saturating_add(i64::from(b));
-        (sum & 1 == 0)
-            .then(|| i32::try_from(sum >> 1).ok())
-            .flatten()
-    };
-    let base = Point {
-        x: middle(one.x, two.x)?,
-        y: middle(one.y, two.y)?,
-    };
-    ((base.x == tip.x) != (base.y == tip.y)).then_some((*tip, *one, *two, base))
+    (drawn.stop == end).then_some(drawn)
 }
 
 fn plan(drawing: &Drawing, scale: &Scale) -> Result<Plan, ExportError> {
@@ -308,34 +368,126 @@ fn plan(drawing: &Drawing, scale: &Scale) -> Result<Plan, ExportError> {
         else {
             continue;
         };
-        let Some(last) = points.last() else {
+        let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
             continue;
         };
-        // The head this line stops at.
-        let head = drawing.ops.iter().enumerate().find_map(|(m, other)| {
-            let OpKind::Polygon { points, .. } = &other.kind else {
-                return None;
-            };
-            head_of(points)
-                .filter(|(.., base)| base == last)
-                .map(|head| (m, head))
-        });
-        let line = line(points, *radius, *width, head.map(|(_, h)| h), scale)?;
-        if let Some((m, painted)) = head.zip(line.1).map(|((m, _), h)| (m, h)) {
-            heads.insert(m, painted);
+        // The heads this line stops at: layout writes them after their line, its own first.
+        let head = |end: Point| {
+            drawing
+                .ops
+                .iter()
+                .enumerate()
+                .skip(n.saturating_add(1))
+                .take(2)
+                .find_map(|(m, other)| head_at(m, other, end))
+        };
+        let ends = [head(last), head(first)];
+        let (line, painted) = line(points, *radius, *width, ends, scale)?;
+        for (drawn, painted) in ends.iter().zip(painted) {
+            if let (Some(drawn), Some(painted)) = (drawn, painted) {
+                heads.insert(drawn.entry, painted);
+            }
         }
-        lines.insert(n, line.0);
+        lines.insert(n, line);
     }
     Ok(Plan { lines, heads })
 }
 
+/// A head on the grid at one end of a line whose last leg there is `leg`: where its line stops,
+/// its tip along the leg, and what is painted. `ahead` is whether the head points towards
+/// larger coordinates.
+fn snapped_head(drawn: Drawn, leg: Leg, scale: &Scale) -> Result<(i32, i32, Head), ExportError> {
+    let tip_along = scale.edge(leg.along(drawn.tip));
+    let (dx, dy) = drawn.towards;
+    let ahead = if leg.horizontal { dx } else { dy } > 0;
+    let back = |by: i32| {
+        if ahead {
+            tip_along.saturating_sub(by)
+        } else {
+            tip_along.saturating_add(by)
+        }
+    };
+    let across = |p: Point| if leg.horizontal { p.y } else { p.x };
+    let half = leg.high.saturating_sub(leg.low) >> 1;
+    // How far the head reaches to a side: half the line's width and then whole pixels.
+    let out = |reach: i32| {
+        let beyond = reach
+            .saturating_sub(half)
+            .saturating_add(PIXEL >> 1)
+            .checked_div_euclid(PIXEL)
+            .unwrap_or(0)
+            .max(1)
+            .saturating_mul(PIXEL);
+        half.saturating_add(beyond)
+    };
+    let whole = |length: i32| {
+        let length = scale.stroke(length);
+        // A head one pixel long is a tick: it no longer says which way the edge goes.
+        if length < PIXEL.saturating_mul(2) {
+            Err(ExportError::TooSmall)
+        } else {
+            Ok(length)
+        }
+    };
+    let tip = leg.at(tip_along, leg.centre());
+    match drawn.form {
+        Form::Triangle(one, two) => {
+            let base = drawn.stop;
+            let length = whole(
+                leg.along(drawn.tip)
+                    .saturating_sub(leg.along(base))
+                    .saturating_abs(),
+            )?;
+            let stop = back(length);
+            let out = out(scale.near(across(one).saturating_sub(across(base)).saturating_abs()));
+            let wing = |p: Point| {
+                let side = if across(p) < across(base) {
+                    leg.centre().saturating_sub(out)
+                } else {
+                    leg.centre().saturating_add(out)
+                };
+                leg.at(stop, side)
+            };
+            let painted = Head {
+                points: vec![tip, wing(one), wing(two)],
+                other: None,
+            };
+            Ok((stop, tip_along, painted))
+        }
+        Form::Other(kind, size) => {
+            let size = HeadSize {
+                length: whole(size.length)?,
+                width: out(scale.near(size.width >> 1)).saturating_mul(2),
+                stroke: scale.stroke(size.stroke),
+            };
+            // The line stops on a pixel edge.
+            let inset = kind
+                .inset(size)
+                .saturating_add(PIXEL >> 1)
+                .checked_div(PIXEL)
+                .unwrap_or(0)
+                .saturating_mul(PIXEL);
+            let reach = size.width >> 1;
+            let painted = Head {
+                points: vec![
+                    leg.at(tip_along, leg.centre().saturating_sub(reach)),
+                    leg.at(back(size.length), leg.centre().saturating_add(reach)),
+                ],
+                other: Some((tip, size)),
+            };
+            Ok((back(inset), tip_along, painted))
+        }
+    }
+}
+
+/// A route on the grid, with the heads at its end and its start as they are painted.
 fn line(
     points: &[Point],
     radius: i32,
     width: i32,
-    head: Option<(Point, Point, Point, Point)>,
+    [end_head, start_head]: [Option<Drawn>; 2],
     scale: &Scale,
-) -> Result<(Line, Option<Head>), ExportError> {
+) -> Result<(Line, [Option<Head>; 2]), ExportError> {
     let mut legs = Vec::new();
     for (from, to) in points.iter().zip(points.iter().skip(1)) {
         let horizontal = from.y == to.y && from.x != to.x;
@@ -365,59 +517,31 @@ fn line(
             width: scale.stroke(width),
             radius: scale.radius(radius),
         };
-        return Ok((line, None));
+        return Ok((line, [None, None]));
     };
 
-    let mut snapped = vec![first.at(scale.edge(first.along(start)), first.centre())];
+    // Each end: where the drawn line stops, how far its strip goes, and the head there.
+    let at_end = |drawn: Option<Drawn>, leg: Leg, at: Point| {
+        Ok::<_, ExportError>(match drawn {
+            Some(drawn) => {
+                let (stop, tip, head) = snapped_head(drawn, leg, scale)?;
+                (stop, tip, Some(head))
+            }
+            None => {
+                let along = scale.edge(leg.along(at));
+                (along, along, None)
+            }
+        })
+    };
+    let (start_stop, start_tip, start_painted) = at_end(start_head, first, start)?;
+    let (end_stop, end_tip, end_painted) = at_end(end_head, last, end)?;
+
+    let mut snapped = vec![first.at(start_stop, first.centre())];
     for (before, after) in legs.iter().zip(legs.iter().skip(1)) {
         // The corner is where the two centre lines meet.
         snapped.push(before.at(after.centre(), before.centre()));
     }
-    let mut tip_along = scale.edge(last.along(end));
-    let mut end_along = tip_along;
-    let mut painted = None;
-    if let Some((tip, one, two, base)) = head {
-        tip_along = scale.edge(last.along(tip));
-        let length = scale.stroke(
-            last.along(tip)
-                .saturating_sub(last.along(base))
-                .saturating_abs(),
-        );
-        // A head one pixel long is a tick: it no longer says which way the edge goes.
-        if length < PIXEL.saturating_mul(2) {
-            return Err(ExportError::TooSmall);
-        }
-        let ahead = last.along(tip) > last.along(base);
-        end_along = if ahead {
-            tip_along.saturating_sub(length)
-        } else {
-            tip_along.saturating_add(length)
-        };
-        // The base's corners stand on pixel edges: half the line's width and then whole pixels.
-        let across = |p: Point| if last.horizontal { p.y } else { p.x };
-        let half = last.high.saturating_sub(last.low) >> 1;
-        let reach = scale.near(across(one).saturating_sub(across(base)).saturating_abs());
-        let beyond = reach
-            .saturating_sub(half)
-            .saturating_add(PIXEL >> 1)
-            .checked_div_euclid(PIXEL)
-            .unwrap_or(0)
-            .max(1)
-            .saturating_mul(PIXEL);
-        let out = half.saturating_add(beyond);
-        let wing = |p: Point| {
-            let side = if across(p) < across(base) {
-                last.centre().saturating_sub(out)
-            } else {
-                last.centre().saturating_add(out)
-            };
-            last.at(end_along, side)
-        };
-        painted = Some(Head {
-            points: vec![last.at(tip_along, last.centre()), wing(one), wing(two)],
-        });
-    }
-    snapped.push(last.at(end_along, last.centre()));
+    snapped.push(last.at(end_stop, last.centre()));
 
     let mut ends = Vec::new();
     for (n, leg) in legs.iter().enumerate() {
@@ -425,24 +549,23 @@ fn line(
             // At a turn the strip reaches the far side of the other leg.
             Some(other) if leg.forward => other.low,
             Some(other) => other.high,
-            None => snapped.first().map_or(0, |&p| leg.along(p)),
+            None => start_tip,
         };
         let far = match legs.get(n.saturating_add(1)) {
             Some(other) if leg.forward => other.high,
             Some(other) => other.low,
-            None => tip_along,
+            None => end_tip,
         };
         ends.push((near, far));
     }
 
-    // The line, without its head, must still run the right way to its end.
+    // The line, without its heads, must still run the right way from end to end.
+    let runs = |leg: Leg, from: i32, to: i32| if leg.forward { to > from } else { to < from };
     let before = snapped.iter().rev().nth(1).map_or(0, |&p| last.along(p));
-    let runs = if last.forward {
-        end_along > before
-    } else {
-        end_along < before
-    };
-    if painted.is_some() && !runs {
+    let after = snapped.get(1).map_or(0, |&p| first.along(p));
+    if (end_painted.is_some() && !runs(last, before, end_stop))
+        || (start_painted.is_some() && !runs(first, start_stop, after))
+    {
         return Err(ExportError::TooSmall);
     }
     let line = Line {
@@ -452,7 +575,7 @@ fn line(
         width: scale.stroke(width),
         radius: scale.radius(radius),
     };
-    Ok((line, painted))
+    Ok((line, [end_painted, start_painted]))
 }
 
 /// The drawing on the grid of an export `pixels` device pixels wide of a canvas `canvas_width`
@@ -548,6 +671,7 @@ fn snapped_op(
             radius,
             width,
             color,
+            dash,
         } => {
             let line = plan.lines.get(&n);
             OpKind::Route {
@@ -557,6 +681,36 @@ fn snapped_op(
                 ),
                 radius: line.map_or_else(|| scale.radius(*radius), |l| l.radius),
                 width: line.map_or_else(|| scale.stroke(*width), |l| l.width),
+                color: *color,
+                // Dashes and gaps are whole pixels, and at least one.
+                dash: dash.map(|d| Dash {
+                    on: scale.stroke(d.on),
+                    off: scale.stroke(d.off),
+                    grid: PIXEL,
+                }),
+            }
+        }
+        OpKind::Head {
+            kind,
+            tip,
+            direction,
+            size,
+            color,
+        } => {
+            let other = plan.heads.get(&n).and_then(|h| h.other);
+            let (tip, size) = other.unwrap_or_else(|| {
+                let size = HeadSize {
+                    length: scale.stroke(size.length),
+                    width: scale.stroke(size.width),
+                    stroke: scale.stroke(size.stroke),
+                };
+                (scale.corner(*tip), size)
+            });
+            OpKind::Head {
+                kind: *kind,
+                tip,
+                direction: *direction,
+                size,
                 color: *color,
             }
         }

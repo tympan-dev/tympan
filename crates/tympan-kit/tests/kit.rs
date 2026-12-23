@@ -59,6 +59,13 @@ fn role(kit: &Kit, name: &str) -> ColorRole {
 
 // ---------------------------------------------------------------- the built-in kit
 
+/// The hues a figure may name; `slate` is what names none.
+const HUES: [&str; 8] = [
+    "iris", "orange", "jade", "blue", "red", "green", "pink", "cyan",
+];
+/// Those that came after the first four (#86): the distinctness floor is theirs to keep.
+const NEWER: [&str; 4] = ["red", "green", "pink", "cyan"];
+
 #[test]
 fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
     let kit = light();
@@ -78,8 +85,8 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
         assert!(style.size > 0 && style.line_height >= style.size, "{name}");
     }
 
-    // Colour roles: the five the issue names, and the ones the styles and the theme refer to.
-    for name in ["iris", "orange", "jade", "blue", "slate"] {
+    // Colour roles: the eight hues and slate, and the ones the styles and the theme refer to.
+    for name in HUES.iter().chain(&["slate"]) {
         role(&kit, name);
     }
     assert_eq!(kit.neutral, role(&kit, "slate"));
@@ -89,6 +96,23 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
         Some(role(&kit, "panel"))
     );
     assert!(kit.edge_style("default").is_some());
+    for name in ["dashed", "dotted"] {
+        let style = kit.edge_style(name).expect(name);
+        assert!(
+            style.dash.is_some() && style.stroke == kit.edge.stroke,
+            "{name}"
+        );
+    }
+    // Thick is an emphasis, not a bar: half as heavy again, its head in proportion.
+    let thick = kit.edge_style("thick").expect("thick");
+    assert_eq!(thick.stroke, 3 * U);
+    assert_eq!(
+        thick.head,
+        Some(ArrowHead {
+            length: 27 * U / 2,
+            width: 12 * U
+        })
+    );
     let symbols: Vec<&str> = kit.symbols.keys().map(Name::as_str).collect();
     assert_eq!(symbols, ["document", "queue", "screen", "service", "store"]);
 }
@@ -158,10 +182,14 @@ fn the_light_theme_compiles_to_these_bytes() {
         got,
         [
             "blue #EBF2FF #2470FA #133D89",
+            "cyan #E3F6F9 #008A99 #094B54",
+            "green #E6F8E3 #247E00 #1F4F13",
             "iris #F1F0FF #7846ED #452C88",
             "jade #E2F8F0 #00A887 #004F3E",
             "orange #FFEEE5 #ED6F14 #6C2D00",
             "panel #F5F7FA #D5D9E1 #596378",
+            "pink #FFECF6 #D446A1 #6D1F51",
+            "red #FFEDEC #D02940 #771C25",
             "slate #EFF2F8 #5F6B85 #3B4251",
         ]
     );
@@ -248,10 +276,7 @@ fn every_text_passes_wcag_aa_in_both_themes() {
             }
         }
         // The fills of the hues sit at one lightness: none is more than a shade from another.
-        let fills: Vec<f64> = ["iris", "orange", "jade", "blue"]
-            .iter()
-            .map(|n| luminance(role(&kit, n).fill))
-            .collect();
+        let fills: Vec<f64> = HUES.iter().map(|n| luminance(role(&kit, n).fill)).collect();
         let spread =
             fills.iter().copied().fold(0.0, f64::max) - fills.iter().copied().fold(1.0, f64::min);
         assert!(
@@ -293,7 +318,7 @@ fn a_hue_is_the_same_hue_in_both_themes() {
         channels.sort_unstable();
         channels.map(|(_, name)| name)
     };
-    for name in ["iris", "orange", "jade", "blue"] {
+    for name in HUES {
         let (a, b) = (role(&light, name), role(&dark, name));
         assert_eq!(order(a.line), order(b.line), "{name}");
     }
@@ -315,13 +340,103 @@ fn the_dark_theme_compiles_to_these_bytes() {
         got,
         [
             "blue #122445 #659CFF #B3CFFF",
+            "cyan #12292D #00D4EA #A9D7DF",
+            "green #172B13 #7CD668 #B1DCA8",
             "iris #261E44 #9F88FF #CDC5FF",
             "jade #0F2B23 #3FBD9C #A4DCC9",
             "orange #361F12 #F5853E #FFBD9B",
             "panel #151A2B #343C55 #A2AAC2",
+            "pink #39182C #FF93D2 #FEB4DD",
+            "red #3E1719 #E25A61 #FFB9B8",
             "slate #202634 #8692AF #C7CEDD",
         ]
     );
+}
+
+/// A colour in `OKLab`, as seen through a matrix on linear sRGB.
+fn seen(c: Rgb8, sight: &[[f64; 3]; 3]) -> [f64; 3] {
+    let linear = |v: u8| {
+        let v = f64::from(v) / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let rgb = [linear(c.r), linear(c.g), linear(c.b)];
+    let [r, g, b] = sight.map(|row| {
+        let sum: f64 = row.iter().zip(rgb).map(|(m, v)| m * v).sum();
+        sum.clamp(0.0, 1.0)
+    });
+    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
+    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
+    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    [
+        0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s,
+        1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s,
+        0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766_0 * s,
+    ]
+}
+
+/// Normal vision, then protanopia, deuteranopia and tritanopia at severity 1.0 (Machado,
+/// Oliveira and Fernandes, 2009).
+const SIGHTS: [(&str, [[f64; 3]; 3]); 4] = [
+    (
+        "normal",
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    ),
+    (
+        "protan",
+        [
+            [0.152_286, 1.052_583, -0.204_868],
+            [0.114_503, 0.786_281, 0.099_216],
+            [-0.003_882, -0.048_116, 1.051_998],
+        ],
+    ),
+    (
+        "deutan",
+        [
+            [0.367_322, 0.860_646, -0.227_968],
+            [0.280_085, 0.672_501, 0.047_413],
+            [-0.011_820, 0.042_940, 0.968_881],
+        ],
+    ),
+    (
+        "tritan",
+        [
+            [1.255_528, -0.076_749, -0.178_779],
+            [-0.078_411, 0.930_809, 0.147_602],
+            [0.004_733, 0.691_367, 0.303_900],
+        ],
+    ),
+];
+
+/// Every newer hue's line is apart from every other hue's and from slate: by 9 in normal
+/// vision and 4 under each dichromacy, as distance in `OKLab` times 100.
+#[test]
+fn the_newer_hues_stay_apart_also_for_the_colour_blind() {
+    for theme in ["light", "dark"] {
+        let kit = builtin(theme).expect(theme);
+        for new in NEWER {
+            for other in HUES.iter().chain(&["slate"]).filter(|o| **o != new) {
+                let (a, b) = (role(&kit, new).line, role(&kit, other).line);
+                for (sight, matrix) in SIGHTS {
+                    let (p, q) = (seen(a, &matrix), seen(b, &matrix));
+                    let apart = 100.0
+                        * p.iter()
+                            .zip(q)
+                            .map(|(p, q)| (p - q).powi(2))
+                            .sum::<f64>()
+                            .sqrt();
+                    let floor = if sight == "normal" { 9.0 } else { 4.0 };
+                    assert!(
+                        apart >= floor,
+                        "{theme} {sight}: {new} and {other} are {apart:.1} apart"
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[test]

@@ -1,0 +1,144 @@
+# Every hue of the built-in kit, as a box with a note, a line and a label.
+[figure]
+title = "Every hue"
+alt = "Each hue of the kit as a box with a note, joined to a second box by a line with a label."
+areas = """
+iris iris_to  blue blue_to  cyan cyan_to
+jade jade_to  green green_to  orange orange_to
+red red_to  pink pink_to  slate slate_to
+"""
+
+[box.iris]
+label = "Iris"
+note = "box and note"
+color = "iris"
+
+[box.iris_to]
+label = "Next"
+color = "iris"
+
+[box.blue]
+label = "Blue"
+note = "box and note"
+color = "blue"
+
+[box.blue_to]
+label = "Next"
+color = "blue"
+
+[box.cyan]
+label = "Cyan"
+note = "box and note"
+color = "cyan"
+
+[box.cyan_to]
+label = "Next"
+color = "cyan"
+
+[box.jade]
+label = "Jade"
+note = "box and note"
+color = "jade"
+
+[box.jade_to]
+label = "Next"
+color = "jade"
+
+[box.green]
+label = "Green"
+note = "box and note"
+color = "green"
+
+[box.green_to]
+label = "Next"
+color = "green"
+
+[box.orange]
+label = "Orange"
+note = "box and note"
+color = "orange"
+
+[box.orange_to]
+label = "Next"
+color = "orange"
+
+[box.red]
+label = "Red"
+note = "box and note"
+color = "red"
+
+[box.red_to]
+label = "Next"
+color = "red"
+
+[box.pink]
+label = "Pink"
+note = "box and note"
+color = "pink"
+
+[box.pink_to]
+label = "Next"
+color = "pink"
+
+[box.slate]
+label = "Slate"
+note = "box and note"
+color = "slate"
+
+[box.slate_to]
+label = "Next"
+color = "slate"
+
+[[edge]]
+from = "iris"
+to = "iris_to"
+label = "iris line"
+color = "iris"
+
+[[edge]]
+from = "blue"
+to = "blue_to"
+label = "blue line"
+color = "blue"
+
+[[edge]]
+from = "cyan"
+to = "cyan_to"
+label = "cyan line"
+color = "cyan"
+
+[[edge]]
+from = "jade"
+to = "jade_to"
+label = "jade line"
+color = "jade"
+
+[[edge]]
+from = "green"
+to = "green_to"
+label = "green line"
+color = "green"
+
+[[edge]]
+from = "orange"
+to = "orange_to"
+label = "orange line"
+color = "orange"
+
+[[edge]]
+from = "red"
+to = "red_to"
+label = "red line"
+color = "red"
+
+[[edge]]
+from = "pink"
+to = "pink_to"
+label = "pink line"
+color = "pink"
+
+[[edge]]
+from = "slate"
+to = "slate_to"
+label = "slate line"
+color = "slate"

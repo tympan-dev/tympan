@@ -129,12 +129,37 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
             radius,
             width,
             color,
+            dash,
         } => OpKind::Route {
             points: points.iter().map(|p| at(*p)).collect(),
             radius: radius * ZOOM,
             width: width * ZOOM,
             color: *color,
+            dash: dash.map(|mut d| {
+                d.on *= ZOOM;
+                d.off *= ZOOM;
+                d
+            }),
         },
+        OpKind::Head {
+            kind,
+            tip,
+            direction,
+            size,
+            color,
+        } => {
+            let mut size = *size;
+            size.length *= ZOOM;
+            size.width *= ZOOM;
+            size.stroke *= ZOOM;
+            OpKind::Head {
+                kind: *kind,
+                tip: at(*tip),
+                direction: *direction,
+                size,
+                color: *color,
+            }
+        }
         OpKind::Polygon { points, fill } => OpKind::Polygon {
             points: points.iter().map(|p| at(*p)).collect(),
             fill: *fill,

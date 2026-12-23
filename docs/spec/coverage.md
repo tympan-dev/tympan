@@ -19,8 +19,9 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Embedding in Markdown with a staleness check | no | no | **yes** |
 | Icons | yes | yes | five symbols; more through a kit (#39) |
 | Box shapes | about 18 | about 13 and custom | one: wanted (#92) |
-| Dashed and two-way lines, arrowhead kinds, end labels | yes | yes | one line, one head: wanted (#86) |
-| Hues | themes and any colour | any colour | four and slate: more wanted (#86) |
+| Dashed and two-way lines, arrowhead kinds | yes | yes | **yes**: dashed, dotted, thick; twelve heads at either end |
+| Labels at the ends of a line | yes | yes | wanted (#86) |
+| Hues | themes and any colour | any colour | **eight** and slate, contrast and distinctness tested; a kit adds more |
 | Sequence diagrams | yes | by package | wanted (#40) |
 | Entity-relation tables, UML classes | yes | by hand | wanted (#88) |
 | Emphasis, code, lists in boxes | Markdown and code | yes | wanted (#87) |
