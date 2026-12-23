@@ -39,7 +39,8 @@ pub use pipeline::{
 pub use tympan_kit::KitFiles;
 pub use tympan_model::chart::DataFiles;
 pub use tympan_model::diag::{
-    Artifact, ChangeOp, ChangedRoute, Changes, Code, Comparison, Diagnostic, Edit, EditOp, Fix,
-    Format, Moved, Report, Resized, RouteChange, Severity, SourceChange, Units,
+    Artifact, AxisChange, AxisEnds, ChangeOp, ChangedRoute, Changes, ChartChanges, Code,
+    Comparison, Diagnostic, Edit, EditOp, Fix, Format, MarkChange, Moved, Report, Resized,
+    RouteChange, SeriesChange, Severity, SourceChange, Units, ValueChange, ValuePoint,
 };
 pub use tympan_model::span::{LineIndex, Span};

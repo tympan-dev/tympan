@@ -51,6 +51,7 @@ pub struct Placed {
     items: ItemTable,
     drawing: Drawing,
     grids: Vec<GridSizes>,
+    axis: Vec<String>,
 }
 
 /// Whether the table, the scene and the drawing fit one another.
@@ -151,6 +152,7 @@ impl Placed {
             items,
             drawing,
             grids: Vec::new(),
+            axis: Vec::new(),
         })
     }
 
@@ -194,6 +196,19 @@ impl Placed {
     #[must_use]
     pub fn with_grids(mut self, grids: Vec<GridSizes>) -> Placed {
         self.grids = grids;
+        self
+    }
+
+    /// The labels of a chart's value axis from its low end; empty where none is drawn.
+    #[must_use]
+    pub fn axis(&self) -> &[String] {
+        &self.axis
+    }
+
+    /// The same figure with what its value axis says.
+    #[must_use]
+    pub fn with_axis(mut self, axis: Vec<String>) -> Placed {
+        self.axis = axis;
         self
     }
 

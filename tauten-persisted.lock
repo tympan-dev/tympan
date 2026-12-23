@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "4dad179369e1a214",
+        "item:crates/tympan-model/src/diag.rs": "a2881d15c8ca6d63",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -208,6 +208,22 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Merge of main: new diagnostic codes only; no field or key of the report changed"
+        },
+        {
+          "disposition": "identical",
+          "to": "d9066aca475ca6b1",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "changes gains the key chart, null for a figure of boxes; no key is removed or altered, and no report is read back by tympan"
+        },
+        {
+          "disposition": "identical",
+          "to": "6e30d436e812e36e",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "the chart changes gain shared_files, additive; no key is removed or altered, and no report is read back by tympan"
         }
       ]
     }
