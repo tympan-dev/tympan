@@ -348,6 +348,23 @@ fn enlarge(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [Di
     }
 }
 
+/// The edit that takes out the key `path` gives at `stated`, when it has its own line or pair.
+pub(crate) fn unassign(source: &str, path: &str, stated: Span) -> Option<Edit> {
+    let trial = Trial {
+        source,
+        pipeline: &|_| unplaced(Vec::new()),
+        before: BTreeMap::new(),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: 0,
+        most: 0,
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    trial.remove(path, stated)
+}
+
 /// The edit that gives `path` the value: in place of the one at `stated`, else as a new line
 /// after the line on which `after` falls.
 pub(crate) fn assign(
