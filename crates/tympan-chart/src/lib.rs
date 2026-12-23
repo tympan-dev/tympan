@@ -14,9 +14,7 @@ mod place;
 pub mod scale;
 pub mod stroke;
 
-use std::collections::BTreeMap;
-
-use tympan_kernel::{Role, Scene};
+use tympan_kernel::{Finding, Role, Rule, Scene};
 use tympan_model::chart::{Chart, Kind};
 use tympan_model::diag::{ChartSummary, Code, Diagnostic, SeriesSummary};
 use tympan_model::drawing::{Drawing, OpKind};
@@ -64,19 +62,6 @@ pub fn findings(
         return vec![diagnostic];
     }
     let mut found = Vec::new();
-    let outside = strokes.iter().find(|s| {
-        s.parent
-            .and_then(|p| scene.items.get(p))
-            .is_some_and(|item| !stroke::within(**s, item.slot))
-    });
-    if let Some(s) = outside {
-        let mut diagnostic = Diagnostic::new(
-            Code::G002,
-            format!("A line of {} leaves the chart.", group_name(chart, s.group)),
-        );
-        subject(&mut diagnostic, None);
-        found.push(diagnostic);
-    }
     found.extend(merged(figure, chart, drawing));
     found.extend(alike(figure, chart, drawing));
     found.extend(hidden(figure, chart, drawing));
@@ -103,50 +88,83 @@ pub fn findings(
         subject(&mut diagnostic, None);
         found.push(diagnostic);
     }
-    let mut touching = 0_usize;
-    for (n, item) in scene.items.iter().enumerate() {
-        if item.role != Role::Label || touching >= SHOWN {
-            continue;
-        }
-        let room = Rect {
-            x0: item.rect.x0.min(item.slot.x0),
-            y0: item.rect.y0.min(item.slot.y0),
-            x1: item.rect.x1.max(item.slot.x1),
-            y1: item.rect.y1.max(item.slot.y1),
-        };
-        // The first stroke of each group speaks for it.
-        let mut groups: BTreeMap<usize, stroke::Stroke> = BTreeMap::new();
-        for &s in &strokes {
-            if stroke::meets(s, room) {
-                groups.entry(s.group).or_insert(s);
-            }
-        }
-        let Some(what) = items.get(n) else { continue };
-        for (group, s) in groups {
-            let (dx, dy) = stroke::clearing(s, room);
+    found.extend(on_bars(figure, chart, scene, items, drawing));
+    found
+}
+
+/// What a finding of the kernel's stroke rules says of the chart (G001, G002, G013); `None`
+/// for any other rule. The kernel judges; how far a label has to move is computed here.
+#[must_use]
+pub fn stroke_finding(
+    figure: &Figure,
+    chart: &Chart,
+    scene: &Scene,
+    items: &ItemTable,
+    finding: Finding,
+) -> Option<Diagnostic> {
+    let (code, message, what) = match finding.rule {
+        Rule::StrokeOutsideCanvas => (
+            Code::G001,
+            format!(
+                "A line of {} reaches outside the canvas.",
+                group_name(chart, finding.a)
+            ),
+            None,
+        ),
+        Rule::StrokeOutsideParent => (
+            Code::G002,
+            format!(
+                "A line of {} leaves the chart.",
+                group_name(chart, finding.a)
+            ),
+            None,
+        ),
+        Rule::LabelOnStroke => {
+            let item = scene.items.get(finding.a)?;
+            let group = finding.b?;
+            let what = items.get(finding.a)?;
+            let room = Rect {
+                x0: item.rect.x0.min(item.slot.x0),
+                y0: item.rect.y0.min(item.slot.y0),
+                x1: item.rect.x1.max(item.slot.x1),
+                y1: item.rect.y1.max(item.slot.y1),
+            };
+            let met = scene
+                .strokes
+                .iter()
+                .find(|&&s| s.group == group && stroke::meets(s, room))?;
+            let (dx, dy) = stroke::clearing(*met, room);
             let (distance, way) = match (dx, dy) {
                 (0, y) if y < 0 => (y.saturating_neg(), "up"),
                 (0, y) => (y, "down"),
                 (x, _) if x < 0 => (x.saturating_neg(), "left"),
                 (x, _) => (x, "right"),
             };
-            let mut diagnostic = Diagnostic::new(
-                Code::G013,
-                format!(
-                    "The label {} is less than 1 unit from {}; it would clear {} units {way}. \
-                     Shorten the label.",
-                    figure.report_id(what),
-                    group_name(chart, group),
-                    distance.saturating_add(1023).div_euclid(1024),
-                ),
+            let message = format!(
+                "The label {} is less than 1 unit from {}; it would clear {} units {way}. \
+                 Shorten the label.",
+                figure.report_id(what),
+                group_name(chart, group),
+                distance.saturating_add(1023).div_euclid(1024),
             );
-            subject(&mut diagnostic, Some(what));
-            found.push(diagnostic);
-            touching = touching.saturating_add(1);
+            (Code::G013, message, Some(what))
         }
-    }
-    found.extend(on_bars(figure, chart, scene, items, drawing));
-    found
+        Rule::OutsideCanvas
+        | Rule::OutsideParent
+        | Rule::BoxOverlap
+        | Rule::LabelOverflow
+        | Rule::LabelCollision
+        | Rule::EdgeThroughBox
+        | Rule::EdgeOverlap
+        | Rule::EdgeOverLabel
+        | Rule::RouteBroken
+        | Rule::UnusedAllow => return None,
+    };
+    let mut diagnostic = Diagnostic::new(code, message);
+    diagnostic
+        .subjects
+        .push(figure.subject(what, &chart.name.path, chart.name.span));
+    Some(diagnostic)
 }
 
 /// The fill of each bar, in drawing order, with its series and row.
