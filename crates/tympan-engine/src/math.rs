@@ -140,9 +140,11 @@ fn read(label: &str) -> Vec<(Code, String, Vec<String>)> {
     let pieces = match math::split(label) {
         Ok(pieces) => pieces,
         Err(refusal) => {
-            let fixed = match refusal.fault {
-                Fault::Control => unescaped(label),
-                _ => refusal.fix(label),
+            // The one repair of a control character is the label's, not the parser's.
+            let fixed = if refusal.fault == Fault::Control {
+                unescaped(label)
+            } else {
+                refusal.fix(label)
             };
             return vec![refused(&refusal, label, fixed)];
         }
