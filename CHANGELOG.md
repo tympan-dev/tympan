@@ -11,7 +11,8 @@ on Linux x86_64 only.
   diagram or a chart is set as math from a LaTeX subset (scripts, Greek, operators, fractions,
   roots, sums with limits, growing delimiters, accents) in Noto Sans Math. What cannot be set is
   refused (T002 to T006, K008) with a tried fix where there is one; letters of a word set as
-  math (W012) and a forgotten switch (W013) are warnings. A kit names its math font in `[math]`
+  math (W012) and a forgotten switch (W013) are warnings. `tympan guide math` is the guide to it,
+  and a kit names its math font in `[math]`
   ([#95](https://github.com/tympan-dev/tympan/issues/95)).
 
 ## [0.1.0]

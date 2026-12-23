@@ -66,7 +66,7 @@ lane = "below"
 
 | Table | Keys |
 |---|---|
-| `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_mm`, `min_pt`: G011 if type would be smaller) |
+| `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `math` (math between `$`: `tympan guide math`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_mm`, `min_pt`: G011 if type would be smaller) |
 | `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`), `style`, `text` |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
 | `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
@@ -241,9 +241,6 @@ If a finding is intended, say so in the source with a reason: an `[[allow]]` tab
 (G001 to G009), `items` (one or two ids, such as `["badge", "shelf"]`) and `reason`. One that
 matches nothing is an error (A001), so never add one ahead of time.
 
-**Math**: with the key `math` in `[figure]` (`math = true`), text between `$` is LaTeX (scripts, Greek, `\frac`,
-`\sum`); quote it with `'`, and write `\$` for a dollar. What cannot be set is refused, never half drawn.
-
 ## Charts and other topics
 
 A figure may be a chart instead of boxes: **line and bar charts**, from data written in the source or in
@@ -253,6 +250,7 @@ here yet. Read the topic before you write one.
 | Topic | Read it with |
 |---|---|
 | Charts | `tympan guide charts` |
+| Math | `tympan guide math` |
 
 ## In Markdown
 

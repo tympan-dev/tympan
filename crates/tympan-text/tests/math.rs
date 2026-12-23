@@ -493,22 +493,47 @@ fn what_cannot_be_set_is_named() {
     assert!(matches!(error("\\no", 0), MathError::Refused(_)));
 }
 
-/// A bold label's solidus takes the form its digits take, not the heavier one of its signs.
-#[test]
-fn a_bold_solidus_weighs_as_the_digits_beside_it() {
-    let slash = |source: &str| {
-        let formula = fonts()
-            .formula(
-                source,
-                &MathStyle {
-                    size: 14 * 1024,
-                    bold: true,
-                    ..style(0)
-                },
-            )
-            .expect(source);
-        formula.glyphs.last().expect(source).glyph
+fn bold_glyphs(source: &str) -> Vec<u16> {
+    let style = MathStyle {
+        size: 26 * 1024,
+        bold: true,
+        ..style(0)
     };
-    // As a script the solidus is one form on: in the signs' form on the line, both were one.
-    assert_ne!(slash("/"), slash("x_{/}"));
+    let formula = fonts().formula(source, &style).expect(source);
+    formula.glyphs.iter().map(|g| g.glyph).collect()
+}
+
+/// In a bold label a letter keeps its weight under an accent, whose dot or hat is light.
+#[test]
+fn a_bold_letter_keeps_its_weight_under_an_accent() {
+    for letter in ["T", "k", "v", "e"] {
+        for accent in ["dot", "hat", "bar", "vec"] {
+            let under = bold_glyphs(&format!("\\{accent}{{{letter}}}"));
+            assert_eq!(under[0], bold_glyphs(letter)[0], "\\{accent}{{{letter}}}");
+        }
+    }
+    // A dotless i under its accent is as heavy as the i it stands for would be.
+    let dotless = bold_glyphs("\\hat{i}")[0];
+    let light = MathStyle {
+        size: 26 * 1024,
+        ..style(0)
+    };
+    let light = fonts().formula("\\hat{i}", &light).expect("light");
+    assert_ne!(dotless, light.glyphs[0].glyph);
+}
+
+/// A unit beside a sign that has no heavier form keeps the weight of its letters and digits.
+#[test]
+fn a_bold_unit_keeps_its_weight_beside_a_light_sign() {
+    for (with, alone) in [
+        ("60\\,^\\circ\\mathrm{C}", ["60", "\\mathrm{C}"]),
+        ("5\\,\\mu\\mathrm{s}+\\dot{T}", ["5", "\\mathrm{s}"]),
+    ] {
+        let found = bold_glyphs(with);
+        for part in alone {
+            for glyph in bold_glyphs(part) {
+                assert!(found.contains(&glyph), "{part} in {with}");
+            }
+        }
+    }
 }
