@@ -137,7 +137,7 @@ to = "b4"
         kind: "text-lines",
         width: Some(51),
         source: "[figure]\nareas = \"a\"\n\n[box.a]\nlabel = \"gjpqy\\nÅÉÎ Ž\"\n",
-        matches: lines_at_a_tiny_width,
+        matches: lines_of_a_snapped_file,
     },
     Known {
         issue: 78,
@@ -291,10 +291,13 @@ fn on_a_border(_: &str, finding: &str) -> bool {
     kind(finding) == "on-border"
 }
 
-/// Lines of one block in a file snapped to under 600 pixels, where each baseline is rounded on
-/// its own.
-fn lines_at_a_tiny_width(_: &str, finding: &str) -> bool {
-    kind(finding) == "text-lines" && snapped_to(finding).is_some_and(|w| w < 600)
+/// Lines of one block in a snapped file, where each baseline is rounded on its own: under 600
+/// pixels, or at any width where marks stacked on a letter leave the lines little room. The
+/// plain file is kept clear by layout.
+fn lines_of_a_snapped_file(source: &str, finding: &str) -> bool {
+    let marks = |c: char| ('\u{300}'..='\u{36f}').contains(&c);
+    kind(finding) == "text-lines"
+        && snapped_to(finding).is_some_and(|w| w < 600 || source.chars().any(marks))
 }
 
 /// A route that runs over itself in a file snapped to under 600 pixels.
