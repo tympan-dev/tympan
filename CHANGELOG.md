@@ -92,6 +92,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Fixed
 
+- A chart that passed could fail with X002 at some widths, because a label at its edge had no
+  room to be rounded to whole pixels
+  ([#185](https://github.com/tympan-dev/tympan/issues/185)).
+- The two names over the first group of bars could stand so close that they read as one
+  ([#185](https://github.com/tympan-dev/tympan/issues/185)).
 - A line with waypoints beside a nudged box could be given up and taken back for ever, so that
   `check` answered with tens of thousands of copies of one G012
   ([#145](https://github.com/tympan-dev/tympan/issues/145)).
