@@ -1,0 +1,328 @@
+//! The scene and the drawing, item for item: each box, then its captions; children after their
+//! container, which also paints them on top of it.
+
+use std::collections::BTreeMap;
+
+use tympan_kernel::geom::contains;
+use tympan_kernel::{Item, Rect, Role, Scene};
+use tympan_model::diag::{Code, Diagnostic, Units};
+use tympan_model::drawing::{Drawing, Op};
+use tympan_model::id::{ItemRef, ItemTable, Name};
+use tympan_model::kit::Rgb8;
+use tympan_model::placed::Placed;
+
+use crate::block::{Block, Caption, Flush, add, half, rect, sub, to_i32};
+use crate::draw;
+use crate::of_file;
+use crate::place::{Arrangement, Frame, Measured, MeasuredBox, Sides, shown};
+
+#[derive(Default)]
+struct Out {
+    items: Vec<Item>,
+    table: ItemTable,
+    ops: Vec<Op>,
+    found: Vec<Diagnostic>,
+}
+
+impl Out {
+    fn push(&mut self, item: Item, what: ItemRef) -> usize {
+        self.items.push(item);
+        self.table.push(what)
+    }
+
+    /// One label item for the lines of a block, and their glyphs. `anchor` and `top` are the
+    /// block's in the canvas.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one label's place, room, owner and colour"
+    )]
+    fn text(
+        &mut self,
+        block: &Block,
+        anchor: i64,
+        top: i64,
+        slot: Rect,
+        parent: Option<usize>,
+        what: ItemRef,
+        color: Rgb8,
+    ) {
+        let mut ink: Option<(i64, i64, i64, i64)> = None;
+        for line in &block.lines {
+            let run = line.run.ink;
+            if run.x0 >= run.x1 || run.y0 >= run.y1 {
+                continue;
+            }
+            let x = add(anchor, line.x);
+            let y = add(top, line.baseline);
+            let (x0, y0) = (add(x, i64::from(run.x0)), add(y, i64::from(run.y0)));
+            let (x1, y1) = (add(x, i64::from(run.x1)), add(y, i64::from(run.y1)));
+            ink = Some(ink.map_or((x0, y0, x1, y1), |(a, b, c, d)| {
+                (a.min(x0), b.min(y0), c.max(x1), d.max(y1))
+            }));
+        }
+        let ink = ink.map_or_else(
+            || rect(anchor, top, anchor, top),
+            |(x0, y0, x1, y1)| rect(x0, y0, x1, y1),
+        );
+        let item = Item {
+            role: Role::Label,
+            rect: ink,
+            slot,
+            parent,
+            edge: None,
+        };
+        let index = self.push(item, what);
+        for line in &block.lines {
+            if !line.run.glyphs.is_empty() {
+                let (x, y) = (add(anchor, line.x), add(top, line.baseline));
+                self.ops.push(draw::glyphs(index, &line.run, x, y, color));
+            }
+        }
+    }
+}
+
+pub(crate) fn build(
+    measured: &Measured<'_>,
+    arrangement: &Arrangement,
+) -> Result<Placed, Vec<Diagnostic>> {
+    let kit = measured.kit;
+    let mut out = Out::default();
+    title(measured, &mut out);
+    let mut indexes: BTreeMap<&Name, usize> = BTreeMap::new();
+    for &(container, grid) in &measured.grids {
+        let parent = container.and_then(|name| indexes.get(name).copied());
+        for area in grid.areas.value.areas() {
+            let (Some(b), Some(frame)) = (
+                measured.boxes.get(&area.name),
+                arrangement.boxes.get(&area.name),
+            ) else {
+                continue;
+            };
+            let item = Item {
+                role: Role::Box,
+                rect: frame.rect,
+                slot: frame.rect,
+                parent,
+                edge: None,
+            };
+            let name = &b.decl.name.value;
+            let index = out.push(item, ItemRef::Box(name.clone()));
+            indexes.insert(name, index);
+            out.ops
+                .push(draw::frame(index, frame.rect, b.style, b.color));
+            contents(measured, b, frame, index, &mut out);
+        }
+    }
+    if !out.found.is_empty() {
+        return Err(out.found);
+    }
+    let canvas = arrangement.canvas;
+    let scene = Scene {
+        canvas,
+        clearance: kit.spacing.clearance.max(0),
+        items: out.items,
+        edges: Vec::new(),
+        allows: Vec::new(),
+    };
+    let drawing = Drawing {
+        width: canvas.x1,
+        height: canvas.y1,
+        background: kit.paper,
+        ops: out.ops,
+    };
+    Placed::new(scene, out.table, drawing).map_err(|error| {
+        vec![of_file(
+            measured.figure,
+            Code::I001,
+            format!("The scene and the drawing do not fit one another: {error:?}."),
+        )]
+    })
+}
+
+/// The title, top left inside the margin.
+fn title(measured: &Measured<'_>, out: &mut Out) {
+    let Some(caption) = &measured.title else {
+        return;
+    };
+    let Some(block) = &caption.label else {
+        return;
+    };
+    let margin = Sides::new(measured.kit.spacing.margin, 0);
+    let (x, y) = (margin.left, margin.top);
+    let slot = rect(x, y, add(x, caption.width), add(y, caption.height));
+    out.text(
+        block,
+        add(x, caption.left),
+        add(y, caption.label_top),
+        slot,
+        None,
+        ItemRef::Figure,
+        measured.kit.ink,
+    );
+}
+
+/// The symbol and captions of one box.
+fn contents(
+    measured: &Measured<'_>,
+    b: &MeasuredBox<'_>,
+    frame: &Frame,
+    index: usize,
+    out: &mut Out,
+) {
+    let outer = frame.rect;
+    // The room for symbol and caption: a container's heading band, or a box's inside. Its
+    // middle is kept apart, so that content too large for it overflows evenly.
+    let (x0, y0) = (i64::from(outer.x0), i64::from(outer.y0));
+    let (x1, y1) = (i64::from(outer.x1), i64::from(outer.y1));
+    let (x0, y0, x1, y1) = match (&b.decl.container, frame.band) {
+        (Some(_), Some(band)) => (
+            i64::from(band.x0),
+            i64::from(band.y0),
+            i64::from(band.x1),
+            i64::from(band.y1),
+        ),
+        (Some(_), None) => return,
+        (None, _) => {
+            let inset = Sides::new(b.style.padding, b.style.stroke);
+            (
+                add(x0, inset.left),
+                add(y0, inset.top),
+                sub(x1, inset.right),
+                sub(y1, inset.bottom),
+            )
+        }
+    };
+    let (centre_x, centre_y) = (half(add(x0, x1)), half(add(y0, y1)));
+    let area = rect(x0, y0, x1, y1);
+    let (left, top) = (i64::from(area.x0), i64::from(area.y0));
+    let (right, bottom) = (i64::from(area.x1), i64::from(area.y1));
+    let caption: &Caption = &b.caption;
+    let symbol_room = add(b.symbol_width, b.symbol_gap);
+    let group = add(symbol_room, caption.width);
+    // A box's content is centred on its own middle, which a fixed size may put outside the
+    // clamped area.
+    let group_left = match caption.flush {
+        Flush::Center => sub(centre_x, half(group)),
+        Flush::Left | Flush::Right => caption.flush.start(left, right, group),
+    };
+    // A heading keeps to the outer side of its band, unless its symbol is the taller.
+    let centred = b.decl.container.is_none() || b.symbol_height > caption.height;
+    let caption_top = if centred {
+        sub(centre_y, half(caption.height))
+    } else if b.heading_below() {
+        sub(bottom, caption.height)
+    } else {
+        top
+    };
+
+    if let Some(symbol) = b.symbol {
+        let y = sub(centre_y, half(b.symbol_height));
+        let painted = rect(
+            group_left,
+            y,
+            add(group_left, b.symbol_width),
+            add(y, b.symbol_height),
+        );
+        if !contains(outer, painted) {
+            out.found.push(symbol_outside(measured, b, outer, painted));
+        }
+        let origin = (
+            sub(group_left, i64::from(symbol.bounds.x0)),
+            sub(y, i64::from(symbol.bounds.y0)),
+        );
+        out.ops.push(draw::symbol(
+            index,
+            symbol,
+            (to_i32(origin.0), to_i32(origin.1)),
+            b.color,
+            measured.kit,
+        ));
+    }
+
+    let text_left = add(group_left, symbol_room);
+    let anchor = add(text_left, caption.left);
+    // A box's text has the whole of its inside. A heading takes no more than it needs, so
+    // that routes may pass beside it.
+    let (slot_left, slot_right) = if b.decl.container.is_some() {
+        (
+            text_left.clamp(left, right),
+            add(text_left, caption.width).clamp(left, right),
+        )
+    } else if b.symbol.is_some() {
+        (text_left.clamp(left, right), right)
+    } else {
+        (left, right)
+    };
+    let split = add(caption_top, caption.split).clamp(top, bottom);
+    let name = &b.decl.name.value;
+    let color = if b.decl.container.is_some() && !b.coloured {
+        measured.kit.muted
+    } else {
+        b.color.text
+    };
+    if let Some(block) = &caption.label {
+        let end = if caption.note.is_some() {
+            split
+        } else {
+            bottom
+        };
+        out.text(
+            block,
+            anchor,
+            add(caption_top, caption.label_top),
+            rect(slot_left, top, slot_right, end),
+            Some(index),
+            ItemRef::BoxLabel(name.clone()),
+            color,
+        );
+    }
+    if let Some(block) = &caption.note {
+        let start = if caption.label.is_some() { split } else { top };
+        out.text(
+            block,
+            anchor,
+            add(caption_top, caption.note_top),
+            rect(slot_left, start, slot_right, bottom),
+            Some(index),
+            ItemRef::BoxNote(name.clone()),
+            measured.kit.muted,
+        );
+    }
+}
+
+/// A symbol has no item of its own, so the checker cannot see it leave a box that was fixed
+/// too small for it: layout says so.
+fn symbol_outside(
+    measured: &Measured<'_>,
+    b: &MeasuredBox<'_>,
+    outer: Rect,
+    painted: Rect,
+) -> Diagnostic {
+    let over = |from: i32, to: i32, low: i32, high: i32| {
+        sub(i64::from(from), i64::from(low))
+            .max(sub(i64::from(high), i64::from(to)))
+            .max(0)
+    };
+    let dx = over(outer.x0, outer.x1, painted.x0, painted.x1);
+    let dy = over(outer.y0, outer.y1, painted.y0, painted.y1);
+    let name = &b.decl.name.value;
+    let mut diagnostic = Diagnostic::new(
+        Code::G002,
+        format!(
+            "The symbol of '{name}' sticks out of its box by {} by {} units.",
+            shown(dx),
+            shown(dy)
+        ),
+    );
+    if let Some(symbol) = &b.decl.symbol {
+        let item = ItemRef::Box(name.clone());
+        diagnostic.subjects.push(
+            measured
+                .figure
+                .subject(Some(&item), &symbol.path, symbol.span),
+        );
+    }
+    diagnostic.measurements.set("overflow_x", Units(to_i32(dx)));
+    diagnostic.measurements.set("overflow_y", Units(to_i32(dy)));
+    diagnostic
+}

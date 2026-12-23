@@ -1,0 +1,245 @@
+//! Sub-unit arithmetic, and captions: a label and its quieter note, measured and stacked as
+//! one block.
+//!
+//! Sums are formed in `i64` and saturate; a figure is refused long before that, when it
+//! outgrows the largest canvas.
+
+use tympan_kernel::{COORD_LIMIT, Rect, SUBUNITS_PER_UNIT};
+use tympan_model::kit::TextStyle;
+use tympan_model::text::{Measure, Run, TextError};
+
+const UNIT: i64 = 1024;
+const _: () = assert!(SUBUNITS_PER_UNIT == 1024);
+
+pub(crate) fn add(a: i64, b: i64) -> i64 {
+    a.saturating_add(b)
+}
+
+pub(crate) fn sub(a: i64, b: i64) -> i64 {
+    a.saturating_sub(b)
+}
+
+/// The quotient rounded down, for a positive divisor.
+pub(crate) fn quotient(a: i64, b: i64) -> i64 {
+    a.checked_div_euclid(b).unwrap_or(0)
+}
+
+pub(crate) fn half(a: i64) -> i64 {
+    quotient(a, 2)
+}
+
+/// Down to a whole scene unit.
+pub(crate) fn floor_whole(a: i64) -> i64 {
+    quotient(a, UNIT).saturating_mul(UNIT)
+}
+
+/// Up to a whole scene unit.
+pub(crate) fn up_whole(a: i64) -> i64 {
+    floor_whole(add(a, sub(UNIT, 1)))
+}
+
+/// Up to an even number of scene units.
+pub(crate) fn even_up(a: i64) -> i64 {
+    let two = add(UNIT, UNIT);
+    quotient(add(a, sub(two, 1)), two).saturating_mul(two)
+}
+
+/// A coordinate or length for the scene, held inside what the kernel admits.
+pub(crate) fn to_i32(a: i64) -> i32 {
+    let limit = i64::from(COORD_LIMIT);
+    i32::try_from(a.clamp(sub(0, limit), limit)).unwrap_or(COORD_LIMIT)
+}
+
+pub(crate) fn rect(x0: i64, y0: i64, x1: i64, y1: i64) -> Rect {
+    Rect {
+        x0: to_i32(x0),
+        y0: to_i32(y0),
+        x1: to_i32(x1.max(x0)),
+        y1: to_i32(y1.max(y0)),
+    }
+}
+
+/// How the lines of a caption line up with one another.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Flush {
+    Left,
+    Center,
+    Right,
+}
+
+impl Flush {
+    /// Where something `width` wide starts between `left` and `right`.
+    pub(crate) fn start(self, left: i64, right: i64, width: i64) -> i64 {
+        match self {
+            Flush::Left => left,
+            Flush::Right => sub(right, width),
+            Flush::Center => sub(half(add(left, right)), half(width)),
+        }
+    }
+}
+
+/// One shaped line and the start of its baseline, from the block's anchor and line-box top.
+pub(crate) struct Line {
+    pub run: Run,
+    pub x: i64,
+    pub baseline: i64,
+}
+
+/// The lines of one text: a label, or a note.
+pub(crate) struct Block {
+    pub lines: Vec<Line>,
+    /// The line boxes.
+    height: i64,
+    /// How far ascent or ink reaches above and below them; zero for ordinary type.
+    above: i64,
+    below: i64,
+    /// How far the block reaches left and right of its anchor.
+    left: i64,
+    right: i64,
+}
+
+impl Block {
+    fn shape(
+        text: &str,
+        style: &TextStyle,
+        flush: Flush,
+        measure: &dyn Measure,
+    ) -> Result<Block, TextError> {
+        let line_height = i64::from(style.line_height).max(0);
+        let tracking = i64::from(style.tracking);
+        let mut block = Block {
+            lines: Vec::new(),
+            height: 0,
+            above: 0,
+            below: 0,
+            left: 0,
+            right: 0,
+        };
+        for run in measure.shape_lines(text, style)? {
+            let ascent = i64::from(run.ascent);
+            let descent = i64::from(run.descent);
+            let advance = i64::from(run.advance);
+            // Tracking follows the last glyph too and is not part of what the eye centres.
+            let visible = sub(advance, tracking).max(0);
+            let x = match flush {
+                Flush::Left => 0,
+                Flush::Center => sub(0, half(visible)),
+                Flush::Right => sub(0, visible),
+            };
+            let top = block.height;
+            let baseline = add(
+                top,
+                add(half(sub(line_height, add(ascent, descent))), ascent),
+            );
+            block.height = add(top, line_height);
+            let ink = run.ink;
+            let inked = ink.x0 < ink.x1 && ink.y0 < ink.y1;
+            let mut highest = sub(baseline, ascent);
+            let mut lowest = add(baseline, descent);
+            let mut leftmost = x;
+            let mut rightmost = add(x, visible);
+            if inked {
+                highest = highest.min(add(baseline, i64::from(ink.y0)));
+                lowest = lowest.max(add(baseline, i64::from(ink.y1)));
+                leftmost = leftmost.min(add(x, i64::from(ink.x0)));
+                rightmost = rightmost.max(add(x, i64::from(ink.x1)));
+            }
+            block.above = block.above.max(sub(0, highest));
+            // Compared with the height so far; later lines only move it down.
+            block.below = sub(block.below, line_height)
+                .max(sub(lowest, block.height))
+                .max(0);
+            block.left = block.left.max(sub(0, leftmost));
+            block.right = block.right.max(rightmost);
+            block.lines.push(Line { run, x, baseline });
+        }
+        Ok(block)
+    }
+}
+
+/// A label and its note, one block. Either may be absent.
+pub(crate) struct Caption {
+    pub label: Option<Block>,
+    pub note: Option<Block>,
+    pub flush: Flush,
+    /// The reserved room, sideways from the anchor at `left`.
+    pub width: i64,
+    pub left: i64,
+    pub height: i64,
+    /// From the top of the reserved room to the top of the label's line boxes.
+    pub label_top: i64,
+    /// The same for the note.
+    pub note_top: i64,
+    /// Where the label's room ends and the note's begins.
+    pub split: i64,
+}
+
+impl Caption {
+    /// Shapes both texts; an empty one takes no room. The error says which failed: `true`
+    /// for the note.
+    pub(crate) fn shape(
+        label: Option<(&str, &TextStyle)>,
+        note: Option<(&str, &TextStyle)>,
+        flush: Flush,
+        measure: &dyn Measure,
+    ) -> Result<Caption, (bool, TextError)> {
+        let block = |part: Option<(&str, &TextStyle)>, is_note: bool| {
+            part.filter(|(text, _)| !text.is_empty())
+                .map(|(text, style)| Block::shape(text, style, flush, measure))
+                .transpose()
+                .map_err(|e| (is_note, e))
+        };
+        let label = block(label, false)?;
+        let note = block(note, true)?;
+
+        let above = label.as_ref().or(note.as_ref()).map_or(0, |b| b.above);
+        let below = note.as_ref().or(label.as_ref()).map_or(0, |b| b.below);
+        // The same room above and below, so that an accent or a descender never moves a
+        // baseline off the line it shares with the neighbouring boxes by more than it must.
+        let bleed = above.max(below);
+        let (label_end, split) = match &label {
+            Some(l) => {
+                let end = add(bleed, l.height);
+                (end, add(end, l.below))
+            }
+            None => (bleed, 0),
+        };
+        let note_top = match (&label, &note) {
+            (Some(l), Some(n)) => add(label_end, add(l.below, n.above)),
+            _ => bleed,
+        };
+        let end = match &note {
+            Some(n) => add(note_top, n.height),
+            None => label_end,
+        };
+        let blocks = || label.iter().chain(note.iter());
+        let left = blocks().map(|b| b.left).max().unwrap_or(0);
+        let right = blocks().map(|b| b.right).max().unwrap_or(0);
+        let (left, width) = if flush == Flush::Center {
+            let reach = left.max(right);
+            (reach, add(reach, reach))
+        } else {
+            (left, add(left, right))
+        };
+        let height = if label.is_none() && note.is_none() {
+            0
+        } else {
+            add(end, bleed)
+        };
+        Ok(Caption {
+            label,
+            note,
+            flush,
+            width,
+            left,
+            height,
+            label_top: bleed,
+            note_top,
+            split,
+        })
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.label.is_none() && self.note.is_none()
+    }
+}

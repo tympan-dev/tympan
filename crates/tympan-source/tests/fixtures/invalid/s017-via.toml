@@ -1,0 +1,13 @@
+[figure]
+areas = "a b"
+
+[box.a]
+label = "A"
+
+[box.b]
+label = "B"
+
+[[edge]]
+from = "a"
+to = "b"
+via = [[10, 20], [30, 40]]

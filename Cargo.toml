@@ -27,6 +27,13 @@ publish = false
 [workspace.metadata.tauten]
 layers = ["kernel", "model", "source", "kit", "text", "layout", "export", "engine", "main"]
 
+# Shapes that are read outside the run that wrote them (TAU-R005). Whole files, because parts of
+# the report's serialisation are hand-written there.
+[[workspace.metadata.tauten.persisted]]
+name = "tympan.report/v1"
+items = ["crates/tympan-model/src/diag.rs", "crates/tympan-model/src/span.rs"]
+codec = ["serde_json"]
+
 [workspace.dependencies]
 tympan-kernel = { path = "crates/tympan-kernel" }
 tympan-model = { path = "crates/tympan-model" }
@@ -39,7 +46,9 @@ tympan-engine = { path = "crates/tympan-engine" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+toml = { version = "1.2", default-features = false, features = ["std", "parse", "serde"] }
+# The lexer under `toml`, used to bound nesting before the tree is built.
+toml_parser = { version = "1.1", default-features = false, features = ["std"] }
 
 # TAU-H001: release builds check integer overflow.
 [profile.release]

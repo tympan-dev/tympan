@@ -1,0 +1,89 @@
+# gallery/briefs/05-school-timetable.md
+[figure]
+title = "Building a school timetable"
+alt = "Staff list, room plan and term dates go into the timetable service, which collects, solves and drafts. Clashes go back to the office; approved drafts are published."
+areas = """
+office  service
+"""
+
+[box.office]
+label = "School office"
+areas = """
+staff
+rooms
+terms
+"""
+
+[box.service]
+label = "Timetable service"
+areas = """
+collect  solve  draft  published
+"""
+
+[box.staff]
+label = "Staff list"
+color = "blue"
+
+[box.rooms]
+label = "Room plan"
+color = "blue"
+
+[box.terms]
+label = "Term dates"
+color = "blue"
+
+[box.collect]
+label = "Collect"
+color = "iris"
+
+[box.solve]
+label = "Solve"
+color = "iris"
+
+[box.draft]
+label = "Draft"
+color = "orange"
+
+[box.published]
+label = "Published"
+color = "jade"
+
+[[edge]]
+from = "staff"
+to = "collect"
+label = "hours"
+trunk = "facts"
+
+[[edge]]
+from = "rooms"
+to = "collect"
+label = "seats"
+trunk = "facts"
+
+[[edge]]
+from = "terms"
+to = "collect"
+label = "weeks"
+trunk = "facts"
+
+[[edge]]
+from = "collect"
+to = "solve"
+label = "constraints"
+
+[[edge]]
+from = "solve"
+to = "draft"
+label = "best fit"
+
+[[edge]]
+from = "draft"
+to = "published"
+label = "approved"
+
+[[edge]]
+from = "draft"
+to = "staff"
+label = "clashes"
+lane = "above"
+to_port = "n"

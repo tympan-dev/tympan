@@ -220,9 +220,10 @@ route rules.
 An `Allow` that matches no violation is itself a finding (`UnusedAllow`, A001). An exception
 must name what it excuses and stay true, the way `#[expect]` does.
 
-Curves are judged by a conservative outline. A route's rounded elbow lies inside the union of
-the two segment rectangles that share its corner square. So checking the sharp,
-rectangular route is conservative for the drawn, rounded one. A rounded box is judged by its
+Curves are judged by a conservative outline. A route's rounded bend leaves its two segments on
+the inner side of the turn, so each bend is a `Mark` of its edge: the rectangle from the far side
+of the corner square to where the curve meets the two straight legs. The segments stay as they
+are, sharp corner included, so the scene holds a little more than the drawing paints. A rounded box is judged by its
 bounding rectangle, a symbol by its declared bounds.
 
 ### Theorems

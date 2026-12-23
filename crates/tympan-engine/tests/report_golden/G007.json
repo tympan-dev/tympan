@@ -1,0 +1,57 @@
+{
+  "schema": "tympan.report/v1",
+  "tympan": "0.1.0",
+  "ok": false,
+  "figure": "readings.toml",
+  "kit": {
+    "name": "tympan",
+    "theme": "light",
+    "digest": "sha256:0000"
+  },
+  "canvas": {
+    "width": 400,
+    "height": 200
+  },
+  "counts": {
+    "error": 1,
+    "warning": 0
+  },
+  "diagnostics": [
+    {
+      "code": "G007",
+      "slug": "edge-overlap",
+      "severity": "error",
+      "message": "Leg 1 of 2 (horizontal) of edge 'replay' ('quarantine' to 'ingest') and leg 1 of 1 (horizontal) of edge[2] ('ingest' to 'validate') run along each other horizontally for 31 units (set here: lane = 'below' on edge 'replay').",
+      "subjects": [
+        {
+          "id": "replay",
+          "path": "edge[1].lane",
+          "file": "readings.toml",
+          "line": 44,
+          "column": 8,
+          "span": [
+            591,
+            598
+          ]
+        },
+        {
+          "id": "edge[2]",
+          "path": "edge[2]",
+          "file": "readings.toml",
+          "line": 46,
+          "column": 1,
+          "span": [
+            600,
+            608
+          ]
+        }
+      ],
+      "measurements": {
+        "overlap_x": 31,
+        "overlap_y": 2
+      },
+      "fixes": []
+    }
+  ],
+  "artifacts": []
+}

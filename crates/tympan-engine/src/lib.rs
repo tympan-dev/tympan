@@ -1,4 +1,8 @@
 //! The pipeline: source to report and artifacts, including trying suggested fixes before offering them.
 //!
-//! This crate is a skeleton: its contract is in `docs/rfcs/` and its first issues are in the
-//! `0.1.0` milestone. It deliberately contains no code yet.
+//! So far: the report ([`report`]), the catalogue of codes ([`catalogue`]) and the mapping from
+//! kernel findings to diagnostics ([`findings`]). The pipeline itself is not written yet.
+
+pub mod catalogue;
+pub mod findings;
+pub mod report;

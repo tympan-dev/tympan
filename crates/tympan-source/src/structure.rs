@@ -1,0 +1,591 @@
+//! From the tree to the figure: the top level, the checks of `Figure::new` in words, and the
+//! one check that needs the checked figure.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use toml::Spanned;
+use toml::de::{DeTable, DeValue};
+use tympan_model::diag::{Code, Diagnostic};
+use tympan_model::figure::{Figure, FigureError, FigureParts, Grid, Lane};
+use tympan_model::id::Name;
+use tympan_model::span::{LineIndex, Located, Span};
+
+use crate::areas::{self, Picture};
+use crate::boxes::{self, Grids};
+use crate::read::{Node, Table, bad_name, entries, kind, span_of};
+use crate::sink::{Sink, list, meant, quote};
+use crate::{MAX_DEPTH, MAX_ITEMS, edges};
+
+/// Where each name stands in the grids, for the messages about structure.
+#[derive(Default)]
+struct Places {
+    /// The grid's owner (`None` for the figure) and the cell.
+    of: BTreeMap<Name, Vec<(Option<Name>, Span)>>,
+}
+
+impl Places {
+    fn add(&mut self, owner: Option<&Name>, picture: &Picture) {
+        let mut here = BTreeSet::new();
+        for (name, span) in &picture.cells {
+            if here.insert(name) {
+                self.of
+                    .entry(name.clone())
+                    .or_default()
+                    .push((owner.cloned(), *span));
+            }
+        }
+    }
+
+    /// Whether following the containers of `name` comes back to one already seen.
+    fn in_cycle(&self, name: &Name) -> bool {
+        let mut seen = BTreeSet::new();
+        let mut at = name;
+        while seen.insert(at) {
+            match self.of.get(at).and_then(|p| p.first()) {
+                Some((Some(owner), _)) => at = owner,
+                Some((None, _)) | None => return false,
+            }
+        }
+        true
+    }
+}
+
+fn grid_name(owner: Option<&Name>) -> String {
+    owner.map_or_else(
+        || "figure.areas".to_owned(),
+        |name| format!("box.{name}.areas"),
+    )
+}
+
+/// The tables of an array of tables, or a report that it is something else.
+fn tables<'a, 'i>(
+    sink: &mut Sink,
+    key: &str,
+    node: Node<'a, 'i>,
+) -> Vec<(usize, &'a DeTable<'i>, Span)> {
+    let wrong = |sink: &mut Sink, path: &str, value: &DeValue<'_>, span: Span| {
+        sink.error(Code::S004, None, Some(path), span, || {
+            format!(
+                "{path} must be a table: write each as [[{key}]], not {}.",
+                kind(value)
+            )
+        });
+    };
+    let Some(array) = node.value.as_array() else {
+        wrong(sink, key, node.value, node.span);
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for (n, element) in array.iter().enumerate() {
+        match element.get_ref().as_table() {
+            Some(table) => found.push((n, table, span_of(element))),
+            None => wrong(
+                sink,
+                &format!("{key}[{n}]"),
+                element.get_ref(),
+                span_of(element),
+            ),
+        }
+    }
+    found
+}
+
+fn count(value: Option<&Node<'_, '_>>) -> usize {
+    value.map_or(0, |node| match node.value {
+        DeValue::Table(table) => table.len(),
+        DeValue::Array(array) => array.len(),
+        DeValue::String(_)
+        | DeValue::Integer(_)
+        | DeValue::Float(_)
+        | DeValue::Boolean(_)
+        | DeValue::Datetime(_) => 1,
+    })
+}
+
+pub(crate) fn figure(
+    mut sink: Sink,
+    source: &str,
+    root: &Spanned<DeTable<'_>>,
+    file: &str,
+) -> Result<Figure, Vec<Diagnostic>> {
+    // The figure's grid until its own has been read.
+    let Some(blank) = areas::nothing(Span::default(), "figure.areas".to_owned()) else {
+        sink.whole_file(
+            Code::I001,
+            "A grid of one cell was refused; this is a bug.".to_owned(),
+        );
+        return Err(sink.finish());
+    };
+    let mut parts = FigureParts {
+        file: file.to_owned(),
+        lines: LineIndex::new(source),
+        title: None,
+        alt: None,
+        kit: None,
+        theme: None,
+        grid: Grid::new(blank.areas),
+        boxes: Vec::new(),
+        edges: Vec::new(),
+        allows: Vec::new(),
+        target: None,
+    };
+    let top = entries(root.get_ref());
+    let section = |key: &str| top.iter().find(|(k, _, _)| *k == key).map(|(_, _, n)| *n);
+    let [box_count, edge_count, allow_count] =
+        ["box", "edge", "allow"].map(|key| count(section(key).as_ref()));
+    let items = box_count
+        .saturating_add(edge_count)
+        .saturating_add(allow_count);
+    if items > MAX_ITEMS {
+        sink.whole_file(
+            Code::S016,
+            format!(
+                "The figure has {box_count} boxes, {edge_count} edges and {allow_count} \
+                 exceptions; at most {MAX_ITEMS} items are accepted."
+            ),
+        );
+        return Err(sink.finish());
+    }
+    let whole = Table::new(root.get_ref(), String::new(), None, Span::default());
+    whole.known_keys(&mut sink, &["figure", "box", "edge", "allow"], |_, _| None);
+
+    let mut grids = Grids {
+        source,
+        budget: crate::MAX_CELLS,
+        bad: BTreeSet::new(),
+    };
+    // A grid that cannot be read at all hides which boxes are placed.
+    let mut hidden = false;
+    let mut no_boxes = false;
+
+    // Boxes first: their ids decide what `areas` and edges may name.
+    let mut declared = Vec::new();
+    if let Some(node) = section("box") {
+        if let Some(table) = node.value.as_table() {
+            declared = entries(table);
+        } else {
+            sink.error(Code::S004, None, Some("box"), node.span, || {
+                format!(
+                    "box must be a table of [box.<id>] tables, not {}.",
+                    kind(node.value)
+                )
+            });
+            hidden = true;
+            no_boxes = true;
+        }
+    }
+    let mut boxes = Vec::new();
+    for (key, span, node) in declared {
+        let path = format!("box.{key}");
+        let name = Name::new(key);
+        if name.is_none() {
+            sink.error(Code::S005, Some(key), Some(&path), span, || {
+                bad_name(&path, key)
+            });
+            grids.bad.insert(key.to_owned());
+        }
+        let inner = node.value.as_table();
+        if inner.is_none() {
+            sink.error(Code::S004, Some(key), Some(&path), node.span, || {
+                format!("{path} must be a table, not {}.", kind(node.value))
+            });
+        }
+        match (name, inner) {
+            (Some(name), Some(inner)) => boxes.push((name, inner, node.span)),
+            // Kept, so that nothing that names it is reported too.
+            (Some(name), None) => {
+                let label = Located::new(String::new(), node.span, path.clone());
+                let decl =
+                    tympan_model::figure::BoxDecl::new(Located::new(name, node.span, path), label);
+                parts.boxes.push(decl);
+            }
+            (None, inner) => {
+                hidden |= inner.is_some_and(|t| t.iter().any(|(k, _)| k.get_ref() == "areas"))
+            }
+        }
+    }
+
+    let mut places = Places::default();
+    match section("figure").map(|node| (node, node.value.as_table())) {
+        Some((node, Some(table))) => {
+            let table = Table::new(table, "figure".to_owned(), None, node.span);
+            table.known_keys(&mut sink, &boxes::figure_keys(), |_, _| None);
+            parts.title = table.string(&mut sink, "title");
+            parts.alt = table.string(&mut sink, "alt");
+            parts.kit = table.string(&mut sink, "kit");
+            parts.theme = table.string(&mut sink, "theme");
+            let picture = table
+                .require(&mut sink, "areas", "the grid, one line of box ids per row")
+                .and_then(|field| {
+                    areas::read(
+                        &mut sink,
+                        source,
+                        &table,
+                        &field,
+                        &mut grids.budget,
+                        &grids.bad,
+                    )
+                });
+            hidden |= picture.as_ref().is_none_or(Picture::unreadable);
+            if let Some(picture) =
+                picture.or_else(|| areas::nothing(node.span, "figure.areas".to_owned()))
+            {
+                places.add(None, &picture);
+                parts.grid = boxes::grid(&mut sink, &table, &picture);
+            }
+            if let Some(field) = table.get("target") {
+                match field.node.value.as_table() {
+                    Some(inner) => {
+                        let inner = Table::new(inner, field.path.clone(), None, field.node.span);
+                        parts.target = boxes::target(&mut sink, &inner);
+                    }
+                    None => table.wrong_type(&mut sink, &field, "a table [figure.target]"),
+                }
+            }
+        }
+        Some((node, None)) => {
+            hidden = true;
+            sink.error(Code::S004, None, Some("figure"), node.span, || {
+                format!("figure must be a table [figure], not {}.", kind(node.value))
+            });
+        }
+        None => {
+            hidden = true;
+            sink.error(Code::S004, None, Some("figure"), Span::default(), || {
+                "The file needs a [figure] table with `areas`, the grid of box ids.".to_owned()
+            });
+        }
+    }
+
+    for (name, inner, span) in boxes {
+        let path = format!("box.{name}");
+        let table = Table::new(inner, path, Some(name.as_str().to_owned()), span);
+        let (decl, picture) = boxes::declared(&mut sink, &mut grids, &table, name);
+        if let Some(picture) = picture {
+            hidden |= picture.unreadable();
+            places.add(Some(&decl.name.value), &picture);
+        }
+        parts.boxes.push(decl);
+    }
+    parts.boxes.sort_by_key(|decl| decl.name.span);
+    let declared: BTreeSet<Name> = parts.boxes.iter().map(|d| d.name.value.clone()).collect();
+
+    // Every grid is checked here, also one that the figure's never leads to.
+    for (name, at) in &places.of {
+        if no_boxes || declared.contains(name) {
+            continue;
+        }
+        for (owner, span) in at {
+            let path = grid_name(owner.as_ref());
+            sink.error(Code::S009, Some(name.as_str()), Some(&path), *span, || {
+                format!(
+                    "{path} names {}, but there is no [box.{name}]{}",
+                    quote(name.as_str()),
+                    or_boxes(name, &declared)
+                )
+            });
+        }
+    }
+
+    // `edge[n]` keeps the source number even when an edge is unreadable.
+    let mut numbers = Vec::new();
+    let mut ids = BTreeMap::new();
+    let mut via_budget = MAX_ITEMS;
+    for (n, table, span) in section("edge")
+        .map(|node| tables(&mut sink, "edge", node))
+        .unwrap_or_default()
+    {
+        let path = format!("edge[{n}]");
+        let id = table
+            .iter()
+            .find(|(k, _)| k.get_ref() == "id")
+            .and_then(|(_, v)| v.get_ref().as_str())
+            .and_then(Name::new);
+        if let Some(id) = &id {
+            ids.entry(id.clone()).or_insert(n);
+        }
+        let item = id.map_or_else(|| path.clone(), |id| id.to_string());
+        let table = Table::new(table, path, Some(item), span);
+        if let Some(edge) = edges::edge(&mut sink, &table, &grids.bad, &mut via_budget) {
+            numbers.push(n);
+            parts.edges.push(edge);
+        }
+    }
+    for (n, table, span) in section("allow")
+        .map(|node| tables(&mut sink, "allow", node))
+        .unwrap_or_default()
+    {
+        let table = Table::new(table, format!("allow[{n}]"), None, span);
+        parts.allows.extend(edges::allow(&mut sink, &table, &ids));
+    }
+
+    check(sink, parts, &numbers, &places, hidden, no_boxes)
+}
+
+/// The end of a sentence about a box that does not exist.
+fn or_boxes(name: &Name, declared: &BTreeSet<Name>) -> String {
+    let names = || declared.iter().map(Name::as_str);
+    let near = meant(name.as_str(), names());
+    if declared.is_empty() {
+        ". No box is declared.".to_owned()
+    } else if near.is_empty() {
+        format!(". The boxes are {}.", list(names()))
+    } else {
+        near
+    }
+}
+
+/// Runs `Figure::new` and puts each of its errors in words.
+fn check(
+    mut sink: Sink,
+    parts: FigureParts,
+    numbers: &[usize],
+    places: &Places,
+    hidden: bool,
+    no_boxes: bool,
+) -> Result<Figure, Vec<Diagnostic>> {
+    let declared: BTreeSet<Name> = parts.boxes.iter().map(|d| d.name.value.clone()).collect();
+    // What is needed of the parts once `Figure::new` has refused and taken them.
+    let headers: BTreeMap<Name, Span> = parts
+        .boxes
+        .iter()
+        .map(|d| (d.name.value.clone(), d.name.span))
+        .collect();
+    let ends: Vec<_> = parts
+        .edges
+        .iter()
+        .map(|e| (e.id.clone(), e.from.clone(), e.to.clone()))
+        .collect();
+    let number = |i: usize| numbers.get(i).copied().unwrap_or(i);
+    let figure = match Figure::new(parts) {
+        Ok(figure) => figure,
+        Err(errors) => {
+            let mut twice = BTreeSet::new();
+            for error in errors {
+                match error {
+                    // TOML refuses a second table of one name before this; track lists are
+                    // set only when they match; undeclared names are reported above.
+                    FigureError::DuplicateBox(_)
+                    | FigureError::TrackCount(_)
+                    | FigureError::UndeclaredArea { .. } => {}
+                    FigureError::DuplicateEdgeId(i) => {
+                        let Some((Some(id), _, _)) = ends.get(i) else {
+                            continue;
+                        };
+                        let taken = if declared.contains(&id.value) {
+                            "a box"
+                        } else {
+                            "an earlier edge"
+                        };
+                        let name = id.value.as_str();
+                        sink.error(Code::S006, Some(name), Some(&id.path), id.span, || {
+                            format!(
+                                "The id {} of edge[{}] is already the id of {taken}; ids are \
+                                 shared between boxes and edges.",
+                                quote(name),
+                                number(i)
+                            )
+                        });
+                    }
+                    FigureError::UnknownEndpoint(_) if no_boxes => {}
+                    FigureError::UnknownEndpoint(i) => {
+                        let Some((id, from, to)) = ends.get(i) else {
+                            continue;
+                        };
+                        let item = id.as_ref().map_or_else(
+                            || format!("edge[{}]", number(i)),
+                            |id| id.value.to_string(),
+                        );
+                        for end in [from, to] {
+                            if declared.contains(&end.value) {
+                                continue;
+                            }
+                            let name = &end.value;
+                            sink.error(Code::S012, Some(&item), Some(&end.path), end.span, || {
+                                format!(
+                                    "{} is {}, which is not a box{}",
+                                    end.path,
+                                    quote(name.as_str()),
+                                    or_boxes(name, &declared)
+                                )
+                            });
+                        }
+                    }
+                    FigureError::NotPlaced(name) => {
+                        if !hidden {
+                            not_placed(&mut sink, &name, &headers, places);
+                        }
+                    }
+                    FigureError::PlacedTwice(name) => {
+                        if !twice.insert(name.clone()) {
+                            continue;
+                        }
+                        let at = places.of.get(&name).map(Vec::as_slice).unwrap_or_default();
+                        for (owner, span) in at.iter().skip(1) {
+                            let path = grid_name(owner.as_ref());
+                            let first = grid_name(at.first().and_then(|(o, _)| o.as_ref()));
+                            sink.error(Code::S011, Some(name.as_str()), Some(&path), *span, || {
+                                format!(
+                                    "{} is placed twice, in {first} and in {path}; name it \
+                                         in one `areas` only.",
+                                    quote(name.as_str())
+                                )
+                            });
+                        }
+                    }
+                }
+            }
+            if sink.is_empty() && !hidden {
+                sink.whole_file(
+                    Code::I001,
+                    "The figure's structure was refused for no stated reason; this is a bug."
+                        .to_owned(),
+                );
+            }
+            return Err(sink.finish());
+        }
+    };
+    depth(&mut sink, &figure);
+    lanes(&mut sink, &figure, numbers);
+    if sink.is_empty() {
+        Ok(figure)
+    } else {
+        Err(sink.finish())
+    }
+}
+
+fn not_placed(sink: &mut Sink, name: &Name, headers: &BTreeMap<Name, Span>, places: &Places) {
+    let span = headers.get(name).copied().unwrap_or_default();
+    let path = format!("box.{name}");
+    sink.error(Code::S010, Some(name.as_str()), Some(&path), span, || {
+        let quoted = quote(name.as_str());
+        match places.of.get(name).and_then(|at| at.first()) {
+            Some((Some(owner), _)) if places.in_cycle(name) => format!(
+                "{quoted} is never placed: it is in box.{owner}.areas, and the containers above \
+                 it contain each other in a cycle. Name one of them in figure.areas instead."
+            ),
+            Some((owner, _)) => format!(
+                "{quoted} is never placed: it is in {}, which the figure never reaches. Place \
+                 that container.",
+                grid_name(owner.as_ref())
+            ),
+            None => {
+                let unused = places
+                    .of
+                    .keys()
+                    .filter(|n| !headers.contains_key(n))
+                    .map(Name::as_str);
+                let near = meant(name.as_str(), unused);
+                format!(
+                    "{quoted} is declared but never placed; name it in figure.areas or in a \
+                     container's `areas`{}",
+                    if near.is_empty() {
+                        ".".to_owned()
+                    } else {
+                        near
+                    }
+                )
+            }
+        }
+    });
+}
+
+/// Containers nest at most [`MAX_DEPTH`] deep, so that a later stage may walk them by recursion.
+fn depth(sink: &mut Sink, figure: &Figure) {
+    for decl in &figure.boxes {
+        let mut at = &decl.name.value;
+        let mut above = 0usize;
+        while let Some(parent) = figure.parent_of(at) {
+            above = above.saturating_add(1);
+            at = parent;
+            if above > MAX_DEPTH {
+                break;
+            }
+        }
+        // Only the first box too deep on each branch: its children follow from it.
+        if above == MAX_DEPTH {
+            let name = decl.name.value.as_str();
+            if decl.container.is_none() {
+                continue;
+            }
+            sink.error(
+                Code::S016,
+                Some(name),
+                Some(&decl.name.path),
+                decl.name.span,
+                || {
+                    format!(
+                        "Containers nest deeper than {MAX_DEPTH} levels at {}.",
+                        quote(name)
+                    )
+                },
+            );
+        }
+    }
+}
+
+/// `row:n` and `column:n` name a gap of the grid that holds both ends, so `n` is less than its
+/// rows or columns.
+fn lanes(sink: &mut Sink, figure: &Figure, numbers: &[usize]) {
+    let chain = |name: &Name| {
+        let mut chain: Vec<Option<Name>> = Vec::new();
+        let mut at = name;
+        while let Some(parent) = figure.parent_of(at) {
+            chain.push(Some(parent.clone()));
+            at = parent;
+        }
+        chain.push(None);
+        chain
+    };
+    for (i, edge) in figure.edges.iter().enumerate() {
+        let Some(lane) = &edge.lane else { continue };
+        let (n, word) = match lane.value {
+            Lane::Row(n) => (n.get(), "row"),
+            Lane::Column(n) => (n.get(), "column"),
+            Lane::Above | Lane::Below | Lane::Left | Lane::Right => continue,
+        };
+        let (from, to) = (chain(&edge.from.value), chain(&edge.to.value));
+        // Between a box and its own container the grid is not one of the two chains' first.
+        let inside = |chain: &[Option<Name>], name: &Name| chain.contains(&Some(name.clone()));
+        if inside(&from, &edge.to.value) || inside(&to, &edge.from.value) {
+            continue;
+        }
+        let outside: BTreeSet<&Option<Name>> = to.iter().collect();
+        let Some(owner) = from.iter().find(|grid| outside.contains(grid)) else {
+            continue;
+        };
+        let grid = match owner {
+            None => Some(&figure.grid),
+            Some(name) => figure
+                .box_named(name)
+                .and_then(|d| d.container.as_ref())
+                .map(|c| &c.grid),
+        };
+        let Some(grid) = grid else { continue };
+        let tracks = if word == "row" {
+            grid.areas.value.rows()
+        } else {
+            grid.areas.value.columns()
+        };
+        if n < tracks {
+            continue;
+        }
+        let number = numbers.get(i).copied().unwrap_or(i);
+        let item = edge
+            .id
+            .as_ref()
+            .map_or_else(|| format!("edge[{number}]"), |id| id.value.to_string());
+        sink.error(Code::S014, Some(&item), Some(&lane.path), lane.span, || {
+            let gaps = match tracks.saturating_sub(1) {
+                0 => format!("it has one {word}, so no gap; use above, below, left or right"),
+                1 => format!("its only such gap is {word}:1"),
+                last => format!("its gaps are {word}:1 to {word}:{last}"),
+            };
+            format!(
+                "{} = `{word}:{n}` is not a gap of the grid that holds both ends ({}): {gaps}.",
+                lane.path,
+                grid_name(owner.as_ref())
+            )
+        });
+    }
+}
