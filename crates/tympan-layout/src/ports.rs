@@ -153,19 +153,20 @@ impl SidePorts {
                 } else {
                     add(start, quotient(length.saturating_mul(add(i, 1)), slots))
                 };
+                // An offset is exact; a share of the side is taken to a whole unit.
                 let asked = match want {
-                    Some(PortAt::Fraction(f)) => Some(add(
+                    Some(PortAt::Fraction(f)) => Some(floor_whole(add(
                         start,
                         quotient(
                             length.saturating_mul(i64::from(f.numerator())),
                             i64::from(f.denominator()),
                         ),
-                    )),
+                    ))),
                     Some(PortAt::Offset(by)) => Some(add(middle, i64::from(*by))),
                     Some(PortAt::Auto) | None => None,
                 };
                 Port {
-                    at: floor_whole(asked.unwrap_or(even)),
+                    at: asked.unwrap_or_else(|| floor_whole(even)),
                     fixed: asked.is_some(),
                 }
             })

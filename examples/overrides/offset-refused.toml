@@ -1,0 +1,15 @@
+[figure]
+title = "Orders"
+alt = "Orders go from the till to the kitchen."
+areas = "till kitchen"
+
+[box.till]
+label = "Till"
+
+[box.kitchen]
+label = "Kitchen"
+offset = [-70, 0]
+[[edge]]
+from = "till"
+to = "kitchen"
+

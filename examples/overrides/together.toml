@@ -1,0 +1,106 @@
+# Many overrides at once: a community radio station's evening, placed by hand.
+[figure]
+title = "The evening programme"
+alt = "Calls and the music library feed the studio; the studio goes out through the transmitter and an archive, and listeners call back."
+theme = "light"
+areas = """
+phones  studio  .
+library studio  air
+.       studio  archive
+"""
+columns = ["fit", "fit", 190]
+rows = [88, 88, 88]
+column_gap = [128, 120]
+row_gap = 40
+
+[box.studio]
+label = "Studio"
+heading = "n"
+padding = [24, 40]
+areas = """
+desk
+booth
+"""
+
+[box.desk]
+label = "Mixing desk"
+color = "iris"
+min_width = 150
+
+[box.booth]
+label = "Booth"
+note = "one guest"
+color = "iris"
+width = 150
+height = 72
+
+[box.phones]
+label = "Phone line"
+color = "orange"
+align = ["stretch", "start"]
+
+[box.library]
+label = "Music library"
+symbol = "store"
+color = "slate"
+offset = [-4.5, 0]
+
+[box.air]
+label = "Transmitter"
+note = "on air"
+color = "jade"
+align = ["end", "center"]
+
+[box.archive]
+label = "Archive"
+color = "slate"
+align = ["stretch", "end"]
+
+[[edge]]
+from = "phones"
+to = "desk"
+label = "callers"
+from_port = "e:1/3"
+to_port = "w:1/3"
+
+[[edge]]
+from = "library"
+to = "desk"
+label = "records"
+to_port = "w:+8"
+label_offset = [0, -2]
+
+[[edge]]
+from = "desk"
+to = "air"
+label = "mix"
+trunk = "out"
+color = "jade"
+
+[[edge]]
+from = "desk"
+to = "archive"
+label = "copy"
+trunk = "out"
+color = "jade"
+
+[[edge]]
+from = "desk"
+to = "booth"
+label = "cue"
+
+[[edge]]
+from = "air"
+to = "phones"
+label = "call in"
+lane = "above"
+text = "note"
+
+# Waypoints are measured from the top left corner of the canvas: `check --geometry` gives the
+# rectangles to read them from.
+[[edge]]
+from = "archive"
+to = "library"
+label = "repeats"
+via = [[783, 496], [110, 496]]
+label_at = 2

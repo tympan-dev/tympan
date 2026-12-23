@@ -48,6 +48,7 @@ mod draw;
 mod grid;
 mod labels;
 mod lanes;
+mod overrides;
 mod place;
 mod ports;
 mod route;
@@ -56,7 +57,6 @@ mod search;
 
 use tympan_model::diag::{Code, Diagnostic, Subject};
 use tympan_model::figure::Figure;
-use tympan_model::id::ItemRef;
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 use tympan_model::text::Measure;
@@ -69,61 +69,35 @@ pub use place::{Arrangement, Frame};
 ///
 /// # Errors
 ///
-/// Every diagnostic found: a missing role or glyph, a fixed track smaller than its content, an
-/// override layout does not apply yet, or a figure too large to place.
+/// Every diagnostic found: a missing role or glyph, a fixed track smaller than its content, or
+/// a figure too large to place.
 pub fn arrange(
     figure: &Figure,
     kit: &Kit,
     measure: &dyn Measure,
     demand: &Demand,
 ) -> Result<Arrangement, Vec<Diagnostic>> {
-    place::Measured::new(figure, kit, measure)?.arrange(demand)
+    place::Measured::new(figure, kit, measure)?.arrange(demand, true)
 }
 
 /// Places a figure: the scene the kernel judges and the drawing, item for item.
 ///
 /// Edges go straight, round one elbow or in a Z through a gap, round what stands between when
-/// none of those serves, or by the lane they name; an edge from a box to itself loops on a
-/// corner. Labels stand beside their own lines. This version draws no waypoints, and refuses a
-/// figure that asks for them rather than leave them out.
+/// none of those serves, by the lane they name or through their waypoints; an edge from a box
+/// to itself loops on a corner. Labels stand beside their own lines. Every override of the
+/// figure is applied as written, and changes only what it names.
 ///
 /// # Errors
 ///
 /// Every diagnostic found; see [`arrange`]. G012 for an edge with no route, G010 for a fixed
-/// gap smaller than the edges that turn in it.
+/// gap smaller than the edges that turn in it, S017 for waypoints that would make a route
+/// slant, and G009 for a port off its side.
 pub fn layout(
     figure: &Figure,
     kit: &Kit,
     measure: &dyn Measure,
 ) -> Result<Placed, Vec<Diagnostic>> {
-    let mut found = Vec::new();
-    refuse_unrouted(figure, &mut found);
-    match place::Measured::new(figure, kit, measure) {
-        Ok(measured) if found.is_empty() => route::place(&measured),
-        Ok(_) => Err(found),
-        Err(more) => {
-            found.extend(more);
-            Err(found)
-        }
-    }
-}
-
-/// What of an edge is not drawn yet.
-fn refuse_unrouted(figure: &Figure, found: &mut Vec<Diagnostic>) {
-    for (number, edge) in figure.edges.iter().enumerate() {
-        let parts = [edge.via.as_ref().map(|v| (&v.path, v.span))];
-        for (path, span) in parts.into_iter().flatten() {
-            let mut diagnostic = Diagnostic::new(
-                Code::I001,
-                format!("This version of Tympan does not draw {path} yet."),
-            );
-            let item = ItemRef::Edge(number);
-            diagnostic
-                .subjects
-                .push(figure.subject(Some(&item), path, span));
-            found.push(diagnostic);
-        }
-    }
+    route::place(&place::Measured::new(figure, kit, measure)?)
 }
 
 /// A diagnostic about the whole figure file.

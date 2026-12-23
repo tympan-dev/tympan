@@ -8,7 +8,7 @@ use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
 use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
 use tympan_model::diag::{Code, Diagnostic, Units};
-use tympan_model::figure::{Area, BoxDecl, Figure, Grid, Heading, TrackSpec};
+use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, TrackSpec};
 use tympan_model::geom::Insets;
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
@@ -18,7 +18,7 @@ use tympan_model::text::{Measure, TextError};
 use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
 use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps, open_gaps};
 use crate::labels::Text;
-use crate::of_file;
+use crate::{of_file, overrides};
 
 /// Where one box is.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -145,7 +145,6 @@ impl<'a> Measured<'a> {
         measure: &dyn Measure,
     ) -> Result<Measured<'a>, Vec<Diagnostic>> {
         let mut found = Vec::new();
-        refuse_unapplied(figure, &mut found);
 
         let mut grids = vec![(None, &figure.grid)];
         let mut next = 0;
@@ -213,7 +212,13 @@ impl<'a> Measured<'a> {
         }
     }
 
-    pub(crate) fn arrange(&self, demand: &Demand) -> Result<Arrangement, Vec<Diagnostic>> {
+    /// Places every box. Without `nudged`, offsets are left out: what the gaps and boxes
+    /// must have is taken from that placement, so that a nudge moves its box and nothing else.
+    pub(crate) fn arrange(
+        &self,
+        demand: &Demand,
+        nudged: bool,
+    ) -> Result<Arrangement, Vec<Diagnostic>> {
         let mut found = Vec::new();
         let none = GridDemand::default();
         let mut sizes: BTreeMap<&Name, Size> = BTreeMap::new();
@@ -252,13 +257,58 @@ impl<'a> Measured<'a> {
                     height: add(add(band, done.height), add(done.lanes.down(), inset.down())),
                 };
                 sizes.insert(name, asked(demand, b.decl, natural));
+                self.padded(b, natural, &mut found);
             }
             sized.insert(container, done);
         }
         if !found.is_empty() {
             return Err(found);
         }
-        self.place(&sizes, &sized)
+        self.place(&sizes, &sized, nudged)
+    }
+
+    /// Padding the author gave a container is room its fixed size may not eat into.
+    fn padded(&self, b: &MeasuredBox<'_>, natural: Size, found: &mut Vec<Diagnostic>) {
+        let grid = b.decl.container.as_ref().map(|c| &c.grid);
+        let Some(padding) = grid.and_then(|g| g.padding.as_ref()) else {
+            return;
+        };
+        let name = &b.decl.name.value;
+        let sizes = [
+            ("width", &b.decl.width, natural.width),
+            ("height", &b.decl.height, natural.height),
+        ];
+        for (key, fixed, needs) in sizes {
+            let Some(fixed) = fixed else { continue };
+            let size = floor_whole(i64::from(fixed.value).max(0));
+            let short = sub(needs, size);
+            if short <= 0 {
+                continue;
+            }
+            let message = format!(
+                "The {key} of '{name}' is fixed {} units short of its grid and padding, which \
+                 need {} (set here: {} = {}, {}).",
+                shown(short),
+                shown(needs),
+                fixed.path,
+                shown(size),
+                padding.path,
+            );
+            let mut diagnostic = Diagnostic::new(Code::G010, message);
+            let item = ItemRef::Box(name.clone());
+            diagnostic
+                .subjects
+                .push(self.figure.subject(Some(&item), &fixed.path, fixed.span));
+            diagnostic.subjects.push(
+                self.figure
+                    .subject(Some(&item), &padding.path, padding.span),
+            );
+            let measurements = &mut diagnostic.measurements;
+            measurements.set("content", Units(to_i32(needs)));
+            measurements.set("fixed", Units(to_i32(size)));
+            measurements.set("shortfall", Units(to_i32(short)));
+            found.push(diagnostic);
+        }
     }
 
     /// Boxes that stand in one row of a grid are as tall as the tallest of them. A container
@@ -282,7 +332,19 @@ impl<'a> Measured<'a> {
                 *row = (*row).max(size.height);
             }
         }
-        for area in grid.areas.value.areas().iter().filter(|a| plain(a)) {
+        // A box the author aligns keeps its own height, and still counts for its neighbours.
+        let kept = |area: &Area| {
+            self.boxes
+                .get(&area.name)
+                .is_some_and(|b| overrides::placed(overrides::alignment(b.decl).1))
+        };
+        for area in grid
+            .areas
+            .value
+            .areas()
+            .iter()
+            .filter(|a| plain(a) && !kept(a))
+        {
             if let (Some(size), Some(&height)) = (sizes.get_mut(&area.name), tallest.get(&area.row))
             {
                 size.height = height;
@@ -419,6 +481,11 @@ impl<'a> Measured<'a> {
                             .find(|s| matches!(s.value, TrackSpec::Fixed(_)))
                     });
                     if let Some(spec) = spec {
+                        if let TrackSpec::Fixed(size) = spec.value {
+                            let set =
+                                format!(" (set here: {} = {})", spec.path, shown(size.into()));
+                            diagnostic.message = overrides::set_here(&diagnostic.message, &set);
+                        }
                         let item = container.map(|name| ItemRef::Box(name.clone()));
                         diagnostic.subjects.push(self.figure.subject(
                             item.as_ref(),
@@ -441,6 +508,7 @@ impl<'a> Measured<'a> {
         &self,
         sizes: &BTreeMap<&Name, Size>,
         sized: &BTreeMap<Option<&Name>, SizedGrid>,
+        nudged: bool,
     ) -> Result<Arrangement, Vec<Diagnostic>> {
         let refuse = || vec![too_large(self.figure)];
         let limit = i64::from(CANVAS_LIMIT);
@@ -516,15 +584,38 @@ impl<'a> Measured<'a> {
                     continue;
                 };
                 let (left, right) = cell(&placed.columns, area.column, area.columns);
-                // A box fills the width of its cell unless it has one of its own.
-                let w = if b.decl.width.is_some() {
+                let (top, bottom) = cell(&placed.rows, area.row, area.rows);
+                let (across, down) = overrides::alignment(b.decl);
+                // A box fills the width of its cell unless it has one of its own or the
+                // author gave it a place in the cell.
+                let w = if b.decl.width.is_some() || overrides::placed(across) {
                     size.width
                 } else {
                     sub(right, left)
                 };
-                let h = size.height;
-                let x = add(left, floor_whole(half(sub(sub(right, left), w))));
-                let y = centred(&placed.rows, area, h);
+                let h = if down == Some(Align::Stretch) && b.decl.height.is_none() {
+                    sub(bottom, top)
+                } else {
+                    size.height
+                };
+                let x = match across {
+                    Some(Align::Start) => left,
+                    Some(Align::End) => sub(right, w),
+                    Some(Align::Center | Align::Stretch) | None => {
+                        add(left, floor_whole(half(sub(sub(right, left), w))))
+                    }
+                };
+                let y = match down {
+                    Some(Align::Start | Align::Stretch) => top,
+                    Some(Align::End) => sub(bottom, h),
+                    Some(Align::Center) | None => centred(&placed.rows, area, h),
+                };
+                let (dx, dy) = if nudged {
+                    overrides::offset(b.decl)
+                } else {
+                    (0, 0)
+                };
+                let (x, y) = (add(x, dx), add(y, dy));
                 let frame = rect(x, y, add(x, w), add(y, h));
                 let band = sized.get(&Some(&area.name)).and_then(|inner| {
                     let (origin, band) = self.within(b, inner, frame);
@@ -700,26 +791,6 @@ fn constrained(decl: &BoxDecl, natural: Size) -> Size {
     Size {
         width: one(natural.width, &decl.min_width, &decl.width),
         height: one(natural.height, &decl.min_height, &decl.height),
-    }
-}
-
-/// `align` and `offset` are not applied yet, and a figure drawn without them would not be the
-/// one its author wrote.
-fn refuse_unapplied(figure: &Figure, found: &mut Vec<Diagnostic>) {
-    for decl in &figure.boxes {
-        let align = decl.align.as_ref().map(|a| (&a.path, a.span));
-        let offset = decl.offset.as_ref().map(|o| (&o.path, o.span));
-        for (path, span) in align.into_iter().chain(offset) {
-            let mut diagnostic = Diagnostic::new(
-                Code::I001,
-                format!("This version of Tympan does not apply {path} yet."),
-            );
-            let item = ItemRef::Box(decl.name.value.clone());
-            diagnostic
-                .subjects
-                .push(figure.subject(Some(&item), path, span));
-            found.push(diagnostic);
-        }
     }
 }
 

@@ -1,0 +1,16 @@
+[figure]
+title = "Orders"
+alt = "Orders go from the till to the kitchen."
+areas = "till kitchen"
+rows = [90]
+
+[box.till]
+label = "Till"
+
+[box.kitchen]
+label = "Kitchen"
+
+[[edge]]
+from = "till"
+to = "kitchen"
+via = [[60, 72], [320, 72]]
