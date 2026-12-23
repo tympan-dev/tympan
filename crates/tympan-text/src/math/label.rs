@@ -105,7 +105,7 @@ mod tests {
                     source: "r_0"
                 },
                 Piece::Text {
-                    at: 19,
+                    at: 20,
                     words: " a day".to_owned()
                 },
             ])

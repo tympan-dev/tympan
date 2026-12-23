@@ -73,8 +73,8 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
     assert_eq!(kit.theme, "light");
     assert!(kit.digest.starts_with("sha256:") && kit.digest.len() == 71);
 
-    // Fonts: two, each at its id; every text role names one of them.
-    assert_eq!(kit.fonts.len(), 2);
+    // Fonts: two for words and one for math, each at its id; every text role names one of them.
+    assert_eq!(kit.fonts.len(), 3);
     for (i, font) in kit.fonts.iter().enumerate() {
         assert_eq!(font.id, FontId(i));
         assert!(font.bytes.len() > 100_000);
