@@ -7,8 +7,10 @@ on Linux x86_64 only.
 
 ### Added
 
-- `panels = true` gives each series of a line chart its own plot, on shared scales, headed by
-  its name and last value; up to 16 series
+- `by` reads data with one value a row, a series for each value of the column it names.
+  `panels = true` gives each series of a line chart its own plot, on shared scales, headed by
+  its name and last value, up to 16. A mark's note that leaves it no place is offered to be
+  taken out
   ([#229](https://github.com/tympan-dev/tympan/issues/229)).
 - `tympan COMMAND --help` and `-h` print what a command does, its options and their defaults,
   one example and the exit statuses; an option a command does not take is refused naming the

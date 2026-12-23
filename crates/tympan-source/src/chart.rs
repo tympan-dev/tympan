@@ -3,6 +3,8 @@
 //!
 //! [charts RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#source
 
+use std::collections::BTreeMap;
+
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{
     Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_PANELS, MAX_SERIES, MAX_VALUES,
@@ -29,9 +31,16 @@ struct Data {
     place: String,
     /// `decimal = ","`: a number's decimals follow a comma.
     comma: bool,
+    /// The row of the file each row here came from, where `by` gathered them; else empty.
+    rows: Vec<usize>,
 }
 
 impl Data {
+    /// The row of the file that row `n` here is, counted from 1 without the header.
+    fn row_number(&self, n: usize) -> usize {
+        self.rows.get(n).copied().unwrap_or(n).saturating_add(1)
+    }
+
     /// A number as a cell of this data writes it, or why it is none.
     fn number(&self, text: &str) -> Result<Number, &'static str> {
         if !self.comma {
@@ -150,7 +159,7 @@ pub(crate) fn chart(
         keys.extend(["stack", "horizontal", "values"]);
     }
     if kind == Some(Kind::Line) {
-        keys.extend(["panels", "columns"]);
+        keys.extend(["by", "panels", "columns"]);
     }
     table.known_keys(sink, &keys, |_, _| None);
     let mut bars = Bars::default();
@@ -161,6 +170,10 @@ pub(crate) fn chart(
     }
     let subtitle = table.string(sink, "subtitle");
     let data = data(sink, &table, files);
+    let by = match kind {
+        Some(Kind::Line) => table.string(sink, "by"),
+        Some(Kind::Bar) | None => None,
+    };
     let XKey {
         column: x_name,
         title: x_title,
@@ -178,6 +191,14 @@ pub(crate) fn chart(
     let data = data?;
     let x_name = x_name?;
     let kind = kind?;
+    let most = if panels { MAX_PANELS } else { MAX_SERIES };
+    let (data, series) = match &by {
+        Some(by) => {
+            let (data, series) = gathered(sink, &table, &data, (&x_name, by), series?, most)?;
+            (data, Some(series))
+        }
+        None => (data, series),
+    };
     let x = column(sink, &table, &data, &x_name).and_then(|cells| match kind {
         Kind::Line => match time {
             Some(unix) => unix_times(sink, &table, &data, &x_name, cells, unix),
@@ -1104,6 +1125,7 @@ fn inline(
         columns,
         comma: false,
         place: "the inline data".to_owned(),
+        rows: Vec::new(),
     })
 }
 
@@ -1171,6 +1193,7 @@ fn file(
             columns,
             place: quote(path),
             comma: dialect.comma,
+            rows: Vec::new(),
         }),
         Err(why) => refuse(why),
     }
@@ -1183,6 +1206,133 @@ fn explain(why: NumberError) -> &'static str {
             "cannot be held exactly: at most 15 significant digits, between 10^-12 and 10^13"
         }
     }
+}
+
+/// Data in long form, one value a row, as one column of values for each value of `by`: the rows
+/// in the order of x, and a gap where a series has no row for an x.
+fn gathered(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    (x, by): (&Located<String>, &Located<String>),
+    series: Vec<Asked>,
+    most: usize,
+) -> Option<(Data, Vec<Asked>)> {
+    let (first, rest) = series.split_first()?;
+    let (label, color, value, end_label) = first;
+    let mut refuse = |code: Code, at: &Located<String>, message: String| {
+        sink.error(code, table.id.as_deref(), Some(&at.path), at.span, || {
+            message
+        });
+    };
+    if !rest.is_empty() || label.is_some() {
+        let message = format!(
+            "{}: with `by`, series is one entry naming the column of values, with no label: each \
+             series is named by its value of {}.",
+            value.path,
+            quote(&by.value)
+        );
+        refuse(Code::S013, value, message);
+        return None;
+    }
+    let names = column(sink, table, data, by);
+    let at = column(sink, table, data, x);
+    let values = column(sink, table, data, value);
+    let (names, at, values) = (names?, at?, values?);
+    // Every cell is judged here, where its row is the file's.
+    y_values(sink, table, data, value, values)?;
+    let mut keys: Vec<&str> = Vec::new();
+    // What x sorts by: its number, or the text of a date with a `T` for a space.
+    let mut order: BTreeMap<(Option<Number>, String), usize> = BTreeMap::new();
+    let mut held: BTreeMap<(usize, (Option<Number>, String)), usize> = BTreeMap::new();
+    for (row, (name, cell)) in names.iter().zip(at).enumerate() {
+        let empty = if name.is_none() {
+            Some(by)
+        } else {
+            cell.is_none().then_some(x)
+        };
+        if let Some(named) = empty {
+            bad_cell(
+                sink,
+                table,
+                data,
+                named,
+                row,
+                "",
+                "is empty, and every row needs one",
+            );
+            return None;
+        }
+        let name = name.as_deref().unwrap_or_default().trim();
+        let text = cell.as_deref().unwrap_or_default().trim();
+        let key = (data.number(text).ok(), text.replacen(' ', "T", 1));
+        order.entry(key.clone()).or_insert(row);
+        let found = keys.iter().position(|k| *k == name);
+        let n = found.unwrap_or_else(|| {
+            keys.push(name);
+            keys.len().saturating_sub(1)
+        });
+        if keys.len() > most {
+            let message = format!(
+                "{} = {} has more than {most} values; this chart draws {most} series, and \
+                 {MAX_PANELS} with a panel each.",
+                by.path,
+                quote(&by.value)
+            );
+            sink.error(
+                Code::S013,
+                table.id.as_deref(),
+                Some(&by.path),
+                by.span,
+                || message,
+            );
+            return None;
+        }
+        if let Some(before) = held.insert((n, key), row) {
+            let message = format!(
+                "Rows {} and {} of {} are both {} at {}.",
+                data.row_number(before),
+                data.row_number(row),
+                data.place,
+                quote(name),
+                quote(text)
+            );
+            sink.error(
+                Code::S021,
+                table.id.as_deref(),
+                Some(&x.path),
+                x.span,
+                || message,
+            );
+            return None;
+        }
+    }
+    let rows: Vec<usize> = order.values().copied().collect();
+    let cell = |cells: &[Option<String>], row: usize| cells.get(row).cloned().flatten();
+    let mut columns: Vec<csv::Column> = vec![(
+        x.value.clone(),
+        rows.iter().map(|&row| cell(at, row)).collect(),
+    )];
+    let mut asked = Vec::with_capacity(keys.len());
+    for (n, name) in keys.iter().enumerate() {
+        let column = order
+            .keys()
+            .map(|key| {
+                let row = held.get(&(n, key.clone()))?;
+                cell(values, *row)
+            })
+            .collect();
+        columns.push(((*name).to_owned(), column));
+        let named = Located::new((*name).to_owned(), value.span, value.path.clone());
+        asked.push((None, color.clone(), named, *end_label));
+    }
+    let gathered = Data {
+        columns,
+        place: data.place.clone(),
+        comma: data.comma,
+        rows,
+    };
+    Some((gathered, asked))
 }
 
 /// Reports a cell of the data, naming its row from 1 as the file counts them without the header.
@@ -1209,7 +1359,7 @@ fn bad_cell(
             };
             format!(
                 "Row {} of column {} in {}: {} {why}.",
-                row.saturating_add(1),
+                data.row_number(row),
                 quote(&named.value),
                 data.place,
                 quote(cell)
@@ -1433,8 +1583,8 @@ fn mixed(data: &Data, column: &str, first: (usize, &str), now: (usize, &str)) ->
         "Rows {} and {} of column {} in {} give different UTC offsets: {} and {}. The chart \
          shows the clock time as written, so every row has the same offset or none. Export the \
          times in UTC.",
-        first.0.saturating_add(1),
-        now.0.saturating_add(1),
+        data.row_number(first.0),
+        data.row_number(now.0),
         quote(column),
         data.place,
         quote(first.1),

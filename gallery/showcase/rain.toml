@@ -1,0 +1,16 @@
+# Monthly rainfall at six invented stations, one reading a row, as an export writes it. Eastfell
+# has no row for March 2025, which is drawn as a gap.
+[figure]
+title = "Rain at six stations"
+alt = "Monthly rainfall at six invented stations over 2024 and 2025, a plot a station against a long-run mean of 75 mm. Highcombe is the wettest; Saltmarsh is mostly under the mean."
+
+[chart.rain]
+subtitle = "Millimetres a month, with the last month beside each name"
+data = "rain.csv"
+by = "station"
+x = "recorded_at"
+series = [{ column = "rain_mm" }]
+panels = true
+y = { from = 0, unit = "mm" }
+lines = [{ y = 75, label = "Mean, {y}", color = "slate" }]
+marks = [{ x = "min", series = "Saltmarsh", label = "Driest {y}", note = "June 2025" }]

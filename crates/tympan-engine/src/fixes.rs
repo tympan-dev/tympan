@@ -265,6 +265,19 @@ impl Trial<'_> {
         Some(edit)
     }
 
+    /// Takes a pair that follows another in an inline table out, with its comma.
+    fn remove_after(&self, path: &str, span: Span) -> Option<Edit> {
+        let name = path.rsplit('.').next()?;
+        let before = self.source.get(..span.start())?.trim_end();
+        let head = before.strip_suffix('=')?.trim_end().strip_suffix(name)?;
+        let from = head.trim_end().strip_suffix(',')?.len();
+        let span_of_pair = Span::new(from, span.end());
+        let mut edit = self.edit(path, EditOp::Remove, span_of_pair, None, String::new());
+        edit.old = self.source.get(span.start()..span.end()).map(str::to_owned);
+        edit.line = self.line_of(span.start());
+        Some(edit)
+    }
+
     /// A new line `name = value` after the line on which `last` ends.
     fn add(&self, path: &str, last: usize, value: String) -> Option<Edit> {
         let name = path.rsplit('.').next()?;
@@ -358,6 +371,28 @@ fn enlarge(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [Di
         stopped: false,
         uncovering: false,
     };
+    // Fewer words before a larger chart: a mark without its note.
+    for (n, mark) in chart.marks.iter().enumerate() {
+        let Some(note) = &mark.note else { continue };
+        let removal = trial.remove(&note.path, note.span);
+        let Some(edit) = removal.or_else(|| trial.remove_after(&note.path, note.span)) else {
+            continue;
+        };
+        let edits = vec![edit];
+        let Some(outcome) = trial.solved(&edits, &target) else {
+            continue;
+        };
+        if let Some(diagnostic) = found.iter_mut().find(|d| crowded(d)) {
+            let fix = Fix::tried(
+                format!("Take out chart.{}.marks[{n}].note", chart.name.value),
+                edits,
+                outcome.errors,
+                outcome.canvas,
+            );
+            diagnostic.fixes.push(fix);
+        }
+        break;
+    }
     let units = |v: i32| v.checked_div(1024).unwrap_or(0);
     let (width, height) = chart.size.as_ref().map_or_else(
         || {

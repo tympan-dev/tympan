@@ -43,6 +43,15 @@ is left empty (`nan` inline, `null` in JSON) and leaves a gap; `NA` is refused. 
 mark, line or `y` band nudges one, and `[[allow]]` excuses a G013 with
 `items = ["c.mark[0].label", "c.series[0]"]`. Not yet: several charts.
 
+## A plot for each series
+
+Past a handful of lines, `panels = true` gives each series its own small plot on shared scales,
+up to 16, headed by its name and last value; `columns` is chosen if absent. Data with one value a
+row, as exports write it, takes `by`: `x = "time"`, `by = "station"` and one entry
+`series = [{ column = "rain_mm" }]`. Rows come in any order, and a time with no row is a gap. A
+line or `y` band is in every plot and named once; a mark names its series, as `series = "North"`.
+A band over x is not drawn in panels yet (#248).
+
 ## Refining a chart
 
 Keep a copy, edit, and ask what the edit did, as for a diagram:

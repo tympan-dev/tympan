@@ -7,6 +7,8 @@ use super::*;
 
 /// Between two plots side by side, and between a row's plots and the next row's headings.
 const BETWEEN_COLUMNS: i32 = 22 * U;
+/// Between the x label at one plot's end and the nearest label of the next, at least.
+const CLEAR: i32 = 8 * U;
 const BETWEEN_ROWS: i32 = 24 * U;
 /// From the top of a heading to the top of its plot.
 const HEADING: i32 = 30 * U;
@@ -49,6 +51,23 @@ pub fn default_size(chart: &Chart) -> (i32, i32) {
         (SIZE.0, tall_for(grid(chart).1))
     } else {
         SIZE
+    }
+}
+
+/// The room between two columns of plots whose end labels reach `(left, right)` past them.
+fn column_gap((left, right): (i32, i32)) -> i32 {
+    BETWEEN_COLUMNS.max(left.saturating_add(right).saturating_add(CLEAR))
+}
+
+/// What the `t`th tick of x says: the last carries the unit.
+fn x_label(chart: &Chart, ticks: &[Tick], t: usize) -> String {
+    let label = ticks
+        .get(t)
+        .map_or_else(String::new, |tick| tick.label.clone());
+    if t.saturating_add(1) == ticks.len() {
+        with_x_unit(chart, label)
+    } else {
+        label
     }
 }
 
@@ -207,7 +226,7 @@ pub(super) fn place(
         .map_or(0, |set| up(line_box(set, &note)).saturating_add(4 * U));
     // As many ticks as a plot of about this width takes.
     let about = width.checked_div(i32::try_from(columns).unwrap_or(1).max(1));
-    let about = about.unwrap_or(width).checked_div(72 * U).unwrap_or(1);
+    let about = about.unwrap_or(width).checked_div(56 * U).unwrap_or(1);
     let about = usize::try_from(about).unwrap_or(1).saturating_add(1);
     let dated = scale::x_ticks(&chart.x, about)
         .iter()
@@ -261,21 +280,55 @@ pub(super) fn place(
     let after = frame.x0.saturating_add(y_width).saturating_add(11 * U - 1);
     let left_edge = down(after).saturating_add(U >> 1);
     let columns_i = i32::try_from(columns).unwrap_or(1).max(1);
-    let gaps = BETWEEN_COLUMNS.saturating_mul(columns_i.saturating_sub(1));
-    let room = frame
-        .x1
-        .saturating_sub(6 * U)
-        .saturating_sub(left_edge)
-        .saturating_sub(gaps);
-    let wide = down(room.checked_div(columns_i).unwrap_or(U)).max(U);
+    let points = scale::points(&chart.x);
+    let (first, last) = (
+        points.first().copied().unwrap_or(0),
+        points.last().copied().unwrap_or(0),
+    );
+    // Every x label is centred on its tick, so the room between two columns holds what the
+    // labels of one plot's ends reach past it. What they reach follows the plots' width.
+    let mut reach = (0, 0);
+    let (mut wide, mut ticks) = (U, Vec::new());
+    for _ in 0..3 {
+        let gaps = column_gap(reach).saturating_mul(columns_i.saturating_sub(1));
+        let room = frame
+            .x1
+            .saturating_sub(reach.1.max(6 * U))
+            .saturating_sub(left_edge)
+            .saturating_sub(gaps);
+        wide = down(room.checked_div(columns_i).unwrap_or(U)).max(U);
+        let widest = if points.len() > 1 { 56 * U } else { U };
+        let most = usize::try_from(wide.checked_div(widest).unwrap_or(1))
+            .unwrap_or(1)
+            .saturating_add(1);
+        ticks = scale::x_ticks(&chart.x, most);
+        for (t, tick) in ticks.iter().enumerate() {
+            let at = scale::along(tick.at, first, last, wide).unwrap_or(0);
+            let written = x_label(chart, &ticks, t);
+            let mut half = sheet
+                .set(&written, &note, &chart.name.path, chart.span)
+                .map_err(one)?
+                .width()
+                >> 1;
+            if let Some(period) = &tick.period {
+                let set = sheet
+                    .set(period, &strong, &chart.name.path, chart.span)
+                    .map_err(one)?;
+                half = half.max(set.width() >> 1);
+            }
+            let half = up(half.saturating_add(U));
+            reach.0 = reach.0.max(half.saturating_sub(at));
+            reach.1 = reach.1.max(half.saturating_sub(wide.saturating_sub(at)));
+        }
+    }
+    let between = column_gap(reach);
 
     let colors = hues(figure, chart, kit).map_err(one)?;
     let mut panels = Vec::with_capacity(count);
     for (n, &color) in colors.iter().enumerate() {
         let row = i32::try_from(n.checked_div(columns).unwrap_or(0)).unwrap_or(0);
         let column = i32::try_from(n.checked_rem(columns).unwrap_or(0)).unwrap_or(0);
-        let x0 =
-            left_edge.saturating_add(wide.saturating_add(BETWEEN_COLUMNS).saturating_mul(column));
+        let x0 = left_edge.saturating_add(wide.saturating_add(between).saturating_mul(column));
         let pitch = HEADING.saturating_add(tall).saturating_add(BETWEEN_ROWS);
         let head = first_top.saturating_add(pitch.saturating_mul(row));
         let y0 = down(head.saturating_add(HEADING)).saturating_add(U >> 1);
@@ -295,11 +348,6 @@ pub(super) fn place(
         scale::along(measured(v), low, high, tall)
             .map_or(panel.bottom, |d| panel.bottom.saturating_sub(d))
     };
-    let points = scale::points(&chart.x);
-    let (first, last) = (
-        points.first().copied().unwrap_or(0),
-        points.last().copied().unwrap_or(0),
-    );
     let place_x = |panel: &Panel, v: i128| {
         scale::along(v, first, last, wide).map_or(panel.x0, |d| panel.x0.saturating_add(d))
     };
@@ -324,12 +372,8 @@ pub(super) fn place(
         }
     }
 
-    // Headings, gridlines and axes.
-    let widest = if points.len() > 1 { 72 * U } else { U };
-    let most_x = usize::try_from(wide.checked_div(widest).unwrap_or(1))
-        .unwrap_or(1)
-        .saturating_add(1);
-    let ticks: Vec<Tick> = scale::x_ticks(&chart.x, most_x);
+    // Headings, gridlines and axes. The gridlines are kept aside: a level's name may break one.
+    let mut gridlines: Vec<(usize, (i32, i32), i32)> = Vec::new();
     for (n, (panel, series)) in panels.iter().zip(&chart.series).enumerate() {
         let shown = series_name(figure, series);
         let heading = sheet
@@ -341,15 +385,7 @@ pub(super) fn place(
             .saturating_add(heading.width())
             .saturating_add(6 * U);
         let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
-        sheet.label(
-            heading,
-            At::Left,
-            panel.x0,
-            line,
-            panel.color.text,
-            Some(0),
-            what,
-        );
+        sheet.label(heading, At::Left, panel.x0, line, kit.ink, Some(0), what);
         let end = series.values.iter().rev().flatten().next();
         if series.end_label
             && let Some(end) = end
@@ -371,8 +407,12 @@ pub(super) fn place(
             if y.log && at != panel.bottom {
                 at = down(at).saturating_add(U >> 1);
             }
-            let color = if at == panel.bottom { base } else { grid_color };
-            sheet.rule((panel.x0, at), (panel.x1, at), color);
+            if at == panel.bottom {
+                sheet.rule((panel.x0, at), (panel.x1, at), base);
+            } else {
+                gridlines.push((sheet.ops.len(), (panel.x0, panel.x1), at));
+                sheet.rule((panel.x0, at), (panel.x1, at), grid_color);
+            }
             if !leftmost {
                 continue;
             }
@@ -389,18 +429,10 @@ pub(super) fn place(
         if n.saturating_add(columns) < count {
             continue;
         }
-        // A label that would reach the next panel's ends at this one's edge.
-        let half = BETWEEN_COLUMNS >> 1;
+        // Room for every label centred on its tick.
         let held = Rect {
-            x0: if leftmost {
-                frame.x0
-            } else {
-                panel.x0.saturating_sub(half.saturating_sub(2 * U))
-            },
-            x1: panel
-                .x1
-                .saturating_add(half.saturating_sub(2 * U))
-                .min(frame.x1),
+            x0: panel.x0.saturating_sub(reach.0).max(frame.x0),
+            x1: panel.x1.saturating_add(reach.1),
             ..frame
         };
         for (t, tick) in ticks.iter().enumerate() {
@@ -410,11 +442,7 @@ pub(super) fn place(
                 (at, panel.bottom.saturating_add(5 * U)),
                 base,
             );
-            let written = if t.saturating_add(1) == ticks.len() {
-                with_x_unit(chart, tick.label.clone())
-            } else {
-                tick.label.clone()
-            };
+            let written = x_label(chart, &ticks, t);
             let set = sheet
                 .set(&written, &note, &chart.name.path, chart.span)
                 .map_err(one)?;
@@ -561,8 +589,15 @@ pub(super) fn place(
     }
 
     // A line or band is named once: in the last panel of the first row, or in the next that
-    // has a free place.
-    let lines = Obstacles::of(&sheet.ops, canvas.x1);
+    // has a free place. It may stand over a gridline, which then stops for it.
+    let seen: Vec<Op> = sheet
+        .ops
+        .iter()
+        .enumerate()
+        .filter(|(n, _)| !gridlines.iter().any(|g| g.0 == *n))
+        .map(|(_, op)| op.clone())
+        .collect();
+    let lines = Obstacles::of(&seen, canvas.x1);
     let clearance = kit.spacing.clearance;
     let start = columns.min(count).saturating_sub(1);
     let order: Vec<&Panel> = panels
@@ -613,6 +648,22 @@ pub(super) fn place(
         let what = ItemRef::Chart(name.clone(), part);
         sheet.label(set, side, x, y_at, color.text, Some(0), what);
     }
+
+    // The gridlines again, under everything but the bands, broken where a name stands.
+    let taken: BTreeSet<usize> = gridlines.iter().map(|g| g.0).collect();
+    let mut kept = Vec::with_capacity(sheet.ops.len());
+    for (n, op) in std::mem::take(&mut sheet.ops).into_iter().enumerate() {
+        if !taken.contains(&n) {
+            kept.push(op);
+        }
+    }
+    sheet.ops = kept;
+    let mut under = Vec::new();
+    for &(_, ends, at) in &gridlines {
+        under.extend(sheet.broken(ends, &[at], grid_color));
+    }
+    let bands_drawn = chart.bands.len().saturating_mul(count);
+    sheet.ops.splice(bands_drawn..bands_drawn, under);
 
     if y.log {
         let minor = scale::log_minor(y.low, y.high, &y.ticks);
