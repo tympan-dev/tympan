@@ -1,0 +1,21 @@
+# Two days of tide at an invented harbour: when can a boat cross the marina sill?
+[figure]
+title = "Selkie Harbour, 12 and 13 June"
+alt = "Water level over two days: four high waters near 4.9 m and lows near 1 m; the water is below the marina sill for a few hours around each low."
+
+[chart.tide]
+subtitle = "Water level above chart datum, forecast half hourly"
+data = "tides.csv"
+x = "time"
+series = [{ column = "level", label = "Water", end_label = false }]
+y = { from = 0, to = 6, unit = "m" }
+lines = [{ y = 2.0, label = "Marina sill, {y}", color = "red" }]
+bands = [
+  { x = ["2026-06-12T00:00", "2026-06-12T05:00"], label = "Night", color = "slate" },
+  { x = ["2026-06-12T21:30", "2026-06-13T05:00"], label = "Night", color = "slate" },
+  { x = ["2026-06-13T21:30", "2026-06-14T00:00"], label = "Night", color = "slate" },
+]
+marks = [
+  { x = "max", label = "Highest {y}", note = "{x}" },
+  { x = "min", label = "Lowest {y}", note = "{x}" },
+]
