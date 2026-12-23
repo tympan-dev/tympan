@@ -1,0 +1,428 @@
+//! The pixel audit: the drawing matches the checked scene. Every entry of the drawing, painted
+//! alone at four pixels to a unit, leaves no ink further than a pixel outside the rectangles the
+//! kernel checked for it; the SVG's shapes lie inside them too; a PNG at several widths has no ink
+//! outside the snapped scene; and a GIF starts on the still.
+
+use std::io::Cursor;
+
+use crate::support::overlap::{Subject, render};
+use crate::support::svg::{self, B, Shape as Painted};
+use crate::support::{generate, parallel, passing, setting};
+use tympan_engine::Want;
+use tympan_export::{png, size, snapped, snapped_scene};
+use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::geom::{PathCommand, Point, Rect};
+use tympan_model::kit::{Paint, Rgb8, Shape};
+use tympan_text::Fonts;
+
+/// Device pixels to a scene unit in the audit.
+const ZOOM: i32 = 4;
+const PIXEL: i32 = 1024;
+/// Room round an entry's rectangles in which stray ink would be seen.
+const MARGIN: i32 = 48;
+/// A ground nothing is painted in.
+const NOTHING: Rgb8 = Rgb8 {
+    r: 255,
+    g: 0,
+    b: 255,
+};
+
+/// The corpus and some generated figures that pass.
+fn figures() -> Vec<(String, Vec<u8>)> {
+    let mut figures = passing();
+    let seed = setting("AUDIT_SEED", 28);
+    let wanted = setting("AUDIT_PIXEL_FIGURES", 16) as usize;
+    let more = (0..)
+        .map(|i| {
+            (
+                format!("generated {seed}/{i}"),
+                generate::numbered(seed, i).into_bytes(),
+            )
+        })
+        .filter(|(_, source)| render(source, Want::Svg).report.ok())
+        .take(wanted);
+    figures.extend(more);
+    figures
+}
+
+struct Image {
+    width: usize,
+    height: usize,
+    rgb: Vec<u8>,
+}
+
+fn decode(bytes: &[u8]) -> Image {
+    let mut reader = png::Decoder::new(Cursor::new(bytes))
+        .read_info()
+        .expect("a PNG");
+    let mut rgb = vec![0; reader.output_buffer_size().expect("a size")];
+    let info = reader.next_frame(&mut rgb).expect("a frame");
+    assert_eq!(info.color_type, png::ColorType::Rgb);
+    Image {
+        width: info.width as usize,
+        height: info.height as usize,
+        rgb,
+    }
+}
+
+impl Image {
+    /// The pixels that differ from `ground` and lie outside every rectangle grown by one pixel.
+    /// The rectangles are in sub-units, `PIXEL` to a pixel.
+    fn strays(&self, ground: Rgb8, rects: &[[i64; 4]]) -> (usize, Option<(usize, usize)>, usize) {
+        let mut allowed = vec![false; self.width * self.height];
+        for &[x0, y0, x1, y1] in rects {
+            let low = |v: i64| (v.div_euclid(1024) - 1).max(0) as usize;
+            let high =
+                |v: i64, most: usize| (((v + 1023).div_euclid(1024) + 1).max(0) as usize).min(most);
+            for y in low(y0)..high(y1, self.height) {
+                for x in low(x0)..high(x1, self.width) {
+                    allowed[y * self.width + x] = true;
+                }
+            }
+        }
+        let (mut strays, mut first, mut ink) = (0, None, 0);
+        for (i, pixel) in self.rgb.as_chunks::<3>().0.iter().enumerate() {
+            if *pixel != [ground.r, ground.g, ground.b] {
+                ink += 1;
+                if !allowed[i] {
+                    strays += 1;
+                    first.get_or_insert((i % self.width, i / self.width));
+                }
+            }
+        }
+        (strays, first, ink)
+    }
+}
+
+/// An entry `ZOOM` times as large, moved so that `from` is the origin.
+fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
+    let at = |p: Point| Point {
+        x: p.x * ZOOM - from.0,
+        y: p.y * ZOOM - from.1,
+    };
+    let own = |p: Point| Point {
+        x: p.x * ZOOM,
+        y: p.y * ZOOM,
+    };
+    match &op.kind {
+        OpKind::Rect {
+            rect,
+            radius,
+            fill,
+            stroke,
+        } => OpKind::Rect {
+            rect: Rect {
+                x0: rect.x0 * ZOOM - from.0,
+                y0: rect.y0 * ZOOM - from.1,
+                x1: rect.x1 * ZOOM - from.0,
+                y1: rect.y1 * ZOOM - from.1,
+            },
+            radius: radius * ZOOM,
+            fill: *fill,
+            stroke: stroke.map(|mut s| {
+                s.width *= ZOOM;
+                s
+            }),
+        },
+        OpKind::Route {
+            points,
+            radius,
+            width,
+            color,
+        } => OpKind::Route {
+            points: points.iter().map(|p| at(*p)).collect(),
+            radius: radius * ZOOM,
+            width: width * ZOOM,
+            color: *color,
+        },
+        OpKind::Polygon { points, fill } => OpKind::Polygon {
+            points: points.iter().map(|p| at(*p)).collect(),
+            fill: *fill,
+        },
+        OpKind::Glyphs { run, origin, color } => {
+            let mut run = run.clone();
+            run.size *= ZOOM;
+            OpKind::Glyphs {
+                run,
+                origin: at(*origin),
+                color: *color,
+            }
+        }
+        OpKind::Symbol { origin, shapes } => OpKind::Symbol {
+            origin: at(*origin),
+            shapes: shapes
+                .iter()
+                .map(|shape| Shape {
+                    path: shape
+                        .path
+                        .iter()
+                        .map(|c| match *c {
+                            PathCommand::MoveTo(p) => PathCommand::MoveTo(own(p)),
+                            PathCommand::LineTo(p) => PathCommand::LineTo(own(p)),
+                            PathCommand::QuadTo(a, p) => PathCommand::QuadTo(own(a), own(p)),
+                            PathCommand::CubicTo(a, b, p) => {
+                                PathCommand::CubicTo(own(a), own(b), own(p))
+                            }
+                            PathCommand::Close => PathCommand::Close,
+                        })
+                        .collect(),
+                    fill: shape.fill.as_ref().map(|paint| match paint {
+                        Paint::Solid(c) => Paint::Solid(*c),
+                        Paint::Linear { from, to, stops } => Paint::Linear {
+                            from: own(*from),
+                            to: own(*to),
+                            stops: stops.clone(),
+                        },
+                    }),
+                    stroke: shape.stroke.map(|mut s| {
+                        s.width *= ZOOM;
+                        s
+                    }),
+                })
+                .collect(),
+        },
+    }
+}
+
+/// Paints each entry alone and looks for ink outside what the kernel checked for it.
+fn alone(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<String>) {
+    let scene = subject.placed.scene();
+    for (number, op) in subject.placed.drawing().ops.iter().enumerate() {
+        let rects: Vec<Rect> = op.items().map(|i| scene.items[i].rect).collect();
+        let x0 = rects.iter().map(|r| r.x0).min().expect("a rectangle") * ZOOM;
+        let y0 = rects.iter().map(|r| r.y0).min().expect("a rectangle") * ZOOM;
+        let x1 = rects.iter().map(|r| r.x1).max().expect("a rectangle") * ZOOM;
+        let y1 = rects.iter().map(|r| r.y1).max().expect("a rectangle") * ZOOM;
+        let from = (
+            (x0.div_euclid(PIXEL) - MARGIN) * PIXEL,
+            (y0.div_euclid(PIXEL) - MARGIN) * PIXEL,
+        );
+        let across = (x1 - from.0).div_euclid(PIXEL) + 1 + MARGIN;
+        let down = (y1 - from.1).div_euclid(PIXEL) + 1 + MARGIN;
+        let single = Drawing {
+            width: across * PIXEL,
+            height: down * PIXEL,
+            background: NOTHING,
+            ops: vec![Op {
+                item: op.item,
+                kind: zoomed(op, from),
+            }],
+        };
+        let image = decode(&png(&single, fonts).expect("a PNG of one entry"));
+        let allowed: Vec<[i64; 4]> = rects
+            .iter()
+            .map(|r| {
+                [
+                    i64::from(r.x0 * ZOOM - from.0),
+                    i64::from(r.y0 * ZOOM - from.1),
+                    i64::from(r.x1 * ZOOM - from.0),
+                    i64::from(r.y1 * ZOOM - from.1),
+                ]
+            })
+            .collect();
+        let (strays, first, ink) = image.strays(NOTHING, &allowed);
+        let what = subject.placed.items().get(op.item).expect("an item");
+        if strays > 0 {
+            faults.push(format!(
+                "{name}: entry {number} ({what}) has {strays} pixels of ink outside its \
+                 rectangles, the first at {first:?}"
+            ));
+        }
+        // Blank text is the one entry that may paint nothing.
+        let blank = matches!(&op.kind, OpKind::Glyphs { .. })
+            && rects.iter().all(|r| r.x0 == r.x1 || r.y0 == r.y1);
+        if ink == 0 && !blank && !matches!(&op.kind, OpKind::Glyphs { .. }) {
+            faults.push(format!("{name}: entry {number} ({what}) painted nothing"));
+        }
+    }
+}
+
+fn units(r: Rect) -> B {
+    let v = |c: i32| f64::from(c) / 1024.0;
+    B {
+        x0: v(r.x0),
+        y0: v(r.y0),
+        x1: v(r.x1),
+        y1: v(r.y1),
+    }
+}
+
+/// The SVG's shapes, by their own numbers, lie inside the checked rectangles.
+fn in_the_svg(name: &str, subject: &Subject, file: &[u8], faults: &mut Vec<String>) {
+    let picture = svg::read(file, subject.placed.drawing());
+    let scene = subject.placed.scene();
+    // A sub-unit each way for the odd width the writer draws one thinner and for glyph scales
+    // printed to ten places.
+    const SLACK: f64 = 2.0 / 1024.0;
+    for (number, (op, shape)) in subject
+        .placed
+        .drawing()
+        .ops
+        .iter()
+        .zip(&picture.shapes)
+        .enumerate()
+    {
+        let rects: Vec<B> = op.items().map(|i| units(scene.items[i].rect)).collect();
+        let inks: Vec<B> = match shape {
+            Painted::Frame { rect, .. } => vec![*rect],
+            Painted::Line { pieces, .. } => pieces.iter().map(|p| p.ink()).collect(),
+            Painted::Head { corners } => corners
+                .iter()
+                .map(|&(x, y)| B {
+                    x0: x,
+                    y0: y,
+                    x1: x,
+                    y1: y,
+                })
+                .collect(),
+            Painted::Text { glyphs } => glyphs.clone(),
+            Painted::Symbol { ink } => vec![*ink],
+            Painted::Blank => Vec::new(),
+        };
+        for ink in inks {
+            if !rects.iter().any(|r| r.holds(ink, SLACK)) {
+                faults.push(format!(
+                    "{name}: SVG element of entry {number} at {ink:?} is outside {rects:?}"
+                ));
+                break;
+            }
+        }
+    }
+}
+
+/// The PNG the engine writes is the snapped drawing, and its ink lies in the snapped scene.
+fn at_width(
+    name: &str,
+    source: &[u8],
+    subject: &Subject,
+    fonts: &Fonts,
+    width: Option<u32>,
+    faults: &mut Vec<String>,
+) -> Option<Vec<u8>> {
+    let written = render(source, Want::Png { width, scale: 1 }).artifact?;
+    let drawing = subject.placed.drawing();
+    let natural = u32::try_from((drawing.width + PIXEL / 2) / PIXEL).expect("a width");
+    let asked = u64::from(width.unwrap_or(natural));
+    let (across, _) = size(drawing.width, drawing.height, asked).expect("a size");
+    let across = i32::try_from(across).expect("a width");
+    let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+    if png(&on_grid, fonts).expect("a PNG") != written {
+        faults.push(format!(
+            "{name}: the PNG at {width:?} is not the snapped drawing"
+        ));
+    }
+    let scene = snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snaps");
+    let rects: Vec<[i64; 4]> = scene
+        .items
+        .iter()
+        .map(|i| [i.rect.x0, i.rect.y0, i.rect.x1, i.rect.y1].map(i64::from))
+        .collect();
+    let (strays, first, _) = decode(&written).strays(on_grid.background, &rects);
+    if strays > 0 {
+        faults.push(format!(
+            "{name}: the PNG at {width:?} has {strays} pixels outside the snapped scene, the first \
+             at {first:?}"
+        ));
+    }
+    Some(written)
+}
+
+/// How far the first frame of a GIF is from the still: the largest difference of a channel, and
+/// the pixels that differ by more than a little.
+fn first_frame(gif_file: &[u8], still: &Image) -> (u8, usize) {
+    let mut options = gif::DecodeOptions::new();
+    options.set_color_output(gif::ColorOutput::RGBA);
+    let mut decoder = options.read_info(gif_file).expect("a GIF");
+    assert_eq!(
+        (usize::from(decoder.width()), usize::from(decoder.height())),
+        (still.width, still.height),
+        "the GIF and the PNG differ in size"
+    );
+    let frame = decoder
+        .read_next_frame()
+        .expect("readable")
+        .expect("a frame");
+    assert_eq!(
+        (usize::from(frame.width), usize::from(frame.height)),
+        (still.width, still.height),
+        "the first frame is not the whole figure"
+    );
+    let (mut most, mut far) = (0, 0);
+    for (a, b) in frame
+        .buffer
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(still.rgb.as_chunks::<3>().0)
+    {
+        let difference = (0..3).map(|i| a[i].abs_diff(b[i])).max().unwrap_or(0);
+        most = most.max(difference);
+        far += usize::from(difference > 8);
+    }
+    (most, far)
+}
+
+/// The most a channel of the first frame may differ from the still: the GIF has 255 colours.
+const GIF_MOST: u8 = 32;
+
+#[test]
+fn ink_stays_inside_what_was_checked() {
+    let figures = figures();
+    let looked = parallel(figures.len(), |n| {
+        let (name, source) = &figures[n];
+        let subject = Subject::new(source).expect("placed");
+        let theme = subject
+            .figure
+            .theme
+            .as_ref()
+            .map_or("light", |t| t.value.as_str());
+        let kit = tympan_kit::builtin(theme).expect("the kit");
+        let fonts = Fonts::new(&kit.fonts);
+        let mut faults = Vec::new();
+        alone(name, &subject, &fonts, &mut faults);
+        let file = render(source, Want::Svg).artifact.expect("ok");
+        in_the_svg(name, &subject, &file, &mut faults);
+        let mut sizes = 0;
+        for width in [None, Some(480), Some(830), Some(1245), Some(1660)] {
+            sizes +=
+                usize::from(at_width(name, source, &subject, &fonts, width, &mut faults).is_some());
+        }
+        // An animation of every edge is slow to make: of the corpus only.
+        let mut worst = None;
+        if !name.starts_with("generated") {
+            let width = Some(830);
+            let still = at_width(name, source, &subject, &fonts, width, &mut faults);
+            let gif = render(source, Want::Gif { width, scale: 1 }).artifact;
+            if let (Some(still), Some(gif)) = (still, gif) {
+                let (most, far) = first_frame(&gif, &decode(&still));
+                if most > GIF_MOST {
+                    faults.push(format!(
+                        "{name}: the GIF starts {most} from the still ({far} pixels)"
+                    ));
+                }
+                worst = Some(most);
+            }
+        }
+        (faults, subject.placed.drawing().ops.len(), sizes, worst)
+    });
+    let faults: Vec<&String> = looked.iter().flat_map(|l| &l.0).collect();
+    let entries: usize = looked.iter().map(|l| l.1).sum();
+    let sizes: usize = looked.iter().map(|l| l.2).sum();
+    let gifs = looked.iter().filter(|l| l.3.is_some()).count();
+    let worst = looked.iter().filter_map(|l| l.3).max();
+    println!(
+        "{} figures, {entries} entries, {sizes} PNG sizes, {gifs} GIFs (furthest {worst:?})",
+        figures.len()
+    );
+    assert!(
+        faults.is_empty(),
+        "{}",
+        faults
+            .iter()
+            .take(20)
+            .map(|f| f.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+    assert!(gifs >= 10, "only {gifs} animations were compared");
+}

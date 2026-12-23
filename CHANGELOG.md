@@ -16,6 +16,10 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- The checker is proved sound for boxes and labels: when it reports nothing, every box and label
+  is placed as the rules say, except where an `[[allow]]` names the pair. A scene now holds at
+  most 65,536 exceptions, one for each violation an `[[allow]]` covers; past that nothing is
+  excused and the figure fails ([#23](https://github.com/tympan-dev/tympan/issues/23)).
 - A failing report now offers **fixes that were tried**: each is the bytes of the source to
   replace, and was run through the whole pipeline before being listed. Errors that follow from
   one override carry `cause`, the index of the one to fix. Messages show at most two decimals.

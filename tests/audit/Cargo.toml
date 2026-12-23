@@ -1,0 +1,41 @@
+# The tests of what the trust statement calls tested (#28). A workspace of its own, so that the
+# root manifest, which is part of the proof record, does not change. `scripts/gate` runs it.
+[workspace]
+
+[package]
+name = "tympan-audit"
+description = "Pixel audit, determinism, hostile input and a soundness smoke test of Tympan."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+publish = false
+autotests = false
+
+[[test]]
+name = "audit"
+path = "tests/main.rs"
+
+[package.metadata.tauten]
+tier = "edge"
+layer = "main"
+
+[dependencies]
+tympan-engine = { path = "../../crates/tympan-engine" }
+tympan-export = { path = "../../crates/tympan-export" }
+tympan-kit = { path = "../../crates/tympan-kit" }
+tympan-layout = { path = "../../crates/tympan-layout" }
+tympan-model = { path = "../../crates/tympan-model" }
+tympan-source = { path = "../../crates/tympan-source" }
+tympan-text = { path = "../../crates/tympan-text" }
+serde_json = "1"
+png = "0.18"
+gif = { version = "0.14", default-features = false, features = ["std", "raii_no_panic"] }
+
+# The pipeline runs thousands of times here, with the checks a debug build has.
+[profile.dev]
+opt-level = 2
+
+# TAU-H001: release builds check integer overflow.
+[profile.release]
+overflow-checks = true

@@ -1,0 +1,8 @@
+//! The audits of #28. `scripts/gate` runs them; see the modules.
+
+mod determinism;
+mod hostile;
+mod look;
+mod pixels;
+mod soundness;
+mod support;

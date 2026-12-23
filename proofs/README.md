@@ -19,7 +19,9 @@ until the gate has run again. The root `Cargo.toml` is one of the record's input
 to the workspace dependencies does the same; `scripts/proofs ship` then takes about 3 minutes,
 because it reuses the kills of mutants whose inputs did not change. The rules for kernel code that translates are in `AGENTS.md`.
 
-The theorems are in `Proofs/`; `Proofs/Geom.lean` holds those for `geom`.
+The theorems are in `Proofs/`: `Geom.lean` for `geom`; `Admit.lean` for `admit`; `Check.lean`
+for the box and label rules; `Route.lean`, so far only that the route rules return; `Sound.lean`
+for the statements about `check`. `Std.lean` and `Scan.lean` are what they share.
 
 ## Cost
 

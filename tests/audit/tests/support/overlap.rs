@@ -1,0 +1,758 @@
+//! An overlap detector of its own. It reads an SVG's geometry and the source's structure and
+//! never the checker's scene, rules or helpers.
+//!
+//! What may touch, from the RFCs and nothing else:
+//!
+//! - a container holds its children, and what a container holds may be drawn inside it;
+//! - an edge starts on its `from` box and ends on its `to` box, from inside when that box holds
+//!   the other end; it crosses the border of every container that holds one of its ends;
+//! - two edges may cross, each going straight on past the other;
+//! - two edges of one `trunk` that share a `from` or a `to` may run together;
+//! - whatever an `[[allow]]` names (figures with one are left out of the smoke test).
+//!
+//! Everything else must be apart: not overlapping and not touching.
+
+use tympan_engine::{Options, Outcome, Want, run};
+use tympan_export::{size, snapped};
+use tympan_model::figure::Figure;
+use tympan_model::id::{ItemRef, ItemTable, Name};
+use tympan_model::placed::Placed;
+
+use crate::support::svg::{self, B, Picture, Piece, Shape};
+
+/// Closer than this, in the file's units, is touching. Coordinates are exact 1/1024ths.
+const TOUCH: f64 = 0.001;
+
+/// A figure with its identity: who each entry of the drawing belongs to.
+pub struct Subject {
+    pub figure: Figure,
+    pub placed: Placed,
+}
+
+impl Subject {
+    /// `None` when the source gives no drawing.
+    #[must_use]
+    pub fn new(source: &[u8]) -> Option<Subject> {
+        let figure = tympan_source::parse("figure.toml", source).ok()?;
+        let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
+        let kit = tympan_kit::builtin(theme).ok()?;
+        let fonts = tympan_text::Fonts::new(&kit.fonts);
+        let placed = tympan_layout::layout(&figure, &kit, &fonts).ok()?;
+        Some(Subject { figure, placed })
+    }
+
+    fn items(&self) -> &ItemTable {
+        self.placed.items()
+    }
+
+    /// The containers that hold a box, nearest first.
+    fn holders<'a>(&'a self, name: &'a Name) -> impl Iterator<Item = &'a Name> {
+        std::iter::successors(self.figure.parent_of(name), |n| self.figure.parent_of(n))
+    }
+
+    fn holds(&self, outer: &Name, inner: &Name) -> bool {
+        self.holders(inner).any(|n| n == outer)
+    }
+}
+
+/// The report of one run, in process.
+#[must_use]
+pub fn render(source: &[u8], want: Want) -> Outcome {
+    run(
+        "figure.toml",
+        source,
+        None,
+        &Options {
+            theme: "",
+            want,
+            geometry: false,
+        },
+    )
+}
+
+struct Framed<'a> {
+    name: &'a Name,
+    rect: B,
+    border: f64,
+}
+
+struct Words {
+    what: ItemRef,
+    lines: Vec<Vec<B>>,
+    bounds: B,
+}
+
+struct Way {
+    edge: usize,
+    pieces: Vec<Piece>,
+    width: f64,
+    start: Option<(f64, f64)>,
+    end: Option<(f64, f64)>,
+    heads: Vec<Vec<(f64, f64)>>,
+}
+
+fn head_bounds(corners: &[(f64, f64)]) -> B {
+    let mut ink = B::NONE;
+    for &(x, y) in corners {
+        ink.add(x, y);
+    }
+    ink
+}
+
+/// Whether two rectangles overlap or touch.
+fn meet(a: B, b: B) -> bool {
+    a.x0 <= b.x1 + TOUCH && b.x0 <= a.x1 + TOUCH && a.y0 <= b.y1 + TOUCH && b.y0 <= a.y1 + TOUCH
+}
+
+/// Whether two rectangles share more than a border.
+fn overlap(a: B, b: B) -> bool {
+    a.x0 < b.x1 - TOUCH && b.x0 < a.x1 - TOUCH && a.y0 < b.y1 - TOUCH && b.y0 < a.y1 - TOUCH
+}
+
+/// How two rectangles that meet do so, for the message.
+fn how(a: B, b: B) -> String {
+    let wide = a.x1.min(b.x1) - a.x0.max(b.x0);
+    let high = a.y1.min(b.y1) - a.y0.max(b.y0);
+    if overlap(a, b) {
+        format!(
+            "overlapping {wide:.3} x {high:.3} at {:.3} {:.3}",
+            a.x0.max(b.x0),
+            a.y0.max(b.y0)
+        )
+    } else {
+        format!(
+            "touching along {:.3} at {:.3} {:.3}",
+            wide.max(high),
+            a.x0.max(b.x0),
+            a.y0.max(b.y0)
+        )
+    }
+}
+
+/// Whether a polygon (convex: an arrowhead) and a rectangle meet: no axis of either separates
+/// them.
+fn head_meets(corners: &[(f64, f64)], rect: B) -> bool {
+    convex_meet(corners, rect, TOUCH)
+}
+
+/// Whether the polygon and the rectangle share more than a border.
+fn head_overlaps(corners: &[(f64, f64)], rect: B) -> bool {
+    convex_meet(corners, rect, -TOUCH)
+}
+
+fn convex_meet(corners: &[(f64, f64)], rect: B, slack: f64) -> bool {
+    if !meet(head_bounds(corners), rect) {
+        return false;
+    }
+    let square = [
+        (rect.x0, rect.y0),
+        (rect.x1, rect.y0),
+        (rect.x1, rect.y1),
+        (rect.x0, rect.y1),
+    ];
+    (0..corners.len()).all(|i| {
+        let (a, b) = (corners[i], corners[(i + 1) % corners.len()]);
+        let normal = (b.1 - a.1, a.0 - b.0);
+        let length = normal.0.hypot(normal.1);
+        if length == 0.0 {
+            return true;
+        }
+        let span = |of: &[(f64, f64)]| {
+            of.iter().fold((f64::MAX, f64::MIN), |(low, high), p| {
+                let at = (p.0 * normal.0 + p.1 * normal.1) / length;
+                (low.min(at), high.max(at))
+            })
+        };
+        let (p, q) = (span(corners), span(&square));
+        p.0 <= q.1 + slack && q.0 <= p.1 + slack
+    }) && (slack > 0.0 || overlap(head_bounds(corners), rect))
+}
+
+fn on_border(point: (f64, f64), rect: B) -> bool {
+    let inside = rect.grown(TOUCH);
+    let (x, y) = point;
+    let within = x >= inside.x0 && x <= inside.x1 && y >= inside.y0 && y <= inside.y1;
+    let near = (x - rect.x0).abs() <= TOUCH
+        || (x - rect.x1).abs() <= TOUCH
+        || (y - rect.y0).abs() <= TOUCH
+        || (y - rect.y1).abs() <= TOUCH;
+    within && near
+}
+
+/// Two straight legs at right angles that share a square, where one of them ends: it goes no
+/// further, because it turns or gets its arrowhead exactly on the far side of the other line.
+fn crosses_at_an_end(a: Piece, b: Piece) -> bool {
+    let (across, down) = match (a, b) {
+        (Piece::Across(across), Piece::Down(down)) | (Piece::Down(down), Piece::Across(across)) => {
+            (across, down)
+        }
+        _ => return false,
+    };
+    let near = |a: f64, b: f64| (a - b).abs() <= TOUCH;
+    overlap(across, down)
+        && (near(across.x0, down.x0)
+            || near(across.x1, down.x1)
+            || near(down.y0, across.y0)
+            || near(down.y1, across.y1))
+}
+
+/// A straight leg of one line going straight on past a straight leg of the other, both ways, by
+/// more than `by`: a crossing and not a junction.
+fn crosses(a: Piece, b: Piece, by: f64) -> bool {
+    let (across, down) = match (a, b) {
+        (Piece::Across(across), Piece::Down(down)) | (Piece::Down(down), Piece::Across(across)) => {
+            (across, down)
+        }
+        _ => return false,
+    };
+    across.x0 <= down.x0 - by
+        && across.x1 >= down.x1 + by
+        && down.y0 <= across.y0 - by
+        && down.y1 >= across.y1 + by
+}
+
+struct Parts<'a> {
+    boxes: Vec<Framed<'a>>,
+    words: Vec<Words>,
+    symbols: Vec<(&'a Name, B)>,
+    ways: Vec<Way>,
+}
+
+fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
+    let mut parts = Parts {
+        boxes: Vec::new(),
+        words: Vec::new(),
+        symbols: Vec::new(),
+        ways: Vec::new(),
+    };
+    for (op, shape) in subject.placed.drawing().ops.iter().zip(&picture.shapes) {
+        // A route's first item is its first leg, which names its edge; so does a head's.
+        let what = subject
+            .items()
+            .get(op.item)
+            .expect("an item for every entry");
+        match shape {
+            Shape::Frame { rect, border } => {
+                let ItemRef::Box(name) = what else {
+                    panic!("a frame for {what}")
+                };
+                parts.boxes.push(Framed {
+                    name,
+                    rect: *rect,
+                    border: *border,
+                });
+            }
+            Shape::Symbol { ink } => {
+                let ItemRef::Box(name) = what else {
+                    panic!("a symbol for {what}")
+                };
+                parts.symbols.push((name, *ink));
+            }
+            Shape::Text { glyphs } => {
+                let at = parts.words.iter().position(|w| &w.what == what);
+                let at = at.unwrap_or_else(|| {
+                    parts.words.push(Words {
+                        what: what.clone(),
+                        lines: Vec::new(),
+                        bounds: B::NONE,
+                    });
+                    parts.words.len() - 1
+                });
+                for glyph in glyphs {
+                    parts.words[at].bounds.union(*glyph);
+                }
+                parts.words[at].lines.push(glyphs.clone());
+            }
+            Shape::Line {
+                pieces,
+                width,
+                start,
+                end,
+            } => {
+                let ItemRef::Edge(n) = what else {
+                    panic!("a line for {what}")
+                };
+                let way = way(&mut parts.ways, *n);
+                way.pieces.clone_from(pieces);
+                way.width = *width;
+                way.start = Some(*start);
+                way.end = Some(*end);
+            }
+            Shape::Head { corners } => {
+                let (ItemRef::Edge(n) | ItemRef::EdgeMark(n)) = what else {
+                    panic!("a head for {what}")
+                };
+                way(&mut parts.ways, *n).heads.push(corners.clone());
+            }
+            Shape::Blank => {}
+        }
+    }
+    parts
+}
+
+fn way(ways: &mut Vec<Way>, edge: usize) -> &mut Way {
+    let at = ways.iter().position(|w| w.edge == edge).unwrap_or_else(|| {
+        ways.push(Way {
+            edge,
+            pieces: Vec::new(),
+            width: 0.0,
+            start: None,
+            end: None,
+            heads: Vec::new(),
+        });
+        ways.len() - 1
+    });
+    &mut ways[at]
+}
+
+fn line_bounds(glyphs: &[B]) -> B {
+    let mut ink = B::NONE;
+    for glyph in glyphs {
+        ink.union(*glyph);
+    }
+    ink
+}
+
+/// [`detect`] on the SVG snapped for `width`; `None` when the report there is not `ok`.
+#[must_use]
+pub fn detect_snapped(source: &[u8], width: u32) -> Option<Vec<String>> {
+    let file = render(source, Want::SnappedSvg { width }).artifact?;
+    let subject = Subject::new(source).expect("an ok figure is placed");
+    let drawing = subject.placed.drawing();
+    let (across, _) = size(drawing.width, drawing.height, u64::from(width)).expect("a size");
+    let across = i32::try_from(across).expect("a width");
+    let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+    // The snapped file is in pixels, 1024 units to one; its entries are the snapped drawing's.
+    let mut scene = subject.placed.scene().clone();
+    scene.canvas.x1 = on_grid.width;
+    scene.canvas.y1 = on_grid.height;
+    let items = subject.placed.items().clone();
+    let subject = Subject {
+        figure: subject.figure,
+        placed: Placed::new(scene, items, on_grid).expect("the same items"),
+    };
+    let found = detect(&subject, &file);
+    Some(
+        found
+            .into_iter()
+            .map(|f| format!("{f} (at {width} px)"))
+            .collect(),
+    )
+}
+
+/// Everything that is wrong with a picture of `subject`, each named once.
+#[must_use]
+pub fn detect(subject: &Subject, file: &[u8]) -> Vec<String> {
+    let picture = svg::read(file, subject.placed.drawing());
+    let parts = parts(subject, &picture);
+    let mut found = Vec::new();
+    on_canvas(&picture, &parts, &mut found);
+    boxes(subject, &parts, &mut found);
+    words(subject, &parts, &mut found);
+    ways(subject, &parts, &mut found);
+    found.sort();
+    found.dedup();
+    found
+}
+
+fn on_canvas(picture: &Picture, parts: &Parts, found: &mut Vec<String>) {
+    let canvas = B {
+        x0: 0.0,
+        y0: 0.0,
+        x1: picture.width,
+        y1: picture.height,
+    };
+    let mut require = |what: String, ink: B| {
+        if ink.x0 <= ink.x1 && !canvas.holds(ink, TOUCH) {
+            found.push(format!("canvas: {what} leaves it: {ink:?}"));
+        }
+    };
+    for b in &parts.boxes {
+        require(format!("box {}", b.name.as_str()), b.rect);
+    }
+    for w in &parts.words {
+        require(w.what.to_string(), w.bounds);
+    }
+    for way in &parts.ways {
+        for piece in &way.pieces {
+            require(format!("edge[{}]", way.edge), piece.ink());
+        }
+        for head in &way.heads {
+            require(format!("head of edge[{}]", way.edge), head_bounds(head));
+        }
+    }
+}
+
+fn boxes(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
+    for (i, a) in parts.boxes.iter().enumerate() {
+        for b in &parts.boxes[i + 1..] {
+            let names = format!("{} and {}", a.name.as_str(), b.name.as_str());
+            let (outer, inner) = if subject.holds(a.name, b.name) {
+                (a, b)
+            } else if subject.holds(b.name, a.name) {
+                (b, a)
+            } else {
+                if meet(a.rect, b.rect) {
+                    found.push(format!("box-box: {names} meet, {}", how(a.rect, b.rect)));
+                }
+                continue;
+            };
+            if !outer.rect.grown(-outer.border).holds(inner.rect, TOUCH) {
+                let kind = if outer.rect.holds(inner.rect, TOUCH) {
+                    "on-border"
+                } else {
+                    "box-box"
+                };
+                found.push(format!(
+                    "{kind}: {names}: a child is not inside its container"
+                ));
+            }
+        }
+    }
+    for (name, ink) in &parts.symbols {
+        for b in &parts.boxes {
+            if b.name == *name {
+                if !b.rect.grown(-b.border).holds(*ink, TOUCH) {
+                    // A hundredth of a pixel past the edge is the border still: a snapped
+                    // symbol's stroke is a whole pixel wide.
+                    let kind = if b.rect.holds(*ink, 0.01) {
+                        "on-border"
+                    } else {
+                        "symbol"
+                    };
+                    found.push(format!(
+                        "{kind}: the symbol of {} leaves its box",
+                        name.as_str()
+                    ));
+                }
+            } else if !subject.holds(b.name, name) && meet(b.rect, *ink) {
+                found.push(format!(
+                    "symbol: of {} meets box {}",
+                    name.as_str(),
+                    b.name.as_str()
+                ));
+            }
+        }
+    }
+}
+
+fn of_container(subject: &Subject, name: &Name) -> &'static str {
+    match subject.figure.box_named(name) {
+        Some(b) if b.container.is_some() => "container ",
+        _ => "",
+    }
+}
+
+/// The box whose caption this is.
+fn owner(what: &ItemRef) -> Option<&Name> {
+    match what {
+        ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => Some(name),
+        _ => None,
+    }
+}
+
+fn words(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
+    let containers: Vec<&Name> = parts
+        .boxes
+        .iter()
+        .filter_map(|b| subject.figure.parent_of(b.name))
+        .collect();
+    for (i, w) in parts.words.iter().enumerate() {
+        for other in &parts.words[i + 1..] {
+            let (p, q) = (&w.what, &other.what);
+            for a in &w.lines {
+                for b in &other.lines {
+                    if meet(line_bounds(a), line_bounds(b)) {
+                        let how = how(line_bounds(a), line_bounds(b));
+                        found.push(format!("text-text: {p} and {q} meet, {how}"));
+                    }
+                }
+            }
+        }
+        // Lines of one block: their glyphs must not run into one another.
+        for (l, a) in w.lines.iter().enumerate() {
+            for b in &w.lines[l + 1..] {
+                if a.iter().any(|x| b.iter().any(|y| overlap(*x, *y))) {
+                    found.push(format!("text-lines: two lines of {} overlap", w.what));
+                }
+            }
+        }
+        for b in &parts.boxes {
+            let what = &w.what;
+            let name = b.name.as_str();
+            let inside = b.rect.grown(-b.border);
+            match owner(what) {
+                Some(own) if own == b.name => {
+                    if !inside.holds(w.bounds, TOUCH) {
+                        let kind = if b.rect.holds(w.bounds, TOUCH) {
+                            "on-border"
+                        } else {
+                            "text-box"
+                        };
+                        found.push(format!(
+                            "{kind}: {what} leaves its box by {:.2} {:.2}",
+                            (inside.x0 - w.bounds.x0).max(w.bounds.x1 - inside.x1),
+                            (inside.y0 - w.bounds.y0).max(w.bounds.y1 - inside.y1)
+                        ));
+                    }
+                }
+                Some(own) if subject.holds(b.name, own) => {}
+                Some(_) => {
+                    if meet(b.rect, w.bounds) {
+                        let how = how(w.bounds, b.rect);
+                        found.push(format!("text-box: {what} meets box {name}, {how}"));
+                    }
+                }
+                None => {
+                    // An edge's label may lie in a container that holds one of the edge's ends.
+                    let may_hold = match what {
+                        ItemRef::EdgeLabel(n) => {
+                            let edge = &subject.figure.edges[*n];
+                            containers.contains(&b.name)
+                                && (subject.holds(b.name, &edge.from.value)
+                                    || subject.holds(b.name, &edge.to.value))
+                        }
+                        _ => false,
+                    };
+                    if meet(b.rect, w.bounds) && !(may_hold && inside.holds(w.bounds, TOUCH)) {
+                        let kind = if may_hold && b.rect.holds(w.bounds, TOUCH) {
+                            "on-border"
+                        } else {
+                            "text-box"
+                        };
+                        let how = how(w.bounds, b.rect);
+                        found.push(format!("{kind}: {what} meets box {name}, {how}"));
+                    }
+                }
+            }
+        }
+        for (name, ink) in &parts.symbols {
+            if meet(*ink, w.bounds) {
+                found.push(format!(
+                    "text-symbol: {} meets the symbol of {}{}",
+                    w.what,
+                    of_container(subject, name),
+                    name.as_str()
+                ));
+            }
+        }
+    }
+}
+
+fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
+    for (i, way) in parts.ways.iter().enumerate() {
+        let n = way.edge;
+        let edge = &subject.figure.edges[n];
+        let (from, to) = (&edge.from.value, &edge.to.value);
+        let rect_of = |name: &Name| parts.boxes.iter().find(|b| b.name == name).map(|b| b.rect);
+        let tips: Vec<(f64, f64)> = way
+            .heads
+            .iter()
+            .flatten()
+            .copied()
+            .chain(way.end.filter(|_| way.heads.is_empty()))
+            .collect();
+        if !way
+            .start
+            .zip(rect_of(from))
+            .is_some_and(|(p, r)| on_border(p, r))
+        {
+            found.push(format!(
+                "ends: edge[{n}] does not start on {}",
+                from.as_str()
+            ));
+        }
+        if !rect_of(to).is_some_and(|r| tips.iter().any(|&p| on_border(p, r))) {
+            found.push(format!(
+                "ends: edge[{n}] does not arrive on {}",
+                to.as_str()
+            ));
+        }
+
+        // Legs against boxes and text.
+        let straight: Vec<usize> = (0..way.pieces.len())
+            .filter(|&p| !matches!(way.pieces[p], Piece::Arc { .. }))
+            .collect();
+        let (first, last) = (straight.first().copied(), straight.last().copied());
+        for b in &parts.boxes {
+            let name = b.name.as_str();
+            let holds_an_end = subject.holds(b.name, from) || subject.holds(b.name, to);
+            if holds_an_end {
+                // It may cross the border, not run along it.
+                for piece in &way.pieces {
+                    if along(*piece, b.rect, b.border) {
+                        found.push(format!(
+                            "on-border: edge[{n}] runs along the border of {name}"
+                        ));
+                    }
+                }
+                continue;
+            }
+            let ends_here = b.name == from || b.name == to;
+            for (p, piece) in way.pieces.iter().enumerate() {
+                let terminal =
+                    (b.name == from && Some(p) == first) || (b.name == to && Some(p) == last);
+                let bad = if ends_here && terminal {
+                    overlap(piece.ink(), b.rect)
+                } else {
+                    meet(piece.ink(), b.rect)
+                };
+                if bad {
+                    let kind = if overlap(piece.ink(), b.rect) {
+                        "edge-box"
+                    } else {
+                        "flush-box"
+                    };
+                    let how = how(piece.ink(), b.rect);
+                    found.push(format!("{kind}: edge[{n}] runs into {name}, {how}"));
+                }
+            }
+            for head in &way.heads {
+                let bad = if ends_here {
+                    overlap(head_bounds(head), b.rect)
+                } else {
+                    head_meets(head, b.rect)
+                };
+                if bad {
+                    let kind = if head_overlaps(head, b.rect) {
+                        "edge-box"
+                    } else {
+                        "flush-box"
+                    };
+                    found.push(format!("{kind}: the head of edge[{n}] is on {name}"));
+                }
+            }
+        }
+        for w in &parts.words {
+            for glyphs in &w.lines {
+                let ink = line_bounds(glyphs);
+                if way.pieces.iter().any(|p| meet(p.ink(), ink)) {
+                    found.push(format!("edge-text: edge[{n}] runs through {}", w.what));
+                }
+                if way.heads.iter().any(|h| head_meets(h, ink)) {
+                    found.push(format!("edge-text: the head of edge[{n}] is on {}", w.what));
+                }
+            }
+        }
+        for (name, ink) in &parts.symbols {
+            if way.pieces.iter().any(|p| meet(p.ink(), *ink)) {
+                found.push(format!(
+                    "edge-symbol: edge[{n}] meets the symbol of {}{}",
+                    of_container(subject, name),
+                    name.as_str()
+                ));
+            }
+        }
+
+        // The line against itself: legs that are not neighbours stay apart.
+        let groups = grouped(&way.pieces);
+        for (a, first) in groups.iter().enumerate() {
+            for (b, second) in groups.iter().enumerate().skip(a + 2) {
+                // Two bends with one short leg between them share ink: one line still.
+                let both_bends =
+                    matches!(first[0], Piece::Arc { .. }) && matches!(second[0], Piece::Arc { .. });
+                if !(both_bends && b == a + 2)
+                    && first
+                        .iter()
+                        .any(|p| second.iter().any(|q| overlap(p.ink(), q.ink())))
+                {
+                    found.push(format!("edge-self: edge[{n}] runs over itself"));
+                }
+            }
+        }
+        for head in &way.heads {
+            for (p, piece) in way.pieces.iter().enumerate() {
+                if Some(p) != last && head_meets(head, piece.ink()) {
+                    // A head as long as its last leg reaches the bend before it.
+                    found.push(format!(
+                        "edge-self: the head of edge[{n}] covers a bend or leg"
+                    ));
+                }
+            }
+        }
+
+        for other in &parts.ways[i + 1..] {
+            let second = &subject.figure.edges[other.edge];
+            let trunk = edge.trunk.as_ref().map(|t| &t.value);
+            if trunk.is_some()
+                && trunk == second.trunk.as_ref().map(|t| &t.value)
+                && (from == &second.from.value || to == &second.to.value)
+            {
+                continue;
+            }
+            let pair = format!("edge[{n}] and edge[{}]", other.edge);
+            // Flush is judged by `crosses_at_an_end`; here each need only go on at all.
+            let by = TOUCH;
+            for &a in &way.pieces {
+                for &b in &other.pieces {
+                    if meet(a.ink(), b.ink()) && !crosses(a, b, by) {
+                        let kind = if !overlap(a.ink(), b.ink()) {
+                            "flush-edge"
+                        } else if crosses_at_an_end(a, b) {
+                            "flush-crossing"
+                        } else {
+                            "edge-edge"
+                        };
+                        let how = how(a.ink(), b.ink());
+                        found.push(format!("{kind}: {pair} meet, {how}"));
+                    }
+                }
+            }
+            let (mut meets, mut covers) = (false, false);
+            for (heads, against) in [(&way.heads, other), (&other.heads, way)] {
+                for head in heads {
+                    for piece in &against.pieces {
+                        meets |= head_meets(head, piece.ink());
+                        covers |= head_overlaps(head, piece.ink());
+                    }
+                }
+            }
+            for head in &way.heads {
+                for second in &other.heads {
+                    meets |= head_meets(head, head_bounds(second));
+                    covers |= head_overlaps(head, head_bounds(second));
+                }
+            }
+            if meets {
+                let kind = if covers { "edge-head" } else { "flush-head" };
+                found.push(format!("{kind}: {pair} meet at an arrowhead"));
+            }
+        }
+    }
+}
+
+/// A route's pieces, the steps of each bend together.
+fn grouped(pieces: &[Piece]) -> Vec<Vec<Piece>> {
+    let mut groups: Vec<Vec<Piece>> = Vec::new();
+    let mut last_bend = None;
+    for &piece in pieces {
+        let bend = match piece {
+            Piece::Arc { bend, .. } => Some(bend),
+            _ => None,
+        };
+        if bend.is_some() && bend == last_bend {
+            groups.last_mut().expect("a bend").push(piece);
+        } else {
+            groups.push(vec![piece]);
+        }
+        last_bend = bend;
+    }
+    groups
+}
+
+/// Whether a straight leg lies along a side of a box's border for more than a unit.
+fn along(piece: Piece, rect: B, border: f64) -> bool {
+    let border = border.max(TOUCH);
+    let shared = |a0: f64, a1: f64, b0: f64, b1: f64| a1.min(b1) - a0.max(b0);
+    match piece {
+        Piece::Across(ink) => [rect.y0, rect.y1 - border].iter().any(|&top| {
+            shared(ink.y0, ink.y1, top, top + border) > TOUCH
+                && shared(ink.x0, ink.x1, rect.x0, rect.x1) > 1.0
+        }),
+        Piece::Down(ink) => [rect.x0, rect.x1 - border].iter().any(|&left| {
+            shared(ink.x0, ink.x1, left, left + border) > TOUCH
+                && shared(ink.y0, ink.y1, rect.y0, rect.y1) > 1.0
+        }),
+        Piece::Arc { .. } => false,
+    }
+}
