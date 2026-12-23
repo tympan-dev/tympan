@@ -634,7 +634,7 @@ fn drawn(
             let text = Number::from_parts(tick)
                 .map_or_else(String::new, |v| scale::minus(&v.written(decimals)));
             let mut written = set(&sheet, &text, &note)?;
-            digits.even(&mut written.run);
+            digits.even(&mut written.line);
             ticks.push((tick, written));
         }
     } else {

@@ -242,9 +242,10 @@ fn zero_is_written_without_the_decimals_of_the_others() {
         .ops
         .iter()
         .filter_map(|op| match &op.kind {
-            OpKind::Glyphs { run, .. } => {
+            OpKind::Glyphs { line, .. } => {
                 let what = placed.items().get(op.item)?.to_string();
-                what.contains(".value[").then_some(run.glyphs.len())
+                what.contains(".value[")
+                    .then_some(line.runs().map(|run| run.glyphs.len()).sum::<usize>())
             }
             _ => None,
         })
