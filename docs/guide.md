@@ -262,12 +262,12 @@ people = [310, 340, nan, 980, 620]
 $ tympan check chart.toml
 ```
 
-`data` may instead name a `.csv` file beside the figure: `data = "visits.csv"`. `x` must rise:
+`data` may instead name a `.csv` or `.json` file beside the figure: `data = "visits.csv"`. `x` must rise:
 numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00`. A missing value
-(`nan`, an empty cell) leaves a gap. `y` takes `from`, `to`, `title` and `unit`, written in
-labels; a series takes `end_label = false`; a mark's `x` is a value, `"max"` or `"min"` (with
+(`nan`, an empty cell) leaves a gap. `y` takes `from`, `to`, `title`, `unit` (written in
+labels) and `scale = "log"`; a series takes `end_label = false`; a mark's `x` is a value, `"max"` or `"min"` (with
 `series` if several); `size = [width, height]`. Up to 8 series. Labels place themselves. Not yet:
-several charts, `[[allow]]`, log axes.
+several charts, `[[allow]]`.
 
 ## In Markdown
 
