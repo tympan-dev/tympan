@@ -60,6 +60,9 @@ on Linux x86_64 only.
 
 ### Changed
 
+- A chart with much data is drawn faster: looking for a series that lies under others no longer
+  takes time that grows with the square of its rows
+  ([#241](https://github.com/tympan-dev/tympan/issues/241)).
 - Straight lines that run on through a box stand at one height, the middle of the row that
   most of their ends share, where all the sides allow it: two lines could meet one box a few
   units apart. A straight line that is left off the middle of a box is a new warning, W017,
