@@ -145,10 +145,12 @@ shortfall, never a silent clip.
 | `[box.<id>]` | `align` | Where a box sits in a larger cell: `center` (default), `start`, `end`, `stretch`, per axis |
 | `[box.<id>]` | `offset = [dx, dy]` | Exact displacement from the aligned position, in scene units |
 | `[[edge]]` | `from_port`, `to_port` | A side and optionally a position: `"e"`, `"s"`, `"e:1/3"`, `"n:+12"` |
-| `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the grid that holds both ends |
+| `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the grid that holds both ends; or through an inner gap: `"row:2"` is the gap after row 2, `"column:3"` the gap after column 3, counted from 1 in that grid. For a self-loop, the side the loop is on (default `"above"`) |
+| `[[edge]]` | `trunk` | A name. Edges with the same `trunk` that share a `from` or a `to` leave (or arrive) as one line and may run along each other |
 | `[[edge]]` | `via = [[x, y], ...]` | Explicit waypoints in scene units; the route must still be orthogonal |
 | `[[edge]]` | `label_at`, `label_offset = [dx, dy]` | Which segment carries the label and an exact nudge |
 | anywhere a style applies | `color`, `style`, `text` | A kit role by name; never a raw font or hex in the figure |
+| a container | `heading` | Corner or edge that carries its label: `"nw"` (default), `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`. Routes keep clear of it |
 | `[figure]` | `kit`, `theme` | Which kit and which of its themes (`light`, `dark`) |
 | `[figure.target]` | `width_mm`, `min_pt` | The size the figure will be placed at and the smallest type allowed there |
 
@@ -287,3 +289,6 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
 - 2026-12-23: The key names, the override table, ports and lanes syntax, the role-only rule for
   figures, the kit layout and the built-in kit's contents were accepted under the owner's
   delegation, 2026-12-23. Open to the owner's revision; the syntax freezes at 0.1.0.
+- 2026-12-23: Added inner-gap lanes, self-loops (`from` equal to `to`), `trunk` and `heading`,
+  because the gallery briefs (#15) could not be written without them or without absolute `via`
+  points. Accepted under the owner's delegation.

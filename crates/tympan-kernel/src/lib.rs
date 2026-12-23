@@ -10,6 +10,14 @@
 //! every sum of two coordinates inside `i32` and every product of two inside `i64`.
 #![no_std]
 
+extern crate alloc;
+
+pub mod geom;
+pub mod scene;
+
+pub use geom::Rect;
+pub use scene::{Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene, admit};
+
 /// Sub-units in one scene unit. A power of two, so halves and quarters of a unit are exact
 /// and every sub-unit count prints as a finite decimal number of scene units.
 pub const SUBUNITS_PER_UNIT: i32 = 1024;
