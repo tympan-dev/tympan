@@ -6,7 +6,7 @@ math = true
 
 [chart.cart]
 x = "angle"
-subtitle = 'Steeper by $\theta$ degrees, faster by the same step each time'
+subtitle = 'Acceleration measured at seven slopes'
 y = { from = 0, title = '$a$ in $\mathrm{m\,s^{-2}}$' }
 series = [
     { column = "measured", label = 'Measured $a$', color = "pink" },
