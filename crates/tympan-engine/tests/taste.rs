@@ -74,6 +74,25 @@ label = "feeds"
     assert_eq!(codes(&checked(&moved)), [""; 0], "{moved}");
 }
 
+/// The fix of a crossing was tried: the two edges part and nothing else is warned of. The names
+/// are found in `areas` written either way.
+#[test]
+fn a_crossing_that_a_swap_removes_carries_it() {
+    let boxes: String = ["a", "b", "c", "d"]
+        .iter()
+        .map(|n| format!("[box.{n}]\nlabel = \"{n}\"\n"))
+        .collect();
+    let edges = "[[edge]]\nfrom = \"a\"\nto = \"d\"\n[[edge]]\nfrom = \"c\"\nto = \"b\"\n";
+    for areas in ["\"a b\\nc d\"", "\"\"\"\na  b\nc  d\n\"\"\""] {
+        let source = format!("[figure]\nareas = {areas}\n{boxes}{edges}");
+        let outcome = checked(&source);
+        assert_eq!(codes(&outcome), ["W001"], "{source}");
+        let fix = &outcome.report.diagnostics()[0].fixes[0];
+        let swapped = apply(&source, fix.edits()).expect("the edits fit");
+        assert_eq!(codes(&checked(&swapped)), [""; 0], "{swapped}");
+    }
+}
+
 #[test]
 fn a_row_too_wide_for_a_page_is_w005() {
     let names: Vec<String> = (0..9).map(|n| format!("b{n}")).collect();
