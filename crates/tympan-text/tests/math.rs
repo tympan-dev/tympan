@@ -511,8 +511,9 @@ impl OutlinePen for Edges {
     }
 }
 
-/// On paper, a script's stem is never thicker than that of the same character on the line, and
-/// not under three fifths of it ([math RFC, "Script weight"]). The kit's notes are 14 units,
+/// On paper, a script's stem is at most 85 hundredths of that of the same character on the
+/// line (all of it where the label is no larger than the smallest script), and not under three
+/// fifths ([math RFC, "Script weight"]). The kit's notes are 14 units,
 /// its boxes 17 and its titles 26, with 9 the smallest script.
 #[test]
 fn a_script_is_never_heavier_on_paper_than_its_base() {
@@ -546,8 +547,9 @@ fn a_script_is_never_heavier_on_paper_than_its_base() {
                 for script in [format!("a_{character}"), format!("a^{character}")] {
                     let ratio = at(&script, 1) / at(character, 0);
                     // At 9 units the label is no larger than the smallest script.
+                    let most = if size > 9 { 0.851 } else { 1.001 };
                     assert!(
-                        (0.59..=1.001).contains(&ratio),
+                        (0.59..=most).contains(&ratio),
                         "{script} at {size}, bold {bold}: {ratio}"
                     );
                 }
