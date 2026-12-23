@@ -1,0 +1,397 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tympan-dev/tympan/blob/main/schema/kit-v1.json",
+  "title": "A Tympan kit, version 1",
+  "description": "kit.toml, as JSON. docs/spec/kit.md defines it. A kit without extends needs the keys that file marks required.",
+  "type": "object",
+  "properties": {
+    "kit": {
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "extends": {
+      "const": "tympan"
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": {
+        "description": "#RRGGBB or oklch(L C H)",
+        "type": "string"
+      }
+    },
+    "color_words": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "font": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "sha256": {
+            "description": "64 hex digits",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "math": {
+      "type": "object",
+      "properties": {
+        "font": {
+          "description": "A font of the kit with a MATH table",
+          "type": "string"
+        },
+        "smallest": {
+          "description": "Scripts are not set smaller; above 0, a multiple of 0.125",
+          "type": "number"
+        }
+      },
+      "required": [
+        "font",
+        "smallest"
+      ],
+      "additionalProperties": false
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "font": {
+            "type": "string"
+          },
+          "size": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "weight": {
+            "type": "integer"
+          },
+          "optical_size": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "tracking": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "line_height": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "uppercase": {
+            "type": "boolean"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "radius": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "stroke": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "padding": {
+            "description": "A length, [v, h] or [top, right, bottom, left]",
+            "type": [
+              "number",
+              "array"
+            ]
+          },
+          "color": {
+            "description": "A colour role",
+            "type": "string"
+          },
+          "heading_gap": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "shape": {
+            "enum": [
+              "rectangle",
+              "cylinder",
+              "document",
+              "hexagon",
+              "queue"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "stroke": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "corner": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "head": {
+            "enum": [
+              "arrow",
+              "none"
+            ]
+          },
+          "head_length": {
+            "description": "In strokes",
+            "type": "number"
+          },
+          "head_width": {
+            "description": "In strokes",
+            "type": "number"
+          },
+          "label_gap": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "label_margin": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "dash": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "spacing": {
+      "type": "object",
+      "properties": {
+        "column_gap": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "row_gap": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "clearance": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "lane_pitch": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "margin": {
+          "description": "A length, [v, h] or [top, right, bottom, left]",
+          "type": [
+            "number",
+            "array"
+          ]
+        },
+        "title_gap": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "paper": {
+            "description": "#RRGGBB or oklch(L C H)",
+            "type": "string"
+          },
+          "ink": {
+            "description": "#RRGGBB or oklch(L C H)",
+            "type": "string"
+          },
+          "muted": {
+            "description": "#RRGGBB or oklch(L C H)",
+            "type": "string"
+          },
+          "neutral": {
+            "description": "A colour role",
+            "type": "string"
+          },
+          "line_contrast": {
+            "description": "1 to 7",
+            "type": "number"
+          },
+          "derive": {
+            "type": "object",
+            "properties": {
+              "fill": {
+                "type": "object",
+                "properties": {
+                  "lightness": {
+                    "description": "0 to 1",
+                    "type": "number"
+                  },
+                  "chroma": {
+                    "description": "0 to 4",
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "line": {
+                "type": "object",
+                "properties": {
+                  "lightness": {
+                    "description": "0 to 1",
+                    "type": "number"
+                  },
+                  "chroma": {
+                    "description": "0 to 4",
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "text": {
+                "type": "object",
+                "properties": {
+                  "lightness": {
+                    "description": "0 to 1",
+                    "type": "number"
+                  },
+                  "chroma": {
+                    "description": "0 to 4",
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "color": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "base": {
+                  "description": "#RRGGBB or oklch(L C H)",
+                  "type": "string"
+                },
+                "fill": {
+                  "description": "#RRGGBB or oklch(L C H)",
+                  "type": "string"
+                },
+                "line": {
+                  "description": "#RRGGBB or oklch(L C H)",
+                  "type": "string"
+                },
+                "text": {
+                  "description": "#RRGGBB or oklch(L C H)",
+                  "type": "string"
+                },
+                "solid": {
+                  "description": "#RRGGBB or oklch(L C H)",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "symbol": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "bounds": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "ports": {
+            "type": "object",
+            "properties": {
+              "n": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "e": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "s": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "w": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "kit"
+  ],
+  "additionalProperties": false
+}
