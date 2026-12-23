@@ -1,0 +1,58 @@
+# A sourdough starter kept alive: two ways back, a way ahead over the top and a self-loop.
+[figure]
+title = "Keeping a starter"
+alt = "Flour and water feed the jar, it rises, part is baked and part goes back. A flat starter goes back too, a lively one may skip the wait, and the jar is stirred."
+areas = "feed jar rise bake"
+
+[box.feed]
+label = "Feed"
+note = "flour and water"
+color = "blue"
+
+[box.jar]
+label = "Jar"
+color = "iris"
+
+[box.rise]
+label = "Rise"
+note = "six hours"
+color = "jade"
+
+[box.bake]
+label = "Bake"
+color = "orange"
+
+[[edge]]
+from = "feed"
+to = "jar"
+
+[[edge]]
+from = "jar"
+to = "rise"
+
+[[edge]]
+from = "rise"
+to = "bake"
+
+[[edge]]
+from = "rise"
+to = "jar"
+label = "still flat"
+lane = "below"
+
+[[edge]]
+from = "bake"
+to = "feed"
+label = "what is left over"
+lane = "below"
+
+[[edge]]
+from = "feed"
+to = "bake"
+label = "very lively"
+lane = "above"
+
+[[edge]]
+from = "jar"
+to = "jar"
+label = "stir"

@@ -1,0 +1,50 @@
+[figure]
+title = "One ticket, four readers"
+alt = "An issued ticket feeds the email receipt, the door list, the visitor count and the audio guide desk."
+areas = """
+ticket receipt
+ticket door
+ticket count
+ticket audio
+"""
+
+[box.ticket]
+label = "Ticket issued"
+note = "at desk or online"
+color = "blue"
+
+[box.receipt]
+label = "Email receipt"
+color = "iris"
+
+[box.door]
+label = "Door list"
+color = "jade"
+
+[box.count]
+label = "Visitor count"
+color = "jade"
+
+[box.audio]
+label = "Audio guides"
+color = "orange"
+
+[[edge]]
+from = "ticket"
+to = "receipt"
+label = "price paid"
+
+[[edge]]
+from = "ticket"
+to = "door"
+label = "name"
+
+[[edge]]
+from = "ticket"
+to = "count"
+label = "time slot"
+
+[[edge]]
+from = "ticket"
+to = "audio"
+label = "language"

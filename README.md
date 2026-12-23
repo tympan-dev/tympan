@@ -25,10 +25,9 @@ agent that cannot see the figure still knows exactly what does not fit.
 **Early: boxes, containers and edges between neighbours draw.** `tympan render figure.toml -o
 figure.svg` lays out a grid of boxes and containers with the built-in kit's fonts, routes the
 edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
-`tympan check figure.toml` prints the JSON report alone. Lanes, self-loops and waypoints are not
-drawn yet, nor are `align`, `offset` and `[figure.target]`: a figure that asks for one is refused
-rather than drawn without it. Still to come: those, PNG, the dark theme, symbols and suggested
-fixes.
+`tympan check figure.toml` prints the JSON report alone. Waypoints (`via`), `align`, `offset` and
+`[figure.target]` are not drawn yet: a figure that asks for one is refused rather than drawn
+without it. Still to come: those, PNG and suggested fixes.
 Nothing is released. Follow the
 [0.1.0 milestone](https://github.com/tympan-dev/tympan/milestone/1). Website:
 <https://tympan-dev.github.io>.

@@ -1,0 +1,54 @@
+[figure]
+title = "A seed library"
+alt = "Donations are dried and cleaned, tested for germination and put in cold store. Weak lots are replanted in community plots, which return fresh seed to the desk."
+areas = """
+desk clean test store
+. . plots .
+"""
+
+[box.desk]
+label = "Donation\nreception desk"
+color = "blue"
+
+[box.clean]
+label = "Drying and\ncleaning room"
+color = "iris"
+
+[box.test]
+label = "Germination\ntest bench"
+color = "iris"
+
+[box.store]
+symbol = "store"
+label = "Long-term\ncold store"
+color = "jade"
+
+[box.plots]
+label = "Community\ngarden plots"
+color = "orange"
+
+[[edge]]
+from = "desk"
+to = "clean"
+label = "logs each packet"
+
+[[edge]]
+from = "clean"
+to = "test"
+label = "sends a sample tray"
+
+[[edge]]
+from = "test"
+to = "store"
+label = "keeps the viable lots"
+
+[[edge]]
+from = "test"
+to = "plots"
+label = "replants the weak lots"
+
+[[edge]]
+from = "plots"
+to = "desk"
+label = "returns freshly grown seed"
+lane = "below"

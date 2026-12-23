@@ -47,10 +47,12 @@ mod channel;
 mod draw;
 mod grid;
 mod labels;
+mod lanes;
 mod place;
 mod ports;
 mod route;
 mod scene;
+mod search;
 
 use tympan_model::diag::{Code, Diagnostic, Subject};
 use tympan_model::figure::Figure;
@@ -80,9 +82,10 @@ pub fn arrange(
 
 /// Places a figure: the scene the kernel judges and the drawing, item for item.
 ///
-/// Edges go straight, round one elbow or in a Z through a gap. This version draws no edge
-/// label, lane, waypoint or self-loop, and refuses a figure that asks for one rather than
-/// leave it out.
+/// Edges go straight, round one elbow or in a Z through a gap, round what stands between when
+/// none of those serves, or by the lane they name; an edge from a box to itself loops on a
+/// corner. Labels stand beside their own lines. This version draws no waypoints, and refuses a
+/// figure that asks for them rather than leave them out.
 ///
 /// # Errors
 ///
@@ -108,10 +111,7 @@ pub fn layout(
 /// What of an edge is not drawn yet.
 fn refuse_unrouted(figure: &Figure, found: &mut Vec<Diagnostic>) {
     for (number, edge) in figure.edges.iter().enumerate() {
-        let parts = [
-            edge.lane.as_ref().map(|v| (&v.path, v.span)),
-            edge.via.as_ref().map(|v| (&v.path, v.span)),
-        ];
+        let parts = [edge.via.as_ref().map(|v| (&v.path, v.span))];
         for (path, span) in parts.into_iter().flatten() {
             let mut diagnostic = Diagnostic::new(
                 Code::I001,

@@ -18,8 +18,8 @@ const OVERFLOW: &str =
 const EDGE: &str = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n\
                     [[edge]]\nfrom = \"a\"\nto = \"b\"\n";
 /// An edge there is no route for.
-const LOOP: &str =
-    "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"A\"\n[[edge]]\nfrom = \"a\"\nto = \"a\"\n";
+const LOOP: &str = "[figure]\nareas = \"g\"\n[box.g]\nlabel = \"G\"\nareas = \"a\"\n[box.a]\nlabel = \"A\"\n\
+     [[edge]]\nfrom = \"a\"\nto = \"g\"\n";
 const BEFORE: &[u8] = b"what was there before";
 
 fn root() -> PathBuf {
@@ -256,4 +256,36 @@ fn an_edge_is_drawn_and_its_route_listed() {
     let x = |point: usize| points[point][0].as_f64().unwrap();
     assert_eq!(x(0), rect("a", "x") + rect("a", "width"));
     assert_eq!(x(1), rect("b", "x"));
+}
+
+/// The ten gallery figures draw completely, and no route steps by less than its bends can show.
+#[test]
+fn every_gallery_figure_is_drawn_without_tiny_jogs() {
+    let mut files: Vec<_> = fs::read_dir(root().join("gallery/tympan"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    files.sort();
+    assert_eq!(files.len(), 10);
+    for file in files {
+        let path = format!("gallery/tympan/{file}");
+        let (status, out) = tympan(&root(), &["check", &path, "--geometry"]);
+        assert_eq!(status, 0, "{file}");
+        for route in report(&out)["geometry"]["routes"].as_array().unwrap() {
+            let points: Vec<(f64, f64)> = route["points"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap()))
+                .collect();
+            let inner = points
+                .windows(2)
+                .skip(1)
+                .take(points.len().saturating_sub(3));
+            for leg in inner {
+                let length = (leg[0].0 - leg[1].0).abs() + (leg[0].1 - leg[1].1).abs();
+                assert!(length >= 16.0, "{file}: {} steps {length}", route["id"]);
+            }
+        }
+    }
 }

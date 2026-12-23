@@ -79,6 +79,27 @@ impl Bearing {
         }
     }
 
+    /// The order of an end whose route goes out to a lane: after the others when the other
+    /// box lies further along the side, before them when not, the outer tracks outermost.
+    pub(crate) fn around(self, past: bool, track: usize) -> Bearing {
+        let far = sub(
+            1 << 50,
+            i64::try_from(track).unwrap_or(0).saturating_mul(1 << 30),
+        );
+        Bearing {
+            out: 1,
+            along: if past { far } else { sub(0, far) },
+        }
+    }
+
+    /// The order of an end of a self-loop: last on its side, or first.
+    pub(crate) fn cornered(self, last: bool) -> Bearing {
+        Bearing {
+            out: 1,
+            along: if last { 1 << 52 } else { -(1 << 52) },
+        }
+    }
+
     pub(crate) fn order(self, other: Bearing) -> std::cmp::Ordering {
         let wide = |a: i64, b: i64| i128::from(a).saturating_mul(i128::from(b));
         wide(self.along, other.out).cmp(&wide(other.along, self.out))
@@ -159,17 +180,23 @@ impl SidePorts {
 
     /// Where port `i` may move to without passing or crowding its neighbours.
     pub(crate) fn room(&self, i: usize) -> Option<(i64, i64)> {
+        self.room_within(i, self.apart)
+    }
+
+    /// The same, keeping only `apart` from the neighbours.
+    pub(crate) fn room_within(&self, i: usize, apart: i64) -> Option<(i64, i64)> {
+        let spacing = apart;
         let port = self.ports.get(i)?;
         if port.fixed {
             return Some((port.at, port.at));
         }
         let (mut low, mut high) = self.usable;
         if let Some(before) = i.checked_sub(1).and_then(|j| self.ports.get(j)) {
-            let apart = self.apart.min(sub(port.at, before.at)).max(0);
+            let apart = spacing.min(sub(port.at, before.at)).max(0);
             low = low.max(add(before.at, apart));
         }
         if let Some(after) = self.ports.get(i.saturating_add(1)) {
-            let apart = self.apart.min(sub(after.at, port.at)).max(0);
+            let apart = spacing.min(sub(after.at, port.at)).max(0);
             high = high.min(sub(after.at, apart));
         }
         (low <= high).then_some((low, high))

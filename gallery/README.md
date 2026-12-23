@@ -8,6 +8,7 @@ prepared before Tympan can draw anything.
 | Path | Holds |
 |---|---|
 | `briefs/` | What each figure says, in prose and tables. Author the Tympan version from these |
+| `tympan/` | The Tympan sources |
 | `d2/`, `typst/` | One source per figure per tool, and a shared kit file for each |
 | `baseline/` | SVG, PNG at 830 and 1660 px, `d2 validate --json` output, defect crops |
 | `render-baselines.sh` | Regenerates `baseline/`; pinned versions are at its top |
@@ -73,6 +74,29 @@ TALA lands the three incoming arrows on one point there. Figures 3 and 4 kept TA
 
 A figure narrower than 830 px is scaled up to it (figure 3 is about 500 px natural), as
 `tympan render --width 830` will do.
+
+## The Tympan versions
+
+Sources in `tympan/`, one per brief, with the kit built in. All ten pass `tympan check`. The
+author chooses the arrangement (`areas`), which is not counted; an
+*override* is a key that corrects what Tympan would do by itself. Here that is only `lane`.
+D2 and Typst counts are the hand-set boxes (and waypoints) of the table above.
+
+| Figure | Tympan overrides | D2: placed | Typst: placed + bends |
+|---|---|---|---|
+| 01 bakery | 0 | 5 | 5 + 0 |
+| 02 library return | 0 | 6 | 6 + 0 |
+| 03 museum ticket | 0 | 5 | 5 + 4 |
+| 04 parcel lockers | 1 | 5 | 5 + 2 |
+| 05 school timetable | 1 | 9 | 7 + 2 |
+| 06 greenhouse | 1 | 8 | 5 + 0 |
+| 07 book loan | 2 | 0 | 4 + 6 |
+| 08 bike scheme | 0 | 0 | 7 + 8 |
+| 09 seed library | 1 | 5 | 5 + 2 |
+| 10 ferry terminal | 0 | 16 | 16 + 22 |
+
+These counts are a start on [#29](https://github.com/tympan-dev/tympan/issues/29); the judgement
+of the renders against the baselines is still to be made there.
 
 ## Defects observed
 

@@ -2,14 +2,12 @@
 
 mod grid_support;
 
-use std::num::NonZeroUsize;
-
 use grid_support::*;
 use tympan_kernel::{Rect, Rule};
 use tympan_layout::{Demand, arrange, layout};
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::OpKind;
-use tympan_model::figure::{Align, Alignment, EdgeDecl, FigureParts, Heading, Lane, TrackSpec};
+use tympan_model::figure::{Align, Alignment, EdgeDecl, FigureParts, Heading, TrackSpec};
 use tympan_model::figure::{BoxDecl, Container};
 use tympan_model::geom::{Insets, Point};
 use tympan_model::id::ItemRef;
@@ -272,6 +270,21 @@ fn a_symbol_sits_beside_its_label() {
 }
 
 #[test]
+fn beside_a_symbol_the_label_and_note_are_flush_left() {
+    let mut a = leaf("a", "abcdefgh");
+    a.symbol = Some(at(name("store"), "box.a.symbol"));
+    a.note = Some(at("ab".to_owned(), "box.a.note"));
+    a.width = Some(at(160 * U, "box.a.width"));
+    let placed = place(parts(&["a"], vec![a]));
+    // 32 of symbol, 9 of gap and 64 of label: 105, centred in the box from 24 to 184.
+    let note = ItemRef::BoxNote(name("a"));
+    let text = 92 * U + U / 2;
+    assert_eq!(origins(&placed, &label("a"))[0].0, text);
+    assert_eq!(origins(&placed, &note)[0].0, text);
+    assert_eq!(findings(&placed), []);
+}
+
+#[test]
 fn a_symbol_that_leaves_a_fixed_box_is_reported() {
     let mut a = leaf("a", "abcd");
     a.symbol = Some(at(name("store"), "box.a.symbol"));
@@ -375,7 +388,7 @@ fn a_figure_with_edges_is_not_drawn_without_them() {
         at(name("a"), "edge[0].from"),
         at(name("b"), "edge[0].to"),
     );
-    edge.lane = Some(at(Lane::Row(NonZeroUsize::MIN), "edge[0].lane"));
+    edge.via = Some(at(vec![Point { x: U, y: U }], "edge[0].via"));
     with.edges.push(edge);
     let found = refused(with.clone());
     assert_eq!(codes(&found), [Code::I001]);

@@ -745,6 +745,14 @@ fn measured_box<'a>(
     let (style, color, text, symbol) = (style?, color?, text?, symbol?);
 
     let flush = match decl.container.as_ref().and_then(|c| c.heading.as_ref()) {
+        // Beside a symbol, two texts centred on each other would leave it a ragged edge.
+        _ if !container
+            && decl.symbol.is_some()
+            && !decl.label.value.is_empty()
+            && decl.note.as_ref().is_some_and(|n| !n.value.is_empty()) =>
+        {
+            Flush::Left
+        }
         _ if !container => Flush::Center,
         Some(Located {
             value: Heading::N | Heading::S,
