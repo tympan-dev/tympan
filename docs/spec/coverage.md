@@ -30,7 +30,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Reuse across figures | classes, vars, imports | functions | wanted (#90) |
 | PDF | yes | yes | wanted (#46) |
 | Links | yes | yes | wanted, with text (#87, #36) |
-| Math | LaTeX by MathJax | native | wanted: symbols first, then formulas (#95) |
+| Math | LaTeX by MathJax | native | a LaTeX subset between dollars: scripts, symbols, fractions, roots, limits, delimiters, accents; no matrices or environments (#95) |
 | Placing boxes without being told where | yes, three engines | no | not by default; a helper that proposes a grid later (#42) |
 | Curved and slanted lines | partly | yes | not planned: lines are upright or level, which is what is checked |
 | Free drawing, 3D, hand-drawn look | partly | CeTZ | not planned |

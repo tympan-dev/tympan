@@ -327,15 +327,21 @@ impl Setter<'_> {
         let mut base = self.list(body, style.cramped())?;
         // An `i` or a `j` gives up its dot to the accent.
         if let [Node::Symbol { c, .. }] = body {
-            let dotless = self.shape_with(c.encode_utf8(&mut [0; 4]), "dtls", 1)?;
-            let id = dotless
-                .glyph_infos()
-                .first()
-                .and_then(|info| u16::try_from(info.glyph_id).ok());
-            if let Some(id) = id.filter(|id| base.glyphs.first().is_some_and(|g| g.glyph != *id)) {
-                let mut glyph = self.glyph(id, style)?;
-                glyph.characters = true;
-                base = glyph;
+            let mut utf8 = [0; 4];
+            let text: &str = c.encode_utf8(&mut utf8);
+            let first = |set: &[(&str, u32)]| -> Result<_, MathError> {
+                let shaped = self.shape_with(text, set)?;
+                let info = shaped.glyph_infos().first();
+                Ok(info.and_then(|info| u16::try_from(info.glyph_id).ok()))
+            };
+            // Only a letter that has a dotless form changes, and it keeps the label's weight.
+            if first(&[("dtls", 1)])? != first(&[])? {
+                let form = u32::from(self.form(text, style));
+                if let Some(id) = first(&[("dtls", 1), ("ssty", form)])? {
+                    let mut glyph = self.glyph(id, style)?;
+                    glyph.characters = true;
+                    base = glyph;
+                }
             }
         }
         let over = self.word(mark.encode_utf8(&mut [0; 4]), style)?;

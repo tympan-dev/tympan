@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "8a488d4157a69ee4",
+        "item:crates/tympan-model/src/diag.rs": "7fb2b7c0de031499",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -184,6 +184,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "A function that adds another theme's warnings to a report; no field, key or value changes its form."
+        },
+        {
+          "disposition": "identical",
+          "to": "c10b8e7382bd547c",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "New diagnostic codes only (K008, T002 to T006, W012, W013); no field or key of the report changed."
         }
       ]
     }

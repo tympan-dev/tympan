@@ -903,6 +903,8 @@ fn scaled_line(line: &Shaped, scale: &Scale) -> Shaped {
         ascent: up(line.ascent),
         descent: up(line.descent),
         ink,
+        over: up(line.over),
+        under: up(line.under),
     }
 }
 
