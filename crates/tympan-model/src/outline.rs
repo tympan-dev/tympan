@@ -19,6 +19,12 @@ const CAP: i64 = 8 * U;
 const WAVE: i64 = 6 * U;
 /// How far a hexagon's points stand out from its flat sides.
 const POINT: i64 = 14 * U;
+/// How far the bumps of a cloud stand out from the room for its words.
+const BUMP: i64 = 14 * U;
+/// The width and height of a person's head.
+const HEAD: i64 = 18 * U;
+/// How far a person's shoulders curve down from the top of the body.
+const DOME: i64 = 14 * U;
 /// How far off a single point a line may end and still be on the outline.
 const NEAR: i64 = U;
 
@@ -36,15 +42,33 @@ pub enum BoxShape {
     Hexagon,
     /// A cylinder on its side.
     Queue,
+    /// Four points: a decision.
+    Diamond,
+    /// Flat above and below, round at both ends.
+    Pill,
+    /// An ellipse.
+    Oval,
+    /// A round box.
+    Circle,
+    /// A head over a body.
+    Person,
+    /// A scalloped border.
+    Cloud,
 }
 
 /// Every shape by the name a figure and a kit write.
-const NAMES: [(&str, BoxShape); 5] = [
+const NAMES: [(&str, BoxShape); 11] = [
     ("rectangle", BoxShape::Rectangle),
     ("cylinder", BoxShape::Cylinder),
     ("document", BoxShape::Document),
     ("hexagon", BoxShape::Hexagon),
     ("queue", BoxShape::Queue),
+    ("diamond", BoxShape::Diamond),
+    ("pill", BoxShape::Pill),
+    ("oval", BoxShape::Oval),
+    ("circle", BoxShape::Circle),
+    ("person", BoxShape::Person),
+    ("cloud", BoxShape::Cloud),
 ];
 
 /// A side of a box.
@@ -95,6 +119,34 @@ fn mid(a: i64, b: i64) -> i64 {
     plus(a, b) >> 1
 }
 
+fn twice(a: i64) -> i64 {
+    plus(a, a)
+}
+
+/// Half of a length, rounded up.
+fn half_up(a: i64) -> i64 {
+    plus(a, 1) >> 1
+}
+
+/// The square of a length, which may need more than 64 bits.
+fn square(a: i64) -> u128 {
+    let a = u128::from(a.max(0).unsigned_abs());
+    a.saturating_mul(a)
+}
+
+/// `a` times the square root of two, rounded up.
+fn root_two(a: i64) -> i64 {
+    plus(a.saturating_mul(46341), 32767) >> 15
+}
+
+/// The diameter of the least circle round a `w` by `h` rectangle, rounded up.
+fn diagonal(w: i64, h: i64) -> i64 {
+    let sum = square(w).saturating_add(square(h));
+    let root = sum.isqrt();
+    let up = u128::from(root.saturating_mul(root) < sum);
+    i64::try_from(root.saturating_add(up)).unwrap_or(i64::MAX)
+}
+
 /// A quarter of an ellipse from `from` to `to` as one cubic curve, both its controls towards
 /// `corner`.
 fn quarter(from: (i64, i64), corner: (i64, i64), to: (i64, i64)) -> PathCommand {
@@ -128,6 +180,67 @@ impl BoxShape {
         NAMES.iter().map(|&(n, _)| n)
     }
 
+    /// The least box whose outline holds a `content` wide and high rectangle at its middle,
+    /// rounded up: what a box of this shape needs for words, symbol, padding and border of that
+    /// size. In the sub-units of a figure.
+    #[must_use]
+    pub fn size(self, content: (i64, i64)) -> (i64, i64) {
+        let (w, h) = content;
+        match self {
+            // Twice as wide as high for a short text, flatter for a long one.
+            BoxShape::Diamond => (plus(w, twice(h)), plus(h, half_up(w))),
+            BoxShape::Pill => (plus(w, h), h),
+            BoxShape::Oval => (root_two(w), root_two(h)),
+            BoxShape::Circle => {
+                let across = diagonal(w, h);
+                (across, across)
+            }
+            BoxShape::Rectangle
+            | BoxShape::Cylinder
+            | BoxShape::Document
+            | BoxShape::Hexagon
+            | BoxShape::Queue
+            | BoxShape::Person
+            | BoxShape::Cloud => content,
+        }
+    }
+
+    /// Whether the outline of a `size` box holds a `content` rectangle at its middle: for a box
+    /// whose size something else decided. [`BoxShape::size`] always does.
+    #[must_use]
+    pub fn holds(self, size: (i64, i64), content: (i64, i64)) -> bool {
+        let ((wide, tall), (w, h)) = (size, content);
+        let product = |a: i64, b: i64| {
+            u128::from(a.max(0).unsigned_abs()).saturating_mul(u128::from(b.max(0).unsigned_abs()))
+        };
+        match self {
+            BoxShape::Diamond => {
+                product(w, tall).saturating_add(product(h, wide)) <= product(wide, tall)
+            }
+            BoxShape::Oval | BoxShape::Circle => {
+                let across = square(w).saturating_mul(square(tall));
+                let down = square(h).saturating_mul(square(wide));
+                across.saturating_add(down) <= square(wide).saturating_mul(square(tall))
+            }
+            BoxShape::Pill => less(wide, tall) >= w && tall >= h,
+            BoxShape::Rectangle
+            | BoxShape::Cylinder
+            | BoxShape::Document
+            | BoxShape::Hexagon
+            | BoxShape::Queue
+            | BoxShape::Person
+            | BoxShape::Cloud => wide >= w && tall >= h,
+        }
+    }
+
+    /// Whether a box of this shape may be made to fill more room than [`BoxShape::size`] gives
+    /// it. A circle and a person keep their proportions, and a pill that grew taller would take
+    /// more from its flat part.
+    #[must_use]
+    pub fn stretches(self) -> bool {
+        !matches!(self, BoxShape::Pill | BoxShape::Circle | BoxShape::Person)
+    }
+
     /// The least padding with which no text of the box can touch the outline: a kit's style of
     /// this shape has at least this.
     #[must_use]
@@ -139,6 +252,10 @@ impl BoxShape {
             BoxShape::Document => (0, 0, plus(WAVE, WAVE), 0),
             BoxShape::Hexagon => (0, POINT, 0, POINT),
             BoxShape::Queue => (0, two, 0, CAP),
+            BoxShape::Person => (plus(HEAD, DOME), 0, 0, 0),
+            BoxShape::Cloud => (BUMP, BUMP, BUMP, BUMP),
+            // Their room is in their size.
+            BoxShape::Diamond | BoxShape::Pill | BoxShape::Oval | BoxShape::Circle => (0, 0, 0, 0),
         };
         Insets {
             top: narrow(top),
@@ -159,7 +276,19 @@ impl BoxShape {
         };
         let all = |from: i64, to: i64| Span::All(narrow(from), narrow(to));
         let middle = Span::Point(narrow(mid(low, high)));
+        let end = less(y1, y0) >> 1;
         match (self, side) {
+            (BoxShape::Diamond | BoxShape::Oval | BoxShape::Circle | BoxShape::Cloud, _)
+            | (BoxShape::Pill, Edge::Left | Edge::Right)
+            | (BoxShape::Person, Edge::Top) => middle,
+            (BoxShape::Pill, Edge::Top | Edge::Bottom) => {
+                let centre = mid(x0, x1);
+                all(plus(x0, end).min(centre), less(x1, end).max(centre))
+            }
+            (BoxShape::Person, Edge::Left | Edge::Right) => {
+                all(plus(y0, plus(HEAD, DOME)).min(y1), y1)
+            }
+            (BoxShape::Person, Edge::Bottom) => all(x0, x1),
             (BoxShape::Rectangle, _) | (BoxShape::Document, Edge::Top) => all(low, high),
             (BoxShape::Cylinder, Edge::Top | Edge::Bottom)
             | (BoxShape::Hexagon | BoxShape::Queue, Edge::Left | Edge::Right) => middle,
@@ -293,6 +422,109 @@ impl BoxShape {
                     ],
                     Vec::new(),
                 )
+            }
+            BoxShape::Diamond => {
+                // A mitred corner reaches further than half the border: by these, for the
+                // points of a diamond twice as wide as high.
+                let width = stroke.map_or(0, |s| i64::from(s.width));
+                let (across, down) = (width.saturating_mul(5) >> 3, width >> 4);
+                (
+                    vec![
+                        from(plus(x0, across), ym),
+                        to(xm, plus(y0, down)),
+                        to(less(x1, across), ym),
+                        to(xm, less(y1, down)),
+                        PathCommand::Close,
+                    ],
+                    Vec::new(),
+                )
+            }
+            BoxShape::Oval | BoxShape::Circle => (
+                vec![
+                    from(x0, ym),
+                    quarter((x0, ym), (x0, y0), (xm, y0)),
+                    quarter((xm, y0), (x1, y0), (x1, ym)),
+                    quarter((x1, ym), (x1, y1), (xm, y1)),
+                    quarter((xm, y1), (x0, y1), (x0, ym)),
+                    PathCommand::Close,
+                ],
+                Vec::new(),
+            ),
+            BoxShape::Pill => {
+                let end = (tall >> 1).min(wide >> 1);
+                let (left, right) = (plus(x0, end), less(x1, end));
+                (
+                    vec![
+                        from(left, y0),
+                        to(right, y0),
+                        quarter((right, y0), (x1, y0), (x1, ym)),
+                        quarter((x1, ym), (x1, y1), (right, y1)),
+                        to(left, y1),
+                        quarter((left, y1), (x0, y1), (x0, ym)),
+                        quarter((x0, ym), (x0, y0), (left, y0)),
+                        PathCommand::Close,
+                    ],
+                    Vec::new(),
+                )
+            }
+            BoxShape::Person => {
+                let head = sized(HEAD).min(wide).min(tall >> 1);
+                let radius = head >> 1;
+                let (left, right) = (less(xm, radius), plus(xm, radius));
+                let neck = plus(y0, head);
+                let waist = mid(y0, neck);
+                let shoulder = plus(neck, sized(DOME)).min(y1);
+                // One path: the head, which touches the body at the neck, and the body.
+                (
+                    vec![
+                        from(xm, neck),
+                        quarter((xm, neck), (left, neck), (left, waist)),
+                        quarter((left, waist), (left, y0), (xm, y0)),
+                        quarter((xm, y0), (right, y0), (right, waist)),
+                        quarter((right, waist), (right, neck), (xm, neck)),
+                        quarter((xm, neck), (x1, neck), (x1, shoulder)),
+                        to(x1, y1),
+                        to(x0, y1),
+                        to(x0, shoulder),
+                        quarter((x0, shoulder), (x0, neck), (xm, neck)),
+                        PathCommand::Close,
+                    ],
+                    Vec::new(),
+                )
+            }
+            BoxShape::Cloud => {
+                let bump = sized(BUMP).min(wide >> 2).min(tall >> 2);
+                let (left, right) = (plus(x0, bump), less(x1, bump));
+                let (top, foot) = (plus(y0, bump), less(y1, bump));
+                let third = less(right, left).checked_div(3).unwrap_or_default();
+                let (one, two) = (plus(left, third), less(right, third));
+                let low = bump.saturating_mul(5) >> 3;
+                // Each bump goes out to its furthest point and back, as two quarters.
+                let up = |a: i64, b: i64, base: i64, out: i64| {
+                    let (m, peak) = (mid(a, b), less(base, out));
+                    [
+                        quarter((a, base), (a, peak), (m, peak)),
+                        quarter((m, peak), (b, peak), (b, base)),
+                    ]
+                };
+                let aside = |a: i64, b: i64, base: i64, out: i64| {
+                    let (m, peak) = (mid(a, b), plus(base, out));
+                    [
+                        quarter((base, a), (peak, a), (peak, m)),
+                        quarter((peak, m), (peak, b), (base, b)),
+                    ]
+                };
+                let mut path = vec![from(left, top)];
+                path.extend(up(left, one, top, low));
+                path.extend(up(one, two, top, bump));
+                path.extend(up(two, right, top, low));
+                path.extend(aside(top, foot, right, bump));
+                path.extend(up(right, two, foot, 0_i64.saturating_sub(low)));
+                path.extend(up(two, one, foot, 0_i64.saturating_sub(bump)));
+                path.extend(up(one, left, foot, 0_i64.saturating_sub(low)));
+                path.extend(aside(foot, top, left, 0_i64.saturating_sub(bump)));
+                path.push(PathCommand::Close);
+                (path, Vec::new())
             }
         };
         let mut shapes = vec![Shape {

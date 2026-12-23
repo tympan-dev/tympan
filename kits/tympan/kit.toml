@@ -124,6 +124,42 @@ radius = 0
 stroke = 1
 padding = [12, 26, 12, 20]
 
+[box.diamond]
+shape = "diamond"
+radius = 0
+stroke = 1
+padding = [16, 16]
+
+[box.pill]
+shape = "pill"
+radius = 0
+stroke = 1
+padding = [10, 6]
+
+[box.oval]
+shape = "oval"
+radius = 0
+stroke = 1
+padding = [10, 10]
+
+[box.circle]
+shape = "circle"
+radius = 0
+stroke = 1
+padding = [10, 10]
+
+[box.person]
+shape = "person"
+radius = 0
+stroke = 1
+padding = [38, 16, 14, 16]
+
+[box.cloud]
+shape = "cloud"
+radius = 0
+stroke = 1
+padding = [24, 28]
+
 [edge.default]
 stroke = 2
 corner = 8
