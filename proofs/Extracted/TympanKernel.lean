@@ -2079,17 +2079,17 @@ def geom.ordered (r : geom.Rect) : Result Bool := do
   else ok false
 
 /-- [tympan_kernel::CANVAS_LIMIT_UNITS]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 31:0-31:43
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 32:0-32:43
     Visibility: public -/
 @[global_simps, irreducible] def CANVAS_LIMIT_UNITS : Std.I32 := 65536#i32
 
 /-- [tympan_kernel::SUBUNITS_PER_UNIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 28:0-28:40
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 29:0-29:40
     Visibility: public -/
 @[global_simps, irreducible] def SUBUNITS_PER_UNIT : Std.I32 := 1024#i32
 
 /-- [tympan_kernel::COORD_LIMIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 35:0-35:72
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 36:0-36:72
     Visibility: public -/
 @[global_simps, irreducible]
 def COORD_LIMIT : Result Std.I32 := do
@@ -2139,13 +2139,13 @@ def geom.Rect.new
   else ok none
 
 /-- [tympan_kernel::SCALE_LIMIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 38:0-38:37
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 39:0-39:37
     Visibility: public -/
 @[global_simps, irreducible]
 def SCALE_LIMIT : Result Std.I64 := 1#i64 <<< 16#i32
 
 /-- [tympan_kernel::_]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 41:0-54:2 -/
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 42:0-55:2 -/
 @[global_simps, irreducible]
 def «_» : Result Unit := do
   let limit ← 1#i64 <<< 27#i32
@@ -3276,6 +3276,198 @@ def scene.admit
   match o with
   | none => ok (core.result.Result.Ok { scene := whole })
   | some refusal => ok (core.result.Result.Err refusal)
+
+/-- [tympan_kernel::snap::Ratio]
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 16:0-19:1
+    Visibility: public -/
+structure snap.Ratio where
+  pixels : Std.I64
+  width : Std.I64
+
+/-- [tympan_kernel::snap::{impl core::clone::Clone for tympan_kernel::snap::Ratio}::clone]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 15:9-15:14
+    Visibility: public -/
+def snap.Ratio.Insts.CoreCloneClone.clone
+  (self : snap.Ratio) : Result snap.Ratio := do
+  ok self
+
+/-- Trait implementation: [tympan_kernel::snap::{impl core::clone::Clone for tympan_kernel::snap::Ratio}]
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 15:9-15:14 -/
+@[reducible]
+def snap.Ratio.Insts.CoreCloneClone : core.clone.Clone snap.Ratio := {
+  clone := snap.Ratio.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [tympan_kernel::snap::{impl core::marker::Copy for tympan_kernel::snap::Ratio}]
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 15:16-15:20 -/
+@[reducible]
+def snap.Ratio.Insts.CoreMarkerCopy : core.marker.Copy snap.Ratio := {
+  cloneInst := snap.Ratio.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [tympan_kernel::snap::{impl core::marker::StructuralPartialEq for tympan_kernel::snap::Ratio}]
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 15:22-15:31 -/
+@[reducible]
+def snap.Ratio.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq snap.Ratio := {
+}
+
+/-- [tympan_kernel::snap::{impl core::cmp::PartialEq<tympan_kernel::snap::Ratio> for tympan_kernel::snap::Ratio}::eq]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 15:22-15:31
+    Visibility: public -/
+def snap.Ratio.Insts.CoreCmpPartialEqRatio.eq
+  (self : snap.Ratio) (other : snap.Ratio) : Result Bool := do
+  if self.pixels = other.pixels
+  then ok (self.width = other.width)
+  else ok false
+
+/-- Trait implementation: [tympan_kernel::snap::{impl core::cmp::PartialEq<tympan_kernel::snap::Ratio> for tympan_kernel::snap::Ratio}]
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 15:22-15:31 -/
+@[reducible]
+def snap.Ratio.Insts.CoreCmpPartialEqRatio : core.cmp.PartialEq snap.Ratio
+  snap.Ratio := {
+  eq := snap.Ratio.Insts.CoreCmpPartialEqRatio.eq
+}
+
+/-- [tympan_kernel::snap::{impl core::cmp::Eq for tympan_kernel::snap::Ratio}::assert_fields_are_eq]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 15:33-15:35
+    Visibility: public -/
+def snap.Ratio.Insts.CoreCmpEq.assert_fields_are_eq
+  (self : snap.Ratio) : Result Unit := do
+  ok ()
+
+/-- Trait implementation: [tympan_kernel::snap::{impl core::cmp::Eq for tympan_kernel::snap::Ratio}]
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 15:33-15:35 -/
+@[reducible]
+def snap.Ratio.Insts.CoreCmpEq : core.cmp.Eq snap.Ratio := {
+  partialEqInst := snap.Ratio.Insts.CoreCmpPartialEqRatio
+  assert_fields_are_eq := snap.Ratio.Insts.CoreCmpEq.assert_fields_are_eq
+}
+
+/-- [tympan_kernel::snap::ratio]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 24:0-35:1
+    Visibility: public -/
+def snap.ratio
+  (pixels : Std.I32) (canvas_width : Std.I32) :
+  Result (Option snap.Ratio)
+  := do
+  let across ← lift (core.convert.num.FromI64I32.from pixels)
+  let width ← lift (core.convert.num.FromI64I32.from canvas_width)
+  if across > 0#i64
+  then
+    if width > 0#i64
+    then
+      let i ← SCALE_LIMIT
+      if across <= i
+      then ok (some { pixels := across, width })
+      else ok none
+    else ok none
+  else ok none
+
+/-- [tympan_kernel::snap::times]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 123:0-128:1 -/
+def snap.times (a : Std.I64) (b : Std.I64) : Result Std.I64 := do
+  let o ← lift (I64.checked_mul a b)
+  match o with
+  | none => ok 0#i64
+  | some product => ok product
+
+/-- [tympan_kernel::snap::narrow]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 110:0-119:1 -/
+def snap.narrow (v : Std.I64) : Result Std.I32 := do
+  let i ← lift (core.convert.num.FromI64I32.from core.num.I32.MAX)
+  if v > i
+  then ok core.num.I32.MAX
+  else
+    let i1 ← lift (core.convert.num.FromI64I32.from core.num.I32.MIN)
+    if v < i1
+    then ok core.num.I32.MIN
+    else
+      let a ← lift (core.num.I64.to_le_bytes v)
+      let a1 ← Array.index_usize a 0#usize
+      let b ← Array.index_usize a 1#usize
+      let c ← Array.index_usize a 2#usize
+      let d ← Array.index_usize a 3#usize
+      ok (core.num.I32.from_le_bytes (Array.make 4#usize [ a1, b, c, d ]))
+
+/-- [tympan_kernel::snap::floor_div]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 92:0-106:1 -/
+def snap.floor_div (n : Std.I64) (d : Std.I64) : Result Std.I64 := do
+  let o ← lift (I64.checked_div n d)
+  match o with
+  | none => ok 0#i64
+  | some quotient =>
+    let o1 ← lift (I64.checked_rem n d)
+    match o1 with
+    | none => ok 0#i64
+    | some rest =>
+      if rest < 0#i64
+      then ok (core.num.I64.saturating_sub quotient 1#i64)
+      else ok quotient
+
+/-- [tympan_kernel::snap::snap]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 39:0-43:1
+    Visibility: public -/
+def snap.snap (c : Std.I32) (r : snap.Ratio) : Result Std.I32 := do
+  let i ← lift (core.convert.num.FromI64I32.from c)
+  let i1 ← snap.times i r.pixels
+  let scaled ← snap.times i1 2#i64
+  let i2 ← lift (core.num.I64.saturating_add scaled r.width)
+  let i3 ← snap.times r.width 2#i64
+  let i4 ← snap.floor_div i2 i3
+  snap.narrow i4
+
+/-- [tympan_kernel::snap::snap_width]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 48:0-55:1
+    Visibility: public -/
+def snap.snap_width (w : Std.I32) (r : snap.Ratio) : Result Std.I32 := do
+  if w <= 0#i32
+  then ok 0#i32
+  else
+    let pixels ← snap.snap w r
+    if pixels < 1#i32
+    then ok 1#i32
+    else ok pixels
+
+/-- [tympan_kernel::snap::snap_rect]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 60:0-71:1
+    Visibility: public -/
+def snap.snap_rect (rect : geom.Rect) (r : snap.Ratio) : Result geom.Rect := do
+  let x0 ← snap.snap rect.x0 r
+  let y0 ← snap.snap rect.y0 r
+  let x1 ← snap.snap rect.x1 r
+  let y1 ← snap.snap rect.y1 r
+  let i ← if x1 < x0
+            then ok x0
+            else ok x1
+  if y1 < y0
+  then ok { x0, y0, x1 := i, y1 := y0 }
+  else ok { x0, y0, x1 := i, y1 }
+
+/-- [tympan_kernel::snap::snap_span]:
+    Source: 'crates/tympan-kernel/src/snap.rs', lines 76:0-89:1
+    Visibility: public -/
+def snap.snap_span
+  (centre : Std.I32) (width : Std.I32) (r : snap.Ratio) :
+  Result (Std.I32 × Std.I32)
+  := do
+  let pixels ← snap.snap_width width r
+  let i ← lift (core.convert.num.FromI64I32.from centre)
+  let i1 ← snap.times i r.pixels
+  let scaled ← snap.times i1 2#i64
+  let i2 ← lift (core.convert.num.FromI64I32.from pixels)
+  let shift ← snap.times i2 r.width
+  let i3 ← lift (core.num.I64.saturating_sub scaled shift)
+  let i4 ← lift (core.num.I64.saturating_add i3 r.width)
+  let i5 ← snap.times r.width 2#i64
+  let i6 ← snap.floor_div i4 i5
+  let low ← snap.narrow i6
+  let last ← lift (core.num.I32.saturating_sub core.num.I32.MAX pixels)
+  let low1 ← if low > last
+               then ok last
+               else ok low
+  let i7 ← lift (core.num.I32.saturating_add low1 pixels)
+  ok (low1, i7)
 
 /-- [tympan_kernel::tracks::Track]
     Source: 'crates/tympan-kernel/src/tracks.rs', lines 15:0-20:1
