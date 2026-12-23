@@ -9,6 +9,7 @@
 
 pub mod allows;
 pub mod catalogue;
+mod changes;
 pub mod embed;
 pub mod findings;
 pub mod fixes;
@@ -19,9 +20,10 @@ mod raster;
 pub mod report;
 pub mod stamp;
 
-pub use pipeline::{Options, Outcome, VERSION, Want, failure, judge, run};
+pub use pipeline::{Before, Options, Outcome, VERSION, Want, failure, judge, run, run_against};
 pub use tympan_kit::KitFiles;
 pub use tympan_model::diag::{
-    Artifact, Code, Diagnostic, Edit, EditOp, Fix, Format, Report, Severity,
+    Artifact, ChangeOp, ChangedRoute, Changes, Code, Comparison, Diagnostic, Edit, EditOp, Fix,
+    Format, Moved, Report, Resized, RouteChange, Severity, SourceChange, Units,
 };
 pub use tympan_model::span::{LineIndex, Span};

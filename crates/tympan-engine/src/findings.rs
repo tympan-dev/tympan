@@ -102,69 +102,6 @@ fn units(value: i32) -> String {
     plural(value, up(value))
 }
 
-/// A message of layout with its computed numbers cut to two places, rounded up. Quoted text and
-/// what is echoed from the source after "set here" stay as written.
-pub(crate) fn tidy(message: &str) -> String {
-    let (computed, echoed) = match message.find(" (set here") {
-        Some(at) => message.split_at(at),
-        None => (message, ""),
-    };
-    let mut out = String::with_capacity(message.len());
-    let mut quote = None;
-    let mut digits = String::new();
-    let flush = |digits: &mut String, out: &mut String| {
-        match digits.split_once('.') {
-            Some((whole, rest)) if rest.len() > 2 && !rest.ends_with('.') => {
-                let exact: Option<f64> = format!("{whole}.{rest}").parse().ok();
-                match exact {
-                    Some(v) => out.push_str(&format!("{}", (v * 100.0).ceil() / 100.0)),
-                    None => out.push_str(digits),
-                }
-            }
-            _ => out.push_str(digits),
-        }
-        digits.clear();
-    };
-    let mut before = ' ';
-    for c in computed.chars() {
-        let in_number = quote.is_none()
-            && (c.is_ascii_digit() || (c == '.' && !digits.is_empty()))
-            && !(digits.is_empty() && (before.is_alphanumeric() || before == ':' || before == '['));
-        if in_number {
-            digits.push(c);
-        } else {
-            let stop = digits.ends_with('.');
-            if stop {
-                digits.pop();
-            }
-            flush(&mut digits, &mut out);
-            if stop {
-                out.push('.');
-            }
-            match quote {
-                Some(q) if q == c => quote = None,
-                Some(_) => {}
-                None if (c == '\'' && !before.is_alphanumeric()) || c == '"' || c == '`' => {
-                    quote = Some(c);
-                }
-                None => {}
-            }
-            out.push(c);
-        }
-        before = c;
-    }
-    let stop = digits.ends_with('.');
-    if stop {
-        digits.pop();
-    }
-    flush(&mut digits, &mut out);
-    if stop {
-        out.push('.');
-    }
-    out.push_str(echoed);
-    out
-}
-
 fn area(common: Rect) -> String {
     format!(
         "{} x {} unit area",
@@ -586,7 +523,23 @@ impl Run<'_> {
     }
 
     fn party_at(&self, index: usize, cause: Cause) -> Option<Party> {
-        self.party(self.reference(index)?, cause)
+        let reference = self.reference(index)?;
+        let party = self.party(reference, cause)?;
+        // A label that goes by its box's name is that container's symbol.
+        match (reference, self.item(index)?.role) {
+            (ItemRef::Box(id), Role::Label) => Some(self.symbol(party, id)),
+            _ => Some(party),
+        }
+    }
+
+    /// The party of a box as its symbol.
+    fn symbol(&self, mut party: Party, id: &Name) -> Party {
+        if let Some(symbol) = self.box_decl(id).and_then(|decl| decl.symbol.as_ref()) {
+            party.name = format!("the symbol of box '{id}'");
+            party.path.clone_from(&symbol.path);
+            party.span = symbol.span;
+        }
+        party
     }
 
     fn subject(&self, party: &Party) -> Subject {
@@ -1193,20 +1146,5 @@ impl Run<'_> {
             decl.span,
         ));
         Some(diagnostic)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::tidy;
-
-    #[test]
-    fn computed_numbers_lose_their_tail_and_what_was_written_does_not() {
-        assert_eq!(
-            tidy("It is off by 72.0009765625 units, short of 3.125."),
-            "It is off by 72.01 units, short of 3.13."
-        );
-        let kept = "Row 1 of 'a' says \"pi 3.14159\" and e:1.125 (set here: figure.gap = 4.125).";
-        assert_eq!(tidy(kept), kept);
     }
 }

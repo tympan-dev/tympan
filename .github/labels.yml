@@ -25,6 +25,7 @@
 - {name: "area/export", color: 1d76db, description: "SVG, PNG, snapping"}
 - {name: "area/engine", color: 1d76db, description: "Pipeline, report, CLI"}
 - {name: "area/gallery", color: 1d76db, description: "Gallery figures and comparisons"}
+- {name: "area/charts", color: 1d76db, description: "Charts from data"}
 - {name: "area/process", color: 1d76db, description: "Build, gate, CI, docs, release"}
 - {name: "good first issue", color: 7057ff, description: "Good for newcomers"}
 - {name: "help wanted", color: 008672, description: "Outside help welcome"}

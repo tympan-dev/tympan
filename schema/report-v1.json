@@ -107,6 +107,228 @@
         "routes"
       ],
       "additionalProperties": false
+    },
+    "changes": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "before": {
+          "type": "string"
+        },
+        "same": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "op": {
+                "enum": [
+                  "set",
+                  "add",
+                  "remove",
+                  "move"
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "old": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "new": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "op",
+              "path",
+              "old",
+              "new"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "canvas": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "before": {
+              "$ref": "#/$defs/size"
+            },
+            "after": {
+              "$ref": "#/$defs/size"
+            }
+          },
+          "required": [
+            "before",
+            "after"
+          ],
+          "additionalProperties": false
+        },
+        "added": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "moved": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "dx": {
+                "type": "number"
+              },
+              "dy": {
+                "type": "number"
+              },
+              "named": {
+                "type": "boolean"
+              },
+              "ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "dx",
+              "dy",
+              "named",
+              "ids"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "resized": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "named": {
+                "type": "boolean"
+              },
+              "before": {
+                "$ref": "#/$defs/rect"
+              },
+              "after": {
+                "$ref": "#/$defs/rect"
+              }
+            },
+            "required": [
+              "id",
+              "named",
+              "before",
+              "after"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "named": {
+                "type": "boolean"
+              },
+              "change": {
+                "enum": [
+                  "rerouted",
+                  "reshaped",
+                  "crossing"
+                ]
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "before": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "after": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            },
+            "required": [
+              "id",
+              "from",
+              "to",
+              "named",
+              "change",
+              "notes",
+              "before",
+              "after"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "unmoved": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "before",
+        "same",
+        "source",
+        "canvas",
+        "added",
+        "removed",
+        "moved",
+        "resized",
+        "routes",
+        "unmoved"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

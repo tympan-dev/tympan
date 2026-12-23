@@ -59,6 +59,16 @@ pub(crate) fn rect(x0: i64, y0: i64, x1: i64, y1: i64) -> Rect {
     }
 }
 
+/// How much lower than its line box puts it a line has to stand so that its ink stays a unit
+/// clear of the lines above, whose ink ends at `floor`, when it would meet them: nothing for
+/// ordinary type, whose ink fits its line box, and whole units for marks stacked higher than
+/// that. `top` is where the line's ink starts.
+pub(crate) fn drop_for(floor: Option<i64>, top: i64) -> i64 {
+    floor
+        .filter(|&floor| top <= floor)
+        .map_or(0, |floor| up_whole(sub(add(floor, UNIT), top)))
+}
+
 /// How the lines of a caption line up with one another.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Flush {
@@ -115,6 +125,9 @@ impl Block {
             left: 0,
             right: 0,
         };
+        // The lowest ink so far, and the lowest of anything.
+        let mut floor = None;
+        let mut bottom = 0;
         for run in measure.shape_lines(text, style)? {
             let ascent = i64::from(run.ascent);
             let descent = i64::from(run.descent);
@@ -126,14 +139,23 @@ impl Block {
                 Flush::Center => sub(0, half(visible)),
                 Flush::Right => sub(0, visible),
             };
-            let top = block.height;
-            let baseline = add(
+            let ink = run.ink;
+            let inked = ink.x0 < ink.x1 && ink.y0 < ink.y1;
+            let mut top = block.height;
+            let mut baseline = add(
                 top,
                 add(half(sub(line_height, add(ascent, descent))), ascent),
             );
+            if inked {
+                // Only ink that would not fit under the line above moves a line.
+                let ink_top = add(baseline, i64::from(ink.y0));
+                let lower = drop_for(floor, ink_top);
+                top = add(top, lower);
+                baseline = add(baseline, lower);
+                let lowest_ink = add(baseline, i64::from(ink.y1));
+                floor = Some(floor.map_or(lowest_ink, |f: i64| f.max(lowest_ink)));
+            }
             block.height = add(top, line_height);
-            let ink = run.ink;
-            let inked = ink.x0 < ink.x1 && ink.y0 < ink.y1;
             let mut highest = sub(baseline, ascent);
             let mut lowest = add(baseline, descent);
             let mut leftmost = x;
@@ -145,10 +167,8 @@ impl Block {
                 rightmost = rightmost.max(add(x, i64::from(ink.x1)));
             }
             block.above = block.above.max(sub(0, highest));
-            // Compared with the height so far; later lines only move it down.
-            block.below = sub(block.below, line_height)
-                .max(sub(lowest, block.height))
-                .max(0);
+            bottom = bottom.max(lowest);
+            block.below = sub(bottom, block.height).max(0);
             block.left = block.left.max(sub(0, leftmost));
             block.right = block.right.max(rightmost);
             block.lines.push(Line { run, x, baseline });

@@ -18,19 +18,19 @@ is updated with every change that moves a row. D2's list is from its documentati
 | GIF | yes | no | **yes**, edges in order |
 | Embedding in Markdown with a staleness check | no | no | **yes** |
 | Icons | yes | yes | five symbols; more through a kit (#39) |
-| Box shapes | about 18 | about 13 and custom | one: wanted |
+| Box shapes | about 18 | about 13 and custom | one: wanted (#92) |
 | Dashed and two-way lines, arrowhead kinds | yes | yes | **yes**: dashed, dotted, thick; twelve heads at either end |
 | Labels at the ends of a line | yes | yes | wanted (#86) |
 | Hues | themes and any colour | any colour | **eight** and slate, contrast and distinctness tested; a kit adds more |
 | Sequence diagrams | yes | by package | wanted (#40) |
-| Entity-relation tables, UML classes | yes | by hand | wanted |
-| Emphasis, code, lists in boxes | Markdown and code | yes | wanted |
-| Charts from data (line, bar, area, scatter) | no | by package | **wanted first** |
-| Steps and scenarios | yes | by hand | wanted |
-| Reuse across figures | classes, vars, imports | functions | wanted |
+| Entity-relation tables, UML classes | yes | by hand | wanted (#88) |
+| Emphasis, code, lists in boxes | Markdown and code | yes | wanted (#87) |
+| Charts from data (line, bar, area, scatter) | no | by package | **wanted first** (#91, #93; then #94) |
+| Steps and scenarios | yes | by hand | wanted (#89) |
+| Reuse across figures | classes, vars, imports | functions | wanted (#90) |
 | PDF | yes | yes | wanted (#46) |
-| Links | yes | yes | wanted, with text |
-| Math | LaTeX by MathJax | native | undecided |
+| Links | yes | yes | wanted, with text (#87, #36) |
+| Math | LaTeX by MathJax | native | wanted: symbols first, then formulas (#95) |
 | Placing boxes without being told where | yes, three engines | no | not by default; a helper that proposes a grid later (#42) |
 | Curved and slanted lines | partly | yes | not planned: lines are upright or level, which is what is checked |
 | Free drawing, 3D, hand-drawn look | partly | CeTZ | not planned |
