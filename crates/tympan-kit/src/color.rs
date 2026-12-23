@@ -199,7 +199,7 @@ fn decode(channel: u8) -> f64 {
     if c <= 0.040_45 {
         c / 12.92
     } else {
-        ((c + 0.055) / 1.055).powf(2.4)
+        libm::pow((c + 0.055) / 1.055, 2.4)
     }
 }
 
@@ -208,7 +208,7 @@ fn encode(linear: f64) -> u8 {
     let c = if c <= 0.003_130_8 {
         12.92 * c
     } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
+        1.055 * libm::pow(c, 1.0 / 2.4) - 0.055
     };
     let target = (c * 255.0).round();
     // The first byte at or above the rounded value: a conversion without a lossy cast.
@@ -220,23 +220,23 @@ fn encode(linear: f64) -> u8 {
 /// Where an sRGB colour sits in OKLCH.
 pub(crate) fn from_rgb(rgb: Rgb8) -> Oklch {
     let (r, g, b) = (decode(rgb.r), decode(rgb.g), decode(rgb.b));
-    let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
-    let m = (0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b).cbrt();
-    let s = (0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b).cbrt();
+    let l = libm::cbrt(0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b);
+    let m = libm::cbrt(0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b);
+    let s = libm::cbrt(0.088_302_461_9 * r + 0.281_718_837_6 * g + 0.629_978_700_5 * b);
     let lightness = 0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s;
     let a = 1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s;
     let b = 0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766_0 * s;
     Oklch {
         l: lightness,
-        c: a.hypot(b),
-        h: b.atan2(a).to_degrees().rem_euclid(360.0),
+        c: libm::hypot(a, b),
+        h: libm::atan2(b, a).to_degrees().rem_euclid(360.0),
     }
 }
 
 /// Linear sRGB of an OKLCH colour at a given chroma; the channels may leave `[0, 1]`.
 fn linear(lch: Oklch, chroma: f64) -> [f64; 3] {
     let hue = lch.h.to_radians();
-    let (a, b) = (chroma * hue.cos(), chroma * hue.sin());
+    let (a, b) = (chroma * libm::cos(hue), chroma * libm::sin(hue));
     let l = (lch.l + 0.396_337_777_4 * a + 0.215_803_757_3 * b).powi(3);
     let m = (lch.l - 0.105_561_345_8 * a - 0.063_854_172_8 * b).powi(3);
     let s = (lch.l - 0.089_484_177_5 * a - 1.291_485_548_0 * b).powi(3);
