@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "e82320fa598da9be",
+        "item:crates/tympan-model/src/diag.rs": "fdee8a7d486fc7d8",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -108,6 +108,17 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "new codes W005 and W006; the shape of the report is unchanged",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
+        },
+        {
+          "disposition": "identical",
+          "to": "e83cd85587b550da",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "New warning code W007 only; no field or key of the report changed.",
           "evidence": [
             "schema/report-v1.json"
           ]

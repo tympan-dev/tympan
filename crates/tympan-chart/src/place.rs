@@ -358,6 +358,103 @@ struct Entry {
     value: Option<(Set, Rgb8, ItemRef)>,
 }
 
+/// The most free places weighed for one marked point's name.
+const MOST_PLACES: usize = 600;
+
+/// What a marked point's name is weighed against: none of it is wrong to touch, but a name
+/// reads worse for each.
+struct Surroundings<'a> {
+    /// The data lines, segment by segment.
+    data: Vec<(Point, Point)>,
+    /// The heights of the gridlines, the axis and the reference lines.
+    level: Vec<i32>,
+    bands: &'a [(i32, i32, ColorRole)],
+    /// The other points.
+    dots: Vec<Point>,
+    own: Point,
+}
+
+impl<'a> Surroundings<'a> {
+    fn of(ops: &[Op], bands: &'a [(i32, i32, ColorRole)], own: Point) -> Surroundings<'a> {
+        let mut found = Surroundings {
+            data: Vec::new(),
+            level: Vec::new(),
+            bands,
+            dots: Vec::new(),
+            own,
+        };
+        for op in ops {
+            match &op.kind {
+                OpKind::Line { points, width, .. } if *width > U => {
+                    for pair in points.windows(2) {
+                        if let [a, b] = pair {
+                            found.data.push((*a, *b));
+                        }
+                    }
+                }
+                OpKind::Rule { from, to, .. } if from.y == to.y => found.level.push(from.y),
+                OpKind::Dot { centre, .. } if *centre != own => found.dots.push(*centre),
+                OpKind::Line { .. }
+                | OpKind::Rect { .. }
+                | OpKind::Route { .. }
+                | OpKind::Head { .. }
+                | OpKind::Polygon { .. }
+                | OpKind::Glyphs { .. }
+                | OpKind::Outline { .. }
+                | OpKind::Rule { .. }
+                | OpKind::Dot { .. }
+                | OpKind::Symbol { .. } => {}
+            }
+        }
+        found
+    }
+
+    /// Whether a band's edge runs through `block`.
+    fn straddles(bands: &[(i32, i32, ColorRole)], block: Rect) -> bool {
+        bands
+            .iter()
+            .flat_map(|&(top, foot, _)| [top, foot])
+            .any(|edge| block.y0 < edge && edge < block.y1)
+    }
+
+    /// How much counts against a name at `block` with this leader: most for each line of
+    /// data the leader crosses and for a leader lying along a level line, then for a name
+    /// nearer to another point than to its own, then for one across a band's edge.
+    fn against(&self, block: Rect, lead: Option<(Point, Point)>) -> u32 {
+        let mut count = u32::from(Surroundings::straddles(self.bands, block));
+        match lead {
+            Some((from, to)) => {
+                for &line in &self.data {
+                    if leaders::cross((from, to), line) {
+                        count = count.saturating_add(8);
+                    }
+                }
+                let dx = to.x.saturating_sub(from.x).saturating_abs();
+                let dy = to.y.saturating_sub(from.y).saturating_abs();
+                let flat = dy.saturating_mul(6) < dx;
+                let close = |&y: &i32| y.saturating_sub(from.y).saturating_abs() < 10 * U;
+                if flat && self.level.iter().any(close) {
+                    count = count.saturating_add(8);
+                }
+            }
+            None => {
+                let apart = |p: Point| {
+                    let past = |v: i32, low: i32, high: i32| {
+                        i64::from(low.saturating_sub(v).max(v.saturating_sub(high)).max(0))
+                    };
+                    let (dx, dy) = (past(p.x, block.x0, block.x1), past(p.y, block.y0, block.y1));
+                    dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy))
+                };
+                let own = apart(self.own);
+                if self.dots.iter().any(|&p| apart(p) < own) {
+                    count = count.saturating_add(2);
+                }
+            }
+        }
+        count
+    }
+}
+
 /// The name of a line or a band.
 struct Level<'a> {
     key: (bool, usize),
@@ -762,13 +859,22 @@ fn places(series: &Series) -> u32 {
 
 /// A value as a label writes it: with at least `least` decimals and never fewer than it has, so
 /// that nothing is rounded, and the unit of the axis.
-fn worded(chart: &Chart, value: Number, least: u32) -> String {
-    let written = value.written(least.max(value.places()));
+fn worded(chart: &Chart, value: Number, least: u32, grouped: bool) -> String {
+    let written = styled(value, least.max(value.places()), grouped);
     match chart.y.unit.as_ref().map(|u| u.value.as_str()) {
         Some(unit) if unit.starts_with(['%', '\u{b0}']) => format!("{written}{unit}"),
         Some(unit) => format!("{written} {unit}"),
         None => written,
     }
+}
+
+/// A number in the style of its chart: `grouped` when any of its values has a separator.
+fn styled(value: Number, places: u32, grouped: bool) -> String {
+    let mut written = value.written(places);
+    if grouped {
+        scale::group_four(&mut written);
+    }
+    written
 }
 
 struct Trace {
@@ -953,6 +1059,12 @@ fn drawn(
 
     let y = range(figure, chart, need)?;
     let axis_places = y.places;
+    // One number style for the chart: 7,742 beside 10,250.
+    let long = Number::whole(10_000).parts();
+    let grouped = shown(chart)
+        .map(|(v, _)| v.parts())
+        .chain(y.ticks.iter().copied())
+        .any(|v| v.saturating_abs() >= long);
     let points = scale::points(&chart.x);
     let (first, last) = (
         points.first().copied().unwrap_or(0),
@@ -967,7 +1079,9 @@ fn drawn(
         .iter()
         .map(|&t| Number::from_parts(t).map_or_else(String::new, |n| n.written(y.places)))
         .collect();
-    scale::alike(&mut written);
+    if grouped {
+        written.iter_mut().for_each(scale::group_four);
+    }
     for (&tick, written) in y.ticks.iter().zip(written) {
         let mut set = sheet
             .set(&written, &note, &chart.name.path, chart.span)
@@ -989,7 +1103,7 @@ fn drawn(
             .set(&shown.value, &strong, &shown.path, shown.span)
             .map_err(one)?;
         let end = series.values.iter().rev().flatten().next();
-        let written = end.map_or_else(String::new, |v| v.written(places(series)));
+        let written = end.map_or_else(String::new, |v| styled(*v, places(series), grouped));
         // A single number keeps the font's own spacing: only a column of them is evened.
         let value_set = sheet
             .set(&written, &edge, &series.column.path, series.column.span)
@@ -1003,7 +1117,7 @@ fn drawn(
     let mut levels_named = Vec::new();
     for (n, level) in chart.lines.iter().enumerate() {
         let Some(label) = &level.label else { continue };
-        let value = worded(chart, level.y.value, axis_places);
+        let value = worded(chart, level.y.value, axis_places, grouped);
         levels_named.push(Level {
             key: (false, n),
             label,
@@ -1015,8 +1129,8 @@ fn drawn(
     for (n, band) in chart.bands.iter().enumerate() {
         let Some(label) = &band.label else { continue };
         let (low, high) = band.y.value;
-        let low = low.written(axis_places.max(low.places()));
-        let range = format!("{low} to {}", worded(chart, high, axis_places));
+        let low = styled(low, axis_places.max(low.places()), grouped);
+        let range = format!("{low} to {}", worded(chart, high, axis_places, grouped));
         levels_named.push(Level {
             key: (true, n),
             label,
@@ -1430,7 +1544,7 @@ fn drawn(
         let group = mark_group(chart, n);
         let word = |text: &str| {
             text.replace("{x}", &scale::moment(&chart.x, mark.row))
-                .replace("{y}", &worded(chart, value, places(series)))
+                .replace("{y}", &worded(chart, value, places(series), grouped))
         };
         let text = word(&mark.label.value);
         let label = sheet
@@ -1499,45 +1613,59 @@ fn drawn(
             (At::Centre, 0, up_over.saturating_add(2 * U)),
             (At::Centre, 0, 26 * U),
         ];
-        let mut chosen = near.iter().find_map(|&(side, dx, dy)| {
+        let surroundings = Surroundings::of(&sheet.ops, &bands, at);
+        // The places beside the point, then anywhere in the plot, the nearest first. The first
+        // with nothing against it is taken; else the one with least against it.
+        let beside = near.iter().map(|&(side, dx, dy)| {
             let (x, y) = (at.x.saturating_add(dx), at.y.saturating_add(dy));
-            sheet
-                .free(&lines, &spots(side, x, y), inner, clearance)
-                .then_some((side, x, y, None))
+            (side, x, y, false)
         });
-        if chosen.is_none() {
-            // Then anywhere in the plot, the nearest first, with a leader.
-            let mut far = Vec::new();
-            let step = usize::try_from(6 * U).unwrap_or(1);
-            let lowest = inner.y1.saturating_sub(under.saturating_add(4 * U));
-            for left in (inner.x0..=inner.x1.saturating_sub(wide)).step_by(step) {
-                for y in (inner.y0.saturating_add(12 * U)..=lowest).step_by(step) {
-                    let right = left.saturating_add(wide);
-                    let dx = left.saturating_sub(at.x).max(at.x.saturating_sub(right));
-                    let top = y.saturating_sub(12 * U);
-                    let foot = y.saturating_add(under).saturating_add(4 * U);
-                    let dy = top.saturating_sub(at.y).max(at.y.saturating_sub(foot));
-                    let (dx, dy) = (i64::from(dx.max(0)), i64::from(dy.max(0)));
-                    let squared = dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy));
-                    far.push((squared, left, y));
-                }
+        let mut far = Vec::new();
+        let step = usize::try_from(6 * U).unwrap_or(1);
+        let lowest = inner.y1.saturating_sub(under.saturating_add(4 * U));
+        for left in (inner.x0..=inner.x1.saturating_sub(wide)).step_by(step) {
+            for y in (inner.y0.saturating_add(12 * U)..=lowest).step_by(step) {
+                let right = left.saturating_add(wide);
+                let dx = left.saturating_sub(at.x).max(at.x.saturating_sub(right));
+                let top = y.saturating_sub(12 * U);
+                let foot = y.saturating_add(under).saturating_add(4 * U);
+                let dy = top.saturating_sub(at.y).max(at.y.saturating_sub(foot));
+                let (dx, dy) = (i64::from(dx.max(0)), i64::from(dy.max(0)));
+                let squared = dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy));
+                far.push((squared, left, y));
             }
-            far.sort_unstable();
-            for (_, left, y) in far {
-                let (side, x) = if left.saturating_add(wide >> 1) >= at.x {
-                    (At::Left, left)
-                } else {
-                    (At::Right, left.saturating_add(wide))
-                };
-                let all = spots(side, x, y);
-                if !sheet.free(&lines, &all, inner, clearance) {
-                    continue;
-                }
-                let lead = block(&all).and_then(|b| Sheet::leader(at, b));
-                if lead.is_none_or(|(from, to)| sheet.may_lead(from, to, group)) {
-                    chosen = Some((side, x, y, lead));
-                    break;
-                }
+        }
+        far.sort_unstable();
+        let far = far.into_iter().map(|(_, left, y)| {
+            if left.saturating_add(wide >> 1) >= at.x {
+                (At::Left, left, y, true)
+            } else {
+                (At::Right, left.saturating_add(wide), y, true)
+            }
+        });
+        let mut chosen = None;
+        let mut least = u32::MAX;
+        let mut tried = 0_usize;
+        for (side, x, y, may_have_leader) in beside.chain(far) {
+            let all = spots(side, x, y);
+            if !sheet.free(&lines, &all, inner, clearance) {
+                continue;
+            }
+            let Some(block) = block(&all) else {
+                continue;
+            };
+            let lead = may_have_leader.then(|| Sheet::leader(at, block)).flatten();
+            if lead.is_some_and(|(from, to)| !sheet.may_lead(from, to, group)) {
+                continue;
+            }
+            let against = surroundings.against(block, lead);
+            if against < least {
+                least = against;
+                chosen = Some((side, x, y, lead));
+            }
+            tried = tried.saturating_add(1);
+            if against == 0 || tried >= MOST_PLACES {
+                break;
             }
         }
         // A point at the top with no room beside it is given more above.
@@ -1603,20 +1731,26 @@ fn drawn(
         let along = (x0.saturating_add(8 * U)..x1.saturating_sub(set.width()))
             .step_by(usize::try_from(8 * U).unwrap_or(1))
             .map(|x| (At::Left, x));
-        let found = usual
+        let places: Vec<(At, i32, i32)> = usual
             .iter()
             .copied()
             .chain(along)
             .flat_map(|(side, x)| rows.iter().map(move |&y| (side, x, y)))
-            .find(|&(at, x, y)| {
-                let spot = Spot {
-                    set: &set,
-                    at,
-                    x,
-                    y,
-                };
-                sheet.free(&lines, &[spot], inner, clearance)
-            });
+            .collect();
+        let spot = |&(at, x, y): &(At, i32, i32)| Spot {
+            set: &set,
+            at,
+            x,
+            y,
+        };
+        let free = |place: &&(At, i32, i32)| sheet.free(&lines, &[spot(place)], inner, clearance);
+        // Wholly on one side of every band's edge, where some free place is.
+        let found = places
+            .iter()
+            .filter(free)
+            .find(|place| !Surroundings::straddles(&bands, spot(place).ink()))
+            .or_else(|| places.iter().find(free))
+            .copied();
         if found.is_none() {
             short.outside.push(level.key);
         }
@@ -1645,4 +1779,21 @@ fn drawn(
         )]
     })?;
     Ok((placed, short))
+}
+
+#[cfg(test)]
+mod tests {
+    use tympan_model::chart::Number;
+
+    use super::styled;
+
+    #[test]
+    fn a_chart_with_long_numbers_separates_those_of_four_digits_too() {
+        let written = |n: &str, grouped| styled(Number::parse(n).unwrap(), 0, grouped);
+        assert_eq!(written("7742", true), "7,742");
+        assert_eq!(written("7742", false), "7742");
+        assert_eq!(written("10250", true), "10,250");
+        assert_eq!(written("-7742", true), "-7,742");
+        assert_eq!(written("900", true), "900");
+    }
 }

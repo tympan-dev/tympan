@@ -200,6 +200,7 @@ codes! {
     W004 = Taste 4 "A long detour.";
     W005 = Taste 5 "Type too small on a page.";
     W006 = Taste 6 "A bend that a move removes.";
+    W007 = Taste 7 "Two reference levels of a chart too close to tell apart.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
