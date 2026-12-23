@@ -4,4 +4,7 @@ import Proofs.TautenAlloc
 import Proofs.TautenAssumption
 import Proofs.TautenMachine
 import Proofs.TautenTotal
+import Proofs.Admit
 import Proofs.Geom
+import Proofs.Scan
+import Proofs.Std
