@@ -72,6 +72,11 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- A line refused for want of a place on an outline (G017) says which side, and which edge holds
+  it; a diamond, pill, oval, circle or cloud fixed too small at both sizes is offered both at
+  once, and the size the message asks for holds the words
+  ([#124](https://github.com/tympan-dev/tympan/issues/124),
+  [#92](https://github.com/tympan-dev/tympan/issues/92)).
 - `check --before` reads the data files and the kit that the earlier figure names beside that
   figure, not beside the new one, and says when both versions read one data file
   ([#128](https://github.com/tympan-dev/tympan/issues/128)).

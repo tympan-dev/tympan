@@ -8,7 +8,7 @@ use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
 use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
 use tympan_model::cloud;
-use tympan_model::diag::{Code, Diagnostic, Units};
+use tympan_model::diag::{Code, Diagnostic, Measurements, Units};
 use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, TrackSpec};
 use tympan_model::geom::Insets;
 use tympan_model::id::{ItemRef, Name};
@@ -320,7 +320,7 @@ impl<'a> Measured<'a> {
         let name = &b.decl.name.value;
         let (message, path, span) = match fixed.0.as_ref().or(fixed.1.as_ref()) {
             Some(at) => {
-                let least = cloud::size(content);
+                let least = holding(BoxShape::Cloud, content);
                 (
                     format!(
                         "'{name}' is a cloud, 1.7 to 2.6 times as wide as high, and its words do \
@@ -356,6 +356,9 @@ impl<'a> Measured<'a> {
             "shortfall",
             Units(to_i32(sub(width, cloud::widest(tall)).max(0))),
         );
+        if fixed.0.is_some() && fixed.1.is_some() {
+            needs(measurements, holding(BoxShape::Cloud, content));
+        }
         found.push(diagnostic);
         size
     }
@@ -422,7 +425,7 @@ impl<'a> Measured<'a> {
         } else {
             ("height", side)
         };
-        let least = shape.size(content);
+        let least = holding(shape, content);
         let name = &b.decl.name.value;
         let message = format!(
             "The words of '{name}' do not fit inside its {} at the size it is fixed at: it \
@@ -442,6 +445,9 @@ impl<'a> Measured<'a> {
         let of = |(w, h): (i64, i64)| if key == "width" { w } else { h };
         measurements.set("content", Units(to_i32(of(least))));
         measurements.set("fixed", Units(to_i32(of((size.width, size.height)))));
+        if fixed.0.is_some() && fixed.1.is_some() {
+            needs(measurements, least);
+        }
         found.push(diagnostic);
         size
     }
@@ -1217,6 +1223,35 @@ fn too_large(figure: &Figure) -> Diagnostic {
 pub(crate) fn written(subunits: i64) -> String {
     let exact = f64::from(to_i32(subunits)) / f64::from(SUBUNITS_PER_UNIT);
     format!("{exact}")
+}
+
+/// A size in whole units that does hold `content`. The least size of an outline need not, once
+/// both sides are whole numbers: a taller pill loses of its width, and a cloud for long words
+/// must be higher than the words ask, or it would be wider than a cloud gets.
+fn holding(shape: BoxShape, content: (i64, i64)) -> (i64, i64) {
+    let (width, height) = shape.size(content);
+    let (mut width, mut height) = (up_whole(width), up_whole(height));
+    for _ in 0..4096 {
+        if shape == BoxShape::Cloud {
+            width = up_whole(cloud::width(height, content.0));
+            if width <= cloud::widest(height) {
+                break;
+            }
+            height = add(height, up_whole(1));
+        } else {
+            if shape.holds((width, height), content) {
+                break;
+            }
+            width = add(width, up_whole(1));
+        }
+    }
+    (width, height)
+}
+
+/// What a box fixed at both sizes would have to be: both, for the fix that sets both at once.
+fn needs(measurements: &mut Measurements, (width, height): (i64, i64)) {
+    measurements.set("width_needed", Units(to_i32(up_whole(width))));
+    measurements.set("height_needed", Units(to_i32(up_whole(height))));
 }
 
 /// A length that is needed, painted or to be moved, for a sentence: two places at most, away
