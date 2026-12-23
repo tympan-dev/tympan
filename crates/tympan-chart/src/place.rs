@@ -265,6 +265,43 @@ impl Sheet<'_> {
         self.ops.push(Op { item: 0, kind });
     }
 
+    /// Light lines at `heights`, under everything else and broken where a label stands. They
+    /// only show how a log scale is spaced, so they are drawn last and give the labels way.
+    fn between(&mut self, (x0, x1): (i32, i32), heights: &[i32], color: Rgb8) {
+        let drawn = self.ops.len();
+        for &y in heights {
+            let mut taken: Vec<(i32, i32)> = self
+                .items
+                .iter()
+                .filter(|item| {
+                    matches!(item.role, Role::Label)
+                        && item.rect.y0.saturating_sub(3 * U) < y
+                        && y < item.rect.y1.saturating_add(3 * U)
+                })
+                .map(|item| {
+                    let rect = item.rect;
+                    (rect.x0.saturating_sub(4 * U), rect.x1.saturating_add(4 * U))
+                })
+                .collect();
+            taken.sort_unstable();
+            let mut from = x0;
+            for (start, end) in taken.into_iter().chain([(x1, x1)]) {
+                let to = start.min(x1);
+                if to.saturating_sub(from) >= 6 * U {
+                    self.rule((from, y), (to, y), color);
+                }
+                from = from.max(end);
+            }
+        }
+        let between = self.ops.split_off(drawn);
+        let first = self
+            .ops
+            .iter()
+            .position(|op| matches!(op.kind, OpKind::Rule { group, .. } if group == GRID));
+        let first = first.unwrap_or(0);
+        self.ops.splice(first..first, between);
+    }
+
     fn rule(&mut self, from: (i32, i32), to: (i32, i32), color: Rgb8) {
         self.draw(OpKind::Rule {
             from: Point {
@@ -579,6 +616,8 @@ struct Range {
     high: i128,
     ticks: Vec<i128>,
     places: u32,
+    /// Places follow the logarithm of a value.
+    log: bool,
 }
 
 /// An end of a stated range.
@@ -731,9 +770,88 @@ pub fn widenings(chart: &Chart) -> Vec<Widening> {
         .collect()
 }
 
+/// G014 for the first thing a logarithmic scale has no place for: a value, a reference
+/// level, an end of a band or a stated end of the axis that is zero or below.
+fn not_positive(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
+    let ends = [&chart.y.from, &chart.y.to].into_iter().flatten();
+    let found = shown(chart)
+        .find(|(v, _)| v.parts() <= 0)
+        .map(|(value, what)| {
+            let (path, span) = match what {
+                Shown::Row(..) => (chart.name.path.as_str(), chart.name.span),
+                Shown::Line(n) => chart.lines.get(n).map_or_else(
+                    || (chart.name.path.as_str(), chart.name.span),
+                    |l| (l.y.path.as_str(), l.y.span),
+                ),
+                Shown::Band(n) => chart.bands.get(n).map_or_else(
+                    || (chart.name.path.as_str(), chart.name.span),
+                    |b| (b.y.path.as_str(), b.y.span),
+                ),
+            };
+            let what = match what {
+                Shown::Row(name, row) => format!("{name} at {}", scale::moment(&chart.x, row)),
+                Shown::Line(_) => format!("the reference line {path}"),
+                Shown::Band(_) => format!("an end of the band {path}"),
+            };
+            (value, what, path, span)
+        })
+        .or_else(|| {
+            let end = ends.into_iter().find(|n| n.value.parts() <= 0)?;
+            let what = format!("the axis end {}", end.path);
+            Some((end.value, what, end.path.as_str(), end.span))
+        });
+    let (value, what, path, span) = found?;
+    let mut diagnostic = Diagnostic::new(
+        Code::G014,
+        format!(
+            "{what} is {}, and a log scale has no place for zero or below. Remove it, or use a \
+             linear scale.",
+            value.written(value.places())
+        ),
+    );
+    diagnostic.subjects.push(figure.subject(None, path, span));
+    Some(diagnostic)
+}
+
+/// A logarithmic axis: between round numbers, or the stated ends.
+fn log_range(chart: &Chart, need: &Need) -> Range {
+    let values = || shown(chart).map(|(v, _)| v.parts());
+    let (least, greatest) = (values().min().unwrap_or(1), values().max().unwrap_or(1));
+    let low = chart.y.from.as_ref().map(|n| n.value.parts());
+    // Over a decade or more the axis starts at a power of ten, so that its foot is labelled.
+    let low = low.unwrap_or_else(|| {
+        if greatest >= least.saturating_mul(10) {
+            scale::decade_down(least)
+        } else {
+            scale::round_down(least)
+        }
+    });
+    let mut high = chart.y.to.as_ref().map(|n| n.value.parts());
+    if high.is_none() {
+        let mut top = scale::round_up(greatest.max(low.saturating_add(1)));
+        for _ in 0..need.higher {
+            top = scale::round_up(top.saturating_add(1));
+        }
+        high = Some(top);
+    }
+    let high = high.unwrap_or(greatest);
+    Range {
+        low,
+        high,
+        ticks: scale::log_ticks(low, high),
+        places: 0,
+        log: true,
+    }
+}
+
 /// The range that holds every value, or the stated one when every value is inside it.
 fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagnostic>> {
     let values = || shown(chart).map(|(v, _)| v.parts());
+    if chart.y.log
+        && let Some(found) = not_positive(figure, chart)
+    {
+        return Err(vec![found]);
+    }
     let (mut low, mut high) = (values().min().unwrap_or(0), values().max().unwrap_or(0));
     if low == high {
         let one = Number::ONE.parts();
@@ -747,6 +865,12 @@ fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagn
         .collect();
     if !found.is_empty() {
         return Err(found);
+    }
+    if chart.y.log {
+        let range = log_range(chart, need);
+        if range.low < range.high {
+            return Ok(range);
+        }
     }
     let low = from.unwrap_or(low);
     let high = to.unwrap_or(high);
@@ -775,6 +899,7 @@ fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagn
         high,
         ticks: scale::multiples(low, high, step),
         places: Number::from_parts(step).map_or(0, Number::places),
+        log: false,
     })
 }
 
@@ -1065,6 +1190,9 @@ fn drawn(
         .map(|(v, _)| v.parts())
         .chain(y.ticks.iter().copied())
         .any(|v| v.saturating_abs() >= long);
+    // A log axis that reaches a thousand writes 1,000, as the powers above it are written.
+    let thousand = Number::whole(1_000).parts();
+    let grouped = grouped || (y.log && y.ticks.iter().any(|&t| t >= thousand));
     let points = scale::points(&chart.x);
     let (first, last) = (
         points.first().copied().unwrap_or(0),
@@ -1077,7 +1205,12 @@ fn drawn(
     let mut written: Vec<String> = y
         .ticks
         .iter()
-        .map(|&t| Number::from_parts(t).map_or_else(String::new, |n| n.written(y.places)))
+        .map(|&t| {
+            let n = Number::from_parts(t);
+            n.map_or_else(String::new, |n| {
+                n.written(if y.log { n.places() } else { y.places })
+            })
+        })
         .collect();
     if grouped {
         written.iter_mut().for_each(scale::group_four);
@@ -1224,10 +1357,18 @@ fn drawn(
         .max(1);
     let tall = down(bottom.saturating_sub(plot_top)).max(U);
     let each = tall.div_euclid(U).checked_div(steps).unwrap_or(1).max(1);
-    let tall = each.saturating_mul(steps).saturating_mul(U);
+    // The steps of a log axis are not all of one size.
+    let tall = if y.log {
+        tall
+    } else {
+        each.saturating_mul(steps).saturating_mul(U)
+    };
     let y0 = bottom.saturating_sub(tall);
-    let place_y =
-        |v: i128| scale::along(v, y.low, y.high, tall).map_or(bottom, |d| bottom.saturating_sub(d));
+    let measured = |v: i128| if y.log { scale::log(v) } else { v };
+    let (low, high) = (measured(y.low), measured(y.high));
+    let place_y = |v: i128| {
+        scale::along(measured(v), low, high, tall).map_or(bottom, |d| bottom.saturating_sub(d))
+    };
     let wide = x1.saturating_sub(x0);
     let place_x = |v: i128| scale::along(v, first, last, wide).map_or(x0, |d| x0.saturating_add(d));
 
@@ -1250,8 +1391,15 @@ fn drawn(
         bands.push((top, foot, color));
     }
 
+    if y.log && !y.ticks.contains(&y.low) {
+        sheet.rule((x0, bottom), (x1, bottom), base);
+    }
     for (n, (tick, set)) in y_labels.into_iter().enumerate() {
-        let at = place_y(tick);
+        let mut at = place_y(tick);
+        // A gridline on a half unit fills one pixel; the data keeps its exact place.
+        if y.log && at != bottom {
+            at = down(at).saturating_add(U >> 1);
+        }
         let color = if at == bottom { base } else { grid };
         sheet.rule((x0, at), (x1, at), color);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTick(n));
@@ -1757,6 +1905,14 @@ fn drawn(
         let (side, x, y) = found.unwrap_or((At::Left, x0.saturating_add(8 * U), first));
         let what = ItemRef::Chart(name.clone(), level.part);
         sheet.label(set, side, x, y, level.color.text, Some(0), what);
+    }
+
+    if y.log {
+        let heights: Vec<i32> = scale::log_minor(y.low, y.high, &y.ticks)
+            .into_iter()
+            .map(|v| down(place_y(v)).saturating_add(U >> 1))
+            .collect();
+        sheet.between((x0, x1), &heights, mix(kit.paper, panel, 30));
     }
 
     let scene = Scene {
