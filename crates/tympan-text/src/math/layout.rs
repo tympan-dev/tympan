@@ -6,11 +6,11 @@
 use skrifa::raw::TableProvider;
 use skrifa::raw::tables::math::{Math, MathConstants};
 use tympan_model::geom::Rect;
-use tympan_model::kit::{Feature, FontId};
+use tympan_model::kit::Feature;
 use tympan_model::text::{FontInstance, TextError};
 
 use super::parse::{Class, Node};
-use super::{Formula, MathError, Set};
+use super::{Formula, MathError, MathStyle, Set};
 use crate::face::Located;
 use crate::{Fonts, div_ceil, div_floor, first_missing, round_div, shape_buffer, to_i32};
 
@@ -59,8 +59,9 @@ struct Block {
     ink: Option<Bar>,
     /// The italic correction of the last glyph.
     italic: i64,
-    /// One character, which scripts are placed on by the font's shifts alone.
-    single: bool,
+    /// Characters standing on the line, one or a word of them, which scripts are placed on by
+    /// the font's shifts alone: a `_2` sits as low after `\log` as after `x`.
+    characters: bool,
 }
 
 impl Block {
@@ -116,6 +117,8 @@ struct Setter<'a> {
     math: Math<'a>,
     constants: MathConstants<'a>,
     size: i64,
+    /// Below this no script shrinks.
+    smallest: i64,
 }
 
 /// A length of the font, at an em of `size`.
@@ -138,6 +141,7 @@ impl Setter<'_> {
             .saturating_mul(i64::from(percent))
             .checked_div(100)
             .unwrap_or(self.size)
+            .max(self.smallest)
     }
 
     /// A value of the `MATH` table at the style's size.
@@ -213,7 +217,7 @@ impl Setter<'_> {
                 .map_or(0, |units| self.at(units, style));
         }
         block.width = scaled(pen, em, upem);
-        block.single = text.chars().count() == 1;
+        block.characters = true;
         Ok(block)
     }
 
@@ -271,7 +275,10 @@ impl Setter<'_> {
             before = Some(class);
         }
         all.italic = italic;
-        all.single = matches!(nodes, [Node::Symbol { .. }]);
+        all.characters = nodes.iter().all(|node| match node {
+            Node::Symbol { .. } | Node::Word { .. } | Node::Space(_) => true,
+            Node::Group(_) | Node::Script { .. } | Node::Frac { .. } => false,
+        });
         Ok(all)
     }
 
@@ -300,7 +307,7 @@ impl Setter<'_> {
             } else {
                 value(c.superscript_shift_up())
             };
-            let dropped = if base.single {
+            let dropped = if base.characters {
                 0
             } else {
                 base.height()
@@ -310,7 +317,7 @@ impl Setter<'_> {
             shift.max(dropped).max(clear)
         });
         let mut down = below.as_ref().map(|sub| {
-            let dropped = if base.single {
+            let dropped = if base.characters {
                 0
             } else {
                 base.depth()
@@ -431,12 +438,13 @@ fn space(left: Class, right: Class, level: u8) -> i32 {
     }
 }
 
-pub(super) fn set(
-    fonts: &Fonts,
-    nodes: &[Node],
-    font: FontId,
-    size: i32,
-) -> Result<Formula, MathError> {
+pub(super) fn set(fonts: &Fonts, nodes: &[Node], style: &MathStyle) -> Result<Formula, MathError> {
+    let MathStyle {
+        font,
+        size,
+        smallest,
+        bold: _,
+    } = *style;
     if size <= 0 {
         return Err(TextError::TooLarge.into());
     }
@@ -457,6 +465,7 @@ pub(super) fn set(
         math,
         constants,
         size: i64::from(size),
+        smallest: i64::from(smallest.min(size)),
     };
     let block = setter.list(
         nodes,
@@ -508,5 +517,6 @@ pub(super) fn set(
                 top: 0,
             })?,
         },
+        words: Vec::new(),
     })
 }

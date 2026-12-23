@@ -3,14 +3,20 @@
 //!
 //! [math RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-math.md
 
+mod label;
 mod layout;
 mod parse;
+mod symbols;
+
+use std::ops::Range;
 
 use tympan_model::geom::Rect;
 use tympan_model::kit::FontId;
 use tympan_model::text::TextError;
 
-pub use parse::{Fault, ParseError};
+pub use label::{Piece, split};
+pub use parse::{Fault, Refusal};
+pub use symbols::Unsupported;
 
 use crate::Fonts;
 
@@ -25,6 +31,19 @@ pub struct Set {
     pub y: i32,
     /// Its em size.
     pub size: i32,
+}
+
+/// How a formula is to be set.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct MathStyle {
+    /// The math font.
+    pub font: FontId,
+    /// The em of the label, in sub-units.
+    pub size: i32,
+    /// Scripts are not set smaller than this, nor larger than the label for it.
+    pub smallest: i32,
+    /// Letters and digits are taken from the bold alphabets.
+    pub bold: bool,
 }
 
 /// A formula set in one size.
@@ -42,13 +61,16 @@ pub struct Formula {
     pub descent: i32,
     /// Holds every glyph outline and rule, rounded outward.
     pub ink: Rect,
+    /// Runs of three or more plain letters, as bytes of the source: a word set as a product
+    /// of variables, which is worth a warning.
+    pub words: Vec<Range<usize>>,
 }
 
 /// Why a formula could not be set.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum MathError {
     /// It could not be read.
-    Parse(ParseError),
+    Refused(Refusal),
     /// The font has no glyph for this character.
     MissingGlyph(char),
     /// The font has no `MATH` table.
@@ -64,13 +86,15 @@ impl From<TextError> for MathError {
 }
 
 impl Fonts {
-    /// Sets the text between two dollars in the math font `font` at `size` sub-units.
+    /// Sets the text between two dollars.
     ///
     /// # Errors
     ///
     /// A [`MathError`].
-    pub fn formula(&self, source: &str, font: FontId, size: i32) -> Result<Formula, MathError> {
-        let nodes = parse::parse(source).map_err(MathError::Parse)?;
-        layout::set(self, &nodes, font, size)
+    pub fn formula(&self, source: &str, style: &MathStyle) -> Result<Formula, MathError> {
+        let parsed = parse::parse(source, style.bold).map_err(MathError::Refused)?;
+        let mut formula = layout::set(self, &parsed.nodes, style)?;
+        formula.words = parsed.words;
+        Ok(formula)
     }
 }

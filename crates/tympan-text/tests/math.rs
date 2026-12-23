@@ -6,7 +6,7 @@ use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 use tympan_model::kit::{FontData, FontId};
 use tympan_text::Fonts;
-use tympan_text::math::{Formula, MathError};
+use tympan_text::math::{Formula, MathError, MathStyle};
 
 const MATH: &[u8] = include_bytes!("fonts/NotoSansMath-subset.ttf");
 const SANS: &[u8] = include_bytes!("fonts/DMSans-Variable.ttf");
@@ -26,8 +26,17 @@ fn fonts() -> Fonts {
     ])
 }
 
+fn style(font: usize) -> MathStyle {
+    MathStyle {
+        font: FontId(font),
+        size: EM,
+        smallest: 0,
+        bold: false,
+    }
+}
+
 fn set(source: &str) -> Formula {
-    fonts().formula(source, FontId(0), EM).expect(source)
+    fonts().formula(source, &style(0)).expect(source)
 }
 
 /// The extremes of one glyph's points, y upwards, taken with skrifa alone.
@@ -65,7 +74,7 @@ fn points(glyph: u16, size: i32) -> Vec<(f32, f32)> {
     points.0
 }
 
-const FORMULAS: [&str; 12] = [
+const FORMULAS: [&str; 16] = [
     "x^2 + y^2 = r^2",
     "e^{-kt}",
     "T_\\infty + \\Delta T\\,e^{-kt}",
@@ -78,6 +87,10 @@ const FORMULAS: [&str; 12] = [
     "\\frac{\\frac{a}{b}}{c^2_j}",
     "f' + W^2 + P_1",
     "\\sigma_v \\approx 0.5 \\pm 0.1",
+    "\\max_i x_{\\mathrm{max}} \\le \\operatorname{rank}(A)",
+    "\\forall x \\in \\mathbb{R} \\setminus \\{0\\},\\ldots",
+    "\\mathcal{L}(\\theta) \\propto \\hbar\\ell\\nabla^2",
+    "\\mathbf{v} = \\text{per day} \\iff \\neg p",
 ];
 
 #[test]
@@ -158,9 +171,64 @@ fn a_relation_is_spaced_wider_than_a_binary_sign_and_neither_in_a_script() {
 }
 
 #[test]
+fn the_font_has_every_name_in_every_alphabet() {
+    let latin = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    let greek = "\\alpha\\beta\\gamma\\delta\\epsilon\\varepsilon\\zeta\\eta\\theta\\vartheta\\iota\\kappa\\lambda\\mu\\nu\\xi\\pi\\rho\\varrho\\sigma\\varsigma\\tau\\upsilon\\phi\\varphi\\chi\\psi\\omega\\Gamma\\Delta\\Theta\\Lambda\\Xi\\Pi\\Sigma\\Upsilon\\Phi\\Psi\\Omega\\partial";
+    let signs = "\\pm\\mp\\times\\cdot\\div\\circ\\le\\ge\\ne\\approx\\equiv\\sim\\simeq\\cong\\propto\\ll\\gg\\to\\leftarrow\\leftrightarrow\\Rightarrow\\Leftarrow\\iff\\mapsto\\in\\notin\\ni\\subset\\subseteq\\supset\\supseteq\\cup\\cap\\setminus\\emptyset\\forall\\exists\\neg\\wedge\\vee\\oplus\\otimes\\perp\\parallel\\angle\\infty\\nabla\\degree\\prime\\ldots\\cdots\\hbar\\ell";
+    for alphabet in ["mathrm", "mathit", "mathbf", "mathbb", "mathcal", "text"] {
+        set(&format!("\\{alphabet}{{{latin}}}"));
+    }
+    for (source, bold) in [
+        (latin, false),
+        (latin, true),
+        (greek, false),
+        (greek, true),
+        (signs, false),
+        ("\\mathcal{L}\\sin\\text{a}", true),
+    ] {
+        let style = MathStyle { bold, ..style(0) };
+        for level in [source.to_owned(), format!("x^{{{source}}}")] {
+            fonts().formula(&level, &style).expect(&level);
+        }
+    }
+}
+
+#[test]
+fn a_subscript_sits_as_low_after_a_word_as_after_a_letter() {
+    let low = |source: &str| set(source).glyphs.last().map(|g| g.y);
+    for word in [
+        "\\log_2",
+        "\\max_2",
+        "\\mathrm{kg}_2",
+        "\\operatorname{rank}_2",
+    ] {
+        assert_eq!(low(word), low("x_2"), "{word}");
+    }
+    assert!(low("\\frac{a}{b}_2") > low("x_2"), "a fraction drops it");
+}
+
+#[test]
+fn scripts_do_not_shrink_past_the_smallest_size() {
+    let sizes = |source: &str, smallest: i32| {
+        let formula = fonts()
+            .formula(
+                source,
+                &MathStyle {
+                    smallest,
+                    ..style(0)
+                },
+            )
+            .expect(source);
+        formula.glyphs.iter().map(|g| g.size).collect::<Vec<_>>()
+    };
+    assert_eq!(sizes("x^{a^b}", 700), [1000, 700, 700]);
+    assert_eq!(sizes("x^a", 2000), [1000, 1000], "nor past the label's own");
+}
+
+#[test]
 fn what_cannot_be_set_is_named() {
-    let error = |source: &str, font: usize| fonts().formula(source, FontId(font), EM).unwrap_err();
+    let error = |source: &str, font: usize| fonts().formula(source, &style(font)).unwrap_err();
     assert_eq!(error("a\u{4e2d}", 0), MathError::MissingGlyph('\u{4e2d}'));
     assert_eq!(error("x", 1), MathError::NoMathTable);
-    assert!(matches!(error("\\no", 0), MathError::Parse(_)));
+    assert!(matches!(error("\\no", 0), MathError::Refused(_)));
 }
