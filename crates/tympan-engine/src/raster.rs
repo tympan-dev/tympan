@@ -403,6 +403,10 @@ fn happened(rule: Rule, a: &str, b: &str) -> String {
         Rule::RouteBroken => {
             format!("{a} no longer joins up, a leg being too short for its width")
         }
+        // A stroke's index is its group, which names no item.
+        Rule::StrokeOutsideCanvas => "a line of a chart reaches outside the canvas".to_owned(),
+        Rule::StrokeOutsideParent => "a line of a chart leaves it".to_owned(),
+        Rule::LabelOnStroke => format!("{a} meets a line of a chart"),
         Rule::UnusedAllow => format!("an exception about {a} excuses nothing"),
     }
 }
@@ -511,6 +515,7 @@ mod tests {
                 ],
                 edges: Vec::new(),
                 allows: Vec::new(),
+                strokes: Vec::new(),
             }
         };
         // Apart before, and on the grid flush.

@@ -227,6 +227,7 @@ impl Hand {
                 items: Vec::new(),
                 edges: Vec::new(),
                 allows: Vec::new(),
+                strokes: Vec::new(),
             },
             items: ItemTable::default(),
         }

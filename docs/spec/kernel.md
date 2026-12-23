@@ -11,6 +11,7 @@ changes only when the facts change.
 | `geom`: `Rect` and its predicates | **Proved** (below). Also tested: unit tests, and every predicate against its point-wise definition for all pairs of rectangles on a small grid |
 | `scene`: the types and `admit` | **Proved** (below). Also tested: one case per refusal |
 | `check`: the box and label rules (G001 to G005) and exceptions (A001) | **Proved** sound: no violation goes unreported (below). That every finding is a real one, with the right `dx` and `dy`, is tested only (T1c is not proved): unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
+| `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke. Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. No figure reaches it yet: the chart stage still judges its lines with its own tested code, and its reports say G013 is tested only. That the drawn ink stays inside the swept square is tested only |
 | `route`: the route rules (G006 to G009) and `crossings` | Tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. T3 is not proved |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | Tested: named ratios with negative coordinates and ties, and its statement (order, half a pixel, width at least one, span width) for every coordinate near zero and near the limit at eleven ratios. T5 is not proved |
@@ -34,10 +35,12 @@ exceptions, a clearance of at least zero, a canvas in range and at most 65,536 u
 items in range with ordered rectangles, a box's slot inside its rectangle, a segment's or mark's
 slot equal to it, a
 parent that is an earlier box, edges between boxes with a non-empty run of their own segments,
-and exceptions that name items. `edges_le_items`: no more edges than items.
+at most 65,536 strokes listed by group with one parent box for a group, and exceptions whose
+indexes are of the kinds their rule reports. `edges_le_items`: no more edges than items.
 
 **If `check` returns no finding for an admitted scene, then** each of the following holds, or an
-`Allow` of the scene names exactly that rule and that item or pair (a pair in either order):
+`Allow` of the scene names exactly that rule and that item or pair (a pair of items in either
+order; a group and an item in the order the rule reports them):
 
 | Theorem | Then |
 |---|---|
@@ -48,6 +51,13 @@ and exceptions that name items. `edges_le_items`: no more edges than items.
 | `check_sound_slot` | a label's ink is inside its slot |
 | `check_sound_labels` | the smallest rectangles around two labels' ink and slot share no point |
 | `check_sound_label_box` | that rectangle of a label shares no point with a box that is not its ancestor |
+| `check_sound_strokes` | no point of a stroke's ink is less than one unit from that rectangle of a label, on both axes at once |
+| `check_sound_stroke_canvas` | every point of a stroke's ink is inside the canvas |
+| `check_sound_stroke_parent` | every point of the ink of a stroke that belongs to a box is inside the box's `slot` |
+
+A stroke's ink is the square of its half width swept along its segment, at rational
+coordinates. `stroke_meets_iff` says the predicate is exact for that shape: it is `true` exactly
+when the label's rectangle has area and some such point is within the gap.
 
 The statements are about item indexes and do not mention the code. `is_ancestor_spec` says the
 kernel's ancestor test is the transitive closure of `parent` on a well-formed scene.

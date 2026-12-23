@@ -2030,6 +2030,9 @@ fn drawn(
         items: sheet.items,
         edges: Vec::new(),
         allows: Vec::new(),
+        // The chart stage still judges its own lines (`findings`); the kernel's stroke rule
+        // is not yet fed from here.
+        strokes: Vec::new(),
     };
     let drawing = Drawing {
         width: canvas.x1,

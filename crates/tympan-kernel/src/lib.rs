@@ -17,12 +17,14 @@ pub mod geom;
 pub mod route;
 pub mod scene;
 pub mod snap;
+pub mod stroke;
 pub mod tracks;
 
 pub use check::check;
-pub use geom::Rect;
+pub use geom::{Point, Rect};
 pub use route::{check_routes, crossings};
-pub use scene::{Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene, admit};
+pub use scene::{Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene, Stroke, admit};
+pub use stroke::{check_strokes, stroke_meets};
 
 /// Sub-units in one scene unit. A power of two, so halves and quarters of a unit are exact
 /// and every sub-unit count prints as a finite decimal number of scene units.
