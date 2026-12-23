@@ -22,7 +22,7 @@ pub const STROKE_LIMIT: usize = 65_536;
 pub const GROUP_LIMIT: usize = 1024;
 
 /// The largest half width of a stroke, in sub-units.
-pub const HALF_LIMIT: i32 = 1 << 20;
+pub const HALF_LIMIT: i32 = 1_048_576;
 
 /// The largest canvas side in sub-units.
 pub const CANVAS_LIMIT: i32 = CANVAS_LIMIT_UNITS * SUBUNITS_PER_UNIT;
@@ -473,10 +473,19 @@ fn refused_allow(whole: &Scene) -> Option<Refusal> {
 fn allow_ok(whole: &Scene, allow: Allow) -> bool {
     let items = whole.items.len();
     match allow.rule {
-        Rule::LabelOnStroke => allow.a < items && below(allow.b, GROUP_LIMIT),
-        Rule::StrokeOutsideCanvas => allow.a < GROUP_LIMIT && below(allow.b, 0),
-        Rule::StrokeOutsideParent => allow.a < GROUP_LIMIT && below(allow.b, items),
-        _ => {
+        Rule::LabelOnStroke => allow.a < items && some_below(allow.b, GROUP_LIMIT),
+        Rule::StrokeOutsideCanvas => allow.a < GROUP_LIMIT && allow.b.is_none(),
+        Rule::StrokeOutsideParent => allow.a < GROUP_LIMIT && some_below(allow.b, items),
+        Rule::OutsideCanvas
+        | Rule::OutsideParent
+        | Rule::BoxOverlap
+        | Rule::LabelOverflow
+        | Rule::LabelCollision
+        | Rule::EdgeThroughBox
+        | Rule::EdgeOverlap
+        | Rule::EdgeOverLabel
+        | Rule::RouteBroken
+        | Rule::UnusedAllow => {
             let second = match allow.b {
                 Some(b) => b < items,
                 None => true,
@@ -486,11 +495,10 @@ fn allow_ok(whole: &Scene, allow: Allow) -> bool {
     }
 }
 
-/// Whether the second index is below `limit`, or there is none and `limit` is zero.
-fn below(b: Option<usize>, limit: usize) -> bool {
+fn some_below(b: Option<usize>, limit: usize) -> bool {
     match b {
         Some(b) => b < limit,
-        None => limit == 0,
+        None => false,
     }
 }
 

@@ -242,7 +242,7 @@ function = "admit"
 lean = "tympan_kernel.scene.admit"
 theorems = ["Tympan.Kernel.admit_spec", "Tympan.Kernel.admit_total", "Tympan.Kernel.admitted", "Tympan.Kernel.edges_le_items"]
 total = "Tympan.Kernel.admit_spec"
-mutants = ["admit-one-item-too-many", "admit-one-allow-too-many", "admit-parent-may-be-later", "admit-negative-clearance", "admit-box-slot-outside-the-box"]
+mutants = ["admit-one-item-too-many", "admit-one-allow-too-many", "admit-parent-may-be-later", "admit-negative-clearance", "admit-box-slot-outside-the-box", "admit-stroke-groups-go-back", "admit-stroke-group-with-two-parents"]
 
 [[mutant]]
 name = "admit-one-item-too-many"
@@ -295,8 +295,8 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/check.rs"
 function = "check"
 lean = "tympan_kernel.check.check"
-theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_nested", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.names_spec", "Tympan.Kernel.require_apart_spec", "Tympan.Kernel.overlaps_of_spec", "Tympan.Kernel.box_overlap_spec", "Tympan.Kernel.outside_canvas_spec", "Tympan.Kernel.inside_parent_spec", "Tympan.Kernel.outside_parent_spec", "Tympan.Kernel.label_overflow_spec", "Tympan.Kernel.obstructs_spec", "Tympan.Kernel.collisions_of_spec", "Tympan.Kernel.label_collision_spec"]
-mutants = ["check-box-one-short-of-clearance", "check-clearance-dropped", "check-pair-loop-one-short", "check-allow-by-rule-alone", "check-slot-on-one-axis", "check-canvas-ignores-slot", "check-parent-is-the-canvas", "check-parent-counts-its-border", "check-labels-never-meet-boxes"]
+theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_nested", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.check_sound_strokes", "Tympan.Kernel.check_sound_stroke_canvas", "Tympan.Kernel.check_sound_stroke_parent", "Tympan.Kernel.names_spec", "Tympan.Kernel.require_apart_spec", "Tympan.Kernel.overlaps_of_spec", "Tympan.Kernel.box_overlap_spec", "Tympan.Kernel.outside_canvas_spec", "Tympan.Kernel.inside_parent_spec", "Tympan.Kernel.outside_parent_spec", "Tympan.Kernel.label_overflow_spec", "Tympan.Kernel.obstructs_spec", "Tympan.Kernel.collisions_of_spec", "Tympan.Kernel.label_collision_spec"]
+mutants = ["check-box-one-short-of-clearance", "check-clearance-dropped", "check-pair-loop-one-short", "check-allow-by-rule-alone", "check-slot-on-one-axis", "check-canvas-ignores-slot", "check-parent-is-the-canvas", "check-parent-counts-its-border", "check-labels-never-meet-boxes", "check-excuses-a-label-and-group-swapped"]
 
 [[mutant]]
 name = "check-box-one-short-of-clearance"
@@ -363,3 +363,85 @@ name = "check-labels-never-meet-boxes"
 file = "crates/tympan-kernel/src/check.rs"
 before = "Role::Box => !is_ancestor(whole, j, i),"
 after = "Role::Box => false,"
+
+[[mutant]]
+name = "check-excuses-a-label-and-group-swapped"
+file = "crates/tympan-kernel/src/check.rs"
+before = "!matches!(rule, Rule::StrokeOutsideParent | Rule::LabelOnStroke)"
+after = "!matches!(rule, Rule::StrokeOutsideParent)"
+
+[[mutant]]
+name = "admit-stroke-groups-go-back"
+file = "crates/tympan-kernel/src/scene.rs"
+before = "before.group < piece.group\n"
+after = "true\n"
+
+[[mutant]]
+name = "admit-stroke-group-with-two-parents"
+file = "crates/tympan-kernel/src/scene.rs"
+before = "same_index(before.parent, piece.parent)"
+after = "true"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/stroke.rs"
+function = "stroke_meets"
+lean = "tympan_kernel.stroke.stroke_meets"
+theorems = ["Tympan.Kernel.stroke_meets_iff", "Tympan.Kernel.comes_iff", "Tympan.Kernel.Seg.hit_iff", "Tympan.Kernel.side_spec"]
+mutants = ["stroke-touching-the-low-side-meets", "stroke-touching-the-high-side-meets", "stroke-line-through-a-corner-meets", "stroke-one-corner-left-out", "stroke-half-width-dropped"]
+
+[[mutant]]
+name = "stroke-touching-the-low-side-meets"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "i64::from(greater(a, b)) > low"
+after = "i64::from(greater(a, b)) >= low"
+
+[[mutant]]
+name = "stroke-touching-the-high-side-meets"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "i64::from(lesser(a, b)) < high"
+after = "i64::from(lesser(a, b)) <= high"
+
+[[mutant]]
+name = "stroke-line-through-a-corner-meets"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "    d > 0\n"
+after = "    d >= 0\n"
+
+[[mutant]]
+name = "stroke-one-corner-left-out"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "let fourth = side(a, b, r.x0, r.y1);"
+after = "let fourth = side(a, b, r.x0, r.y0);"
+
+[[mutant]]
+name = "stroke-half-width-dropped"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "let grow = i64::from(piece.half).saturating_add(i64::from(INK_GAP));"
+after = "let grow = i64::from(INK_GAP);"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/stroke.rs"
+function = "check_strokes"
+lean = "tympan_kernel.stroke.check_strokes"
+theorems = ["Tympan.Kernel.check_strokes_spec", "Tympan.Kernel.group_scan_spec", "Tympan.Kernel.strokes_sorted", "Tympan.Kernel.sweeps_within"]
+mutants = ["stroke-skips-the-next-group", "stroke-label-loop-one-short", "stroke-ink-without-its-width"]
+
+[[mutant]]
+name = "stroke-skips-the-next-group"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "out.push(finding(Rule::LabelOnStroke, i, Some(piece.group)));\n            unreported = piece.group.saturating_add(1);"
+after = "out.push(finding(Rule::LabelOnStroke, i, Some(piece.group)));\n            unreported = piece.group.saturating_add(2);"
+
+[[mutant]]
+name = "stroke-label-loop-one-short"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "while i < whole.items.len() {"
+after = "while i.saturating_add(1) < whole.items.len() {"
+
+[[mutant]]
+name = "stroke-ink-without-its-width"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "x0: lesser(piece.a.x, piece.b.x).saturating_sub(piece.half),"
+after = "x0: lesser(piece.a.x, piece.b.x),"

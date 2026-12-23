@@ -275,12 +275,20 @@ fn is_excused(whole: &Scene, finding: Finding) -> bool {
     false
 }
 
-/// Whether an exception names exactly this finding: its rule and its items, a pair in either
-/// order.
+/// Whether an exception names exactly this finding: its rule and its indexes, a pair of items in
+/// either order.
 fn names(allow: Allow, finding: Finding) -> bool {
     let straight = allow.a == finding.a && same_index(allow.b, finding.b);
-    let swapped = same_index(allow.b, Some(finding.a)) && same_index(finding.b, Some(allow.a));
+    let swapped = either_order(finding.rule)
+        && same_index(allow.b, Some(finding.a))
+        && same_index(finding.b, Some(allow.a));
     allow.rule == finding.rule && (straight || swapped)
+}
+
+/// Whether a rule's two indexes are of one kind. A stroke rule that names a group names it beside
+/// an item, and the two are not interchangeable.
+fn either_order(rule: Rule) -> bool {
+    !matches!(rule, Rule::StrokeOutsideParent | Rule::LabelOnStroke)
 }
 
 /// A001: an exception that names no violation. `a` is the index of the exception.

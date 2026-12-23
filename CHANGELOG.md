@@ -19,6 +19,9 @@ The first render: figures of boxes, containers and edges between neighbours.
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
 - `--geometry` lists each grid's column widths, row heights and gaps as `grids`, so a gap can be
   read and pinned without arithmetic ([#112](https://github.com/tympan-dev/tympan/issues/112)).
+- The checker judges the straight pieces of a chart's lines: a label within one unit of a line
+  or a point is G013, and the rule is proved
+  ([#91](https://github.com/tympan-dev/tympan/issues/91)).
 
 ### Changed
 

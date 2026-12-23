@@ -173,9 +173,34 @@ fn straddles(a: Point, b: Point, r: Wide) -> bool {
     let second = side(a, b, r.x1, r.y0);
     let third = side(a, b, r.x1, r.y1);
     let fourth = side(a, b, r.x0, r.y1);
-    let above = first > 0 || second > 0 || third > 0 || fourth > 0;
-    let below = first < 0 || second < 0 || third < 0 || fourth < 0;
-    above && below
+    // Not `||`: the translation gives a chain of comparisons no type.
+    any_positive(first, second, third, fourth) && any_negative(first, second, third, fourth)
+}
+
+fn any_positive(a: i64, b: i64, c: i64, d: i64) -> bool {
+    if a > 0 {
+        return true;
+    }
+    if b > 0 {
+        return true;
+    }
+    if c > 0 {
+        return true;
+    }
+    d > 0
+}
+
+fn any_negative(a: i64, b: i64, c: i64, d: i64) -> bool {
+    if a < 0 {
+        return true;
+    }
+    if b < 0 {
+        return true;
+    }
+    if c < 0 {
+        return true;
+    }
+    d < 0
 }
 
 /// The cross product of `b - a` and `(x, y) - a`: its sign says which side of the line the point

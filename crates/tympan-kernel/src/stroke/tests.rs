@@ -239,6 +239,30 @@ fn an_exception_names_a_group_and_excuses_all_of_it() {
 }
 
 #[test]
+fn an_exception_does_not_swap_a_label_and_a_group() {
+    // Label 1 meets group 0; an exception about label 0 and group 1 does not excuse it.
+    let items = vec![
+        label(rect(40 * U, 40 * U, 41 * U, 41 * U)),
+        label(rect(10 * U, 10 * U, 20 * U, 14 * U)),
+    ];
+    let line = stroke(at(2 * U, 12 * U), at(30 * U, 12 * U), U, 0);
+    let mut whole = scene(items, vec![line]);
+    whole.allows = vec![Allow {
+        rule: Rule::LabelOnStroke,
+        a: 0,
+        b: Some(1),
+    }];
+    let pairs: Vec<_> = run(whole).iter().map(|f| (f.rule, f.a, f.b)).collect();
+    assert_eq!(
+        pairs,
+        vec![
+            (Rule::LabelOnStroke, 1, Some(0)),
+            (Rule::UnusedAllow, 0, None),
+        ]
+    );
+}
+
+#[test]
 fn a_stroke_stays_in_the_canvas_and_in_its_box() {
     let area = boxed(rect(10 * U, 10 * U, 90 * U, 90 * U));
     let held = |a: Point, b: Point, group: usize| Stroke {

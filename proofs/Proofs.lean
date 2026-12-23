@@ -11,3 +11,5 @@ import Proofs.Route
 import Proofs.Scan
 import Proofs.Sound
 import Proofs.Std
+import Proofs.Stroke
+import Proofs.StrokeGeom
