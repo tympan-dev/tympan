@@ -423,6 +423,26 @@ fn an_accent_sits_over_its_letter_and_takes_its_dot() {
 }
 
 #[test]
+fn a_script_takes_the_heavier_form_only_where_it_is_set_small() {
+    let script = |size: i32| {
+        let formula = fonts()
+            .formula("x^2", &MathStyle { size, ..style(0) })
+            .expect("x^2");
+        formula.glyphs[1].glyph
+    };
+    let plain = |size: i32| {
+        let formula = fonts()
+            .formula("2", &MathStyle { size, ..style(0) })
+            .expect("2");
+        formula.glyphs[0].glyph
+    };
+    // Scripts are 60% of the label: 19 units give 11.4, 20 give 12.
+    assert!(script(19 * 1024) != plain(19 * 1024));
+    assert_eq!(script(20 * 1024), plain(20 * 1024));
+    assert_eq!(script(48 * 1024), plain(48 * 1024));
+}
+
+#[test]
 fn a_subscript_sits_as_low_after_a_word_as_after_a_letter() {
     let low = |source: &str| set(source).glyphs.last().map(|g| g.y);
     for word in [

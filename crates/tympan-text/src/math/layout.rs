@@ -140,6 +140,10 @@ struct Setter<'a> {
     plain_signs: bool,
 }
 
+/// A script set at this em or larger, twelve scene units, is the plain glyph shrunk: the
+/// heavier forms hold up small print and look bold beside it at a title's size.
+const HEAVY_BELOW: i64 = 12 * 1024;
+
 /// The bold letters and digits of `\mathbf`, which are heavy as they are.
 fn bold_alphabet(c: char) -> bool {
     matches!(c, '\u{1d400}'..='\u{1d433}' | '\u{1d6a8}'..='\u{1d6e1}' | '\u{1d7ce}'..='\u{1d7d7}')
@@ -212,8 +216,9 @@ impl Setter<'_> {
     }
 
     /// Which of the font's script forms draws `text`: 0 is the plain glyph, 1 and 2 are drawn
-    /// for scripts, each heavier than the last. A bold label takes them at full size, where
-    /// the first matches its letters' weight and the second its signs'.
+    /// for scripts, each heavier than the last. A script takes them only where it is really
+    /// set small ([`HEAVY_BELOW`]). A bold label takes them at full size, where the first
+    /// matches its letters' weight and the second its signs'.
     fn form(&self, text: &str, style: Style) -> u8 {
         let sign = !text.starts_with(char::is_alphanumeric);
         let step = if !self.bold || text.starts_with(bold_alphabet) || sign && self.plain_signs {
@@ -223,6 +228,9 @@ impl Setter<'_> {
         } else {
             1
         };
+        if !self.bold && self.em(style) >= HEAVY_BELOW {
+            return 0;
+        }
         style.level.saturating_add(step).min(2)
     }
 
