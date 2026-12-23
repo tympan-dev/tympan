@@ -949,9 +949,10 @@ fn measured_box<'a>(
     let size = |from: i32, to: i32| sub(i64::from(to), i64::from(from)).max(0);
     let symbol_width = symbol.map_or(0, |s| size(s.bounds.x0, s.bounds.x1));
     let symbol_height = symbol.map_or(0, |s| size(s.bounds.y0, s.bounds.y1));
-    // The model gives no symbol spacing: half the side padding reads as one group.
+    // The model gives no symbol spacing: half the side padding reads as one group. A kit with
+    // little or none still parts a symbol from its words.
     let symbol_gap = if symbol.is_some() && !caption.is_empty() {
-        half(i64::from(style.padding.left).max(0))
+        half(i64::from(style.padding.left).max(0)).max(LEAST_SYMBOL_GAP)
     } else {
         0
     };
@@ -1038,6 +1039,10 @@ pub(crate) fn there(subunits: i64) -> String {
 }
 
 const PER_UNIT: u64 = 1024;
+
+/// The least room between a symbol and its words, in sub-units: four units, so that neither the
+/// stroke of a symbol nor a glyph that starts left of its origin reaches across.
+const LEAST_SYMBOL_GAP: i64 = 4 * 1024;
 const _: () = assert!(SUBUNITS_PER_UNIT == 1024);
 
 /// `subunits` in units, its hundredths rounded by `round` from hundredths of sub-units.

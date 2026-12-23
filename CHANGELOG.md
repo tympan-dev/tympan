@@ -15,6 +15,19 @@ on Linux x86_64 only.
   and a kit names its math font in `[math]`
   ([#95](https://github.com/tympan-dev/tympan/issues/95)).
 
+### Fixed
+
+- A symbol and its words that came to touch at a snapped width were reported `ok`, most easily
+  with a kit of little or no side padding; in a container's heading the symbol's strokes, rounded
+  to whole pixels, were not looked at. Such a width is now X002, and a symbol always stands at
+  least four units from its words, whatever the padding
+  ([#208](https://github.com/tympan-dev/tympan/issues/208)).
+- Words, a symbol or a box inside were drawn across the round corner of a box, and reported
+  `ok`, where the radius was large beside the padding. A kit whose corner reaches into a box
+  style's padding is now refused (K009, naming the least padding, with a tried fix), and so is a
+  container whose own `padding` lets something cross, as `padding = 0` does with the built-in
+  kit ([#215](https://github.com/tympan-dev/tympan/issues/215)).
+
 ## [0.1.0]
 
 The first release: checked diagrams and charts from a TOML file, as SVG, PNG and GIF. What it
