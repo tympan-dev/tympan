@@ -25,16 +25,18 @@ agent that cannot see the figure still knows exactly what does not fit.
 **Early: boxes, containers and edges between neighbours draw.** `tympan render figure.toml -o
 figure.svg` lays out a grid of boxes and containers with the built-in kit's fonts, routes the
 edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
-`tympan check figure.toml` prints the JSON report alone. Where the layout is not what you want,
-you can place it by hand: track sizes and gaps, box sizes, alignment and offsets, ports, lanes,
-waypoints and label nudges, each still checked. `[figure.target]` is not checked yet, and a
-figure that asks for it is refused. Still to come: that, PNG and suggested fixes.
+`tympan check figure.toml` prints the JSON report alone. `-o figure.png --width 830` writes a PNG
+snapped to whole pixels for that width, and `-o figure.gif` traces the edges in turn. Where the
+layout is not what you want, you can place it by hand: track sizes and gaps, box sizes, alignment
+and offsets, ports, lanes, waypoints and label nudges, each still checked. `[figure.target]` is
+not checked yet, and a figure that asks for it is refused. Still to come: that and suggested fixes.
 Nothing is released. Follow the
 [0.1.0 milestone](https://github.com/tympan-dev/tympan/milestone/1). Website:
 <https://tympan-dev.github.io>.
 
 ```console
 $ cargo run -p tympan -- render examples/boxes.toml -o boxes.svg
+$ cargo run -p tympan -- render examples/boxes.toml -o boxes.png --width 830
 $ cargo run -p tympan -- check examples/boxes.toml --format text
 examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 670 x 316
 $ cargo run -p tympan -- explain G004

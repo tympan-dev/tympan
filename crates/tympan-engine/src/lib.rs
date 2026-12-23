@@ -2,12 +2,14 @@
 //!
 //! [`run`] is the whole of it: bytes in, a report and perhaps an artifact out. Its parts are the
 //! report ([`report`]), the catalogue of codes ([`catalogue`]), the mapping from kernel findings
-//! to diagnostics ([`findings`]) and the author's exceptions ([`allows`]). No fix is tried yet.
+//! to diagnostics ([`findings`]) and the author's exceptions ([`allows`]). A PNG or a snapped SVG
+//! is checked a second time on the pixel grid. No fix is tried yet.
 
 pub mod allows;
 pub mod catalogue;
 pub mod findings;
 mod pipeline;
+mod raster;
 pub mod report;
 
 pub use pipeline::{Options, Outcome, VERSION, Want, failure, judge, run};

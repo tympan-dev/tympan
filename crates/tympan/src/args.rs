@@ -2,13 +2,13 @@
 //! dependency.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The help text.
 pub const USAGE: &str = "\
 usage:
   tympan check FIGURE [options]            report only
-  tympan render FIGURE -o OUT.svg [options]
+  tympan render FIGURE -o OUT.svg|OUT.png|OUT.gif [options]
   tympan explain CODE                      the catalogue entry for a diagnostic code
   tympan --version | --help
 
@@ -18,6 +18,9 @@ options:
   --format json|text  how the report is printed (default: json)
   --geometry          add where every item was placed (json only)
   --deny-warnings     warnings fail the run
+  --width PX          png, gif: the width in pixels (default: one to a scene unit)
+  --scale N           png, gif: device pixels to one of --width (default: 1)
+  --snap-width PX     svg: put the rules on whole pixels at this width
 
 exit status: 0 the figure passed, 1 it has findings, 2 the input could not be used.
 ";
@@ -30,12 +33,25 @@ pub enum Format {
     Text,
 }
 
+/// What `render` writes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Output {
+    /// An SVG, snapped for a width when one is given.
+    Svg { snap_width: Option<u32> },
+    /// A PNG.
+    Png { width: Option<u32>, scale: u32 },
+    /// An animated GIF.
+    Gif { width: Option<u32>, scale: u32 },
+}
+
 /// A run of `check` or `render`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Job {
     pub figure: PathBuf,
     /// The file to draw; absent for `check`.
     pub out: Option<PathBuf>,
+    /// The form of `out`; absent for `check`.
+    pub output: Option<Output>,
     pub kit: Option<PathBuf>,
     /// Empty when not given.
     pub theme: String,
@@ -90,6 +106,7 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
     let mut kit = None;
     let mut theme = None;
     let mut format = None;
+    let (mut width, mut scale, mut snap_width) = (None, None, None);
     let mut geometry = false;
     let mut deny_warnings = false;
     let mut options = true;
@@ -123,6 +140,9 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
                 };
                 once(name, &mut format, given)?;
             }
+            "--width" if render => once(name, &mut width, count(name, &value()?)?)?,
+            "--scale" if render => once(name, &mut scale, count(name, &value()?)?)?,
+            "--snap-width" if render => once(name, &mut snap_width, count(name, &value()?)?)?,
             "--geometry" if joined.is_none() => geometry = true,
             "--deny-warnings" if joined.is_none() => deny_warnings = true,
             _ => {
@@ -135,18 +155,12 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
     }
     let figure = figure.ok_or("No figure file was given.")?;
     if render && out.is_none() {
-        return Err("'render' needs the file to write: -o OUT.svg.".to_owned());
+        return Err("'render' needs the file to write: -o OUT.svg, OUT.png or OUT.gif.".to_owned());
     }
-    if let Some(out) = &out
-        && !out
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
-    {
-        return Err(format!(
-            "This version of Tympan writes SVG only, and '{}' does not end in .svg.",
-            out.display()
-        ));
-    }
+    let output = match &out {
+        Some(out) => Some(output_of(out, width, scale, snap_width)?),
+        None => None,
+    };
     let format = format.unwrap_or_default();
     if geometry && format == Format::Text {
         return Err("'--geometry' is part of the JSON report only.".to_owned());
@@ -154,12 +168,58 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
     Ok(Command::Run(Job {
         figure,
         out,
+        output,
         kit,
         theme: theme.unwrap_or_default(),
         format,
         geometry,
         deny_warnings,
     }))
+}
+
+/// The form of `out`, by its extension, and the sizes that go with it.
+fn output_of(
+    out: &Path,
+    width: Option<u32>,
+    scale: Option<u32>,
+    snap_width: Option<u32>,
+) -> Result<Output, String> {
+    let is = |extension: &str| {
+        out.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+    };
+    if is("svg") {
+        if width.is_some() || scale.is_some() {
+            return Err(
+                "'--width' and '--scale' are for PNG; an SVG takes '--snap-width'.".to_owned(),
+            );
+        }
+        Ok(Output::Svg { snap_width })
+    } else if is("png") || is("gif") {
+        if snap_width.is_some() {
+            return Err("'--snap-width' is for SVG; a PNG or a GIF takes '--width'.".to_owned());
+        }
+        let scale = scale.unwrap_or(1);
+        Ok(if is("gif") {
+            Output::Gif { width, scale }
+        } else {
+            Output::Png { width, scale }
+        })
+    } else {
+        Err(format!(
+            "Tympan writes SVG, PNG and GIF, and '{}' ends in none of .svg, .png and .gif.",
+            out.display()
+        ))
+    }
+}
+
+/// A whole number of at least 1.
+fn count(name: &str, value: &OsString) -> Result<u32, String> {
+    value
+        .to_str()
+        .and_then(|v| v.parse().ok())
+        .filter(|&n| n > 0)
+        .ok_or_else(|| format!("'{name}' is a whole number of at least 1."))
 }
 
 fn once<T>(what: &str, slot: &mut Option<T>, value: T) -> Result<(), String> {
@@ -194,6 +254,42 @@ mod tests {
     }
 
     #[test]
+    fn the_output_follows_the_file_name() {
+        let output = |line: &str| match parsed(line) {
+            Ok(Command::Run(job)) => job.output,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            output("render a.toml -o b.PNG --width 830 --scale=2"),
+            Some(Output::Png {
+                width: Some(830),
+                scale: 2
+            })
+        );
+        assert_eq!(
+            output("render a.toml -o b.png"),
+            Some(Output::Png {
+                width: None,
+                scale: 1
+            })
+        );
+        assert_eq!(
+            output("render a.toml -o b.svg --snap-width 830"),
+            Some(Output::Svg {
+                snap_width: Some(830)
+            })
+        );
+        assert_eq!(
+            output("render a.toml -o b.gif --width 600"),
+            Some(Output::Gif {
+                width: Some(600),
+                scale: 1
+            })
+        );
+        assert_eq!(output("check a.toml"), None);
+    }
+
+    #[test]
     fn what_cannot_be_used_is_refused() {
         for line in [
             "draw a.toml",
@@ -205,7 +301,14 @@ mod tests {
             "check a.toml --geometry --format text",
             "check a.toml --width 800",
             "render a.toml",
-            "render a.toml -o b.png",
+            "render a.toml -o b.apng",
+            "render a.toml -o b.gif --snap-width 800",
+            "render a.toml -o b.png --width 0",
+            "render a.toml -o b.png --width 8.5",
+            "render a.toml -o b.png --snap-width 800",
+            "render a.toml -o b.svg --width 800",
+            "render a.toml -o b.svg --scale 2",
+            "render a.toml -o b.png --width 1 --width 2",
             "render a.toml -o b.toml",
             "render a.toml -o b.svg -o c.svg",
             "explain",

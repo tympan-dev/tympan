@@ -213,8 +213,13 @@ fn a_route_runs_through_its_waypoints() {
         .map(|&(x, y)| (x / U, y / U))
         .collect();
     assert_eq!(units, [(40, 76), (40, 100), (150, 100), (150, 82)]);
-    // The canvas was not asked to grow for them, and the checker says so.
+    // Outside the canvas, which does not grow for them, and the checker says so.
+    assert_eq!(placed.scene().canvas.y1, 100 * U);
     assert!(!findings(&placed).is_empty());
+    // Inside it, the margin of 24 is kept below the line.
+    let inside = place(through(&[(40, 99), (150, 99)]));
+    assert_eq!(inside.scene().canvas.y1, (99 + 24) * U);
+    assert!(findings(&inside).is_empty());
     let off = refused(through(&[(100, 100)]));
     assert_eq!(off[0].code(), Code::S017, "{off:?}");
     let short = refused(through(&[(40, 79), (150, 79)]));

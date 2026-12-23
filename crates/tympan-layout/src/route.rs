@@ -2441,6 +2441,34 @@ fn containers(measured: &Measured<'_>, out: &Out) -> BTreeSet<usize> {
         .collect()
 }
 
+/// The canvas with the kit's margin to the right of and below the lines that run through
+/// waypoints, as every other line has it. A waypoint outside the canvas does not grow it: it is
+/// more likely a slip than a wish, and the checker reports it.
+fn around_waypoints(
+    measured: &Measured<'_>,
+    canvas: Rect,
+    plans: &[Plan<'_>],
+    geometry: &Geometry,
+) -> Rect {
+    let margin = crate::place::Sides::new(measured.kit.spacing.margin, 0);
+    let (right, bottom) = (i64::from(canvas.x1), i64::from(canvas.y1));
+    let mut grown = canvas;
+    for (plan, points) in plans.iter().zip(&geometry.points) {
+        if plan.decl.via.is_none() {
+            continue;
+        }
+        for &(x, y) in points.iter().flatten() {
+            if x < right {
+                grown.x1 = grown.x1.max(to_i32(up_whole(add(x, margin.right))));
+            }
+            if y < bottom {
+                grown.y1 = grown.y1.max(to_i32(up_whole(add(y, margin.bottom))));
+            }
+        }
+    }
+    grown
+}
+
 /// Puts every edge's label beside its route, in the order of the edges.
 fn label(
     measured: &Measured<'_>,
@@ -2451,7 +2479,7 @@ fn label(
     routed: &[usize],
 ) -> Result<(), Vec<Diagnostic>> {
     let mut found = Vec::new();
-    let mut canvas = arrangement.canvas;
+    let mut canvas = around_waypoints(measured, arrangement.canvas, plans, geometry);
     let mut nudged = Vec::new();
     for (edge, &p) in routed.iter().enumerate() {
         let Some(plan) = plans.get(p) else { continue };

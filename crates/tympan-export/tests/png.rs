@@ -1,0 +1,302 @@
+//! The PNG writer on small drawings made by hand: solid rules, concentric bends, symmetric
+//! arrowheads, the limits.
+
+use tympan_export::{ExportError, png, size, snapped};
+use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::geom::{Point, Rect};
+use tympan_model::kit::{Rgb8, Stroke};
+use tympan_model::text::{FontInstance, Outline, Outlines};
+
+/// One device pixel of a snapped drawing.
+const PX: i32 = 1024;
+
+const PAPER: Rgb8 = Rgb8 {
+    r: 255,
+    g: 255,
+    b: 255,
+};
+const INK: Rgb8 = Rgb8 {
+    r: 40,
+    g: 60,
+    b: 90,
+};
+const FILL: Rgb8 = Rgb8 {
+    r: 200,
+    g: 220,
+    b: 240,
+};
+
+struct NoText;
+
+impl Outlines for NoText {
+    fn outline(&self, _: FontInstance, _: u16) -> Option<Outline> {
+        None
+    }
+}
+
+struct Image {
+    width: usize,
+    data: Vec<u8>,
+}
+
+impl Image {
+    fn at(&self, x: usize, y: usize) -> Rgb8 {
+        let at = (y * self.width + x) * 3;
+        Rgb8 {
+            r: self.data[at],
+            g: self.data[at + 1],
+            b: self.data[at + 2],
+        }
+    }
+}
+
+fn drawing(width: i32, height: i32, ops: Vec<OpKind>) -> Drawing {
+    Drawing {
+        width,
+        height,
+        background: PAPER,
+        ops: ops.into_iter().map(|kind| Op { item: 0, kind }).collect(),
+    }
+}
+
+fn decode(bytes: &[u8]) -> Image {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+        .read_info()
+        .unwrap();
+    let mut data = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut data).unwrap();
+    assert_eq!(
+        (info.color_type, info.bit_depth),
+        (png::ColorType::Rgb, png::BitDepth::Eight)
+    );
+    assert!(reader.info().srgb.is_some(), "an sRGB chunk");
+    Image {
+        width: info.width as usize,
+        data,
+    }
+}
+
+fn drawn(px: &Drawing) -> Image {
+    decode(&png(px, &NoText).unwrap())
+}
+
+#[test]
+fn a_border_is_solid_pixels_of_one_colour_with_nothing_beside_it() {
+    let rect = Rect {
+        x0: 4 * PX,
+        y0: 4 * PX,
+        x1: 36 * PX,
+        y1: 30 * PX,
+    };
+    let image = drawn(&drawing(
+        40 * PX,
+        34 * PX,
+        vec![OpKind::Rect {
+            rect,
+            radius: 6 * PX,
+            fill: Some(FILL),
+            stroke: Some(Stroke {
+                color: INK,
+                width: 2 * PX,
+            }),
+        }],
+    ));
+    let column: Vec<Rgb8> = (2..8).map(|y| image.at(20, y)).collect();
+    assert_eq!(column, [PAPER, PAPER, INK, INK, FILL, FILL]);
+    let row: Vec<Rgb8> = (32..38).map(|x| image.at(x, 17)).collect();
+    assert_eq!(row, [FILL, FILL, INK, INK, PAPER, PAPER]);
+}
+
+/// A route that goes down and then right, `width` pixels wide, its centre lines on the grid.
+fn bent(width: i32) -> Image {
+    // For an odd width the centre line is on the middle of a pixel.
+    let half = PX / 2 * (width % 2);
+    let at = |x: i32, y: i32| Point {
+        x: x * PX + half,
+        y: y * PX + half,
+    };
+    drawn(&drawing(
+        40 * PX,
+        40 * PX,
+        vec![OpKind::Route {
+            points: vec![at(10, 2), at(10, 30), at(38, 30)],
+            radius: 9 * PX,
+            width: width * PX,
+            color: INK,
+        }],
+    ))
+}
+
+#[test]
+fn a_bend_has_one_width_and_mirrors_about_its_diagonal() {
+    for width in [1, 2, 3, 4] {
+        let image = bent(width);
+        let low = (10 * 2 + width % 2 - width) / 2;
+        let across = (30 * 2 + width % 2 - width) / 2;
+        for k in 0..width {
+            let (x, y) = ((low + k) as usize, (across + k) as usize);
+            assert_eq!(image.at(x, 8), INK, "{width}: the leg going down");
+            assert_eq!(image.at(30, y), INK, "{width}: the leg going right");
+        }
+        assert_eq!(image.at(low as usize - 1, 8), PAPER, "{width}");
+        assert_eq!(image.at((low + width) as usize, 8), PAPER, "{width}");
+        assert_eq!(image.at(30, across as usize - 1), PAPER, "{width}");
+        assert_eq!(image.at(30, (across + width) as usize), PAPER, "{width}");
+        // The turn's centre line x = 10 and y = 30 swap under (x, y) -> (40 - y, 40 - x).
+        let shift = width % 2;
+        for x in 0..20 {
+            for y in 20..40 {
+                let (u, v) = (39 + shift - y, 39 + shift - x);
+                if !(0..40).contains(&u) || !(0..40).contains(&v) {
+                    continue;
+                }
+                let (a, b) = (
+                    image.at(x as usize, y as usize),
+                    image.at(u as usize, v as usize),
+                );
+                assert!(
+                    a.r.abs_diff(b.r) <= 8,
+                    "{width}: ({x}, {y}) {} and ({u}, {v}) {}",
+                    a.r,
+                    b.r
+                );
+            }
+        }
+    }
+}
+
+/// An edge of 1 or 2 units with its arrowhead, on a canvas 120 units wide.
+fn arrow(line: i32) -> Drawing {
+    let unit = 1024;
+    let tip = Point {
+        x: 100 * unit + 300,
+        y: 20 * unit + 100,
+    };
+    let base = Point {
+        x: tip.x - 12 * unit,
+        y: tip.y,
+    };
+    let wing = |sign: i32| Point {
+        x: base.x,
+        y: base.y + sign * 5 * unit,
+    };
+    drawing(
+        120 * unit,
+        40 * unit,
+        vec![
+            OpKind::Route {
+                points: vec![Point { x: 0, y: tip.y }, base],
+                radius: 0,
+                width: line,
+                color: INK,
+            },
+            OpKind::Polygon {
+                points: vec![tip, wing(1), wing(-1)],
+                fill: INK,
+            },
+        ],
+    )
+}
+
+#[test]
+fn an_arrowhead_is_symmetric_about_its_line_at_every_size() {
+    for line in [1024, 2048] {
+        for pixels in 40..300 {
+            let px = snapped(&arrow(line), 120 * 1024, pixels).unwrap();
+            let OpKind::Route { points, width, .. } = &px.ops[0].kind else {
+                panic!("a route");
+            };
+            let (centre, n) = (points[0].y, width / PX);
+            // The line is whole pixels about its centre.
+            assert_eq!((centre - n * PX / 2) % PX, 0, "{pixels}");
+            let OpKind::Polygon { points, .. } = &px.ops[1].kind else {
+                panic!("a head");
+            };
+            assert_eq!(points[0].y, centre, "{pixels}");
+            assert_eq!(points[1].y - centre, centre - points[2].y, "{pixels}");
+            // The base stands on pixel edges.
+            assert!(points.iter().all(|p| p.x % PX == 0), "{pixels}");
+            assert_eq!(points[1].y % PX, 0, "{pixels}");
+
+            let image = drawn(&px);
+            let (mid, height) = (centre as usize, px.height as usize / 1024);
+            for x in 0..pixels as usize {
+                // Rows mirrored about the line's middle, in half pixels.
+                for y in 0..height {
+                    let Some(other) = (2 * mid / 1024).checked_sub(y + 1) else {
+                        continue;
+                    };
+                    if other < height {
+                        let (a, b) = (image.at(x, y), image.at(x, other));
+                        assert!(a.r.abs_diff(b.r) <= 2, "{pixels}: ({x}, {y}) {a:?} {b:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn equal_strokes_stay_equal() {
+    let box_at = |x: i32| OpKind::Rect {
+        rect: Rect {
+            x0: x,
+            y0: 1000,
+            x1: x + 20_000,
+            y1: 20_000,
+        },
+        radius: 0,
+        fill: None,
+        stroke: Some(Stroke {
+            color: INK,
+            width: 1536,
+        }),
+    };
+    let source = drawing(
+        200_000,
+        30_000,
+        (0..7).map(|k| box_at(k * 27_137)).collect(),
+    );
+    for pixels in [50, 101, 137, 260] {
+        let px = snapped(&source, source.width, pixels).unwrap();
+        let widths: Vec<i32> = px
+            .ops
+            .iter()
+            .map(|op| match &op.kind {
+                OpKind::Rect {
+                    stroke: Some(s), ..
+                } => s.width,
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert!(
+            widths
+                .iter()
+                .all(|&w| w == widths[0] && w % PX == 0 && w > 0)
+        );
+    }
+}
+
+#[test]
+fn the_limits_are_of_each_side_and_of_the_whole() {
+    assert_eq!(size(100, 50, 830), Ok((830, 415)));
+    assert_eq!(size(2, 3, 1), Ok((1, 2)));
+    assert_eq!(size(100, 100, 8000), Ok((8000, 8000)));
+    for (width, height, pixels) in [(100, 1, 16_385), (1, 100, 200), (100, 100, 8001)] {
+        assert!(
+            matches!(
+                size(width, height, pixels),
+                Err(ExportError::TooLarge { .. })
+            ),
+            "{width} x {height} at {pixels}"
+        );
+    }
+    assert_eq!(size(1000, 1, 100), Err(ExportError::TooSmall));
+    assert_eq!(size(100, 100, 0), Err(ExportError::TooSmall));
+}
+
+#[test]
+fn the_same_drawing_gives_the_same_bytes() {
+    let px = snapped(&arrow(2048), 120 * 1024, 333).unwrap();
+    assert_eq!(png(&px, &NoText).unwrap(), png(&px, &NoText).unwrap());
+}

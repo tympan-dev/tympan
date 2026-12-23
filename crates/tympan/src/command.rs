@@ -9,7 +9,7 @@ use tympan_engine::{
     catalogue, failure, report, run,
 };
 
-use crate::args::{self, Command, Format, Job, USAGE};
+use crate::args::{self, Command, Format, Job, Output, USAGE};
 use crate::files::{self, DirKit};
 use crate::human;
 
@@ -132,10 +132,14 @@ fn carry_out(job: &Job) -> Printed {
     };
     let options = Options {
         theme: &job.theme,
-        want: if job.out.is_some() {
-            Want::Svg
-        } else {
-            Want::ReportOnly
+        want: match job.output {
+            None => Want::ReportOnly,
+            Some(Output::Svg { snap_width: None }) => Want::Svg,
+            Some(Output::Svg {
+                snap_width: Some(width),
+            }) => Want::SnappedSvg { width },
+            Some(Output::Png { width, scale }) => Want::Png { width, scale },
+            Some(Output::Gif { width, scale }) => Want::Gif { width, scale },
         },
         geometry: job.geometry,
     };
@@ -150,13 +154,19 @@ fn carry_out(job: &Job) -> Printed {
                 out.display()
             ));
         }
-        if let Some(canvas) = outcome.report.canvas() {
+        let format = match job.output {
+            Some(Output::Png { .. }) => Some(ArtifactFormat::Png),
+            Some(Output::Svg { .. }) => Some(ArtifactFormat::Svg),
+            Some(Output::Gif { .. }) => Some(ArtifactFormat::Gif),
+            None => None,
+        };
+        if let (Some(format), Some(size)) = (format, outcome.size) {
             // The report is `ok`, so it takes the artifact.
             let recorded = outcome.report.add_artifact(Artifact {
                 path: out.to_string_lossy().into_owned(),
-                format: ArtifactFormat::Svg,
-                width: canvas.width,
-                height: canvas.height,
+                format,
+                width: size.width,
+                height: size.height,
             });
             debug_assert!(recorded);
         }

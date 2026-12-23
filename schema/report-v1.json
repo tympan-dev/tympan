@@ -317,7 +317,8 @@
         "format": {
           "enum": [
             "svg",
-            "png"
+            "png",
+            "gif"
           ]
         },
         "width": {
