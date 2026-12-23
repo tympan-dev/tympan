@@ -118,6 +118,8 @@ pub(crate) struct Port {
 pub(crate) struct SidePorts {
     /// The whole side.
     pub side: (i64, i64),
+    /// The stretch of it that the box's outline lets lines end on.
+    pub within: (i64, i64),
     /// The part ports may use: clear of the rounded corners.
     pub usable: (i64, i64),
     pub ports: Vec<Port>,
@@ -128,7 +130,7 @@ pub(crate) struct SidePorts {
 impl SidePorts {
     /// `wanted` holds what the author asked for each port, in port order.
     pub(crate) fn spread(
-        side: (i64, i64),
+        (side, within): ((i64, i64), (i64, i64)),
         inset: i64,
         apart: i64,
         wanted: &[Option<PortAt>],
@@ -136,13 +138,14 @@ impl SidePorts {
         let (start, end) = side;
         let length = sub(end, start);
         let middle = floor_whole(add(start, half(length)));
-        let mut usable = (add(start, inset), sub(end, inset));
+        let (first, across) = (within.0, sub(within.1, within.0));
+        let mut usable = (add(within.0, inset), sub(within.1, inset));
         if usable.0 > usable.1 {
             usable = (middle, middle);
         }
         let count = i64::try_from(wanted.len()).unwrap_or(i64::MAX);
         let slots = add(count, 1);
-        let crowded = quotient(length, slots) < apart;
+        let crowded = quotient(across, slots) < apart;
         let ports = wanted
             .iter()
             .zip(0_i64..)
@@ -151,7 +154,7 @@ impl SidePorts {
                     let room = sub(usable.1, usable.0);
                     add(usable.0, quotient(room.saturating_mul(i), sub(count, 1)))
                 } else {
-                    add(start, quotient(length.saturating_mul(add(i, 1)), slots))
+                    add(first, quotient(across.saturating_mul(add(i, 1)), slots))
                 };
                 // An offset is exact; a share of the side is taken to a whole unit.
                 let asked = match want {
@@ -173,6 +176,7 @@ impl SidePorts {
             .collect();
         SidePorts {
             side,
+            within,
             usable,
             ports,
             apart,

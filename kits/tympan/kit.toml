@@ -16,7 +16,8 @@
 # gets its fill at one lightness and its text at one lightness (in OKLCH), so no hue shouts,
 # and every text passes WCAG AA on its own fill and on paper. Lines keep the full hue. Red,
 # green, pink and cyan were chosen for distance from each other and from the older four, also as
-# the colour blind see them (crates/tympan-kit/tests/kit.rs holds both).
+# the colour blind see them. Iris leans darker and violet, blue lighter, so that the two hold
+# apart too (crates/tympan-kit/tests/kit.rs holds it all).
 #
 # The dark theme has the same hues from the same bases, not inverted colours: a deep blue-black
 # paper (a step off the black of a dark page, so the figure reads as a sheet), fills a small
@@ -182,7 +183,7 @@ fill = { lightness = 0.96, chroma = 0.2 }
 text = { lightness = 0.38, chroma = 0.62 }
 
 [theme.light.color.iris]
-base = "#7846ED"
+base = "#6D37DF"
 
 [theme.light.color.orange]
 base = "#ED6F14"
@@ -191,7 +192,7 @@ base = "#ED6F14"
 base = "#00A887"
 
 [theme.light.color.blue]
-base = "#2470FA"
+base = "#1E79FF"
 
 [theme.light.color.red]
 base = "#D02940"
@@ -225,7 +226,8 @@ line = { lightness = 0.70, chroma = 0.92 }
 text = { lightness = 0.85, chroma = 0.5 }
 
 [theme.dark.color.iris]
-base = "#7846ED"
+base = "#6D37DF"
+line = "#A772FD"
 
 [theme.dark.color.orange]
 base = "#ED6F14"
@@ -237,7 +239,8 @@ base = "#00A887"
 line = "oklch(0.72 0.12 172)"
 
 [theme.dark.color.blue]
-base = "#2470FA"
+base = "#1E79FF"
+line = "#7CAEFF"
 
 [theme.dark.color.red]
 base = "#D02940"

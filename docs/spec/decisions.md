@@ -40,6 +40,9 @@ Also settled with the owner in the same discussion:
   are named at their line ends, with horizontal gridlines only and no frame.
 - **Math** (owner, 2026-12-23): math in labels is wanted, as a nice-to-have, after emphasis and
   code (#95).
+- **Iris and blue** (owner, 2026-12-23): iris is darker and more violet and blue lighter, so that
+  the two are told apart, also by colour-blind readers. Figures in those hues change shade and
+  nothing else (#108, [vocabulary](../rfcs/2026-12-23-vocabulary.md)).
 - **Delegation.** Agents working on Tympan may accept RFCs, merge, and manage issues and
   milestones. The owner can overrule.
 
