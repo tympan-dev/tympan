@@ -1,0 +1,187 @@
+//! Carrying out a command: what is printed and the exit status.
+
+use std::any::Any;
+use std::ffi::OsString;
+use std::panic::{UnwindSafe, catch_unwind};
+
+use tympan_engine::{
+    Artifact, Code, Format as ArtifactFormat, KitFiles, Options, Report, Severity, VERSION, Want,
+    catalogue, failure, report, run,
+};
+
+use crate::args::{self, Command, Format, Job, USAGE};
+use crate::files::{self, DirKit};
+use crate::human;
+
+/// What goes to standard output, and the exit status.
+#[derive(Debug)]
+pub struct Printed {
+    pub out: Vec<u8>,
+    pub status: u8,
+}
+
+/// Runs `body`, turning a panic into an `I001` report.
+pub fn guarded(body: impl FnOnce() -> Printed + UnwindSafe) -> Printed {
+    catch_unwind(body).unwrap_or_else(|panic| {
+        let what = said(panic.as_ref());
+        let message = format!("Tympan stopped on an internal error, which is a bug: {what}.");
+        refused("", message)
+    })
+}
+
+/// The message of a panic.
+fn said(panic: &(dyn Any + Send)) -> &str {
+    panic
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| panic.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("no message")
+}
+
+/// A JSON report of a run that could not be carried out.
+fn refused(file_name: &str, message: String) -> Printed {
+    printed(
+        &failure(file_name, Code::I001, message),
+        Format::Json,
+        false,
+    )
+}
+
+pub fn execute(arguments: Vec<OsString>) -> Printed {
+    match args::parse(arguments) {
+        Ok(Command::Help) => text(USAGE.to_owned()),
+        Ok(Command::Version) => text(format!("tympan {VERSION}\n")),
+        Ok(Command::Explain(code)) => explain(&code),
+        Ok(Command::Run(job)) => carry_out(&job),
+        Err(message) => refused("", message),
+    }
+}
+
+fn text(out: String) -> Printed {
+    Printed {
+        out: out.into_bytes(),
+        status: 0,
+    }
+}
+
+fn explain(code: &str) -> Printed {
+    match (Code::parse(code), catalogue::explain(code)) {
+        (Some(parsed), Some(description)) => text(format!(
+            "{parsed} {}\n\n{description}\n",
+            catalogue::slug(parsed)
+        )),
+        _ => refused(
+            "",
+            format!("There is no diagnostic code '{code}' in the catalogue."),
+        ),
+    }
+}
+
+/// 0 passed, 1 findings, 2 unusable input.
+fn status(report: &Report, deny_warnings: bool) -> u8 {
+    if report.ok() {
+        return u8::from(deny_warnings && report.counts().warning > 0);
+    }
+    report
+        .diagnostics()
+        .iter()
+        .filter(|d| d.severity() == Severity::Error)
+        .map(|d| d.code().class().exit_status())
+        .max()
+        .unwrap_or(2)
+}
+
+fn printed(report: &Report, format: Format, deny_warnings: bool) -> Printed {
+    let out = match format {
+        Format::Json => report::encode(report),
+        Format::Text => human::render(report).into_bytes(),
+    };
+    Printed {
+        out,
+        status: status(report, deny_warnings),
+    }
+}
+
+fn carry_out(job: &Job) -> Printed {
+    let name = job.figure.to_string_lossy();
+    let fail = |message: String| {
+        printed(
+            &failure(&name, Code::I001, message),
+            job.format,
+            job.deny_warnings,
+        )
+    };
+    let source = match files::read_source(&job.figure) {
+        Ok(source) => source,
+        Err(error) => return fail(format!("The figure could not be read: {error}.")),
+    };
+    if let Some(out) = &job.out
+        && files::same_file(&job.figure, out)
+    {
+        return fail(format!(
+            "The output '{}' is the figure itself; nothing is written over a source.",
+            out.display()
+        ));
+    }
+    let kit = match &job.kit {
+        Some(dir) if !dir.is_dir() => {
+            return fail(format!("'{}' is not a kit directory.", dir.display()));
+        }
+        Some(dir) => Some(DirKit(dir.clone())),
+        None => None,
+    };
+    let options = Options {
+        theme: &job.theme,
+        want: if job.out.is_some() {
+            Want::Svg
+        } else {
+            Want::ReportOnly
+        },
+        geometry: job.geometry,
+    };
+    let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });
+    let mut outcome = run(&name, &source, kit_files, &options);
+
+    let passed = status(&outcome.report, job.deny_warnings) == 0;
+    if let (true, Some(out), Some(bytes)) = (passed, &job.out, &outcome.artifact) {
+        if let Err(error) = files::write_atomic(out, bytes) {
+            return fail(format!(
+                "The output '{}' could not be written: {error}.",
+                out.display()
+            ));
+        }
+        if let Some(canvas) = outcome.report.canvas() {
+            // The report is `ok`, so it takes the artifact.
+            let recorded = outcome.report.add_artifact(Artifact {
+                path: out.to_string_lossy().into_owned(),
+                format: ArtifactFormat::Svg,
+                width: canvas.width,
+                height: canvas.height,
+            });
+            debug_assert!(recorded);
+        }
+    }
+    printed(&outcome.report, job.format, job.deny_warnings)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_is_a_report() {
+        let printed = guarded(|| panic!("boom {}", 7));
+        let out = String::from_utf8(printed.out).unwrap();
+        assert_eq!(printed.status, 2);
+        assert!(out.contains("\"code\": \"I001\"") && out.contains("boom 7"));
+    }
+
+    #[test]
+    fn denied_warnings_fail_a_figure_that_passed() {
+        let mut run = tympan_engine::failure("a.toml", Code::W001, String::new());
+        // Without a scene a report is never `ok`.
+        assert_eq!(status(&run, false), 2);
+        run = tympan_engine::failure("a.toml", Code::G003, String::new());
+        assert_eq!(status(&run, false), 1);
+    }
+}

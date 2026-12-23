@@ -1,0 +1,96 @@
+//! `[[allow]]` against a scene ([source and kit RFC, "Declared exceptions"]; decision D4).
+//!
+//! An author names things; the kernel's exceptions name items. One thing may be many items: a
+//! route has a segment for each leg and a mark for each bend, and all of them are `edge[n]`. So
+//! an exception is not expanded to every pair of items its names could mean, most of which the
+//! checker never finds, each then an A001. It is expanded to the violations it actually names:
+//! the scene is checked once without exceptions, every violation that some `[[allow]]` names
+//! becomes one kernel exception, and an `[[allow]]` that names none is A001. The kernel then
+//! checks the scene with those exceptions and remains the one that applies them.
+//!
+//! [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
+
+use tympan_kernel::{Allow, Finding};
+use tympan_model::diag::{Code, Diagnostic};
+use tympan_model::figure::{AllowDecl, Figure};
+use tympan_model::id::{ItemRef, ItemTable};
+
+/// What the exceptions of a figure amount to on one scene.
+#[derive(Debug, Default)]
+pub struct Resolved {
+    /// One kernel exception for each violation that an `[[allow]]` names, in violation order.
+    pub allows: Vec<Allow>,
+    /// One A001 for each `[[allow]]` that names no violation.
+    pub unused: Vec<Diagnostic>,
+}
+
+/// Resolves the figure's exceptions against the violations of its scene, as `check` found them
+/// with no exception in the scene. `items` says what each scene item stands for.
+#[must_use]
+pub fn resolve(figure: &Figure, items: &ItemTable, violations: &[Finding]) -> Resolved {
+    let mut used = vec![false; figure.allows.len()];
+    let mut allows = Vec::new();
+    for violation in violations {
+        let mut named = false;
+        for (decl, used) in figure.allows.iter().zip(&mut used) {
+            if names(decl, items, *violation) {
+                *used = true;
+                named = true;
+            }
+        }
+        if named {
+            allows.push(Allow {
+                rule: violation.rule,
+                a: violation.a,
+                b: violation.b,
+            });
+        }
+    }
+    let unused = figure
+        .allows
+        .iter()
+        .zip(used)
+        .enumerate()
+        .filter(|(_, (_, used))| !used)
+        .map(|(n, (decl, _))| excuses_nothing(figure, n, decl))
+        .collect();
+    Resolved { allows, unused }
+}
+
+/// Whether an exception names this violation: its rule, and its items in either order. An
+/// exception about one thing names only violations about one item, as in the kernel.
+fn names(decl: &AllowDecl, items: &ItemTable, violation: Finding) -> bool {
+    if decl.rule.value.rule() != violation.rule {
+        return false;
+    }
+    let is = |index: usize, item: &ItemRef| items.get(index) == Some(item);
+    let first = &decl.first.value;
+    match (&decl.second, violation.b) {
+        (None, None) => is(violation.a, first),
+        (Some(second), Some(b)) => {
+            let second = &second.value;
+            is(violation.a, first) && is(b, second) || is(violation.a, second) && is(b, first)
+        }
+        (None, Some(_)) | (Some(_), None) => false,
+    }
+}
+
+/// The A001 of `allow[n]`.
+fn excuses_nothing(figure: &Figure, n: usize, decl: &AllowDecl) -> Diagnostic {
+    let quoted = |item: &ItemRef| format!("'{}'", figure.report_id(item));
+    let mut named = quoted(&decl.first.value);
+    if let Some(second) = &decl.second {
+        named = format!("{named} and {}", quoted(&second.value));
+    }
+    let code = Code::of_rule(decl.rule.value.rule());
+    let mut diagnostic = Diagnostic::new(
+        Code::A001,
+        format!("The exception allow[{n}] excuses nothing: there is no {code} finding on {named}."),
+    );
+    diagnostic.subjects.push(figure.subject(
+        Some(&decl.first.value),
+        &format!("allow[{n}]"),
+        decl.span,
+    ));
+    diagnostic
+}

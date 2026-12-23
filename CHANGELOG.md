@@ -5,10 +5,16 @@ pre-release and Linux x86_64 only.
 
 ## [Unreleased]
 
-Nothing a user can run yet: the workspace, the accepted designs and the plan.
+The first render: figures of boxes and containers, without edges.
 
 ### Added
 
+- `tympan check` prints the JSON report of a figure and `tympan render -o FILE.svg` draws it,
+  with `--theme`, `--kit`, `--format text`, `--geometry` and `--deny-warnings`; `tympan explain`
+  prints a catalogue entry. Exit status is 0, 1 or 2, every failure is a report, and a failed
+  run writes nothing. Edges, `align`, `offset` and `[figure.target]` are refused for now. An
+  `[[allow]]` about an edge covers every leg and bend of it
+  ([#17](https://github.com/tympan-dev/tympan/issues/17)).
 - The figure format is read: `tympan-source` turns TOML into the figure model, or into the
   source diagnostics S001 to S017, all found in one run
   ([#10](https://github.com/tympan-dev/tympan/issues/10)).

@@ -109,7 +109,7 @@ description = "A colour is neither a hex nor an OKLCH value. Correct it in the k
 [K005]
 slug = "unsupported-kit-version"
 severity = "error"
-description = "The kit declares a version this Tympan does not read. Use kit = 1."
+description = "The kit file is not a kit this Tympan reads: a TOML syntax error, an unknown key, a wrong type, a missing key, a length that is not exact, or a version other than 1. Correct kit.toml as the message says."
 
 [K006]
 slug = "unknown-theme"
@@ -224,4 +224,4 @@ description = "Snapping to pixels at this export size made a geometry finding. E
 [I001]
 slug = "internal"
 severity = "error"
-description = "Tympan could not finish or could not describe a finding. This is a bug in Tympan: report it with the figure. The figure did not pass."
+description = "Tympan could not finish: the command line could not be used, a file could not be read or written, the figure needs a feature this version does not have, or there is a bug in Tympan. The message says which. The figure did not pass."

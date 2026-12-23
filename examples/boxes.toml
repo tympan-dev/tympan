@@ -1,0 +1,44 @@
+# A seed library through the year: a 2 by 3 grid with one container.
+[figure]
+title = "A seed library through the year"
+alt = "Gardeners and seed swaps supply a seed library. Seeds are dried and sorted, then kept in a vault with shelves for vegetables and flowers, and lent out again at the desk."
+# The vault is taller than two rows of boxes. This row gap lines the outer boxes up with it.
+row_gap = 66
+areas = """
+swaps      drying   vault
+gardeners  desk     vault
+"""
+
+[box.swaps]
+label = "Seed swaps"
+note = "every autumn"
+color = "orange"
+
+[box.drying]
+label = "Drying and sorting"
+note = "about two weeks"
+
+[box.gardeners]
+label = "Gardeners"
+note = "return a handful"
+color = "jade"
+
+[box.desk]
+label = "Lending desk"
+note = "open Saturdays"
+color = "blue"
+
+[box.vault]
+label = "Seed vault"
+areas = """
+vegetables
+flowers
+"""
+
+[box.vegetables]
+label = "Vegetables"
+color = "jade"
+
+[box.flowers]
+label = "Flowers"
+color = "iris"

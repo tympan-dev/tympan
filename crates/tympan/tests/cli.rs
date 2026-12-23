@@ -1,0 +1,228 @@
+//! The real binary: exit statuses, one JSON object on standard output, and files that are
+//! written whole or not at all.
+
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::Value;
+
+#[path = "../../tympan-engine/tests/report_schema_support/mod.rs"]
+mod report_schema_support;
+
+const GOOD: &str = include_str!("../../../examples/boxes.toml");
+/// A box fixed too narrow for its label.
+const OVERFLOW: &str =
+    "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"A label too long for it\"\nwidth = 40\n";
+const EDGE: &str = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n\
+                    [[edge]]\nfrom = \"a\"\nto = \"b\"\n";
+const BEFORE: &[u8] = b"what was there before";
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// An empty directory for one test.
+fn scratch(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    if dir.exists() {
+        fs::remove_dir_all(&dir).unwrap();
+    }
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn tympan(dir: &Path, arguments: &[&str]) -> (i32, Vec<u8>) {
+    let output = Command::new(env!("CARGO_BIN_EXE_tympan"))
+        .args(arguments)
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(
+        output.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    (output.status.code().unwrap(), output.stdout)
+}
+
+/// Standard output as the one report it must be.
+fn report(stdout: &[u8]) -> Value {
+    let text = std::str::from_utf8(stdout).unwrap();
+    report_schema_support::validate(text).unwrap();
+    serde_json::from_str(text).unwrap()
+}
+
+/// Runs and returns the exit status and the codes of the report.
+fn codes(dir: &Path, arguments: &[&str]) -> (i32, Vec<String>) {
+    let (status, stdout) = tympan(dir, arguments);
+    let report = report(&stdout);
+    let codes: Vec<String> = report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["code"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(report["ok"], Value::Bool(codes.is_empty()));
+    if status != 0 {
+        assert_eq!(report["artifacts"], Value::Array(Vec::new()));
+    }
+    (status, codes)
+}
+
+fn files_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn the_example_renders_to_the_golden_and_the_same_twice() {
+    let dir = scratch("golden");
+    let out = dir.join("boxes.svg");
+    let arguments = ["render", "examples/boxes.toml", "-o", out.to_str().unwrap()];
+    let (status, first) = tympan(&root(), &arguments);
+    assert_eq!(status, 0);
+    let parsed = report(&first);
+    assert_eq!(parsed["ok"], Value::Bool(true));
+    assert_eq!(parsed["artifacts"][0]["format"], "svg");
+    assert_eq!(parsed["artifacts"][0]["width"], parsed["canvas"]["width"]);
+    let drawn = fs::read(&out).unwrap();
+    let golden = include_bytes!("golden/boxes.svg");
+    assert!(
+        drawn == golden,
+        "the SVG differs from the golden; read {} before replacing it",
+        out.display()
+    );
+    let (_, second) = tympan(&root(), &arguments);
+    assert_eq!(first, second);
+    assert_eq!(fs::read(&out).unwrap(), drawn);
+    assert_eq!(files_in(&dir), ["boxes.svg"]);
+
+    // The built-in kit given as a directory draws the same bytes.
+    let kit = root().join("kits/tympan");
+    let mut with_kit = arguments.to_vec();
+    with_kit.extend(["--kit", kit.to_str().unwrap()]);
+    assert_eq!(tympan(&root(), &with_kit).0, 0);
+    assert_eq!(fs::read(&out).unwrap(), drawn);
+}
+
+#[test]
+fn a_failed_render_leaves_the_output_as_it_was() {
+    let dir = scratch("failed");
+    fs::write(dir.join("overflow.toml"), OVERFLOW).unwrap();
+    fs::write(dir.join("broken.toml"), "[figure\n").unwrap();
+    fs::write(dir.join("edge.toml"), EDGE).unwrap();
+    fs::write(dir.join("good.toml"), GOOD).unwrap();
+    fs::write(dir.join("out.svg"), BEFORE).unwrap();
+    for (figure, status, code) in [
+        ("overflow.toml", 1, "G004"),
+        ("broken.toml", 2, "S002"),
+        ("missing.toml", 2, "I001"),
+        ("edge.toml", 2, "I001"),
+    ] {
+        let (got, found) = codes(&dir, &["render", figure, "-o", "out.svg"]);
+        assert_eq!(got, status, "{figure}");
+        assert!(found.iter().any(|c| c == code), "{figure}: {found:?}");
+        assert_eq!(fs::read(dir.join("out.svg")).unwrap(), BEFORE, "{figure}");
+        assert_eq!(codes(&dir, &["check", figure]).0, status, "{figure}");
+    }
+    let dark = ["render", "good.toml", "-o", "out.svg", "--theme", "dark"];
+    assert_eq!(codes(&dir, &dark), (2, vec!["K006".to_owned()]));
+    assert_eq!(fs::read(dir.join("out.svg")).unwrap(), BEFORE);
+    assert_eq!(codes(&dir, &["check", "good.toml"]), (0, Vec::new()));
+    assert_eq!(
+        files_in(&dir),
+        [
+            "broken.toml",
+            "edge.toml",
+            "good.toml",
+            "out.svg",
+            "overflow.toml"
+        ]
+    );
+}
+
+#[test]
+fn the_output_is_never_the_source() {
+    let dir = scratch("same");
+    // Named so that it could be an output.
+    fs::write(dir.join("figure.svg"), GOOD).unwrap();
+    fs::create_dir(dir.join("sub")).unwrap();
+    symlink("figure.svg", dir.join("link.svg")).unwrap();
+    fs::hard_link(dir.join("figure.svg"), dir.join("hard.svg")).unwrap();
+    let absolute = dir.join("figure.svg");
+    for (source, out) in [
+        ("figure.svg", "figure.svg"),
+        ("figure.svg", "./sub/../figure.svg"),
+        ("figure.svg", absolute.to_str().unwrap()),
+        ("figure.svg", "link.svg"),
+        ("figure.svg", "hard.svg"),
+        ("link.svg", "figure.svg"),
+    ] {
+        let (status, found) = codes(&dir, &["render", source, "-o", out]);
+        assert_eq!((status, found[0].as_str()), (2, "I001"), "{source} {out}");
+        assert_eq!(fs::read_to_string(&absolute).unwrap(), GOOD);
+    }
+    assert!(dir.join("link.svg").is_symlink());
+}
+
+#[test]
+fn an_output_that_cannot_be_written_is_a_report() {
+    let dir = scratch("unwritable");
+    fs::write(dir.join("good.toml"), GOOD).unwrap();
+    fs::create_dir(dir.join("taken.svg")).unwrap();
+    for out in ["taken.svg", "nowhere/out.svg"] {
+        let (status, found) = codes(&dir, &["render", "good.toml", "-o", out]);
+        assert_eq!((status, found[0].as_str()), (2, "I001"), "{out}");
+    }
+    assert_eq!(files_in(&dir), ["good.toml", "taken.svg"]);
+}
+
+#[test]
+fn bad_arguments_are_a_report() {
+    let dir = scratch("arguments");
+    for arguments in [
+        &[][..],
+        &["draw"],
+        &["render", "a.toml"],
+        &["check", "a.toml", "--nope"],
+        &["explain", "G999"],
+    ] {
+        let (status, found) = codes(&dir, arguments);
+        assert_eq!(
+            (status, found),
+            (2, vec!["I001".to_owned()]),
+            "{arguments:?}"
+        );
+    }
+}
+
+#[test]
+fn explain_version_geometry_and_text() {
+    let (status, out) = tympan(&root(), &["explain", "G004"]);
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(status, 0);
+    assert!(out.starts_with("G004 label-overflow\n\n") && out.contains("never shortens a label"));
+
+    let (status, out) = tympan(&root(), &["--version"]);
+    assert_eq!((status, out.starts_with(b"tympan ")), (0, true));
+
+    let arguments = ["check", "examples/boxes.toml", "--geometry"];
+    let (status, out) = tympan(&root(), &arguments);
+    assert_eq!(status, 0);
+    let items = report(&out)["geometry"]["items"].clone();
+    assert!(items.as_array().unwrap().iter().any(|i| i["id"] == "vault"));
+
+    let arguments = ["check", "examples/boxes.toml", "--format", "text"];
+    let (status, out) = tympan(&root(), &arguments);
+    assert_eq!(status, 0);
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        "examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 670 x 316\n"
+    );
+}

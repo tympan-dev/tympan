@@ -22,10 +22,26 @@ agent that cannot see the figure still knows exactly what does not fit.
 
 ## Status
 
-**Nothing here draws a figure yet.** This repository holds the accepted design, a Cargo
-workspace of crate skeletons, a gate that passes, and the plan. `tympan --version` is the only
-thing the binary does. Follow the [0.1.0 milestone](https://github.com/tympan-dev/tympan/milestone/1)
-for the first real renders. Website: <https://tympan-dev.github.io>.
+**Early: boxes and containers draw, edges do not yet.** `tympan render figure.toml -o figure.svg`
+lays out a grid of boxes and containers with the built-in kit's fonts, checks the finished
+geometry and writes an SVG; `tympan check figure.toml` prints the JSON report alone. A figure
+with edges is refused, as are `align`, `offset` and `[figure.target]`, rather than drawn without
+them. Still to come: edges and their labels, PNG, the dark theme, symbols and suggested fixes.
+Nothing is released. Follow the
+[0.1.0 milestone](https://github.com/tympan-dev/tympan/milestone/1). Website:
+<https://tympan-dev.github.io>.
+
+```console
+$ cargo run -p tympan -- render examples/boxes.toml -o boxes.svg
+$ cargo run -p tympan -- check examples/boxes.toml --format text
+examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 670 x 316
+$ cargo run -p tympan -- explain G004
+```
+
+<p><img src="crates/tympan/tests/golden/boxes.svg" alt="A seed library through the year, drawn by Tympan: four boxes in two rows beside a seed vault that holds two shelves."></p>
+
+Exit status is 0 when the figure passed, 1 when it has findings and 2 when the input could not
+be used. A run that fails writes no file and leaves an existing one untouched.
 
 ## What it is for
 
@@ -74,7 +90,6 @@ Linux x86_64, Rust 1.98.0.
 
 ```console
 $ scripts/gate          # dependency policy, fmt, clippy, tests, cargo tauten check, process files
-$ cargo run -p tympan -- --version
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Licence: [MIT](LICENSE).
