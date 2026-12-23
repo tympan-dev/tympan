@@ -66,22 +66,29 @@ pub fn findings(
     if let Some(s) = outside {
         let mut diagnostic = Diagnostic::new(
             Code::G002,
-            format!(
-                "A line of {} leaves the chart. Give the chart a larger `size`.",
-                group_name(chart, s.group)
-            ),
+            format!("A line of {} leaves the chart.", group_name(chart, s.group)),
         );
         subject(&mut diagnostic, None);
         found.push(diagnostic);
     }
-    for (group, over) in leaders::over(drawing).into_iter().take(SHOWN) {
+    for (group, over) in leaders::over(&drawing.ops).into_iter().take(SHOWN) {
         let mut diagnostic = Diagnostic::new(
             Code::G016,
             format!(
-                "The line from {} to its name runs over {}. Set `end_label = false` on it, or \
-                 give the chart a larger `size`.",
+                "The line from {} to its name runs over {}. {}",
                 group_name(chart, group),
                 group_name(chart, over),
+                if group
+                    >= chart
+                        .series
+                        .len()
+                        .saturating_add(chart.lines.len())
+                        .saturating_add(1)
+                {
+                    "Mark fewer points, or give the chart a larger `size`."
+                } else {
+                    "Set `end_label = false` on it."
+                },
             ),
         );
         subject(&mut diagnostic, None);
@@ -118,7 +125,7 @@ pub fn findings(
                 Code::G013,
                 format!(
                     "The label {} is less than 1 unit from {}; it would clear {} units {way}. \
-                     Give the chart a larger `size`, or shorten the label.",
+                     Shorten the label.",
                     figure.report_id(what),
                     group_name(chart, group),
                     distance.saturating_add(1023).div_euclid(1024),
@@ -141,9 +148,12 @@ fn group_name(chart: &Chart, group: usize) -> String {
     let Some(past) = n.checked_sub(chart.series.len()) else {
         return format!("{id}.series[{n}]");
     };
-    match past.checked_sub(chart.lines.len()) {
-        Some(mark) => format!("the point of {id}.mark[{mark}]"),
-        None => format!("{id}.line[{past}]"),
+    let Some(mark) = past.checked_sub(chart.lines.len()) else {
+        return format!("{id}.line[{past}]");
+    };
+    match mark.checked_sub(chart.marks.len()) {
+        Some(band) => format!("{id}.band[{band}]"),
+        None => format!("the point of {id}.mark[{mark}]"),
     }
 }
 

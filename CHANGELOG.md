@@ -80,6 +80,10 @@ The first render: figures of boxes, containers and edges between neighbours.
   and `end_label`. Names at line ends are centred on the ends they name, and a series that stops
   early is named beside its last point; a leader over another point or leader is G016. Series
   take eight hues in the vocabulary's order.
+- Ordinary charts are no longer refused for want of room: a line's or band's name with no clear
+  place along it stands at the right with the series' names, a marked point's name is sought on
+  every side and then anywhere with a leader, and the axis takes a step more above a point at the
+  top. A size is offered only when it was tried and works.
 - `md render`, `md check` and `render --themes` read a chart's data files, inside the Markdown
   file's repository only, and an embedded image is stale when its data changes.
 - Lines can be `style = "dashed"`, `"dotted"` or `"thick"`; `from_head` and `to_head` choose an
