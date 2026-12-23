@@ -21,9 +21,13 @@ What is measured is marked **measured**; what is taste is marked **judgement**.
   widths from 0.5x to 2x. Crops were enlarged without smoothing until pixels showed.
 - The plain SVG was drawn by a browser (headless Chromium) at 1x and 2x and compared with the PNG.
 - Positions came from `tympan check --geometry`; font facts from the font files (fontTools).
-- Three small measures: the ink of each pixel row of a label (how sharp its lines are); the sum
+- Four small measures: the ink of each pixel row of a label (how sharp its lines are); the sum
   of a label's coverage taken as light (how heavy it is); the longest run of a colour across a
-  line (how wide a rule is).
+  line (how wide a rule is); and how far apart letters stay, which is the contrast between the
+  columns of a label that hold stems and those that hold the gaps, each pixel placed between
+  ground and text colour by its lightness and averaged down the rows of the lowercase (the 90th
+  and 10th percentiles of the columns, their difference over the higher: 1 is clean gaps, 0 a
+  bar).
 - The top three changes were prototyped on the branch `proto/typography`, behind environment
   switches, to see them. They are not to land as they are.
 
@@ -81,27 +85,64 @@ row at the top of the lowercase with 19.5 of ink, not 17.2, and the baseline row
 ![the same at 2x](typography/svg-browser-2x.png)
 
 This is what FreeType calls light hinting: fit in the vertical only, and leave spacing alone.
-Rounding the lowercase to the nearest pixel read better than rounding it down to spare the
-ascenders (tried both). Issue #189, RFC #186.
+Two choices were tried both ways. Rounding the lowercase to the nearest pixel read better than
+rounding it down to spare the ascenders. And a letter should take only the lines it reaches:
+capitals and figures have nothing on the line of the lowercase, so they are fitted to the
+baseline and the capitals' line alone, which keeps their diagonals straight. Small tracked
+capitals gain as much as lowercase does (measured: the top of `SCHOOL OFFICE` at 12 px goes
+from two faint rows, 18.4 and 49.1 of ink, to one of 46.0). Now and fitted, shown 830 wide and
+at its own size, enlarged six times:
 
-### 2. Light text on dark is thin
+![small capitals now and fitted](typography/capitals.png)
 
-The same label carries less light in the dark theme. (measured, linear-light sum of coverage)
+Whole baselines alone do not do this for the SVG: in a browser at 1x they sharpen the baseline
+row (16.9 to 20.7) and soften the row at the top of the lowercase (17.2 to 13.5), since the
+lowercase is 8.56 units high wherever it stands. (measured)
 
-| Label | Light theme | Dark theme now | Browser on the dark SVG | Mixed as light |
-|---|---|---|---|---|
-| "Staff list", 17 px semibold | 351.2 | 288.9, 18% less | 268.5 | 311.1, 11% less |
-| "hours", 14 px medium | 131.2 | 97.6, 26% less | 84.0 | 112.7, 14% less |
+Fitting moves ink by up to half a pixel, so the rectangle the checker judges has to be the
+fitted one. The RFC says how: one integer function for the outline and for the rectangle,
+proved never to reverse two heights, rounded outward and checked again. The prototype does not
+do that yet; the pixel audit passes on it only because the audit allows a pixel. A formula's
+glyphs are not fitted: their places come from the math font's constants. Issue #189, RFC #186.
 
-The exporter already raises the coverage of light text by a constant; it recovers about a third
-of the difference, least at small sizes. Mixing light text as light gives it exactly the
-coverage of its outline. Dark, 830 wide: now, mixed as light, and fitted as well:
+### 2. Light text on dark is thin, and how much to mend it depends on its size
 
-![dark theme at 830 wide](typography/fit-830-dark.png)
-![dark theme at 1x, now and with both](typography/fit-1x-dark.png)
+The same label carries less light in the dark theme. Text can be mixed with its ground on the
+sRGB values, as a browser does, or as light, where it covers exactly what its outline covers;
+the strength is the share of the second. Today's exporter raises the coverage of light text by
+a constant that comes to a strength of a half. (measured)
 
-How heavy light text should look beside dark text is partly judgement (light on dark spreads in
-the eye). That it should not be a quarter lighter at 14 px is not. Issue #187.
+| Strength | "hours", 14 px medium: light carried | "Staff list", 17 px semibold | Letters apart at 8.9 px (shown 830 wide) | at 14 px | at 28 px (2x) |
+|---|---|---|---|---|---|
+| The light theme, for comparison | 131.2 | 351.2 | 0.72 | 0.76 | 0.79 |
+| 0: as a browser mixes (Chromium on the dark SVG: 84.0 and 268.5) | 88.3, 33% less | 269.2, 23% less | 0.70 | 0.79 | 0.79 |
+| a half: today | 97.6, 26% less | 288.9, 18% less | 0.67 | 0.79 | 0.79 |
+| three quarters | 105.6, 20% less | 299.5, 15% less | 0.65 | 0.79 | 0.78 |
+| 1: as light | 112.7, 14% less | 311.1, 11% less | 0.63 | 0.78 | 0.77 |
+| **by size**: 1 from 14 px up, a half at 9 px and under | 112.7 | 311.1 | 0.67 | 0.78 | 0.77 |
+
+Whole strips of the ferry figure, not enlarged. In each, from the top: strength 0, today, by
+size, 1. Shown 830 wide, where the edge labels are 8.9 px:
+
+![strengths at 830 wide](typography/light-830.png)
+
+At its own size:
+
+![strengths at 1x](typography/light-1x.png)
+
+At 2x:
+
+![strengths at 2x](typography/light-2x.png)
+
+At the sizes a figure is designed at, full strength gives a label its weight and its letters
+stay as far apart. At 9 px the gaps between letters are under a pixel, full strength fills
+them, and "vehicle sizes" reads as run together: there today's amount is the better one. So
+the proposal is the last row. (judgement, on the measurements above; how heavy light text
+should look beside dark text is partly taste, since light on dark spreads in the eye)
+
+The SVG cannot follow: a browser mixes the edge of a path on the sRGB values, and nothing in
+the file changes that. In the dark theme a 14 px label of the PNG will carry 34% more light
+than Chromium gives the SVG (112.7 against 84.0), where today it is 16% more. Issue #187.
 
 ### 3. Typewriter marks
 
@@ -263,18 +304,27 @@ are things it should do by itself.
 
 ## Work, in order
 
-| Order | Issue | What | Size | Touches | At once with |
+| Order | Issue | What | Size | Crates and files | Collides with |
 |---|---|---|---|---|---|
-| 1 | #190 | Quotes, apostrophes, ellipses | S | `tympan-text` | anything but #192 |
-| 2 | #187 | Light text mixed as light | S | `tympan-export/png.rs` | #190, #188, #191 |
-| 3 | #188 | Whole baselines, capitals, flush ink | M | `tympan-layout/block.rs`, `labels.rs`, `tympan-chart/place.rs` | #190, #187; not with #157, #124 |
-| 4 | #189 | Fitted heights | L | `tympan-export`, `tympan-text`, `tympan-model`, the kernel if so decided | after #188 and #187 |
-| 5 | #191 | Type size at the size shown, a page width in pixels | M | `tympan-engine`, `tympan-source`, `print.rs` | any |
-| 6 | #192 | Figures of one width | M | `tympan-chart`, `tympan-text` | after #190 |
-| 7 | #193 | PNG density | S | `tympan-export/png.rs` | after #189 |
+| 1 | #190 | Quotes, apostrophes, ellipses | S | `tympan-text` (`lib.rs`, where a label is prepared for shaping); the six sources that hold an apostrophe draw differently | The math wiring (PR #194) edits the same file, a few lines apart: either order. #192 after it |
+| 2 | #187 | Light text by size | S | `tympan-export` (`png.rs`, the mixing of one pixel) | PR #194 edits `png.rs` elsewhere: either order. #193 and #189 after it |
+| 3 | #193 | PNG density | S | `tympan-export` (`png.rs`, the writing of chunks) | Nothing in flight |
+| 4 | #192 | Figures of one width | M | `tympan-chart` (`digits.rs`, `place.rs`), `tympan-text`, `tympan-model` (`text.rs`) | **After PR #194**, which changes `digits.rs`, `place.rs` and the contract (`Line`, `Part`); beside the chart work (PR #195, `place.rs`) only one at a time |
+| 5 | #188 | Whole baselines, capitals, flush ink | M | `tympan-layout` (`block.rs`, `labels.rs`), `tympan-chart` (`place.rs`), a shared helper in `tympan-model` | **After PR #194** (`block.rs`, `labels.rs`) and after the label work (PR #181, end labels #157, #124: `labels.rs`, `place.rs`). Not sized shapes, which touch `tympan-model/src/outline.rs` and the kit only |
+| 6 | #189 | Fitted heights | L | `tympan-kernel` (new module `fit`, and `proofs/`), `tympan-model` (`text.rs`), `tympan-text`, `tympan-export` (`png.rs`, `svg.rs`, `snapdraw.rs`), `tests/audit` | **After PR #194** (same contract and the same three export files) and after #188 and #187. One kernel change at a time: the stroke work (`scene.rs`, `stroke.rs`, `snap.rs`) and this one both remake `proofs/claims.json` |
+| 7 | #191 | Type size at the size shown, a page width in pixels | M | `tympan-engine` (`pipeline.rs`, the report), `tympan-source`, the kernel's `print.rs`, the kit for the floor | `[colors]` (#175: `pipeline.rs`, the kit reader): small, either order. Needs an amendment to the source RFC |
+
+`[colors]` and sized shapes touch nothing else here.
+
+**The release.** The 0.1.0 milestone is closed and unreleased, and nothing here should hold a
+release. #190, #192 and #193 are small, need no RFC and could go into whichever release is cut
+next; each changes committed renders (#190 six figures, #192 the charts' axes, #193 every PNG
+by one chunk), so they are best landed together, with one remaking of the gallery. #187, #188
+and #189 change every render: land them between two releases, not across one, and remake the
+gallery once at the end.
 
 The RFC (#186, [Type on the grid](../rfcs/2026-12-23-type-on-the-grid.md)) covers #187, #188 and
-#189 and is a draft with two open questions.
+#189. It is a draft; it proposes three choices and leaves none open.
 
 ## Not checked
 
@@ -283,6 +333,10 @@ The RFC (#186, [Type on the grid](../rfcs/2026-12-23-type-on-the-grid.md)) cover
 - macOS and Windows browsers, and high-density phone screens, were not looked at.
 - The D2 and Typst baselines in `gallery/baseline/` were compared by eye only.
 - The prototype fits in floating point and does not correct the snapped scene's ink. The export
-  and engine tests pass with it except for golden bytes, and the committed gallery renders go
-  stale; that is not proof that fitted ink always stays inside its checked rectangle, which is
-  why the RFC asks for the rule to be stated and held.
+  and engine tests pass with it except for golden bytes and stale committed renders, and the
+  audit (`tests/audit`, 13 tests) passes; the audit allows a pixel, so that is not proof that
+  fitted ink stays inside its checked rectangle, which is why the RFC states how it must.
+- No figure with a formula was fitted: math in labels was not on `main`. The rule for it is by
+  reasoning about the contract in PR #194, not by a render.
+- An italic cut was not drawn: the built-in kit has none.
+- The strength of light text was judged on one screen, by one reader, with one dark theme.

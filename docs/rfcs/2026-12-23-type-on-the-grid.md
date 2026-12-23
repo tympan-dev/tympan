@@ -11,9 +11,7 @@ issue: "https://github.com/tympan-dev/tympan/issues/186"
 milestone: "Crisp type"
 supersedes: []
 superseded_by: []
-blocked_on:
-  - "Whether the fitting function is kernel code with theorems, or exporter code that is tested"
-  - "Whether the plain SVG carries fitted outlines"
+blocked_on: []
 ---
 
 # RFC: Type on the grid: whole baselines, capital centring, fitted heights and light text
@@ -32,14 +30,16 @@ typesetting.
 2. **A line is centred by its capitals**, in a diagram as in a chart.
 3. **The heights letters share stand on pixel edges**: the baseline, the top of the lowercase
    and the top of the capitals, on whole units in an SVG and on device pixels in a raster.
-4. **Light text on a dark ground is mixed as light.**
+4. **Light text on a dark ground is mixed as light**, fully from 14 pixels of type up and less
+   below, down to today's amount at 9 pixels.
 
 The evidence, with pictures, is in the review. In short: at 17 px the pixel row at the top of
 the lowercase holds 64% of the ink of the row under it, and 87% when fitted; a figure 1302 units
 wide shown 830 wide has 8.9 px labels whose top row goes from 10.8 to 15.6 (a full row); a
 browser drawing the plain SVG at its own size draws the baseline row at 16.9 where the snapped
 PNG has 20.6, since baselines stand at .7 of a unit; and the dark theme's 14 px labels carry 26%
-less light than the light theme's, 14% less when mixed as light.
+less light than the light theme's, 14% less when mixed as light, with their letters as far apart
+as before.
 
 An issue alone is not enough because rule 3 changes what ink a checked rectangle must hold,
 rules 1 and 2 change where every line of text stands, and all four change the bytes of every
@@ -83,18 +83,70 @@ and how far `o` reaches past `x`. A font without those letters is not fitted.
 - **In the plain SVG**, the same for the figure's own size, one pixel to a unit, without
   levelling, so that curves keep their shape at any enlargement. Shown at its own size or at
   twice it, the three lines are on pixel edges; at any other size nothing is worse than today.
+- **A letter takes only the lines it reaches.** A letter is moved to the line of the lowercase
+  when two or more points of its outline lie on that line or within the overshoot above it, and
+  to the line of the capitals likewise. So `x`, `o`, `n`, `h` and `t` take the lowercase line;
+  capitals, figures and `(` take only the baseline and the capitals' line and are scaled evenly
+  between them, with no bend in the diagonals of `A`, `V` or `7`; a hyphen or a comma takes
+  neither and is drawn as today. This is how FreeType's light mode treats a glyph: only the
+  edges that lie in a zone are moved to it.
 - Horizontal positions and advances never change. Fitting changes only the height of ink, by
-  less than a pixel, so the layout of a figure does not depend on it.
+  half a pixel at most, so the layout of a figure does not depend on it.
 - The measured ink of a line (`Run::ink`, the label's `rect` in the report) is the ink of the
   fitted outline, at the figure's own size in the scene and at the export's size in the snapped
   scene.
 
+What is fitted and what is not:
+
+| Text | Fitted | Why |
+|---|---|---|
+| Every text role of a kit, at every weight | yes, by the lines of its own cut | In DM Sans the lowercase is 504 and the capitals 700 at every weight from 400 to 700, so regular and bold in one line take the same rows. Optical size changes the lowercase (513 at 12), and a cut is measured as it is used |
+| Capitals set small and tracked (container headings) | yes: baseline and capitals' line | At 12 px the top row of `SCHOOL OFFICE` goes from two faint rows (18.4 and 49.1 of ink) to one (46.0); shown 830 wide from 21.0 and 31.3 to 36.6 |
+| Figures | yes: baseline and capitals' line | `1` and `7` are 700 high and `0` is 712, a round overshoot, which is levelled |
+| An italic cut (none in the built-in kit) | yes | Only heights move; a slanted stem that crosses the lowercase line bends there by under a tenth of a pixel at 17 px (calculated for a slant of 12 degrees, not drawn) |
+| Accents and marks above the capitals | moved with the capitals' line | They keep their distance from the letter |
+| A run a formula placed: math letters, operators, fences, radicals, raised and lowered parts, and every rule | **no** | Their places come from the math font's constants (axis height, shifts, the thickness of a rule), which must keep agreeing with each other: a minus sign with a fraction's bar, a radical with its rule, the pieces of a tall fence. The words of the same line are fitted, and the formula stands on the line's whole baseline |
+| A symbol beside a label | no | It is a shape, snapped as shapes are; it stays within half a pixel of the middle of the fitted capitals |
+| Type whose capitals are under four pixels | no | Nothing to gain |
+
 ### Light text
 
-Where text is lighter than what is under it, its coverage is mixed in linear light, so that it
-covers what its outline covers. Dark text on light is mixed on the sRGB values as today, which
-is what a browser shows for the same SVG (measured within 0.5%). The export RFC's sentence
-"light text on a dark ground has its coverage raised" is replaced by this one.
+Where text is lighter than what is under it, its coverage is mixed between two rules: on the
+sRGB values, as a browser does, and in linear light, where it covers exactly what its outline
+covers. The share of the second is the strength.
+
+| Strength | 14 px label, light it carries against the light theme | 17 px semibold | Letters apart at 8.9 px (figure shown 830 wide) | at 14 px | at 28 px (2x) |
+|---|---|---|---|---|---|
+| 0, as a browser | 33% less | 23% less | 0.70 | 0.79 | 0.79 |
+| a half: today's raise is within a point of it | 26% less | 18% less | 0.67 | 0.79 | 0.79 |
+| three quarters | 20% less | 15% less | 0.65 | 0.79 | 0.78 |
+| 1, as light | 14% less | 11% less | 0.63 | 0.78 | 0.77 |
+| **by size** | 14% less | 11% less | 0.67 | 0.78 | 0.77 |
+| the light theme, for comparison | | | 0.72 | 0.76 | 0.79 |
+
+"Letters apart" is the contrast between the columns of a label that hold stems and those that
+hold the gaps between letters, from 0 (run together) to 1; the review says how it is measured.
+Full strength gives a label its weight at the sizes a figure is designed at and costs nothing
+there; at 9 px, where the gaps between letters are under a pixel, it fills them, and the label
+reads as run together.
+
+**The rule: by size.** The strength is 1 when the type is 14 pixels or more of em at the size
+exported, a half at 9 pixels and under, and between them in proportion. At 9 pixels and under
+nothing changes from today. The two numbers are constants of the exporter, not kit keys. The
+pictures of whole figures at their own size, 830 wide and at 2x are in the review.
+
+Dark text on light is mixed on the sRGB values as today, which is what a browser shows for the
+same SVG (measured within 0.5%). The export RFC's sentence "light text on a dark ground has its
+coverage raised" is replaced by this rule.
+
+**The SVG does not change.** A viewer mixes the edge of a filled path its own way, which for
+every browser is on the sRGB values: Chromium's drawing of the dark SVG measures as strength 0
+or a little under it (268.5 against our 269.2 at 17 px, 84.0 against 88.3 at 14 px). So in the
+dark theme a 14 px label in the PNG carries 34% more light than Chromium gives the SVG (112.7
+against 84.0); today it is 16% more. No SVG property changes that mixing, and
+thickening the outlines to make up for it would paint ink the checker was not told of. The PNG
+is the output Tympan paints, and it is painted right; the guide for exports says that the two
+differ in the dark theme and by how much.
 
 ### Renders
 
@@ -103,68 +155,117 @@ The review holds before and after pictures at 1x, 2x and 830 wide, light and dar
 
 ## Proof obligations
 
-Rule 3 moves ink. The kernel's theorems are conditional on the scene describing the drawing
+### The promise
+
+Hard rules 1 and 2 say that a report is `ok` only for what the checker passed, and that ink is
+rounded up. The kernel's theorems are conditional on the scene describing the drawing
 ([kernel RFC, "What the theorems do not cover"](2026-12-23-kernel-and-checker.md#what-the-theorems-do-not-cover)),
-and "the measured text rectangles contain the ink" is one of the three tested links. If the
-exporter fitted outlines in floating point and the scene took its rectangle from another
-formula, a disagreement between the two would be a false `ok`. So this RFC proposes that the
-fit is one integer function in the kernel, beside `snap`, used both for every outline point and
-for the rectangle.
+and "the measured text rectangles contain the ink" is one of the three tested links. Fitting
+moves ink, by up to half a pixel upward. The promise is kept by four things, in this order:
+
+1. **One function.** Every point of every fitted outline, and the top and bottom of the
+   rectangle the checker is given, go through the same integer function `fit`. There is no
+   second formula to disagree with it.
+2. **It is monotone.** If `fit` never reverses two heights, the fitted box of a set of points is
+   the fit of their lowest and highest. `tympan-text` already takes a line's ink as the box of
+   all outline points, on the curve and off it, rounded outward, and a curve lies inside the
+   hull of its points; that argument holds unchanged for fitted points. A line's letters take
+   different lines (see "A letter takes only the lines it reaches"), so the rectangle's top is
+   the higher of the two fits of the line's highest point and its bottom the lower of the two
+   fits of its lowest: the higher and the lower of two monotone functions are monotone, and each
+   letter's own fit lies between them.
+3. **Outward.** The fitted top is rounded up and the fitted bottom down, to the sub-unit, as
+   today. Nothing about fitting rounds toward the ink.
+4. **Checked again.** The rectangle of the fitted ink is what goes into the scene for the SVG and
+   into the snapped scene for each raster size, and each is checked as today before anything is
+   written. An export whose fitted text would touch a border is refused with G004 at that size,
+   not drawn. The kit's padding is many times half a pixel, so no figure of the gallery, the
+   showcase, the examples or the guide may change its status at 1x, 2x, 0.64x or 1.25x; that is
+   an acceptance test of #189.
+
+The prototype does not do this yet: it fits in floating point and leaves the rectangles as
+they were. The pixel audit (`tests/audit`, every drawn entry's ink inside its checked
+rectangles) passes on it all the same, because the audit allows ink a pixel outside a
+rectangle and a fit moves it by half of one. That is a tolerance, not a guarantee, and it is
+the reason for this section.
+
+### The function
+
+`fit` is kernel code, beside `snap`: it is the part of snapping that concerns the heights of
+letters, it is integer arithmetic on a handful of numbers, and the argument above rests on a
+property of it.
 
 ```rust
 // tympan-kernel, module `fit`. Heights are font units above the baseline; results are
 // sub-units of the grid fitted to (1024 to a unit of the scene, or to a device pixel).
 pub struct Lines { pub x: i32, pub cap: i32, pub over: i32 }     // 0 < x < cap, 0 <= over
+pub struct Takes { pub x: bool, pub cap: bool }                  // the lines a letter reaches
 pub struct Fit { /* the lines, their fitted places, the scale as a ratio */ }
 
 pub fn fit_lines(lines: &Lines, size: i32, upem: i32, level: bool) -> Option<Fit>;
-pub fn fit(height: i32, by: &Fit) -> i32;
+pub fn fit(height: i32, by: &Fit, takes: Takes) -> i32;
+pub fn fit_top(height: i32, by: &Fit) -> i32;      // the highest of `fit` over every `Takes`
+pub fn fit_bottom(height: i32, by: &Fit) -> i32;   // the lowest
 ```
 
 | # | Theorem | Statement |
 |---|---|---|
 | T8 | `fit_total` | `fit_lines` and `fit` return for every input; on sizes and heights within the admitted limits no arithmetic check fires |
-| T8 | `fit_monotone` | `h1 <= h2` implies `fit h1 <= fit h2`. So the fitted box of a set of points is the fit of their lowest and highest, and the ink rectangle is exact |
-| T8 | `fit_on_grid` | `fit 0 = 0`; `fit x` and `fit cap` are whole pixels; `0 < fit x < fit cap` |
-| T8 | `fit_near` | `fit h` differs from the unfitted `h * size / upem` by at most half a pixel, plus the levelled overshoot, itself under half a pixel; without levelling by at most half a pixel |
+| T8 | `fit_monotone` | for every `Takes`, `h1 <= h2` implies `fit h1 <= fit h2`; the same for `fit_top` and `fit_bottom` |
+| T8 | `fit_bounds` | for every `Takes` and every `h`, `fit_bottom h <= fit h <= fit_top h`. With `fit_monotone`: every point of a line whose heights lie between `lo` and `hi` is drawn between `fit_bottom lo` and `fit_top hi`, which is the rectangle the checker is given |
+| T8 | `fit_on_grid` | `fit 0 = 0`; with the line taken, `fit x` and `fit cap` are whole pixels; `0 < fit x < fit cap` |
+| T8 | `fit_near` | `fit h` differs from the unfitted `h * size / upem` by at most half a pixel, plus the levelled overshoot, itself under half a pixel, where the lowercase is at least a pixel and the capitals a pixel more; nothing below the baseline moves |
 | T8 | `fit_level` | with `level`, every height from `x` to `x + over` lands on `fit x`, from `cap` to `cap + over` on `fit cap`, and from `-over` to `0` on `0` |
 
 Mutants that must each break a theorem: the nearest pixel replaced by the one below; the floor
 of one pixel for the lowercase dropped; `<` for `<=` at a line, so that a height on the line
-takes the slope of the wrong side; the overshoot band applied without `level`.
+takes the slope of the wrong side; the overshoot band applied without `level`; `fit_top`
+returning the three-line fit alone.
 
 A lemma about `snap` that rule 1 relies on and T5 should state: at a whole ratio, a coordinate
 that is a whole unit snaps to itself times the ratio, so text on whole baselines does not move
 against its box at 1x, 2x or 3x (`snap_whole`).
 
-What stays tested, not proved:
+### Proved, tested, looked at
 
-- that `tympan-text` measures the three lines from the outlines, and that `Run::ink` is the
-  fitted ink (a test rasterises each letter of the kit fonts and compares);
-- that the exporters apply `fit` to every point of every outline (the pixel audit: every drawn
-  item's ink inside its checked rectangle, at 1x, 2x, 0.64x and 1.25x);
-- the pixel assertions of "Evidence and rollout".
+| Claim | Standing |
+|---|---|
+| `fit` is total, monotone, bounded by `fit_top` and `fit_bottom`, puts the lines on whole pixels and moves nothing by more than half a pixel | **proved** (T8), once the module is translated; until then the issue keeps `needs-proof` and `docs/spec/kernel.md` says "tested", by the kernel's own exhaustive test over sizes 4 to 200 px and every height of the kit fonts |
+| The snapped scene, with the fitted rectangles, has no overlap that the drawing has | **proved** as today (T1 to T7 are about rectangles, whatever made them) |
+| `tympan-text` measures the three lines from the outlines and marks for each glyph the lines it reaches | **tested**: every glyph of both kit fonts, against the outline's own points |
+| A line's ink is the box of its outline points | **tested**, as today |
+| The exporters apply `fit` to every point, in the SVG's numbers and in the rasteriser's | **tested**: the pixel audit (`tests/audit`), which draws each entry alone and looks for ink outside its checked rectangles, at the sizes it has and at 0.64x and 1.25x, and the SVG audit by the file's own numbers. The rasteriser itself (`zeno`) is trusted as today |
+| No corpus figure changes status at any of those sizes | **tested** |
+| Fitted text reads better; nearest is better than down; a letter takes only its lines; by size is the right strength | **looked at**, with the measurements in the review. Judgement, and the owner's to overrule |
 
-Rules 1, 2 and 4 prove nothing new. Rule 1 and 2 are layout, whose result the checker judges as
-it does today. Rule 4 changes colours of pixels inside ink that is already checked.
+Rules 1, 2 and 4 prove nothing new. Rules 1 and 2 are layout, whose result the checker judges as
+it does today. Rule 4 changes the colours of pixels inside ink that is already checked.
 
 ## Design and boundaries
 
 - `tympan-kernel`: the module `fit`, as above. No other kernel type changes: a label is still a
   rectangle.
-- `tympan-model`: `Run` gains the lines of its cut (`Option<Lines>`), so that layout, export and
-  the snapped scene fit with the same numbers. The helper that places a baseline from a box and
+- `tympan-model`: a `Run` says whether it is fitted and with which lines (`Option<Lines>`: `None`
+  for a run a formula placed), and its highest and lowest outline points in font units, from
+  which `Run::ink` follows through `fit_top` and `fit_bottom` at any size; an `Outline` says
+  which lines its glyph reaches (`Takes`). So layout, export and the snapped scene fit with the
+  same numbers. With the math contract (`Line` and `Part`, #95) nothing else is needed: a
+  `Part::Run` of a formula carries `None`, and a `Part::Rule` is a rectangle, snapped as
+  rectangles are. The helper that places a baseline from a box and
   a style (capitals centred, whole unit) lives here, since layout and chart both call it and
   stage crates do not depend on each other.
 - `tympan-text`: measures the lines once per cut from the outlines of `x`, `H` and `o`. The
   font's OS/2 `sxHeight` is not used: Space Grotesk states 486 for an `x` that is 496 high.
-  `Run::ink` is computed through `fit` at the run's own size.
+  `Run::ink` is computed through `fit_top` and `fit_bottom` at the run's own size. It depends on
+  the kernel for that, which the architecture allows a stage where an RFC says so.
 - `tympan-layout`, `tympan-chart`: place baselines through the shared helper; flush-left text
   subtracts the first glyph's left bearing.
 - `tympan-export`: `svg` writes one definition for each glyph of a cut at a size, with fitted
   heights (today one for each glyph of a cut); `png` and `gif` fit for the export's size;
-  `snapdraw` gives a scaled run the ink of that fit. Light text is mixed through two tables of
-  256 entries, computed with integers, so that the bytes do not depend on a platform's `powf`.
+  `snapdraw` gives a scaled run the ink of that fit, where today it scales the ink. Light text is
+  mixed through two tables of 256 entries, computed with integers, so that the bytes do not
+  depend on a platform's `powf`, and the strength is a whole number of 256ths from the run's
+  size.
 - No persisted format changes: not the source, not the kit, not the report's schema.
 
 ## Compatibility and reversibility
@@ -175,6 +276,8 @@ it does today. Rule 4 changes colours of pixels inside ink that is already check
 - A label's `rect` in `--geometry` changes by less than a unit. A figure that passed with less
   than a unit between a label's ink and its slot could report G004; none of the gallery,
   showcase, example or guide figures may, or the rule is wrong.
+- An SVG shown in the dark theme and its PNG differ more in the weight of their text than today
+  ("The SVG does not change").
 - A plain SVG grows by about an eighth (46.6 to 52.5 KB for the ferry figure in the prototype),
   from the decimals of fitted heights.
 - Undoing any of the four rules changes bytes again and nothing else. The kernel function, once
@@ -195,12 +298,22 @@ it does today. Rule 4 changes colours of pixels inside ink that is already check
   outlines look the same in every viewer.
 - **Fit in the exporter, in floating point, and test it.** Simpler, and what the prototype does.
   The ink rectangle would then be computed by a second piece of code that has to agree with the
-  first for every glyph at every size. This is the first open question.
+  first for every glyph at every size, and the audit would be the only thing saying that it
+  does. Hard rule 2 calls a rounding that could hide an overlap a bug however small, so the
+  function is proposed for the kernel.
+- **Every letter takes all three lines.** Simpler: one fit for a run. Capitals and figures would
+  be squeezed above the lowercase line and stretched below it (by a tenth at 17 px), and their
+  diagonals bent there, which shows when an SVG is enlarged.
+- **Fit rasters only, and give the SVG whole baselines alone.** Measured in a browser at 1x:
+  the baseline row gains (16.9 to 20.7 of ink) and the row at the top of the lowercase loses
+  (17.2 to 13.5), since the lowercase is 8.56 units high wherever it stands. The SVG is what a
+  README embeds, so it is fitted.
 - **Centre each label by its own ink.** Baselines in a row would no longer be shared.
 - **Mix everything as light**, as FreeType recommends. Dark text on light would lose 11% of its
   weight (351 to 311 for one label), the favourite figures would change their look, and a PNG
-  would no longer match what a browser shows for the SVG. **Keep the constant** and raise it:
-  it has no value that is right at both 14 px and 26 px, since what it stands in for is a curve.
+  would no longer match what a browser shows for the SVG.
+- **One strength for every size**: a half is today, and leaves a 14 px label a quarter lighter;
+  1 runs 9 px letters together; three quarters does a little of both (the table above).
 - **Stem darkening**: unnecessary once light text is mixed as light and dark text keeps the
   weight the sRGB mix gives it.
 
@@ -211,9 +324,11 @@ enlarged; a kit font whose `x`, `H` and `o` do not represent its letters.
 
 Independently safe steps, in this order (issues of the Crisp type milestone):
 
-1. **Light text** ([#187](https://github.com/tympan-dev/tympan/issues/187)). Finish line: the
-   linear-light coverage of a chosen label in the dark theme is within 15% of the light theme's,
-   at 1x and at 830 wide; light-theme PNGs without light text are byte-identical.
+1. **Light text** ([#187](https://github.com/tympan-dev/tympan/issues/187)). Finish line: a
+   14 px label in the dark theme carries within 15% of the light it carries in the light theme,
+   at 1x; the letters of an 8.9 px label, in a figure shown 830 wide, are no less apart than
+   today (0.67 by the review's measure); light-theme PNGs without light text are
+   byte-identical.
 2. **Baselines, capitals, flush text** ([#188](https://github.com/tympan-dev/tympan/issues/188)).
    Finish line: every baseline in `--geometry` is a whole unit; capitals within half a unit of
    the middle with the built-in kit and with a test kit of unequal ascent and descent; no canvas
@@ -230,19 +345,24 @@ among them, since the owner judges by those.
 
 ## Unresolved questions
 
-- **Kernel or exporter.** Is `fit` kernel code with T8, as proposed, or exporter code tested by
-  the pixel audit? The kernel's rule so far is that it sees only rectangles and never text. `fit`
-  keeps to that (it maps a height to a height) but it is the first kernel function about
-  letters. The cost is one more module to translate and prove; the gain is that the ink
-  rectangle and the drawing cannot disagree.
-- **The plain SVG.** Should the SVG carry outlines fitted for its own size? It is the output a
-  README embeds, and at 1x and 2x it is visibly sharper. Enlarged, its lowercase is up to 5%
-  taller than the font draws it (8.56 to 9 units at 17) and the zone above it that much lower.
-  The alternative is to fit rasters only and give the SVG whole baselines alone.
-- Whether a cut whose lowercase would round to more than a tenth away from its true height
-  should be left unfitted at that size.
+None that blocks. Three choices are proposed above and are the acceptor's to change; each is
+cheap to change before #189 lands and costly after, since it changes every render again:
+
+- **`fit` is kernel code** with T8. It is the first kernel function about letters, though it
+  only maps a height to a height. The other choice is exporter code under the audit alone.
+- **The plain SVG is fitted** for its own size. Enlarged, a lowercase letter is up to 5% taller
+  than the font draws it (8.56 to 9 units at 17). The other choice is whole baselines alone.
+- **Light text by size**, with 14 and 9 pixels as the two ends. The other choices are in the
+  table.
+
+Left for the work itself: whether a size at which the lowercase would move by more than a
+tenth of its height should be left unfitted (none was seen to look wrong).
 
 ## Decision log
 
-- 2026-12-23: Drafted from the typography and rendering review. Not accepted: the two questions
-  above are costly to reverse and are left for the session that picks the work up, or the owner.
+- 2026-12-23: Drafted from the typography and rendering review.
+- 2026-12-23: Revised after the coordinator's reading: the strength of light text shown as a
+  choice and proposed by size; how the checked ink bounds the fitted ink, and what is proved,
+  tested and looked at; a letter takes only the lines it reaches; formulas are not fitted. The
+  three choices above are proposed, not decided: acceptance is the coordinator's, under the
+  owner's delegation.
