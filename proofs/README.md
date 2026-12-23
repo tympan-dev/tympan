@@ -21,7 +21,11 @@ The theorems are in `Proofs/`; `Proofs/Geom.lean` holds those for `geom`.
 
 ## Cost
 
-@@COST@@
+The first full run (10 claims, 20 mutants, 4 CPUs, 8 GB, one mutant job) took 25 min 49 s of wall
+time on a shared machine with a load average between about 30 and 100, and peaked at 1.64 GiB
+of container memory (`memory.peak`). Translation alone takes about 2 to 4 minutes under the
+same load. A mutant costs about 1 to 2 minutes, so the full run grows with the number of
+mutants; `scripts/proofs ship` re-runs only the changed ones.
 
 ## Files
 
