@@ -14,6 +14,9 @@ use crate::files::{self, DirKit};
 use crate::human;
 use crate::{markdown, themes};
 
+/// The authoring guide, carried in the binary so that it is there wherever Tympan is.
+const GUIDE: &str = include_str!("../../../docs/guide.md");
+
 /// What goes to standard output, and the exit status.
 #[derive(Debug)]
 pub struct Printed {
@@ -48,6 +51,7 @@ pub fn execute(arguments: Vec<OsString>) -> Printed {
     match args::parse(arguments) {
         Ok(Command::Help) => text(USAGE.to_owned()),
         Ok(Command::Version) => text(format!("tympan {VERSION}\n")),
+        Ok(Command::Guide) => text(GUIDE.to_owned()),
         Ok(Command::Explain(code)) => explain(&code),
         Ok(Command::Run(job)) => carry_out(&job),
         Ok(Command::Md(job)) => markdown::carry_out(&job),
