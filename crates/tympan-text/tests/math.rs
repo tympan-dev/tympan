@@ -287,6 +287,23 @@ fn a_sign_without_a_heavier_form_keeps_every_sign_of_its_formula_regular() {
 }
 
 #[test]
+fn a_leaning_letter_keeps_clear_of_the_next() {
+    for source in ["VV", "ff", "fd", "V)", "T.", "f,"] {
+        let formula = set(source);
+        let [first, second] = formula.glyphs[..] else {
+            panic!("{source}: {:?}", formula.glyphs);
+        };
+        let edge = |g: tympan_text::math::Set, keep: fn(f32, f32) -> f32, start: f32| {
+            points(g.glyph, g.size)
+                .iter()
+                .fold(start, |edge, (x, _)| keep(edge, g.x as f32 + x))
+        };
+        let gap = edge(second, f32::min, f32::MAX) - edge(first, f32::max, f32::MIN);
+        assert!(gap > 0.0, "{source}: overlap by {}", -gap);
+    }
+}
+
+#[test]
 fn a_subscript_sits_as_low_after_a_word_as_after_a_letter() {
     let low = |source: &str| set(source).glyphs.last().map(|g| g.y);
     for word in [
