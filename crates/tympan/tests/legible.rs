@@ -132,3 +132,34 @@ fn a_kit_states_its_own_floor() {
     );
     assert_eq!(codes(&report), ["W005"], "{report}");
 }
+
+/// Scripts and the parts of a fraction are set smaller than their note by design: the note is
+/// judged at its own size.
+#[test]
+fn a_script_is_not_small_type() {
+    let figure = "[figure]\nmath = true\nareas = \"a b c d\"\n\n\
+                  [box.a]\nlabel = \"Sluice\"\nnote = \"$x_i$\"\n\n\
+                  [box.b]\nlabel = \"Weir\"\nnote = \"$\\\\frac{a}{b}$\"\n\n\
+                  [box.c]\nlabel = \"Lock\"\n\n[box.d]\nlabel = \"Mill\"\n";
+    let dir = scratch("legible-script", figure);
+    let own = tympan(&dir, &["render", "f.toml", "-o", "f.png"]);
+    assert_eq!(own["artifacts"][0]["type_px"]["note"], 14.0, "{own}");
+    let canvas = own["canvas"]["width"].as_f64().unwrap();
+    // Widths at which a note of 14 units is 10 pixels, and 7: a script of 9 units would be
+    // under 8 at both.
+    let shown = |share: f64| {
+        let width = format!("{:.0}", canvas * share);
+        tympan(
+            &dir,
+            &["render", "f.toml", "-o", "f.png", "--width", &width],
+        )
+    };
+    let over = shown(10.0 / 14.0);
+    assert!(!codes(&over).contains(&"W014"), "{over}");
+    let under = shown(0.5);
+    assert_eq!(codes(&under), ["W014"], "{under}");
+    let message = under["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(message.contains("a note is 7"), "{message}");
+    let note = under["artifacts"][0]["type_px"]["note"].as_f64().unwrap();
+    assert!((6.5..7.5).contains(&note), "{under}");
+}

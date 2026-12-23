@@ -170,6 +170,7 @@ impl Fonts {
         Ok(Line {
             parts: made.parts,
             advance: made.pen.max(0),
+            em: style.size,
             ascent: made.ascent,
             descent: made.descent,
             ink: made.ink.unwrap_or(plain.ink),

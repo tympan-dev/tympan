@@ -19,7 +19,7 @@ use crate::pipeline::canvas_of;
 const ONE: i128 = 1024;
 
 /// The smallest type of each kind in `drawing`, whose entries are those of `placed`, in the
-/// drawing's own lengths.
+/// drawing's own lengths. A line counts at the size it is set in: its scripts are not counted.
 fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<TypeKind, i32> {
     let container = |name: &Name| {
         figure
@@ -46,10 +46,8 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
             )
             | None => TypeKind::Label,
         };
-        for run in line.runs() {
-            let least = found.entry(kind).or_insert(run.size);
-            *least = (*least).min(run.size);
-        }
+        let least = found.entry(kind).or_insert(line.em);
+        *least = (*least).min(line.em);
     }
     found
 }
