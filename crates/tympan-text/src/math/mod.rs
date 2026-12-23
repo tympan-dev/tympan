@@ -42,7 +42,8 @@ pub struct MathStyle {
     pub size: i32,
     /// Scripts are not set smaller than this, nor larger than the label for it.
     pub smallest: i32,
-    /// Letters and digits are taken from the bold alphabets.
+    /// The label is bold: every glyph is taken from the font's heavier forms for scripts, one
+    /// step up for letters and digits and two for signs, which gives a formula one weight.
     pub bold: bool,
 }
 
@@ -92,7 +93,7 @@ impl Fonts {
     ///
     /// A [`MathError`].
     pub fn formula(&self, source: &str, style: &MathStyle) -> Result<Formula, MathError> {
-        let parsed = parse::parse(source, style.bold).map_err(MathError::Refused)?;
+        let parsed = parse::parse(source).map_err(MathError::Refused)?;
         let mut formula = layout::set(self, &parsed.nodes, style)?;
         formula.words = parsed.words;
         Ok(formula)
