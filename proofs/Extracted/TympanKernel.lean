@@ -361,21 +361,21 @@ def scene.Role.Insts.CoreCmpPartialEqRole.eq
   ok (self1 = other1)
 
 /-- [tympan_kernel::check::greater]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 218:0-220:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 219:0-221:1 -/
 def check.greater (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
   if a >= b
   then ok a
   else ok b
 
 /-- [tympan_kernel::check::lesser]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 214:0-216:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 215:0-217:1 -/
 def check.lesser (a : Std.I32) (b : Std.I32) : Result Std.I32 := do
   if a <= b
   then ok a
   else ok b
 
 /-- [tympan_kernel::check::room]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 205:0-212:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 206:0-213:1 -/
 def check.room (item : scene.Item) : Result geom.Rect := do
   let i ← check.lesser item.rect.x0 item.slot.x0
   let i1 ← check.lesser item.rect.y0 item.slot.y0
@@ -968,7 +968,7 @@ def route.rect_of
   | some item => ok (some item.rect)
 
 /-- [tympan_kernel::check::parent_of]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 197:0-202:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 198:0-203:1 -/
 def check.parent_of
   (whole : scene.Scene) (i : Std.Usize) : Result (Option Std.Usize) := do
   let s := alloc.vec.Vec.deref whole.items
@@ -979,7 +979,7 @@ def check.parent_of
   | some item => ok item.parent
 
 /-- [tympan_kernel::check::is_ancestor]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 188:4-195:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 189:4-196:1 -/
 @[rust_loop_body]
 def check.is_ancestor_loop.body
   (whole : scene.Scene) (a : Std.Usize) (next : Option Std.Usize) :
@@ -994,7 +994,7 @@ def check.is_ancestor_loop.body
          ok (cont next1)
 
 /-- [tympan_kernel::check::is_ancestor]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 188:4-195:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 189:4-196:1 -/
 @[rust_loop]
 def check.is_ancestor_loop
   (next : Option Std.Usize) (whole : scene.Scene) (a : Std.Usize) :
@@ -1005,7 +1005,7 @@ def check.is_ancestor_loop
     next
 
 /-- [tympan_kernel::check::is_ancestor]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 186:0-195:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 187:0-196:1 -/
 def check.is_ancestor
   (whole : scene.Scene) (a : Std.Usize) (d : Std.Usize) : Result Bool := do
   let next ← check.parent_of whole d
@@ -1995,7 +1995,7 @@ def scene.Rule.Insts.CoreCmpPartialEqRule.eq
   ok (self1 = other1)
 
 /-- [tympan_kernel::check::either_order]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 290:0-292:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 291:0-293:1 -/
 def check.either_order (rule : scene.Rule) : Result Bool := do
   let b ←
     match rule with
@@ -2015,7 +2015,7 @@ def check.either_order (rule : scene.Rule) : Result Bool := do
   ok (¬ b)
 
 /-- [tympan_kernel::check::names]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 280:0-286:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 281:0-287:1 -/
 def check.names
   (allow : scene.Allow) (finding : scene.Finding) : Result Bool := do
   let straight ←
@@ -2040,7 +2040,7 @@ def check.names
   else ok false
 
 /-- [tympan_kernel::check::is_used]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 315:4-324:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 316:4-325:1 -/
 @[rust_loop_body]
 def check.is_used_loop.body
   (allow : scene.Allow) (violations : Slice scene.Finding) (n : Std.Usize) :
@@ -2066,7 +2066,7 @@ def check.is_used_loop.body
   else ok (done false)
 
 /-- [tympan_kernel::check::is_used]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 315:4-324:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 316:4-325:1 -/
 @[rust_loop]
 def check.is_used_loop
   (allow : scene.Allow) (violations : Slice scene.Finding) (n : Std.Usize) :
@@ -2077,14 +2077,14 @@ def check.is_used_loop
     n
 
 /-- [tympan_kernel::check::is_used]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 313:0-324:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 314:0-325:1 -/
 @[reducible]
 def check.is_used
   (allow : scene.Allow) (violations : Slice scene.Finding) : Result Bool := do
   check.is_used_loop allow violations 0#usize
 
 /-- [tympan_kernel::check::unused_allows]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 297:4-310:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 298:4-311:5 -/
 @[rust_loop_body]
 def check.unused_allows_loop.body
   (whole : scene.Scene) (violations : Slice scene.Finding)
@@ -2121,7 +2121,7 @@ def check.unused_allows_loop.body
   else ok (done out)
 
 /-- [tympan_kernel::check::unused_allows]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 297:4-310:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 298:4-311:5 -/
 @[rust_loop]
 def check.unused_allows_loop
   (whole : scene.Scene) (violations : Slice scene.Finding)
@@ -2133,7 +2133,7 @@ def check.unused_allows_loop
     (out, k)
 
 /-- [tympan_kernel::check::unused_allows]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 295:0-311:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 296:0-312:1 -/
 @[reducible]
 def check.unused_allows
   (whole : scene.Scene) (violations : Slice scene.Finding)
@@ -2143,7 +2143,7 @@ def check.unused_allows
   check.unused_allows_loop whole violations out 0#usize
 
 /-- [tympan_kernel::check::is_excused]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 267:4-276:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 268:4-277:1 -/
 @[rust_loop_body]
 def check.is_excused_loop.body
   (whole : scene.Scene) (finding : scene.Finding) (k : Std.Usize) :
@@ -2170,7 +2170,7 @@ def check.is_excused_loop.body
   else ok (done false)
 
 /-- [tympan_kernel::check::is_excused]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 267:4-276:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 268:4-277:1 -/
 @[rust_loop]
 def check.is_excused_loop
   (whole : scene.Scene) (finding : scene.Finding) (k : Std.Usize) :
@@ -2181,14 +2181,14 @@ def check.is_excused_loop
     k
 
 /-- [tympan_kernel::check::is_excused]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 265:0-276:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 266:0-277:1 -/
 @[reducible]
 def check.is_excused
   (whole : scene.Scene) (finding : scene.Finding) : Result Bool := do
   check.is_excused_loop whole finding 0#usize
 
 /-- [tympan_kernel::check::unexcused]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 254:4-261:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 255:4-262:5 -/
 @[rust_loop_body]
 def check.unexcused_loop.body
   (whole : scene.Scene) (violations : Slice scene.Finding)
@@ -2216,7 +2216,7 @@ def check.unexcused_loop.body
   else ok (done out)
 
 /-- [tympan_kernel::check::unexcused]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 254:4-261:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 255:4-262:5 -/
 @[rust_loop]
 def check.unexcused_loop
   (whole : scene.Scene) (violations : Slice scene.Finding)
@@ -2228,7 +2228,7 @@ def check.unexcused_loop
     (out, n)
 
 /-- [tympan_kernel::check::unexcused]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 251:0-263:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 252:0-264:1 -/
 @[reducible]
 def check.unexcused
   (whole : scene.Scene) (violations : Slice scene.Finding) :
@@ -2238,7 +2238,7 @@ def check.unexcused
     0#usize
 
 /-- [tympan_kernel::check::obstructs]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 176:0-182:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 177:0-183:1 -/
 def check.obstructs
   (whole : scene.Scene) (i : Std.Usize) (j : Std.Usize) (role : scene.Role) :
   Result Bool
@@ -2251,7 +2251,7 @@ def check.obstructs
   | scene.Role.Mark => ok false
 
 /-- [tympan_kernel::check::collisions_of]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 157:4-171:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 158:4-172:5 -/
 @[rust_loop_body]
 def check.collisions_of_loop.body
   (whole : scene.Scene) (i : Std.Usize) (label : geom.Rect)
@@ -2295,7 +2295,7 @@ def check.collisions_of_loop.body
   else ok (done out)
 
 /-- [tympan_kernel::check::collisions_of]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 157:4-171:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 158:4-172:5 -/
 @[rust_loop]
 def check.collisions_of_loop
   (whole : scene.Scene) (i : Std.Usize) (label : geom.Rect)
@@ -2307,7 +2307,7 @@ def check.collisions_of_loop
     (out, j)
 
 /-- [tympan_kernel::check::collisions_of]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 155:0-172:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 156:0-173:1 -/
 @[reducible]
 def check.collisions_of
   (whole : scene.Scene) (i : Std.Usize) (label : geom.Rect)
@@ -2317,7 +2317,7 @@ def check.collisions_of
   check.collisions_of_loop whole i label out 0#usize
 
 /-- [tympan_kernel::check::label_collision]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 145:4-152:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 146:4-153:5 -/
 @[rust_loop_body]
 def check.label_collision_loop.body
   (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
@@ -2347,7 +2347,7 @@ def check.label_collision_loop.body
   else ok (done out)
 
 /-- [tympan_kernel::check::label_collision]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 145:4-152:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 146:4-153:5 -/
 @[rust_loop]
 def check.label_collision_loop
   (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
@@ -2358,7 +2358,7 @@ def check.label_collision_loop
     (out, i)
 
 /-- [tympan_kernel::check::label_collision]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 143:0-153:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 144:0-154:1 -/
 @[reducible]
 def check.label_collision
   (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
@@ -2367,7 +2367,7 @@ def check.label_collision
   check.label_collision_loop whole out 0#usize
 
 /-- [tympan_kernel::check::excess]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 243:0-248:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 244:0-249:1 -/
 def check.excess
   («from» : Std.I32) («to» : Std.I32) (low : Std.I32) (high : Std.I32) :
   Result Std.I32
@@ -2378,7 +2378,7 @@ def check.excess
   check.greater 0#i32 i2
 
 /-- [tympan_kernel::check::require_inside]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 223:0-240:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 224:0-241:1 -/
 def check.require_inside
   (rule : scene.Rule) (a : Std.Usize) (b : Option Std.Usize)
   (outer : geom.Rect) (inner : geom.Rect) (out : alloc.vec.Vec scene.Finding) :
@@ -2393,7 +2393,7 @@ def check.require_inside
     alloc.vec.Vec.push out ({ rule, a, b, dx := i, dy := i1 } : scene.Finding)
 
 /-- [tympan_kernel::check::label_overflow]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 130:4-137:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 131:4-138:5 -/
 @[rust_loop_body]
 def check.label_overflow_loop.body
   (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
@@ -2424,7 +2424,7 @@ def check.label_overflow_loop.body
   else ok (done out)
 
 /-- [tympan_kernel::check::label_overflow]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 130:4-137:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 131:4-138:5 -/
 @[rust_loop]
 def check.label_overflow_loop
   (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
@@ -2435,7 +2435,7 @@ def check.label_overflow_loop
     (out, i)
 
 /-- [tympan_kernel::check::label_overflow]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 128:0-138:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 129:0-139:1 -/
 @[reducible]
 def check.label_overflow
   (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :
@@ -2444,7 +2444,7 @@ def check.label_overflow
   check.label_overflow_loop whole out 0#usize
 
 /-- [tympan_kernel::check::require_apart]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 112:0-124:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 113:0-125:1 -/
 def check.require_apart
   (clearance : Std.I32) (i : Std.Usize) (j : Std.Usize) (a : geom.Rect)
   (b : geom.Rect) (out : alloc.vec.Vec scene.Finding) :
@@ -2470,7 +2470,7 @@ def check.require_apart
   else ok out
 
 /-- [tympan_kernel::check::overlaps_of]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 101:4-109:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 102:4-110:5 -/
 @[rust_loop_body]
 def check.overlaps_of_loop.body
   (whole : scene.Scene) (i : Std.Usize) (rect : geom.Rect)
@@ -2504,7 +2504,7 @@ def check.overlaps_of_loop.body
   else ok (done out)
 
 /-- [tympan_kernel::check::overlaps_of]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 101:4-109:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 102:4-110:5 -/
 @[rust_loop]
 def check.overlaps_of_loop
   (whole : scene.Scene) (i : Std.Usize) (rect : geom.Rect)
@@ -2516,7 +2516,7 @@ def check.overlaps_of_loop
     (out, j)
 
 /-- [tympan_kernel::check::overlaps_of]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 99:0-110:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 100:0-111:1 -/
 def check.overlaps_of
   (whole : scene.Scene) (i : Std.Usize) (rect : geom.Rect)
   (out : alloc.vec.Vec scene.Finding) :
@@ -2526,7 +2526,7 @@ def check.overlaps_of
   check.overlaps_of_loop whole i rect out j
 
 /-- [tympan_kernel::check::box_overlap]: loop body 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 87:4-94:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 88:4-95:5 -/
 @[rust_loop_body]
 def check.box_overlap_loop.body
   (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
@@ -2555,7 +2555,7 @@ def check.box_overlap_loop.body
   else ok (done out)
 
 /-- [tympan_kernel::check::box_overlap]: loop 0:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 87:4-94:5 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 88:4-95:5 -/
 @[rust_loop]
 def check.box_overlap_loop
   (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) (i : Std.Usize) :
@@ -2566,7 +2566,7 @@ def check.box_overlap_loop
     (out, i)
 
 /-- [tympan_kernel::check::box_overlap]:
-    Source: 'crates/tympan-kernel/src/check.rs', lines 85:0-95:1 -/
+    Source: 'crates/tympan-kernel/src/check.rs', lines 86:0-96:1 -/
 @[reducible]
 def check.box_overlap
   (whole : scene.Scene) (out : alloc.vec.Vec scene.Finding) :

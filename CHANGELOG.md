@@ -10,6 +10,9 @@ on Linux x86_64 only.
 - `tympan COMMAND --help` and `-h` print what a command does, its options and their defaults,
   one example and the exit statuses; an option a command does not take is refused naming the
   command that has it ([#236](https://github.com/tympan-dev/tympan/issues/236)).
+- `tympan explain` says for G001 to G009, G013 and A001 what the measurements of a finding
+  are: which is a move that cures it and which only a size
+  ([#32](https://github.com/tympan-dev/tympan/issues/32)).
 - The report of a PNG, GIF or snapped SVG says how large the type is in the file's pixels, and
   how wide a border and a route are. A width asked for that brings type under 8 pixels (the kit's
   `min_px`) is warned of (W014). `[figure.target]` takes a screen page, `width_px` with `min_px`
@@ -63,6 +66,10 @@ on Linux x86_64 only.
 - A chart with much data is drawn faster: looking for a series that lies under others no longer
   takes time that grows with the square of its rows
   ([#241](https://github.com/tympan-dev/tympan/issues/241)).
+- A size the report names is a size the figure accepts: a row or column pinned at what
+  `--geometry` gives for it could be refused (G010), because it was judged by the room that
+  lines asked for while ways were tried that were then given up
+  ([#135](https://github.com/tympan-dev/tympan/issues/135)).
 - Straight lines that run on through a box stand at one height, the middle of the row that
   most of their ends share, where all the sides allow it: two lines could meet one box a few
   units apart. A straight line that is left off the middle of a box is a new warning, W017,
