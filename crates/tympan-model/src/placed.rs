@@ -3,9 +3,12 @@
 //!
 //! [architecture RFC, "Pipeline", step 4]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
-use tympan_kernel::{Allow, Scene};
+use std::collections::BTreeMap;
 
-use crate::drawing::Drawing;
+use tympan_kernel::geom::contains;
+use tympan_kernel::{Allow, Item, Rect, Role, Scene};
+
+use crate::drawing::{Drawing, Op, OpKind};
 use crate::id::{ItemTable, Name};
 
 /// The sizes one grid came to, in sub-units: what `columns`, `rows`, `column_gap` and
@@ -70,14 +73,80 @@ fn fit(scene: &Scene, items: &ItemTable, drawing: &Drawing) -> Result<(), Placed
     Ok(())
 }
 
+/// The smallest rectangle containing both.
+fn union(a: Rect, b: Rect) -> Rect {
+    Rect {
+        x0: a.x0.min(b.x0),
+        y0: a.y0.min(b.y0),
+        x1: a.x1.max(b.x1),
+        y1: a.y1.max(b.y1),
+    }
+}
+
+/// Gives every label the ink its text is painted with.
+///
+/// Layout measures and places text by its letters as the font has them, so that nothing it
+/// decides depends on the grid their heights are fitted to ([type RFC, "Fitted heights"]). The
+/// kernel must judge what is painted. A slot that held the letters holds the fitted ones: they
+/// are up to half a unit higher or lower, which is no fault of the figure, and the room of the
+/// label, which the kernel keeps clear of everything else, grows with it.
+///
+/// [type RFC, "Fitted heights"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#fitted-heights
+fn paint(items: &mut [Item], ops: &[Op]) {
+    // By item: the ink of its lines as they were measured, and as they are painted.
+    let mut inks: BTreeMap<usize, (Rect, Rect)> = BTreeMap::new();
+    for op in ops {
+        let OpKind::Glyphs { line, origin, .. } = &op.kind else {
+            continue;
+        };
+        let from = |r: Rect| Rect {
+            x0: origin.x.saturating_add(r.x0),
+            y0: origin.y.saturating_add(r.y0),
+            x1: origin.x.saturating_add(r.x1),
+            y1: origin.y.saturating_add(r.y1),
+        };
+        let blank = |r: Rect| r.x0 >= r.x1 || r.y0 >= r.y1;
+        if blank(line.unfitted) && blank(line.ink) {
+            continue;
+        }
+        let (unfitted, ink) = (from(line.unfitted), from(line.ink));
+        inks.entry(op.item)
+            .and_modify(|all| *all = (union(all.0, unfitted), union(all.1, ink)))
+            .or_insert((unfitted, ink));
+    }
+    for (n, (unfitted, ink)) in inks {
+        let Some(item) = items.get_mut(n).filter(|i| i.role == Role::Label) else {
+            continue;
+        };
+        // A rectangle that is not the text's own holds something else too.
+        let painted = if item.rect == unfitted {
+            ink
+        } else {
+            union(item.rect, ink)
+        };
+        if item.slot == item.rect {
+            item.slot = painted;
+        } else if contains(item.slot, item.rect) {
+            item.slot = union(item.slot, painted);
+        }
+        item.rect = painted;
+    }
+}
+
 impl Placed {
-    /// Checks that the table, the scene and the drawing fit one another.
+    /// Checks that the table, the scene and the drawing fit one another, and gives every label
+    /// the rectangle of its text as it is painted.
     ///
     /// # Errors
     ///
     /// The first [`PlacedError`].
-    pub fn new(scene: Scene, items: ItemTable, drawing: Drawing) -> Result<Placed, PlacedError> {
+    pub fn new(
+        mut scene: Scene,
+        items: ItemTable,
+        drawing: Drawing,
+    ) -> Result<Placed, PlacedError> {
         fit(&scene, &items, &drawing)?;
+        paint(&mut scene.items, &drawing.ops);
         Ok(Placed {
             scene,
             items,
