@@ -1,0 +1,89 @@
+//! What layout produces: the scene the kernel judges and the drawing export paints, built from
+//! the same placed items ([architecture RFC, "Pipeline", step 4]).
+//!
+//! [architecture RFC, "Pipeline", step 4]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
+
+use tympan_kernel::{Allow, Scene};
+
+use crate::drawing::Drawing;
+use crate::id::ItemTable;
+
+/// Why the three parts do not belong together: a fault in layout, not in the figure
+/// ([architecture RFC, "Pipeline"]).
+///
+/// [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PlacedError {
+    /// The table does not have one entry per scene item.
+    ItemCount,
+    /// The entry of the drawing at this index names an item that does not exist.
+    Op(usize),
+    /// The drawing's size is not the canvas's, or the canvas does not start at the origin.
+    Canvas,
+}
+
+/// A placed figure ([architecture RFC, "Pipeline", step 4]). The scene is not yet admitted or
+/// checked; `check` is the only judge of it.
+///
+/// [architecture RFC, "Pipeline", step 4]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Placed {
+    scene: Scene,
+    items: ItemTable,
+    drawing: Drawing,
+}
+
+impl Placed {
+    /// Checks that the table, the scene and the drawing fit one another.
+    ///
+    /// # Errors
+    ///
+    /// The first [`PlacedError`].
+    pub fn new(scene: Scene, items: ItemTable, drawing: Drawing) -> Result<Placed, PlacedError> {
+        if items.len() != scene.items.len() {
+            return Err(PlacedError::ItemCount);
+        }
+        if let Some(i) = drawing
+            .ops
+            .iter()
+            .position(|op| op.items().end > items.len())
+        {
+            return Err(PlacedError::Op(i));
+        }
+        let canvas = scene.canvas;
+        if (canvas.x0, canvas.y0, canvas.x1, canvas.y1) != (0, 0, drawing.width, drawing.height) {
+            return Err(PlacedError::Canvas);
+        }
+        Ok(Placed {
+            scene,
+            items,
+            drawing,
+        })
+    }
+
+    /// The rectangles the kernel judges.
+    #[must_use]
+    pub fn scene(&self) -> &Scene {
+        &self.scene
+    }
+
+    /// What each item stands for.
+    #[must_use]
+    pub fn items(&self) -> &ItemTable {
+        &self.items
+    }
+
+    /// What to paint.
+    #[must_use]
+    pub fn drawing(&self) -> &Drawing {
+        &self.drawing
+    }
+
+    /// The same figure with the author's exceptions in its scene. Layout leaves them empty;
+    /// the engine resolves `[[allow]]` against the items.
+    #[must_use]
+    pub fn with_allows(mut self, allows: Vec<Allow>) -> Placed {
+        self.scene.allows = allows;
+        self
+    }
+}

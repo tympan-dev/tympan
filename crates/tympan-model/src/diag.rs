@@ -1,0 +1,780 @@
+//! Diagnostics and the report, `tympan.report/v1` ([diagnostics RFC]).
+//!
+//! These are the only serialisable types of the model. Field order here is key order in the
+//! JSON; an absent value is written as `null`, except `geometry`, which is left out unless it
+//! was asked for.
+//!
+//! [diagnostics RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md
+
+use std::fmt;
+
+use serde::ser::{SerializeMap, SerializeStruct};
+use serde::{Serialize, Serializer};
+use tympan_kernel::{Rect, Rule, SUBUNITS_PER_UNIT};
+
+use crate::span::{LineIndex, Span};
+
+/// The schema name of the report ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+pub const SCHEMA: &str = "tympan.report/v1";
+
+/// An exact number of 1024ths, serialised as the decimal it is ([diagnostics RFC, "Observable
+/// behaviour"]): a length in scene units, or any other measured number scaled the same way.
+///
+/// [diagnostics RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
+pub struct Units(pub i32);
+
+impl Serialize for Units {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // The divisor is a positive constant, so neither operation can fail or saturate.
+        if self.0.checked_rem(SUBUNITS_PER_UNIT) == Some(0) {
+            serializer.serialize_i32(self.0.saturating_div(SUBUNITS_PER_UNIT))
+        } else {
+            // Every i32 over 1024 is exact in a double.
+            serializer.serialize_f64(f64::from(self.0) / f64::from(SUBUNITS_PER_UNIT))
+        }
+    }
+}
+
+/// The classes of codes ([diagnostics RFC, "The report"], the table of classes).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum Class {
+    /// `A`: declared exceptions.
+    Allow,
+    /// `G`: geometry.
+    Geometry,
+    /// `I`: internal.
+    Internal,
+    /// `K`: kit.
+    Kit,
+    /// `S`: source.
+    Source,
+    /// `T`: text.
+    Text,
+    /// `W`: taste.
+    Taste,
+    /// `X`: export.
+    Export,
+}
+
+impl Class {
+    const ALL: [Class; 8] = [
+        Class::Allow,
+        Class::Geometry,
+        Class::Internal,
+        Class::Kit,
+        Class::Source,
+        Class::Text,
+        Class::Taste,
+        Class::Export,
+    ];
+
+    /// The letter.
+    #[must_use]
+    pub fn letter(self) -> char {
+        match self {
+            Class::Allow => 'A',
+            Class::Geometry => 'G',
+            Class::Internal => 'I',
+            Class::Kit => 'K',
+            Class::Source => 'S',
+            Class::Text => 'T',
+            Class::Taste => 'W',
+            Class::Export => 'X',
+        }
+    }
+
+    /// Whether findings of this class block the figure: all but taste (decision D4).
+    #[must_use]
+    pub fn severity(self) -> Severity {
+        match self {
+            Class::Taste => Severity::Warning,
+            Class::Allow
+            | Class::Geometry
+            | Class::Internal
+            | Class::Kit
+            | Class::Source
+            | Class::Text
+            | Class::Export => Severity::Error,
+        }
+    }
+
+    /// The exit status of a run with an error of this class: 2 when the input could not be
+    /// used, 1 when a figure has findings.
+    #[must_use]
+    pub fn exit_status(self) -> u8 {
+        match self {
+            Class::Source | Class::Kit | Class::Text | Class::Internal => 2,
+            Class::Allow | Class::Geometry | Class::Export => 1,
+            Class::Taste => 0,
+        }
+    }
+}
+
+/// A stable code: a class letter and three digits ([diagnostics RFC, "The report"]). A code is
+/// never reused or given another meaning. The ones reserved so far are constants here; the
+/// catalogue describes them.
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct Code {
+    class: Class,
+    number: u16,
+}
+
+macro_rules! codes {
+    ($($name:ident = $class:ident $number:literal $what:literal;)*) => {
+        impl Code {
+            $(
+                #[doc = $what]
+                pub const $name: Code = Code { class: Class::$class, number: $number };
+            )*
+
+            /// Every code named above.
+            pub const RESERVED: &'static [Code] = &[$(Code::$name),*];
+        }
+    };
+}
+
+codes! {
+    S001 = Source 1 "Invalid UTF-8.";
+    S002 = Source 2 "TOML syntax.";
+    S003 = Source 3 "Unknown key.";
+    S004 = Source 4 "Wrong type.";
+    S005 = Source 5 "Bad id.";
+    S006 = Source 6 "Duplicate id.";
+    S007 = Source 7 "Areas rows differ in length.";
+    S008 = Source 8 "An area is not a rectangle.";
+    S009 = Source 9 "A box named in areas is not declared.";
+    S010 = Source 10 "A declared box is never placed.";
+    S011 = Source 11 "A box is placed twice.";
+    S012 = Source 12 "Unknown edge endpoint.";
+    S013 = Source 13 "Value out of range or with more than three decimal places.";
+    S014 = Source 14 "Bad port or lane.";
+    S015 = Source 15 "An allow without a reason or with an unknown code.";
+    S016 = Source 16 "Input too large.";
+    S017 = Source 17 "Waypoints that make a route that is not orthogonal.";
+    K001 = Kit 1 "Missing file.";
+    K002 = Kit 2 "Font digest mismatch.";
+    K003 = Kit 3 "Unknown role.";
+    K004 = Kit 4 "Bad colour.";
+    K005 = Kit 5 "Unsupported kit version.";
+    K006 = Kit 6 "Unknown theme.";
+    K007 = Kit 7 "Unsafe symbol.";
+    T001 = Text 1 "Missing glyph.";
+    G001 = Geometry 1 "Outside the canvas.";
+    G002 = Geometry 2 "Outside the enclosing box.";
+    G003 = Geometry 3 "Boxes closer than the clearance.";
+    G004 = Geometry 4 "A label does not fit its slot.";
+    G005 = Geometry 5 "A label meets another label or a foreign box.";
+    G006 = Geometry 6 "An edge goes through a box.";
+    G007 = Geometry 7 "Two edges run along each other.";
+    G008 = Geometry 8 "An edge meets a label.";
+    G009 = Geometry 9 "A route is broken.";
+    G010 = Geometry 10 "A fixed track is smaller than its content.";
+    G011 = Geometry 11 "The declared type size is not met.";
+    G012 = Geometry 12 "No route without a lane.";
+    A001 = Allow 1 "An exception that matches nothing.";
+    W001 = Taste 1 "Edges cross.";
+    W002 = Taste 2 "Low contrast.";
+    W003 = Taste 3 "Uneven gaps.";
+    W004 = Taste 4 "A long detour.";
+    X001 = Export 1 "Output too large.";
+    X002 = Export 2 "Snapping made a finding at this size.";
+    I001 = Internal 1 "Tympan could not finish.";
+}
+
+impl Code {
+    /// The code written `text`, or `None` when it is not a class letter and three digits, or
+    /// the digits are `000`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Code> {
+        let mut chars = text.chars();
+        let letter = chars.next()?;
+        let class = Class::ALL.into_iter().find(|c| c.letter() == letter)?;
+        let digits = chars.as_str();
+        if digits.len() != 3 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let number = digits.parse().ok()?;
+        (number > 0).then_some(Code { class, number })
+    }
+
+    /// The code of a kernel finding.
+    #[must_use]
+    pub fn of_rule(rule: Rule) -> Code {
+        match rule {
+            Rule::OutsideCanvas => Code::G001,
+            Rule::OutsideParent => Code::G002,
+            Rule::BoxOverlap => Code::G003,
+            Rule::LabelOverflow => Code::G004,
+            Rule::LabelCollision => Code::G005,
+            Rule::EdgeThroughBox => Code::G006,
+            Rule::EdgeOverlap => Code::G007,
+            Rule::EdgeOverLabel => Code::G008,
+            Rule::RouteBroken => Code::G009,
+            Rule::UnusedAllow => Code::A001,
+        }
+    }
+
+    /// The class.
+    #[must_use]
+    pub fn class(self) -> Class {
+        self.class
+    }
+}
+
+impl fmt::Display for Code {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}{:03}", self.class.letter(), self.number)
+    }
+}
+
+impl Serialize for Code {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+/// Whether a diagnostic blocks the figure ([diagnostics RFC, "The report"]; decision D4). It
+/// follows from the code and cannot be set.
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    /// The figure does not pass.
+    Error,
+    /// Taste.
+    Warning,
+}
+
+/// The place of a subject in its file ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Location {
+    line: usize,
+    column: usize,
+    span: Span,
+}
+
+impl Location {
+    /// The location of a span: the line and column of its start.
+    #[must_use]
+    pub fn new(lines: &LineIndex, span: Span) -> Location {
+        let start = lines.position(span.start());
+        Location {
+            line: start.line,
+            column: start.column,
+            span,
+        }
+    }
+
+    /// The 1-based line.
+    #[must_use]
+    pub fn line(&self) -> usize {
+        self.line
+    }
+
+    /// The 1-based column, in characters.
+    #[must_use]
+    pub fn column(&self) -> usize {
+        self.column
+    }
+
+    /// The bytes.
+    #[must_use]
+    pub fn span(&self) -> Span {
+        self.span
+    }
+}
+
+/// What a diagnostic is about and where it was written ([diagnostics RFC, "The report"]). A
+/// fault of a whole file, such as TOML syntax, has no id or path.
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Subject {
+    /// The item: `edge[3]`.
+    pub id: Option<String>,
+    /// The TOML path: `edge[3].label`.
+    pub path: Option<String>,
+    /// The file.
+    pub file: String,
+    /// Line, column and byte span.
+    pub location: Option<Location>,
+}
+
+impl Serialize for Subject {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("Subject", 6)?;
+        s.serialize_field("id", &self.id)?;
+        s.serialize_field("path", &self.path)?;
+        s.serialize_field("file", &self.file)?;
+        s.serialize_field("line", &self.location.map(|l| l.line))?;
+        s.serialize_field("column", &self.location.map(|l| l.column))?;
+        s.serialize_field("span", &self.location.map(|l| l.span))?;
+        s.end()
+    }
+}
+
+/// Named exact numbers, serialised as one object in the order they were added
+/// ([diagnostics RFC, "Observable behaviour"]).
+///
+/// [diagnostics RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Measurements(Vec<(&'static str, Units)>);
+
+impl Measurements {
+    /// Adds a number, or replaces the one of the same name.
+    pub fn set(&mut self, name: &'static str, value: Units) {
+        match self.0.iter_mut().find(|(n, _)| *n == name) {
+            Some(entry) => entry.1 = value,
+            None => self.0.push((name, value)),
+        }
+    }
+
+    /// The number of this name.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<Units> {
+        self.0.iter().find(|(n, _)| *n == name).map(|&(_, v)| v)
+    }
+
+    /// Every number with its name, in the order added.
+    pub fn iter(&self) -> impl Iterator<Item = (&'static str, Units)> {
+        self.0.iter().copied()
+    }
+}
+
+impl Serialize for Measurements {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut map = serializer.serialize_map(Some(self.0.len()))?;
+        for (name, value) in &self.0 {
+            map.serialize_entry(name, value)?;
+        }
+        map.end()
+    }
+}
+
+/// A value an edit sets, as the figure's TOML would hold it ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+#[serde(untagged)]
+pub enum EditValue {
+    /// A string: `"fit"`, `"below"`.
+    Text(String),
+    /// A number.
+    Number(Units),
+    /// An array.
+    List(Vec<EditValue>),
+}
+
+/// One change to the figure: set the value at a TOML path ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Edit {
+    /// `figure.column_gap`.
+    pub path: String,
+    /// The new value.
+    pub value: EditValue,
+}
+
+impl Serialize for Edit {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("Edit", 3)?;
+        s.serialize_field("path", &self.path)?;
+        s.serialize_field("op", "set")?;
+        s.serialize_field("value", &self.value)?;
+        s.end()
+    }
+}
+
+/// A canvas size ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+pub struct Size {
+    /// Width.
+    pub width: Units,
+    /// Height.
+    pub height: Units,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+struct FixResult {
+    ok: bool,
+    canvas: Size,
+}
+
+/// A change that **has been applied and re-checked** ([diagnostics RFC, "The report"]; hard
+/// rule 8). A fix cannot be made without the canvas of the run that passed.
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct Fix {
+    title: String,
+    edits: Vec<Edit>,
+    tried: bool,
+    result: FixResult,
+}
+
+impl Fix {
+    /// A fix whose edits the caller has applied and run: the targeted diagnostic was gone, no
+    /// new error appeared, and `canvas` is the figure's size then.
+    #[must_use]
+    pub fn tried(title: impl Into<String>, edits: Vec<Edit>, canvas: Size) -> Fix {
+        Fix {
+            title: title.into(),
+            edits,
+            tried: true,
+            result: FixResult { ok: true, canvas },
+        }
+    }
+
+    /// What the change is, in words.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// The edits.
+    #[must_use]
+    pub fn edits(&self) -> &[Edit] {
+        &self.edits
+    }
+
+    /// The figure's size with the fix applied.
+    #[must_use]
+    pub fn canvas(&self) -> Size {
+        self.result.canvas
+    }
+}
+
+/// One problem ([diagnostics RFC, "The report"]). Its severity follows from its code; its slug
+/// is the catalogue's and is filled in by [`Report::new`], so a stage never writes one.
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Diagnostic {
+    code: Code,
+    slug: String,
+    /// One plain sentence with the exact number.
+    pub message: String,
+    /// What it is about; the first gives its place in the report's order.
+    pub subjects: Vec<Subject>,
+    /// The exact numbers.
+    pub measurements: Measurements,
+    /// Changes that were tried and worked.
+    pub fixes: Vec<Fix>,
+}
+
+impl Diagnostic {
+    /// A diagnostic with nothing but its code and sentence.
+    #[must_use]
+    pub fn new(code: Code, message: impl Into<String>) -> Diagnostic {
+        Diagnostic {
+            code,
+            slug: String::new(),
+            message: message.into(),
+            subjects: Vec::new(),
+            measurements: Measurements::default(),
+            fixes: Vec::new(),
+        }
+    }
+
+    /// The code.
+    #[must_use]
+    pub fn code(&self) -> Code {
+        self.code
+    }
+
+    /// The severity of the code's class.
+    #[must_use]
+    pub fn severity(&self) -> Severity {
+        self.code.class().severity()
+    }
+
+    /// The readable name; empty until the diagnostic is in a report.
+    #[must_use]
+    pub fn slug(&self) -> &str {
+        &self.slug
+    }
+
+    fn order(&self) -> (Severity, Option<(&str, Span)>, Code) {
+        let place = self
+            .subjects
+            .first()
+            .and_then(|s| Some((s.file.as_str(), s.location?.span)));
+        (self.severity(), place, self.code)
+    }
+}
+
+impl Serialize for Diagnostic {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut s = serializer.serialize_struct("Diagnostic", 7)?;
+        s.serialize_field("code", &self.code)?;
+        s.serialize_field("slug", &self.slug)?;
+        s.serialize_field("severity", &self.severity())?;
+        s.serialize_field("message", &self.message)?;
+        s.serialize_field("subjects", &self.subjects)?;
+        s.serialize_field("measurements", &self.measurements)?;
+        s.serialize_field("fixes", &self.fixes)?;
+        s.end()
+    }
+}
+
+/// The kit a run used ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct KitInfo {
+    /// Its name.
+    pub name: String,
+    /// The theme.
+    pub theme: String,
+    /// `sha256:...`.
+    pub digest: String,
+}
+
+/// How many diagnostics of each severity ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+pub struct Counts {
+    /// Errors.
+    pub error: usize,
+    /// Warnings.
+    pub warning: usize,
+}
+
+/// The form of a written file ([export RFC, "Observable behaviour"]).
+///
+/// [export RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#observable-behaviour
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Format {
+    /// SVG.
+    Svg,
+    /// PNG.
+    Png,
+}
+
+/// One file a run wrote ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct Artifact {
+    /// As it was named on the command line.
+    pub path: String,
+    /// Its form.
+    pub format: Format,
+    /// Scene units for SVG, device pixels (times 1024) for PNG.
+    pub width: Units,
+    /// As `width`.
+    pub height: Units,
+}
+
+/// A rectangle as the report prints it ([diagnostics RFC, "Observable behaviour"],
+/// `--geometry`).
+///
+/// [diagnostics RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+pub struct Bounds {
+    /// Left.
+    pub x: Units,
+    /// Top.
+    pub y: Units,
+    /// Width.
+    pub width: Units,
+    /// Height.
+    pub height: Units,
+}
+
+impl From<Rect> for Bounds {
+    fn from(r: Rect) -> Bounds {
+        Bounds {
+            x: Units(r.x0),
+            y: Units(r.y0),
+            width: Units(r.x1.saturating_sub(r.x0)),
+            height: Units(r.y1.saturating_sub(r.y0)),
+        }
+    }
+}
+
+/// One placed item ([diagnostics RFC, "Observable behaviour"], `--geometry`).
+///
+/// [diagnostics RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct PlacedItem {
+    /// The item: `badge.label`.
+    pub id: String,
+    /// `box`, `label`, `segment` or `mark`.
+    pub role: &'static str,
+    /// What it paints.
+    pub rect: Bounds,
+    /// The room reserved for a label.
+    pub slot: Option<Bounds>,
+}
+
+/// One route ([diagnostics RFC, "Observable behaviour"], `--geometry`).
+///
+/// [diagnostics RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct PlacedRoute {
+    /// The edge.
+    pub id: String,
+    /// Its corners, ends included, as `[x, y]`.
+    pub points: Vec<[Units; 2]>,
+}
+
+/// Where everything is, on request ([diagnostics RFC, "Observable behaviour"], `--geometry`).
+///
+/// [diagnostics RFC, "Observable behaviour"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct Geometry {
+    /// Every item, in scene order.
+    pub items: Vec<PlacedItem>,
+    /// Every route, in edge order.
+    pub routes: Vec<PlacedRoute>,
+}
+
+/// What a run knows apart from its findings ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RunInfo {
+    /// Tympan's version.
+    pub tympan: String,
+    /// The figure's file.
+    pub figure: String,
+    /// Absent when the run failed before a kit was resolved.
+    pub kit: Option<KitInfo>,
+    /// Absent when no scene was computed.
+    pub canvas: Option<Size>,
+}
+
+/// The report of one run ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct Report {
+    schema: &'static str,
+    tympan: String,
+    ok: bool,
+    figure: String,
+    kit: Option<KitInfo>,
+    canvas: Option<Size>,
+    counts: Counts,
+    diagnostics: Vec<Diagnostic>,
+    artifacts: Vec<Artifact>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    geometry: Option<Geometry>,
+}
+
+impl Report {
+    /// Builds a report: names each diagnostic from the catalogue, sorts them by severity,
+    /// source position and code, counts them, and decides `ok`.
+    ///
+    /// `ok` is true only when there is no error **and** a scene was computed with a kit. A run
+    /// that computed a scene must have put every finding of `check` into `diagnostics`.
+    pub fn new(
+        run: RunInfo,
+        mut diagnostics: Vec<Diagnostic>,
+        slug: impl Fn(Code) -> String,
+    ) -> Report {
+        for diagnostic in &mut diagnostics {
+            diagnostic.slug = slug(diagnostic.code);
+        }
+        diagnostics.sort_by(|a, b| a.order().cmp(&b.order()));
+        let error = diagnostics
+            .iter()
+            .filter(|d| d.severity() == Severity::Error)
+            .count();
+        let counts = Counts {
+            error,
+            warning: diagnostics.len().saturating_sub(error),
+        };
+        Report {
+            schema: SCHEMA,
+            tympan: run.tympan,
+            ok: error == 0 && run.canvas.is_some() && run.kit.is_some(),
+            figure: run.figure,
+            kit: run.kit,
+            canvas: run.canvas,
+            counts,
+            diagnostics,
+            artifacts: Vec::new(),
+            geometry: None,
+        }
+    }
+
+    /// Whether the figure passed.
+    #[must_use]
+    pub fn ok(&self) -> bool {
+        self.ok
+    }
+
+    /// The counts by severity.
+    #[must_use]
+    pub fn counts(&self) -> Counts {
+        self.counts
+    }
+
+    /// The diagnostics, in report order.
+    #[must_use]
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+
+    /// The figure's file.
+    #[must_use]
+    pub fn figure(&self) -> &str {
+        &self.figure
+    }
+
+    /// Tympan's version.
+    #[must_use]
+    pub fn tympan(&self) -> &str {
+        &self.tympan
+    }
+
+    /// The kit, when one was resolved.
+    #[must_use]
+    pub fn kit(&self) -> Option<&KitInfo> {
+        self.kit.as_ref()
+    }
+
+    /// The canvas, when a scene was computed.
+    #[must_use]
+    pub fn canvas(&self) -> Option<Size> {
+        self.canvas
+    }
+
+    /// The files written.
+    #[must_use]
+    pub fn artifacts(&self) -> &[Artifact] {
+        &self.artifacts
+    }
+
+    /// Records a written file. A report that is not `ok` takes none and returns `false`: a
+    /// failed run writes nothing (hard rule 1).
+    #[must_use]
+    pub fn add_artifact(&mut self, artifact: Artifact) -> bool {
+        if self.ok {
+            self.artifacts.push(artifact);
+        }
+        self.ok
+    }
+
+    /// Adds the geometry an author asked for.
+    pub fn set_geometry(&mut self, geometry: Geometry) {
+        self.geometry = Some(geometry);
+    }
+}

@@ -1,0 +1,428 @@
+//! A resolved kit: one theme of one kit, fonts loaded and colours in sRGB ([source and kit
+//! RFC, "A kit"]).
+//!
+//! `tympan-kit` builds [`KitParts`]; [`Kit::new`] checks that every font a text role names is
+//! there. The roles every figure may rely on are fields, so a kit without them cannot be
+//! written.
+//!
+//! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+
+use std::collections::BTreeMap;
+use std::ops::Deref;
+
+use tympan_kernel::Rect;
+
+use crate::geom::{Insets, PathCommand, Point};
+use crate::id::Name;
+
+/// The index of a font in [`KitParts::fonts`] ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct FontId(pub usize);
+
+/// One font file, its digest already verified ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FontData {
+    /// Its place in the kit.
+    pub id: FontId,
+    /// The file.
+    pub bytes: Vec<u8>,
+}
+
+/// An OpenType feature setting: `kern`, `tnum` ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub struct Feature {
+    tag: [u8; 4],
+    value: u32,
+}
+
+impl Feature {
+    /// A tag of four printable ASCII characters and its value (1 on, 0 off), else `None`.
+    #[must_use]
+    pub fn new(tag: &str, value: u32) -> Option<Feature> {
+        let tag: [u8; 4] = tag.as_bytes().try_into().ok()?;
+        tag.iter()
+            .all(|b| b.is_ascii_graphic())
+            .then_some(Feature { tag, value })
+    }
+
+    /// The tag.
+    #[must_use]
+    pub fn tag(self) -> [u8; 4] {
+        self.tag
+    }
+
+    /// The value.
+    #[must_use]
+    pub fn value(self) -> u32 {
+        self.value
+    }
+}
+
+/// A text role: how a kind of text is set ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct TextStyle {
+    /// The face.
+    pub font: FontId,
+    /// The em size.
+    pub size: i32,
+    /// The variable font's weight.
+    pub weight: u16,
+    /// The variable font's optical size; absent, it follows `size`.
+    pub optical_size: Option<i32>,
+    /// Added after every glyph.
+    pub tracking: i32,
+    /// Feature settings.
+    pub features: Vec<Feature>,
+    /// The distance between baselines.
+    pub line_height: i32,
+    /// Set in capitals.
+    pub uppercase: bool,
+}
+
+/// The text roles every kit has ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct TextRoles {
+    /// `title`: the figure's title.
+    pub title: TextStyle,
+    /// `box`: a box's label.
+    pub label: TextStyle,
+    /// `note`: the quieter second line.
+    pub note: TextStyle,
+    /// `group`: a container's heading.
+    pub group: TextStyle,
+    /// `edge`: an edge's label.
+    pub edge: TextStyle,
+}
+
+/// An sRGB colour ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Rgb8 {
+    /// Red.
+    pub r: u8,
+    /// Green.
+    pub g: u8,
+    /// Blue.
+    pub b: u8,
+}
+
+/// One hue and its tints ([source and kit RFC, "A kit"]). An edge is drawn in `line` and its
+/// label in `text`.
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ColorRole {
+    /// Behind text.
+    pub fill: Rgb8,
+    /// Borders and routes.
+    pub line: Rgb8,
+    /// Text on `fill` or on paper.
+    pub text: Rgb8,
+}
+
+/// The geometry of a box or container ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct BoxStyle {
+    /// Corner radius.
+    pub radius: i32,
+    /// Border width, drawn inside the box; 0 for none.
+    pub stroke: i32,
+    /// Between the border and the content.
+    pub padding: Insets,
+    /// The colours of a box that names none; absent, the kit's neutral.
+    pub color: Option<ColorRole>,
+    /// Between a container's heading and its grid.
+    pub heading_gap: i32,
+}
+
+/// An arrowhead, already scaled for its style's stroke ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ArrowHead {
+    /// From the base to the tip.
+    pub length: i32,
+    /// Across the base.
+    pub width: i32,
+}
+
+/// The geometry of an edge ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct EdgeStyle {
+    /// Stroke width.
+    pub stroke: i32,
+    /// Radius of a bend.
+    pub corner: i32,
+    /// The head at the `to` end.
+    pub head: Option<ArrowHead>,
+    /// Between a label and its line.
+    pub label_gap: i32,
+    /// Kept free at each end of the leg that carries a label.
+    pub label_margin: i32,
+}
+
+/// The kit's distances between things ([source and kit RFC, "Rules of the format" and "A
+/// kit"]; [kernel RFC, "Types"]).
+///
+/// [source and kit RFC, "Rules of the format" and "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+/// [kernel RFC, "Types"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#types
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Spacing {
+    /// The gap between columns, before routes and labels widen it.
+    pub column_gap: i32,
+    /// The gap between rows.
+    pub row_gap: i32,
+    /// The least distance between unrelated boxes.
+    pub clearance: i32,
+    /// Between the centre lines of two routes in one channel or lane.
+    pub lane_pitch: i32,
+    /// Between the drawing and the canvas edge.
+    pub margin: Insets,
+    /// Between the title and the figure's grid.
+    pub title_gap: i32,
+}
+
+/// A colour a symbol asks for, to be resolved against the box it is drawn on ([source and kit
+/// RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tone {
+    /// The box's [`ColorRole::fill`].
+    Fill,
+    /// The box's [`ColorRole::line`].
+    Line,
+    /// The box's [`ColorRole::text`].
+    Text,
+    /// The theme's paper.
+    Paper,
+    /// The theme's ink.
+    Ink,
+    /// This colour whatever the box.
+    Fixed(Rgb8),
+}
+
+/// A stop of a linear gradient ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stop<C> {
+    /// Where on the gradient, from 0 to 1024.
+    pub at: u16,
+    /// The colour there.
+    pub color: C,
+}
+
+/// How an area is painted ([source and kit RFC, "A kit"]). `C` is [`Tone`] in a kit and
+/// [`Rgb8`] in a drawing.
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Paint<C> {
+    /// One colour.
+    Solid(C),
+    /// A linear gradient between two points.
+    Linear {
+        /// Where the gradient starts.
+        from: Point,
+        /// Where it ends.
+        to: Point,
+        /// Its colours, in order.
+        stops: Vec<Stop<C>>,
+    },
+}
+
+/// An outline drawn around a path ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stroke<C> {
+    /// Its colour.
+    pub color: C,
+    /// Its width.
+    pub width: i32,
+}
+
+/// One painted path of a symbol ([source and kit RFC, "A kit"]), in sub-units from the
+/// symbol's origin.
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Shape<C> {
+    /// The path.
+    pub path: Vec<PathCommand>,
+    /// Its inside.
+    pub fill: Option<Paint<C>>,
+    /// Its outline.
+    pub stroke: Option<Stroke<C>>,
+}
+
+/// Where edges meet a symbol, one place a side ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Ports {
+    /// Top.
+    pub n: Point,
+    /// Right.
+    pub e: Point,
+    /// Bottom.
+    pub s: Point,
+    /// Left.
+    pub w: Point,
+}
+
+/// A symbol: kit data with declared bounds and ports ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Symbol {
+    /// Contains everything the shapes paint.
+    pub bounds: Rect,
+    /// Where edges attach.
+    pub ports: Ports,
+    /// Painted in order.
+    pub shapes: Vec<Shape<Tone>>,
+}
+
+/// Everything in one theme of a kit, before [`Kit::new`] has checked it ([source and kit RFC,
+/// "A kit"]). The required styles are `plain`, `container` and `edge`; the maps hold the
+/// further ones a kit names.
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct KitParts {
+    /// The kit's name.
+    pub name: String,
+    /// The theme's name.
+    pub theme: String,
+    /// `sha256:...` of the kit's files.
+    pub digest: String,
+    /// The fonts; `fonts[i].id` is `FontId(i)`.
+    pub fonts: Vec<FontData>,
+    /// The background.
+    pub paper: Rgb8,
+    /// Text on paper.
+    pub ink: Rgb8,
+    /// Quieter text on paper: notes and headings.
+    pub muted: Rgb8,
+    /// The colours of a thing that names no colour role.
+    pub neutral: ColorRole,
+    /// The colour roles.
+    pub colors: BTreeMap<Name, ColorRole>,
+    /// The required text roles.
+    pub text: TextRoles,
+    /// Further text roles.
+    pub text_styles: BTreeMap<Name, TextStyle>,
+    /// `box.plain`.
+    pub plain: BoxStyle,
+    /// `box.container`.
+    pub container: BoxStyle,
+    /// Further box styles.
+    pub box_styles: BTreeMap<Name, BoxStyle>,
+    /// `edge.default`.
+    pub edge: EdgeStyle,
+    /// Further edge styles.
+    pub edge_styles: BTreeMap<Name, EdgeStyle>,
+    /// The symbols.
+    pub symbols: BTreeMap<Name, Symbol>,
+    /// Gaps, clearance, lane pitch and margins.
+    pub spacing: Spacing,
+}
+
+/// A font that is not where its id says ([source and kit RFC, "A kit"]).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct UnknownFont(pub FontId);
+
+/// One theme of a kit, checked ([source and kit RFC, "A kit"]). Read through `Deref` to
+/// [`KitParts`].
+///
+/// The role names are those of the kit file: a figure's `style = "plain"` or `text = "note"`
+/// is looked up by [`Kit::box_style`] and [`Kit::text_style`], which give `None` for a name
+/// the kit lacks (K003).
+///
+/// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Kit {
+    parts: KitParts,
+}
+
+impl Deref for Kit {
+    type Target = KitParts;
+
+    fn deref(&self) -> &KitParts {
+        &self.parts
+    }
+}
+
+impl Kit {
+    /// Checks that each font sits at its id and that every text role names one of them.
+    ///
+    /// # Errors
+    ///
+    /// The first [`UnknownFont`].
+    pub fn new(parts: KitParts) -> Result<Kit, UnknownFont> {
+        for (i, font) in parts.fonts.iter().enumerate() {
+            if font.id != FontId(i) {
+                return Err(UnknownFont(font.id));
+            }
+        }
+        let t = &parts.text;
+        let required = [&t.title, &t.label, &t.note, &t.group, &t.edge];
+        for style in required.into_iter().chain(parts.text_styles.values()) {
+            if style.font.0 >= parts.fonts.len() {
+                return Err(UnknownFont(style.font));
+            }
+        }
+        Ok(Kit { parts })
+    }
+
+    /// The text role of this name.
+    #[must_use]
+    pub fn text_style(&self, name: &str) -> Option<&TextStyle> {
+        match name {
+            "title" => Some(&self.parts.text.title),
+            "box" => Some(&self.parts.text.label),
+            "note" => Some(&self.parts.text.note),
+            "group" => Some(&self.parts.text.group),
+            "edge" => Some(&self.parts.text.edge),
+            _ => Name::new(name).and_then(|n| self.parts.text_styles.get(&n)),
+        }
+    }
+
+    /// The box style of this name.
+    #[must_use]
+    pub fn box_style(&self, name: &str) -> Option<&BoxStyle> {
+        match name {
+            "plain" => Some(&self.parts.plain),
+            "container" => Some(&self.parts.container),
+            _ => Name::new(name).and_then(|n| self.parts.box_styles.get(&n)),
+        }
+    }
+
+    /// The edge style of this name.
+    #[must_use]
+    pub fn edge_style(&self, name: &str) -> Option<&EdgeStyle> {
+        match name {
+            "default" => Some(&self.parts.edge),
+            _ => Name::new(name).and_then(|n| self.parts.edge_styles.get(&n)),
+        }
+    }
+}

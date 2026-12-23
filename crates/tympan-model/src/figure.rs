@@ -1,0 +1,743 @@
+//! The parsed figure: what exists and how it is arranged ([source and kit RFC]).
+//!
+//! `tympan-source` builds [`FigureParts`] and [`Figure::new`] checks its structure, so that a
+//! later stage may rely on it: every box is reachable from the figure's grid exactly once,
+//! every edge ends on a box that exists, and track lists match their grid.
+//!
+//! A [`Figure`] is read through its `Deref` to [`FigureParts`]. To change one (trying a fix),
+//! take [`Figure::into_parts`], edit, and build it again.
+//!
+//! [source and kit RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroUsize;
+use std::ops::Deref;
+
+use tympan_kernel::Rule;
+
+use crate::diag::{Code, Location, Subject};
+use crate::geom::{Insets, Point};
+use crate::id::{ItemRef, Name};
+use crate::span::{LineIndex, Located, Span};
+
+/// Where one declared name sits in a grid, counted from 0 ([source and kit RFC, "Rules of the
+/// format"]).
+///
+/// [source and kit RFC, "Rules of the format"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#rules-of-the-format
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Area {
+    /// The box.
+    pub name: Name,
+    /// The first column.
+    pub column: usize,
+    /// The first row.
+    pub row: usize,
+    /// Columns spanned, at least 1.
+    pub columns: usize,
+    /// Rows spanned, at least 1.
+    pub rows: usize,
+}
+
+/// Why rows of cells are not an `areas` block ([source and kit RFC, "Rules of the format"]).
+///
+/// [source and kit RFC, "Rules of the format"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#rules-of-the-format
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum AreasError {
+    /// No row, or no cell.
+    Empty,
+    /// The row (from 0) has another number of cells than the first.
+    RowLength(usize),
+    /// The cells of this name do not fill one rectangle.
+    NotRectangle(Name),
+}
+
+/// A picture of one grid: rows of cells, each empty or naming a box ([source and kit RFC,
+/// "Rules of the format"]).
+///
+/// [source and kit RFC, "Rules of the format"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#rules-of-the-format
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Areas {
+    columns: usize,
+    cells: Vec<Vec<Option<Name>>>,
+    areas: Vec<Area>,
+}
+
+impl Areas {
+    /// Checks that the rows have equal length and that each name fills a rectangle.
+    ///
+    /// # Errors
+    ///
+    /// The first [`AreasError`].
+    pub fn new(cells: Vec<Vec<Option<Name>>>) -> Result<Areas, AreasError> {
+        let columns = cells.first().map_or(0, Vec::len);
+        if columns == 0 {
+            return Err(AreasError::Empty);
+        }
+        if let Some(row) = cells.iter().position(|row| row.len() != columns) {
+            return Err(AreasError::RowLength(row));
+        }
+        // Each name's bounding box and cell count, names in order of first appearance.
+        let mut found: Vec<(Name, [usize; 4], usize)> = Vec::new();
+        let mut slot_of: BTreeMap<&Name, usize> = BTreeMap::new();
+        for (row, line) in cells.iter().enumerate() {
+            for (column, cell) in line.iter().enumerate() {
+                let Some(name) = cell else { continue };
+                let slot = *slot_of.entry(name).or_insert(found.len());
+                if slot == found.len() {
+                    found.push((name.clone(), [column, row, column, row], 0));
+                }
+                if let Some((_, [x0, y0, x1, y1], count)) = found.get_mut(slot) {
+                    *x0 = (*x0).min(column);
+                    *y0 = (*y0).min(row);
+                    *x1 = (*x1).max(column);
+                    *y1 = (*y1).max(row);
+                    *count = count.saturating_add(1);
+                }
+            }
+        }
+        let mut areas = Vec::with_capacity(found.len());
+        for (name, [column, row, last_column, last_row], count) in found {
+            let wide = last_column.saturating_sub(column).saturating_add(1);
+            let high = last_row.saturating_sub(row).saturating_add(1);
+            // A name fills its bounding box exactly when it has as many cells as the box.
+            if wide.saturating_mul(high) != count {
+                return Err(AreasError::NotRectangle(name));
+            }
+            areas.push(Area {
+                name,
+                column,
+                row,
+                columns: wide,
+                rows: high,
+            });
+        }
+        Ok(Areas {
+            columns,
+            cells,
+            areas,
+        })
+    }
+
+    /// The number of columns, at least 1.
+    #[must_use]
+    pub fn columns(&self) -> usize {
+        self.columns
+    }
+
+    /// The number of rows, at least 1.
+    #[must_use]
+    pub fn rows(&self) -> usize {
+        self.cells.len()
+    }
+
+    /// The named rectangles, in order of first appearance.
+    #[must_use]
+    pub fn areas(&self) -> &[Area] {
+        &self.areas
+    }
+
+    /// The name in a cell, or `None` for an empty cell or one outside the grid.
+    #[must_use]
+    pub fn cell(&self, column: usize, row: usize) -> Option<&Name> {
+        self.cells.get(row)?.get(column)?.as_ref()
+    }
+}
+
+/// The size of one track or gap ([source and kit RFC, "Overrides"]; decision D3).
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TrackSpec {
+    /// The largest content of a track; for a gap, the kit's gap grown to what passes through.
+    Fit,
+    /// Exactly this size.
+    Fixed(i32),
+}
+
+/// The grid of the figure or of one container ([source and kit RFC, "Overrides"]). An absent
+/// list means every entry is `fit`. A scalar `gap` in the source is expanded to one entry per
+/// gap, each keeping the scalar's span and path.
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Grid {
+    /// The picture of the grid.
+    pub areas: Located<Areas>,
+    /// One entry per column.
+    pub columns: Option<Vec<Located<TrackSpec>>>,
+    /// One entry per row.
+    pub rows: Option<Vec<Located<TrackSpec>>>,
+    /// One entry per gap between columns: one fewer than the columns.
+    pub column_gaps: Option<Vec<Located<TrackSpec>>>,
+    /// One entry per gap between rows.
+    pub row_gaps: Option<Vec<Located<TrackSpec>>>,
+    /// Room between the border and the grid.
+    pub padding: Option<Located<Insets>>,
+}
+
+impl Grid {
+    /// A grid with no override.
+    #[must_use]
+    pub fn new(areas: Located<Areas>) -> Grid {
+        Grid {
+            areas,
+            columns: None,
+            rows: None,
+            column_gaps: None,
+            row_gaps: None,
+            padding: None,
+        }
+    }
+
+    fn counts_match(&self) -> bool {
+        let fits = |list: &Option<Vec<Located<TrackSpec>>>, count: usize| {
+            list.as_ref().is_none_or(|list| list.len() == count)
+        };
+        let columns = self.areas.value.columns();
+        let rows = self.areas.value.rows();
+        fits(&self.columns, columns)
+            && fits(&self.rows, rows)
+            && fits(&self.column_gaps, columns.saturating_sub(1))
+            && fits(&self.row_gaps, rows.saturating_sub(1))
+    }
+}
+
+/// The corner or edge of a container that carries its label ([source and kit RFC,
+/// "Overrides"]).
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Heading {
+    /// Top left.
+    #[default]
+    Nw,
+    /// Top centre.
+    N,
+    /// Top right.
+    Ne,
+    /// Bottom left.
+    Sw,
+    /// Bottom centre.
+    S,
+    /// Bottom right.
+    Se,
+}
+
+/// What makes a box a container: its own grid, and where its label sits ([source and kit RFC,
+/// "Rules of the format"]).
+///
+/// [source and kit RFC, "Rules of the format"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#rules-of-the-format
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Container {
+    /// The children.
+    pub grid: Grid,
+    /// The heading's place; `nw` when absent.
+    pub heading: Option<Located<Heading>>,
+}
+
+/// Where a box sits along one axis of a larger cell ([source and kit RFC, "Overrides"]).
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Align {
+    /// In the middle.
+    #[default]
+    Center,
+    /// Left or top.
+    Start,
+    /// Right or bottom.
+    End,
+    /// Filling the cell.
+    Stretch,
+}
+
+/// The `align` of a box, per axis ([source and kit RFC, "Overrides"]). Absent, a box is
+/// placed by layout's default.
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Alignment {
+    /// Horizontally.
+    pub x: Align,
+    /// Vertically.
+    pub y: Align,
+}
+
+/// One `[box.<id>]` table ([source and kit RFC, "Rules of the format" and "Overrides"]).
+///
+/// [source and kit RFC, "Rules of the format" and "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#rules-of-the-format
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct BoxDecl {
+    /// The id; its span is the table's header, its path `box.<id>`.
+    pub name: Located<Name>,
+    /// The text; lines are separated by `\n`.
+    pub label: Located<String>,
+    /// A second, quieter text.
+    pub note: Option<Located<String>>,
+    /// A kit symbol.
+    pub symbol: Option<Located<Name>>,
+    /// A kit colour role.
+    pub color: Option<Located<Name>>,
+    /// A kit box style.
+    pub style: Option<Located<Name>>,
+    /// A kit text role for the label.
+    pub text: Option<Located<Name>>,
+    /// Present exactly when the box has `areas`.
+    pub container: Option<Container>,
+    /// Fixed width.
+    pub width: Option<Located<i32>>,
+    /// Fixed height.
+    pub height: Option<Located<i32>>,
+    /// Least width.
+    pub min_width: Option<Located<i32>>,
+    /// Least height.
+    pub min_height: Option<Located<i32>>,
+    /// Place within a larger cell.
+    pub align: Option<Located<Alignment>>,
+    /// Displacement from the aligned position.
+    pub offset: Option<Located<Point>>,
+}
+
+impl BoxDecl {
+    /// A box with a label and nothing else.
+    #[must_use]
+    pub fn new(name: Located<Name>, label: Located<String>) -> BoxDecl {
+        BoxDecl {
+            name,
+            label,
+            note: None,
+            symbol: None,
+            color: None,
+            style: None,
+            text: None,
+            container: None,
+            width: None,
+            height: None,
+            min_width: None,
+            min_height: None,
+            align: None,
+            offset: None,
+        }
+    }
+}
+
+/// A side of a box ([source and kit RFC, "Overrides"]).
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    /// Top.
+    N,
+    /// Right.
+    E,
+    /// Bottom.
+    S,
+    /// Left.
+    W,
+}
+
+/// A share of a side, from its left or top end: `1/3` ([source and kit RFC, "Overrides"]).
+/// At most 1, with a denominator of at least 1.
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Fraction {
+    numerator: u16,
+    denominator: u16,
+}
+
+impl Fraction {
+    /// The fraction, or `None` when the denominator is 0 or the value is above 1.
+    #[must_use]
+    pub fn new(numerator: u16, denominator: u16) -> Option<Fraction> {
+        (denominator > 0 && numerator <= denominator).then_some(Fraction {
+            numerator,
+            denominator,
+        })
+    }
+
+    /// The numerator.
+    #[must_use]
+    pub fn numerator(self) -> u16 {
+        self.numerator
+    }
+
+    /// The denominator, at least 1.
+    #[must_use]
+    pub fn denominator(self) -> u16 {
+        self.denominator
+    }
+}
+
+/// Where on its side a port is ([source and kit RFC, "Overrides"]).
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PortAt {
+    /// `"e"`: layout chooses.
+    Auto,
+    /// `"e:1/3"`.
+    Fraction(Fraction),
+    /// `"n:+12"`: from the middle of the side, positive to the right or downwards.
+    Offset(i32),
+}
+
+/// `from_port` or `to_port` ([source and kit RFC, "Overrides"]).
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Port {
+    /// The side.
+    pub side: Side,
+    /// The place on it.
+    pub at: PortAt,
+}
+
+/// The way around or through the grid that holds both ends of an edge ([source and kit RFC,
+/// "Overrides"]). For a self-loop, the side the loop is on.
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Lane {
+    /// Outside, above the grid.
+    Above,
+    /// Outside, below the grid.
+    Below,
+    /// Outside, to the left.
+    Left,
+    /// Outside, to the right.
+    Right,
+    /// `row:n`: the gap after row `n`, counted from 1.
+    Row(NonZeroUsize),
+    /// `column:n`: the gap after column `n`, counted from 1.
+    Column(NonZeroUsize),
+}
+
+/// One `[[edge]]` ([source and kit RFC, "Rules of the format" and "Overrides"]). `from` equal
+/// to `to` is a self-loop.
+///
+/// [source and kit RFC, "Rules of the format" and "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct EdgeDecl {
+    /// The `[[edge]]` table itself; its path is `edge[n]`.
+    pub span: Span,
+    /// A name to report the edge by.
+    pub id: Option<Located<Name>>,
+    /// The box it leaves.
+    pub from: Located<Name>,
+    /// The box it enters.
+    pub to: Located<Name>,
+    /// The text; lines are separated by `\n`.
+    pub label: Option<Located<String>>,
+    /// A kit colour role. Absent, layout chooses.
+    pub color: Option<Located<Name>>,
+    /// A kit edge style.
+    pub style: Option<Located<Name>>,
+    /// A kit text role for the label.
+    pub text: Option<Located<Name>>,
+    /// Where it leaves.
+    pub from_port: Option<Located<Port>>,
+    /// Where it arrives.
+    pub to_port: Option<Located<Port>>,
+    /// The way around.
+    pub lane: Option<Located<Lane>>,
+    /// Edges of one trunk that share an end may run as one line.
+    pub trunk: Option<Located<Name>>,
+    /// Waypoints in scene coordinates.
+    pub via: Option<Located<Vec<Point>>>,
+    /// The leg of the route that carries the label, counted from 1.
+    pub label_at: Option<Located<NonZeroUsize>>,
+    /// A nudge of the label.
+    pub label_offset: Option<Located<Point>>,
+}
+
+impl EdgeDecl {
+    /// An edge between two boxes and nothing else.
+    #[must_use]
+    pub fn new(span: Span, from: Located<Name>, to: Located<Name>) -> EdgeDecl {
+        EdgeDecl {
+            span,
+            id: None,
+            from,
+            to,
+            label: None,
+            color: None,
+            style: None,
+            text: None,
+            from_port: None,
+            to_port: None,
+            lane: None,
+            trunk: None,
+            via: None,
+            label_at: None,
+            label_offset: None,
+        }
+    }
+}
+
+/// A geometry rule an author may excuse: the kernel's rules G001 to G009 ([kernel RFC,
+/// "Checker semantics"]; [source and kit RFC, "Declared exceptions"]).
+///
+/// [kernel RFC, "Checker semantics"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#checker-semantics
+/// [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct AllowedRule(Rule);
+
+impl AllowedRule {
+    /// The rule of a code, or `None` for a code that cannot be excused.
+    #[must_use]
+    pub fn from_code(code: Code) -> Option<AllowedRule> {
+        [
+            Rule::OutsideCanvas,
+            Rule::OutsideParent,
+            Rule::BoxOverlap,
+            Rule::LabelOverflow,
+            Rule::LabelCollision,
+            Rule::EdgeThroughBox,
+            Rule::EdgeOverlap,
+            Rule::EdgeOverLabel,
+            Rule::RouteBroken,
+        ]
+        .into_iter()
+        .find(|&rule| Code::of_rule(rule) == code)
+        .map(AllowedRule)
+    }
+
+    /// The kernel rule; never `UnusedAllow`.
+    #[must_use]
+    pub fn rule(self) -> Rule {
+        self.0
+    }
+}
+
+/// One `[[allow]]` ([source and kit RFC, "Declared exceptions"]; decision D4). Its items are
+/// not checked against the figure: one that matches nothing is A001, found after the check.
+///
+/// [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct AllowDecl {
+    /// The `[[allow]]` table itself; its path is `allow[n]`.
+    pub span: Span,
+    /// The excused rule.
+    pub rule: Located<AllowedRule>,
+    /// The item it is about. An edge id is resolved to [`ItemRef::Edge`] and its like.
+    pub first: Located<ItemRef>,
+    /// The other item, for a rule about a pair.
+    pub second: Option<Located<ItemRef>>,
+    /// Why.
+    pub reason: Located<String>,
+}
+
+/// `[figure.target]`: the size the figure will be placed at ([source and kit RFC,
+/// "Overrides"]; theorem T6). Both are fixed-point numbers of 1024 to one, so the test
+/// `em * mm * 720 >= min_pt * width * 254` holds them unchanged.
+///
+/// [source and kit RFC, "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#overrides
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Target {
+    /// The placed width in millimetres.
+    pub width_mm: Located<i32>,
+    /// The smallest type allowed there, in points.
+    pub min_pt: Located<i32>,
+}
+
+/// Everything a figure file says, before [`Figure::new`] has checked it ([source and kit RFC,
+/// "A figure"]).
+///
+/// [source and kit RFC, "A figure"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-figure
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FigureParts {
+    /// The file name as reported.
+    pub file: String,
+    /// The source's lines, so that any stage can point into it.
+    pub lines: LineIndex,
+    /// Drawn at the top and given to the SVG.
+    pub title: Option<Located<String>>,
+    /// The description given to the SVG.
+    pub alt: Option<Located<String>>,
+    /// The kit, by name or directory; the built-in one when absent.
+    pub kit: Option<Located<String>>,
+    /// The kit theme.
+    pub theme: Option<Located<String>>,
+    /// The figure's grid.
+    pub grid: Grid,
+    /// Every box, in source order.
+    pub boxes: Vec<BoxDecl>,
+    /// Every edge, in source order.
+    pub edges: Vec<EdgeDecl>,
+    /// The declared exceptions, in source order.
+    pub allows: Vec<AllowDecl>,
+    /// The declared print size.
+    pub target: Option<Target>,
+}
+
+/// A structural fault of a figure ([source and kit RFC, "Rules of the format"]). Grids are
+/// named by their container, `None` for the figure's.
+///
+/// [source and kit RFC, "Rules of the format"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#rules-of-the-format
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum FigureError {
+    /// Two boxes have this id.
+    DuplicateBox(Name),
+    /// Two edges have the id of `edges[n]`, or a box has it.
+    DuplicateEdgeId(usize),
+    /// An area names a box that is not declared.
+    UndeclaredArea {
+        /// The grid.
+        grid: Option<Name>,
+        /// The name in it.
+        name: Name,
+    },
+    /// The box is in no grid that the figure's grid leads to.
+    NotPlaced(Name),
+    /// The box is named in two grids.
+    PlacedTwice(Name),
+    /// `edges[n]` ends on a box that is not declared.
+    UnknownEndpoint(usize),
+    /// A list of tracks or gaps does not have one entry per track or gap.
+    TrackCount(Option<Name>),
+}
+
+/// A figure whose structure holds ([source and kit RFC, "Rules of the format"]).
+///
+/// [source and kit RFC, "Rules of the format"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#rules-of-the-format
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Figure {
+    parts: FigureParts,
+    /// Box id to its index in `boxes`.
+    index: BTreeMap<Name, usize>,
+    /// Box id to the container it is in; boxes of the figure's grid are absent.
+    parents: BTreeMap<Name, Name>,
+}
+
+impl Deref for Figure {
+    type Target = FigureParts;
+
+    fn deref(&self) -> &FigureParts {
+        &self.parts
+    }
+}
+
+impl Figure {
+    /// Checks the structure.
+    ///
+    /// # Errors
+    ///
+    /// Every [`FigureError`] found.
+    pub fn new(parts: FigureParts) -> Result<Figure, Vec<FigureError>> {
+        let mut errors = Vec::new();
+        let mut index = BTreeMap::new();
+        for (i, decl) in parts.boxes.iter().enumerate() {
+            if index.insert(decl.name.value.clone(), i).is_some() {
+                errors.push(FigureError::DuplicateBox(decl.name.value.clone()));
+            }
+        }
+
+        // Walk the grids from the figure's: a box is reached once, or something is wrong.
+        let mut parents = BTreeMap::new();
+        let mut reached = BTreeSet::new();
+        let mut grids: Vec<(Option<&Name>, &Grid)> = vec![(None, &parts.grid)];
+        while let Some((container, grid)) = grids.pop() {
+            if !grid.counts_match() {
+                errors.push(FigureError::TrackCount(container.cloned()));
+            }
+            for area in grid.areas.value.areas() {
+                let name = &area.name;
+                let Some(decl) = index.get(name).and_then(|&i| parts.boxes.get(i)) else {
+                    errors.push(FigureError::UndeclaredArea {
+                        grid: container.cloned(),
+                        name: name.clone(),
+                    });
+                    continue;
+                };
+                if !reached.insert(name.clone()) {
+                    errors.push(FigureError::PlacedTwice(name.clone()));
+                    continue;
+                }
+                if let Some(container) = container {
+                    parents.insert(name.clone(), container.clone());
+                }
+                if let Some(inner) = &decl.container {
+                    grids.push((Some(&decl.name.value), &inner.grid));
+                }
+            }
+        }
+        for decl in &parts.boxes {
+            if !reached.contains(&decl.name.value) {
+                errors.push(FigureError::NotPlaced(decl.name.value.clone()));
+            }
+        }
+
+        let mut ids = BTreeSet::new();
+        for (n, edge) in parts.edges.iter().enumerate() {
+            if let Some(id) = &edge.id
+                && (index.contains_key(&id.value) || !ids.insert(&id.value))
+            {
+                errors.push(FigureError::DuplicateEdgeId(n));
+            }
+            if !index.contains_key(&edge.from.value) || !index.contains_key(&edge.to.value) {
+                errors.push(FigureError::UnknownEndpoint(n));
+            }
+        }
+
+        if errors.is_empty() {
+            Ok(Figure {
+                parts,
+                index,
+                parents,
+            })
+        } else {
+            Err(errors)
+        }
+    }
+
+    /// The parts, to change and check again.
+    #[must_use]
+    pub fn into_parts(self) -> FigureParts {
+        self.parts
+    }
+
+    /// The box of this id.
+    #[must_use]
+    pub fn box_named(&self, name: &Name) -> Option<&BoxDecl> {
+        self.parts.boxes.get(*self.index.get(name)?)
+    }
+
+    /// The container a box is in; `None` for a box of the figure's grid.
+    #[must_use]
+    pub fn parent_of(&self, name: &Name) -> Option<&Name> {
+        self.parents.get(name)
+    }
+
+    /// The id a report gives an item: its `Display` form, with an edge's own id in place of
+    /// `edge[n]`.
+    #[must_use]
+    pub fn report_id(&self, item: &ItemRef) -> String {
+        let named = |n: &usize, suffix: &str| {
+            let id = self.parts.edges.get(*n).and_then(|e| e.id.as_ref());
+            id.map_or_else(|| item.to_string(), |id| format!("{}{suffix}", id.value))
+        };
+        match item {
+            ItemRef::Edge(n) => named(n, ""),
+            ItemRef::EdgeLabel(n) => named(n, ".label"),
+            ItemRef::EdgeMark(n) => named(n, ".mark"),
+            ItemRef::Figure | ItemRef::Box(_) | ItemRef::BoxLabel(_) | ItemRef::BoxNote(_) => {
+                item.to_string()
+            }
+        }
+    }
+
+    /// A diagnostic subject pointing at a place in this figure's source
+    /// ([diagnostics RFC, "The report"]).
+    ///
+    /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+    #[must_use]
+    pub fn subject(&self, item: Option<&ItemRef>, path: &str, span: Span) -> Subject {
+        Subject {
+            id: item.map(|item| self.report_id(item)),
+            path: Some(path.to_owned()),
+            file: self.parts.file.clone(),
+            location: Some(Location::new(&self.parts.lines, span)),
+        }
+    }
+}

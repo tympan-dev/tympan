@@ -1,0 +1,280 @@
+//! The invariants the constructors hold.
+
+use tympan_kernel::{Item, Rect, Role, Rule, Scene};
+use tympan_model::diag::Code;
+use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::figure::{
+    AllowedRule, Areas, AreasError, BoxDecl, Container, EdgeDecl, Figure, FigureError, FigureParts,
+    Fraction, Grid, TrackSpec,
+};
+use tympan_model::geom::Point;
+use tympan_model::id::{ItemRef, ItemTable, Name};
+use tympan_model::kit::{Feature, Rgb8};
+use tympan_model::placed::{Placed, PlacedError};
+use tympan_model::span::{LineIndex, Located, Position, Span};
+
+fn name(text: &str) -> Name {
+    Name::new(text).unwrap()
+}
+
+fn at<T>(value: T) -> Located<T> {
+    Located::new(value, Span::default(), "x")
+}
+
+/// `"a a . / b c ."`: rows split by `/`.
+fn cells(rows: &str) -> Vec<Vec<Option<Name>>> {
+    rows.split('/')
+        .map(|row| row.split_whitespace().map(Name::new).collect())
+        .collect()
+}
+
+fn areas(rows: &str) -> Located<Areas> {
+    at(Areas::new(cells(rows)).unwrap())
+}
+
+fn a_box(id: &str, inside: Option<&str>) -> BoxDecl {
+    let mut decl = BoxDecl::new(at(name(id)), at(id.to_owned()));
+    decl.container = inside.map(|rows| Container {
+        grid: Grid::new(areas(rows)),
+        heading: None,
+    });
+    decl
+}
+
+fn edge(from: &str, to: &str, id: Option<&str>) -> EdgeDecl {
+    let mut decl = EdgeDecl::new(Span::default(), at(name(from)), at(name(to)));
+    decl.id = id.map(|id| at(name(id)));
+    decl
+}
+
+fn parts(rows: &str, boxes: Vec<BoxDecl>, edges: Vec<EdgeDecl>) -> FigureParts {
+    FigureParts {
+        file: "f.toml".into(),
+        lines: LineIndex::new(""),
+        title: None,
+        alt: None,
+        kit: None,
+        theme: None,
+        grid: Grid::new(areas(rows)),
+        boxes,
+        edges,
+        allows: Vec::new(),
+        target: None,
+    }
+}
+
+#[test]
+fn a_name_matches_the_pattern() {
+    for good in ["a", "box-1", "a_b", "z9"] {
+        assert_eq!(name(good).as_str(), good);
+    }
+    for bad in ["", "1a", "-a", "_a", "A", "aB", "a b", "a.b", "é"] {
+        assert_eq!(Name::new(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn a_line_index_counts_characters() {
+    let lines = LineIndex::new("ab\n\"é→x\"\n\nz");
+    let at = |offset| {
+        let Position { line, column } = lines.position(offset);
+        (line, column)
+    };
+    assert_eq!(at(0), (1, 1));
+    assert_eq!(at(2), (1, 3)); // the newline itself
+    assert_eq!(at(3), (2, 1));
+    assert_eq!(at(4), (2, 2)); // é, two bytes
+    assert_eq!(at(5), (2, 2)); // inside é
+    assert_eq!(at(6), (2, 3)); // →, three bytes
+    assert_eq!(at(9), (2, 4));
+    assert_eq!(at(12), (3, 1));
+    assert_eq!(at(13), (4, 1));
+    assert_eq!(at(14), (4, 2));
+    assert_eq!(at(999), (4, 2));
+    assert_eq!(
+        LineIndex::new("").position(5),
+        Position { line: 1, column: 1 }
+    );
+}
+
+#[test]
+fn areas_are_rectangles_in_order_of_appearance() {
+    let grid = areas("a a . / a a b / . c c").value;
+    assert_eq!((grid.columns(), grid.rows()), (3, 3));
+    let found: Vec<_> = grid
+        .areas()
+        .iter()
+        .map(|a| (a.name.as_str(), a.column, a.row, a.columns, a.rows))
+        .collect();
+    assert_eq!(
+        found,
+        [("a", 0, 0, 2, 2), ("b", 2, 1, 1, 1), ("c", 1, 2, 2, 1)]
+    );
+    assert_eq!(grid.cell(2, 1), Some(&name("b")));
+    assert_eq!(grid.cell(2, 0), None);
+    assert_eq!(grid.cell(9, 9), None);
+
+    assert_eq!(Areas::new(Vec::new()), Err(AreasError::Empty));
+    assert_eq!(Areas::new(vec![Vec::new()]), Err(AreasError::Empty));
+    assert_eq!(Areas::new(cells("a b / a")), Err(AreasError::RowLength(1)));
+    for bad in ["a a / a .", "a . a", "a b / b a"] {
+        assert!(matches!(
+            Areas::new(cells(bad)),
+            Err(AreasError::NotRectangle(_))
+        ));
+    }
+}
+
+#[test]
+fn a_figure_places_every_box_once() {
+    let boxes = || {
+        vec![
+            a_box("outer", Some("mid lone")),
+            a_box("mid", Some("leaf")),
+            a_box("leaf", None),
+            a_box("lone", None),
+        ]
+    };
+    let edges = vec![
+        edge("leaf", "leaf", Some("again")),
+        edge("lone", "outer", None),
+    ];
+    let figure = Figure::new(parts("outer", boxes(), edges)).unwrap();
+    assert_eq!(figure.parent_of(&name("leaf")), Some(&name("mid")));
+    assert_eq!(figure.parent_of(&name("outer")), None);
+    assert_eq!(figure.box_named(&name("mid")).unwrap().label.value, "mid");
+    assert_eq!(figure.report_id(&ItemRef::EdgeLabel(0)), "again.label");
+    assert_eq!(figure.report_id(&ItemRef::Edge(1)), "edge[1]");
+    assert_eq!(
+        figure.report_id(&ItemRef::BoxNote(name("leaf"))),
+        "leaf.note"
+    );
+    // Trying a fix takes the figure apart and checks it again.
+    assert_eq!(Figure::new(figure.clone().into_parts()), Ok(figure));
+}
+
+#[test]
+fn a_figure_with_a_broken_structure_cannot_be_made() {
+    let errors = |p| Figure::new(p).unwrap_err();
+    let leaf = |id| a_box(id, None);
+    assert_eq!(
+        errors(parts("a b", vec![leaf("a")], Vec::new())),
+        [FigureError::UndeclaredArea {
+            grid: None,
+            name: name("b")
+        }]
+    );
+    assert_eq!(
+        errors(parts("a", vec![leaf("a"), leaf("b")], Vec::new())),
+        [FigureError::NotPlaced(name("b"))]
+    );
+    assert_eq!(
+        errors(parts(
+            "a b",
+            vec![a_box("a", Some("b")), leaf("b")],
+            Vec::new()
+        )),
+        [FigureError::PlacedTwice(name("b"))]
+    );
+    assert_eq!(
+        errors(parts("a", vec![leaf("a"), leaf("a")], Vec::new())),
+        [FigureError::DuplicateBox(name("a"))]
+    );
+    // Two containers that hold each other are each named once and never reached.
+    let ring = vec![leaf("a"), a_box("b", Some("c")), a_box("c", Some("b"))];
+    assert_eq!(
+        errors(parts("a", ring, Vec::new())),
+        [
+            FigureError::NotPlaced(name("b")),
+            FigureError::NotPlaced(name("c"))
+        ]
+    );
+    let edges = vec![
+        edge("a", "z", Some("a")),
+        edge("a", "a", Some("e")),
+        edge("a", "a", Some("e")),
+    ];
+    assert_eq!(
+        errors(parts("a", vec![leaf("a")], edges)),
+        [
+            FigureError::DuplicateEdgeId(0),
+            FigureError::UnknownEndpoint(0),
+            FigureError::DuplicateEdgeId(2)
+        ]
+    );
+    let mut short = parts("a b", vec![leaf("a"), leaf("b")], Vec::new());
+    short.grid.column_gaps = Some(vec![at(TrackSpec::Fit), at(TrackSpec::Fit)]);
+    assert_eq!(errors(short), [FigureError::TrackCount(None)]);
+}
+
+#[test]
+fn small_values_refuse_what_they_cannot_mean() {
+    assert_eq!(Fraction::new(1, 0), None);
+    assert_eq!(Fraction::new(4, 3), None);
+    assert_eq!(Fraction::new(1, 3).unwrap().denominator(), 3);
+    assert_eq!(Feature::new("tnum", 1).unwrap().tag(), *b"tnum");
+    assert_eq!(Feature::new("kerning", 1), None);
+    assert_eq!(Feature::new("é12", 1), None);
+    assert_eq!(Span::new(4, 2).end(), 4);
+    assert_eq!(
+        AllowedRule::from_code(Code::G003).unwrap().rule(),
+        Rule::BoxOverlap
+    );
+    assert_eq!(AllowedRule::from_code(Code::G010), None);
+    assert_eq!(AllowedRule::from_code(Code::A001), None);
+}
+
+#[test]
+fn a_placed_figure_fits_together() {
+    let rect = Rect::new(0, 0, 10, 10).unwrap();
+    let item = |role, edge| Item {
+        role,
+        rect,
+        slot: rect,
+        parent: None,
+        edge,
+    };
+    let scene = Scene {
+        canvas: rect,
+        clearance: 0,
+        items: vec![item(Role::Box, None), item(Role::Segment, Some(0))],
+        edges: Vec::new(),
+        allows: Vec::new(),
+    };
+    let mut items = ItemTable::default();
+    items.push(ItemRef::Box(name("a")));
+    items.push(ItemRef::Edge(0));
+    let route = |item, legs: i32| Op {
+        item,
+        kind: OpKind::Route {
+            points: (0..=legs).map(|x| Point { x, y: 0 }).collect(),
+            radius: 0,
+            width: 1,
+            color: Rgb8 { r: 0, g: 0, b: 0 },
+        },
+    };
+    let drawing = |ops| Drawing {
+        width: 10,
+        height: 10,
+        background: Rgb8 {
+            r: 255,
+            g: 255,
+            b: 255,
+        },
+        ops,
+    };
+    let placed = |items, drawing| Placed::new(scene.clone(), items, drawing);
+    assert_eq!(route(1, 3).items(), 1..4);
+    assert!(placed(items.clone(), drawing(vec![route(1, 1)])).is_ok());
+    assert_eq!(
+        placed(items.clone(), drawing(vec![route(1, 2)])),
+        Err(PlacedError::Op(0))
+    );
+    let mut wide = drawing(Vec::new());
+    wide.width = 11;
+    assert_eq!(placed(items, wide), Err(PlacedError::Canvas));
+    assert_eq!(
+        placed(ItemTable::default(), drawing(Vec::new())),
+        Err(PlacedError::ItemCount)
+    );
+}

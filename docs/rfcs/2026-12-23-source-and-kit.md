@@ -2,7 +2,7 @@
 rfc: "2026-12-23-source-and-kit"
 title: "The source format and the kit format"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - claude
 created: 2026-12-23
@@ -126,7 +126,7 @@ to = "forecasts"
   one container's. There are no nested tables to indent and no paths to get wrong.
 - **Edges are an ordered array** (D2). Order is meaningful: it decides which edge gets the first
   track in a shared channel, and it never changes behind the author's back. An edge may carry an
-  `id`; otherwise it is addressed as `edge[n]` in diagnostics.
+  `id`; otherwise it is addressed as `edge[n]` in diagnostics, counted from 0 in source order.
 - **Tracks fit their content by default** (D3). Column widths and row heights are the largest
   content in the track. Gaps start at the kit's gap and grow to hold the routes and labels that
   pass through them.
@@ -148,7 +148,7 @@ shortfall, never a silent clip.
 | `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the grid that holds both ends; or through an inner gap: `"row:2"` is the gap after row 2, `"column:3"` the gap after column 3, counted from 1 in that grid. For a self-loop, the side the loop is on (default `"above"`) |
 | `[[edge]]` | `trunk` | A name. Edges with the same `trunk` that share a `from` or a `to` leave (or arrive) as one line and may run along each other |
 | `[[edge]]` | `via = [[x, y], ...]` | Explicit waypoints in scene units; the route must still be orthogonal |
-| `[[edge]]` | `label_at`, `label_offset = [dx, dy]` | Which segment carries the label and an exact nudge |
+| `[[edge]]` | `label_at`, `label_offset = [dx, dy]` | Which segment of the route carries the label, counted from 1 at `from`, and an exact nudge |
 | anywhere a style applies | `color`, `style`, `text` | A kit role by name; never a raw font or hex in the figure |
 | a container | `heading` | Corner or edge that carries its label: `"nw"` (default), `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`. Routes keep clear of it |
 | `[figure]` | `kit`, `theme` | Which kit and which of its themes (`light`, `dark`) |
@@ -168,6 +168,10 @@ reason = "The badge is meant to sit on the corner of the archive."
 
 An exception names a geometry code, the items it covers and a reason (D4). An exception that
 matches nothing is an error, so stale ones cannot hide new problems.
+
+The code is one of G001 to G009 and `items` names one or two things: a box (`badge`), its label
+or note (`badge.label`, `badge.note`), an edge by id or number (`replay`, `edge[3]`), its label
+or arrowhead (`edge[3].label`, `edge[3].mark`), or `figure.title`.
 
 ### A kit
 
@@ -292,3 +296,6 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
 - 2026-12-23: Added inner-gap lanes, self-loops (`from` equal to `to`), `trunk` and `heading`,
   because the gallery briefs (#15) could not be written without them or without absolute `via`
   points. Accepted under the owner's delegation.
+- 2026-12-23: With the model (#7): `edge[n]` counts from 0 and `label_at` from 1; `[[allow]]`
+  can name labels, notes, arrowheads and the title as well as boxes and edges, without which
+  G004, G005 and G008 could not be excused. Accepted under the owner's delegation.
