@@ -51,54 +51,6 @@ label = "Queue"
     },
     Known {
         issue: 76,
-        kind: "flush-edge",
-        width: None,
-        source: r#"[figure]
-areas = """
-b1
-"""
-
-[box.b1]
-label = "Bake Store"
-
-[[edge]]
-from = "b1"
-to = "b1"
-label = "Pack Gauge"
-lane = "left"
-
-[[edge]]
-from = "b1"
-to = "b1"
-label = "Žluťoučký"
-"#,
-        matches: touching_with_no_gap,
-    },
-    Known {
-        issue: 76,
-        kind: "flush-head",
-        width: None,
-        source: r#"[figure]
-areas = """
-b0
-"""
-
-[box.b0]
-label = "x"
-
-[[edge]]
-from = "b0"
-to = "b0"
-
-[[edge]]
-from = "b0"
-to = "b0"
-lane = "below"
-"#,
-        matches: touching_with_no_gap,
-    },
-    Known {
-        issue: 76,
         kind: "flush-crossing",
         width: None,
         source: r#"[figure]
