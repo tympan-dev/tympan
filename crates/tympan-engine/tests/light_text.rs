@@ -85,7 +85,14 @@ fn light(value: f64) -> f64 {
     if c <= 0.04045 {
         c / 12.92
     } else {
-        ((c + 0.055) / 1.055).powf(2.4)
+        // To the power 2.4: the twelfth power of the fifth root, which Newton's steps find
+        // with whole powers alone, the same on every machine.
+        let base = (c + 0.055) / 1.055;
+        let mut root = 1.0_f64;
+        for _ in 0..40 {
+            root -= (root.powi(5) - base) / (5.0 * root.powi(4));
+        }
+        root.powi(12)
     }
 }
 

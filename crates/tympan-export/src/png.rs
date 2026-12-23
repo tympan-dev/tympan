@@ -822,13 +822,22 @@ mod tests {
     fn the_table_of_light_is_the_srgb_curve() {
         for (value, &listed) in (0_u8..=255).zip(&LIGHT) {
             let c = f64::from(value) / 255.0;
-            let curve = if c <= 0.040_45 {
-                c / 12.92
+            if c <= 0.040_45 {
+                let off = (c / 12.92 * 65_535.0 - f64::from(listed)).abs();
+                assert!(off <= 0.5 + 1e-6, "{value}: {listed}");
             } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            };
-            let off = (curve * 65_535.0 - f64::from(listed)).abs();
-            assert!(off <= 0.5 + 1e-6, "{value}: {listed}");
+                // The light is ((c + 0.055) / 1.055) to the power 2.4, so its fifth power is
+                // the twelfth of that base: whole powers, the same on every machine. The
+                // listed number is the nearest when the base lies between those of the two
+                // halves beside it.
+                let base = ((c + 0.055) / 1.055).powi(12);
+                let below = ((f64::from(listed) - 0.5) / 65_535.0).powi(5);
+                let above = ((f64::from(listed) + 0.5) / 65_535.0).powi(5);
+                assert!(
+                    below * (1.0 - 1e-9) <= base && base <= above * (1.0 + 1e-9),
+                    "{value}: {listed}"
+                );
+            }
             // Every value has its own light, so the way back is exact.
             assert_eq!(coded(light(value)), value);
         }
