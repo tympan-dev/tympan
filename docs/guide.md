@@ -79,10 +79,11 @@ $ tympan render figure.toml -o figure.png
 ```
 
 Without `--format text` you get JSON. Exit status 0: passed. 1: findings. 2: the input could
-not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. Then **open
-the PNG and look**: the checker does not report crossings yet, nor detours, needless bends or
-small type. `--theme dark` draws the dark theme; `--themes light,dark` draws
-`figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
+not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. `--theme dark`
+draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
+**Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour
+(W004), small type (W005), a needless bend (W006), chart levels, colours or points too alike (W007
+to W009). They do not see everything, so **open the PNG and look**.
 
 ## Choosing an arrangement
 
