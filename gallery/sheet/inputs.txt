@@ -44,15 +44,15 @@ b3e254368f67dd00 baseline/04-parcel-lockers.typst.1660.png
 63d0c390faa3adb0 sheet/04-parcel-lockers.830.png
 9df69eb9c43f60e4 sheet/04-parcel-lockers.crops.png
 05-school-timetable: points ["staff", "edge[0].label"] [(58, 89), (186, 120)] [(38, 67), (221, 75)]
-afe88b91c12109f6 05-school-timetable pixels 830x351
+ff2ca715b68e9962 05-school-timetable pixels 830x352
 da853d29c7d2c623 d2/05-school-timetable.d2
 5fa0af639f7f682d typst/05-school-timetable.typ
 db399204f0ed0063 baseline/05-school-timetable.d2.830.png
 1ab5ce913fb5d107 baseline/05-school-timetable.d2.1660.png
 3bec38ef593049b1 baseline/05-school-timetable.typst.830.png
 0e1a978feea0dda5 baseline/05-school-timetable.typst.1660.png
-25697f841c8b200f sheet/05-school-timetable.830.png
-25d28169f3ba5483 sheet/05-school-timetable.crops.png
+8677137bdabfe0b5 sheet/05-school-timetable.830.png
+0260c31bc8119866 sheet/05-school-timetable.crops.png
 06-greenhouse: points ["tank", "edge[1].label"] [(65, 185), (191, 193)] [(49, 132), (177, 141)]
 162416b0cf2b2638 06-greenhouse pixels 830x377
 13da4faa8fb046a9 d2/06-greenhouse.d2

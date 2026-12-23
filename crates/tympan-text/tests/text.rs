@@ -337,27 +337,6 @@ fn a_missing_glyph_after_a_mark_is_named_by_its_byte_as_written() {
 }
 
 #[test]
-fn spaced_letters_are_not_joined() {
-    let fonts = fonts_of(SANS);
-    let tracked = |tracking: i32| TextStyle {
-        tracking,
-        ..style(16, 400)
-    };
-    let glyphs = |tracking: i32| {
-        fonts
-            .run("office", &tracked(tracking))
-            .unwrap()
-            .glyphs
-            .len()
-    };
-    // The font joins f and i; a role that is tracked apart does not.
-    assert_eq!(glyphs(0), 5);
-    assert_eq!(glyphs(128), 6);
-    // Letters set closer keep the ligature that keeps them from colliding.
-    assert_eq!(glyphs(-256), 5);
-}
-
-#[test]
 fn blank_lines_paint_nothing() {
     let fonts = fonts_of(SANS);
     for line in ["", "   "] {

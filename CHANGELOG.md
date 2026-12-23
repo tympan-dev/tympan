@@ -61,8 +61,6 @@ does and does not do is in the [release notes](docs/releases/0.1.0.md).
   hyphens are never changed, and nothing inside a formula is. A figure whose label holds one
   of them may grow by a unit or two, since the marks are wider
   ([#190](https://github.com/tympan-dev/tympan/issues/190)).
-- Letters of a role that is tracked apart (notes, edge labels) are no longer joined into
-  ligatures ([#190](https://github.com/tympan-dev/tympan/issues/190)).
 - In a PNG or GIF, text lighter than its ground carries the weight of its outline from 14
   pixels of type up, where it is mixed as light. At 9 pixels and under it is drawn as before,
   since its letters would run together, and between the two sizes in proportion. Dark text on

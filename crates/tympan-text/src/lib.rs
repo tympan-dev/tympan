@@ -103,14 +103,7 @@ impl Fonts {
             charmap.map_unicode(c).is_some()
         });
 
-        // Letters that are spaced apart are not joined: no optional ligature in a tracked role.
-        // A later feature of the same tag wins, so these follow the kit's own.
-        let unjoined = ["liga", "clig"]
-            .into_iter()
-            .filter(|_| style.tracking > 0)
-            .filter_map(|tag| Feature::new(tag, 0));
-        let features: Vec<Feature> = style.features.iter().copied().chain(unjoined).collect();
-        let shaped = shape_buffer(&located, &cased.text, &features)?;
+        let shaped = shape_buffer(&located, &cased.text, &style.features)?;
         if let Some(byte) = first_missing(&located, &cased.text, &shaped) {
             return Err(TextError::MissingGlyph {
                 cluster: cased.source(byte),
