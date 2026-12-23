@@ -37,7 +37,10 @@ impl Subject {
         let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).ok()?;
         let fonts = tympan_text::Fonts::new(&kit.fonts);
-        let placed = tympan_layout::layout(&figure, &kit, &fonts).ok()?;
+        let placed = match figure.chart() {
+            Some(chart) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
+            None => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
+        };
         Some(Subject { figure, placed })
     }
 
@@ -232,6 +235,8 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
             .get(op.item)
             .expect("an item for every entry");
         match shape {
+            // A chart's lines are checked against its labels in the pixel audit.
+            Shape::Data { .. } => {}
             Shape::Frame { rect, border } => {
                 let ItemRef::Box(name) = what else {
                     panic!("a frame for {what}")

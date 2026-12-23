@@ -350,6 +350,9 @@ fn head_at(entry: usize, op: &Op, end: Point) -> Option<Drawn> {
         OpKind::Rect { .. }
         | OpKind::Route { .. }
         | OpKind::Glyphs { .. }
+        | OpKind::Rule { .. }
+        | OpKind::Line { .. }
+        | OpKind::Dot { .. }
         | OpKind::Symbol { .. } => return None,
     };
     (drawn.stop == end).then_some(drawn)
@@ -731,6 +734,63 @@ fn snapped_op(
                 y: scale.edge(origin.y),
             },
             color: *color,
+        },
+        OpKind::Rule {
+            from,
+            to,
+            width,
+            color,
+            group,
+        } => {
+            // Across the rule its sides go to pixel edges; along it, its ends do.
+            let level = from.y == to.y;
+            let across = if level { from.y } else { from.x };
+            let (low, high) = snap_span(across, *width, &scale.ratio);
+            let (low, high) = (low.saturating_mul(PIXEL), high.saturating_mul(PIXEL));
+            let centre = low.saturating_add(high) >> 1;
+            let end = |p: Point| {
+                if level {
+                    Point {
+                        x: scale.edge(p.x),
+                        y: centre,
+                    }
+                } else {
+                    Point {
+                        x: centre,
+                        y: scale.edge(p.y),
+                    }
+                }
+            };
+            OpKind::Rule {
+                from: end(*from),
+                to: end(*to),
+                width: high.saturating_sub(low),
+                color: *color,
+                group: *group,
+            }
+        }
+        // Data is scaled and not moved: a point put on a pixel would show another value.
+        OpKind::Line {
+            points,
+            width,
+            color,
+            group,
+        } => OpKind::Line {
+            points: points.iter().map(|&p| scale.near_point(p)).collect(),
+            width: scale.near(*width),
+            color: *color,
+            group: *group,
+        },
+        OpKind::Dot {
+            centre,
+            radius,
+            color,
+            group,
+        } => OpKind::Dot {
+            centre: scale.near_point(*centre),
+            radius: scale.near(*radius),
+            color: *color,
+            group: *group,
         },
         // A symbol moves as a block: its origin onto the grid, its shapes scaled.
         OpKind::Symbol { origin, shapes } => OpKind::Symbol {

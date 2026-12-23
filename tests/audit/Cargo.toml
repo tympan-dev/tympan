@@ -21,8 +21,10 @@ tier = "edge"
 layer = "main"
 
 [dependencies]
+tympan-chart = { path = "../../crates/tympan-chart" }
 tympan-engine = { path = "../../crates/tympan-engine" }
 tympan-export = { path = "../../crates/tympan-export" }
+tympan-kernel = { path = "../../crates/tympan-kernel" }
 tympan-kit = { path = "../../crates/tympan-kit" }
 tympan-layout = { path = "../../crates/tympan-layout" }
 tympan-model = { path = "../../crates/tympan-model" }

@@ -283,9 +283,11 @@ fn horizontal(r: Rect) -> bool {
 fn own_label(item: &ItemRef) -> ItemRef {
     match item {
         ItemRef::Edge(n) | ItemRef::EdgeMark(n) | ItemRef::EdgeLabel(n) => ItemRef::EdgeLabel(*n),
-        ItemRef::Figure | ItemRef::Box(_) | ItemRef::BoxLabel(_) | ItemRef::BoxNote(_) => {
-            item.clone()
-        }
+        ItemRef::Figure
+        | ItemRef::Box(_)
+        | ItemRef::BoxLabel(_)
+        | ItemRef::BoxNote(_)
+        | ItemRef::Chart(..) => item.clone(),
     }
 }
 
@@ -473,6 +475,16 @@ impl Run<'_> {
                 let title = self.figure.title.as_ref()?;
                 let name = format!("the title {}", quoted(&title.value));
                 Some(new(name, &title.path, title.span))
+            }
+            ItemRef::Chart(..) => {
+                let chart = self.figure.chart()?;
+                let name = format!("the label {}", self.figure.report_id(item));
+                Some(new(name, &chart.name.path, chart.name.span))
+            }
+            ItemRef::Box(id) if self.figure.chart().is_some() => {
+                let chart = self.figure.chart()?;
+                let name = format!("chart '{id}'");
+                Some(new(name, &chart.name.path, chart.name.span))
             }
             ItemRef::Box(id) => {
                 let decl = self.box_decl(id)?;

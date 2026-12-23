@@ -165,6 +165,9 @@ codes! {
     S017 = Source 17 "Waypoints that make a route that is not orthogonal.";
     S018 = Source 18 "A file that cannot be read or written.";
     S019 = Source 19 "A command line that cannot be used.";
+    S020 = Source 20 "A data file that cannot be read.";
+    S021 = Source 21 "A value of the data that cannot be used.";
+    S022 = Source 22 "A column that the data does not have.";
     S023 = Source 23 "An earlier version that cannot be compared with.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
@@ -186,6 +189,8 @@ codes! {
     G010 = Geometry 10 "A fixed track is smaller than its content.";
     G011 = Geometry 11 "The declared type size is not met.";
     G012 = Geometry 12 "No route without a lane.";
+    G013 = Geometry 13 "A label touches a line or a point of a chart.";
+    G014 = Geometry 14 "A value outside the stated range of an axis.";
     A001 = Allow 1 "An exception that matches nothing.";
     W001 = Taste 1 "Edges cross.";
     W002 = Taste 2 "Low contrast.";
@@ -688,6 +693,32 @@ pub struct Geometry {
     pub routes: Vec<PlacedRoute>,
 }
 
+/// What a report says of one chart ([charts RFC, "Report and codes"]).
+///
+/// [charts RFC, "Report and codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#report-and-codes
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ChartSummary {
+    /// Its id.
+    pub id: String,
+    /// The rows of its data.
+    pub rows: usize,
+    /// Its series, in source order.
+    pub series: Vec<SeriesSummary>,
+    /// The codes of this chart that no theorem stands behind yet.
+    pub tested_only: Vec<Code>,
+}
+
+/// The values of one series.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct SeriesSummary {
+    /// The column.
+    pub column: String,
+    /// The values drawn.
+    pub drawn: usize,
+    /// The values the data does not have.
+    pub missing: usize,
+}
+
 /// What a source change does to a value ([diagnostics RFC, "What changed since an earlier
 /// version"]).
 ///
@@ -874,6 +905,8 @@ pub struct Report {
     artifacts: Vec<Artifact>,
     #[serde(skip_serializing_if = "Option::is_none")]
     geometry: Option<Geometry>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    charts: Option<Vec<ChartSummary>>,
     #[serde(skip_serializing_if = "Comparison::not_asked")]
     changes: Comparison,
 }
@@ -940,6 +973,7 @@ impl Report {
             diagnostics,
             artifacts: Vec::new(),
             geometry: None,
+            charts: None,
             changes: Comparison::NotAsked,
         }
     }
@@ -1000,6 +1034,11 @@ impl Report {
             self.artifacts.push(artifact);
         }
         self.ok
+    }
+
+    /// Says what the figure's charts hold.
+    pub fn set_charts(&mut self, charts: Vec<ChartSummary>) {
+        self.charts = Some(charts);
     }
 
     /// The comparison with an earlier version.

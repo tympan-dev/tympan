@@ -15,6 +15,7 @@ use std::ops::Deref;
 
 use tympan_kernel::Rule;
 
+use crate::chart::Chart;
 use crate::diag::{Code, Location, Subject};
 use crate::geom::{Insets, Point};
 use crate::head::HeadKind;
@@ -615,6 +616,8 @@ pub struct Figure {
     index: BTreeMap<Name, usize>,
     /// Box id to the container it is in; boxes of the figure's grid are absent.
     parents: BTreeMap<Name, Name>,
+    /// The chart of a figure that is one chart.
+    chart: Option<Chart>,
 }
 
 impl Deref for Figure {
@@ -692,10 +695,24 @@ impl Figure {
                 parts,
                 index,
                 parents,
+                chart: None,
             })
         } else {
             Err(errors)
         }
+    }
+
+    /// The figure with its chart: a figure that is one chart and has no boxes.
+    #[must_use]
+    pub fn with_chart(mut self, chart: Chart) -> Figure {
+        self.chart = Some(chart);
+        self
+    }
+
+    /// The chart, when the figure is one.
+    #[must_use]
+    pub fn chart(&self) -> Option<&Chart> {
+        self.chart.as_ref()
     }
 
     /// The parts, to change and check again.
@@ -728,9 +745,11 @@ impl Figure {
             ItemRef::Edge(n) => named(n, ""),
             ItemRef::EdgeLabel(n) => named(n, ".label"),
             ItemRef::EdgeMark(n) => named(n, ".mark"),
-            ItemRef::Figure | ItemRef::Box(_) | ItemRef::BoxLabel(_) | ItemRef::BoxNote(_) => {
-                item.to_string()
-            }
+            ItemRef::Figure
+            | ItemRef::Box(_)
+            | ItemRef::BoxLabel(_)
+            | ItemRef::BoxNote(_)
+            | ItemRef::Chart(..) => item.to_string(),
         }
     }
 

@@ -369,13 +369,23 @@ dependencies = [
  "gif",
  "png",
  "serde_json",
+ "tympan-chart",
  "tympan-engine",
  "tympan-export",
+ "tympan-kernel",
  "tympan-kit",
  "tympan-layout",
  "tympan-model",
  "tympan-source",
  "tympan-text",
+]
+
+[[package]]
+name = "tympan-chart"
+version = "0.0.0"
+dependencies = [
+ "tympan-kernel",
+ "tympan-model",
 ]
 
 [[package]]

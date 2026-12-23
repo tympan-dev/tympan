@@ -276,6 +276,9 @@ fn what_fixes_nothing_passes_the_check() {
                 OpKind::Route { .. } | OpKind::Polygon { .. } | OpKind::Head { .. } => {
                     panic!("no edges yet")
                 }
+                OpKind::Rule { .. } | OpKind::Line { .. } | OpKind::Dot { .. } => {
+                    panic!("no chart here")
+                }
             }
         }
         assert_eq!(drawn, lines, "seed {seed}");

@@ -378,6 +378,8 @@ fn happened(rule: Rule, a: &str, b: &str) -> String {
 fn named(figure: &Figure, item: &ItemRef) -> String {
     let id = figure.report_id(item);
     match item {
+        ItemRef::Chart(..) => format!("the label {id}"),
+        ItemRef::Box(name) if figure.chart().is_some() => format!("chart '{name}'"),
         ItemRef::Figure => "the title".to_owned(),
         ItemRef::Box(name) => format!("box '{name}'"),
         ItemRef::BoxLabel(name) => format!("the label of box '{name}'"),
@@ -398,6 +400,11 @@ fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subjec
             let title = figure.title.as_ref()?;
             (title.path.clone(), title.span)
         }
+        ItemRef::Box(_) | ItemRef::Chart(..) if figure.chart().is_some() => {
+            let name = &figure.chart()?.name;
+            (name.path.clone(), name.span)
+        }
+        ItemRef::Chart(..) => return None,
         ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
             let decl = figure.box_named(name)?;
             (decl.name.path.clone(), decl.name.span)
