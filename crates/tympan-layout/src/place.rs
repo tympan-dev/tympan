@@ -21,6 +21,7 @@ use tympan_model::text::{Measure, TextError};
 use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
 use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps, open_gaps};
 use crate::labels::Text;
+use crate::search;
 use crate::{of_file, overrides};
 
 /// Where one box is.
@@ -128,6 +129,8 @@ pub(crate) struct Measured<'a> {
     pub ends: BTreeMap<(usize, bool), Text>,
     /// The figure's grid first, and every container's after the grid that holds it.
     pub grids: Vec<(Option<&'a Name>, &'a Grid)>,
+    /// What the path searches of this figure have found, over every arrangement tried.
+    pub paths: search::Memo,
 }
 
 /// The size of a box before it is stretched to its cell.
@@ -214,6 +217,7 @@ impl<'a> Measured<'a> {
                 labels,
                 ends,
                 grids,
+                paths: search::Memo::default(),
             })
         } else {
             Err(found)
@@ -227,6 +231,22 @@ impl<'a> Measured<'a> {
         demand: &Demand,
         nudged: bool,
     ) -> Result<Arrangement, Vec<Diagnostic>> {
+        let (arrangement, refused) = self.arrange_grown(demand, nudged)?;
+        if refused.is_empty() {
+            Ok(arrangement)
+        } else {
+            Err(refused)
+        }
+    }
+
+    /// The same, but a fixed size that does not hold its content is grown to hold it, and what
+    /// [`arrange`](Self::arrange) would refuse the figure with is handed back beside the
+    /// placement.
+    pub(crate) fn arrange_grown(
+        &self,
+        demand: &Demand,
+        nudged: bool,
+    ) -> Result<(Arrangement, Vec<Diagnostic>), Vec<Diagnostic>> {
         let mut found = Vec::new();
         let none = GridDemand::default();
         let mut sizes: BTreeMap<&Name, Size> = BTreeMap::new();
@@ -274,10 +294,8 @@ impl<'a> Measured<'a> {
             }
             sized.insert(container, done);
         }
-        if !found.is_empty() {
-            return Err(found);
-        }
-        self.place(&sizes, &sized, nudged)
+        let arrangement = self.place(&sizes, &sized, nudged)?;
+        Ok((arrangement, found))
     }
 
     /// A cloud keeps its proportion: what the author fixes or raises of one side takes the other
@@ -613,23 +631,26 @@ impl<'a> Measured<'a> {
             };
             areas.areas().iter().filter_map(extent).collect()
         };
-        let columns = axis(
+        let columns = self.tracks(
+            (container, "Column"),
             areas.columns(),
             grid.columns.as_deref(),
             &extents(true),
             &mut column_gaps,
             // Boxes fill their columns, so a span widens the columns themselves.
             &[],
+            found,
         );
-        let rows = axis(
+        let open = open_gaps(areas.rows(), grid.row_gaps.as_deref());
+        let rows = self.tracks(
+            (container, "Row"),
             areas.rows(),
             grid.rows.as_deref(),
             &extents(false),
             &mut row_gaps,
-            &open_gaps(areas.rows(), grid.row_gaps.as_deref()),
+            &open,
+            found,
         );
-        let columns = self.fitted(container, "Column", grid.columns.as_deref(), columns, found);
-        let rows = self.fitted(container, "Row", grid.rows.as_deref(), rows, found);
         let (columns, rows) = (columns?, rows?);
 
         let style = container
@@ -651,8 +672,37 @@ impl<'a> Measured<'a> {
         })
     }
 
-    /// The tracks of an axis, or `None` when the figure is too large. A misfit is reported and
-    /// sizing goes on, to find the rest.
+    /// The tracks of an axis. Where a fixed size does not hold its content, that is reported
+    /// and the axis is sized as if all of it were `fit`: what the figure is then laid out to is
+    /// what it would be without those sizes, not a track that took the whole shortfall.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one axis of a grid: its names, its count, specs, boxes and gaps"
+    )]
+    fn tracks(
+        &self,
+        (container, axis_name): (Option<&Name>, &str),
+        count: usize,
+        specs: Option<&[Located<TrackSpec>]>,
+        extents: &[Extent],
+        gaps: &mut [i64],
+        open: &[bool],
+        found: &mut Vec<Diagnostic>,
+    ) -> Option<Vec<Track>> {
+        let before = gaps.to_vec();
+        let result = axis(count, specs, extents, gaps, open);
+        let misfit = matches!(result, Err(AxisError::Misfit(..)));
+        let tracks = self.fitted(container, axis_name, specs, result, found);
+        if !misfit {
+            return tracks;
+        }
+        gaps.copy_from_slice(&before);
+        let result = axis(count, None, extents, gaps, open);
+        self.fitted(container, axis_name, None, result, found)
+    }
+
+    /// What [`axis`] made of an axis, or `None` when the figure is too large. A misfit is
+    /// reported and sizing goes on, to find the rest.
     fn fitted(
         &self,
         container: Option<&Name>,

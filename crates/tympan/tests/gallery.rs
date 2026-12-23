@@ -13,7 +13,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use tympan_engine::{Options, Want, run};
+use tympan_engine::{DataFiles, Options, Want, run_with};
 
 /// What is cropped from one figure. The points are in the 830 px render: the top left corner of
 /// one box and the middle of one edge label. Tympan's come from its own geometry; the other
@@ -222,6 +222,15 @@ impl Image {
     }
 }
 
+/// The data files that stand beside the showcase figures.
+struct Beside;
+
+impl DataFiles for Beside {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        fs::read(gallery().join("showcase").join(path)).ok()
+    }
+}
+
 /// One Tympan render and, when asked, its geometry as the report gives it.
 fn render(name: &str, source: &[u8], theme: &str, want: Want) -> (Vec<u8>, serde_json::Value) {
     let options = Options {
@@ -229,7 +238,7 @@ fn render(name: &str, source: &[u8], theme: &str, want: Want) -> (Vec<u8>, serde
         want,
         geometry: true,
     };
-    let outcome = run(&format!("{name}.toml"), source, None, &options);
+    let outcome = run_with(&format!("{name}.toml"), source, None, &Beside, &options);
     let report = serde_json::to_value(&outcome.report).expect("a report");
     assert!(outcome.report.ok(), "{name} {theme}: {report}");
     (outcome.artifact.expect("a file"), report)

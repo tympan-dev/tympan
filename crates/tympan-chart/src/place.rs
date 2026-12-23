@@ -124,6 +124,11 @@ struct Sheet<'a> {
     ops: Vec<Op>,
 }
 
+/// Whether the edge of a span's tint, at one of `edges`, runs through `block`.
+fn crossed(edges: &[i32], block: Rect) -> bool {
+    edges.iter().any(|&x| block.x0 < x && x < block.x1)
+}
+
 /// The `label_offset` of a chart's label.
 fn moved(figure: &Figure, what: &ItemRef) -> Option<Point> {
     let ItemRef::Chart(_, part) = what else {
@@ -982,6 +987,12 @@ fn not_zero(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
     Some(diagnostic)
 }
 
+/// How many steps of a value axis the chart's height has room for, 44 units each.
+pub(crate) fn steps_that_fit(chart: &Chart) -> i128 {
+    let height = chart.size.as_ref().map_or(SIZE.1, |s| s.value.1);
+    i128::from(height.div_euclid(44 * U))
+}
+
 /// The range that holds every value, or the stated one when every value is inside it.
 fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagnostic>> {
     let values = || shown(chart).map(|(v, _)| v.parts());
@@ -1022,7 +1033,13 @@ fn range(figure: &Figure, chart: &Chart, need: &Need) -> Result<Range, Vec<Diagn
             .push(figure.subject(None, &chart.name.path, chart.name.span));
         return Err(vec![diagnostic]);
     }
-    let step = scale::step(low, high, from.is_none(), to.is_none(), 6);
+    let step = scale::axis_step(
+        low,
+        high,
+        from.is_some(),
+        to.is_some(),
+        steps_that_fit(chart),
+    );
     let below = low.div_euclid(step.max(1)).saturating_mul(step);
     let low = from.unwrap_or(below);
     // A step more where a marked point found no room above it.
@@ -1616,9 +1633,12 @@ fn drawn(
     let place_x = |v: i128| scale::along(v, first, last, wide).map_or(x0, |d| x0.saturating_add(d));
 
     // Spans lie under everything, then bands.
+    // Where a span's tint starts or ends inside the plot: a name reads better on one side.
+    let mut edges = Vec::new();
     for (span, fill) in chart.spans.iter().zip(span::tints(figure, chart, kit)?) {
         let (from, to) = span.x.value;
         let (near, far) = (place_x(from), place_x(to));
+        edges.extend([near, far].into_iter().filter(|&x| x0 < x && x < x1));
         let corner = |x: i32, y: i32| Point { x, y };
         sheet.draw(OpKind::Polygon {
             points: vec![
@@ -2091,7 +2111,7 @@ fn drawn(
             }
         });
         let mut chosen = None;
-        let mut least = u32::MAX;
+        let mut least = (u32::MAX, true, true);
         let mut tried = 0_usize;
         for (side, x, y, may_have_leader) in beside.chain(far) {
             let all = spots(side, x, y);
@@ -2115,13 +2135,17 @@ fn drawn(
             if lead.is_some_and(|(from, to)| !sheet.may_lead(from, to, group)) {
                 continue;
             }
+            // Among places otherwise equal, beside the point or away from it, one that no
+            // span's edge runs through.
             let against = surroundings.against(block, lead);
-            if against < least {
-                least = against;
+            let score = (against, may_have_leader, crossed(&edges, block));
+            if score < least {
+                least = score;
                 chosen = Some((side, x, y, lead));
             }
             tried = tried.saturating_add(1);
-            if against == 0 || tried >= MOST_PLACES {
+            let settled = least.0 == 0 && (!least.2 || may_have_leader);
+            if settled || tried >= MOST_PLACES {
                 break;
             }
         }
@@ -2201,11 +2225,16 @@ fn drawn(
             y,
         };
         let free = |place: &&(At, i32, i32)| sheet.free(&lines, &[spot(place)], inner, clearance);
-        // Wholly on one side of every band's edge, where some free place is.
+        // Wholly on one side of every band's edge, and then of every span's, where some free
+        // place is.
+        let level_with =
+            |place: &&(At, i32, i32)| !Surroundings::straddles(&bands, spot(place).ink());
         let found = places
             .iter()
             .filter(free)
-            .find(|place| !Surroundings::straddles(&bands, spot(place).ink()))
+            .filter(level_with)
+            .find(|place| !crossed(&edges, spot(place).ink()))
+            .or_else(|| places.iter().filter(free).find(level_with))
             .or_else(|| places.iter().find(free))
             .copied();
         if found.is_none() {

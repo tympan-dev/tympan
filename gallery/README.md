@@ -11,7 +11,7 @@ was to continue); the eleventh, a flowchart, came with the box shapes. **The sid
 | `d2/`, `typst/` | One source per figure per tool, and a shared kit file for each |
 | `baseline/` | SVG, PNG at 830 and 1660 px, `d2 validate --json` output, defect crops |
 | `sheet/` | The comparison images and their verdicts |
-| `showcase/` | Larger invented figures with their committed renders; `showcase/render.sh` draws them and `cargo test` fails when one is out of date |
+| `showcase/` | Larger invented figures and charts with their committed renders, the charts beside Typst with Lilaq ([index](showcase/README.md)); `showcase/render.sh` draws them and `cargo test` fails when one is out of date |
 | `out/` | Not committed: Tympan's SVG and PNG renders in both themes, the sheet at 2x |
 | `render-baselines.sh` | Regenerates `baseline/`; pinned versions are at its top |
 | `render.sh` | Regenerates `sheet/` and `out/`, all or the figures named; `cargo test` fails for a figure whose picture or baseline has changed |

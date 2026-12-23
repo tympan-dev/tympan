@@ -5,15 +5,16 @@
 //! line it crosses. It never enters an obstacle, and never runs along a wall or another route. Ties are
 //! broken by the order of the states, so the same figure gives the same path.
 
+use std::cell::RefCell;
 use std::cmp::Reverse;
-use std::collections::BinaryHeap;
+use std::collections::{BTreeMap, BinaryHeap};
 
 use crate::block::{add, sub};
 
 pub(crate) type Point = (i64, i64);
 
 /// What a turn costs, and a crossing, in sub-units of length.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Costs {
     turn: i64,
     crossing: i64,
@@ -44,7 +45,7 @@ const POINTS: usize = 60_000;
 pub(crate) const HEADINGS: [(i64, i64); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 
 /// What a path keeps clear of.
-#[derive(Default)]
+#[derive(Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Ground {
     /// Rectangles no leg may enter, as `(x0, y0, x1, y1)`; their borders are free.
     pub obstacles: Vec<(i64, i64, i64, i64)>,
@@ -59,15 +60,6 @@ pub(crate) struct Ground {
 }
 
 impl Ground {
-    /// Whether a level or upright leg enters an obstacle.
-    pub(crate) fn blocked(&self, a: Point, b: Point) -> bool {
-        let (x0, x1) = (a.0.min(b.0), a.0.max(b.0));
-        let (y0, y1) = (a.1.min(b.1), a.1.max(b.1));
-        self.obstacles
-            .iter()
-            .any(|&(left, top, right, bottom)| x0 < right && x1 > left && y0 < bottom && y1 > top)
-    }
-
     /// What each step of the lattice `xs` by `ys` costs beyond its length, worked out once: an
     /// obstacle, wall or route is looked up among the lines it can bear on, not asked again of
     /// every step of every search.
@@ -94,6 +86,13 @@ impl Ground {
         }
         (level, upright)
     }
+}
+
+/// Whether a level or upright leg enters the rectangle `(x0, y0, x1, y1)`.
+pub(crate) fn enters((left, top, right, bottom): (i64, i64, i64, i64), a: Point, b: Point) -> bool {
+    let (x0, x1) = (a.0.min(b.0), a.0.max(b.0));
+    let (y0, y1) = (a.1.min(b.1), a.1.max(b.1));
+    x0 < right && x1 > left && y0 < bottom && y1 > top
 }
 
 /// The cost of each step along one of the two directions of a lattice; `None` where it may not
@@ -178,6 +177,7 @@ fn split_across(p: Point, q: Point, level: bool) -> (i64, (i64, i64)) {
 }
 
 /// The ends of a search, and the line the path must run along on its way, if any.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Wanted {
     pub start: Point,
     /// The heading the path arrives at `start` with, and must leave `goal` with.
@@ -186,6 +186,48 @@ pub(crate) struct Wanted {
     pub goal_heading: usize,
     /// `(level, coordinate)`.
     pub via: Option<(bool, i64)>,
+}
+
+/// All that a search reads.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Asked {
+    pub ground: Ground,
+    pub xs: Vec<i64>,
+    pub ys: Vec<i64>,
+    pub measures: (Vec<i64>, Vec<i64>),
+    pub wanted: Wanted,
+}
+
+/// How many answers are kept: twice what the gallery's busiest figure asks. A figure near the
+/// routing limit would otherwise hold hundreds of megabytes of them.
+const REMEMBERED: usize = 4096;
+
+/// What [`path`] found, by all that it read. Routing tries one arrangement after another and
+/// asks most searches again unchanged: three in four on a figure of many routes ([#240]).
+/// Looked up, never walked, so its order shows nowhere.
+///
+/// [#240]: https://github.com/tympan-dev/tympan/issues/240
+#[derive(Default)]
+pub(crate) struct Memo(RefCell<BTreeMap<Asked, Found>>);
+
+/// The corners of a path and its cost, where there is one.
+type Found = Option<(Vec<Point>, i64)>;
+
+impl Memo {
+    /// [`path`] of what is `asked`, searched for only the first time, while there is room to
+    /// remember it.
+    pub(crate) fn path(&self, asked: Asked) -> Found {
+        if let Some(found) = self.0.borrow().get(&asked) {
+            return found.clone();
+        }
+        let (mx, my) = &asked.measures;
+        let found = path(&asked.ground, &asked.xs, &asked.ys, (mx, my), &asked.wanted);
+        let mut kept = self.0.borrow_mut();
+        if kept.len() < REMEMBERED {
+            kept.insert(asked, found.clone());
+        }
+        found
+    }
 }
 
 /// The corners of the cheapest path on the lines `xs` by `ys`, ends included, and its cost. A
@@ -361,6 +403,29 @@ mod tests {
             corners,
             Some(vec![(0, 0), (5, 0), (5, 8), (25, 8), (25, 0), (30, 0)])
         );
+    }
+
+    /// An answer remembered is the one searched for, and only for the same question.
+    #[test]
+    fn what_is_remembered_is_what_would_be_found() {
+        let memo = Memo::default();
+        let asked = |routes: Vec<(Point, Point)>| Asked {
+            ground: Ground {
+                routes,
+                near: 1,
+                ..Ground::default()
+            },
+            xs: XS.to_vec(),
+            ys: YS.to_vec(),
+            measures: (XS.to_vec(), YS.to_vec()),
+            wanted: wanted((0, 0), (30, 0)),
+        };
+        let straight = memo.path(asked(Vec::new()));
+        let kept_off = memo.path(asked(vec![((10, 0), (20, 0))]));
+        assert_eq!(straight.as_ref().map(|f| f.0.len()), Some(2));
+        assert_ne!(straight, kept_off);
+        assert_eq!(memo.path(asked(Vec::new())), straight);
+        assert_eq!(memo.path(asked(vec![((10, 0), (20, 0))])), kept_off);
     }
 
     #[test]

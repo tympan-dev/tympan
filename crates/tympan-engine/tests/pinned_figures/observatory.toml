@@ -1,0 +1,108 @@
+# The showcase's observatory as it was arranged first: a box over two columns fits them only
+# once the gap between them has grown for the labels. Kept as a fixture of pinned.rs.
+[figure]
+title = "A night at the observatory"
+alt = "Astronomers ask for targets, which wait in a queue. The scheduler picks one the sky allows and points the telescope; the camera's frames are stored, calibrated and measured into a catalogue the astronomers read. A clouded frame goes back to the scheduler for another try."
+areas = """
+people  desk     dome
+.       archive  archive
+"""
+
+[box.people]
+label = "Astronomers"
+note = "anywhere"
+color = "blue"
+
+[box.dome]
+label = "In the dome"
+areas = """
+mast
+scope
+camera
+"""
+[box.mast]
+label = "Weather mast"
+note = "cloud, wind, damp"
+color = "orange"
+[box.scope]
+label = "Telescope"
+color = "iris"
+[box.camera]
+label = "Camera"
+color = "iris"
+
+[box.desk]
+label = "Night desk"
+align = "stretch"
+areas = """
+requests
+scheduler
+"""
+[box.requests]
+label = "Requests"
+shape = "queue"
+color = "blue"
+[box.scheduler]
+label = "Scheduler"
+note = "what can be seen now"
+color = "iris"
+[box.reducer]
+label = "Calibration"
+offset = [-10, 0]
+color = "jade"
+
+[box.archive]
+label = "Data room"
+areas = """
+catalogue  reducer  frames
+"""
+[box.frames]
+label = "Raw frames"
+offset = [-20, 0]
+shape = "cylinder"
+color = "jade"
+[box.catalogue]
+label = "Star catalogue"
+shape = "cylinder"
+color = "jade"
+
+[[edge]]
+from = "people"
+to = "requests"
+label = "targets"
+[[edge]]
+from = "requests"
+to = "scheduler"
+[[edge]]
+from = "mast"
+to = "scheduler"
+label = "sky now"
+[[edge]]
+from = "scheduler"
+to = "scope"
+label = "point here"
+[[edge]]
+from = "scope"
+to = "camera"
+label = "light"
+[[edge]]
+from = "camera"
+to = "frames"
+label = "frames"
+[[edge]]
+from = "frames"
+to = "reducer"
+[[edge]]
+from = "reducer"
+to = "catalogue"
+label = "positions"
+[[edge]]
+from = "catalogue"
+to = "people"
+label = "measurements"
+[[edge]]
+from = "reducer"
+to = "scheduler"
+label = "clouded: try again"
+color = "red"
+style = "dashed"
