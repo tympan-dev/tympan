@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "8a488d4157a69ee4",
+        "item:crates/tympan-model/src/diag.rs": "6134fd129b9d062a",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -184,6 +184,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "A function that adds another theme's warnings to a report; no field, key or value changes its form."
+        },
+        {
+          "disposition": "identical",
+          "to": "6341b3b61efc48c6",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Report gained retain_warnings, a method; no serialised field or order changed"
         }
       ]
     }

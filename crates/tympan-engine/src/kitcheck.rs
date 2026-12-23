@@ -5,7 +5,6 @@
 //! [kit format, "`tympan kit check DIR`"]: https://github.com/tympan-dev/tympan/blob/main/docs/spec/kit.md#tympan-kit-check-dir
 
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 
 use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, Diagnostic, Report, RunInfo, Subject};
@@ -111,7 +110,10 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
             have.saturating_div(100),
             have.checked_rem(100).unwrap_or_default(),
             least.saturating_div(100),
-            least.checked_rem(100).unwrap_or_default() / 10,
+            least
+                .checked_rem(100)
+                .unwrap_or_default()
+                .saturating_div(10),
         );
         pairs.insert(pair);
         let mut diagnostic = Diagnostic::new(Code::W002, message);
@@ -185,7 +187,8 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
 fn row(areas: &mut String, cells: &[String]) {
     let mut all: Vec<&str> = cells.iter().map(String::as_str).collect();
     all.resize(COLUMNS, ".");
-    let _ = writeln!(areas, "{}", all.join(" "));
+    areas.push_str(&all.join(" "));
+    areas.push('\n');
 }
 
 /// A figure that uses every colour, box style, text role, symbol and edge style of the kit.
@@ -231,12 +234,11 @@ fn specimen(kit: &Kit) -> String {
         row(&mut areas, &[format!("from{n}"), format!("to{n}")]);
         boxes.push((format!("from{n}"), "label = \"from\"\n".to_owned()));
         boxes.push((format!("to{n}"), "label = \"to\"\n".to_owned()));
-        let _ = write!(
-            arrows,
+        arrows.push_str(&format!(
             "\n[[edge]]\nfrom = \"from{n}\"\nto = \"to{n}\"\nlabel = \"{style}\"\n"
-        );
+        ));
         if *style != "default" {
-            let _ = writeln!(arrows, "style = \"{style}\"");
+            arrows.push_str(&format!("style = \"{style}\"\n"));
         }
     }
 
@@ -248,7 +250,7 @@ fn specimen(kit: &Kit) -> String {
     boxes.push(("g0".to_owned(), "label = \"one\"\n".to_owned()));
     boxes.push(("g1".to_owned(), "label = \"two\"\n".to_owned()));
     for (id, keys) in &boxes {
-        let _ = write!(source, "\n[box.{id}]\n{keys}");
+        source.push_str(&format!("\n[box.{id}]\n{keys}"));
     }
     source.push_str(&arrows);
     source
