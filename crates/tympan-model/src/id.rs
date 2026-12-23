@@ -71,6 +71,8 @@ pub enum ChartPart {
     Subtitle,
     /// The title of the y axis.
     YTitle,
+    /// The title of the x axis.
+    XTitle,
     /// A tick label of the x axis, counted from 0.
     XTick(usize),
     /// The year or day under a tick label of the x axis.
@@ -110,6 +112,7 @@ impl fmt::Display for ItemRef {
             ItemRef::Chart(name, part) => match part {
                 ChartPart::Subtitle => write!(f, "{name}.subtitle"),
                 ChartPart::YTitle => write!(f, "{name}.y.title"),
+                ChartPart::XTitle => write!(f, "{name}.x.title"),
                 ChartPart::XTick(n) => write!(f, "{name}.x[{n}]"),
                 ChartPart::XPeriod(n) => write!(f, "{name}.x[{n}].period"),
                 ChartPart::YTick(n) => write!(f, "{name}.y[{n}]"),
