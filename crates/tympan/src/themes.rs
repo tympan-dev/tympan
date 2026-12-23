@@ -1,0 +1,73 @@
+//! `render --themes`: one image to a theme, `f.svg` giving `f.light.svg` and `f.dark.svg`
+//! ([export RFC, "Light and dark"]). The plain SVGs are the bytes `md render` writes.
+//!
+//! [export RFC, "Light and dark"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#light-and-dark
+
+use std::path::{Path, PathBuf};
+
+use tympan_engine::embed::embed;
+use tympan_engine::{Artifact, Code, Format as ArtifactFormat, KitFiles, failure};
+
+use crate::args::{Job, Output};
+use crate::command::{Printed, printed, status, wanted};
+use crate::files;
+
+/// The file of one theme.
+fn named(out: &Path, theme: &str) -> PathBuf {
+    let extension = out.extension().unwrap_or_default().to_string_lossy();
+    out.with_extension(format!("{theme}.{extension}"))
+}
+
+/// Draws the figure in each theme of the job; all pass, or nothing is written.
+pub fn carry_out(
+    job: &Job,
+    name: &str,
+    source: &[u8],
+    kit_files: Option<&dyn KitFiles>,
+    out: &Path,
+) -> Printed {
+    let fail = |message: String| {
+        printed(
+            &failure(name, Code::I001, message),
+            job.format,
+            job.deny_warnings,
+        )
+    };
+    let themes: Vec<&str> = job.themes.iter().map(String::as_str).collect();
+    let outs: Vec<PathBuf> = themes.iter().map(|theme| named(out, theme)).collect();
+    if let Some(out) = outs.iter().find(|out| files::same_file(&job.figure, out)) {
+        return fail(format!(
+            "The output '{}' is the figure itself; nothing is written over a source.",
+            out.display()
+        ));
+    }
+    let want = wanted(job.output);
+    let mut drawn = embed(name, source, kit_files, &themes, want, job.geometry);
+    if status(&drawn.report, job.deny_warnings) == 0 {
+        for (image, out) in drawn.images.iter().zip(&outs) {
+            let Some(bytes) = &image.bytes else {
+                continue;
+            };
+            if let Err(error) = files::write_atomic(out, bytes) {
+                return fail(format!(
+                    "The output '{}' could not be written: {error}.",
+                    out.display()
+                ));
+            }
+            if let Some(size) = image.size {
+                let recorded = drawn.report.add_artifact(Artifact {
+                    path: out.to_string_lossy().into_owned(),
+                    format: match job.output {
+                        Some(Output::Png { .. }) => ArtifactFormat::Png,
+                        Some(Output::Gif { .. }) => ArtifactFormat::Gif,
+                        Some(Output::Svg { .. }) | None => ArtifactFormat::Svg,
+                    },
+                    width: size.width,
+                    height: size.height,
+                });
+                debug_assert!(recorded);
+            }
+        }
+    }
+    printed(&drawn.report, job.format, job.deny_warnings)
+}

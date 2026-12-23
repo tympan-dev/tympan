@@ -24,7 +24,7 @@ pub fn render(report: &Report) -> String {
     std::iter::once(head).chain(found).chain(written).collect()
 }
 
-fn described(diagnostic: &Diagnostic) -> String {
+pub fn described(diagnostic: &Diagnostic) -> String {
     let severity = match diagnostic.severity() {
         Severity::Error => "error",
         Severity::Warning => "warning",

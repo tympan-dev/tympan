@@ -112,8 +112,10 @@ minimum text size is set here.
 
 ### Light and dark
 
-`--theme` selects a kit theme. `tympan render --themes light,dark -o f.svg` writes `f.light.svg`
-and `f.dark.svg`, for use with `<picture>` and `prefers-color-scheme`.
+`--theme` selects a kit theme. `tympan render f.toml -o f.svg --themes light,dark` writes
+`f.light.svg` and `f.dark.svg`, for use with `<picture>` and `prefers-color-scheme`. Both pass or
+neither is written. Plain SVGs and PNGs carry the digest described below, so they are the same bytes
+that `md render` writes; snapped SVGs and GIFs take the same names and carry no digest.
 
 ### Markdown (0.2.0)
 
@@ -121,12 +123,79 @@ Markdown hosts render only what they build in; a new fenced language will never 
 figure is embedded the only way that works everywhere: as a committed image next to its source.
 
 ```console
-$ tympan md render README.md     # renders every figure the file references and writes the images
-$ tympan md check README.md      # exit 1 if any image is missing or older than its source and kit
+$ tympan md render README.md     # writes the images and the markup of every figure the file names
+$ tympan md check README.md      # exit 1 if any image or markup is missing or out of date
 ```
 
-Staleness is decided by content, not time: the image records a digest of its source, kit and
-options, and `md check` compares it.
+Both take any number of files and print one JSON report.
+
+#### Naming a figure
+
+The author writes one line, an HTML comment naming the source relative to the Markdown file:
+
+```markdown
+<!-- tympan: figures/orders.toml -->
+```
+
+`md render` writes the rest, up to a closing marker:
+
+```html
+<!-- tympan: figures/orders.toml -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/orders.dark.svg">
+  <img alt="Orders are taken in, sorted and shipped." src="figures/orders.light.svg">
+</picture>
+
+<!-- /tympan -->
+```
+
+- The images are `<stem>.light.svg` and `<stem>.dark.svg` beside the source. `alt` is the
+  figure's `alt`, else its `title`; a figure with neither is refused.
+- `format=png width=PX` (and `scale=N`, default 1) after the path embeds PNGs of that size,
+  snapped as `render` snaps them, with `width="PX"` on the `<img>`. SVG is the default. GIFs are
+  not embedded.
+- `kit=DIR` after the path draws with the kit in `DIR`, relative to the Markdown file. It is
+  written in the marker, not given on the command line, so that `md check` needs no flags and
+  cannot disagree with `md render`.
+- The blank line before the closing marker ends the HTML block, so that the text after it is
+  still Markdown.
+
+#### What is read
+
+- A marker is a line of its own, indented at most three spaces. Fenced and indented code, inline
+  code and other HTML comments are skipped, so a document can show the syntax.
+- Anything that looks like a marker and cannot be used is an error (M001), never silently
+  skipped: a misspelling, a marker inside a sentence or a block quote, a closing marker with no
+  opening one, an opening marker with an image after it and no closing one.
+- A source must be a relative path to a `.toml` file inside the repository of the Markdown file
+  (the nearest directory above it that holds `.git`), else inside the file's own directory tree,
+  after symbolic links are followed. Anything else is refused (M002).
+
+#### What is written
+
+- Only the text between a marker and its closing marker changes, with the line ending of the
+  marker's line. Rendering twice writes nothing the second time.
+- Text between the markers that is not image markup of this form, and an image file that carries
+  no Tympan digest, are never overwritten (M003).
+- A figure that fails leaves its images and markup as they were; the other figures are written.
+
+#### Staleness
+
+Each image carries, in a `<metadata>` element (a `tEXt` chunk in a PNG), a digest of the
+figure's source, the kit's digest, the theme, the kind and size of image and Tympan's version. No timestamps. `md check`
+recomputes it; an image whose digest matches but whose bytes differ from a fresh rendering, line
+endings apart, is stale too. A missing or stale image or markup is X003, and its message names the
+command that repairs it. `md check` also runs the checker, so a figure that no longer passes is
+reported with its diagnostics, the Markdown file and the line of the marker.
+
+The digest is FNV-1a, 128 bits: it detects change, and is no defence against a forged image.
+
+#### The report
+
+`tympan.md-report/v1` (`schema/md-report-v1.json`): `ok`, `counts`, and for each file its own
+`diagnostics` (M001 to M003 and X003) and its `figures`, each with its `line`, `source`, the
+state of its `markup` and `images`, and the figure's whole `tympan.report/v1`. Exit status is as
+for one figure: 0, 1 (findings, staleness included) or 2 (an input that could not be used).
 
 ## Proof obligations
 
@@ -187,3 +256,11 @@ assertions above, and the pixel audit that ties the drawing to the checked scene
 - 2026-12-23: GIF traces the edges in their stated order over the checked still, with no new
   source keys; the `gif` crate (MIT or Apache-2.0) encodes, and the palette is Tympan's own.
   Accepted under the owner's delegation, 2026-12-23. Open to the owner's revision.
+- 2026-12-23: A Markdown file names a figure with an HTML comment marker, and `md render` owns
+  the image markup up to a closing marker. A sibling-file convention (`![](f.svg)` beside
+  `f.toml`) was refused: nothing tells an image Tympan should keep fresh from any other, a
+  forgotten image line cannot be detected, and the author writes the theme pair by hand. A figure
+  inline in a comment or `<details>` was refused: `-->` in a label ends a comment, `<details>`
+  shows the source on GitHub, and `tympan check` and editors want a `.toml` file. The marker is
+  invisible on GitHub, names exactly one file, and leaves the source a checkable file of its own.
+  Accepted under the owner's delegation, 2026-12-23 (#37).

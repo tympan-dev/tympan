@@ -19,6 +19,13 @@ The first render: figures of boxes, containers and edges between neighbours.
   over 16,384 pixels a side or 64 million in all is X001; a size at which snapping would break
   the figure is X002, with a width that works. PNG bytes are promised on Linux x86_64 only
   ([#25](https://github.com/tympan-dev/tympan/issues/25)).
+- Figures in Markdown: `<!-- tympan: figure.toml -->` names a figure, `tympan md render` writes
+  its light and dark SVG and the `<picture>` markup, and `tympan md check` exits 1 when either is
+  missing or out of date, by a content digest in each image. `format=png width=PX` in the
+  comment embeds PNGs instead. `render --themes light,dark` writes the same pair without
+  Markdown. New codes: X003 (out of date), M001 (bad marker), M002 (bad
+  figure path), M003 (would overwrite); the report is `tympan.md-report/v1`
+  ([#37](https://github.com/tympan-dev/tympan/issues/37)).
 - A `dark` theme in the built-in kit, with the light theme's hues on a deep blue paper, and the
   symbols `store`, `queue`, `service`, `document` and `screen`, drawn in the colours of their box.
   Kits declare symbols in `[symbol.<name>]` with bounds and four ports; the files are a safe

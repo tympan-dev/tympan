@@ -12,6 +12,7 @@ use tympan_engine::{
 use crate::args::{self, Command, Format, Job, Output, USAGE};
 use crate::files::{self, DirKit};
 use crate::human;
+use crate::{markdown, themes};
 
 /// What goes to standard output, and the exit status.
 #[derive(Debug)]
@@ -53,6 +54,7 @@ pub fn execute(arguments: Vec<OsString>) -> Printed {
         Ok(Command::Version) => text(format!("tympan {VERSION}\n")),
         Ok(Command::Explain(code)) => explain(&code),
         Ok(Command::Run(job)) => carry_out(&job),
+        Ok(Command::Md(job)) => markdown::carry_out(&job),
         Err(message) => refused("", message),
     }
 }
@@ -78,7 +80,7 @@ fn explain(code: &str) -> Printed {
 }
 
 /// 0 passed, 1 findings, 2 unusable input.
-fn status(report: &Report, deny_warnings: bool) -> u8 {
+pub fn status(report: &Report, deny_warnings: bool) -> u8 {
     if report.ok() {
         return u8::from(deny_warnings && report.counts().warning > 0);
     }
@@ -91,7 +93,7 @@ fn status(report: &Report, deny_warnings: bool) -> u8 {
         .unwrap_or(2)
 }
 
-fn printed(report: &Report, format: Format, deny_warnings: bool) -> Printed {
+pub fn printed(report: &Report, format: Format, deny_warnings: bool) -> Printed {
     let out = match format {
         Format::Json => report::encode(report),
         Format::Text => human::render(report).into_bytes(),
@@ -99,6 +101,19 @@ fn printed(report: &Report, format: Format, deny_warnings: bool) -> Printed {
     Printed {
         out,
         status: status(report, deny_warnings),
+    }
+}
+
+/// What the pipeline is asked to produce for an output.
+pub fn wanted(output: Option<Output>) -> Want {
+    match output {
+        None => Want::ReportOnly,
+        Some(Output::Svg { snap_width: None }) => Want::Svg,
+        Some(Output::Svg {
+            snap_width: Some(width),
+        }) => Want::SnappedSvg { width },
+        Some(Output::Png { width, scale }) => Want::Png { width, scale },
+        Some(Output::Gif { width, scale }) => Want::Gif { width, scale },
     }
 }
 
@@ -132,18 +147,13 @@ fn carry_out(job: &Job) -> Printed {
     };
     let options = Options {
         theme: &job.theme,
-        want: match job.output {
-            None => Want::ReportOnly,
-            Some(Output::Svg { snap_width: None }) => Want::Svg,
-            Some(Output::Svg {
-                snap_width: Some(width),
-            }) => Want::SnappedSvg { width },
-            Some(Output::Png { width, scale }) => Want::Png { width, scale },
-            Some(Output::Gif { width, scale }) => Want::Gif { width, scale },
-        },
+        want: wanted(job.output),
         geometry: job.geometry,
     };
     let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });
+    if let (false, Some(out)) = (job.themes.is_empty(), &job.out) {
+        return themes::carry_out(job, &name, &source, kit_files, out);
+    }
     let mut outcome = run(&name, &source, kit_files, &options);
 
     let passed = status(&outcome.report, job.deny_warnings) == 0;

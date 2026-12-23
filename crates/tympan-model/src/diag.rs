@@ -51,6 +51,8 @@ pub enum Class {
     Internal,
     /// `K`: kit.
     Kit,
+    /// `M`: Markdown embedding.
+    Markdown,
     /// `S`: source.
     Source,
     /// `T`: text.
@@ -62,11 +64,12 @@ pub enum Class {
 }
 
 impl Class {
-    const ALL: [Class; 8] = [
+    const ALL: [Class; 9] = [
         Class::Allow,
         Class::Geometry,
         Class::Internal,
         Class::Kit,
+        Class::Markdown,
         Class::Source,
         Class::Text,
         Class::Taste,
@@ -81,6 +84,7 @@ impl Class {
             Class::Geometry => 'G',
             Class::Internal => 'I',
             Class::Kit => 'K',
+            Class::Markdown => 'M',
             Class::Source => 'S',
             Class::Text => 'T',
             Class::Taste => 'W',
@@ -97,6 +101,7 @@ impl Class {
             | Class::Geometry
             | Class::Internal
             | Class::Kit
+            | Class::Markdown
             | Class::Source
             | Class::Text
             | Class::Export => Severity::Error,
@@ -108,7 +113,7 @@ impl Class {
     #[must_use]
     pub fn exit_status(self) -> u8 {
         match self {
-            Class::Source | Class::Kit | Class::Text | Class::Internal => 2,
+            Class::Source | Class::Kit | Class::Markdown | Class::Text | Class::Internal => 2,
             Class::Allow | Class::Geometry | Class::Export => 1,
             Class::Taste => 0,
         }
@@ -185,6 +190,10 @@ codes! {
     W004 = Taste 4 "A long detour.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
+    X003 = Export 3 "An embedded image or its markup is missing or out of date.";
+    M001 = Markdown 1 "A Markdown marker that cannot be used.";
+    M002 = Markdown 2 "A figure path that cannot be used.";
+    M003 = Markdown 3 "Writing would overwrite what Tympan did not write.";
     I001 = Internal 1 "Tympan could not finish.";
 }
 

@@ -425,6 +425,7 @@ version = "0.0.0"
 dependencies = [
  "gif",
  "png",
+ "serde",
  "serde_json",
  "tympan-export",
  "tympan-kernel",

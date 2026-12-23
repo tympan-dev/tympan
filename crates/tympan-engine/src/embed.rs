@@ -1,0 +1,108 @@
+//! A figure drawn for embedding: one stamped image to a theme, under one report
+//! ([export RFC, "Light and dark"]).
+//!
+//! [export RFC, "Light and dark"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#light-and-dark
+
+use tympan_kit::KitFiles;
+use tympan_model::diag::{Code, Report, Size};
+
+use crate::pipeline::{Options, Want, failure, run};
+use crate::stamp::{digest, stamp};
+
+/// The image of one theme.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Image {
+    /// The theme.
+    pub theme: String,
+    /// What the image would carry; `None` when the run failed before a kit was resolved.
+    pub digest: Option<String>,
+    /// The file's bytes, `None` when the figure does not pass.
+    pub bytes: Option<Vec<u8>>,
+    /// The file's size, as a report states an artifact's.
+    pub size: Option<Size>,
+}
+
+/// A figure drawn in several themes.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Embedded {
+    /// One to each theme asked for, in that order.
+    pub images: Vec<Image>,
+    /// The report of the first theme that did not pass, else of the first theme.
+    pub report: Report,
+    /// The text for the image's `alt`: the figure's `alt`, else its `title`.
+    pub alt: Option<String>,
+}
+
+/// Runs a figure once to a theme. Either every image has bytes or the report is not `ok`.
+/// `want` is what each image is. A plain SVG and a PNG are stamped, since those are what
+/// Markdown embeds.
+#[must_use]
+pub fn embed(
+    file_name: &str,
+    source: &[u8],
+    kit_files: Option<&dyn KitFiles>,
+    themes: &[&str],
+    want: Want,
+    geometry: bool,
+) -> Embedded {
+    // What the digest says of the kind of image; `None` for one that is not stamped.
+    let kind = match want {
+        Want::Svg => Some("svg".to_owned()),
+        Want::Png { width, scale } => Some(format!("png {} {scale}", width.unwrap_or(0))),
+        Want::ReportOnly | Want::Gif { .. } | Want::SnappedSvg { .. } => None,
+    };
+    let mut images = Vec::new();
+    let mut first: Option<Report> = None;
+    let mut failed: Option<Report> = None;
+    for &theme in themes {
+        let options = Options {
+            theme,
+            want,
+            geometry,
+        };
+        let outcome = run(file_name, source, kit_files, &options);
+        let digest = outcome
+            .report
+            .kit()
+            .zip(kind.as_deref())
+            .map(|(kit, kind)| digest(source, &kit.digest, theme, kind));
+        let bytes = match (&outcome.artifact, &digest) {
+            (Some(image), Some(digest)) => stamp(image, digest),
+            (artifact, _) if kind.is_none() => artifact.clone(),
+            _ => None,
+        };
+        let mut report = outcome.report;
+        if report.ok() && want != Want::ReportOnly && bytes.is_none() {
+            let why = "The image could not be stamped, which is a bug in Tympan.";
+            report = failure(file_name, Code::I001, why.to_owned());
+        }
+        if !report.ok() {
+            failed.get_or_insert(report);
+        } else {
+            first.get_or_insert(report);
+        }
+        images.push(Image {
+            theme: theme.to_owned(),
+            digest,
+            bytes,
+            size: outcome.size,
+        });
+    }
+    let report = failed
+        .or(first)
+        .unwrap_or_else(|| failure(file_name, Code::I001, "No theme was asked for.".to_owned()));
+    Embedded {
+        images,
+        report,
+        alt: alt(file_name, source),
+    }
+}
+
+fn alt(file_name: &str, source: &[u8]) -> Option<String> {
+    let figure = tympan_source::parse(file_name, source).ok()?;
+    [&figure.alt, &figure.title]
+        .into_iter()
+        .flatten()
+        .map(|text| text.value.split_whitespace().collect::<Vec<_>>().join(" "))
+        .find(|text| !text.is_empty())
+}

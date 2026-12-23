@@ -20,6 +20,7 @@ tympan-kit = { workspace = true }
 tympan-text = { workspace = true }
 tympan-layout = { workspace = true }
 tympan-export = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]

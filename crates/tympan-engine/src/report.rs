@@ -7,7 +7,7 @@ use tympan_model::diag::{Diagnostic, Report, RunInfo};
 use crate::catalogue;
 
 /// What is written should a report ever fail to encode: a failed run, never an empty output.
-const UNENCODABLE: &str = r#"{
+pub(crate) const UNENCODABLE: &str = r#"{
   "schema": "tympan.report/v1",
   "tympan": "unknown",
   "ok": false,

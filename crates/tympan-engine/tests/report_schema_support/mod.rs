@@ -9,7 +9,12 @@ const ANNOTATIONS: [&str; 5] = ["$schema", "$id", "$defs", "title", "description
 
 /// Checks a report's bytes against the committed schema.
 pub fn validate(report: &str) -> Result<(), String> {
-    let root: Value = serde_json::from_str(SCHEMA).map_err(|e| e.to_string())?;
+    validate_with(SCHEMA, report)
+}
+
+/// Checks a document against a schema of the same keywords.
+pub fn validate_with(schema: &str, report: &str) -> Result<(), String> {
+    let root: Value = serde_json::from_str(schema).map_err(|e| e.to_string())?;
     let value: Value = serde_json::from_str(report).map_err(|e| e.to_string())?;
     against(&root, &root, &value, "$")
 }
