@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -11 22 22">
+  <!-- A queue: a channel open at the back, with items waiting at its closed head. -->
+  <path d="M-11 -8H7Q10 -8 10 -5V5Q10 8 7 8H-11" fill="var(--paper, #FFFFFF)" stroke="var(--line, #2470FA)" stroke-width="2"/>
+  <rect x="3" y="-5" width="4" height="10" rx="1" fill="var(--line, #2470FA)"/>
+  <rect x="-3" y="-5" width="4" height="10" rx="1" fill="var(--line, #2470FA)"/>
+  <rect x="-9" y="-5" width="4" height="10" rx="1" fill="var(--line, #2470FA)"/>
+</svg>

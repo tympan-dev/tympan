@@ -63,7 +63,7 @@ fn nothing_that_is_not_ok_is_drawn() {
             "K001",
         ),
         (
-            "[figure]\ntheme = \"dark\"\nareas = \"a\"\n[box.a]\nlabel = \"A\"\n",
+            "[figure]\ntheme = \"sepia\"\nareas = \"a\"\n[box.a]\nlabel = \"A\"\n",
             "K006",
         ),
         (

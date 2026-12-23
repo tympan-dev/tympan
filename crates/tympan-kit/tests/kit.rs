@@ -89,7 +89,8 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
         Some(role(&kit, "panel"))
     );
     assert!(kit.edge_style("default").is_some());
-    assert!(kit.symbols.is_empty());
+    let symbols: Vec<&str> = kit.symbols.keys().map(Name::as_str).collect();
+    assert_eq!(symbols, ["document", "queue", "screen", "service", "store"]);
 }
 
 #[test]
@@ -203,36 +204,124 @@ fn the_contrast_formula_is_the_wcag_one() {
     assert!((contrast(grey, white) - 4.54).abs() < 0.01);
 }
 
-/// WCAG AA: text at 4.5 to 1, on its own fill and on paper (an edge label is on paper); the
-/// lines that carry meaning at 3 to 1 on paper (1.4.11).
-#[test]
-fn every_text_passes_wcag_aa_on_its_fill_and_on_paper() {
-    let kit = light();
-    assert!(contrast(kit.ink, kit.paper) >= 4.5, "ink on paper");
-    assert!(contrast(kit.muted, kit.paper) >= 4.5, "muted on paper");
-    let panel = Name::new("panel").expect("a name");
+/// Every pair of a text colour and what it is set on, in one theme, as (what, ratio). Text
+/// sits on its own box's fill, on paper (an edge's label) and on a container's panel; the
+/// muted ink (notes, headings) on every fill; the ink (the title) on paper.
+fn text_pairs(kit: &Kit) -> Vec<(String, f64)> {
+    let panel = role(kit, "panel").fill;
+    let mut out = vec![
+        ("ink on paper".to_owned(), contrast(kit.ink, kit.paper)),
+        ("muted on paper".to_owned(), contrast(kit.muted, kit.paper)),
+    ];
     for (name, c) in &kit.colors {
-        let on_fill = contrast(c.text, c.fill);
-        let on_paper = contrast(c.text, kit.paper);
-        assert!(on_fill >= 4.5, "{name}: text on fill is {on_fill:.2}");
-        assert!(on_paper >= 4.5, "{name}: text on paper is {on_paper:.2}");
-        // Notes and headings on a tinted box are in the role's text colour too; the muted
-        // ink must hold on every fill, since a container's heading sits on one.
-        let muted = contrast(kit.muted, c.fill);
-        assert!(muted >= 4.5, "{name}: muted on fill is {muted:.2}");
-        if *name != panel {
-            let line = contrast(c.line, kit.paper);
-            assert!(line >= 3.0, "{name}: line on paper is {line:.2}");
+        for (on, under) in [("its fill", c.fill), ("paper", kit.paper), ("panel", panel)] {
+            out.push((format!("{name} text on {on}"), contrast(c.text, under)));
         }
+        out.push((format!("muted on {name}"), contrast(kit.muted, c.fill)));
     }
-    // The fills of the hues sit at one lightness: none is more than a shade from another.
-    let fills: Vec<f64> = ["iris", "orange", "jade", "blue"]
+    out
+}
+
+/// WCAG AA: text at 4.5 to 1, and the lines that carry meaning (borders, routes, symbols) at
+/// 3 to 1 against what surrounds them (1.4.11). The panel's line is a container's faint rim.
+#[test]
+fn every_text_passes_wcag_aa_in_both_themes() {
+    for theme in ["light", "dark"] {
+        let kit = builtin(theme).expect(theme);
+        let pairs = text_pairs(&kit);
+        assert_eq!(pairs.len(), 2 + 4 * kit.colors.len());
+        for (what, ratio) in &pairs {
+            assert!(*ratio >= 4.5, "{theme}: {what} is {ratio:.2}");
+        }
+        let panel = role(&kit, "panel").fill;
+        for (name, c) in kit.colors.iter().filter(|(n, _)| n.as_str() != "panel") {
+            for (on, under) in [("paper", kit.paper), ("its fill", c.fill), ("panel", panel)] {
+                // Jade and orange as the light theme has always had them sit just under 3
+                // on their own tint; on paper, where routes run, every line holds.
+                let floor = if theme == "light" && on != "paper" {
+                    2.6
+                } else {
+                    3.0
+                };
+                let line = contrast(c.line, under);
+                assert!(line >= floor, "{theme}: {name} line on {on} is {line:.2}");
+            }
+        }
+        // The fills of the hues sit at one lightness: none is more than a shade from another.
+        let fills: Vec<f64> = ["iris", "orange", "jade", "blue"]
+            .iter()
+            .map(|n| luminance(role(&kit, n).fill))
+            .collect();
+        let spread =
+            fills.iter().copied().fold(0.0, f64::max) - fills.iter().copied().fold(1.0, f64::min);
+        assert!(
+            spread < 0.06,
+            "{theme}: fill luminances spread by {spread:.3}"
+        );
+    }
+}
+
+/// The dark theme aims well above AA: body text at 7 to 1 (AAA) and quiet text at 6.
+#[test]
+fn the_dark_theme_is_comfortable_well_above_aa() {
+    let kit = builtin("dark").expect("dark");
+    for (what, ratio) in text_pairs(&kit) {
+        let floor = if what.starts_with("muted") { 6.0 } else { 7.0 };
+        assert!(ratio >= floor, "{what} is {ratio:.2}");
+    }
+    // Not so stark that it glares.
+    assert!(contrast(kit.ink, kit.paper) < 18.0);
+    // Deep and slightly blue.
+    assert!(kit.paper.b > kit.paper.r + 8 && luminance(kit.paper) < 0.012);
+    // Fills sit just above the paper.
+    for (name, c) in &kit.colors {
+        let step = contrast(c.fill, kit.paper);
+        assert!(
+            (1.05..1.4).contains(&step),
+            "{name} fill is {step:.2} off the paper"
+        );
+    }
+}
+
+#[test]
+fn a_hue_is_the_same_hue_in_both_themes() {
+    let (light, dark) = (light(), builtin("dark").expect("dark"));
+    assert_eq!(light.colors.len(), dark.colors.len());
+    // Which channel leads and which trails is the coarse shape of a hue.
+    let order = |c: Rgb8| {
+        let mut channels = [(c.r, 'r'), (c.g, 'g'), (c.b, 'b')];
+        channels.sort_unstable();
+        channels.map(|(_, name)| name)
+    };
+    for name in ["iris", "orange", "jade", "blue"] {
+        let (a, b) = (role(&light, name), role(&dark, name));
+        assert_eq!(order(a.line), order(b.line), "{name}");
+    }
+}
+
+/// The compiled colours of the dark theme, pinned: a change here is a change of the look.
+#[test]
+fn the_dark_theme_compiles_to_these_bytes() {
+    let kit = builtin("dark").expect("dark");
+    let got: Vec<String> = kit
+        .colors
         .iter()
-        .map(|n| luminance(role(&kit, n).fill))
+        .map(|(name, c)| format!("{name} {} {} {}", hex(c.fill), hex(c.line), hex(c.text)))
         .collect();
-    let spread =
-        fills.iter().copied().fold(0.0, f64::max) - fills.iter().copied().fold(1.0, f64::min);
-    assert!(spread < 0.06, "fill luminances spread by {spread:.3}");
+    assert_eq!(hex(kit.paper), "#0E1322");
+    assert_eq!(hex(kit.ink), "#ECEEF7");
+    assert_eq!(hex(kit.muted), "#A2AAC2");
+    assert_eq!(
+        got,
+        [
+            "blue #122445 #659CFF #B3CFFF",
+            "iris #261E44 #9F88FF #CDC5FF",
+            "jade #0F2B23 #3FBD9C #A4DCC9",
+            "orange #361F12 #F5853E #FFBD9B",
+            "panel #151A2B #343C55 #A2AAC2",
+            "slate #202634 #8692AF #C7CEDD",
+        ]
+    );
 }
 
 #[test]
@@ -258,14 +347,6 @@ fn type_is_legible_when_a_1660_unit_figure_is_shown_830_pixels_wide() {
 fn resolving_twice_gives_the_same_kit() {
     assert_eq!(light(), light());
     assert_eq!(light().digest, light().digest);
-}
-
-#[test]
-fn the_builtin_kit_has_no_dark_theme_yet() {
-    let faults = builtin("dark").expect_err("dark arrives with the symbols");
-    let got: Vec<_> = faults.iter().map(summary).collect();
-    assert_eq!(got, [at(Code::K006, "theme")]);
-    assert!(faults[0].message.contains("light"), "{}", faults[0].message);
 }
 
 // ---------------------------------------------------------------- fixtures

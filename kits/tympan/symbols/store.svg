@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-11 -11 22 22">
+  <!-- A store: a drum with its lid. -->
+  <path d="M-9 -7A9 3 0 0 1 9 -7V7A9 3 0 0 1 -9 7Z" fill="var(--paper, #FFFFFF)" stroke="var(--line, #2470FA)" stroke-width="2"/>
+  <ellipse cx="0" cy="-7" rx="9" ry="3" fill="var(--line, #2470FA)" stroke="var(--line, #2470FA)" stroke-width="2"/>
+  <path d="M-9 0A9 3 0 0 0 9 0" fill="none" stroke="var(--line, #2470FA)" stroke-width="2"/>
+</svg>

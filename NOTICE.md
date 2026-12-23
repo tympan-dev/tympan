@@ -25,4 +25,5 @@ The OKLab conversion in `crates/tympan-kit/src/color.rs` uses the matrices Björ
 published in "A perceptual color space for image processing" (2020), which he placed in the
 public domain.
 
-No symbols are bundled yet.
+The symbols in `kits/tympan/symbols/` were drawn for Tympan and are not taken from any icon set.
+They are under the repository's licence (`LICENSE`).

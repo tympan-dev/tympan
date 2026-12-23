@@ -134,8 +134,8 @@ fn a_failed_render_leaves_the_output_as_it_was() {
         assert_eq!(fs::read(dir.join("out.svg")).unwrap(), BEFORE, "{figure}");
         assert_eq!(codes(&dir, &["check", figure]).0, status, "{figure}");
     }
-    let dark = ["render", "good.toml", "-o", "out.svg", "--theme", "dark"];
-    assert_eq!(codes(&dir, &dark), (2, vec!["K006".to_owned()]));
+    let sepia = ["render", "good.toml", "-o", "out.svg", "--theme", "sepia"];
+    assert_eq!(codes(&dir, &sepia), (2, vec!["K006".to_owned()]));
     assert_eq!(fs::read(dir.join("out.svg")).unwrap(), BEFORE);
     assert_eq!(codes(&dir, &["check", "good.toml"]), (0, Vec::new()));
     assert_eq!(
