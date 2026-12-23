@@ -635,3 +635,36 @@ fn the_kernel_finds_a_label_moved_onto_a_line() {
         "{found:?}"
     );
 }
+
+/// The widths of the y axis's labels, from the bottom up.
+fn y_label_widths(y: &str) -> Vec<f64> {
+    let outcome = run(
+        "c.toml",
+        figure(y).as_bytes(),
+        None,
+        &Options {
+            theme: "",
+            want: Want::Svg,
+            geometry: true,
+        },
+    );
+    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
+    (0..)
+        .map_while(|n| {
+            let item = json.split_once(&format!("\"visits.y[{n}]\""))?.1;
+            let width = item.split_once("\"width\": ")?.1;
+            width.split([',', '\n']).next()?.trim().parse().ok()
+        })
+        .collect()
+}
+
+#[test]
+fn a_unit_the_author_writes_is_on_the_topmost_label_of_the_axis() {
+    let plain = y_label_widths("");
+    let with = y_label_widths("y = { unit = \"visits\" }");
+    assert_eq!(plain.len(), with.len());
+    let (top, rest) = with.split_last().expect("labels");
+    assert_eq!(rest, &plain[..rest.len()]);
+    assert!(*top > plain[rest.len()]);
+}

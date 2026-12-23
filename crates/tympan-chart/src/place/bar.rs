@@ -22,7 +22,7 @@ use super::{
     At, LEVEL, LEVEL_DASH, NOWHERE, Obstacles, SIZE, Set, Sheet, Spot, U, baseline, boxed, colors,
     down, grown, level_group, line_box, mix, not_zero, outside, overlap, places, role,
     series_group, series_name, span, spread, styled, tabular, titles, too_wide, up, with_level,
-    worded,
+    with_unit, worded,
 };
 use crate::scale;
 use crate::stroke;
@@ -725,11 +725,20 @@ fn drawn(
         low_end = from.unwrap_or_else(|| low.div_euclid(step.max(1)).saturating_mul(step));
         high_end = to.unwrap_or_else(|| scale::up(high, step).saturating_mul(step));
         let decimals = Number::from_parts(step).map_or(0, Number::places);
-        for tick in scale::multiples(low_end, high_end, step) {
+        let mut all = scale::multiples(low_end, high_end, step)
+            .into_iter()
+            .peekable();
+        while let Some(tick) = all.next() {
             let text = Number::from_parts(tick)
                 .map_or_else(String::new, |v| scale::minus(&v.written(decimals)));
-            let mut written = set(&sheet, &text, &note)?;
-            sheet.stacked(&mut written, &text, &note);
+            // A unit is seen at least once: on the last label of the axis.
+            let shown = if all.peek().is_none() {
+                with_unit(chart, text.clone())
+            } else {
+                text.clone()
+            };
+            let mut written = set(&sheet, &shown, &note)?;
+            sheet.stacked(&mut written, &shown, &note);
             ticks.push((tick, written));
             axis.push(text);
         }

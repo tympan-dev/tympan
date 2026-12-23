@@ -1136,7 +1136,11 @@ fn places(series: &Series) -> u32 {
 /// A value as a label writes it: with at least `least` decimals and never fewer than it has, so
 /// that nothing is rounded, and the unit of the axis.
 fn worded(chart: &Chart, value: Number, least: u32) -> String {
-    let written = styled(value, least.max(value.places()));
+    with_unit(chart, styled(value, least.max(value.places())))
+}
+
+/// `written`, a number on the y axis, followed by the axis's unit.
+fn with_unit(chart: &Chart, written: String) -> String {
     match chart.y.unit.as_ref().map(|u| u.value.as_str()) {
         Some(unit) if unit.starts_with(['%', '\u{b0}']) => format!("{written}{unit}"),
         Some(unit) => format!("{written} {unit}"),
@@ -1377,8 +1381,15 @@ fn drawn(
         .collect();
     written.iter_mut().for_each(scale::group_four);
     let axis: Vec<String> = written.iter().map(|w| scale::minus(w)).collect();
-    for (&tick, written) in y.ticks.iter().zip(written) {
+    let top = y.ticks.len().saturating_sub(1);
+    for (n, (&tick, written)) in y.ticks.iter().zip(written).enumerate() {
         let written = scale::minus(&written);
+        // A unit is seen at least once: on the topmost label of the axis.
+        let written = if n == top {
+            with_unit(chart, written)
+        } else {
+            written
+        };
         let mut set = sheet
             .set(&written, &note, &chart.name.path, chart.span)
             .map_err(one)?;
