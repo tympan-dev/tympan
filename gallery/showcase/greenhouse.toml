@@ -1,0 +1,16 @@
+# Three places to grow tomatoes, and the months each is warm enough.
+[figure]
+title = "Where the tomatoes are happy"
+alt = "Monthly mean temperature: the glasshouse is inside the band from 18 to 27 degrees from March to May and September to October and above it in summer; the south wall from May to September; the open field only in July and August."
+
+[chart.warmth]
+subtitle = "Mean daytime temperature by month"
+data = "greenhouse.csv"
+x = "month"
+series = [
+  { column = "glass", label = "Glasshouse", color = "red" },
+  { column = "wall", label = "South wall", color = "orange" },
+  { column = "field", label = "Open field", color = "cyan" },
+]
+y = { from = 0, unit = "°C" }
+bands = [{ y = [18, 27], label = "Tomatoes like {y}", color = "green" }]

@@ -118,3 +118,50 @@ fn a_series_under_another_for_most_of_its_length_is_a_warning() {
         assert!(ok && !json.contains("\"code\": \"W010\""), "{pond}\n{json}");
     }
 }
+
+/// The left and right of an item of a chart of twenty rows with a span and the keys
+/// given, in scene units.
+fn across(keys: &str, id: &str) -> (f64, f64) {
+    let t: Vec<String> = (0..20).map(|n| n.to_string()).collect();
+    let v: Vec<&str> = (0..20)
+        .map(|n| if n % 2 == 0 { "8" } else { "9" })
+        .collect();
+    let source = format!(
+        "[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\nx = \"t\"\nseries = [{{ column = \
+         \"v\", end_label = false }}]\ny = {{ from = 0, to = 10 }}\n{keys}\n[chart.c.data]\nt = \
+         [{}]\nv = [{}]\n",
+        t.join(", "),
+        v.join(", ")
+    );
+    let options = tympan_engine::Options {
+        theme: "",
+        want: tympan_engine::Want::ReportOnly,
+        geometry: true,
+    };
+    let outcome = tympan_engine::run("c.toml", source.as_bytes(), None, &options);
+    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
+    let item = json.split_once(&format!("\"{id}\"")).expect("the item").1;
+    let number = |key: &str| {
+        let after = item
+            .split_once(&format!("\"{key}\": "))
+            .expect("a number")
+            .1;
+        let written = after.split([',', '\n']).next().expect("a value").trim();
+        written.parse::<f64>().expect("a number")
+    };
+    (number("x"), number("x") + number("width"))
+}
+
+#[test]
+fn a_name_keeps_to_one_side_of_a_spans_edge_where_it_can() {
+    let level = "lines = [{ y = 4, label = \"A rather long name of a level\" }]";
+    let plain = across(level, "c.line[0].label");
+    let span = "bands = [{ x = [0, 4], label = \"S\" }]";
+    let beside = across(&format!("{level}\n{span}"), "c.line[0].label");
+    // The end of the span is inside where the name stands without it.
+    let edge = across(&format!("{level}\n{span}"), "c.x[2]");
+    let edge = f64::midpoint(edge.0, edge.1);
+    assert!(plain.0 < edge && edge < plain.1, "{plain:?} {edge}");
+    assert!(beside.1 <= edge || edge <= beside.0, "{beside:?} {edge}");
+}

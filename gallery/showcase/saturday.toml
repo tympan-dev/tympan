@@ -1,0 +1,16 @@
+# A bakery's Saturday morning, loaves and rolls sold since opening.
+[figure]
+title = "Saturday at the bakery"
+alt = "Rolls sell fastest, 131 by one o'clock; sourdough reaches 66; rye stops at 30 when it sells out at ten."
+
+[chart.sales]
+subtitle = "Sold since the door opened at seven"
+data = "saturday.csv"
+x = "time"
+series = [
+  { column = "rolls", label = "Rolls", color = "orange" },
+  { column = "sourdough", label = "Sourdough", color = "blue" },
+  { column = "rye", label = "Rye", color = "green" },
+]
+y = { from = 0, title = "Sold" }
+marks = [{ x = "2026-03-07T10:00", series = "rye", label = "Rye sold out", note = "all {y} loaves, by ten" }]
