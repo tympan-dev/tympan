@@ -272,6 +272,21 @@ fn a_symbol_sits_beside_its_label() {
 }
 
 #[test]
+fn beside_a_symbol_the_label_and_note_are_flush_left() {
+    let mut a = leaf("a", "abcdefgh");
+    a.symbol = Some(at(name("store"), "box.a.symbol"));
+    a.note = Some(at("ab".to_owned(), "box.a.note"));
+    a.width = Some(at(160 * U, "box.a.width"));
+    let placed = place(parts(&["a"], vec![a]));
+    // 32 of symbol, 9 of gap and 64 of label: 105, centred in the box from 24 to 184.
+    let note = ItemRef::BoxNote(name("a"));
+    let text = 92 * U + U / 2;
+    assert_eq!(origins(&placed, &label("a"))[0].0, text);
+    assert_eq!(origins(&placed, &note)[0].0, text);
+    assert_eq!(findings(&placed), []);
+}
+
+#[test]
 fn a_symbol_that_leaves_a_fixed_box_is_reported() {
     let mut a = leaf("a", "abcd");
     a.symbol = Some(at(name("store"), "box.a.symbol"));

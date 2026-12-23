@@ -225,8 +225,10 @@ fn contents(
     // A box's content is centred on its own middle, which a fixed size may put outside the
     // clamped area.
     let group_left = match caption.flush {
-        Flush::Center => sub(centre_x, half(group)),
-        Flush::Left | Flush::Right => caption.flush.start(left, right, group),
+        Flush::Left | Flush::Right if b.decl.container.is_some() => {
+            caption.flush.start(left, right, group)
+        }
+        Flush::Left | Flush::Right | Flush::Center => sub(centre_x, half(group)),
     };
     // A heading keeps to the outer side of its band, unless its symbol is the taller.
     let centred = b.decl.container.is_none() || b.symbol_height > caption.height;

@@ -22,6 +22,7 @@ The first render: figures of boxes, containers and edges between neighbours.
   `label_at`, `label_offset` and `text`; gaps, ports and boxes grow to fit them, and the canvas
   widens for one beside a line at its edge. A label with no clear place is drawn where it belongs
   and `check` says what it meets ([#20](https://github.com/tympan-dev/tympan/issues/20)).
+- Beside a symbol, the label and note of a box are flush left and the group stays centred.
 - The routes in `--geometry` end on the box border, where the edge arrives, not at the base of
   the arrowhead.
 - Outer boxes line up with a tall box or container that spans their rows, and the top margin of a
