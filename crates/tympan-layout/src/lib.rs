@@ -50,6 +50,7 @@ mod draw;
 mod grid;
 mod labels;
 mod lanes;
+mod outline;
 mod overrides;
 mod place;
 mod ports;
