@@ -19,6 +19,10 @@ does and does not do is in the [release notes](docs/releases/0.1.0.md).
 - A figure drawn in several themes (`--themes`, or Markdown) reports what any of them warns of,
   not only the first: a colour that only the dark theme hides warns with `--themes light,dark`
   ([#175](https://github.com/tympan-dev/tympan/issues/175)).
+- The figure format is written down in `docs/spec/figure.md`, beside the kit format, with a JSON
+  Schema of each in `schema/`; `tympan schema figure` and `tympan schema kit` print them. A test
+  holds the schemas to what the readers read. An unknown key of a kit now lists the valid ones
+  ([#178](https://github.com/tympan-dev/tympan/issues/178)).
 - A warning, W010, for a series that lies under another along more than half of its length
   ([#159](https://github.com/tympan-dev/tympan/issues/159)).
 - Charts take bands over a span of x, `bands = [{ x = [from, to], label = "..." }]`: numbers,

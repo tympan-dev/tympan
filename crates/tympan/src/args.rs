@@ -15,6 +15,7 @@ usage:
   tympan md check FILE.md...               exit 1 if any of them is out of date
   tympan explain CODE                      the catalogue entry for a diagnostic code
   tympan guide [TOPIC]                     how to write and refine a figure; read it first
+  tympan schema figure|kit                 the JSON Schema of a figure or a kit
   tympan --version | --help
 
 options:
@@ -80,6 +81,8 @@ pub enum Command {
     Version,
     /// The guide, or the part of it that is named.
     Guide(Option<String>),
+    /// The JSON Schema of the format that is named.
+    Schema(String),
     Explain(String),
     Run(Job),
     Md(MdJob),
@@ -99,6 +102,10 @@ pub fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
                 topic.map(|t| t.to_string_lossy().into_owned()),
             )),
             _ => Err("'guide' takes at most one topic, such as charts.".to_owned()),
+        },
+        Some("schema") => match (arguments.next(), arguments.next()) {
+            (Some(format), None) => Ok(Command::Schema(format.to_string_lossy().into_owned())),
+            _ => Err("'schema' takes one format: figure or kit.".to_owned()),
         },
         Some("explain") => match (arguments.next(), arguments.next()) {
             (Some(code), None) => Ok(Command::Explain(code.to_string_lossy().into_owned())),

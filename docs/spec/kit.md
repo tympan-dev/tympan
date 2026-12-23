@@ -1,7 +1,9 @@
 # The kit format, version 1
 
 A kit says how a figure looks: fonts, colours, the geometry of boxes and edges, spacing and
-symbols. A figure says what is in it and where. This file is the definition of the format.
+symbols. A figure says what is in it and where ([the figure format](figure.md)). This file is the
+definition of the format; [`schema/kit-v1.json`](../../schema/kit-v1.json) is the same for tools,
+and `tympan schema kit` prints it.
 
 **Accepted under the owner's delegation on 2026-12-23.** Everything not marked _new_ is what
 `tympan` reads today. _New_ marks what
@@ -128,7 +130,7 @@ for with `text = "<name>"`.
 | `tracking` | length, may be negative | no | 0 | Added after every glyph |
 | `line_height` | length, above 0 | yes | | Between baselines |
 | `uppercase` | boolean | no | `false` | Set in capitals |
-| `features` | array of feature | no | none | OpenType features |
+| `features` | array of feature | no | none | OpenType features that depart from the defaults of the shaper; stating a default changes nothing |
 
 ### `[box.<name>]`
 
@@ -272,6 +274,13 @@ file it edits.
 
 Reads a kit alone: every theme, the contrast of every colour's text on its fill and on paper, of
 paper on its `solid` and of every line on paper, and writes a specimen figure in each theme to look at.
+
+## What a kit does not set
+
+Where a baseline sits and how lines are centred, how strokes and glyphs are fitted to pixels, how
+light text on dark is mixed and whether figures (digits) are of one width are Tympan's to get
+right, the same in every kit; none of them is a key. A later version may add, as optional keys, a
+floor for the size of type in device pixels and a switch for typographic quotes per text role.
 
 ## Compatibility
 

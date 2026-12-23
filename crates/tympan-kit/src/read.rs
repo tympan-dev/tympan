@@ -105,8 +105,15 @@ impl<'a> Node<'a> {
         for key in self.table.keys() {
             if !known.contains(&key.as_str()) {
                 faults.keys.insert(faults.out.len());
-                let meant = near::ending(key, known.iter().copied());
-                faults.shape(&self.path_of(key), format!("unknown key `{key}`{meant}"));
+                let meant = near::only(key, known.iter().copied()).map_or_else(
+                    || ".".to_owned(),
+                    |near| format!("; did you mean `{near}`?"),
+                );
+                let all: Vec<String> = known.iter().map(|k| format!("`{k}`")).collect();
+                faults.shape(
+                    &self.path_of(key),
+                    format!("unknown key `{key}`{meant} Valid keys: {}.", all.join(", ")),
+                );
             }
         }
     }

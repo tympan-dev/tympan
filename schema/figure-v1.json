@@ -1,0 +1,603 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tympan-dev/tympan/blob/main/schema/figure-v1.json",
+  "title": "A Tympan figure, version 1",
+  "description": "The TOML of a figure, as JSON. docs/spec/figure.md defines it.",
+  "type": "object",
+  "properties": {
+    "figure": {
+      "$ref": "#/$defs/figure"
+    },
+    "box": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/box"
+      }
+    },
+    "edge": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    },
+    "allow": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "description": "G001 to G009",
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 2
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "items",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": {
+        "description": "#RRGGBB or oklch(L C H)",
+        "type": "string"
+      }
+    },
+    "chart": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/chart"
+      }
+    }
+  },
+  "required": [
+    "figure"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "tracks": {
+      "type": "array",
+      "items": {
+        "description": "\"fit\" or a size",
+        "type": [
+          "string",
+          "number"
+        ]
+      }
+    },
+    "figure": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "alt": {
+          "description": "What the picture says",
+          "type": "string"
+        },
+        "theme": {
+          "type": "string"
+        },
+        "kit": {
+          "description": "\"tympan\" or the path of a kit directory",
+          "type": "string"
+        },
+        "target": {
+          "description": "Where the figure is placed",
+          "type": "object",
+          "properties": {
+            "width_mm": {
+              "type": "number"
+            },
+            "min_pt": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "width_mm",
+            "min_pt"
+          ],
+          "additionalProperties": false
+        },
+        "areas": {
+          "description": "One line per row, one box id per cell, . for empty",
+          "type": "string"
+        },
+        "columns": {
+          "$ref": "#/$defs/tracks"
+        },
+        "rows": {
+          "$ref": "#/$defs/tracks"
+        },
+        "gap": {
+          "description": "Every gap: \"fit\" or a size",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "column_gap": {
+          "description": "\"fit\", a size, or one per gap",
+          "type": [
+            "string",
+            "number",
+            "array"
+          ]
+        },
+        "row_gap": {
+          "description": "\"fit\", a size, or one per gap",
+          "type": [
+            "string",
+            "number",
+            "array"
+          ]
+        },
+        "padding": {
+          "description": "A size, [v, h] or [top, right, bottom, left]",
+          "type": [
+            "number",
+            "array"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "box": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "color": {
+          "description": "A colour name",
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "style": {
+          "type": "string"
+        },
+        "shape": {
+          "enum": [
+            "rectangle",
+            "cylinder",
+            "document",
+            "hexagon",
+            "queue"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "min_width": {
+          "type": "number"
+        },
+        "min_height": {
+          "type": "number"
+        },
+        "align": {
+          "description": "start, center, end, stretch, or [x, y] of them",
+          "type": [
+            "string",
+            "array"
+          ]
+        },
+        "offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "heading": {
+          "enum": [
+            "nw",
+            "n",
+            "ne",
+            "sw",
+            "s",
+            "se"
+          ]
+        },
+        "areas": {
+          "description": "One line per row, one box id per cell, . for empty",
+          "type": "string"
+        },
+        "columns": {
+          "$ref": "#/$defs/tracks"
+        },
+        "rows": {
+          "$ref": "#/$defs/tracks"
+        },
+        "gap": {
+          "description": "Every gap: \"fit\" or a size",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "column_gap": {
+          "description": "\"fit\", a size, or one per gap",
+          "type": [
+            "string",
+            "number",
+            "array"
+          ]
+        },
+        "row_gap": {
+          "description": "\"fit\", a size, or one per gap",
+          "type": [
+            "string",
+            "number",
+            "array"
+          ]
+        },
+        "padding": {
+          "description": "A size, [v, h] or [top, right, bottom, left]",
+          "type": [
+            "number",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "edge": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "from": {
+          "description": "The box the edge leaves",
+          "type": "string"
+        },
+        "to": {
+          "description": "The box the edge enters",
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "from_label": {
+          "type": "string"
+        },
+        "to_label": {
+          "type": "string"
+        },
+        "color": {
+          "description": "A colour name",
+          "type": "string"
+        },
+        "style": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "from_port": {
+          "description": "n, e, s or w, with :share or :+offset",
+          "type": "string"
+        },
+        "to_port": {
+          "description": "n, e, s or w, with :share or :+offset",
+          "type": "string"
+        },
+        "from_head": {
+          "enum": [
+            "none",
+            "triangle",
+            "open",
+            "hollow-triangle",
+            "diamond",
+            "hollow-diamond",
+            "circle",
+            "hollow-circle",
+            "cross",
+            "cf-one",
+            "cf-many",
+            "cf-one-required",
+            "cf-many-required"
+          ]
+        },
+        "to_head": {
+          "enum": [
+            "none",
+            "triangle",
+            "open",
+            "hollow-triangle",
+            "diamond",
+            "hollow-diamond",
+            "circle",
+            "hollow-circle",
+            "cross",
+            "cf-one",
+            "cf-many",
+            "cf-one-required",
+            "cf-many-required"
+          ]
+        },
+        "lane": {
+          "description": "above, below, left, right, row:N or column:N",
+          "type": "string"
+        },
+        "trunk": {
+          "type": "string"
+        },
+        "via": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "label_at": {
+          "type": "integer"
+        },
+        "label_offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "chart": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "line",
+            "bar"
+          ]
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "data": {
+          "description": "Columns, or a .csv or .json file beside the figure",
+          "type": [
+            "string",
+            "object"
+          ],
+          "additionalProperties": {
+            "type": "array"
+          }
+        },
+        "x": {
+          "description": "The column along the x axis",
+          "type": [
+            "string",
+            "object"
+          ],
+          "properties": {
+            "column": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "y": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "from": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "to": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "scale": {
+              "enum": [
+                "linear",
+                "log"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "column": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "color": {
+                "description": "A colour name",
+                "type": "string"
+              },
+              "end_label": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "column"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "y": {
+                "description": "A number, a date or a category",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "bands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "y": {
+                "type": "array",
+                "items": {
+                  "description": "A number, a date or a category",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "x": {
+                "type": "array",
+                "items": {
+                  "description": "A number, a date or a category",
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "label": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "marks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "description": "A number, a date or a category",
+                "type": [
+                  "number",
+                  "string"
+                ]
+              },
+              "series": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "x",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "stack": {
+          "description": "Bar charts only",
+          "type": "boolean"
+        },
+        "horizontal": {
+          "description": "Bar charts only",
+          "type": "boolean"
+        },
+        "values": {
+          "description": "Bar charts only",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "data",
+        "x",
+        "series"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -106,7 +106,7 @@ pub(crate) fn quote(text: &str) -> String {
 
 /// Names for a message: the first few, then how many more.
 pub(crate) fn list<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
-    const SHOWN: usize = 24;
+    const SHOWN: usize = 40;
     let mut names = names.into_iter();
     let mut out: Vec<String> = names.by_ref().take(SHOWN).map(quote).collect();
     let more = names.count();
