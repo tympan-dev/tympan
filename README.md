@@ -22,7 +22,7 @@ agent that cannot see the figure still knows exactly what does not fit.
 
 ## Status
 
-**Early: boxes, containers and edges between neighbours draw.** `tympan render figure.toml -o
+**Diagrams draw end to end; nothing is released.** `tympan render figure.toml -o
 figure.svg` lays out a grid of boxes and containers with the built-in kit's fonts, routes the
 edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
 `tympan check figure.toml` prints the JSON report alone. `-o figure.png --width 830` writes a PNG
@@ -31,8 +31,11 @@ layout is not what you want, you can place it by hand: track sizes and gaps, box
 and offsets, ports, lanes, waypoints and label nudges, each still checked. `[figure.target]` is
 not checked yet, and a figure that asks for it is refused. A failing report offers fixes it has
 tried, as bytes of the source to replace, and says which errors follow from which.
-Nothing is released. Follow the
-[0.1.0 milestone](https://github.com/tympan-dev/tympan/milestone/1). Website:
+The checker is proved sound for boxes and labels; for routes it is tested, and a few wrong `ok`s
+are known and listed in the [0.1.0 milestone](https://github.com/tympan-dev/tympan/milestone/1).
+Next: refining a figure in small steps, more shapes, lines and hues, and line charts from data.
+The order of work is in the [roadmap](https://github.com/tympan-dev/tympan/issues/103), and
+where Tympan stands beside D2 and Typst in [coverage](docs/spec/coverage.md). Website:
 <https://tympan-dev.github.io>.
 
 ```console
@@ -87,7 +90,8 @@ did not allow, nothing leaves the canvas, and every label is inside its room.
 | [Diagnostics and CLI](docs/rfcs/2026-12-23-diagnostics-and-cli.md) | The JSON report, codes, exit statuses |
 | [Export and snapping](docs/rfcs/2026-12-23-export-and-snapping.md) | SVG, PNG, snapping, Markdown |
 | [Decision log](docs/spec/decisions.md) | The short list, and who decided what |
-| [Kernel statement of record](docs/spec/kernel.md) | What is proved today (nothing yet) |
+| [Kernel statement of record](docs/spec/kernel.md) | What is proved, tested and trusted today |
+| [Coverage](docs/spec/coverage.md) | Where Tympan stands beside D2 and Typst |
 | [Prior work](docs/prior/plate.md) | The prototype and what its review found |
 
 ## Crates
