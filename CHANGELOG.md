@@ -57,6 +57,11 @@ on Linux x86_64 only.
 
 ### Changed
 
+- Straight lines that run on through a box stand at one height, the middle of the row that
+  most of their ends share, where all the sides allow it: two lines could meet one box a few
+  units apart. A straight line that is left off the middle of a box is a new warning, W017,
+  which offers the move that brings the boxes into line, tried
+  ([#164](https://github.com/tympan-dev/tympan/issues/164)).
 - Letters that are spaced apart are no longer joined: a role with tracking above 0 (notes and
   edge labels in the built-in kit) forms no optional ligature, so a label holding `fi`, `ffl` or
   `ft` may grow by a unit or two ([#213](https://github.com/tympan-dev/tympan/issues/213)).

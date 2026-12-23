@@ -4,6 +4,9 @@
 //!
 //! [diagnostics RFC, "Diagnostic codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#diagnostic-codes
 
+use std::collections::BTreeMap;
+
+use tympan_kernel::Rect;
 use tympan_layout::ROUTING_LIMIT;
 use tympan_model::diag::{Code, Diagnostic, Edit, Fix, Severity, Size, Units};
 use tympan_model::drawing::OpKind;
@@ -377,6 +380,149 @@ fn needless_bends(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Ve
     found
 }
 
+/// The least two centres are apart for a line between them to be seen to miss one.
+const SEEN: i64 = 2 * 1024;
+
+/// A straight edge between boxes whose centres are a little apart: how far the centre of `to`
+/// is from that of `from`, across the line, and whether the line is level.
+struct Off {
+    edge: usize,
+    apart: i64,
+    level: bool,
+}
+
+/// Where the line of each straight edge misses the middle of one of its boxes by enough to be
+/// seen and by less than a quarter of the narrower box: further off is another arrangement.
+fn off_middle(figure: &Figure, placed: &Placed) -> Vec<Off> {
+    let boxes: BTreeMap<&Name, Rect> = (placed.scene().items.iter().zip(placed.items().iter()))
+        .filter_map(|(item, what)| {
+            let ItemRef::Box(name) = what else {
+                return None;
+            };
+            Some((name, item.rect))
+        })
+        .collect();
+    let off = |(edge, points): &(usize, Vec<[Units; 2]>)| {
+        let decl = figure.edges.get(*edge)?;
+        let [[x0, y0], [_, y1]] = points.as_slice() else {
+            return None;
+        };
+        let level = y0 == y1;
+        let line = i64::from(if level { y0.0 } else { x0.0 });
+        let across = |name: &Name| {
+            let r = boxes.get(name)?;
+            let (low, high) = if level { (r.y0, r.y1) } else { (r.x0, r.x1) };
+            let (low, high) = (i64::from(low), i64::from(high));
+            Some((low.saturating_add(high) >> 1, high.saturating_sub(low)))
+        };
+        let (from, one) = across(&decl.from.value)?;
+        let (to, other) = across(&decl.to.value)?;
+        let apart = to.saturating_sub(from);
+        let missed = |middle: i64| middle.saturating_sub(line).saturating_abs() >= SEEN;
+        (decl.from.value != decl.to.value
+            && (missed(from) || missed(to))
+            && apart.saturating_abs() >= SEEN
+            && apart.saturating_abs() <= one.min(other) >> 2)
+            .then_some(Off {
+                edge: *edge,
+                apart,
+                level,
+            })
+    };
+    routes(placed).iter().filter_map(off).collect()
+}
+
+/// W017: a straight line that meets one box in the middle and the other off it, though moving
+/// one of them brings both middles into line and leaves everything else no worse.
+fn off_centre(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    let off = off_middle(figure, placed);
+    for &Off {
+        edge: n,
+        apart,
+        level,
+    } in &off
+    {
+        let Some(edge) = figure.edges.get(n) else {
+            continue;
+        };
+        // What the author placed by hand is as meant.
+        if edge.lane.is_some()
+            || edge.via.is_some()
+            || edge.from_port.is_some()
+            || edge.to_port.is_some()
+        {
+            continue;
+        }
+        let ends = [(&edge.to.value, -1_i64), (&edge.from.value, 1)];
+        let fix = ends.into_iter().find_map(|(name, sign)| {
+            let decl = figure.box_named(name)?;
+            let stated = decl.offset.as_ref();
+            let was = stated.map_or((0, 0), |o| (o.value.x, o.value.y));
+            let by = i32::try_from(apart.saturating_mul(sign)).ok()?;
+            let (x, y) = if level {
+                (was.0, was.1.saturating_add(by))
+            } else {
+                (was.0.saturating_add(by), was.1)
+            };
+            let value = format!("[{}, {}]", number(x), number(y));
+            let edit = assign(
+                tries.source,
+                &format!("box.{}.offset", name.as_str()),
+                stated.map(|o| o.span),
+                decl.label.span.end(),
+                value.clone(),
+            )?;
+            let edits = vec![edit];
+            let after = tries.run(&edits)?;
+            let still = off_middle(figure, &after);
+            let better = still.iter().all(|o| o.edge != n)
+                && still.len() < off.len()
+                && no_worse(placed, &after);
+            better.then(|| (name.clone(), value, edits, canvas_of(&after)))
+        });
+        let Some((name, value, edits, canvas)) = fix else {
+            continue;
+        };
+        let item = ItemRef::Edge(n);
+        let mut diagnostic = Diagnostic::new(
+            Code::W017,
+            format!(
+                "'{}' runs straight between boxes whose middles are {} units apart, so it meets \
+                 one off its middle: offset = {value} on box '{}' brings them into line.",
+                figure.report_id(&item),
+                number(i32::try_from(apart.saturating_abs()).unwrap_or(i32::MAX)),
+                name.as_str()
+            ),
+        );
+        diagnostic
+            .subjects
+            .push(figure.subject(Some(&item), &format!("edge[{n}]"), edge.span));
+        diagnostic.fixes.push(Fix::tried(
+            format!("Set offset = {value} on box '{}'", name.as_str()),
+            edits,
+            0,
+            Some(canvas),
+        ));
+        found.push(diagnostic);
+    }
+    found
+}
+
+/// Whether no edge of `after` bends more than it did, nothing crosses more and nothing is larger.
+fn no_worse(before: &Placed, after: &Placed) -> bool {
+    let (was, is) = (bends(before), bends(after));
+    let (old, new): (Size, Size) = (canvas_of(before), canvas_of(after));
+    is.len() == was.len()
+        && is
+            .iter()
+            .zip(&was)
+            .all(|(&(n, now), &(m, had))| n == m && now <= had)
+        && new.width.0 <= old.width.0
+        && new.height.0 <= old.height.0
+        && crossed(after).len() <= crossed(before).len()
+}
+
 /// The warnings of a figure that has no error. `themed` places the figure in another theme.
 pub(crate) fn warnings(
     figure: &Figure,
@@ -409,6 +555,8 @@ pub(crate) fn warnings(
             crossing::offer(figure, placed, &mut tries, found);
         }
         found.extend(gaps::findings(figure, placed, &mut tries));
+        // Last, so that it takes no trial from a warning that was given before it.
+        found.extend(off_centre(figure, placed, &mut tries));
     }
     debug_assert!(found.iter().all(|d| d.severity() == Severity::Warning));
     found
