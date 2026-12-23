@@ -47,8 +47,8 @@ fn code_of(finding: Finding) -> Code {
     Code::of_rule(finding.rule)
 }
 
-/// An exact number of scene units in decimal, as the report's numbers are written.
-fn number(value: i32) -> String {
+/// An exact number of scene units in decimal, as a source value is written back.
+pub(crate) fn number(value: i32) -> String {
     let magnitude = value.unsigned_abs();
     let sign = if value < 0 { "-" } else { "" };
     let whole = magnitude.checked_div(1024).unwrap_or_default();
@@ -61,17 +61,115 @@ fn number(value: i32) -> String {
     format!("{sign}{whole}.{}", places.trim_end_matches('0'))
 }
 
-/// `number` with its unit.
-fn units(value: i32) -> String {
+/// `hundredths` of a unit in decimal.
+fn hundredths(value: u64) -> String {
+    let whole = value.checked_div(100).unwrap_or_default();
+    let rest = value.checked_rem(100).unwrap_or_default();
+    if rest == 0 {
+        return whole.to_string();
+    }
+    let places = format!("{rest:02}");
+    format!("{whole}.{}", places.trim_end_matches('0'))
+}
+
+/// An amount as a message shows it: two places, away from zero. For what is painted, what is
+/// needed and what must move.
+fn up(value: i32) -> String {
+    let sign = if value < 0 { "-" } else { "" };
+    let amount = u64::from(value.unsigned_abs())
+        .saturating_mul(100)
+        .div_ceil(1024);
+    format!("{sign}{}", hundredths(amount))
+}
+
+/// An amount as a message shows it: two places, towards zero. For the room there is.
+fn down(value: i32) -> String {
+    let sign = if value < 0 { "-" } else { "" };
+    let amount = u64::from(value.unsigned_abs())
+        .saturating_mul(100)
+        .checked_div(1024)
+        .unwrap_or_default();
+    format!("{sign}{}", hundredths(amount))
+}
+
+fn plural(value: i32, shown: String) -> String {
     let plural = if value == 1024 { "" } else { "s" };
-    format!("{} unit{plural}", number(value))
+    format!("{shown} unit{plural}")
+}
+
+/// An amount needed, painted or to be moved, with its unit.
+fn units(value: i32) -> String {
+    plural(value, up(value))
+}
+
+/// A message of layout with its computed numbers cut to two places, rounded up. Quoted text and
+/// what is echoed from the source after "set here" stay as written.
+pub(crate) fn tidy(message: &str) -> String {
+    let (computed, echoed) = match message.find(" (set here") {
+        Some(at) => message.split_at(at),
+        None => (message, ""),
+    };
+    let mut out = String::with_capacity(message.len());
+    let mut quote = None;
+    let mut digits = String::new();
+    let flush = |digits: &mut String, out: &mut String| {
+        match digits.split_once('.') {
+            Some((whole, rest)) if rest.len() > 2 && !rest.ends_with('.') => {
+                let exact: Option<f64> = format!("{whole}.{rest}").parse().ok();
+                match exact {
+                    Some(v) => out.push_str(&format!("{}", (v * 100.0).ceil() / 100.0)),
+                    None => out.push_str(digits),
+                }
+            }
+            _ => out.push_str(digits),
+        }
+        digits.clear();
+    };
+    let mut before = ' ';
+    for c in computed.chars() {
+        let in_number = quote.is_none()
+            && (c.is_ascii_digit() || (c == '.' && !digits.is_empty()))
+            && !(digits.is_empty() && (before.is_alphanumeric() || before == ':' || before == '['));
+        if in_number {
+            digits.push(c);
+        } else {
+            let stop = digits.ends_with('.');
+            if stop {
+                digits.pop();
+            }
+            flush(&mut digits, &mut out);
+            if stop {
+                out.push('.');
+            }
+            match quote {
+                Some(q) if q == c => quote = None,
+                Some(_) => {}
+                None if (c == '\'' && !before.is_alphanumeric()) || c == '"' || c == '`' => {
+                    quote = Some(c);
+                }
+                None => {}
+            }
+            out.push(c);
+        }
+        before = c;
+    }
+    let stop = digits.ends_with('.');
+    if stop {
+        digits.pop();
+    }
+    flush(&mut digits, &mut out);
+    if stop {
+        out.push('.');
+    }
+    out.push_str(echoed);
+    out
 }
 
 fn area(common: Rect) -> String {
     format!(
         "{} x {} unit area",
-        number(geom::width(common)),
-        number(geom::height(common))
+        up(geom::width(common)),
+        up(geom::height(common))
     )
 }
 
@@ -558,8 +656,8 @@ impl Run<'_> {
             "{} reaches outside the {} x {} canvas by {}{}",
             self.painted(finding.a, &party)
                 .unwrap_or_else(|| party.name.clone()),
-            number(geom::width(canvas)),
-            number(geom::height(canvas)),
+            down(geom::width(canvas)),
+            down(geom::height(canvas)),
             sides(out)?,
             set_here(&[&party])
         );
@@ -581,9 +679,15 @@ impl Run<'_> {
             x: finding.dx > 0,
             y: finding.dy > 0,
         };
-        let child = self.party_at(finding.a, cause)?;
+        let mut child = self.party_at(finding.a, cause)?;
         let mut parent = self.party_at(outer, cause)?;
         self.fixed_padding(&mut parent);
+        // A box's own text moves with it: only the box's size can have pushed it out.
+        if let Some(sized) = self.owner_size(&child.item, finding.dx > 0, finding.dy > 0)
+            && sized.item == parent.item
+        {
+            (child.set_here, parent) = (None, sized);
+        }
         let message = format!(
             "{} reaches outside its enclosing {} by {}{}",
             child.name,
@@ -620,7 +724,7 @@ impl Run<'_> {
                 if apart == 0 {
                     "touch".to_owned()
                 } else {
-                    format!("are only {} apart", units(apart))
+                    format!("are only {} apart", plural(apart, down(apart)))
                 }
             }
         };
@@ -763,13 +867,29 @@ impl Run<'_> {
             format!("is {} than", listed(&larger))
         };
         let parties: Vec<&Party> = owner.iter().chain([&label]).collect();
+        let room = if slot_w <= 0 || slot_h <= 0 {
+            let none = match (slot_w <= 0, slot_h <= 0) {
+                (true, false) => "no width",
+                (false, true) => "no height",
+                _ => "no room",
+            };
+            format!(
+                "is {} x {} units and is left {none}: it",
+                up(ink_w),
+                up(ink_h)
+            )
+        } else {
+            format!(
+                "{fit} the room reserved for it ({} x {} against {} x {}) and",
+                up(ink_w),
+                up(ink_h),
+                down(slot_w),
+                down(slot_h)
+            )
+        };
         let message = format!(
-            "{} {fit} the room reserved for it ({} x {} against {} x {}) and sticks out by {}{}",
+            "{} {room} sticks out by {}{}",
             label.name,
-            number(ink_w),
-            number(ink_h),
-            number(slot_w),
-            number(slot_h),
             sides(out)?,
             set_here(&parties)
         );
@@ -1073,5 +1193,20 @@ impl Run<'_> {
             decl.span,
         ));
         Some(diagnostic)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tidy;
+
+    #[test]
+    fn computed_numbers_lose_their_tail_and_what_was_written_does_not() {
+        assert_eq!(
+            tidy("It is off by 72.0009765625 units, short of 3.125."),
+            "It is off by 72.01 units, short of 3.13."
+        );
+        let kept = "Row 1 of 'a' says \"pi 3.14159\" and e:1.125 (set here: figure.gap = 4.125).";
+        assert_eq!(tidy(kept), kept);
     }
 }

@@ -66,12 +66,16 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
           "line": 58, "column": 9, "span": [1204, 1214] }
       ],
       "measurements": { "ink_width": 131.5, "slot_width": 90, "overflow_x": 41.5, "overflow_y": 0 },
+      "cause": null,
       "fixes": [
         {
-          "title": "Widen the column gap after 'validate' to 138",
-          "edits": [ { "path": "figure.column_gap", "op": "set", "value": ["fit", "fit", 138, "fit"] } ],
+          "title": "Set figure.column_gap from 90 to 138",
+          "edits": [
+            { "path": "figure.column_gap", "op": "set", "old": "90", "value": "138",
+              "line": 6, "span": [120, 122], "text": "138" }
+          ],
           "tried": true,
-          "result": { "ok": true, "canvas": { "width": 1232, "height": 412 } }
+          "result": { "ok": true, "errors": 0, "canvas": { "width": 1232, "height": 412 } }
         }
       ]
     }
@@ -97,14 +101,13 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
   | `I` | Internal: Tympan could not finish. Never treat a missing report as clean | error, exit 2 |
 
 - **Measurements are exact.** Numbers are scene units. Sub-units are 1/1024, so every value is an
-  exact binary fraction and prints without rounding.
+  exact binary fraction and prints without rounding. **Messages are for reading**: a computed
+  number there has at most two decimals, rounded up for what is painted, needed or to be moved and
+  down for the room there is. What is quoted from the source is as written.
 - **Subjects point at the source**: the id, the TOML path, and the line, column and byte span of
   the value that produced the item.
-- **Fixes are tried before they are offered.** For each candidate edit the engine applies it to
-  the figure in memory and runs the whole pipeline again. A fix is listed only if the diagnostic
-  it targets is gone and no new error appeared; `result` says what the figure would then be. A
-  diagnostic with no working candidate has an empty `fixes` array and says which constraints
-  block it. Tympan never offers a fix that changes meaning (shortening a label, dropping an edge).
+- **Fixes are tried before they are offered**, and errors of one cause are grouped: see
+  [Tried fixes](#tried-fixes).
 - **Every key is always there.** A value that does not exist (a kit or canvas the run never got
   to, the id or line of a fault of a whole file) is `null`. `ok` is true only when there is no
   error and a scene was computed with a kit.
@@ -117,6 +120,45 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
   where a rectangle is `{ "x", "y", "width", "height" }`, a point `[x, y]`, `role` one of `box`,
   `label`, `segment`, `mark`, and `slot` is `null` for all but labels.
 - Diagnostics are sorted by severity, then source position, then code, so reports diff cleanly.
+  Those that follow from another come right after it.
+
+### Tried fixes
+
+Everything here is one operation: replace bytes of the source, run the whole pipeline on the new
+text, compare the errors. An error is compared by its code and the ids it is about. What is
+offered is the very bytes that were run.
+
+- **`cause`.** For each override that bears on an error, the figure is run without it. The errors
+  then gone, with no new one, follow from that override. The most basic of them (a misfit or a
+  missing route before an overlap, an overlap before what it pushes into things) has `cause`
+  `null` and carries the fixes; each other has `cause`, its index in `diagnostics`, and no fix.
+  Nothing is hidden: `ok` and `counts` are those of every error. Where the message of the first
+  does not name the override, a sentence and a subject are added, so that an edge's broken
+  waypoint says which `offset` broke it. A misspelt key or id is the cause of what it breaks.
+- **A fix** removes every error of its group and adds none. `result` is what the figure then is:
+  `ok`, the `errors` left, and the `canvas`, `null` if there is no scene. At most two are listed.
+- **An edit** is `{ path, op, old, value, line, span, text }`. To apply it, replace the bytes
+  `span` of the source with `text`; the spans of one fix do not overlap. `op` is `set`, `add`
+  (an empty span; `line` is that of the new line) or `remove`, which takes the whole line, or
+  leaves its comment. `old` and `value` are TOML, `null` where there is none.
+- **Order of candidates**, smallest change first. A fixed size, gap or track: what a misfit says
+  it needs, else the value nearest the old one that works, in whole units. An `offset` or
+  `label_offset`: the largest part of it that works, along one axis or in proportion. A port or a
+  lane: another side or lane. A waypoint: moved by the distance the message gives. Then removing
+  the override. An edge that no override explains may be given a lane, or another leg for its
+  label. A misspelt key, id, lane or port that does not parse: the one the message means.
+- **Never offered**: removing a box or an edge, changing a text a reader sees, an `[[allow]]`,
+  or anything for a warning.
+- **The bound.** At most 64 candidate runs for one report, of which at most 12 look for causes
+  and 24 go to one group. A large figure gets `4000 / (boxes + edges)`, never fewer than 10.
+  There is no clock: equal inputs give equal reports. Release builds, 2026-12-23: a failing check
+  of the gallery and example figures with a seeded fault took at most 0.5 s; a failing grid of
+  200 boxes and 250 edges about 6 s.
+- **Not found.** A parse error or a layout error (a misfit, no route) stops the run before the
+  rest is looked at. A fix that lets the run go further and meet another fault of the figure
+  counts as adding an error, and is not offered. Two overrides that must change together are not
+  searched for.
+
 
 ## Proof obligations
 
@@ -153,6 +195,25 @@ needs `v2`. Codes are never reused.
 
 0.1.0: codes, measurements, subjects, exit statuses, atomic output, the schema and `explain`.
 0.2.0: tried fixes, starting with label overflow, track misfit and edge-through-box.
+
+Measured on 2026-12-23 (`crates/tympan-engine/tests/fixes.rs`, `measure_seeded_faults`: 14
+gallery and example figures, seed 34, five faults of each kind to a figure). "Broke" counts
+the faulted figures that failed.
+
+| Fault | Broke | First fix gives `ok` | Fixes, repeated, give `ok` | Nothing offered |
+|---|---|---|---|---|
+| Longer box label, width written | 66 | 66 | 66 | 0 |
+| Longer edge label, gap written | 19 | 19 | 19 | 0 |
+| Narrower fixed size | 69 | 69 | 69 | 0 |
+| Smaller gap | 48 | 48 | 48 | 0 |
+| Bad offset | 62 | 62 | 62 | 0 |
+| Wrong port | 16 | 16 | 16 | 0 |
+| Wrong lane | 20 | 20 | 20 | 0 |
+| Two of the above at once | 61 | 35 | 51 | 9 |
+| Two boxes swapped in `areas` | 6 | 5 | 6 | 0 |
+
+A single injected override can always be repaired by removing it, so the first seven rows say
+that the search works, not that any figure can be repaired. No first fix there was a removal.
 The gallery records how many edit turns an agent needs to reach `ok` on each figure.
 
 ## Unresolved questions
@@ -171,5 +232,9 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
 - 2026-12-23: With the model (#7): absent values are `null`; `ok` needs a computed scene; the
   shapes of an `artifacts` entry and of `geometry` are fixed; a diagnostic's slug is filled in
   from the catalogue when the report is built. Accepted under the owner's delegation.
+- 2026-12-23: With tried fixes (#34): `cause` on a diagnostic; an edit is bytes to replace, not a
+  value to set in a model; `result` may be not `ok`, since a fix answers for its own group; the
+  codes S018 (a file cannot be read or written) and S019 (bad usage) replace I001 for those; no
+  command applies fixes yet. Accepted under the owner's delegation.
 - 2026-12-23: With Markdown embedding (#37): the class `M`, the code X003 and the report
   `tympan.md-report/v1`. Accepted under the owner's delegation.

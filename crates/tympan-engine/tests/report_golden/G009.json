@@ -50,6 +50,7 @@
         "gap_x": 4,
         "gap_y": 0
       },
+      "cause": null,
       "fixes": []
     }
   ],

@@ -9,6 +9,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- A failing report now offers **fixes that were tried**: each is the bytes of the source to
+  replace, and was run through the whole pipeline before being listed. Errors that follow from
+  one override carry `cause`, the index of the one to fix. Messages show at most two decimals.
+  A file that cannot be read or written is S018 and bad usage S019, no longer I001
+  ([#34](https://github.com/tympan-dev/tympan/issues/34)).
 - `tympan render -o FILE.gif`: the whole figure first, then each edge traced in the order the
   source states them, the others faded. Takes `--width` and `--scale` like PNG. The report does
   not yet list a GIF under `artifacts`

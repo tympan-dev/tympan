@@ -86,6 +86,16 @@ slug = "bad-via"
 severity = "error"
 description = "The waypoints of via make a route that is not orthogonal. Each step between waypoints must change x or y, not both, and the first and last waypoints are level with, above or below the box, or the port, they join."
 
+[S018]
+slug = "file-unusable"
+severity = "error"
+description = "A file named on the command line cannot be read or written, such as a figure that does not exist. Check the path and its permissions."
+
+[S019]
+slug = "bad-usage"
+severity = "error"
+description = "The command line cannot be used: an unknown command or option, a missing or repeated argument, or a directory that is not a kit. Run tympan --help."
+
 [K001]
 slug = "missing-file"
 severity = "error"

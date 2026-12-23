@@ -182,7 +182,7 @@ impl<'a> Page<'a> {
     fn process(mut self, drawn: &mut Drawn) -> MdFile {
         let mut figures = Vec::new();
         if let Err(message) = self.read_and_run(drawn, &mut figures) {
-            let found = mdreport::at(Code::I001, message, &self.name, None);
+            let found = mdreport::at(Code::S018, message, &self.name, None);
             self.diagnostics.push(found);
         }
         MdFile {
@@ -407,7 +407,7 @@ impl<'a> Page<'a> {
                 };
                 if let Err(error) = files::write_atomic(&real, &bytes) {
                     let message = format!("'{}' could not be written: {error}.", image.path);
-                    self.fault(Code::I001, message, lines, marker.span);
+                    self.fault(Code::S018, message, lines, marker.span);
                     complete = false;
                     continue;
                 }

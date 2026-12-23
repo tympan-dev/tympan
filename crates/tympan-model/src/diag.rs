@@ -163,6 +163,8 @@ codes! {
     S015 = Source 15 "An allow without a reason or with an unknown code.";
     S016 = Source 16 "Input too large.";
     S017 = Source 17 "Waypoints that make a route that is not orthogonal.";
+    S018 = Source 18 "A file that cannot be read or written.";
+    S019 = Source 19 "A command line that cannot be used.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -370,39 +372,40 @@ impl Serialize for Measurements {
     }
 }
 
-/// A value an edit sets, as the figure's TOML would hold it ([diagnostics RFC, "The report"]).
+/// What an edit does to its key ([diagnostics RFC, "The report"]).
+///
+/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EditOp {
+    /// Another value for a key that is there.
+    Set,
+    /// A key that was not there, on a line of its own.
+    Add,
+    /// The key goes, so that its default applies.
+    Remove,
+}
+
+/// One change to the figure's text: replace the bytes of `span` with `text`
+/// ([diagnostics RFC, "The report"]).
 ///
 /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
-#[serde(untagged)]
-pub enum EditValue {
-    /// A string: `"fit"`, `"below"`.
-    Text(String),
-    /// A number.
-    Number(Units),
-    /// An array.
-    List(Vec<EditValue>),
-}
-
-/// One change to the figure: set the value at a TOML path ([diagnostics RFC, "The report"]).
-///
-/// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
-#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Edit {
-    /// `figure.column_gap`.
+    /// The key: `figure.column_gap`.
     pub path: String,
-    /// The new value.
-    pub value: EditValue,
-}
-
-impl Serialize for Edit {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut s = serializer.serialize_struct("Edit", 3)?;
-        s.serialize_field("path", &self.path)?;
-        s.serialize_field("op", "set")?;
-        s.serialize_field("value", &self.value)?;
-        s.end()
-    }
+    /// What happens to it.
+    pub op: EditOp,
+    /// The value as written, `None` for a key that is added.
+    pub old: Option<String>,
+    /// The new value as TOML, `None` for a key that is removed.
+    pub value: Option<String>,
+    /// The 1-based line of the first byte replaced.
+    pub line: usize,
+    /// The bytes replaced; empty for an insertion.
+    pub span: Span,
+    /// What takes their place.
+    pub text: String,
 }
 
 /// A canvas size ([diagnostics RFC, "The report"]).
@@ -419,7 +422,8 @@ pub struct Size {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
 struct FixResult {
     ok: bool,
-    canvas: Size,
+    errors: usize,
+    canvas: Option<Size>,
 }
 
 /// A change that **has been applied and re-checked** ([diagnostics RFC, "The report"]; hard
@@ -435,15 +439,25 @@ pub struct Fix {
 }
 
 impl Fix {
-    /// A fix whose edits the caller has applied and run: the targeted diagnostic was gone, no
-    /// new error appeared, and `canvas` is the figure's size then.
+    /// A fix whose edits the caller has applied and run: the targeted diagnostic was gone and
+    /// no new error appeared. `errors` is how many errors the figure then still has (`ok` is
+    /// that it has none and a scene), `canvas` its size then, if it had a scene.
     #[must_use]
-    pub fn tried(title: impl Into<String>, edits: Vec<Edit>, canvas: Size) -> Fix {
+    pub fn tried(
+        title: impl Into<String>,
+        edits: Vec<Edit>,
+        errors: usize,
+        canvas: Option<Size>,
+    ) -> Fix {
         Fix {
             title: title.into(),
             edits,
             tried: true,
-            result: FixResult { ok: true, canvas },
+            result: FixResult {
+                ok: errors == 0 && canvas.is_some(),
+                errors,
+                canvas,
+            },
         }
     }
 
@@ -459,9 +473,21 @@ impl Fix {
         &self.edits
     }
 
-    /// The figure's size with the fix applied.
+    /// Whether the figure passes with the fix applied.
     #[must_use]
-    pub fn canvas(&self) -> Size {
+    pub fn ok(&self) -> bool {
+        self.result.ok
+    }
+
+    /// How many errors the figure has with the fix applied.
+    #[must_use]
+    pub fn errors(&self) -> usize {
+        self.result.errors
+    }
+
+    /// The figure's size with the fix applied, if it then has a scene.
+    #[must_use]
+    pub fn canvas(&self) -> Option<Size> {
         self.result.canvas
     }
 }
@@ -480,6 +506,9 @@ pub struct Diagnostic {
     pub subjects: Vec<Subject>,
     /// The exact numbers.
     pub measurements: Measurements,
+    /// The diagnostic this one follows from, as its index in the list: fixing that one removes
+    /// this one too. [`Report::new`] takes indices into the list it is given and renumbers them.
+    pub cause: Option<usize>,
     /// Changes that were tried and worked.
     pub fixes: Vec<Fix>,
 }
@@ -494,6 +523,7 @@ impl Diagnostic {
             message: message.into(),
             subjects: Vec::new(),
             measurements: Measurements::default(),
+            cause: None,
             fixes: Vec::new(),
         }
     }
@@ -527,13 +557,14 @@ impl Diagnostic {
 
 impl Serialize for Diagnostic {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut s = serializer.serialize_struct("Diagnostic", 7)?;
+        let mut s = serializer.serialize_struct("Diagnostic", 8)?;
         s.serialize_field("code", &self.code)?;
         s.serialize_field("slug", &self.slug)?;
         s.serialize_field("severity", &self.severity())?;
         s.serialize_field("message", &self.message)?;
         s.serialize_field("subjects", &self.subjects)?;
         s.serialize_field("measurements", &self.measurements)?;
+        s.serialize_field("cause", &self.cause)?;
         s.serialize_field("fixes", &self.fixes)?;
         s.end()
     }
@@ -671,6 +702,38 @@ pub struct RunInfo {
     pub canvas: Option<Size>,
 }
 
+/// By severity, source position and code, each diagnostic followed by those it causes.
+fn sort(diagnostics: &mut Vec<Diagnostic>) {
+    let root = |i: usize| {
+        diagnostics
+            .get(i)
+            .and_then(|d| d.cause)
+            .filter(|&c| c != i && diagnostics.get(c).is_some_and(|c| c.cause.is_none()))
+    };
+    let key = |i: usize| {
+        let at = root(i).unwrap_or(i);
+        (
+            diagnostics.get(at).map(Diagnostic::order),
+            at,
+            root(i).is_some(),
+            diagnostics.get(i).map(Diagnostic::order),
+        )
+    };
+    let mut order: Vec<usize> = (0..diagnostics.len()).collect();
+    order.sort_by(|&a, &b| key(a).cmp(&key(b)));
+    let causes: Vec<Option<usize>> = order
+        .iter()
+        .map(|&old| root(old).and_then(|c| order.iter().position(|&o| o == c)))
+        .collect();
+    let mut left: Vec<Option<Diagnostic>> = diagnostics.drain(..).map(Some).collect();
+    for (old, cause) in order.into_iter().zip(causes) {
+        if let Some(mut diagnostic) = left.get_mut(old).and_then(Option::take) {
+            diagnostic.cause = cause;
+            diagnostics.push(diagnostic);
+        }
+    }
+}
+
 /// The report of one run ([diagnostics RFC, "The report"]).
 ///
 /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
@@ -703,7 +766,7 @@ impl Report {
         for diagnostic in &mut diagnostics {
             diagnostic.slug = slug(diagnostic.code);
         }
-        diagnostics.sort_by(|a, b| a.order().cmp(&b.order()));
+        sort(&mut diagnostics);
         let error = diagnostics
             .iter()
             .filter(|d| d.severity() == Severity::Error)

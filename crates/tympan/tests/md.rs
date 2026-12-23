@@ -236,7 +236,7 @@ fn paths_stay_inside_the_repository_and_bad_markers_are_reported() {
     let (status, _, codes) = md(&dir, &["render", "repo/docs/p.md"]);
     assert_eq!((status, codes), (2, vec!["M002".to_owned()]));
     let (status, _, codes) = md(&dir, &["check", "repo/nowhere.md"]);
-    assert_eq!((status, codes), (2, vec!["I001".to_owned()]));
+    assert_eq!((status, codes), (2, vec!["S018".to_owned()]));
 }
 
 #[test]

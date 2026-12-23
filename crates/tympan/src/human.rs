@@ -1,6 +1,6 @@
 //! `--format text`: the report for a person.
 
-use tympan_engine::{Diagnostic, Report, Severity};
+use tympan_engine::{Diagnostic, Fix, Report, Severity};
 
 pub fn render(report: &Report) -> String {
     let counts = report.counts();
@@ -16,7 +16,19 @@ pub fn render(report: &Report) -> String {
         counts.error,
         counts.warning
     );
-    let found = report.diagnostics().iter().map(described);
+    let diagnostics = report.diagnostics();
+    let found = diagnostics.iter().map(|diagnostic| {
+        let cause = diagnostic.cause.and_then(|i| diagnostics.get(i));
+        let follows = cause.map_or_else(String::new, |cause| {
+            let place = cause
+                .subjects
+                .first()
+                .and_then(|s| s.location)
+                .map_or_else(String::new, |l| format!(" at line {}", l.line()));
+            format!("  follows from the {}{place}: fix that one\n", cause.code())
+        });
+        format!("{}{follows}", described(diagnostic))
+    });
     let written = report
         .artifacts()
         .iter()
@@ -38,10 +50,29 @@ pub fn described(diagnostic: &Diagnostic) -> String {
             });
             format!(" at {}{at}", subject.file)
         });
+    let fixes: String = diagnostic.fixes.iter().map(offered).collect();
     format!(
-        "\n{severity} {} {}{place}\n  {}\n",
+        "\n{severity} {} {}{place}\n  {}\n{fixes}",
         diagnostic.code(),
         diagnostic.slug(),
         diagnostic.message
+    )
+}
+
+fn offered(fix: &Fix) -> String {
+    let lines: Vec<String> = fix
+        .edits()
+        .iter()
+        .map(|edit| format!("line {}", edit.line))
+        .collect();
+    let then = if fix.ok() {
+        "ok".to_owned()
+    } else {
+        format!("{} error(s) left", fix.errors())
+    };
+    format!(
+        "  fix: {} ({}): tried, {then}\n",
+        fix.title(),
+        lines.join(", ")
     )
 }

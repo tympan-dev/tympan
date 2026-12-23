@@ -659,7 +659,7 @@ fn each_way_a_route_breaks_is_told_apart() {
 }
 
 #[test]
-fn numbers_in_messages_are_exact() {
+fn numbers_in_messages_have_at_most_two_places_rounded_up() {
     let mut hand = Hand::new();
     hand.boxed(
         "ingest",
@@ -673,7 +673,7 @@ fn numbers_in_messages_are_exact() {
     );
     assert_eq!(
         messages(&hand, &hand.checked()),
-        ["Box 'ingest' reaches outside the 400 x 200 canvas by 0.0009765625 units on the left."]
+        ["Box 'ingest' reaches outside the 400 x 200 canvas by 0.01 units on the left."]
     );
 }
 

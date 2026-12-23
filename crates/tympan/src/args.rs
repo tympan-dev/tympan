@@ -113,7 +113,7 @@ fn alone(command: Command, next: Option<OsString>) -> Result<Command, String> {
 }
 
 fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Command, String> {
-    let mut figure = None;
+    let mut figure: Option<PathBuf> = None;
     let mut out = None;
     let mut kit = None;
     let mut theme = None;
@@ -126,7 +126,14 @@ fn job(render: bool, mut arguments: impl Iterator<Item = OsString>) -> Result<Co
     while let Some(argument) = arguments.next() {
         let text = argument.to_str().unwrap_or_default();
         if !options || !argument.as_encoded_bytes().starts_with(b"-") {
-            once("a second figure", &mut figure, PathBuf::from(argument))?;
+            if let Some(first) = &figure {
+                return Err(format!(
+                    "This command takes one figure, and '{}' follows '{}'.",
+                    argument.to_string_lossy(),
+                    first.display()
+                ));
+            }
+            figure = Some(PathBuf::from(argument));
             continue;
         }
         let (name, joined) = match text.split_once('=') {

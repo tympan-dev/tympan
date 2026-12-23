@@ -5,12 +5,13 @@
 //! to diagnostics ([`findings`]) and the author's exceptions ([`allows`]). A PNG or a snapped SVG
 //! is checked a second time on the pixel grid. For embedding in Markdown: the markers
 //! ([`markdown`]), themed and stamped images ([`embed`], [`stamp`]) and their report
-//! ([`mdreport`]). No fix is tried yet.
+//! ([`mdreport`]). Fixes are tried and errors grouped by their cause in [`fixes`].
 
 pub mod allows;
 pub mod catalogue;
 pub mod embed;
 pub mod findings;
+pub mod fixes;
 pub mod markdown;
 pub mod mdreport;
 mod pipeline;
@@ -20,5 +21,7 @@ pub mod stamp;
 
 pub use pipeline::{Options, Outcome, VERSION, Want, failure, judge, run};
 pub use tympan_kit::KitFiles;
-pub use tympan_model::diag::{Artifact, Code, Diagnostic, Format, Report, Severity};
+pub use tympan_model::diag::{
+    Artifact, Code, Diagnostic, Edit, EditOp, Fix, Format, Report, Severity,
+};
 pub use tympan_model::span::{LineIndex, Span};
