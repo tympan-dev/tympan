@@ -392,6 +392,68 @@ fn enlarge(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [Di
     }
 }
 
+/// A bar chart that left values out is tried lying down, then a quarter and a half larger, and
+/// the first that writes them all with no error is offered. Nothing to do without a W015.
+pub fn offer_left_out(
+    source: &str,
+    pipeline: &Pipeline<'_>,
+    chart: &Chart,
+    found: &mut [Diagnostic],
+) {
+    let Some(left) = found.iter().position(|d| d.code() == Code::W015) else {
+        return;
+    };
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_RUNS,
+        most: MAX_RUNS,
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    let after = chart.name.span.end();
+    let mut candidates = Vec::new();
+    if !chart.bars.horizontal {
+        let path = format!("chart.{}.horizontal", chart.name.value);
+        let edit = trial.add(&path, after, "true".to_owned());
+        candidates.push((format!("Set {path} to true"), edit));
+    }
+    let units = |v: i32| v.checked_div(1024).unwrap_or(0);
+    let (width, height) = chart
+        .size
+        .as_ref()
+        .map_or(CHART_SIZE, |s| (units(s.value.0), units(s.value.1)));
+    let path = format!("chart.{}.size", chart.name.value);
+    for quarters in [5, 6] {
+        let larger = |v: i32| v.saturating_mul(quarters) >> 2;
+        let value = format!("[{}, {}]", larger(width), larger(height));
+        let edit = match &chart.size {
+            Some(stated) => Some(trial.set(&path, stated.span, value.clone())),
+            None => trial.add(&path, after, value.clone()),
+        };
+        candidates.push((format!("Set {path} to {value}"), edit));
+    }
+    for (what, edit) in candidates {
+        let Some(edit) = edit else { continue };
+        let edits = vec![edit];
+        let Some((outcome, ran)) = trial.run(&edits) else {
+            return;
+        };
+        if !outcome.clean || ran.found.iter().any(|d| d.code() == Code::W015) {
+            continue;
+        }
+        if let Some(diagnostic) = found.get_mut(left) {
+            let fix = Fix::tried(what, edits, outcome.errors, outcome.canvas);
+            diagnostic.fixes.push(fix);
+        }
+        return;
+    }
+}
+
 /// The edit that takes out the key `path` gives at `stated`, when it has its own line or pair.
 pub(crate) fn unassign(source: &str, path: &str, stated: Span) -> Option<Edit> {
     let trial = Trial {

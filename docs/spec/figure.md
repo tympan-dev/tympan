@@ -127,9 +127,14 @@ A finding that is meant. All three keys are required (S015); one that matches no
 
 | Key | Type | Meaning |
 |---|---|---|
-| `code` | `"G001"` to `"G009"` | The finding |
+| `code` | `"G001"` to `"G009"`; with a chart `"G001"`, `"G002"`, `"G004"`, `"G005"` or `"G013"` | The finding |
 | `items` | array of one or two items | What it is about |
 | `reason` | string, not empty | Why it is right |
+
+In a figure with a chart an item is a label as the report names it (`c.y[2]`,
+`c.mark[0].label`), the chart's id, `figure.title`, or a line: `c.series[0]`, `c.line[0]`,
+`c.band[0]`, `c.mark[0]` (its point and leader) or `c.y` (the gridlines and axes). G013 names a
+label and a line. It excuses lines only: a label on the fill of a bar is not excused.
 
 ## `[colors]`
 
@@ -149,9 +154,12 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 | `subtitle` | string | none | Under the title |
 | `y` | `{ title, unit, from, to, scale }` | from the data | The value axis; `from` below `to`; `scale` is `"linear"` or `"log"` |
 | `size` | `[width, height]` | `[774, 360]` | The chart's size |
-| `lines` | up to 16 of `{ y, label, color }` | none | Reference levels |
-| `bands` | up to 16 of `{ y = [low, high] }` or `{ x = [from, to] }`, with `label`, `color` | none | A range of values, or a span of x |
-| `marks` | up to 16 of `{ x, series, label, note }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |
+| `lines` | up to 16 of `{ y, label, color, label_offset }` | none | Reference levels |
+| `bands` | up to 16 of `{ y = [low, high] }` or `{ x = [from, to] }`, with `label`, `color`, and on `y` `label_offset` | none | A range of values, or a span of x |
+| `marks` | up to 16 of `{ x, series, label, note, label_offset }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |
+
+`label_offset = [dx, dy]` moves a name (and a mark's note) from where it was placed, in canvas
+units; it is checked where it lands, and a mark moved far from its point gets a leader.
 
 In a label `{y}` is replaced by the value (of a level, range or mark), and in a mark's label or
 note `{x}` by its place on the x axis. `{x}` on a line or a band is refused.

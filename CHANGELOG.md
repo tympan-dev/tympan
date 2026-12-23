@@ -15,6 +15,10 @@ on Linux x86_64 only.
 - A chart's x takes timestamps as exports write them: seconds, fractions to a microsecond, and
   `Z` or a fixed offset such as `+02:00` when every row has the same one, shown as written.
   `x = { column, title, unit }` titles the x axis.
+- A figure with a chart takes `[[allow]]` (G001, G002, G004, G005 and G013, naming labels and
+  lines), and marks, lines and `y` bands take `label_offset`.
+- A bar chart that cannot write every value says so (W015), naming them, and a fix that was
+  tried lays the bars down or enlarges the chart. Before, they were left out without a word.
 - `check --before` compares two versions of a chart: which series and rows came or went, how
   many values changed and the largest change, the axes, marked points and the labels that moved
   ([#128](https://github.com/tympan-dev/tympan/issues/128)).
@@ -84,6 +88,9 @@ on Linux x86_64 only.
   once, and the size the message asks for holds the words
   ([#124](https://github.com/tympan-dev/tympan/issues/124),
   [#92](https://github.com/tympan-dev/tympan/issues/92)).
+- A chart's `y.unit` is seen on the axis: its topmost label carries it (`18°C`), and a y title
+  stands 4 units further above it. Before, a line
+  chart showed it only in the labels of marks, levels and bands.
 - `check --before` reads the data files and the kit that the earlier figure names beside that
   figure, not beside the new one, and says when both versions read one data file
   ([#128](https://github.com/tympan-dev/tympan/issues/128)).

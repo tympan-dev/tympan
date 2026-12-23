@@ -137,8 +137,11 @@ fn awkward_data_draws_clean_standing_and_lying() {
         ] {
             let (ok, json) = report(&figure(&format!("{extra}{two}"), data));
             assert!(ok, "{extra}{data}\n{json}");
+            // A million has no room on a narrow bar of a pair: that is said (W015), and
+            // nothing else is.
+            let expected = json.contains("\"W015\"") && data.contains("1000000");
             assert!(
-                !json.contains("\"severity\": \"warning\""),
+                expected || !json.contains("\"severity\": \"warning\""),
                 "{extra}{data}\n{json}"
             );
         }
@@ -294,4 +297,33 @@ fn neighbouring_names_stand_apart_or_go_to_a_line_of_keys() {
         panic!("two names");
     };
     assert!(a.y1 < c.y0, "{a:?} {c:?}");
+}
+
+#[test]
+fn values_with_no_room_are_named_and_a_tried_fix_is_offered() {
+    let months: Vec<String> = (1..=12).map(|m| format!("\"m{m:02}\"")).collect();
+    let many = ["98765"; 12].join(", ");
+    let source = format!(
+        "[figure]\ntitle = \"T\"\nalt = \"a\"\n[chart.c]\nkind = \"bar\"\nx = \"m\"\nvalues = \
+         true\nseries = [{{ column = \"a\" }}, {{ column = \"b\" }}]\n[chart.c.data]\nm = [{}]\na \
+         = [{many}]\nb = [{many}]\n",
+        months.join(", ")
+    );
+    let outcome = tympan_engine::run(
+        "c.toml",
+        source.as_bytes(),
+        None,
+        &tympan_engine::Options {
+            theme: "",
+            want: tympan_engine::Want::ReportOnly,
+            geometry: false,
+        },
+    );
+    assert!(outcome.report.ok(), "a warning does not fail a run");
+    let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
+    assert!(
+        json.contains("\"W015\"") && json.contains("a of m01"),
+        "{json}"
+    );
+    assert!(json.contains("Set chart.c.horizontal to true"), "{json}");
 }
