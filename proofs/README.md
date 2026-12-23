@@ -15,7 +15,9 @@ trusted rather than proved.
 
 `scripts/proofs` caps the container at 4 CPUs and 8 GB, one mutant at a time, at low priority.
 Any change to the kernel or to `proofs/` makes the record stale, and `scripts/gate` then fails
-until the gate has run again. The rules for kernel code that translates are in `AGENTS.md`.
+until the gate has run again. The root `Cargo.toml` is one of the record's inputs, so a change
+to the workspace dependencies does the same; `scripts/proofs ship` then takes about 3 minutes,
+because it reuses the kills of mutants whose inputs did not change. The rules for kernel code that translates are in `AGENTS.md`.
 
 The theorems are in `Proofs/`; `Proofs/Geom.lean` holds those for `geom`.
 
