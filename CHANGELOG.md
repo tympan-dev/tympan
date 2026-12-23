@@ -9,6 +9,11 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- Lines can be `style = "dashed"`, `"dotted"` or `"thick"`; `from_head` and `to_head` choose an
+  arrowhead at either end, or `"none"`: `triangle`, `open`, `hollow-triangle`, `diamond`,
+  `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`, `cf-many`, `cf-one-required`,
+  `cf-many-required`. A kit edge style takes `dash = [on, off]`
+  ([#86](https://github.com/tympan-dev/tympan/issues/86)).
 - Four more hues in the built-in kit: `red`, `green`, `pink` and `cyan`, in both themes, eight in
   all beside slate. The four older ones are unchanged, and figures draw the same pixels; the
   kit's digest changes, so `md check` asks for committed images to be rendered again

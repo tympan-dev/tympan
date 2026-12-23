@@ -81,7 +81,7 @@ fn faded(colour: Rgb8, background: Rgb8) -> Rgb8 {
 fn pale(kind: &OpKind, background: Rgb8) -> OpKind {
     let mut kind = kind.clone();
     match &mut kind {
-        OpKind::Route { color, .. } | OpKind::Glyphs { color, .. } => {
+        OpKind::Route { color, .. } | OpKind::Head { color, .. } | OpKind::Glyphs { color, .. } => {
             *color = faded(*color, background);
         }
         OpKind::Polygon { fill, .. } => *fill = faded(*fill, background),
@@ -216,7 +216,9 @@ fn own_colours(drawing: &Drawing, steps: &[Step]) -> Vec<[u8; 3]> {
                 own.extend(*fill);
                 own.extend(stroke.map(|s| s.color));
             }
-            OpKind::Route { color, .. } | OpKind::Glyphs { color, .. } => own.push(*color),
+            OpKind::Route { color, .. }
+            | OpKind::Head { color, .. }
+            | OpKind::Glyphs { color, .. } => own.push(*color),
             OpKind::Polygon { fill, .. } => own.push(*fill),
             OpKind::Symbol { shapes, .. } => {
                 for shape in shapes {

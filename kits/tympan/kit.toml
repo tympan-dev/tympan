@@ -107,6 +107,35 @@ head_width = 5
 label_gap = 4
 label_margin = 12
 
+[edge.dashed]
+stroke = 2
+corner = 8
+head = "arrow"
+head_length = 6
+head_width = 5
+label_gap = 4
+label_margin = 12
+dash = [6, 4]
+
+[edge.dotted]
+stroke = 2
+corner = 8
+head = "arrow"
+head_length = 6
+head_width = 5
+label_gap = 4
+label_margin = 12
+dash = [2, 3]
+
+[edge.thick]
+stroke = 3
+corner = 8
+head = "arrow"
+head_length = 4.5
+head_width = 4
+label_gap = 4
+label_margin = 12
+
 [spacing]
 column_gap = 48
 row_gap = 36

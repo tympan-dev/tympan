@@ -6,6 +6,7 @@ use std::num::NonZeroUsize;
 use tympan_model::diag::Code;
 use tympan_model::figure::{AllowDecl, AllowedRule, EdgeDecl, Fraction, Lane, Port, PortAt, Side};
 use tympan_model::geom::Point;
+use tympan_model::head::HeadKind;
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::span::{Located, Span};
 
@@ -15,7 +16,7 @@ use crate::number;
 use crate::read::{Field, Table};
 use crate::sink::{Sink, quote};
 
-const EDGE_KEYS: [&str; 14] = [
+const EDGE_KEYS: [&str; 16] = [
     "id",
     "from",
     "to",
@@ -25,6 +26,8 @@ const EDGE_KEYS: [&str; 14] = [
     "text",
     "from_port",
     "to_port",
+    "from_head",
+    "to_head",
     "lane",
     "trunk",
     "via",
@@ -182,6 +185,16 @@ pub(crate) fn edge(
                  from the middle in multiples of 0.125 (\"n:+12\")";
     let from_port = parsed(sink, table, "from_port", port, ports);
     let to_port = parsed(sink, table, "to_port", port, ports);
+    let heads = || {
+        let names: Vec<&str> = HeadKind::names().collect();
+        format!("none, {}", names.join(", "))
+    };
+    let head = |text: &str| match text {
+        "none" => Some(None),
+        _ => HeadKind::from_name(text).map(Some),
+    };
+    let from_head = parsed(sink, table, "from_head", head, &heads());
+    let to_head = parsed(sink, table, "to_head", head, &heads());
     let lanes = "above, below, left, right, row:<n> or column:<n> (n from 1)";
     let lane = parsed(sink, table, "lane", lane, lanes);
     let trunk = table.optional_name(sink, "trunk");
@@ -233,6 +246,8 @@ pub(crate) fn edge(
     decl.text = text;
     decl.from_port = from_port;
     decl.to_port = to_port;
+    decl.from_head = from_head;
+    decl.to_head = to_head;
     decl.lane = lane;
     decl.trunk = trunk;
     decl.via = via;

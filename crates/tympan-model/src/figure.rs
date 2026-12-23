@@ -17,6 +17,7 @@ use tympan_kernel::Rule;
 
 use crate::diag::{Code, Location, Subject};
 use crate::geom::{Insets, Point};
+use crate::head::HeadKind;
 use crate::id::{ItemRef, Name};
 use crate::span::{LineIndex, Located, Span};
 
@@ -439,6 +440,10 @@ pub struct EdgeDecl {
     pub from_port: Option<Located<Port>>,
     /// Where it arrives.
     pub to_port: Option<Located<Port>>,
+    /// The head at `from`: absent or `None`, there is none.
+    pub from_head: Option<Located<Option<HeadKind>>>,
+    /// The head at `to`: absent, the edge style's; `None`, there is none.
+    pub to_head: Option<Located<Option<HeadKind>>>,
     /// The way around.
     pub lane: Option<Located<Lane>>,
     /// Edges of one trunk that share an end may run as one line.
@@ -466,6 +471,8 @@ impl EdgeDecl {
             text: None,
             from_port: None,
             to_port: None,
+            from_head: None,
+            to_head: None,
             lane: None,
             trunk: None,
             via: None,

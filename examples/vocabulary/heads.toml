@@ -1,0 +1,192 @@
+# Every arrowhead by name, at the `to` end of one line and the `from` end of another.
+[figure]
+title = "Arrowheads"
+alt = "Twelve arrowheads, each on a level line and on an upright one."
+areas = """
+l0 r0 . l6 r6
+l1 r1 . l7 r7
+l2 r2 . l8 r8
+l3 r3 . l9 r9
+l4 r4 . l10 r10
+l5 r5 . l11 r11
+"""
+
+[box.l0]
+label = "triangle"
+color = "iris"
+
+[box.r0]
+label = "box"
+color = "iris"
+
+[box.l1]
+label = "open"
+color = "blue"
+
+[box.r1]
+label = "box"
+color = "blue"
+
+[box.l2]
+label = "hollow-triangle"
+color = "cyan"
+
+[box.r2]
+label = "box"
+color = "cyan"
+
+[box.l3]
+label = "diamond"
+color = "jade"
+
+[box.r3]
+label = "box"
+color = "jade"
+
+[box.l4]
+label = "hollow-diamond"
+color = "green"
+
+[box.r4]
+label = "box"
+color = "green"
+
+[box.l5]
+label = "circle"
+color = "orange"
+
+[box.r5]
+label = "box"
+color = "orange"
+
+[box.l6]
+label = "hollow-circle"
+color = "red"
+
+[box.r6]
+label = "box"
+color = "red"
+
+[box.l7]
+label = "cross"
+color = "pink"
+
+[box.r7]
+label = "box"
+color = "pink"
+
+[box.l8]
+label = "cf-one"
+color = "slate"
+
+[box.r8]
+label = "box"
+color = "slate"
+
+[box.l9]
+label = "cf-many"
+color = "iris"
+
+[box.r9]
+label = "box"
+color = "iris"
+
+[box.l10]
+label = "cf-one-required"
+color = "blue"
+
+[box.r10]
+label = "box"
+color = "blue"
+
+[box.l11]
+label = "cf-many-required"
+color = "jade"
+
+[box.r11]
+label = "box"
+color = "jade"
+
+[[edge]]
+from = "l0"
+to = "r0"
+from_head = "triangle"
+to_head = "triangle"
+color = "iris"
+
+[[edge]]
+from = "l1"
+to = "r1"
+from_head = "open"
+to_head = "open"
+color = "blue"
+
+[[edge]]
+from = "l2"
+to = "r2"
+from_head = "hollow-triangle"
+to_head = "hollow-triangle"
+color = "cyan"
+
+[[edge]]
+from = "l3"
+to = "r3"
+from_head = "diamond"
+to_head = "diamond"
+color = "jade"
+
+[[edge]]
+from = "l4"
+to = "r4"
+from_head = "hollow-diamond"
+to_head = "hollow-diamond"
+color = "green"
+
+[[edge]]
+from = "l5"
+to = "r5"
+from_head = "circle"
+to_head = "circle"
+color = "orange"
+
+[[edge]]
+from = "l6"
+to = "r6"
+from_head = "hollow-circle"
+to_head = "hollow-circle"
+color = "red"
+
+[[edge]]
+from = "l7"
+to = "r7"
+from_head = "cross"
+to_head = "cross"
+color = "pink"
+
+[[edge]]
+from = "l8"
+to = "r8"
+from_head = "cf-one"
+to_head = "cf-one"
+color = "slate"
+
+[[edge]]
+from = "l9"
+to = "r9"
+from_head = "cf-many"
+to_head = "cf-many"
+color = "iris"
+
+[[edge]]
+from = "l10"
+to = "r10"
+from_head = "cf-one-required"
+to_head = "cf-one-required"
+color = "blue"
+
+[[edge]]
+from = "l11"
+to = "r11"
+from_head = "cf-many-required"
+to_head = "cf-many-required"
+color = "jade"

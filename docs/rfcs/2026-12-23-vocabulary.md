@@ -102,13 +102,14 @@ for dash, gap, dash is solid.
 | `hollow-triangle` | outlined triangle (inheritance) |
 | `diamond`, `hollow-diamond` | composition, aggregation |
 | `circle`, `hollow-circle` | a dot |
-| `bar` | a stroke across the line |
 | `cross` | an X: refused, lost |
 | `cf-one`, `cf-many`, `cf-one-required`, `cf-many-required` | crow's foot, D2's names |
 | `none` | no head; the default at `from` |
 
 `to_head = "none"` is a plain line, `from_head = "triangle"` a two-way one. There is no
 `direction = "both"`: one way to say a thing.
+
+D2's `box` is left out. A stroke across the line is `cf-one`.
 
 **Every head fits the box of its style's triangle** (6 strokes long, 5 wide). Layout therefore
 reserves the same room whatever the head, and the checker's mark is that box or less. A crow's
@@ -149,6 +150,21 @@ stays inside the rectangle.
 an ordinary label item, so it is checked against every box, label and line like the label in the
 middle. Placing it is layout's work.
 
+### What charts take from the kit
+
+Recorded here so that hues are chosen once; a chart's design is its own RFC.
+
+- **Series hues, in this order:** `blue`, `red`, `cyan`, `orange`, `jade`, `iris`, `pink`,
+  `green`, then repeat with another line style. Neighbours in the order are at least 12 apart
+  under each dichromacy and 19 in normal vision, in both themes, with iris and blue as moved
+  apart (with the older two the floor is still met by every neighbour pair, since those two are
+  not neighbours). `slate` is for what is not a series.
+- **Ordered series:** one hue, from its `fill` to its `text`, through its `line`.
+- **Grid, axis, band:** the grid is the `panel` line, the axis `muted`, a band the hue's `fill`.
+- **Numbers that line up:** a text role with `features = ["tnum"]`, which a kit can state today.
+
+The chart work adds the keys a kit needs for these when there is something to read them.
+
 ## Proof obligations
 
 **None new: the kernel and its theorems are unchanged.** What a report's `ok` then means for a
@@ -188,8 +204,7 @@ antialiased; the slot snaps as labels do now, and the snapped scene is checked a
 are snapped along the leg, each dash and gap at least one pixel. A head's tip and base snap as
 the triangle's do, and the head is drawn from them.
 
-**GIF.** Tracing already clips the finished line, so dashes appear one by one; heads appear when
-the line arrives, a head at `from` before the trace starts. Shapes do not move.
+**GIF.** Tracing already clips the finished line, so dashes appear one by one; the heads of an edge, at either end, appear when its trace arrives. Shapes do not move.
 
 ## Compatibility and reversibility
 

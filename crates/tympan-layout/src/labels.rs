@@ -76,11 +76,13 @@ enum Flush {
     Right,
 }
 
-/// One leg of a route, between its corners; the last one ends at the border under the head.
+/// One leg of a route, between its corners; the first and last end at a border, under a head
+/// when there is one.
 #[derive(Clone, Copy)]
 struct Leg {
     from: (i64, i64),
     to: (i64, i64),
+    first: bool,
     last: bool,
 }
 
@@ -115,6 +117,8 @@ pub(crate) struct Wanted<'a> {
     pub gap: i64,
     pub margin: i64,
     pub head: i64,
+    /// The length of the head at the start of the first leg.
+    pub tail: i64,
 }
 
 /// A place beside a leg: the start along the leg, and which side.
@@ -158,10 +162,12 @@ impl Wanted<'_> {
             (leg.from.1, leg.to.1)
         };
         let head = if leg.last { self.head } else { 0 };
+        let tail = if leg.first { self.tail } else { 0 };
+        let (start, end) = (add(margin, tail), add(margin, head));
         if a <= b {
-            (add(a, margin), sub(b, add(margin, head)))
+            (add(a, start), sub(b, end))
         } else {
-            (add(b, add(margin, head)), sub(a, margin))
+            (add(b, end), sub(a, start))
         }
     }
 
@@ -300,6 +306,7 @@ fn legs(points: &[(i64, i64)]) -> Vec<Leg> {
             [from, to] => Some(Leg {
                 from: *from,
                 to: *to,
+                first: i == 0,
                 last: i.saturating_add(1) == count,
             }),
             _ => None,

@@ -96,6 +96,23 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
         Some(role(&kit, "panel"))
     );
     assert!(kit.edge_style("default").is_some());
+    for name in ["dashed", "dotted"] {
+        let style = kit.edge_style(name).expect(name);
+        assert!(
+            style.dash.is_some() && style.stroke == kit.edge.stroke,
+            "{name}"
+        );
+    }
+    // Thick is an emphasis, not a bar: half as heavy again, its head in proportion.
+    let thick = kit.edge_style("thick").expect("thick");
+    assert_eq!(thick.stroke, 3 * U);
+    assert_eq!(
+        thick.head,
+        Some(ArrowHead {
+            length: 27 * U / 2,
+            width: 12 * U
+        })
+    );
     let symbols: Vec<&str> = kit.symbols.keys().map(Name::as_str).collect();
     assert_eq!(symbols, ["document", "queue", "screen", "service", "store"]);
 }

@@ -1,0 +1,88 @@
+# Every line style, two-way and headless lines, and dashes through bends.
+[figure]
+title = "Ordering at the market"
+alt = "Stalls, the order desk, the kitchen and the courier, joined by solid, dashed, dotted and thick lines."
+areas = """
+stall   desk     kitchen
+stock   ledger   courier
+.       archive  .
+"""
+
+[box.stall]
+label = "Stall"
+color = "blue"
+
+[box.desk]
+label = "Order desk"
+color = "iris"
+
+[box.kitchen]
+label = "Kitchen"
+color = "orange"
+
+[box.stock]
+label = "Stock room"
+color = "jade"
+
+[box.ledger]
+label = "Ledger"
+
+[box.courier]
+label = "Courier"
+color = "pink"
+
+[box.archive]
+label = "Archive"
+color = "cyan"
+
+[[edge]]
+from = "stall"
+to = "desk"
+label = "order"
+style = "thick"
+
+[[edge]]
+from = "desk"
+to = "kitchen"
+label = "ticket"
+style = "thick"
+
+[[edge]]
+from = "kitchen"
+to = "courier"
+label = "parcel"
+
+[[edge]]
+from = "stall"
+to = "stock"
+label = "count"
+style = "dotted"
+to_head = "none"
+
+[[edge]]
+from = "desk"
+to = "ledger"
+label = "sync"
+from_head = "triangle"
+
+[[edge]]
+from = "courier"
+to = "stall"
+label = "receipt"
+style = "dashed"
+lane = "column:2"
+color = "pink"
+
+[[edge]]
+from = "ledger"
+to = "archive"
+label = "nightly"
+style = "dashed"
+
+[[edge]]
+from = "stock"
+to = "archive"
+label = "audit"
+style = "dotted"
+from_head = "open"
+to_head = "open"
