@@ -452,7 +452,7 @@ file = "crates/tympan-kernel/src/route.rs"
 function = "check_routes"
 lean = "tympan_kernel.route.check_routes"
 theorems = ["Tympan.Kernel.check_routes_spec", "Tympan.Kernel.require_clear_spec", "Tympan.Kernel.require_disjoint_spec", "Tympan.Kernel.has_area_spec", "Tympan.Kernel.axis_spec", "Tympan.Kernel.near_spec", "Tympan.Kernel.run_along_spec", "Tympan.Kernel.holds_an_end_spec", "Tympan.Kernel.least_from_box_spec", "Tympan.Kernel.box_met_spec", "Tympan.Kernel.edge_through_box_spec", "Tympan.Kernel.goes_past_spec", "Tympan.Kernel.crosses_spec", "Tympan.Kernel.is_crossing_spec", "Tympan.Kernel.share_trunk_spec", "Tympan.Kernel.overlapped_after_spec", "Tympan.Kernel.edge_overlap_spec", "Tympan.Kernel.labels_met_spec", "Tympan.Kernel.edge_over_label_spec", "Tympan.Kernel.is_square_spec", "Tympan.Kernel.corner_spec", "Tympan.Kernel.join_spec", "Tympan.Kernel.across_end_on_spec", "Tympan.Kernel.end_on_spec", "Tympan.Kernel.is_joined_at_spec", "Tympan.Kernel.free_end_on_spec", "Tympan.Kernel.starts_on_spec", "Tympan.Kernel.opposite_ends_on_spec", "Tympan.Kernel.ends_on_spec", "Tympan.Kernel.break_between_spec", "Tympan.Kernel.loose_mark_spec", "Tympan.Kernel.route_broken_spec", "Tympan.Kernel.check_sound_joined", "Tympan.Kernel.check_sound_apart", "Tympan.Kernel.check_sound_start", "Tympan.Kernel.check_sound_end", "Tympan.Kernel.check_sound_marks", "Tympan.Kernel.check_sound_through_box", "Tympan.Kernel.check_sound_along_border", "Tympan.Kernel.check_sound_over_label", "Tympan.Kernel.check_sound_edges"]
-mutants = ["route-segment-keeps-no-gap-from-boxes", "route-ignores-the-bottom-border", "route-trunk-without-a-shared-end", "route-crossing-on-one-side-only", "route-label-without-its-room", "route-loose-mark-looks-one-further", "route-overlap-of-segments-two-apart", "route-corner-need-not-end-the-down-segment", "route-end-never-on-an-inner-side", "route-end-where-the-segment-turns", "route-single-segment-ends-on-one-box"]
+mutants = ["route-segment-keeps-no-gap-from-boxes", "route-ignores-the-bottom-border", "route-trunk-without-a-shared-end", "route-crossing-on-one-side-only", "route-label-without-its-room", "route-loose-mark-looks-one-further", "route-overlap-of-segments-two-apart", "route-corner-need-not-end-the-down-segment", "route-end-inside-a-box-that-is-not-around", "route-end-where-the-segment-turns", "route-single-segment-ends-on-one-box"]
 
 [[mutant]]
 name = "route-segment-keeps-no-gap-from-boxes"
@@ -503,10 +503,10 @@ before = "square && ends_across && ends_down"
 after = "square && ends_across"
 
 [[mutant]]
-name = "route-end-never-on-an-inner-side"
+name = "route-end-inside-a-box-that-is-not-around"
 file = "crates/tympan-kernel/src/route.rs"
 before = "(inside_too && at == inner)"
-after = "(inside_too && at == outer)"
+after = "((inside_too || at == inner) && at == inner)"
 
 [[mutant]]
 name = "route-end-where-the-segment-turns"
