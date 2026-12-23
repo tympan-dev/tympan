@@ -5,8 +5,8 @@ use std::ffi::OsString;
 use std::panic::{UnwindSafe, catch_unwind};
 
 use tympan_engine::{
-    Artifact, Code, Format as ArtifactFormat, KitFiles, Options, Report, Severity, VERSION, Want,
-    catalogue, failure, report, run,
+    Artifact, Before, Code, Format as ArtifactFormat, KitFiles, Options, Report, Severity, VERSION,
+    Want, catalogue, failure, report, run, run_against,
 };
 
 use crate::args::{self, Command, Format, Job, Output, USAGE};
@@ -162,7 +162,17 @@ fn carry_out(job: &Job) -> Printed {
     if let (false, Some(out)) = (job.themes.is_empty(), &job.out) {
         return themes::carry_out(job, &name, &source, kit_files, out);
     }
-    let mut outcome = run(&name, &source, kit_files, &options);
+    let mut outcome = match &job.before {
+        None => run(&name, &source, kit_files, &options),
+        Some(path) => {
+            let earlier = files::read_earlier(path).map_err(|error| error.to_string());
+            let before = Before {
+                name: &path.to_string_lossy(),
+                source: earlier.as_deref().map_err(String::as_str),
+            };
+            run_against(&name, &source, before, kit_files, &options)
+        }
+    };
 
     let passed = status(&outcome.report, job.deny_warnings) == 0;
     if let (true, Some(out), Some(bytes)) = (passed, &job.out, &outcome.artifact) {

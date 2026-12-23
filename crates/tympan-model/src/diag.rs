@@ -165,6 +165,7 @@ codes! {
     S017 = Source 17 "Waypoints that make a route that is not orthogonal.";
     S018 = Source 18 "A file that cannot be read or written.";
     S019 = Source 19 "A command line that cannot be used.";
+    S023 = Source 23 "An earlier version that cannot be compared with.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -687,6 +688,129 @@ pub struct Geometry {
     pub routes: Vec<PlacedRoute>,
 }
 
+/// What a source change does to a value ([diagnostics RFC, "What changed since an earlier
+/// version"]).
+///
+/// [diagnostics RFC, "What changed since an earlier version"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#what-changed-since-an-earlier-version
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChangeOp {
+    /// The value differs.
+    Set,
+    /// It is new.
+    Add,
+    /// It is gone.
+    Remove,
+    /// An edge changed its place among the edges.
+    Move,
+}
+
+/// One difference between two sources.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct SourceChange {
+    /// What kind.
+    pub op: ChangeOp,
+    /// As the later source names it; a removed thing as the earlier one does.
+    pub path: String,
+    /// The earlier value, as written.
+    pub old: Option<String>,
+    /// The later value, as written.
+    pub new: Option<String>,
+}
+
+/// The canvas in both versions.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+pub struct Resize {
+    /// Earlier.
+    pub before: Size,
+    /// Later.
+    pub after: Size,
+}
+
+/// The things that moved by one displacement, size and shape unchanged.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct Moved {
+    /// Rightwards.
+    pub dx: Units,
+    /// Downwards.
+    pub dy: Units,
+    /// Whether the source changes speak of them.
+    pub named: bool,
+    /// Their ids.
+    pub ids: Vec<String>,
+}
+
+/// A thing whose size changed.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct Resized {
+    /// The box, label or title.
+    pub id: String,
+    /// Whether the source changes speak of it.
+    pub named: bool,
+    /// Where it was.
+    pub before: Bounds,
+    /// Where it is.
+    pub after: Bounds,
+}
+
+/// How a route changed, when it did not merely move.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RouteChange {
+    /// Other directions, another side of a box, or the other side of a box it passes.
+    Rerouted,
+    /// The same shape, longer, shorter or shifted in parts.
+    Reshaped,
+    /// Only what it crosses changed.
+    Crossing,
+}
+
+/// A route that did not merely move.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ChangedRoute {
+    /// The edge.
+    pub id: String,
+    /// The box it leaves.
+    pub from: String,
+    /// The box it enters.
+    pub to: String,
+    /// Whether the source changes speak of it.
+    pub named: bool,
+    /// What kind of change.
+    pub change: RouteChange,
+    /// What is different, in words.
+    pub notes: Vec<String>,
+    /// Its corners before.
+    pub before: Vec<[Units; 2]>,
+    /// Its corners now.
+    pub after: Vec<[Units; 2]>,
+}
+
+/// What differs from an earlier version of the figure, for `check --before`.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct Changes {
+    /// The earlier version's file.
+    pub before: String,
+    /// Neither the source nor the drawing differs.
+    pub same: bool,
+    /// The values of the source that differ.
+    pub source: Vec<SourceChange>,
+    /// Absent when the canvas kept its size.
+    pub canvas: Option<Resize>,
+    /// Things that are new.
+    pub added: Vec<String>,
+    /// Things that are gone.
+    pub removed: Vec<String>,
+    /// Things that moved, by displacement.
+    pub moved: Vec<Moved>,
+    /// Things whose size changed.
+    pub resized: Vec<Resized>,
+    /// Routes whose shape or crossings changed.
+    pub routes: Vec<ChangedRoute>,
+    /// How many things are exactly where and as they were.
+    pub unmoved: usize,
+}
+
 /// What a run knows apart from its findings ([diagnostics RFC, "The report"]).
 ///
 /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
@@ -750,6 +874,36 @@ pub struct Report {
     artifacts: Vec<Artifact>,
     #[serde(skip_serializing_if = "Option::is_none")]
     geometry: Option<Geometry>,
+    #[serde(skip_serializing_if = "Comparison::not_asked")]
+    changes: Comparison,
+}
+
+/// The `changes` of a report: left out unless a comparison was asked for, and `null` when the
+/// figure could not be laid out to be compared.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub enum Comparison {
+    /// No earlier version was given.
+    #[default]
+    NotAsked,
+    /// There is nothing to compare.
+    Impossible,
+    /// The differences.
+    Made(Box<Changes>),
+}
+
+impl Comparison {
+    fn not_asked(&self) -> bool {
+        matches!(self, Comparison::NotAsked)
+    }
+}
+
+impl Serialize for Comparison {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Comparison::NotAsked | Comparison::Impossible => serializer.serialize_none(),
+            Comparison::Made(changes) => changes.serialize(serializer),
+        }
+    }
 }
 
 impl Report {
@@ -786,6 +940,7 @@ impl Report {
             diagnostics,
             artifacts: Vec::new(),
             geometry: None,
+            changes: Comparison::NotAsked,
         }
     }
 
@@ -845,6 +1000,18 @@ impl Report {
             self.artifacts.push(artifact);
         }
         self.ok
+    }
+
+    /// The comparison with an earlier version.
+    #[must_use]
+    pub fn changes(&self) -> &Comparison {
+        &self.changes
+    }
+
+    /// Records the comparison an author asked for. It says nothing about the figure: `ok`, the
+    /// counts and the diagnostics stay as they are.
+    pub fn set_changes(&mut self, changes: Comparison) {
+        self.changes = changes;
     }
 
     /// Adds the geometry an author asked for.

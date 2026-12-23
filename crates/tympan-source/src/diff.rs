@@ -1,0 +1,302 @@
+//! What differs between two sources ([diagnostics RFC, "What changed since an earlier
+//! version"]): values, not bytes. Layout of the TOML, comments and the alignment of `areas` are
+//! not differences. A value is quoted as it is written.
+//!
+//! [diagnostics RFC, "What changed since an earlier version"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#what-changed-since-an-earlier-version
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use toml::Spanned;
+use toml::de::{DeTable, DeValue};
+use tympan_model::diag::{ChangeOp, SourceChange};
+
+/// A table of one source, with the text its values are quoted from.
+#[derive(Clone, Copy)]
+struct Version<'a, 'i> {
+    text: &'i str,
+    table: &'a DeTable<'i>,
+}
+
+type Value<'a, 'i> = &'a Spanned<DeValue<'i>>;
+
+/// The differences between `old` and `new`, two sources that both parse. `edges` pairs the
+/// `[[edge]]` tables of the two by index: both for one edge in both, one alone for an edge that
+/// is new or gone. It is in the order of the later source, the removed last.
+#[must_use]
+pub fn differences(
+    old: &str,
+    new: &str,
+    edges: &[(Option<usize>, Option<usize>)],
+) -> Vec<SourceChange> {
+    // Both parsed as figures before this is asked, so neither can fail here.
+    let (Ok(before), Ok(after)) = (DeTable::parse(old), DeTable::parse(new)) else {
+        return Vec::new();
+    };
+    let before = Version {
+        text: old,
+        table: before.get_ref(),
+    };
+    let after = Version {
+        text: new,
+        table: after.get_ref(),
+    };
+    let mut found = Vec::new();
+    let figure = (table(before, "figure"), table(after, "figure"));
+    if let (Some(a), Some(b)) = figure {
+        keys("figure", a, b, &mut found);
+    }
+    boxes(before, after, &mut found);
+    edge_tables(before, after, edges, &mut found);
+    allows(before, after, &mut found);
+    found
+}
+
+fn table<'a, 'i>(of: Version<'a, 'i>, key: &str) -> Option<Version<'a, 'i>> {
+    let table = value(of, key)?.get_ref().as_table()?;
+    Some(Version {
+        text: of.text,
+        table,
+    })
+}
+
+fn value<'a, 'i>(of: Version<'a, 'i>, key: &str) -> Option<Value<'a, 'i>> {
+    of.table
+        .iter()
+        .find(|(k, _)| k.get_ref() == key)
+        .map(|(_, v)| v)
+}
+
+fn names(of: Option<Version<'_, '_>>) -> BTreeSet<String> {
+    of.map_or_else(BTreeSet::new, |of| {
+        of.table
+            .iter()
+            .map(|(k, _)| k.get_ref().to_string())
+            .collect()
+    })
+}
+
+fn quoted(of: Version<'_, '_>, value: Value<'_, '_>) -> String {
+    of.text.get(value.span()).unwrap_or_default().to_owned()
+}
+
+/// The values under each key of two tables that stand for one thing.
+fn keys(path: &str, old: Version<'_, '_>, new: Version<'_, '_>, found: &mut Vec<SourceChange>) {
+    let mut all = names(Some(old));
+    all.extend(names(Some(new)));
+    for key in all {
+        let (a, b) = (value(old, &key), value(new, &key));
+        let same = match (a, b) {
+            (Some(a), Some(b)) => meaning(&key, a.get_ref()) == meaning(&key, b.get_ref()),
+            _ => false,
+        };
+        if same {
+            continue;
+        }
+        let op = match (a, b) {
+            (None, _) => ChangeOp::Add,
+            (_, None) => ChangeOp::Remove,
+            _ => ChangeOp::Set,
+        };
+        found.push(SourceChange {
+            op,
+            path: format!("{path}.{key}"),
+            old: a.map(|a| quoted(old, a)),
+            new: b.map(|b| quoted(new, b)),
+        });
+    }
+}
+
+/// A value without how it was written.
+fn meaning(key: &str, value: &DeValue<'_>) -> String {
+    match value {
+        // The cells of `areas`, however they are aligned.
+        DeValue::String(s) if key == "areas" => s
+            .lines()
+            .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|line| !line.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        DeValue::String(s) => format!("s{s}"),
+        DeValue::Integer(n) => number(n.as_str()),
+        DeValue::Float(n) => number(n.as_str()),
+        DeValue::Boolean(b) => format!("b{b}"),
+        DeValue::Datetime(d) => format!("d{d}"),
+        DeValue::Array(items) => {
+            let items: Vec<String> = items.iter().map(|v| meaning(key, v.get_ref())).collect();
+            format!("[{}]", items.join(","))
+        }
+        DeValue::Table(table) => {
+            let entries: BTreeMap<&str, String> = table
+                .iter()
+                .map(|(k, v)| (k.get_ref().as_ref(), meaning(k.get_ref(), v.get_ref())))
+                .collect();
+            format!("{entries:?}")
+        }
+    }
+}
+
+/// `12`, `+12`, `12.0` and `1_2` are one number.
+fn number(written: &str) -> String {
+    let plain: String = written.chars().filter(|&c| c != '_' && c != '+').collect();
+    let plain = if plain.contains('.') {
+        plain.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        &plain
+    };
+    format!("n{plain}")
+}
+
+fn whole(op: ChangeOp, path: String, old: Option<String>, new: Option<String>) -> SourceChange {
+    SourceChange { op, path, old, new }
+}
+
+fn boxes(old: Version<'_, '_>, new: Version<'_, '_>, found: &mut Vec<SourceChange>) {
+    let (a, b) = (table(old, "box"), table(new, "box"));
+    let mut all = names(a);
+    all.extend(names(b));
+    for name in all {
+        let path = format!("box.{name}");
+        let was = a.and_then(|a| table(a, &name));
+        let is = b.and_then(|b| table(b, &name));
+        match (was, is) {
+            (Some(was), Some(is)) => keys(&path, was, is, found),
+            (None, _) => found.push(whole(ChangeOp::Add, path, None, None)),
+            (_, None) => found.push(whole(ChangeOp::Remove, path, None, None)),
+        }
+    }
+}
+
+/// The tables of an array such as `[[edge]]`.
+fn tables<'a, 'i>(of: Version<'a, 'i>, key: &str) -> Vec<Version<'a, 'i>> {
+    let Some(array) = value(of, key).and_then(|v| v.get_ref().as_array()) else {
+        return Vec::new();
+    };
+    array
+        .iter()
+        .filter_map(|v| v.get_ref().as_table())
+        .map(|table| Version {
+            text: of.text,
+            table,
+        })
+        .collect()
+}
+
+/// `from -> to`, to say which edge came or went.
+fn ends(edge: Version<'_, '_>) -> String {
+    let end = |key| {
+        value(edge, key)
+            .and_then(|v| v.get_ref().as_str())
+            .unwrap_or_default()
+    };
+    format!("{} -> {}", end("from"), end("to"))
+}
+
+/// The positions, among `old`, of the longest run that kept its order; the rest moved.
+fn in_order(old: &[usize]) -> BTreeSet<usize> {
+    // The best run ending at each position: its length and the position before it.
+    let mut best: Vec<(usize, Option<usize>)> = Vec::with_capacity(old.len());
+    // For each length less one, the position of the smallest value a run of it ends on.
+    let mut tails: Vec<usize> = Vec::new();
+    for (i, v) in old.iter().enumerate() {
+        let at = tails.partition_point(|&t| old.get(t).is_some_and(|w| w < v));
+        let before = at.checked_sub(1).and_then(|p| tails.get(p)).copied();
+        best.push((at.saturating_add(1), before));
+        match tails.get_mut(at) {
+            Some(tail) => *tail = i,
+            None => tails.push(i),
+        }
+    }
+    let mut kept = BTreeSet::new();
+    let mut next = tails.last().copied();
+    while let Some(i) = next {
+        kept.extend(old.get(i).copied());
+        next = best.get(i).and_then(|b| b.1);
+    }
+    kept
+}
+
+fn edge_tables(
+    old: Version<'_, '_>,
+    new: Version<'_, '_>,
+    edges: &[(Option<usize>, Option<usize>)],
+    found: &mut Vec<SourceChange>,
+) {
+    let (a, b) = (tables(old, "edge"), tables(new, "edge"));
+    let paired: Vec<usize> = edges.iter().filter_map(|&(was, is)| is.and(was)).collect();
+    let kept = in_order(&paired);
+    for &(was, is) in edges {
+        match (at(&a, was), at(&b, is), was, is) {
+            (Some(x), Some(y), Some(i), Some(j)) => {
+                let path = format!("edge[{j}]");
+                if !kept.contains(&i) {
+                    let old = Some(format!("edge[{i}]"));
+                    found.push(whole(ChangeOp::Move, path.clone(), old, Some(path.clone())));
+                }
+                keys(&path, x, y, found);
+            }
+            (_, Some(y), _, Some(j)) => {
+                let path = format!("edge[{j}]");
+                found.push(whole(ChangeOp::Add, path, None, Some(ends(y))));
+            }
+            (Some(x), _, Some(i), _) => {
+                let path = format!("edge[{i}]");
+                found.push(whole(ChangeOp::Remove, path, Some(ends(x)), None));
+            }
+            _ => {}
+        }
+    }
+}
+
+fn at<'a, 'i>(list: &[Version<'a, 'i>], i: Option<usize>) -> Option<Version<'a, 'i>> {
+    i.and_then(|i| list.get(i).copied())
+}
+
+/// Exceptions have no identity but what they say: one that differs is one gone and one new.
+fn allows(old: Version<'_, '_>, new: Version<'_, '_>, found: &mut Vec<SourceChange>) {
+    let said = |of: Version<'_, '_>| {
+        let entries: BTreeMap<&str, String> = of
+            .table
+            .iter()
+            .map(|(k, v)| (k.get_ref().as_ref(), meaning(k.get_ref(), v.get_ref())))
+            .collect();
+        format!("{entries:?}")
+    };
+    let (a, b) = (tables(old, "allow"), tables(new, "allow"));
+    let only = |mine: &[Version<'_, '_>], theirs: &[Version<'_, '_>]| {
+        let mut theirs: Vec<String> = theirs.iter().map(|&t| said(t)).collect();
+        let mut alone = Vec::new();
+        for (i, &table) in mine.iter().enumerate() {
+            let what = said(table);
+            match theirs.iter().position(|t| *t == what) {
+                Some(at) => drop(theirs.swap_remove(at)),
+                None => alone.push(i),
+            }
+        }
+        alone
+    };
+    for i in only(&a, &b) {
+        found.push(whole(ChangeOp::Remove, format!("allow[{i}]"), None, None));
+    }
+    for i in only(&b, &a) {
+        found.push(whole(ChangeOp::Add, format!("allow[{i}]"), None, None));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn layout_of_the_text_is_no_difference() {
+        let old = "[figure]\nareas = \"\"\"\na    b\n\"\"\"\ngap = 12\n";
+        let new = "# said again\n[figure]\ngap=12.0\nareas = \"a b\"\n";
+        assert_eq!(differences(old, new, &[]), []);
+    }
+
+    #[test]
+    fn edges_that_changed_places_are_told_from_edges_that_shifted() {
+        assert_eq!(in_order(&[0, 1, 2]).len(), 3);
+        assert_eq!(in_order(&[2, 0, 1]), BTreeSet::from([0, 1]));
+        assert_eq!(in_order(&[1, 3, 4]).len(), 3);
+    }
+}

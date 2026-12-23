@@ -319,3 +319,48 @@ fn a_gif_is_written_and_listed_in_the_report() {
     assert_eq!(artifacts[0]["format"], "gif");
     assert!(fs::read(dir.join("f.gif")).unwrap().starts_with(b"GIF89a"));
 }
+
+#[test]
+fn check_compares_with_an_earlier_version_from_a_file_or_standard_input() {
+    let dir = scratch("before");
+    fs::write(dir.join("old.toml"), EDGE).unwrap();
+    fs::write(
+        dir.join("new.toml"),
+        EDGE.replace("\"B\"", "\"Longer than B\""),
+    )
+    .unwrap();
+
+    let (status, stdout) = tympan(&dir, &["check", "new.toml", "--before", "old.toml"]);
+    let found = report(&stdout);
+    assert_eq!(
+        (status, &found["changes"]["same"]),
+        (0, &Value::Bool(false))
+    );
+    assert_eq!(found["changes"]["source"][0]["path"], "box.b.label");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_tympan"))
+        .args(["check", "old.toml", "--before", "-", "--format", "text"])
+        .current_dir(&dir)
+        .stdin(fs::File::open(dir.join("old.toml")).unwrap())
+        .output()
+        .unwrap();
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(text.contains("no changes against -"), "{text}");
+
+    let (status, text) = tympan(
+        &dir,
+        &[
+            "check", "new.toml", "--before", "old.toml", "--format", "text",
+        ],
+    );
+    let text = String::from_utf8(text).unwrap();
+    assert!(
+        status == 0 && text.contains("source: box.b.label \"B\" -> "),
+        "{text}"
+    );
+
+    assert_eq!(
+        codes(&dir, &["check", "new.toml", "--before", "none.toml"]),
+        (2, vec!["S023".to_owned()])
+    );
+}

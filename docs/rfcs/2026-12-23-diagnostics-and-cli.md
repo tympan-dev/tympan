@@ -29,6 +29,7 @@ and found to work.
 
 ```console
 $ tympan check FIGURE [--kit DIR] [--theme NAME] [--width PX]...   # report only
+$ tympan check FIGURE --before OLD                                 # and what changed since OLD
 $ tympan render FIGURE -o OUT.svg|OUT.png [--width PX] [--scale N] [--theme NAME] [--selectable-text]
 $ tympan explain CODE                                             # the catalogue entry for a code
 $ tympan md check|render FILE.md... [--format json|text]          # Markdown embedding (0.2.0)
@@ -160,6 +161,65 @@ offered is the very bytes that were run.
   searched for.
 
 
+### What changed since an earlier version
+
+`check FIGURE --before OLD` adds the key `changes` to the report: what differs between the
+earlier version of the figure and this one, for an author who has just edited it and wants to
+know whether the edit did what was meant, and nothing else.
+
+- **OLD is an earlier source file**, `-` for standard input, so that a version that only git has
+  needs no temporary file: `git show HEAD:figure.toml | tympan check figure.toml --before -`.
+  Tympan never calls git. A saved report is not accepted (see [Alternatives](#alternatives)).
+- **Both versions are laid out by this run**, with the same kit, `--theme` and Tympan. What a
+  change of kit or of Tympan itself did to a figure is therefore not shown.
+- **The comparison says nothing about the figure.** It never changes `ok`, `counts`,
+  `diagnostics` of the figure or the exit status. An earlier version with findings is compared
+  as long as it could be laid out.
+- **An OLD that cannot be used** (unreadable, empty, not a figure, or one that cannot be laid
+  out) is the error S023, which names why; the report otherwise is that of FIGURE and the exit
+  status is 2. When FIGURE itself cannot be laid out, `changes` is `null`.
+
+```json
+"changes": {
+  "before": "old.toml",
+  "same": false,
+  "source": [ { "op": "set", "path": "edge[1].label", "old": "\"ticket\"", "new": "\"paper ticket\"" } ],
+  "canvas": { "before": { "width": 1111, "height": 395 }, "after": { "width": 1231, "height": 395 } },
+  "added": [], "removed": [],
+  "moved": [ { "dx": 120, "dy": 0, "named": false, "ids": [ "queue", "test", "home" ] } ],
+  "resized": [ { "id": "edge[1].label", "named": true, "before": { "x": 290, "y": 82, "width": 37, "height": 10 }, "after": { "x": 291, "y": 82, "width": 156, "height": 13 } } ],
+  "routes": [ { "id": "edge[6]", "from": "test", "to": "queue", "named": false, "change": "rerouted",
+                "notes": [ "enters queue from below (was above)" ],
+                "before": [ [837, 95], [438, 79] ], "after": [ [837, 95], [438, 129] ] } ],
+  "unmoved": 9
+}
+```
+
+- **`source`** lists the values that differ, quoted as written. Layout of the TOML, comments and
+  the alignment of `areas` are not differences. `op` is `set`, `add`, `remove` or `move` (an
+  edge that changed its place among the edges). A path names things as FIGURE does; a removed
+  table or edge as OLD does. `canvas` is `null` when its size did not change.
+- **Things** are boxes and containers by id, the text of edges (`edge[2].label`), the title
+  (`figure.title`) and routes (by the edge's id or number). A box's own label and note go with
+  their box and are listed only when they move inside a box of unchanged size. Rectangles and
+  points are in scene units, exact.
+- **`moved`** holds the things of unchanged size and shape that moved, one entry for each
+  displacement: a column that shifted by 12 is one entry. A label that moved exactly as its
+  route did is not repeated. `resized` holds the things whose size changed.
+- **`routes`** holds the routes that did not merely move. `rerouted`: the legs run in other
+  directions, an end is on another side of its box, or a leg passes the other side of a box.
+  `reshaped`: the same shape, longer, shorter or shifted in parts. `notes` says which, and
+  which crossings are new or gone.
+- **`named`** is true for what the source changes speak of: a box whose table or cells in
+  `areas` changed, an edge whose table changed, anything added. All else followed from the
+  edit. Tympan does not say which change caused which movement: it does not know that without
+  running each change alone.
+- **Matching.** Boxes by id. Edges by `id`; then, for the rest, by `from`, `to` and label; then
+  by `from` and `to`; several that are alike, in their order. So a renamed box, or an edge
+  given another end, is one removed and one added.
+- `same` is true when neither the source nor the drawing differs; all lists are then empty.
+  `unmoved` counts the things that are exactly where and as they were.
+
 ## Proof obligations
 
 None in this RFC. The `G` diagnostics are a rendering of kernel findings; the kernel's exactness
@@ -186,6 +246,11 @@ needs `v2`. Codes are never reused.
 
 - **Human text first, JSON as an option.** The reader that matters most is an agent; text is the
   option.
+- **A saved report as OLD.** It would compare without laying OLD out again and would show what
+  a new kit or Tympan did. But a report holds geometry only when asked for, holds no source, so
+  neither `source` nor `named` could be had, and reading reports back would make their shape an
+  input to keep accepting. The earlier source is what the author has, in git or beside the file.
+- **Guessing the cause of each movement.** A wrong cause is worse than none.
 - **Mnemonic-only codes** (`label-overflow`). Easy to read, but renames break consumers. Both are
   given: a fixed code and a readable slug.
 - **Fix hints as prose.** The prototype's one prose hint was wrong for the case it fired on. A
@@ -238,3 +303,5 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
   command applies fixes yet. Accepted under the owner's delegation.
 - 2026-12-23: With Markdown embedding (#37): the class `M`, the code X003 and the report
   `tympan.md-report/v1`. Accepted under the owner's delegation.
+- 2026-12-23: `check --before` (#44): OLD is an earlier source, the report's `changes`, and the
+  code S023. Accepted under the owner's delegation.
