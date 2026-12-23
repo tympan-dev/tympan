@@ -9,6 +9,9 @@ The first render: figures of boxes, containers and edges between neighbours.
 
 ### Added
 
+- A figure drawn in several themes (`--themes`, or Markdown) reports what any of them warns of,
+  not only the first: a colour that only the dark theme hides warns with `--themes light,dark`
+  ([#175](https://github.com/tympan-dev/tympan/issues/175)).
 - A warning, W010, for a series that lies under another along more than half of its length
   ([#159](https://github.com/tympan-dev/tympan/issues/159)).
 - Charts take bands over a span of x, `bands = [{ x = [from, to], label = "..." }]`: numbers,
