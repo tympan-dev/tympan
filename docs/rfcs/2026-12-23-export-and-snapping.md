@@ -114,7 +114,8 @@ the unsnapped scene and are X002 too. So is an arrowhead that comes to touch a b
 own route. Two kinds of pair may not touch on the grid at all, whether or not they were apart
 before: two texts, and a symbol and a caption of its box, a container's symbol as much as a
 leaf's. So is a symbol that comes onto its box's border. A symbol is judged by what the snapped
-drawing paints, strokes rounded to whole pixels, not by its rectangle scaled. A
+drawing paints, strokes rounded to whole pixels, not by its rectangle scaled. Words, a symbol or
+a box inside that rounding brings across the round corner of a box are X002 as well. A
 size where a side has no pixels or an arrowhead is a tick is X002 too. Every X002 names a width that
 was tried and passes: the next one up, else the next one down, a multiple of the scale. No
 minimum text size is set here.

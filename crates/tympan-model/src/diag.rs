@@ -177,6 +177,7 @@ codes! {
     K005 = Kit 5 "Unsupported kit version.";
     K006 = Kit 6 "Unknown theme.";
     K007 = Kit 7 "Unsafe symbol.";
+    K008 = Kit 8 "A round corner reaches into a box's padding.";
     T001 = Text 1 "Missing glyph.";
     G001 = Geometry 1 "Outside the canvas.";
     G002 = Geometry 2 "Outside the enclosing box.";

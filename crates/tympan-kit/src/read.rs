@@ -653,6 +653,21 @@ fn box_style(faults: &mut Faults, node: Node<'_>) -> Option<BoxSpec> {
     let heading_gap = node.length_or(faults, "heading_gap", 0, 0);
     let color = node.optional_text(faults, "color").map(str::to_owned);
     let shape = shape(faults, node, padding, stroke);
+    // A shape has its own outline and asks its own least padding.
+    if let (Some(BoxShape::Rectangle), Some(padding), Some(radius), Some(stroke)) =
+        (shape, padding, radius, stroke)
+        && let Some(least) = padding.past_corner(radius, stroke)
+    {
+        faults.add(
+            Code::K008,
+            &node.path_of("padding"),
+            format!(
+                "The round corner of this box style reaches into its padding; write `{}` \
+                 or more, or a smaller radius.",
+                least.written()
+            ),
+        );
+    }
     Some(BoxSpec {
         path: node.path.to_owned(),
         style: BoxStyle {

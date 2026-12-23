@@ -148,6 +148,8 @@ enum Problem {
     Finding(Finding),
     /// Two items the figure keeps apart, which come to touch.
     Merged(usize, usize),
+    /// Something painted across the round corner of a box.
+    Corner(usize, usize),
     /// An arrowhead that comes to cover a bend or a leg of its own line.
     Head(usize),
     /// A box's symbol that comes onto its border or a caption.
@@ -175,6 +177,8 @@ fn attempt(
     problems.extend(heads.into_iter().map(Problem::Head));
     let symbols = meets::symbols(&scene, placed.drawing(), &drawing, &on_grid);
     problems.extend(symbols.iter().copied().map(Problem::Symbol));
+    let corners = meets::corners(&scene, &drawing);
+    problems.extend(corners.into_iter().map(|(a, b)| Problem::Corner(a, b)));
     match admit(on_grid) {
         Ok(admitted) => problems.extend(
             check(&admitted)
@@ -361,7 +365,7 @@ fn findings(
     let mut found: Vec<Diagnostic> = Vec::new();
     for problem in problems {
         let (a, b, what, amounts) = match *problem {
-            Problem::Merged(a, b) => (a, Some(b), None, None),
+            Problem::Merged(a, b) | Problem::Corner(a, b) => (a, Some(b), None, None),
             Problem::Head(a) | Problem::Symbol(a) => (a, None, None, None),
             Problem::Finding(f) => (f.a, f.b, Some(f.rule), Some((f.dx, f.dy))),
         };
@@ -379,6 +383,9 @@ fn findings(
                 "brings the symbol of {} onto its border or its text",
                 name(*n)
             ),
+            (Problem::Corner(..), _) => {
+                format!("draws {first} across the round corner of {second}")
+            }
             (_, Some(rule)) => format!(
                 "makes a {} finding: {}",
                 Code::of_rule(rule),
@@ -682,5 +689,50 @@ mod tests {
             }],
         };
         assert_eq!(meets::symbols(&boxed, &drawing, &drawing, &boxed), [0]);
+    }
+
+    /// What rounding pushes past the corner of a box is found: ink in the corner of the box is,
+    /// ink the round's own radius in is not, and a box inside with as round a corner is not.
+    #[test]
+    fn what_crosses_a_round_corner_is_found() {
+        let rect = |x0: i32, y0: i32, x1: i32, y1: i32| Rect { x0, y0, x1, y1 };
+        let item = |at: Rect| Item {
+            role: Role::Box,
+            rect: at,
+            slot: at,
+            parent: None,
+            edge: None,
+        };
+        let scene = Scene {
+            canvas: rect(0, 0, 100, 100),
+            clearance: 0,
+            items: vec![item(rect(0, 0, 80, 80)), item(rect(1, 1, 40, 40))],
+            edges: Vec::new(),
+            allows: Vec::new(),
+            strokes: Vec::new(),
+        };
+        let found = |inner: Rect, radius: i32| {
+            let op = |item, rect, radius| Op {
+                item,
+                kind: OpKind::Rect {
+                    rect,
+                    radius,
+                    fill: None,
+                    stroke: None,
+                },
+            };
+            let drawing = Drawing {
+                width: 100,
+                height: 100,
+                background: Rgb8 { r: 0, g: 0, b: 0 },
+                ops: vec![op(0, rect(0, 0, 80, 80), 20), op(1, inner, radius)],
+            };
+            meets::corners(&scene, &drawing)
+        };
+        assert_eq!(found(rect(1, 1, 40, 40), 0), [(1, 0)]);
+        assert_eq!(found(rect(6, 6, 40, 40), 0), []);
+        assert_eq!(found(rect(1, 1, 40, 40), 19), []);
+        // Past one straight side alone is the rectangles' to report.
+        assert_eq!(found(rect(1, 30, 40, 50), 0), []);
     }
 }

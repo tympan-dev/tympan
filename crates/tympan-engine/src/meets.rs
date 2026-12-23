@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use tympan_export::symbol_ink;
+use tympan_export::{glyph_ink, symbol_ink};
 use tympan_kernel::geom::{contains, gap_x, gap_y};
 use tympan_kernel::{Rect, Role, Scene};
 use tympan_model::drawing::{Drawing, OpKind};
@@ -76,6 +76,92 @@ pub(crate) fn symbols(
         }
     }
     found
+}
+
+/// What a drawing paints across the round corner of a box, as (what, the box): words, a symbol,
+/// or a box inside, whose own corner is round too.
+///
+/// A kit keeps its padding clear of the corner (K008). A container's own padding may still be
+/// short of that, and rounding radius, border and places to whole pixels may take back the little
+/// there was to spare, so both drawings are looked at.
+pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
+    let mut found = Vec::new();
+    for frame in &drawing.ops {
+        let OpKind::Rect {
+            rect,
+            radius,
+            stroke,
+            ..
+        } = &frame.kind
+        else {
+            continue;
+        };
+        let is_box = scene
+            .items
+            .get(frame.item)
+            .is_some_and(|i| i.role == Role::Box);
+        let border = stroke.map_or(0, |s| s.width);
+        let round = drawn_radius(*rect, *radius).saturating_sub(border);
+        if !is_box || round <= 0 {
+            continue;
+        }
+        let inner = Rect {
+            x0: rect.x0.saturating_add(border),
+            y0: rect.y0.saturating_add(border),
+            x1: rect.x1.saturating_sub(border),
+            y1: rect.y1.saturating_sub(border),
+        };
+        for op in &drawing.ops {
+            // What is painted, and how round its own corners are.
+            let painted = match &op.kind {
+                OpKind::Rect { rect, radius, .. } => Some((*rect, drawn_radius(*rect, *radius))),
+                OpKind::Outline { rect, .. } => Some((*rect, 0)),
+                OpKind::Glyphs { .. } | OpKind::Symbol { .. } => {
+                    glyph_ink(op).or_else(|| symbol_ink(op)).map(|ink| (ink, 0))
+                }
+                // Lines, heads and marks are the route's and the chart's, checked as such.
+                OpKind::Route { .. }
+                | OpKind::Head { .. }
+                | OpKind::Polygon { .. }
+                | OpKind::Rule { .. }
+                | OpKind::Line { .. }
+                | OpKind::Dot { .. } => None,
+            };
+            let Some((ink, own)) = painted else { continue };
+            if ink != *rect && contains(*rect, ink) && crosses(inner, round, ink, own) {
+                found.push((op.item, frame.item));
+            }
+        }
+    }
+    found
+}
+
+/// A corner radius as the SVG draws it: no more than half a side.
+fn drawn_radius(rect: Rect, radius: i32) -> i32 {
+    let half = |a: i32, b: i32| b.saturating_sub(a) >> 1;
+    radius
+        .min(half(rect.x0, rect.x1))
+        .min(half(rect.y0, rect.y1))
+        .max(0)
+}
+
+/// Whether a corner of `ink`, itself rounded by `own`, lies outside the round corner of `inner`.
+/// Past one straight side alone is for the rules of rectangles.
+fn crosses(inner: Rect, radius: i32, ink: Rect, own: i32) -> bool {
+    let radius = i64::from(radius.saturating_sub(own));
+    let out = |from_edge: i32| radius.saturating_sub(i64::from(from_edge)).max(0);
+    let left = out(ink.x0.saturating_sub(inner.x0));
+    let right = out(inner.x1.saturating_sub(ink.x1));
+    let top = out(ink.y0.saturating_sub(inner.y0));
+    let bottom = out(inner.y1.saturating_sub(ink.y1));
+    [(left, top), (right, top), (right, bottom), (left, bottom)]
+        .into_iter()
+        .any(|(dx, dy)| {
+            dx > 0
+                && dy > 0
+                && dx.saturating_mul(dx).saturating_add(dy.saturating_mul(dy))
+                    > radius.saturating_mul(radius)
+        })
 }
 
 /// The inside of the border of a box, which is painted within its rectangle.

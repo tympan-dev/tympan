@@ -615,24 +615,29 @@ pub fn snapped(drawing: &Drawing, canvas_width: i32, pixels: i32) -> Result<Draw
 fn text_ink(ops: &[Op]) -> BTreeMap<usize, Rect> {
     let mut ink: BTreeMap<usize, Rect> = BTreeMap::new();
     for op in ops {
-        let OpKind::Glyphs { line, origin, .. } = &op.kind else {
+        let Some(placed) = glyph_ink(op) else {
             continue;
-        };
-        let r = line.ink;
-        if r.x0 >= r.x1 || r.y0 >= r.y1 {
-            continue;
-        }
-        let placed = Rect {
-            x0: origin.x.saturating_add(r.x0),
-            y0: origin.y.saturating_add(r.y0),
-            x1: origin.x.saturating_add(r.x1),
-            y1: origin.y.saturating_add(r.y1),
         };
         ink.entry(op.item)
             .and_modify(|all| *all = union(*all, placed))
             .or_insert(placed);
     }
     ink
+}
+
+/// Where the glyphs of one line paint, if they paint.
+#[must_use]
+pub fn glyph_ink(op: &Op) -> Option<Rect> {
+    let OpKind::Glyphs { line, origin, .. } = &op.kind else {
+        return None;
+    };
+    let r = line.ink;
+    (r.x0 < r.x1 && r.y0 < r.y1).then(|| Rect {
+        x0: origin.x.saturating_add(r.x0),
+        y0: origin.y.saturating_add(r.y0),
+        x1: origin.x.saturating_add(r.x1),
+        y1: origin.y.saturating_add(r.y1),
+    })
 }
 
 /// A rectangle containing the ink of a symbol: its points, control points included, and half of
