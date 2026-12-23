@@ -12,6 +12,8 @@ use tympan_model::text::{FontInstance, TextError};
 
 use super::parse::{Class, Node};
 use super::{Formula, MathError, MathStyle, Set};
+mod constructs;
+
 use crate::face::Located;
 use crate::outline::Bounds;
 use crate::{Fonts, div_ceil, div_floor, first_missing, round_div, shape_buffer, to_i32};
@@ -23,6 +25,8 @@ struct Style {
     level: u8,
     /// Under something, where superscripts are raised less.
     cramped: bool,
+    /// Display style: larger fractions and operators, limits above and below.
+    display: bool,
 }
 
 impl Style {
@@ -30,6 +34,14 @@ impl Style {
         Style {
             level: self.level.saturating_add(1).min(2),
             cramped: self.cramped || cramped,
+            display: false,
+        }
+    }
+
+    fn cramped(self) -> Style {
+        Style {
+            cramped: true,
+            ..self
         }
     }
 }
@@ -64,6 +76,8 @@ struct Block {
     /// Characters standing on the line, one or a word of them, which scripts are placed on by
     /// the font's shifts alone: a `_2` sits as low after `\log` as after `x`.
     characters: bool,
+    /// A large operator, whose italic correction moves its subscript in.
+    large: bool,
 }
 
 impl Block {
@@ -228,10 +242,52 @@ impl Setter<'_> {
         Ok(ink.max(plain).max(1))
     }
 
+    /// Puts a glyph in `block` with its origin at (`x`, `y`), and covers its ink.
+    fn set_glyph(
+        &self,
+        block: &mut Block,
+        glyph: u16,
+        x: i64,
+        y: i64,
+        style: Style,
+    ) -> Result<(), MathError> {
+        let (em, upem) = (self.em(style), self.font.upem());
+        let (_, bounds) = self
+            .font
+            .draw(glyph)
+            .ok_or(TextError::BadFont(self.font.id()))?;
+        block.glyphs.push(Placed {
+            glyph,
+            x,
+            y,
+            size: em,
+        });
+        if let Some(b) = bounds {
+            let out = |units: i64, up: bool| {
+                let n = i128::from(units).saturating_mul(i128::from(em));
+                let d = i128::from(upem);
+                let v = if up { div_ceil(n, d) } else { div_floor(n, d) };
+                i64::try_from(v).unwrap_or(i64::MAX)
+            };
+            block.cover(Bar {
+                left: x.saturating_add(out(b.x_min, false)),
+                bottom: y.saturating_add(out(b.y_min, false)),
+                right: x.saturating_add(out(b.x_max, true)),
+                top: y.saturating_add(out(b.y_max, true)),
+            });
+        }
+        Ok(())
+    }
+
     /// `text` in one of the font's script forms, every character found.
     fn shape(&self, text: &str, form: u8) -> Result<Buffer, MathError> {
-        let features: Vec<Feature> = (form > 0)
-            .then(|| Feature::new("ssty", u32::from(form)))
+        self.shape_with(text, "ssty", u32::from(form))
+    }
+
+    /// `text` with one feature of the font set, or none when `value` is 0.
+    fn shape_with(&self, text: &str, tag: &str, value: u32) -> Result<Buffer, MathError> {
+        let features: Vec<Feature> = (value > 0)
+            .then(|| Feature::new(tag, value))
             .flatten()
             .into_iter()
             .collect();
@@ -258,7 +314,13 @@ impl Setter<'_> {
                     };
                     id(0)? == id(2)?
                 }
-                Node::Symbol { .. } | Node::Word { .. } | Node::Space(_) => false,
+                Node::Symbol { .. } | Node::Word { .. } | Node::Space(_) | Node::Display => false,
+                // Stretched and stacked signs have no heavier form either.
+                Node::Root { .. }
+                | Node::Fenced { .. }
+                | Node::Accent { .. }
+                | Node::Overline(_) => true,
+                Node::Operator { nucleus, .. } => matches!(**nucleus, Node::Symbol { .. }),
                 Node::Group(inner) => self.has_slim_sign(inner)?,
                 Node::Script { base, sub, sup } => {
                     let parts = [Some(base), sub.as_ref(), sup.as_ref()];
@@ -268,7 +330,9 @@ impl Setter<'_> {
                     }
                     found
                 }
-                Node::Frac { num, den } => self.has_slim_sign(num)? || self.has_slim_sign(den)?,
+                Node::Frac { num, den, .. } => {
+                    self.has_slim_sign(num)? || self.has_slim_sign(den)?
+                }
             };
             if slim {
                 return Ok(true);
@@ -316,26 +380,7 @@ impl Setter<'_> {
             let origin = pen.saturating_add(shift);
             let x = scaled(origin, em, upem);
             let y = scaled(i64::from(position.y_offset), em, upem);
-            block.glyphs.push(Placed {
-                glyph,
-                x,
-                y,
-                size: em,
-            });
-            if let Some(b) = bounds {
-                let out = |units: i64, up: bool| {
-                    let n = i128::from(units).saturating_mul(i128::from(em));
-                    let d = i128::from(upem);
-                    let v = if up { div_ceil(n, d) } else { div_floor(n, d) };
-                    i64::try_from(v).unwrap_or(i64::MAX)
-                };
-                block.cover(Bar {
-                    left: x.saturating_add(out(b.x_min, false)),
-                    bottom: y.saturating_add(out(b.y_min, false)),
-                    right: x.saturating_add(out(b.x_max, true)),
-                    top: y.saturating_add(out(b.y_max, true)),
-                });
-            }
+            self.set_glyph(&mut block, glyph, x, y, style)?;
             pen = pen.saturating_add(advance);
             block.italic = self
                 .italic_correction(leans)
@@ -356,16 +401,49 @@ impl Setter<'_> {
             }),
             Node::Group(nodes) => self.list(nodes, style),
             Node::Script { base, sub, sup } => {
-                self.script(base, sub.as_deref(), sup.as_deref(), style)
+                let (sub, sup) = (sub.as_deref(), sup.as_deref());
+                let stacked = if let Node::Operator {
+                    movable, limits, ..
+                } = **base
+                {
+                    limits.unwrap_or(movable && style.display)
+                } else {
+                    false
+                };
+                let base = self.node(base, style)?;
+                if stacked {
+                    self.limits(&base, sub, sup, style)
+                } else {
+                    self.script(&base, sub, sup, style)
+                }
             }
-            Node::Frac { num, den } => self.fraction(num, den, style),
+            Node::Frac { num, den, display } => {
+                let style = Style {
+                    display: display.unwrap_or(style.display),
+                    ..style
+                };
+                self.fraction(num, den, style)
+            }
+            Node::Root { degree, body } => self.root(degree.as_deref(), body, style),
+            Node::Operator { nucleus, .. } => {
+                if let Node::Symbol { c, .. } = **nucleus {
+                    self.large(c, style)
+                } else {
+                    self.node(nucleus, style)
+                }
+            }
+            Node::Fenced { left, body, right } => self.fenced(*left, body, *right, style),
+            Node::Accent { mark, body } => self.accent(*mark, body, style),
+            Node::Overline(body) => self.overline(body, style),
+            Node::Display => Ok(Block::default()),
         }
     }
 
-    fn list(&self, nodes: &[Node], style: Style) -> Result<Block, MathError> {
+    fn list(&self, nodes: &[Node], mut style: Style) -> Result<Block, MathError> {
         let mut all = Block::default();
         let mut before: Option<Class> = None;
         for (index, node) in nodes.iter().enumerate() {
+            style.display |= *node == Node::Display;
             let Some(mut class) = class_of(node) else {
                 all.append(&self.node(node, style)?);
                 continue;
@@ -392,25 +470,33 @@ impl Setter<'_> {
             let block = self.node(node, style)?;
             all.append(&block);
             // A leaning letter takes its italic correction with it, as TeX sets it; a script
-            // places itself by it instead.
-            all.width = all.width.saturating_add(block.italic);
+            // places itself by it instead, and a large sign keeps it for its subscript.
+            if !block.large {
+                all.width = all.width.saturating_add(block.italic);
+            }
             before = Some(class);
         }
         all.characters = nodes.iter().all(|node| match node {
-            Node::Symbol { .. } | Node::Word { .. } | Node::Space(_) => true,
-            Node::Group(_) | Node::Script { .. } | Node::Frac { .. } => false,
+            Node::Symbol { .. } | Node::Word { .. } | Node::Space(_) | Node::Display => true,
+            Node::Operator { nucleus, .. } => matches!(**nucleus, Node::Word { .. }),
+            Node::Group(_)
+            | Node::Script { .. }
+            | Node::Frac { .. }
+            | Node::Root { .. }
+            | Node::Fenced { .. }
+            | Node::Accent { .. }
+            | Node::Overline(_) => false,
         });
         Ok(all)
     }
 
     fn script(
         &self,
-        base: &Node,
+        base: &Block,
         sub: Option<&Node>,
         sup: Option<&Node>,
         style: Style,
     ) -> Result<Block, MathError> {
-        let base = self.node(base, style)?;
         let above = sup
             .map(|node| self.node(node, style.script(false)))
             .transpose()?;
@@ -464,17 +550,22 @@ impl Setter<'_> {
         }
 
         let mut all = Block::default();
-        all.append(&base);
+        all.append(base);
         let start = all.width;
+        // A letter's correction moves its superscript out; a large sign's, its subscript in.
+        let (out, back) = if base.large {
+            (0, base.italic)
+        } else {
+            (base.italic, 0)
+        };
         let mut widest = 0;
         if let (Some(sup), Some(up)) = (&above, up) {
-            let x = start.saturating_add(base.italic);
-            all.place(sup, x, up);
-            widest = sup.width.saturating_add(base.italic);
+            all.place(sup, start.saturating_add(out), up);
+            widest = sup.width.saturating_add(out);
         }
         if let (Some(sub), Some(down)) = (&below, down) {
-            all.place(sub, start, down.saturating_neg());
-            widest = widest.max(sub.width);
+            all.place(sub, start.saturating_sub(back), down.saturating_neg());
+            widest = widest.max(sub.width.saturating_sub(back));
         }
         all.width = start
             .saturating_add(widest)
@@ -483,8 +574,20 @@ impl Setter<'_> {
     }
 
     fn fraction(&self, num: &[Node], den: &[Node], style: Style) -> Result<Block, MathError> {
-        let top = self.list(num, style.script(false))?;
-        let bottom = self.list(den, style.script(true))?;
+        // In display style the parts keep the line's size.
+        let part = |cramped: bool| {
+            if style.display {
+                Style {
+                    cramped: style.cramped || cramped,
+                    display: false,
+                    ..style
+                }
+            } else {
+                style.script(cramped)
+            }
+        };
+        let top = self.list(num, part(false))?;
+        let bottom = self.list(den, part(true))?;
         let c = &self.constants;
         let value = |record: &skrifa::raw::tables::math::MathValueRecord| {
             self.at(record.value().to_i16(), style)
@@ -493,14 +596,29 @@ impl Setter<'_> {
         let thickness = self.thickness(style)?;
         let low = axis.saturating_sub(thickness.checked_div(2).unwrap_or(0));
         let high = low.saturating_add(thickness);
-        let up = value(c.fraction_numerator_shift_up()).max(
-            high.saturating_add(value(c.fraction_numerator_gap_min()))
+        let (rise, above, fall, under) = if style.display {
+            (
+                c.fraction_numerator_display_style_shift_up(),
+                c.fraction_num_display_style_gap_min(),
+                c.fraction_denominator_display_style_shift_down(),
+                c.fraction_denom_display_style_gap_min(),
+            )
+        } else {
+            (
+                c.fraction_numerator_shift_up(),
+                c.fraction_numerator_gap_min(),
+                c.fraction_denominator_shift_down(),
+                c.fraction_denominator_gap_min(),
+            )
+        };
+        let up = value(rise).max(
+            high.saturating_add(value(above))
                 .saturating_add(top.depth()),
         );
-        let down = value(c.fraction_denominator_shift_down()).max(
+        let down = value(fall).max(
             bottom
                 .height()
-                .saturating_add(value(c.fraction_denominator_gap_min()))
+                .saturating_add(value(under))
                 .saturating_sub(low),
         );
 
@@ -536,7 +654,10 @@ fn class_of(node: &Node) -> Option<Class> {
         Node::Space(_) => None,
         Node::Group(_) => Some(Class::Ord),
         Node::Script { base, .. } => class_of(base).or(Some(Class::Ord)),
-        Node::Frac { .. } => Some(Class::Inner),
+        Node::Operator { nucleus, .. } => class_of(nucleus),
+        Node::Root { .. } | Node::Accent { .. } | Node::Overline(_) => Some(Class::Ord),
+        Node::Frac { .. } | Node::Fenced { .. } => Some(Class::Inner),
+        Node::Display => None,
     }
 }
 
@@ -552,7 +673,7 @@ fn space(left: Class, right: Class, level: u8) -> i32 {
         return always;
     }
     match (left, right) {
-        (Punct, _) | (Ord | Close | Inner, Inner) | (Inner, Ord | Open | Punct) => 3,
+        (Punct, _) | (Ord | Op | Close | Inner, Inner) | (Inner, Ord | Open | Punct) => 3,
         (Bin, Ord | Op | Open | Inner) | (Ord | Close | Inner, Bin) => 4,
         (Rel, Ord | Op | Open | Inner) | (Ord | Op | Close | Inner, Rel) => 5,
         _ => 0,
@@ -596,6 +717,7 @@ pub(super) fn set(fonts: &Fonts, nodes: &[Node], style: &MathStyle) -> Result<Fo
         Style {
             level: 0,
             cramped: false,
+            display: false,
         },
     )?;
 

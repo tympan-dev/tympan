@@ -5,7 +5,10 @@ use std::ops::Range;
 
 use tympan_model::near;
 
-use super::symbols::{self, Alphabet, OPERATORS, SPACES, SYMBOLS, TAKING, Unsupported};
+use super::symbols::{
+    self, ACCENTS, Alphabet, LARGE, LIMITED, OPERATORS, SPACES, SWITCHES, SYMBOLS, TAKING,
+    Unsupported,
+};
 
 /// How many groups, scripts and fractions may sit inside one another.
 const DEPTH: usize = 16;
@@ -52,8 +55,38 @@ pub(crate) enum Node {
         sub: Option<Box<Node>>,
         sup: Option<Box<Node>>,
     },
-    /// `\frac{..}{..}`.
-    Frac { num: Vec<Node>, den: Vec<Node> },
+    /// `\frac{..}{..}`; `display` is set by `\dfrac` and `\tfrac`.
+    Frac {
+        num: Vec<Node>,
+        den: Vec<Node>,
+        display: Option<bool>,
+    },
+    /// `\sqrt[degree]{body}`.
+    Root {
+        degree: Option<Vec<Node>>,
+        body: Vec<Node>,
+    },
+    /// A named or large operator, whose scripts may go under and over it.
+    Operator {
+        /// A [`Node::Word`], or the [`Node::Symbol`] of a large operator.
+        nucleus: Box<Node>,
+        /// Scripts go under and over it in display style.
+        movable: bool,
+        /// Set by `\limits` and `\nolimits`.
+        limits: Option<bool>,
+    },
+    /// `\left..\right`; a delimiter written `.` is none.
+    Fenced {
+        left: Option<char>,
+        body: Vec<Node>,
+        right: Option<char>,
+    },
+    /// A mark over its argument.
+    Accent { mark: char, body: Vec<Node> },
+    /// A rule over its argument.
+    Overline(Vec<Node>),
+    /// `\displaystyle`: what follows in the group is in display style.
+    Display,
 }
 
 /// Why a label's math was refused.
@@ -79,6 +112,10 @@ pub enum Fault {
     Unpaired,
     /// `$$..$$`.
     Display,
+    /// `\left` without `\right`, or the reverse.
+    Fence,
+    /// `\limits` with no operator before it.
+    Limits,
 }
 
 /// A [`Fault`] and the bytes it is at.
@@ -142,6 +179,9 @@ impl Refusal {
             }
             Fault::Unpaired => "this `$` has no partner; `\\$` is a dollar sign.".to_owned(),
             Fault::Display => "`$$` is not supported; write `$..$`.".to_owned(),
+            Fault::Fence if at == "\\left" => "`\\left` has no `\\right`.".to_owned(),
+            Fault::Fence => "`\\right` has no `\\left`.".to_owned(),
+            Fault::Limits => format!("`{at}` follows no operator."),
         }
     }
 
@@ -163,7 +203,9 @@ impl Refusal {
             | Fault::DoubleScript
             | Fault::Argument
             | Fault::Control
-            | Fault::TooLarge => return None,
+            | Fault::TooLarge
+            | Fault::Fence
+            | Fault::Limits => return None,
         };
         let mut fixed = text.to_owned();
         fixed.replace_range(self.span.clone(), &with);
@@ -188,9 +230,20 @@ fn commands_like(name: &str) -> impl Iterator<Item = &'static str> {
         .chain(SPACES.iter().map(|(name, _)| *name))
         .chain(OPERATORS.iter().copied())
         .chain(TAKING.iter().copied())
+        .chain(LARGE.iter().map(|(name, ..)| *name))
+        .chain(ACCENTS.iter().map(|(name, _)| *name))
+        .chain(SWITCHES.iter().copied())
         .filter(move |known| {
             !known.is_empty() && known.starts_with(|c: char| c.is_ascii_uppercase()) == capital
         })
+}
+
+fn operator(nucleus: Node, movable: bool) -> Node {
+    Node::Operator {
+        nucleus: Box::new(nucleus),
+        movable,
+        limits: None,
+    }
 }
 
 /// A formula as read: its tree, and the runs of plain letters that look like words.
@@ -216,8 +269,12 @@ pub(crate) fn parse(source: &str) -> Result<Parsed, Refusal> {
             Fault::Control,
         ));
     }
-    let nodes = reader.list(0)?;
+    let nodes = reader.list(0, None)?;
     if reader.peek().is_some() {
+        if reader.at_command("right") {
+            let end = reader.at.saturating_add("\\right".len());
+            return Err(Refusal::new(reader.at, end, Fault::Fence));
+        }
         return Err(reader.here(Fault::Unbalanced));
     }
     let words = reader
@@ -260,11 +317,35 @@ impl Reader<'_> {
         }
     }
 
-    /// Atoms up to the end or an unopened `}`.
-    fn list(&mut self, depth: usize) -> Result<Vec<Node>, Refusal> {
+    /// Whether `\name`, and no longer name, is what comes next.
+    fn at_command(&self, name: &str) -> bool {
+        self.source
+            .get(self.at..)
+            .and_then(|rest| rest.strip_prefix('\\'))
+            .and_then(|rest| rest.strip_prefix(name))
+            .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphabetic()))
+    }
+
+    /// Atoms up to the end, an unopened `}`, a `\right` or the `stop` character.
+    fn list(&mut self, depth: usize, stop: Option<char>) -> Result<Vec<Node>, Refusal> {
         let mut nodes: Vec<Node> = Vec::new();
         loop {
             self.blanks();
+            if self.at_command("right") || stop.is_some() && self.peek() == stop {
+                return Ok(nodes);
+            }
+            let forced = [("limits", true), ("nolimits", false)]
+                .into_iter()
+                .find(|(name, _)| self.at_command(name));
+            if let Some((name, over)) = forced {
+                let start = self.at;
+                self.at = start.saturating_add(name.len()).saturating_add(1);
+                match nodes.last_mut() {
+                    Some(Node::Operator { limits, .. }) => *limits = Some(over),
+                    _ => return Err(Refusal::new(start, self.at, Fault::Limits)),
+                }
+                continue;
+            }
             match self.peek() {
                 None | Some('}') => return Ok(nodes),
                 Some('^' | '_' | '\'') => {
@@ -333,7 +414,7 @@ impl Reader<'_> {
         };
         match c {
             '{' => {
-                let nodes = self.list(depth.saturating_add(1))?;
+                let nodes = self.list(depth.saturating_add(1), None)?;
                 if self.bump() != Some('}') {
                     return Err(Refusal::new(
                         start,
@@ -393,6 +474,10 @@ impl Reader<'_> {
                     c: '}',
                     class: Class::Close,
                 }),
+                Some('|') => Ok(Node::Symbol {
+                    c: '\u{2016}',
+                    class: Class::Ord,
+                }),
                 Some(c @ ('$' | '%' | '#' | '&' | '_')) => Ok(Node::Symbol {
                     c,
                     class: Class::Ord,
@@ -413,25 +498,54 @@ impl Reader<'_> {
         if let Some(alphabet) = alphabet {
             return self.in_alphabet(alphabet, start, depth);
         }
-        if name == "frac" {
+        if let "frac" | "dfrac" | "tfrac" = name {
+            let display = match name {
+                "dfrac" => Some(true),
+                "tfrac" => Some(false),
+                _ => None,
+            };
             let num = self.group(depth, start)?;
             let den = self.group(depth, start)?;
-            return Ok(Node::Frac { num, den });
+            return Ok(Node::Frac { num, den, display });
+        }
+        if name == "sqrt" {
+            return self.root(start, depth);
+        }
+        if name == "overline" {
+            return Ok(Node::Overline(self.group(depth, start)?));
+        }
+        if let Some((_, mark)) = ACCENTS.iter().find(|(known, _)| *known == name) {
+            let body = self.group(depth, start)?;
+            return Ok(Node::Accent { mark: *mark, body });
+        }
+        if let Some((_, c, movable)) = LARGE.iter().find(|(known, ..)| *known == name) {
+            let nucleus = Node::Symbol {
+                c: *c,
+                class: Class::Op,
+            };
+            return Ok(operator(nucleus, *movable));
+        }
+        if name == "left" {
+            return self.fenced(start, depth);
+        }
+        if name == "displaystyle" {
+            return Ok(Node::Display);
         }
         if name == "text" || name == "operatorname" {
             let text = self.literal(start)?;
-            let class = if name == "text" {
-                Class::Ord
-            } else {
-                Class::Op
-            };
-            return Ok(Node::Word { text, class });
+            if name == "text" {
+                let class = Class::Ord;
+                return Ok(Node::Word { text, class });
+            }
+            let class = Class::Op;
+            return Ok(operator(Node::Word { text, class }, false));
         }
         if OPERATORS.contains(&name) {
-            return Ok(Node::Word {
+            let word = Node::Word {
                 text: name.to_owned(),
                 class: Class::Op,
-            });
+            };
+            return Ok(operator(word, LIMITED.contains(&name)));
         }
         if let Some((_, mu)) = SPACES.iter().find(|(known, _)| *known == name) {
             return Ok(Node::Space(*mu));
@@ -469,8 +583,91 @@ impl Reader<'_> {
             | Node::Word { .. }
             | Node::Space(_)
             | Node::Script { .. }
-            | Node::Frac { .. }) => vec![node],
+            | Node::Frac { .. }
+            | Node::Root { .. }
+            | Node::Operator { .. }
+            | Node::Fenced { .. }
+            | Node::Accent { .. }
+            | Node::Overline(_)
+            | Node::Display) => vec![node],
         })
+    }
+
+    fn root(&mut self, start: usize, depth: usize) -> Result<Node, Refusal> {
+        self.blanks();
+        let degree = if self.peek() == Some('[') {
+            let open = self.at;
+            self.bump();
+            let nodes = self.list(depth.saturating_add(1), Some(']'))?;
+            if self.bump() != Some(']') {
+                return Err(Refusal::new(
+                    open,
+                    open.saturating_add(1),
+                    Fault::Unbalanced,
+                ));
+            }
+            Some(nodes)
+        } else {
+            None
+        };
+        let body = self.group(depth, start)?;
+        Ok(Node::Root { degree, body })
+    }
+
+    /// What `\left` at `start` opens, up to and with its `\right`.
+    fn fenced(&mut self, start: usize, depth: usize) -> Result<Node, Refusal> {
+        let asked = self.at;
+        let left = self.delimiter(start)?;
+        self.atoms = self.atoms.saturating_add(1);
+        if depth > DEPTH {
+            return Err(Refusal::new(start, asked, Fault::TooLarge));
+        }
+        let body = self.list(depth.saturating_add(1), None)?;
+        if !self.at_command("right") {
+            return Err(Refusal::new(start, asked, Fault::Fence));
+        }
+        let closing = self.at;
+        self.at = closing.saturating_add("\\right".len());
+        let right = self.delimiter(closing)?;
+        Ok(Node::Fenced { left, body, right })
+    }
+
+    /// The delimiter after the `\left` or `\right` at `asked`; `None` for `.`.
+    fn delimiter(&mut self, asked: usize) -> Result<Option<char>, Refusal> {
+        let missing = Refusal::new(asked, self.at, Fault::Argument);
+        self.blanks();
+        Ok(Some(match self.bump() {
+            Some('.') => return Ok(None),
+            Some(c @ ('(' | ')' | '[' | ']' | '|')) => c,
+            Some('<') => '\u{27e8}',
+            Some('>') => '\u{27e9}',
+            Some('\\') => {
+                let from = self.at;
+                while self.peek().is_some_and(|c| c.is_ascii_alphabetic()) {
+                    self.bump();
+                }
+                if self.at == from {
+                    match self.bump() {
+                        Some(c @ ('{' | '}')) => c,
+                        Some('|') => '\u{2016}',
+                        _ => return Err(missing),
+                    }
+                } else {
+                    match self.source.get(from..self.at).unwrap_or_default() {
+                        "langle" => '\u{27e8}',
+                        "rangle" => '\u{27e9}',
+                        "lfloor" => '\u{230a}',
+                        "rfloor" => '\u{230b}',
+                        "lceil" => '\u{2308}',
+                        "rceil" => '\u{2309}',
+                        "vert" => '|',
+                        "Vert" => '\u{2016}',
+                        _ => return Err(missing),
+                    }
+                }
+            }
+            _ => return Err(missing),
+        }))
     }
 
     /// The braces of `\text` and `\operatorname`, taken as written.
@@ -522,7 +719,17 @@ mod tests {
                     Node::Symbol { c, .. } => out.push(*c),
                     Node::Word { text, .. } => out.push_str(text),
                     Node::Group(nodes) => walk(nodes, out),
-                    Node::Space(_) | Node::Script { .. } | Node::Frac { .. } => {}
+                    Node::Operator { nucleus, .. } => {
+                        walk(std::slice::from_ref(&**nucleus), out);
+                    }
+                    Node::Space(_)
+                    | Node::Script { .. }
+                    | Node::Frac { .. }
+                    | Node::Root { .. }
+                    | Node::Fenced { .. }
+                    | Node::Accent { .. }
+                    | Node::Overline(_)
+                    | Node::Display => {}
                 }
             }
         }
@@ -580,9 +787,14 @@ mod tests {
         assert_eq!(refused("50%"), ("%", Bare));
         assert_eq!(refused("a\u{c}rac"), ("\u{c}", Control));
         assert_eq!(
-            refused("\\sqrt{x}"),
-            ("\\sqrt", Fault::Unsupported(Unsupported::NotYet))
+            refused("\\underline{x}"),
+            ("\\underline", Fault::Unsupported(Unsupported::NotYet))
         );
+        assert_eq!(refused("\\left( x"), ("\\left", Fault::Fence));
+        assert_eq!(refused("x \\right)"), ("\\right", Fault::Fence));
+        assert_eq!(refused("\\left x"), ("\\left", Argument));
+        assert_eq!(refused("x\\limits_1"), ("\\limits", Fault::Limits));
+        assert_eq!(refused("\\sqrt[3{x}"), ("[", Unbalanced));
         assert_eq!(
             refused("\\begin{matrix}"),
             ("\\begin", Fault::Unsupported(Unsupported::Environment))

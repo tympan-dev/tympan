@@ -103,6 +103,13 @@ impl<'a> Located<'a> {
         Some((above.max(0), below.max(0)))
     }
 
+    /// The glyph's advance in font units, rounded up.
+    pub(crate) fn advance(&self, glyph: u16) -> Option<i64> {
+        let metrics = self.tables.glyph_metrics(Size::unscaled(), self.location());
+        let width = metrics.advance_width(GlyphId::from(glyph))?;
+        Some(i64::from(outline::whole(width.ceil())?))
+    }
+
     /// The glyph's path and the box of its points; no box for a blank glyph.
     pub(crate) fn draw(&self, glyph: u16) -> Option<(Outline, Option<Bounds>)> {
         let glyph = self.tables.outline_glyphs().get(GlyphId::from(glyph))?;

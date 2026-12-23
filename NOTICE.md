@@ -26,12 +26,12 @@ The Noto Sans Math subset is `ofl/notosansmath/NotoSansMath-Regular.ttf` of the 
 commit `823468bd7825152bce2b8fd2cf740432ad2fce8d`, cut with fontTools 4.69.1:
 
 ```text
-pyftsubset NotoSansMath-Regular.ttf --layout-features=ssty --no-hinting --desubroutinize \
+pyftsubset NotoSansMath-Regular.ttf --layout-features=ssty,dtls --no-hinting --desubroutinize \
   --drop-tables+=GPOS,GDEF --unicodes=0020-007E,00A0-00FF,0300-036F,0391-03F6,2010-2027,\
-2032-2037,2102-214B,2190-21FF,2200-22FF,2308-230B,2320-2321,2329-232A,239B-23B7,27E8-27FF,\
+2032-2037,20D0-20F0,2102-214B,2190-21FF,2200-22FF,2308-230B,2320-2321,2329-232A,239B-23B7,27E8-27FF,\
 2A00-2A06,1D400-1D7FF
 3f495fe933c06786e4d5f6d86b8ee70b6753a68ee3b9d87528726de0f6e2c47d  NotoSansMath-Regular.ttf
-eaf7a758ff45a3ed1894c8b54226d39fac704634b79401c12eb35bb40215c991  NotoSansMath-subset.ttf
+7026fb4a7b277bb1694b151ffec3c3c574c03ce88b628d7ece78d6ff7809c3e6  NotoSansMath-subset.ttf
 ```
 
 The OKLab conversion in `crates/tympan-kit/src/color.rs` uses the matrices Björn Ottosson

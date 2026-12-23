@@ -74,7 +74,7 @@ fn points(glyph: u16, size: i32) -> Vec<(f32, f32)> {
     points.0
 }
 
-const FORMULAS: [&str; 16] = [
+const FORMULAS: [&str; 23] = [
     "x^2 + y^2 = r^2",
     "e^{-kt}",
     "T_\\infty + \\Delta T\\,e^{-kt}",
@@ -91,6 +91,13 @@ const FORMULAS: [&str; 16] = [
     "\\forall x \\in \\mathbb{R} \\setminus \\{0\\},\\ldots",
     "\\mathcal{L}(\\theta) \\propto \\hbar\\ell\\nabla^2",
     "\\mathbf{v} = \\text{per day} \\iff \\neg p",
+    "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+    "\\sqrt[3]{x+y}",
+    "\\displaystyle \\sum_{i=1}^{n} x_i = \\int_0^1 f\\,dx",
+    "\\displaystyle \\lim_{n \\to \\infty} \\prod\\limits_{k} a_k",
+    "\\left\\{ \\frac{\\dfrac{a}{b}}{\\dfrac{c}{\\dfrac{d}{e}}} \\right\\}",
+    "\\sqrt{\\dfrac{\\dfrac{a}{b}}{\\dfrac{c}{\\dfrac{d}{e}}}}",
+    "\\hat{i} + \\vec{AB} + \\overline{z+1} + \\bar{X}_i^2",
 ];
 
 #[test]
@@ -175,6 +182,8 @@ fn the_font_has_every_name_in_every_alphabet() {
     let latin = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     let greek = "\\alpha\\beta\\gamma\\delta\\epsilon\\varepsilon\\zeta\\eta\\theta\\vartheta\\iota\\kappa\\lambda\\mu\\nu\\xi\\pi\\rho\\varrho\\sigma\\varsigma\\tau\\upsilon\\phi\\varphi\\chi\\psi\\omega\\Gamma\\Delta\\Theta\\Lambda\\Xi\\Pi\\Sigma\\Upsilon\\Phi\\Psi\\Omega\\partial";
     let signs = "\\pm\\mp\\times\\cdot\\div\\circ\\le\\ge\\ne\\approx\\equiv\\sim\\simeq\\cong\\propto\\ll\\gg\\to\\leftarrow\\leftrightarrow\\Rightarrow\\Leftarrow\\iff\\mapsto\\in\\notin\\ni\\subset\\subseteq\\supset\\supseteq\\cup\\cap\\setminus\\emptyset\\forall\\exists\\neg\\wedge\\vee\\oplus\\otimes\\perp\\parallel\\angle\\infty\\nabla\\degree\\prime\\ldots\\cdots\\hbar\\ell";
+    set(r"\sum\prod\int\oint\hat a\tilde a\bar a\dot a\ddot a\vec a\sqrt a");
+    set(r"\left\langle\lfloor\lceil\vert\Vert\|\rceil\rfloor\right\rangle");
     for alphabet in ["mathrm", "mathit", "mathbf", "mathbb", "mathcal", "text"] {
         set(&format!("\\{alphabet}{{{latin}}}"));
     }
@@ -270,6 +279,10 @@ fn a_sign_without_a_heavier_form_keeps_every_sign_of_its_formula_regular() {
     // `a = b`: the sign is the second glyph.
     assert!(glyphs("a = b", true)[1] != glyphs("a = b", false)[1]);
     for source in [
+        "a = \\sqrt{b}",
+        "a = \\sum b",
+        "a = \\hat{b}",
+        "a = \\left(b\\right)",
         "a = b \\approx c",
         "a = \\frac{b \\approx c}{2}",
         "a = x^{\\approx}",
@@ -300,6 +313,112 @@ fn a_leaning_letter_keeps_clear_of_the_next() {
         };
         let gap = edge(second, f32::min, f32::MAX) - edge(first, f32::max, f32::MIN);
         assert!(gap > 0.0, "{source}: overlap by {}", -gap);
+    }
+}
+
+/// The height of a glyph's ink.
+fn reach(g: &tympan_text::math::Set) -> f32 {
+    let (low, high) = points(g.glyph, g.size)
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(low, high), (_, y)| {
+            (low.min(*y), high.max(*y))
+        });
+    high - low
+}
+
+#[test]
+fn delimiters_and_roots_grow_to_hold_what_is_in_them() {
+    // One letter, a fraction, and a stack of them past every drawn variant.
+    let bodies = [
+        r"x",
+        r"\dfrac{a}{b}",
+        r"\dfrac{\dfrac{a}{b}}{\dfrac{c}{\dfrac{d}{\dfrac{e}{f}}}}",
+    ];
+    for body in bodies {
+        let inner = set(body);
+        let inside = (inner.ascent + inner.descent) as f32;
+        for (open, close) in [
+            ("(", ")"),
+            ("[", "]"),
+            (r"\{", r"\}"),
+            ("|", "|"),
+            (r"\langle", r"\rangle"),
+            (r"\lfloor", r"\rceil"),
+        ] {
+            let formula = set(&format!(r"\left{open} {body} \right{close}"));
+            let span = (formula.ascent + formula.descent) as f32;
+            assert!(span >= inside * 0.85, "{open} {body}: {span} of {inside}");
+        }
+        let root = set(&format!(r"\sqrt{{{body}}}"));
+        let Some(rule) = root.rules.last() else {
+            panic!("no rule over {body}");
+        };
+        assert!(rule.y0 < -inner.ascent, "the rule is above {body}");
+        assert!(
+            root.descent >= inner.descent,
+            "the sign reaches under {body}"
+        );
+    }
+    // A delimiter written `.` is none.
+    assert_eq!(set(r"\left. x \right|").glyphs.len(), 2);
+}
+
+#[test]
+fn limits_go_over_and_under_in_display_style_or_when_asked() {
+    // Whether the superscript starts before the operator ends, so over it rather than beside.
+    let over = |source: &str| {
+        let formula = set(source);
+        let Some(last) = formula.glyphs.last() else {
+            panic!("{source}");
+        };
+        assert!(last.y < 0, "{source}: the superscript is up");
+        let operator = set(source.trim_end_matches("^n").trim_end_matches("\\nolimits"));
+        last.x < operator.advance.saturating_sub(100)
+    };
+    for stacked in [
+        r"\displaystyle \sum^n",
+        r"\sum\limits^n",
+        r"\displaystyle \lim^n",
+        r"\int\limits^n",
+    ] {
+        assert!(over(stacked), "{stacked}");
+    }
+    for beside in [
+        r"\sum^n",
+        r"\displaystyle \sum\nolimits^n",
+        r"\displaystyle \int^n",
+        r"\displaystyle \log^n",
+    ] {
+        assert!(!over(beside), "{beside}");
+    }
+    let tall = |source: &str| reach(&set(source).glyphs[0]);
+    assert!(tall(r"\displaystyle \sum") > tall(r"\sum") * 1.3);
+    // `\dfrac` and `\tfrac` choose for themselves.
+    assert_eq!(set(r"\dfrac12").glyphs[0].size, EM);
+    assert_eq!(set(r"\displaystyle \tfrac12").glyphs[0].size, 600);
+}
+
+#[test]
+fn an_accent_sits_over_its_letter_and_takes_its_dot() {
+    let glyphs = |source: &str| set(source).glyphs;
+    assert!(glyphs(r"\hat{i}")[0].glyph != glyphs("i")[0].glyph);
+    assert_eq!(glyphs(r"\hat{x}")[0].glyph, glyphs("x")[0].glyph);
+    for source in [r"\hat{x}", r"\hat{A}", r"\bar{f}", r"\vec{v}"] {
+        let formula = set(source);
+        let [letter, mark] = formula.glyphs[..] else {
+            panic!("{source}");
+        };
+        let low = |g: tympan_text::math::Set| {
+            points(g.glyph, g.size)
+                .iter()
+                .fold(f32::MAX, |low, (_, y)| {
+                    low.min(g.y.saturating_neg() as f32 + y)
+                })
+        };
+        let top = points(letter.glyph, letter.size)
+            .iter()
+            .fold(f32::MIN, |top, (_, y)| top.max(*y));
+        assert!(low(mark) > top, "{source}: the mark meets the letter");
     }
 }
 

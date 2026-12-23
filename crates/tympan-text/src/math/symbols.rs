@@ -112,6 +112,14 @@ pub(crate) const SYMBOLS: &[(&str, char, Class)] = {
         ("prime", '\u{2032}', Ord),
         ("hbar", '\u{210f}', Ord),
         ("ell", '\u{2113}', Ord),
+        ("langle", '\u{27e8}', Open),
+        ("rangle", '\u{27e9}', Close),
+        ("lfloor", '\u{230a}', Open),
+        ("rfloor", '\u{230b}', Close),
+        ("lceil", '\u{2308}', Open),
+        ("rceil", '\u{2309}', Close),
+        ("vert", '|', Ord),
+        ("Vert", '\u{2016}', Ord),
         ("ldots", '\u{2026}', Inner),
         ("cdots", '\u{22ef}', Inner),
         // Signs that are typed, with no name of their own here.
@@ -138,9 +146,37 @@ pub(crate) const OPERATORS: &[&str] = &[
     "sin", "cos", "tan", "log", "ln", "exp", "min", "max", "lim", "det", "gcd",
 ];
 
+/// Those of [`OPERATORS`] whose scripts go under and over them in display style.
+pub(crate) const LIMITED: &[&str] = &["min", "max", "lim", "det", "gcd"];
+
+/// The large operators, and whether their scripts go under and over them in display style.
+pub(crate) const LARGE: &[(&str, char, bool)] = &[
+    ("sum", '\u{2211}', true),
+    ("prod", '\u{220f}', true),
+    ("int", '\u{222b}', false),
+    ("oint", '\u{222e}', false),
+];
+
+/// The accents, and the mark each puts over its argument.
+pub(crate) const ACCENTS: &[(&str, char)] = &[
+    ("hat", '\u{302}'),
+    ("tilde", '\u{303}'),
+    ("bar", '\u{304}'),
+    ("dot", '\u{307}'),
+    ("ddot", '\u{308}'),
+    ("vec", '\u{20d7}'),
+];
+
+/// The commands that stand alone and are not a symbol.
+pub(crate) const SWITCHES: &[&str] = &["left", "right", "limits", "nolimits", "displaystyle"];
+
 /// The commands that take an argument.
 pub(crate) const TAKING: &[&str] = &[
     "frac",
+    "dfrac",
+    "tfrac",
+    "sqrt",
+    "overline",
     "text",
     "operatorname",
     "mathrm",
@@ -156,7 +192,7 @@ pub(crate) const SPACES: &[(&str, i32)] = &[("quad", 18), ("qquad", 36)];
 /// Why something LaTeX knows is refused.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Unsupported {
-    /// Roots, large operators, delimiters that grow and accents: a later step.
+    /// Math that may come later.
     NotYet,
     /// Matrices, cases and alignment.
     Environment,
@@ -170,10 +206,9 @@ pub enum Unsupported {
 
 pub(crate) fn unsupported(name: &str) -> Option<Unsupported> {
     match name {
-        "dfrac" | "tfrac" | "sqrt" | "sum" | "prod" | "int" | "oint" | "limits" | "nolimits"
-        | "displaystyle" | "left" | "right" | "hat" | "bar" | "vec" | "tilde" | "dot" | "ddot"
-        | "overline" | "underline" | "langle" | "rangle" | "lfloor" | "rfloor" | "lceil"
-        | "rceil" => Some(Unsupported::NotYet),
+        "underline" | "widehat" | "widetilde" | "overrightarrow" | "middle" | "binom" | "iint"
+        | "iiint" | "bigcup" | "bigcap" | "bigoplus" | "coprod" | "big" | "Big" | "bigl"
+        | "bigr" => Some(Unsupported::NotYet),
         "begin" | "end" | "matrix" | "pmatrix" | "cases" | "substack" => {
             Some(Unsupported::Environment)
         }
