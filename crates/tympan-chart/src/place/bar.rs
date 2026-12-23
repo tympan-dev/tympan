@@ -710,6 +710,7 @@ fn drawn(
     };
     // Room at the sides.
     let mut ticks = Vec::new();
+    let mut axis = Vec::new();
     let (mut low_end, mut high_end) = (low, high);
     let from = chart.y.from.as_ref().map(|n| n.value.parts());
     let to = chart.y.to.as_ref().map(|n| n.value.parts());
@@ -730,6 +731,7 @@ fn drawn(
             let mut written = set(&sheet, &text, &note)?;
             sheet.stacked(&mut written, &text, &note);
             ticks.push((tick, written));
+            axis.push(text);
         }
     } else {
         low_end = from.unwrap_or(low_end);
@@ -1722,7 +1724,7 @@ fn drawn(
             format!("The scene and the drawing of the chart do not fit one another: {error:?}."),
         )]
     })?;
-    Ok((placed, missed))
+    Ok((placed.with_axis(axis), missed))
 }
 
 /// The coordinates of the value axis's gridlines.

@@ -163,7 +163,10 @@ pub fn run_against_with(
     data: &dyn DataFiles,
     options: &Options,
 ) -> Outcome {
-    let earlier = earlier(before, kit_files, data, options.theme);
+    let charted = tympan_source::parse_with(file_name, source, data)
+        .ok()
+        .map(|figure| figure.chart().is_some());
+    let earlier = earlier(before, charted, kit_files, data, options.theme);
     let mut also = Vec::new();
     let earlier = match earlier {
         Ok(earlier) => Some(earlier),
@@ -197,6 +200,7 @@ pub fn run_against_with(
 /// The earlier version laid out, or the end of the sentence that says why it cannot be.
 fn earlier<'a>(
     before: Before<'a>,
+    charted: Option<bool>,
     kit_files: Option<&dyn KitFiles>,
     data: &dyn DataFiles,
     theme: &str,
@@ -218,14 +222,22 @@ fn earlier<'a>(
         });
         format!("cannot be laid out. {said}")
     };
-    let figure = tympan_source::parse(before.name, source).map_err(because)?;
+    let figure = tympan_source::parse_with(before.name, source, data).map_err(because)?;
     // It parsed, so it is UTF-8.
     let text = std::str::from_utf8(source).map_err(|error| format!("is not UTF-8: {error}."))?;
-    if figure.chart().is_some() {
-        return Err("is a chart, and charts are not compared yet.".to_owned());
+    let chart = figure.chart();
+    match (chart.is_some(), charted) {
+        (true, Some(false)) => return Err("is a chart, and this figure is not.".to_owned()),
+        (false, Some(true)) => return Err("is not a chart, and this figure is.".to_owned()),
+        _ => {}
     }
     let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
-    let placed = tympan_layout::layout(&figure, &kit, &fonts_of(&figure, &kit)).map_err(because)?;
+    let fonts = fonts_of(&figure, &kit);
+    let placed = match chart {
+        Some(chart) => tympan_chart::place(&figure, chart, &kit, &fonts),
+        None => tympan_layout::layout(&figure, &kit, &fonts),
+    }
+    .map_err(because)?;
     Ok((figure, placed, text))
 }
 

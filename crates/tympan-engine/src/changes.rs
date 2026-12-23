@@ -4,11 +4,14 @@
 //!
 //! [diagnostics RFC, "What changed since an earlier version"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#what-changed-since-an-earlier-version
 
+mod chart;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_kernel::{Rect, admit, crossings};
 use tympan_model::diag::{
-    Bounds, ChangedRoute, Changes, Moved, Resize, Resized, RouteChange, Size, SourceChange, Units,
+    Bounds, ChangedRoute, Changes, ChartChanges, Moved, Resize, Resized, RouteChange, Size,
+    SourceChange, Units,
 };
 use tympan_model::figure::{Figure, Grid};
 use tympan_model::id::{ItemRef, Name};
@@ -79,6 +82,9 @@ fn rects(placed: &Placed, named: impl Fn(&ItemRef) -> Thing) -> Vec<(Thing, Rect
     let mut at: BTreeMap<Thing, usize> = BTreeMap::new();
     for (item, what) in placed.scene().items.iter().zip(placed.items().iter()) {
         if matches!(what, ItemRef::Edge(_) | ItemRef::EdgeMark(_)) {
+            continue;
+        }
+        if chart::counted_apart(what) {
             continue;
         }
         let thing = named(what);
@@ -407,6 +413,9 @@ struct Comparer<'a> {
     resized: Vec<Resized>,
     routes: Vec<ChangedRoute>,
     unmoved: usize,
+    /// For two versions of a chart.
+    chart: Option<(chart::Matched, ChartChanges)>,
+    source: &'a [SourceChange],
 }
 
 impl Comparer<'_> {
@@ -430,18 +439,34 @@ impl Comparer<'_> {
             ItemRef::EdgeMark(n) => edge(n, ItemRef::EdgeMark),
             ItemRef::EndLabel(n, false) => edge(n, |j| ItemRef::EndLabel(j, false)),
             ItemRef::EndLabel(n, true) => edge(n, |j| ItemRef::EndLabel(j, true)),
-            ItemRef::Figure
-            | ItemRef::Box(_)
-            | ItemRef::BoxLabel(_)
-            | ItemRef::BoxNote(_)
-            | ItemRef::Chart(..) => Thing::Item(item.clone()),
+            ItemRef::Figure | ItemRef::Box(_) | ItemRef::BoxLabel(_) | ItemRef::BoxNote(_) => {
+                Thing::Item(item.clone())
+            }
+            ItemRef::Chart(name, part) => {
+                let as_now = self.chart.as_ref().and_then(|(m, _)| m.part(*part));
+                let now = self.new.figure.chart().map(|c| c.name.value.clone());
+                match (now, as_now) {
+                    (Some(now), Some(part)) => Thing::Item(ItemRef::Chart(now, part)),
+                    _ => Thing::Gone(ItemRef::Chart(name.clone(), *part)),
+                }
+            }
+        }
+    }
+
+    /// Whether the source changes speak of `item`.
+    fn speaks(&self, item: &ItemRef) -> bool {
+        match (item, &self.chart, self.new.figure.chart()) {
+            (ItemRef::Chart(_, part), Some((_, data)), Some(now)) => {
+                chart::named(self.source, data, now, *part)
+            }
+            _ => self.spoken.of(item),
         }
     }
 
     fn resized(&mut self, item: &ItemRef, before: Rect, after: Rect) {
         self.resized.push(Resized {
             id: self.new.figure.report_id(item),
-            named: self.spoken.of(item),
+            named: self.speaks(item),
             before: Bounds::from(before),
             after: Bounds::from(after),
         });
@@ -462,7 +487,7 @@ impl Comparer<'_> {
                 self.added.push(self.id(thing));
                 continue;
             };
-            let named = self.spoken.of(item);
+            let named = self.speaks(item);
             // A box's own text goes with its box, and is listed only for moving inside it.
             if let ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) = item {
                 let of = Thing::Item(ItemRef::Box(name.clone()));
@@ -650,7 +675,14 @@ pub(crate) fn compare(
         .collect();
     let source = tympan_source::differences(old.source, new.source, &edges);
     let spoken = Spoken::new(old.figure, new.figure, &pairs, &source);
+    let chart = old.figure.chart().zip(new.figure.chart()).map(|(was, is)| {
+        let matched = chart::Matched::new(was, is);
+        let data = chart::compare(was, old.placed, is, new.placed, &matched);
+        (matched, data)
+    });
     let mut comparer = Comparer {
+        chart,
+        source: &source,
         old,
         new,
         pairs,
@@ -685,7 +717,9 @@ pub(crate) fn compare(
         after: sizes.1,
     });
     let moved = comparer.groups.listed();
-    let same = source.is_empty()
+    let chart = comparer.chart.map(|(_, data)| data);
+    let same = chart.as_ref().is_none_or(ChartChanges::is_empty)
+        && source.is_empty()
         && canvas.is_none()
         && moved.is_empty()
         && comparer.added.is_empty()
@@ -695,7 +729,8 @@ pub(crate) fn compare(
     Changes {
         before: before.to_owned(),
         same,
-        source,
+        chart,
+        source: source.clone(),
         canvas,
         added: comparer.added,
         removed: comparer.removed,

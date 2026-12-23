@@ -259,6 +259,15 @@ know whether the edit did what was meant, and nothing else.
 - **Matching.** Boxes by id. Edges by `id`; then, for the rest, by `from`, `to` and label; then
   by `from` and `to`; several that are alike, in their order. So a renamed box, or an edge
   given another end, is one removed and one added.
+- **Charts** are compared with charts; a chart against a figure of boxes is S023. `chart` holds
+  what differs in the data and the axes, and is `null` for a figure of boxes. Series are matched
+  by `column` and rows by their x. For each series that differs it counts the values added,
+  removed and changed, and gives the one that changed most with its x, so that the report stays
+  short however many points moved. It names the series that stayed, the ends of an axis that
+  differ, and each marked point that is now at another x or value. The settings of a chart,
+  its lines, bands and marks are in `source`; the rows of a data table are not. Tick labels and
+  the values written at bars are told by the axes and the data and are not listed as things that
+  moved. A data file is read as it is at the time of the run, for both versions.
 - `same` is true when neither the source nor the drawing differs; all lists are then empty.
   `unmoved` counts the things that are exactly where and as they were.
 

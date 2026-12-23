@@ -36,6 +36,42 @@ labels) and `scale = "log"`; a series takes `end_label = false`; a mark's `x` is
 `series` if several); `size = [width, height]`. Up to 8 series. Labels place themselves. Not yet:
 several charts, `[[allow]]`.
 
+## Refining a chart
+
+Keep a copy, edit, and ask what the edit did, as for a diagram:
+
+```console
+$ cp chart.toml before.toml
+```
+```toml into chart.toml
+[chart.visits.data]
+month = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05"]
+people = [310, 340, nan, 1200, 660]
+```
+
+```console
+$ tympan check chart.toml --before before.toml --format text
+chart.toml: ok, 0 error(s), 0 warning(s), canvas 830 x 488
+
+changes against before.toml:
+  values of people: 2 changed, most at Apr 2026: 980 -> 1,200
+  y axis: 0 to 1,000 (6 ticks) -> 0 to 1,200 (7 ticks)
+  point of visits.mark[0]: Apr 2026, 980 -> Apr 2026, 1,200
+  stayed: the x axis
+  what the edit names:
+    moved 1 left, 7 up: visits.mark[0].label
+    moved 1 left, 21 down: visits.series[0].label
+    resized visits.series[0].value: 24.88 x 10.14 -> 25.94 x 10.14, its corner 1 left, 21 down
+    resized visits.mark[0].note: 106.57 x 13.31 -> 114.79 x 13.31, its corner 8.43 left, 7 up
+  what followed:
+    moved 23 down: visits.band[0].label
+    moved 40 down: visits.line[0].label
+  unmoved: 3 other(s)
+```
+
+Series are matched by `column` and rows by their `x`. A data file is read as it is now: to compare
+data, copy the file too and have the copy of the figure name it.
+
 ## Bar charts
 
 `kind = "bar"` draws bars over categories: `x` is then any text, each once, drawn in the order written.
