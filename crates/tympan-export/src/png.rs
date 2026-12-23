@@ -19,7 +19,7 @@
 use tympan_model::drawing::{Bend, Drawing, OpKind, bends, dashes};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stop};
-use tympan_model::text::{Outlines, Run};
+use tympan_model::text::{Outlines, Run, Zones};
 use zeno::{Cap, Command, Fill, Join, Mask, Stroke, Style, Vector};
 
 use crate::snapdraw::{ExportError, PIXEL, size};
@@ -54,14 +54,14 @@ pub fn png(drawing_px: &Drawing, outlines: &dyn Outlines) -> Result<Vec<u8>, Exp
 }
 
 /// An `i32` as `f32` without a cast, exact below `2^24`.
-fn float(v: i32) -> f32 {
+pub(crate) fn float(v: i32) -> f32 {
     let high = i16::try_from(v.checked_div_euclid(65_536).unwrap_or(0)).unwrap_or(0);
     let low = u16::try_from(v.checked_rem_euclid(65_536).unwrap_or(0)).unwrap_or(0);
     f32::from(high) * 65_536.0 + f32::from(low)
 }
 
 /// A length of the drawing in pixels.
-fn pixels(v: i32) -> f32 {
+pub(crate) fn pixels(v: i32) -> f32 {
     float(v) / 1024.0
 }
 
@@ -114,6 +114,26 @@ fn mix(under: u8, over: u8, coverage: u8) -> u8 {
     let kept = u32::from(under).saturating_mul(u32::from(255_u8.saturating_sub(coverage)));
     let added = u32::from(over).saturating_mul(u32::from(coverage));
     u8::try_from(over_255(kept.saturating_add(added))).unwrap_or(u8::MAX)
+}
+
+/// The mix of two sRGB values as light (prototype).
+fn mix_light(under: u8, over: u8, coverage: u8) -> u8 {
+    let light = |v: u8| {
+        let v = f32::from(v) / 255.0;
+        if v <= 0.040_45 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let share = f32::from(coverage) / 255.0;
+    let mixed = light(under) * (1.0 - share) + light(over) * share;
+    let coded = if mixed <= 0.003_130_8 {
+        mixed * 12.92
+    } else {
+        1.055 * mixed.powf(1.0 / 2.4) - 0.055
+    };
+    step(coded * 255.0 + 0.5)
 }
 
 /// Rec. 709 luma of the sRGB values, from 0 to 255.
@@ -321,7 +341,19 @@ impl Canvas {
                 };
                 let (colour, coverage) = match source {
                     Source::Solid(c) => (*c, coverage),
-                    Source::Text(c) => (*c, weighted(coverage, *c, under)),
+                    Source::Text(c) => {
+                        // Prototype: light text on dark is mixed as light, so it covers what
+                        // its outline covers.
+                        if luma(*c) > luma(under)
+                            && std::env::var_os("TYMPAN_TEXT_LINEAR").is_some()
+                        {
+                            *r = mix_light(under.r, c.r, coverage);
+                            *g = mix_light(under.g, c.g, coverage);
+                            *b = mix_light(under.b, c.b, coverage);
+                            continue;
+                        }
+                        (*c, weighted(coverage, *c, under))
+                    }
                     Source::Gradient { from, to, stops } => {
                         let (dx, dy) = (to.x - from.x, to.y - from.y);
                         let length = dx * dx + dy * dy;
@@ -495,11 +527,88 @@ fn command(c: PathCommand, place: impl Fn(Point) -> Vector) -> Command {
     }
 }
 
+/// Where a height of a letter lands, in pixels above the baseline, when the heights the
+/// letters share are put on pixel edges (prototype): the baseline stays, the top of the
+/// lowercase and of the capitals go to the nearest pixel edge, and what lies between follows
+/// in proportion. An overshoot of less than half a pixel is levelled.
+#[derive(Clone, Copy)]
+pub(crate) struct Fit {
+    scale: f32,
+    x: f32,
+    cap: f32,
+    over: f32,
+    x_px: f32,
+    cap_px: f32,
+}
+
+impl Fit {
+    pub(crate) fn new(zones: Zones, scale: f32) -> Option<Fit> {
+        Fit::levelled(zones, scale, true)
+    }
+
+    /// As [`Fit::new`]; without `level` an overshoot keeps its shape.
+    pub(crate) fn levelled(zones: Zones, scale: f32, level: bool) -> Option<Fit> {
+        let (x, cap) = (float(zones.x_height), float(zones.cap_height));
+        if x <= 0.0 || cap <= x || std::env::var_os("TYMPAN_NO_FIT").is_some() {
+            return None;
+        }
+        let over = float(zones.overshoot);
+        let over = if level && over * scale < 0.5 {
+            over.min((cap - x) / 2.0)
+        } else {
+            0.0
+        };
+        let mut x_px = (x * scale).round().max(1.0);
+        let cap_px = (cap * scale).round().max(2.0);
+        // With TYMPAN_FIT_SHARE=0.7 the ascenders keep at least seven tenths of their share
+        // over the lowercase, which then rounds down instead.
+        let share = std::env::var("TYMPAN_FIT_SHARE")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .unwrap_or(0.0);
+        if x_px > 1.0 && cap_px - x_px < share * (cap - x) * scale {
+            x_px -= 1.0;
+        }
+        Some(Fit {
+            scale,
+            x,
+            cap,
+            over,
+            x_px,
+            cap_px: cap_px.max(x_px + 1.0),
+        })
+    }
+
+    pub(crate) fn at(&self, y: f32) -> f32 {
+        if y <= 0.0 {
+            if y >= -self.over {
+                0.0
+            } else {
+                (y + self.over) * self.scale
+            }
+        } else if y <= self.x {
+            y * self.x_px / self.x
+        } else if y <= self.x + self.over {
+            self.x_px
+        } else if y <= self.cap {
+            let from = self.x + self.over;
+            self.x_px + (y - from) * (self.cap_px - self.x_px) / (self.cap - from)
+        } else if y <= self.cap + self.over {
+            self.cap_px
+        } else {
+            self.cap_px + (y - self.cap - self.over) * self.scale
+        }
+    }
+}
+
 /// The glyphs of a line as one path, so that outlines which touch are covered once.
 fn text(run: &Run, origin: Point, outlines: &dyn Outlines) -> Result<Vec<Command>, ExportError> {
     // Pixels in one font unit.
     let scale = pixels(run.size) / f32::from(run.upem.max(1));
     let (left, baseline) = (pixels(origin.x), pixels(origin.y));
+    let fit = outlines
+        .zones(run.instance)
+        .and_then(|zones| Fit::new(zones, scale));
     let mut path = Vec::new();
     for glyph in &run.glyphs {
         let outline =
@@ -511,9 +620,10 @@ fn text(run: &Run, origin: Point, outlines: &dyn Outlines) -> Result<Vec<Command
                 })?;
         // Font units have y upwards.
         let place = |p: Point| {
+            let up = float(glyph.y.saturating_add(p.y));
             vector(
                 left + float(glyph.x.saturating_add(p.x)) * scale,
-                baseline - float(glyph.y.saturating_add(p.y)) * scale,
+                baseline - fit.map_or(up * scale, |fit| fit.at(up)),
             )
         };
         path.extend(outline.commands.iter().map(|c| command(*c, place)));

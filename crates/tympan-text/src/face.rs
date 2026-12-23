@@ -106,4 +106,12 @@ impl Located<'_> {
         glyph.draw(settings, &mut recorder).ok()?;
         recorder.finish()
     }
+
+    /// The highest point of the glyph of `c`, in font units.
+    pub(crate) fn top_of(&self, c: char) -> Option<i64> {
+        let id = self.tables.charmap().map(c)?;
+        let id = u16::try_from(id.to_u32()).ok()?;
+        let (_, bounds) = self.draw(id)?;
+        bounds.map(|b| b.y_max)
+    }
 }

@@ -23,7 +23,9 @@ use std::collections::BTreeMap;
 use harfrust::{Buffer, BufferFlags, ShapeOptions, ShaperFont, Tag};
 use tympan_model::geom::Rect;
 use tympan_model::kit::{Feature, FontData, FontId, TextStyle};
-use tympan_model::text::{FontInstance, Glyph, Measure, Outline, Outlines, Run, TextError};
+use tympan_model::text::{
+    FontInstance, Glyph, Measure, Outline, Outlines, Run, TextError, Zones,
+};
 
 use crate::face::{Face, Located};
 use crate::outline::Bounds;
@@ -165,6 +167,18 @@ impl Outlines for Fonts {
     fn outline(&self, instance: FontInstance, glyph: u16) -> Option<Outline> {
         let (outline, _) = self.located(instance).ok()?.draw(glyph)?;
         Some(outline)
+    }
+
+    fn zones(&self, instance: FontInstance) -> Option<Zones> {
+        let located = self.located(instance).ok()?;
+        let x = located.top_of('x')?;
+        let cap = located.top_of('H')?;
+        let round = located.top_of('o')?;
+        Some(Zones {
+            x_height: i32::try_from(x).ok()?,
+            cap_height: i32::try_from(cap).ok()?,
+            overshoot: i32::try_from(round.saturating_sub(x).max(0)).ok()?,
+        })
     }
 }
 

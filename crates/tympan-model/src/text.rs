@@ -127,7 +127,23 @@ pub struct Outline {
 /// Gives the outlines export draws text with ([export RFC, "SVG"]).
 ///
 /// [export RFC, "SVG"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#svg
+/// Heights the letters of a cut share, in font units above the baseline (prototype).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Zones {
+    /// The flat top of the lowercase.
+    pub x_height: i32,
+    /// The flat top of the capitals.
+    pub cap_height: i32,
+    /// How far round letters reach past a flat one.
+    pub overshoot: i32,
+}
+
 pub trait Outlines {
     /// The glyph's path in this cut, or `None` when the font or glyph does not exist.
     fn outline(&self, instance: FontInstance, glyph: u16) -> Option<Outline>;
+
+    /// The heights the letters of a cut share; `None` when the font has no Latin letters.
+    fn zones(&self, _instance: FontInstance) -> Option<Zones> {
+        None
+    }
 }

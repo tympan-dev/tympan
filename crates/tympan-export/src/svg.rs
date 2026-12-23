@@ -112,7 +112,7 @@ struct Writer<'a> {
     defs: String,
     body: String,
     /// The id of each glyph already defined; `None` for a blank one.
-    glyphs: BTreeMap<(FontInstance, u16), Option<String>>,
+    glyphs: BTreeMap<(FontInstance, u16, i32), Option<String>>,
     /// The gradients already defined; a gradient's id is its place here.
     gradients: Vec<Paint<Rgb8>>,
 }
@@ -307,7 +307,7 @@ impl Writer<'_> {
     fn text(&mut self, run: &Run, origin: Point, color: Rgb8) -> Result<(), SvgError> {
         let mut uses = String::new();
         for glyph in &run.glyphs {
-            let Some(id) = self.glyph(run.instance, glyph.id)? else {
+            let Some(id) = self.glyph(run.instance, glyph.id, run)? else {
                 continue;
             };
             uses.push_str(&format!("<use href=\"#{id}\" x=\"{}\"", glyph.x));
@@ -318,6 +318,18 @@ impl Writer<'_> {
         }
         if !uses.is_empty() {
             let scale = font_scale(run.size, run.upem);
+            let origin = if std::env::var_os("TYMPAN_SVG_FIT").is_some() {
+                Point {
+                    x: origin.x,
+                    y: origin
+                        .y
+                        .saturating_add(512)
+                        .div_euclid(1024)
+                        .saturating_mul(1024),
+                }
+            } else {
+                origin
+            };
             // Glyphs have y upwards, the drawing downwards: the second factor flips them.
             self.body.push_str(&format!(
                 "<g transform=\"translate({}) scale({scale} -{scale})\" fill=\"{}\">{uses}</g>\n",
@@ -329,8 +341,16 @@ impl Writer<'_> {
     }
 
     /// The id of a glyph's definition, written on first use; `None` for a blank glyph.
-    fn glyph(&mut self, instance: FontInstance, glyph: u16) -> Result<Option<String>, SvgError> {
-        if let Some(known) = self.glyphs.get(&(instance, glyph)) {
+    fn glyph(
+        &mut self,
+        instance: FontInstance,
+        glyph: u16,
+        run: &Run,
+    ) -> Result<Option<String>, SvgError> {
+        // Prototype: the heights the letters share stand on whole units of the figure.
+        let fitted = std::env::var_os("TYMPAN_SVG_FIT").is_some();
+        let size = if fitted { run.size } else { 0 };
+        if let Some(known) = self.glyphs.get(&(instance, glyph, size)) {
             return Ok(known.clone());
         }
         let outline = self
@@ -340,11 +360,22 @@ impl Writer<'_> {
         let id = (!outline.commands.is_empty())
             .then(|| format!("{}-g{}", self.prefix, self.glyphs.len()));
         if let Some(id) = &id {
-            let d = path_data(&outline.commands, |p| format!("{} {}", p.x, p.y));
+            let scale = crate::png::pixels(run.size) / f32::from(run.upem.max(1));
+            let fit = fitted
+                .then(|| self.outlines.zones(instance))
+                .flatten()
+                .and_then(|zones| crate::png::Fit::levelled(zones, scale, false));
+            let d = path_data(&outline.commands, |p| match fit {
+                None => format!("{} {}", p.x, p.y),
+                Some(fit) => {
+                    let y = fit.at(crate::png::float(p.y)) / scale;
+                    format!("{} {}", p.x, (y * 100.0).round() / 100.0)
+                }
+            });
             self.defs
                 .push_str(&format!("<path id=\"{id}\" d=\"{d}\"/>\n"));
         }
-        self.glyphs.insert((instance, glyph), id.clone());
+        self.glyphs.insert((instance, glyph, size), id.clone());
         Ok(id)
     }
 
