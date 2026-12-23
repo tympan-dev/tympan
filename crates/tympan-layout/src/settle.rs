@@ -8,10 +8,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_kernel::Rect;
-use tympan_model::figure::Area;
+use tympan_model::figure::{Area, Side};
 use tympan_model::id::Name;
 
 use crate::block::{add, floor_whole, half, rect, sub};
+use crate::outline;
 use crate::overrides;
 use crate::place::{Arrangement, Measured};
 use crate::route::own_area;
@@ -21,6 +22,9 @@ struct Level<'a> {
     grid: Option<&'a Name>,
     area: &'a Area,
     frame: Rect,
+    /// How far below the middle of the frame a level line meets the box, for a shape whose
+    /// sides are not the frame's.
+    drop: i64,
     /// The top and bottom of its cell, when it may move there.
     cell: Option<(i64, i64)>,
 }
@@ -30,8 +34,12 @@ impl Level<'_> {
         sub(i64::from(self.frame.y1), i64::from(self.frame.y0))
     }
 
+    /// Where a level line meets the box.
     fn middle(&self) -> i64 {
-        half(add(i64::from(self.frame.y0), i64::from(self.frame.y1)))
+        add(
+            half(add(i64::from(self.frame.y0), i64::from(self.frame.y1))),
+            self.drop,
+        )
     }
 
     fn slack(&self) -> i64 {
@@ -63,10 +71,16 @@ fn level<'a>(
                 .get(area.row.checked_add(area.rows)?.checked_sub(1)?)?;
             Some((i64::from(first.start), i64::from(last.end)))
         });
+    let (low, high) = outline::within(measured, name, Side::E, frame);
+    let drop = sub(
+        half(add(low, high)),
+        half(add(i64::from(frame.y0), i64::from(frame.y1))),
+    );
     Some(Level {
         grid,
         area,
         frame,
+        drop,
         cell,
     })
 }
@@ -169,7 +183,7 @@ fn level_with<'a>(
     let Some((top, bottom)) = from.cell else {
         return false;
     };
-    let y = floor_whole(sub(to, half(from.height())));
+    let y = floor_whole(sub(sub(to, from.drop), half(from.height())));
     let end = add(y, from.height());
     if y == i64::from(from.frame.y0) || y < top || end > bottom {
         return false;

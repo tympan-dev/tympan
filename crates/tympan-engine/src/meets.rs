@@ -8,7 +8,8 @@ use tympan_export::{glyph_ink, symbol_ink};
 use tympan_kernel::geom::{contains, gap_x, gap_y};
 use tympan_kernel::{Rect, Role, Scene};
 use tympan_model::drawing::{Drawing, OpKind};
-use tympan_model::geom::Insets;
+use tympan_model::geom::{Insets, PathCommand, Point};
+use tympan_model::kit::{Rgb8, Shape};
 
 fn apart(a: Rect, b: Rect) -> bool {
     gap_x(a, b) > 0 || gap_y(a, b) > 0
@@ -115,7 +116,20 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
             // What is painted, and how round its own corners are.
             let painted = match &op.kind {
                 OpKind::Rect { rect, radius, .. } => Some((*rect, drawn_radius(*rect, *radius))),
-                OpKind::Outline { rect, .. } => Some((*rect, 0)),
+                // A shape is judged by its outline, not by the rectangle round it.
+                OpKind::Outline {
+                    rect: ink,
+                    shape,
+                    unit,
+                    fill,
+                    stroke,
+                } => {
+                    let shapes = shape.paint(*ink, *unit, *fill, *stroke);
+                    if ink != rect && contains(*rect, *ink) && strays(inner, round, &shapes) {
+                        found.push((op.item, frame.item));
+                    }
+                    None
+                }
                 OpKind::Glyphs { .. } | OpKind::Symbol { .. } => {
                     glyph_ink(op).or_else(|| symbol_ink(op)).map(|ink| (ink, 0))
                 }
@@ -134,6 +148,71 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
         }
     }
     found
+}
+
+/// Whether the ink of any of these paths lies outside the round corner of `inner`. A curve is
+/// followed in eighths.
+fn strays(inner: Rect, radius: i32, shapes: &[Shape<Rgb8>]) -> bool {
+    shapes.iter().any(|shape| {
+        let half = shape.stroke.map_or(0, |s| s.width >> 1);
+        let within = radius.saturating_sub(half).max(0);
+        let shrunk = Rect {
+            x0: inner.x0.saturating_add(half),
+            y0: inner.y0.saturating_add(half),
+            x1: inner.x1.saturating_sub(half),
+            y1: inner.y1.saturating_sub(half),
+        };
+        // Whether the border round a point of the path reaches past the round.
+        let out = |p: (i64, i64)| {
+            let at = |v: i64| i32::try_from(v).unwrap_or(i32::MAX);
+            let (x, y) = (at(p.0), at(p.1));
+            let centre = Rect {
+                x0: x,
+                y0: y,
+                x1: x,
+                y1: y,
+            };
+            crosses(shrunk, within, centre, 0)
+        };
+        let mut last = (0, 0);
+        shape.path.iter().any(|command| {
+            let of = |p: Point| (i64::from(p.x), i64::from(p.y));
+            match *command {
+                PathCommand::MoveTo(to) | PathCommand::LineTo(to) => {
+                    last = of(to);
+                    out(last)
+                }
+                PathCommand::CubicTo(one, two, to) => {
+                    let (from, one, two, to) = (last, of(one), of(two), of(to));
+                    last = to;
+                    (1..=8_i64).any(|k| {
+                        out((
+                            cubic(from.0, one.0, two.0, to.0, k),
+                            cubic(from.1, one.1, two.1, to.1, k),
+                        ))
+                    })
+                }
+                // Its control lies outside the curve, so judging that one errs on the safe side.
+                PathCommand::QuadTo(one, to) => {
+                    last = of(to);
+                    out(of(one)) || out(last)
+                }
+                PathCommand::Close => false,
+            }
+        })
+    })
+}
+
+/// A cubic curve `k` eighths of the way along, on one axis.
+fn cubic(a: i64, b: i64, c: i64, d: i64, k: i64) -> i64 {
+    let l = 8_i64.saturating_sub(k);
+    let part = |weight: i64, value: i64| weight.saturating_mul(value);
+    let square = |v: i64| v.saturating_mul(v);
+    part(square(l).saturating_mul(l), a)
+        .saturating_add(part(square(l).saturating_mul(k).saturating_mul(3), b))
+        .saturating_add(part(square(k).saturating_mul(l).saturating_mul(3), c))
+        .saturating_add(part(square(k).saturating_mul(k), d))
+        >> 9
 }
 
 /// A corner radius as the SVG draws it: no more than half a side.

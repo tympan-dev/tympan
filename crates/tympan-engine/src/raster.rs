@@ -758,4 +758,72 @@ mod tests {
         // Past one straight side alone is the rectangles' to report.
         assert_eq!(found(rect(1, 30, 40, 50), 0), []);
     }
+
+    /// A shaped box in a round corner is judged by its outline: the rectangle round a pill, an
+    /// oval or a person reaches into a corner that their ink stays out of.
+    #[test]
+    fn a_shape_is_judged_by_its_outline_at_a_round_corner() {
+        use tympan_model::outline::BoxShape;
+
+        let rect = |x0: i32, y0: i32, x1: i32, y1: i32| Rect {
+            x0: x0 * 1024,
+            y0: y0 * 1024,
+            x1: x1 * 1024,
+            y1: y1 * 1024,
+        };
+        let item = |at: Rect| Item {
+            role: Role::Box,
+            rect: at,
+            slot: at,
+            parent: None,
+            edge: None,
+        };
+        let (frame, held) = (rect(0, 0, 300, 300), rect(4, 4, 124, 104));
+        let scene = Scene {
+            canvas: frame,
+            clearance: 0,
+            items: vec![item(frame), item(held)],
+            edges: Vec::new(),
+            allows: Vec::new(),
+            strokes: Vec::new(),
+        };
+        let black = Rgb8 { r: 0, g: 0, b: 0 };
+        let found = |kind: OpKind| {
+            let drawing = Drawing {
+                width: frame.x1,
+                height: frame.y1,
+                background: black,
+                ops: vec![
+                    Op {
+                        item: 0,
+                        kind: OpKind::Rect {
+                            rect: frame,
+                            radius: 40 * 1024,
+                            fill: None,
+                            stroke: None,
+                        },
+                    },
+                    Op { item: 1, kind },
+                ],
+            };
+            meets::corners(&scene, &drawing)
+        };
+        let square = OpKind::Rect {
+            rect: held,
+            radius: 0,
+            fill: None,
+            stroke: None,
+        };
+        assert_eq!(found(square), [(1, 0)]);
+        for shape in [BoxShape::Pill, BoxShape::Oval, BoxShape::Person] {
+            let outline = OpKind::Outline {
+                rect: held,
+                shape,
+                unit: 1024,
+                fill: black,
+                stroke: None,
+            };
+            assert_eq!(found(outline), [], "{shape:?}");
+        }
+    }
 }

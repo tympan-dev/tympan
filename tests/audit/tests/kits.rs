@@ -72,9 +72,18 @@ fn kit(seed: u64) -> String {
                     (down, across) = (least, least);
                 }
             }
+            // Every plain box of a figure may take an outline, which asks for its room.
+            let mut shape = String::new();
+            if style == "plain" && rng.chance(40) {
+                let name = *rng.pick(&["diamond", "pill", "oval", "circle", "person"]);
+                if name == "person" {
+                    down = down.max(40.0);
+                }
+                shape = format!("shape = \"{name}\"\n");
+            }
             let _ = write!(
                 out,
-                "\n[box.{style}]\nradius = {radius}\nstroke = {stroke}\npadding = [{down}, {across}]\n\
+                "\n[box.{style}]\n{shape}radius = {radius}\nstroke = {stroke}\npadding = [{down}, {across}]\n\
                  heading_gap = {}\n",
                 length(rng, 0, 24),
             );

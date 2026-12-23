@@ -10,7 +10,7 @@ use tympan_model::figure::{
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::{Feature, Rgb8};
-use tympan_model::outline::{BoxShape, Edge};
+use tympan_model::outline::{BoxShape, Edge, Span as Reach};
 use tympan_model::placed::{Placed, PlacedError};
 use tympan_model::span::{LineIndex, Located, Position, Span};
 
@@ -390,6 +390,55 @@ fn an_outline_stays_in_its_box() {
             assert_eq!(points.iter().map(|p| p.y).min(), Some(rect.y0), "{name}");
         }
         assert!(shape.attaches(rect, Edge::Top, 60 * U), "{name}");
+    }
+}
+
+/// What layout is promised: the size a shape asks for holds its content, a larger box still does
+/// where the shape stretches, a side is of one kind at every size, and a span is on its side.
+#[test]
+fn a_shape_holds_what_it_was_sized_for() {
+    const U: i64 = 1024;
+    let kind = |span| match span {
+        Reach::All(..) => 0,
+        Reach::Point(_) => 1,
+        Reach::Nothing => 2,
+    };
+    let rect = |w: i64, h: i64| Rect {
+        x0: 0,
+        y0: 0,
+        x1: i32::try_from(w).expect("small"),
+        y1: i32::try_from(h).expect("small"),
+    };
+    // No smaller than a kit's padding makes a box.
+    let sizes = [(60, 60), (60, 90), (90, 60), (600, 60), (2000, 2000)];
+    for name in BoxShape::names() {
+        let shape = BoxShape::from_name(name).expect("a name");
+        for (w, h) in sizes {
+            let content = (w * U + 1, h * U + 3);
+            let size = shape.size(content);
+            assert!(shape.holds(size, content), "{name} {content:?} {size:?}");
+            if shape.stretches() {
+                assert!(shape.holds((size.0 + 7 * U, size.1), content), "{name}");
+                assert!(shape.holds((size.0, size.1 + 7 * U), content), "{name}");
+            }
+            assert!(!shape.holds((size.0 / 2, size.1 / 2), content), "{name}");
+            for side in [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left] {
+                let along = match side {
+                    Edge::Top | Edge::Bottom => size.0,
+                    Edge::Right | Edge::Left => size.1,
+                };
+                let span = shape.span(rect(size.0, size.1), side);
+                let dummy = shape.span(rect(100 * U, 100 * U), side);
+                assert_eq!(kind(span), kind(dummy), "{name} {side:?}");
+                match span {
+                    Reach::All(from, to) => {
+                        assert!(0 <= from && from <= to && i64::from(to) <= along, "{name}");
+                    }
+                    Reach::Point(at) => assert!(i64::from(at) <= along, "{name}"),
+                    Reach::Nothing => {}
+                }
+            }
+        }
     }
 }
 
