@@ -27,7 +27,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:a60e487c8e1cb314",
+      "fingerprint": "fnv1a64:409ed3ad8a1a82df",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -101,10 +101,11 @@
         "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
         "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f44e2a72f4c71277",
         "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:91b4adb3d706b11e",
-        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:eb056e31f6930cff",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:5cc28382f3b3da1d",
         "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:a13914de2fff5401",
         "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:d034c9fc6bbf6be7",
         "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:1f0411e48401626a",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:1419cf1d8b2cfbd2",
         "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
@@ -175,7 +176,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:a60e487c8e1cb314",
+      "fingerprint": "fnv1a64:409ed3ad8a1a82df",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -249,10 +250,11 @@
         "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
         "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f44e2a72f4c71277",
         "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:91b4adb3d706b11e",
-        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:eb056e31f6930cff",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:5cc28382f3b3da1d",
         "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:a13914de2fff5401",
         "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:d034c9fc6bbf6be7",
         "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:1f0411e48401626a",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:1419cf1d8b2cfbd2",
         "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
@@ -317,7 +319,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:a60e487c8e1cb314",
+      "fingerprint": "fnv1a64:409ed3ad8a1a82df",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -391,10 +393,11 @@
         "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
         "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f44e2a72f4c71277",
         "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:91b4adb3d706b11e",
-        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:eb056e31f6930cff",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:5cc28382f3b3da1d",
         "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:a13914de2fff5401",
         "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:d034c9fc6bbf6be7",
         "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:1f0411e48401626a",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:1419cf1d8b2cfbd2",
         "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
@@ -448,7 +451,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:a60e487c8e1cb314",
+      "fingerprint": "fnv1a64:409ed3ad8a1a82df",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -522,10 +525,11 @@
         "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
         "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f44e2a72f4c71277",
         "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:91b4adb3d706b11e",
-        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:eb056e31f6930cff",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:5cc28382f3b3da1d",
         "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:a13914de2fff5401",
         "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:d034c9fc6bbf6be7",
         "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:1f0411e48401626a",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:1419cf1d8b2cfbd2",
         "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
@@ -587,7 +591,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:a60e487c8e1cb314",
+      "fingerprint": "fnv1a64:409ed3ad8a1a82df",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -661,10 +665,11 @@
         "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
         "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f44e2a72f4c71277",
         "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:91b4adb3d706b11e",
-        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:eb056e31f6930cff",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:5cc28382f3b3da1d",
         "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:a13914de2fff5401",
         "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:d034c9fc6bbf6be7",
         "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:1f0411e48401626a",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:1419cf1d8b2cfbd2",
         "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
@@ -725,7 +730,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:a60e487c8e1cb314",
+      "fingerprint": "fnv1a64:409ed3ad8a1a82df",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -799,10 +804,11 @@
         "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
         "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f44e2a72f4c71277",
         "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:91b4adb3d706b11e",
-        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:eb056e31f6930cff",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:5cc28382f3b3da1d",
         "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:a13914de2fff5401",
         "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:d034c9fc6bbf6be7",
         "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:1f0411e48401626a",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:1419cf1d8b2cfbd2",
         "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
@@ -864,7 +870,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:a60e487c8e1cb314",
+      "fingerprint": "fnv1a64:409ed3ad8a1a82df",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -938,10 +944,11 @@
         "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
         "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f44e2a72f4c71277",
         "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:91b4adb3d706b11e",
-        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:eb056e31f6930cff",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:5cc28382f3b3da1d",
         "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:a13914de2fff5401",
         "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:d034c9fc6bbf6be7",
         "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:1f0411e48401626a",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:1419cf1d8b2cfbd2",
         "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
@@ -1003,7 +1010,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:a60e487c8e1cb314",
+      "fingerprint": "fnv1a64:409ed3ad8a1a82df",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1077,10 +1084,11 @@
         "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
         "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f44e2a72f4c71277",
         "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:91b4adb3d706b11e",
-        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:eb056e31f6930cff",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:5cc28382f3b3da1d",
         "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:a13914de2fff5401",
         "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:d034c9fc6bbf6be7",
         "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:1f0411e48401626a",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:1419cf1d8b2cfbd2",
         "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
@@ -1138,7 +1146,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:a60e487c8e1cb314",
+      "fingerprint": "fnv1a64:409ed3ad8a1a82df",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1212,10 +1220,11 @@
         "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
         "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f44e2a72f4c71277",
         "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:91b4adb3d706b11e",
-        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:eb056e31f6930cff",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:5cc28382f3b3da1d",
         "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:a13914de2fff5401",
         "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:d034c9fc6bbf6be7",
         "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:1f0411e48401626a",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:1419cf1d8b2cfbd2",
         "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
@@ -1272,7 +1281,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:a60e487c8e1cb314",
+      "fingerprint": "fnv1a64:409ed3ad8a1a82df",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1346,10 +1355,11 @@
         "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
         "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f44e2a72f4c71277",
         "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:91b4adb3d706b11e",
-        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:eb056e31f6930cff",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:5cc28382f3b3da1d",
         "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:a13914de2fff5401",
         "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:d034c9fc6bbf6be7",
         "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:1f0411e48401626a",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:1419cf1d8b2cfbd2",
         "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
@@ -1387,5 +1397,5 @@
       ]
     }
   ],
-  "commit": "957eeb9bdcce162728ae26a8cbade2d256a1efd7"
+  "commit": "fa205c31474ab109725d9cbeb434d5cd57d12753"
 }

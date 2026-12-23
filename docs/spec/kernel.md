@@ -13,6 +13,7 @@ changes only when the facts change.
 | `check`: the box and label rules (G001 to G005) and exceptions (A001) | Tested: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
 | `route`: the route rules (G006 to G009) and `crossings` | Tested: unit tests per rule, and agreement with an independently written oracle on 6,000 generated scenes on a small grid, at stroke width 2. T3 is not proved |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
+| `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | Tested: named ratios with negative coordinates and ties, and its statement (order, half a pixel, width at least one, span width) for every coordinate near zero and near the limit at eleven ratios. T5 is not proved |
 | Everything else | Not written yet |
 
 ## Proved
@@ -35,7 +36,7 @@ those of the half-open `[x0, x1) x [y0, y1)`.
 | `ordered` | `ordered_spec` | `true` exactly when `x0 <= x1` and `y0 <= y1` |
 | `Rect::new` | `new_spec` | `Some` of the given coordinates exactly when they are in range and ordered |
 
-Nothing else is proved: not `admit`, `check`, `check_routes`, `crossings` or `size_tracks`.
+Nothing else is proved: not `admit`, `check`, `check_routes`, `crossings`, `size_tracks` or `snap`.
 The whole crate does translate, without axioms, so those can be claimed as their theorems are
 written (#23, #32, #33). Derived `Debug`, and `PartialEq`/`Eq` of the types holding an
 `Option`, are left out of the translation (`Cargo.toml`) and are not proved.
