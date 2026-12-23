@@ -183,7 +183,7 @@ fn ink_is_inside_the_rectangle() {
                             optical_size: (n == 2).then_some(40 * 1024),
                             ..style(16, weight)
                         };
-                        let run = fonts.shape(line, &style).unwrap();
+                        let run = fonts.run(line, &style).unwrap();
                         let label = format!("size {size} weight {weight} set {n} {tracking}");
                         assert_contains_ink(&fonts, &run, &label);
                         left |= run.ink.x0 < 0;
@@ -208,7 +208,7 @@ fn shaping_and_outlines_use_the_same_location() {
                 features: vec![feature("kern", 0), feature("liga", 0)],
                 ..style(16, weight)
             };
-            let run = fonts.shape("Hamburgefonstiv", &style).unwrap();
+            let run = fonts.run("Hamburgefonstiv", &style).unwrap();
             let location = location(&run);
             let metrics = font.glyph_metrics(Size::unscaled(), &location);
             // HarfRust's advances are HarfBuzz's whole units of skrifa's.
@@ -239,7 +239,7 @@ fn shaping_and_outlines_use_the_same_location() {
 #[test]
 fn optical_size_follows_the_size_when_absent() {
     let fonts = fonts_of(SANS);
-    let run = fonts.shape("a", &style(33, 400)).unwrap();
+    let run = fonts.run("a", &style(33, 400)).unwrap();
     assert_eq!(run.instance.optical_size, 33 * 1024);
 }
 
@@ -251,8 +251,8 @@ fn kerning_tracking_and_advance() {
         features: vec![feature("kern", 0)],
         ..plain.clone()
     };
-    let kerned = fonts.shape("AVAV", &plain).unwrap();
-    let apart = fonts.shape("AVAV", &unkerned).unwrap();
+    let kerned = fonts.run("AVAV", &plain).unwrap();
+    let apart = fonts.run("AVAV", &unkerned).unwrap();
     assert!(kerned.advance < apart.advance);
 
     // 1.5 scene units at 16 is 93.75 font units a cluster: rounded from the start each time.
@@ -260,7 +260,7 @@ fn kerning_tracking_and_advance() {
         tracking: 1536,
         ..plain.clone()
     };
-    let wide = fonts.shape("AVAV", &tracked).unwrap();
+    let wide = fonts.run("AVAV", &tracked).unwrap();
     let shifts: Vec<i32> = wide
         .glyphs
         .iter()
@@ -274,8 +274,8 @@ fn kerning_tracking_and_advance() {
 
     // An accent with no precomposed form keeps its place on its base.
     let mark = |run: &Run| run.glyphs[1].x - run.glyphs[0].x;
-    let loose = fonts.shape("q\u{301}", &tracked).unwrap();
-    let close = fonts.shape("q\u{301}", &plain).unwrap();
+    let loose = fonts.run("q\u{301}", &tracked).unwrap();
+    let close = fonts.run("q\u{301}", &plain).unwrap();
     assert_eq!(loose.glyphs.len(), 2);
     assert_eq!(mark(&loose), mark(&close));
 }
@@ -287,7 +287,7 @@ fn capitals_and_clusters() {
         uppercase: true,
         ..style(16, 400)
     };
-    let run = fonts.shape("é straße", &upper).unwrap();
+    let run = fonts.run("é straße", &upper).unwrap();
     assert_eq!(run.text, "É STRASSE");
     let clusters: Vec<usize> = run.glyphs.iter().map(|g| g.cluster).collect();
     assert_eq!(clusters, [0, 2, 3, 4, 5, 6, 7, 8, 9]);
@@ -297,7 +297,7 @@ fn capitals_and_clusters() {
 fn blank_lines_paint_nothing() {
     let fonts = fonts_of(SANS);
     for line in ["", "   "] {
-        let run = fonts.shape(line, &style(16, 400)).unwrap();
+        let run = fonts.run(line, &style(16, 400)).unwrap();
         let ink = run.ink;
         assert_eq!((ink.x0, ink.y0, ink.x1, ink.y1), (0, 0, 0, 0));
         assert_eq!(run.advance > 0, !line.is_empty());
@@ -314,7 +314,7 @@ fn a_missing_glyph_is_named_by_its_byte() {
         uppercase: true,
         ..plain.clone()
     };
-    let missing = |line: &str, style: &TextStyle| match fonts.shape(line, style) {
+    let missing = |line: &str, style: &TextStyle| match fonts.run(line, style) {
         Err(TextError::MissingGlyph { cluster }) => cluster,
         other => panic!("{line:?} gave {other:?}"),
     };
@@ -337,11 +337,11 @@ fn errors_name_the_font_or_the_size() {
         ..style(16, 400)
     };
     assert_eq!(
-        fonts.shape("a", &other),
+        fonts.run("a", &other),
         Err(TextError::UnknownFont(FontId(3)))
     );
     assert_eq!(
-        fonts_of(b"not a font").shape("a", &style(16, 400)),
+        fonts_of(b"not a font").run("a", &style(16, 400)),
         Err(TextError::BadFont(FontId(0)))
     );
     for size in [0, -1024, i32::MAX] {
@@ -349,19 +349,19 @@ fn errors_name_the_font_or_the_size() {
             size,
             ..style(16, 400)
         };
-        assert_eq!(fonts.shape("W", &style), Err(TextError::TooLarge), "{size}");
+        assert_eq!(fonts.run("W", &style), Err(TextError::TooLarge), "{size}");
     }
-    let instance = fonts.shape("a", &style(16, 400)).unwrap().instance;
+    let instance = fonts.run("a", &style(16, 400)).unwrap().instance;
     assert!(fonts.outline(instance, u16::MAX).is_none());
 }
 
 #[test]
 fn the_same_input_gives_the_same_run() {
     let style = style(15, 550);
-    let first = fonts_of(SANS).shape("Deterministic AV fi", &style);
+    let first = fonts_of(SANS).run("Deterministic AV fi", &style);
     let fonts = fonts_of(SANS);
     for _ in 0..3 {
-        assert_eq!(fonts.shape("Deterministic AV fi", &style), first);
+        assert_eq!(fonts.run("Deterministic AV fi", &style), first);
     }
 }
 
@@ -373,7 +373,7 @@ fn damaged_fonts_are_refused_or_measured_but_never_panic() {
     };
     let poke = |bytes: &[u8]| {
         let fonts = fonts_of(bytes);
-        if let Ok(run) = fonts.shape("AVfi é q\u{301} →", &style) {
+        if let Ok(run) = fonts.run("AVfi é q\u{301} →", &style) {
             for glyph in &run.glyphs {
                 let _ = fonts.outline(run.instance, glyph.id);
             }

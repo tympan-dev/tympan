@@ -13,7 +13,7 @@ use tympan_kernel::Rect;
 use crate::geom::Point;
 use crate::head::{HeadKind, HeadSize};
 use crate::kit::{Rgb8, Shape, Stroke};
-use crate::text::Run;
+use crate::text::Line as Shaped;
 
 /// What one entry paints ([export RFC, "Design and boundaries"]).
 ///
@@ -83,7 +83,7 @@ pub enum OpKind {
     /// One line of text.
     Glyphs {
         /// The shaped line.
-        run: Run,
+        line: Shaped,
         /// The start of the baseline.
         origin: Point,
         /// Its colour.

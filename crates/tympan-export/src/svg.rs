@@ -23,7 +23,7 @@ use tympan_kernel::geom::{height, width};
 use tympan_model::drawing::{Bend, Drawing, Op, OpKind, Stretch, bends, dashes};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
-use tympan_model::text::{FontInstance, Outlines, Run};
+use tympan_model::text::{FontInstance, Line, Outlines, Part, Run};
 
 use crate::decimal::{decimal, font_scale};
 
@@ -154,7 +154,11 @@ impl Writer<'_> {
                 color,
             } => self.head(&kind.path(*tip, *direction, *size), *color),
             OpKind::Polygon { points, fill } => self.polygon(points, *fill),
-            OpKind::Glyphs { run, origin, color } => self.text(run, *origin, *color)?,
+            OpKind::Glyphs {
+                line,
+                origin,
+                color,
+            } => self.text(line, *origin, *color)?,
             OpKind::Rule {
                 from,
                 to,
@@ -304,7 +308,45 @@ impl Writer<'_> {
         }
     }
 
-    fn text(&mut self, run: &Run, origin: Point, color: Rgb8) -> Result<(), SvgError> {
+    fn text(&mut self, line: &Line, origin: Point, color: Rgb8) -> Result<(), SvgError> {
+        let from_origin = |p: Point| Point {
+            x: origin.x.saturating_add(p.x),
+            y: origin.y.saturating_add(p.y),
+        };
+        for part in &line.parts {
+            match part {
+                Part::Run { at, run } => self.run(run, from_origin(*at), color)?,
+                Part::Rule { rect } => {
+                    let (low, high) = (
+                        from_origin(Point {
+                            x: rect.x0,
+                            y: rect.y0,
+                        }),
+                        from_origin(Point {
+                            x: rect.x1,
+                            y: rect.y1,
+                        }),
+                    );
+                    let corners = [
+                        low,
+                        Point {
+                            x: high.x,
+                            y: low.y,
+                        },
+                        high,
+                        Point {
+                            x: low.x,
+                            y: high.y,
+                        },
+                    ];
+                    self.polygon(&corners, color);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn run(&mut self, run: &Run, origin: Point, color: Rgb8) -> Result<(), SvgError> {
         let mut uses = String::new();
         for glyph in &run.glyphs {
             let Some(id) = self.glyph(run.instance, glyph.id)? else {

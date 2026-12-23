@@ -15,6 +15,7 @@ use tympan_model::chart::Kind;
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape};
+use tympan_model::text::Part;
 use tympan_text::Fonts;
 
 /// Device pixels to a scene unit in the audit.
@@ -187,11 +188,31 @@ fn zoomed(op: &Op, from: (i32, i32)) -> OpKind {
             points: points.iter().map(|p| at(*p)).collect(),
             fill: *fill,
         },
-        OpKind::Glyphs { run, origin, color } => {
-            let mut run = run.clone();
-            run.size *= ZOOM;
+        OpKind::Glyphs {
+            line,
+            origin,
+            color,
+        } => {
+            // The parts are placed from the line's baseline, so they grow and do not move.
+            let grown = |x: i32, y: i32| Point {
+                x: x * ZOOM,
+                y: y * ZOOM,
+            };
+            let mut line = line.clone();
+            for part in &mut line.parts {
+                match part {
+                    Part::Run { at: start, run } => {
+                        *start = grown(start.x, start.y);
+                        run.size *= ZOOM;
+                    }
+                    Part::Rule { rect } => {
+                        let (low, high) = (grown(rect.x0, rect.y0), grown(rect.x1, rect.y1));
+                        (rect.x0, rect.y0, rect.x1, rect.y1) = (low.x, low.y, high.x, high.y);
+                    }
+                }
+            }
             OpKind::Glyphs {
-                run,
+                line,
                 origin: at(*origin),
                 color: *color,
             }

@@ -12,7 +12,7 @@ use tympan_model::kit::{
 };
 use tympan_model::placed::Placed;
 use tympan_model::span::{LineIndex, Located, Span};
-use tympan_model::text::{FontInstance, Glyph, Measure, Run, TextError};
+use tympan_model::text::{FontInstance, Glyph, Line, Measure, Run, TextError};
 
 pub const U: i32 = 1024;
 
@@ -22,7 +22,7 @@ pub const U: i32 = 1024;
 pub struct Fake;
 
 impl Measure for Fake {
-    fn shape(&self, line: &str, style: &TextStyle) -> Result<Run, TextError> {
+    fn shape(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
         if let Some(cluster) = line.find('☃') {
             return Err(TextError::MissingGlyph { cluster });
         }
@@ -85,7 +85,8 @@ impl Measure for Fake {
             ascent,
             descent,
             ink,
-        })
+        }
+        .into())
     }
 }
 

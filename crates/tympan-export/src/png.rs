@@ -19,7 +19,7 @@
 use tympan_model::drawing::{Bend, Drawing, OpKind, bends, dashes};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stop};
-use tympan_model::text::{Outlines, Run};
+use tympan_model::text::{Line, Outlines, Part, Run};
 use zeno::{Cap, Command, Fill, Join, Mask, Stroke, Style, Vector};
 
 use crate::snapdraw::{ExportError, PIXEL, size};
@@ -220,8 +220,12 @@ impl Canvas {
             OpKind::Polygon { points, fill } => {
                 self.fill(&polygon(points), Fill::NonZero, *fill);
             }
-            OpKind::Glyphs { run, origin, color } => {
-                self.text(&text(run, *origin, outlines)?, *color);
+            OpKind::Glyphs {
+                line,
+                origin,
+                color,
+            } => {
+                self.text(&text(line, *origin, outlines)?, *color);
             }
             OpKind::Rule {
                 from,
@@ -495,12 +499,40 @@ fn command(c: PathCommand, place: impl Fn(Point) -> Vector) -> Command {
     }
 }
 
-/// The glyphs of a line as one path, so that outlines which touch are covered once.
-fn text(run: &Run, origin: Point, outlines: &dyn Outlines) -> Result<Vec<Command>, ExportError> {
+/// The glyphs and rules of a line as one path, so that outlines which touch are covered once.
+fn text(line: &Line, origin: Point, outlines: &dyn Outlines) -> Result<Vec<Command>, ExportError> {
+    let mut path = Vec::new();
+    let from_origin = |x: i32, y: i32| Point {
+        x: origin.x.saturating_add(x),
+        y: origin.y.saturating_add(y),
+    };
+    for part in &line.parts {
+        match part {
+            Part::Run { at, run } => {
+                glyphs(run, from_origin(at.x, at.y), outlines, &mut path)?;
+            }
+            // Wound as a font's outer contours are, so that a rule which meets a glyph does
+            // not cut a hole in it.
+            Part::Rule { rect } => path.extend(polygon(&[
+                from_origin(rect.x0, rect.y0),
+                from_origin(rect.x1, rect.y0),
+                from_origin(rect.x1, rect.y1),
+                from_origin(rect.x0, rect.y1),
+            ])),
+        }
+    }
+    Ok(path)
+}
+
+fn glyphs(
+    run: &Run,
+    origin: Point,
+    outlines: &dyn Outlines,
+    path: &mut Vec<Command>,
+) -> Result<(), ExportError> {
     // Pixels in one font unit.
     let scale = pixels(run.size) / f32::from(run.upem.max(1));
     let (left, baseline) = (pixels(origin.x), pixels(origin.y));
-    let mut path = Vec::new();
     for glyph in &run.glyphs {
         let outline =
             outlines
@@ -518,7 +550,7 @@ fn text(run: &Run, origin: Point, outlines: &dyn Outlines) -> Result<Vec<Command
         };
         path.extend(outline.commands.iter().map(|c| command(*c, place)));
     }
-    Ok(path)
+    Ok(())
 }
 
 fn polygon(points: &[Point]) -> Vec<Command> {

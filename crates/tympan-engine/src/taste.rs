@@ -60,11 +60,11 @@ fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i64> {
         .ops
         .iter()
         .filter_map(|op| {
-            let OpKind::Glyphs { run, .. } = &op.kind else {
+            let OpKind::Glyphs { line, .. } = &op.kind else {
                 return None;
             };
             let counted = all || !heading(placed.items().get(op.item));
-            counted.then(|| i64::from(run.size))
+            counted.then(|| line.runs().map(|run| i64::from(run.size)).min())?
         })
         .min()
 }

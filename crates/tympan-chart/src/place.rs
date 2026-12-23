@@ -18,7 +18,7 @@ use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
 use tympan_model::kit::{ColorRole, Feature, Kit, Rgb8, TextStyle};
 use tympan_model::placed::Placed;
 use tympan_model::span::{Located, Span};
-use tympan_model::text::{Measure, Run, TextError};
+use tympan_model::text::{Line, Measure, TextError};
 
 use crate::digits::Digits;
 use crate::leaders;
@@ -103,7 +103,7 @@ fn up(v: i32) -> i32 {
 
 /// A shaped label, its baseline's start not yet chosen.
 struct Set {
-    run: Run,
+    line: Line,
     /// The height of its style's capitals: what text that stands side by side is centred and
     /// spaced by, so that a descender or a comma moves no baseline.
     cap: i32,
@@ -111,7 +111,7 @@ struct Set {
 
 impl Set {
     fn width(&self) -> i32 {
-        self.run.advance
+        self.line.advance
     }
 }
 
@@ -151,7 +151,7 @@ impl Sheet<'_> {
                 .push(self.figure.subject(None, path, span));
             diagnostic
         };
-        let run = self
+        let line = self
             .measure
             .shape(text, style)
             .map_err(|error| match error {
@@ -169,7 +169,7 @@ impl Sheet<'_> {
             .measure
             .shape("H", style)
             .map_or(0, |h| h.ink.y0.saturating_neg());
-        Ok(Set { run, cap: capital })
+        Ok(Set { line, cap: capital })
     }
 
     /// Places a label with its baseline at `y`, as an item inside `parent`.
@@ -188,7 +188,7 @@ impl Sheet<'_> {
         what: ItemRef,
     ) {
         let origin = origin(&set, at, x, y);
-        let ink = set.run.ink;
+        let ink = set.line.ink;
         if ink.x0 >= ink.x1 || ink.y0 >= ink.y1 {
             return;
         }
@@ -209,7 +209,7 @@ impl Sheet<'_> {
         self.ops.push(Op {
             item,
             kind: OpKind::Glyphs {
-                run: set.run,
+                line: set.line,
                 origin,
                 color,
             },
@@ -585,7 +585,7 @@ impl Spot<'_> {
     /// Where the ink would be: as [`Sheet::label`] places it.
     fn ink(&self) -> Rect {
         let origin = origin(self.set, self.at, self.x, self.y);
-        let ink = self.set.run.ink;
+        let ink = self.set.line.ink;
         Rect {
             x0: origin.x.saturating_add(ink.x0),
             y0: origin.y.saturating_add(ink.y0),
@@ -639,8 +639,8 @@ fn tabular(style: &TextStyle) -> TextStyle {
 
 /// From the top of a line box to its baseline.
 fn baseline(set: &Set, style: &TextStyle) -> i32 {
-    let leading = style.line_height.saturating_sub(set.run.ascent);
-    (leading.saturating_sub(set.run.descent) >> 1).saturating_add(set.run.ascent)
+    let leading = style.line_height.saturating_sub(set.line.ascent);
+    (leading.saturating_sub(set.line.descent) >> 1).saturating_add(set.line.ascent)
 }
 
 /// `percent` of the way from `from` to `to`, channel by channel.
@@ -1174,7 +1174,7 @@ fn titles(
         let capital = sheet
             .set("H", &text.title, &title.path, title.span)
             .map_err(one)?;
-        let reach = baseline(&capital, &text.title).saturating_add(capital.run.ink.y0);
+        let reach = baseline(&capital, &text.title).saturating_add(capital.line.ink.y0);
         let lift = down(reach.clamp(0, margin.top));
         let line = margin.top.saturating_sub(lift);
         let y = line.saturating_add(baseline(&set, &text.title));
@@ -1328,7 +1328,7 @@ fn drawn(
         let mut set = sheet
             .set(&written, &note, &chart.name.path, chart.span)
             .map_err(one)?;
-        digits.even(&mut set.run);
+        digits.even(&mut set.line);
         y_width = y_width.max(set.width());
         y_labels.push((tick, set));
     }
@@ -1512,7 +1512,7 @@ fn drawn(
         let color = if at == bottom { base } else { grid };
         sheet.rule((x0, at), (x1, at), color);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTick(n));
-        let y = at.saturating_add(set.run.ink.y0.saturating_abs() >> 1);
+        let y = at.saturating_add(set.line.ink.y0.saturating_abs() >> 1);
         let right = x0.saturating_sub(10 * U);
         sheet.label(set, At::Right, right, y, kit.muted, Some(0), what);
     }
@@ -1672,7 +1672,9 @@ fn drawn(
                 .width()
                 .saturating_add(6 * U)
                 .saturating_add(value.width());
-            let level = end.y.saturating_add(value.run.ink.y0.saturating_abs() >> 1);
+            let level = end
+                .y
+                .saturating_add(value.line.ink.y0.saturating_abs() >> 1);
             let middle = end.x.saturating_sub(wide >> 1);
             let choices = [
                 (end.x.saturating_add(10 * U), level),
@@ -1758,7 +1760,7 @@ fn drawn(
     for (entry, y) in entries.into_iter().zip(at) {
         let (shown, color, what) = entry.name;
         let size = entry.value.as_ref().map_or(&shown, |v| &v.0);
-        let baseline = y.saturating_add(size.run.ink.y0.saturating_abs() >> 1);
+        let baseline = y.saturating_add(size.line.ink.y0.saturating_abs() >> 1);
         let after = x.saturating_add(shown.width()).saturating_add(6 * U);
         sheet.label(shown, At::Left, x, baseline, color, Some(0), what);
         if let Some((value, color, what)) = entry.value {

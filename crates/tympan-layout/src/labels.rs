@@ -15,7 +15,7 @@ use tympan_kernel::{Item, Rect, Role};
 use tympan_model::drawing::OpKind;
 use tympan_model::id::ItemRef;
 use tympan_model::kit::{Rgb8, TextStyle};
-use tympan_model::text::{Measure, Run, TextError};
+use tympan_model::text::{Line, Measure, TextError};
 
 use crate::block::{add, drop_for, floor_whole, half, rect, sub, to_i32, up_whole};
 use crate::draw;
@@ -24,7 +24,7 @@ use crate::scene::Out;
 /// One edge label, shaped.
 pub(crate) struct Text {
     /// Each line, its baseline below the first one's, and its visible width.
-    lines: Vec<(Run, i64, i64)>,
+    lines: Vec<(Line, i64, i64)>,
     /// How far lines overhang their advance on the left and right.
     overhang: (i64, i64),
     pub width: i64,
@@ -52,22 +52,22 @@ impl Text {
         let mut down = 0;
         // The lowest ink so far, from the first baseline.
         let mut floor: Option<i64> = None;
-        for (i, run) in measure.shape_lines(text, style)?.into_iter().enumerate() {
-            let visible = sub(i64::from(run.advance), tracking).max(0);
+        for (i, line) in measure.shape_lines(text, style)?.into_iter().enumerate() {
+            let visible = sub(i64::from(line.advance), tracking).max(0);
             widest = widest.max(visible);
-            made.overhang.0 = made.overhang.0.max(sub(0, i64::from(run.ink.x0)));
-            made.overhang.1 = made.overhang.1.max(sub(i64::from(run.ink.x1), visible));
+            made.overhang.0 = made.overhang.0.max(sub(0, i64::from(line.ink.x0)));
+            made.overhang.1 = made.overhang.1.max(sub(i64::from(line.ink.x1), visible));
             if i == 0 {
-                made.above = i64::from(run.ascent);
+                made.above = i64::from(line.ascent);
             }
-            if run.ink.x0 < run.ink.x1 && run.ink.y0 < run.ink.y1 {
-                let ink_top = add(down, i64::from(run.ink.y0));
+            if line.ink.x0 < line.ink.x1 && line.ink.y0 < line.ink.y1 {
+                let ink_top = add(down, i64::from(line.ink.y0));
                 down = add(down, drop_for(floor, ink_top));
-                let lowest = add(down, i64::from(run.ink.y1));
+                let lowest = add(down, i64::from(line.ink.y1));
                 floor = Some(floor.map_or(lowest, |f| f.max(lowest)));
             }
-            made.below = made.below.max(add(down, i64::from(run.descent)));
-            made.lines.push((run, down, visible));
+            made.below = made.below.max(add(down, i64::from(line.descent)));
+            made.lines.push((line, down, visible));
             down = add(down, line_height);
         }
         made.width = up_whole(add(widest, add(made.overhang.0, made.overhang.1)));
@@ -518,7 +518,7 @@ pub(crate) fn place(
     let visible_width = sub(width, add(text.overhang.0, text.overhang.1));
     let mut ink: Option<Rect> = None;
     let mut placed = Vec::new();
-    for (run, down, visible) in &text.lines {
+    for (line, down, visible) in &text.lines {
         let inner = add(left, text.overhang.0);
         let x = match flush {
             Flush::Left => inner,
@@ -526,12 +526,12 @@ pub(crate) fn place(
             Flush::Right => add(inner, sub(visible_width, *visible)),
         };
         let y = add(baseline, *down);
-        if run.ink.x0 < run.ink.x1 && run.ink.y0 < run.ink.y1 {
+        if line.ink.x0 < line.ink.x1 && line.ink.y0 < line.ink.y1 {
             let r = rect(
-                add(x, i64::from(run.ink.x0)),
-                add(y, i64::from(run.ink.y0)),
-                add(x, i64::from(run.ink.x1)),
-                add(y, i64::from(run.ink.y1)),
+                add(x, i64::from(line.ink.x0)),
+                add(y, i64::from(line.ink.y0)),
+                add(x, i64::from(line.ink.x1)),
+                add(y, i64::from(line.ink.y1)),
             );
             ink = Some(ink.map_or(r, |i| {
                 rect(
@@ -542,7 +542,7 @@ pub(crate) fn place(
                 )
             }));
         }
-        placed.push((run, x, y));
+        placed.push((line, x, y));
     }
     let ink = ink.unwrap_or_else(|| {
         rect(
@@ -577,9 +577,9 @@ pub(crate) fn place(
             ItemRef::EndLabel(wanted.number, to)
         }),
     );
-    for (run, x, y) in placed {
-        if !run.glyphs.is_empty() {
-            out.ops.push(draw::glyphs(index, run, x, y, wanted.color));
+    for (line, x, y) in placed {
+        if !line.is_blank() {
+            out.ops.push(draw::glyphs(index, line, x, y, wanted.color));
         }
     }
 }

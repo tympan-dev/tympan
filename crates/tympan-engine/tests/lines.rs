@@ -21,8 +21,8 @@ fn lines(placed: &Placed) -> Vec<(usize, i32, i32)> {
         .ops
         .iter()
         .filter_map(|drawn| match &drawn.kind {
-            OpKind::Glyphs { run, origin, .. } => {
-                Some((drawn.item, origin.y + run.ink.y0, origin.y + run.ink.y1))
+            OpKind::Glyphs { line, origin, .. } => {
+                Some((drawn.item, origin.y + line.ink.y0, origin.y + line.ink.y1))
             }
             _ => None,
         })

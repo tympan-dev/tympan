@@ -389,7 +389,7 @@ fn glyphs_stay_inside_the_runs_ink() {
         assert!(contains(rect(-500 * U, -500 * U, 2000 * U, 500 * U), ink));
         if let OpKind::Glyphs { color, .. } = op.kind {
             op.kind = OpKind::Glyphs {
-                run: line,
+                line: line.into(),
                 origin,
                 color,
             };
@@ -421,11 +421,11 @@ fn rectangles(op: &Op) -> Vec<Rect> {
                 ys.max().unwrap(),
             )]
         }
-        OpKind::Glyphs { run, origin, .. } => vec![rect(
-            origin.x + run.ink.x0,
-            origin.y + run.ink.y0,
-            origin.x + run.ink.x1,
-            origin.y + run.ink.y1,
+        OpKind::Glyphs { line, origin, .. } => vec![rect(
+            origin.x + line.ink.x0,
+            origin.y + line.ink.y0,
+            origin.x + line.ink.x1,
+            origin.y + line.ink.y1,
         )],
         OpKind::Rule { .. } | OpKind::Line { .. } | OpKind::Dot { .. } => {
             panic!("this drawing holds no chart")

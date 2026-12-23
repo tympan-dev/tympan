@@ -4,7 +4,7 @@ use tympan_kernel::Rect;
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::geom::Point;
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Paint, Rgb8, Shape, Stop, Stroke, Symbol, Tone};
-use tympan_model::text::Run;
+use tympan_model::text::Line;
 
 use crate::block::to_i32;
 
@@ -23,11 +23,11 @@ pub(crate) fn frame(item: usize, rect: Rect, style: &BoxStyle, color: ColorRole)
     }
 }
 
-pub(crate) fn glyphs(item: usize, run: &Run, x: i64, baseline: i64, color: Rgb8) -> Op {
+pub(crate) fn glyphs(item: usize, line: &Line, x: i64, baseline: i64, color: Rgb8) -> Op {
     Op {
         item,
         kind: OpKind::Glyphs {
-            run: run.clone(),
+            line: line.clone(),
             origin: Point {
                 x: to_i32(x),
                 y: to_i32(baseline),

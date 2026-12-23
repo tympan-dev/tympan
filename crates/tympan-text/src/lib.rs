@@ -16,6 +16,7 @@
 //! sub-units once, in exact integers, rounding down on the low sides and up on the high ones.
 
 mod face;
+pub mod math;
 mod outline;
 
 use std::collections::BTreeMap;
@@ -23,7 +24,7 @@ use std::collections::BTreeMap;
 use harfrust::{Buffer, BufferFlags, ShapeOptions, ShaperFont, Tag};
 use tympan_model::geom::Rect;
 use tympan_model::kit::{Feature, FontData, FontId, TextStyle};
-use tympan_model::text::{FontInstance, Glyph, Measure, Outline, Outlines, Run, TextError};
+use tympan_model::text::{FontInstance, Glyph, Line, Measure, Outline, Outlines, Run, TextError};
 
 use crate::face::{Face, Located};
 use crate::outline::Bounds;
@@ -58,7 +59,18 @@ impl Fonts {
 }
 
 impl Measure for Fonts {
-    fn shape(&self, line: &str, style: &TextStyle) -> Result<Run, TextError> {
+    fn shape(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
+        self.run(line, style).map(Line::from)
+    }
+}
+
+impl Fonts {
+    /// Shapes one line of words, which holds no `\n`, in the style's one cut.
+    ///
+    /// # Errors
+    ///
+    /// A [`TextError`].
+    pub fn run(&self, line: &str, style: &TextStyle) -> Result<Run, TextError> {
         // An em of nothing, or a mirrored one, has no measurement that could be trusted.
         if style.size <= 0 {
             return Err(TextError::TooLarge);
