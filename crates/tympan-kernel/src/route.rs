@@ -17,7 +17,7 @@ use alloc::vec::Vec;
 
 use crate::check::{is_ancestor, room};
 use crate::geom::{self, Rect};
-use crate::scene::{Admitted, Edge, Finding, Item, Role, Rule, Scene};
+use crate::scene::{Admitted, Edge, Finding, Item, Role, Rule, Scene, same_index};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Axis {
@@ -33,12 +33,12 @@ enum End {
 
 /// Every violation of G006 to G009, appended to `out` in order of `(rule, a, b)`. Exceptions
 /// are applied by [`crate::check`], which calls this.
-pub fn check_routes(scene: &Admitted, out: &mut Vec<Finding>) {
-    let scene = scene.scene();
-    edge_through_box(scene, out);
-    edge_overlap(scene, out);
-    edge_over_label(scene, out);
-    route_broken(scene, out);
+pub fn check_routes(whole: &Admitted, out: &mut Vec<Finding>) {
+    let whole = whole.scene();
+    edge_through_box(whole, out);
+    edge_overlap(whole, out);
+    edge_over_label(whole, out);
+    route_broken(whole, out);
 }
 
 /// Whether an item is something an edge paints.
@@ -46,11 +46,13 @@ fn is_painted_route(role: Role) -> bool {
     matches!(role, Role::Segment | Role::Mark)
 }
 
-fn edge_of(scene: &Scene, item: Item) -> Option<Edge> {
-    match item.edge {
-        Some(e) => scene.edges.get(e).copied(),
-        None => None,
+fn edge_of(whole: &Scene, item: Item) -> Option<Edge> {
+    if let Some(e) = item.edge
+        && let Some(edge) = whole.edges.get(e)
+    {
+        return Some(*edge);
     }
+    None
 }
 
 /// The finding for two items that must not meet, with the size of their common rectangle.
@@ -69,26 +71,26 @@ fn require_clear(rule: Rule, i: usize, j: usize, a: Rect, b: Rect, out: &mut Vec
 /// G006: a segment or a mark meets a box that is not an ancestor of either endpoint of its
 /// edge, the endpoints included. `a` is the segment or mark, `b` the box, `dx` and `dy` the size
 /// of the common rectangle.
-fn edge_through_box(scene: &Scene, out: &mut Vec<Finding>) {
+fn edge_through_box(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
-    while i < scene.items.len() {
-        if let Some(item) = scene.items.get(i)
+    while i < whole.items.len() {
+        if let Some(item) = whole.items.get(i)
             && is_painted_route(item.role)
-            && let Some(edge) = edge_of(scene, *item)
+            && let Some(edge) = edge_of(whole, *item)
         {
-            boxes_met(scene, i, item.rect, edge, out);
+            boxes_met(whole, i, item.rect, edge, out);
         }
         i = i.saturating_add(1);
     }
 }
 
-fn boxes_met(scene: &Scene, i: usize, ink: Rect, edge: Edge, out: &mut Vec<Finding>) {
+fn boxes_met(whole: &Scene, i: usize, ink: Rect, edge: Edge, out: &mut Vec<Finding>) {
     let mut j: usize = 0;
-    while j < scene.items.len() {
-        if let Some(other) = scene.items.get(j)
+    while j < whole.items.len() {
+        if let Some(other) = whole.items.get(j)
             && other.role == Role::Box
-            && !is_ancestor(scene, j, edge.from)
-            && !is_ancestor(scene, j, edge.to)
+            && !is_ancestor(whole, j, edge.from)
+            && !is_ancestor(whole, j, edge.to)
         {
             require_clear(Rule::EdgeThroughBox, i, j, ink, other.rect, out);
         }
@@ -99,25 +101,25 @@ fn boxes_met(scene: &Scene, i: usize, ink: Rect, edge: Edge, out: &mut Vec<Findi
 /// G007: what two different edges paint meets, other than in a crossing. Edges of one trunk that
 /// share a `from` or a `to` are exempt. `a` is the lower item index, `b` the higher, `dx` and
 /// `dy` the size of the common rectangle.
-fn edge_overlap(scene: &Scene, out: &mut Vec<Finding>) {
+fn edge_overlap(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
-    while i < scene.items.len() {
-        if let Some(item) = scene.items.get(i)
+    while i < whole.items.len() {
+        if let Some(item) = whole.items.get(i)
             && is_painted_route(item.role)
         {
-            overlapped_after(scene, i, *item, out);
+            overlapped_after(whole, i, *item, out);
         }
         i = i.saturating_add(1);
     }
 }
 
-fn overlapped_after(scene: &Scene, i: usize, item: Item, out: &mut Vec<Finding>) {
+fn overlapped_after(whole: &Scene, i: usize, item: Item, out: &mut Vec<Finding>) {
     let mut j = i.saturating_add(1);
-    while j < scene.items.len() {
-        if let Some(other) = scene.items.get(j)
+    while j < whole.items.len() {
+        if let Some(other) = whole.items.get(j)
             && is_painted_route(other.role)
-            && other.edge != item.edge
-            && !share_trunk(scene, item, *other)
+            && !same_index(other.edge, item.edge)
+            && !share_trunk(whole, item, *other)
             && !is_crossing(item, *other)
         {
             require_clear(Rule::EdgeOverlap, i, j, item.rect, other.rect, out);
@@ -127,12 +129,20 @@ fn overlapped_after(scene: &Scene, i: usize, item: Item, out: &mut Vec<Finding>)
 }
 
 /// Whether the edges of two items asked for one trunk and leave one box or arrive at one.
-fn share_trunk(scene: &Scene, a: Item, b: Item) -> bool {
-    match (edge_of(scene, a), edge_of(scene, b)) {
+fn share_trunk(whole: &Scene, a: Item, b: Item) -> bool {
+    match (edge_of(whole, a), edge_of(whole, b)) {
         (Some(first), Some(second)) => {
-            let one_trunk = first.trunk.is_some() && first.trunk == second.trunk;
-            one_trunk && (first.from == second.from || first.to == second.to)
+            same_trunk(first.trunk, second.trunk)
+                && (first.from == second.from || first.to == second.to)
         }
+        _ => false,
+    }
+}
+
+/// Whether two edges name one trunk. No trunk is never the same trunk.
+fn same_trunk(a: Option<u32>, b: Option<u32>) -> bool {
+    match (a, b) {
+        (Some(x), Some(y)) => x == y,
         _ => false,
     }
 }
@@ -149,8 +159,8 @@ fn cross(a: Rect, b: Rect) -> bool {
 }
 
 fn crosses(across: Rect, down: Rect) -> bool {
-    axis(across) == Some(Axis::Across)
-        && axis(down) == Some(Axis::Down)
+    matches!(axis(across), Some(Axis::Across))
+        && matches!(axis(down), Some(Axis::Down))
         && goes_past(across.x0, across.x1, down.x0, down.x1, geom::height(across))
         && goes_past(down.y0, down.y1, across.y0, across.y1, geom::width(down))
 }
@@ -162,22 +172,22 @@ fn goes_past(low: i32, high: i32, from: i32, to: i32, by: i32) -> bool {
 
 /// G008: a segment or a mark meets the room of a label, its own edge's label included. `a` is the
 /// segment or mark, `b` the label, `dx` and `dy` the size of the common rectangle.
-fn edge_over_label(scene: &Scene, out: &mut Vec<Finding>) {
+fn edge_over_label(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
-    while i < scene.items.len() {
-        if let Some(item) = scene.items.get(i)
+    while i < whole.items.len() {
+        if let Some(item) = whole.items.get(i)
             && is_painted_route(item.role)
         {
-            labels_met(scene, i, item.rect, out);
+            labels_met(whole, i, item.rect, out);
         }
         i = i.saturating_add(1);
     }
 }
 
-fn labels_met(scene: &Scene, i: usize, ink: Rect, out: &mut Vec<Finding>) {
+fn labels_met(whole: &Scene, i: usize, ink: Rect, out: &mut Vec<Finding>) {
     let mut j: usize = 0;
-    while j < scene.items.len() {
-        if let Some(other) = scene.items.get(j)
+    while j < whole.items.len() {
+        if let Some(other) = whole.items.get(j)
             && other.role == Role::Label
         {
             require_clear(Rule::EdgeOverLabel, i, j, ink, room(*other), out);
@@ -188,15 +198,15 @@ fn labels_met(scene: &Scene, i: usize, ink: Rect, out: &mut Vec<Finding>) {
 
 /// G009: a route is not one simple chain from its `from` box to its `to` box, or a mark hangs
 /// in the air. See [`break_between`] and [`loose_mark`] for what `a` and `b` name.
-fn route_broken(scene: &Scene, out: &mut Vec<Finding>) {
+fn route_broken(whole: &Scene, out: &mut Vec<Finding>) {
     let mut i: usize = 0;
-    while i < scene.items.len() {
-        if let Some(item) = scene.items.get(i)
-            && let Some(edge) = edge_of(scene, *item)
+    while i < whole.items.len() {
+        if let Some(item) = whole.items.get(i)
+            && let Some(edge) = edge_of(whole, *item)
         {
             match item.role {
-                Role::Segment => breaks_of(scene, i, *item, edge, out),
-                Role::Mark => loose_mark(scene, i, item.rect, edge, out),
+                Role::Segment => breaks_of(whole, i, *item, edge, out),
+                Role::Mark => loose_mark(whole, i, item.rect, edge, out),
                 Role::Box | Role::Label => {}
             }
         }
@@ -204,11 +214,11 @@ fn route_broken(scene: &Scene, out: &mut Vec<Finding>) {
     }
 }
 
-fn breaks_of(scene: &Scene, i: usize, item: Item, edge: Edge, out: &mut Vec<Finding>) {
+fn breaks_of(whole: &Scene, i: usize, item: Item, edge: Edge, out: &mut Vec<Finding>) {
     let mut j: usize = 0;
-    while j < scene.items.len() {
-        if let Some(other) = scene.items.get(j) {
-            break_between(scene, i, item, edge, j, *other, out);
+    while j < whole.items.len() {
+        if let Some(other) = whole.items.get(j) {
+            break_between(whole, i, item, edge, j, *other, out);
         }
         j = j.saturating_add(1);
     }
@@ -222,7 +232,7 @@ fn breaks_of(scene: &Scene, i: usize, item: Item, edge: Edge, out: &mut Vec<Find
 /// - `j` is the `from` box and `i` the first segment, without an end on its border;
 /// - `j` is the `to` box and `i` the last segment, without an end on its border.
 fn break_between(
-    scene: &Scene,
+    whole: &Scene,
     i: usize,
     item: Item,
     edge: Edge,
@@ -233,18 +243,18 @@ fn break_between(
     let next = i.saturating_add(1);
     match other.role {
         Role::Segment => {
-            if other.edge == item.edge && j == next && !join(item.rect, other.rect) {
+            if same_index(other.edge, item.edge) && j == next && !join(item.rect, other.rect) {
                 out.push(broken(i, Some(j)));
             }
-            if other.edge == item.edge && j > next {
+            if same_index(other.edge, item.edge) && j > next {
                 require_clear(Rule::RouteBroken, i, j, item.rect, other.rect, out);
             }
         }
         Role::Box => {
             let at_from = i == edge.first && j == edge.from;
             let at_to = i == last_of(edge) && j == edge.to;
-            let loose_start = at_from && !starts_on(scene, item.rect, edge);
-            let loose_end = at_to && !ends_on(scene, item.rect, edge);
+            let loose_start = at_from && !starts_on(whole, item.rect, edge);
+            let loose_end = at_to && !ends_on(whole, item.rect, edge);
             if loose_start || loose_end {
                 out.push(broken(i, Some(j)));
             }
@@ -264,11 +274,11 @@ fn broken(a: usize, b: Option<usize>) -> Finding {
 }
 
 /// A mark that meets no segment of its own edge: `a` is the mark, `b` is absent.
-fn loose_mark(scene: &Scene, i: usize, ink: Rect, edge: Edge, out: &mut Vec<Finding>) {
+fn loose_mark(whole: &Scene, i: usize, ink: Rect, edge: Edge, out: &mut Vec<Finding>) {
     let end = edge.first.saturating_add(edge.count);
     let mut s = edge.first;
     while s < end {
-        if let Some(segment) = scene.items.get(s)
+        if let Some(segment) = whole.items.get(s)
             && geom::intersects(ink, segment.rect)
         {
             return;
@@ -282,8 +292,8 @@ fn last_of(edge: Edge) -> usize {
     edge.first.saturating_add(edge.count).saturating_sub(1)
 }
 
-fn rect_of(scene: &Scene, i: usize) -> Option<Rect> {
-    if let Some(item) = scene.items.get(i) {
+fn rect_of(whole: &Scene, i: usize) -> Option<Rect> {
+    if let Some(item) = whole.items.get(i) {
         return Some(item.rect);
     }
     None
@@ -292,11 +302,11 @@ fn rect_of(scene: &Scene, i: usize) -> Option<Rect> {
 /// Whether the first segment has an end on the border of the `from` box. With more segments it
 /// must be the end that is not joined to the second; a segment that is the whole route may use
 /// either end, and [`ends_on`] then wants `to` on the other.
-fn starts_on(scene: &Scene, segment: Rect, edge: Edge) -> bool {
-    if let Some(boxed) = rect_of(scene, edge.from) {
-        let inside_too = is_ancestor(scene, edge.from, edge.to);
+fn starts_on(whole: &Scene, segment: Rect, edge: Edge) -> bool {
+    if let Some(boxed) = rect_of(whole, edge.from) {
+        let inside_too = is_ancestor(whole, edge.from, edge.to);
         let neighbour = if edge.count > 1 {
-            rect_of(scene, edge.first.saturating_add(1))
+            rect_of(whole, edge.first.saturating_add(1))
         } else {
             None
         };
@@ -308,14 +318,14 @@ fn starts_on(scene: &Scene, segment: Rect, edge: Edge) -> bool {
 
 /// Whether the last segment has an end on the border of the `to` box: the end that is not joined
 /// to the segment before it, or for a single segment the end opposite the one on `from`.
-fn ends_on(scene: &Scene, segment: Rect, edge: Edge) -> bool {
-    if let Some(boxed) = rect_of(scene, edge.to) {
-        let inside_too = is_ancestor(scene, edge.to, edge.from);
+fn ends_on(whole: &Scene, segment: Rect, edge: Edge) -> bool {
+    if let Some(boxed) = rect_of(whole, edge.to) {
+        let inside_too = is_ancestor(whole, edge.to, edge.from);
         if edge.count > 1 {
-            let neighbour = rect_of(scene, last_of(edge).saturating_sub(1));
+            let neighbour = rect_of(whole, last_of(edge).saturating_sub(1));
             free_end_on(segment, neighbour, boxed, inside_too)
-        } else if starts_on(scene, segment, edge) {
-            opposite_ends_on(scene, segment, edge, boxed, inside_too)
+        } else if starts_on(whole, segment, edge) {
+            opposite_ends_on(whole, segment, edge, boxed, inside_too)
         } else {
             free_end_on(segment, None, boxed, inside_too)
         }
@@ -325,9 +335,9 @@ fn ends_on(scene: &Scene, segment: Rect, edge: Edge) -> bool {
 }
 
 /// For a single segment: `to` at one end and `from` at the other.
-fn opposite_ends_on(scene: &Scene, segment: Rect, edge: Edge, to: Rect, to_inside: bool) -> bool {
-    if let Some(from) = rect_of(scene, edge.from) {
-        let from_inside = is_ancestor(scene, edge.from, edge.to);
+fn opposite_ends_on(whole: &Scene, segment: Rect, edge: Edge, to: Rect, to_inside: bool) -> bool {
+    if let Some(from) = rect_of(whole, edge.from) {
+        let from_inside = is_ancestor(whole, edge.from, edge.to);
         let forward = end_on(segment, End::Low, from, from_inside)
             && end_on(segment, End::High, to, to_inside);
         let backward = end_on(segment, End::High, from, from_inside)
@@ -416,52 +426,63 @@ fn join(a: Rect, b: Rect) -> bool {
 /// width at an end of each.
 fn corner(across: Rect, down: Rect) -> bool {
     let width = geom::height(across);
-    if axis(across) == Some(Axis::Across)
-        && axis(down) == Some(Axis::Down)
+    if matches!(axis(across), Some(Axis::Across))
+        && matches!(axis(down), Some(Axis::Down))
         && geom::width(down) == width
         && let Some(common) = geom::intersection(across, down)
     {
-        let square = geom::width(common) == width && geom::height(common) == width;
-        let ends_across = common.x0 == across.x0 || common.x1 == across.x1;
-        let ends_down = common.y0 == down.y0 || common.y1 == down.y1;
+        // Each test is a function of its own: a `bool` bound with `let` to a `||` or `&&` of
+        // comparisons does not translate (`AGENTS.md`, hard rule 3).
+        let square = is_square(common, width);
+        let ends_across = either_same(common.x0, across.x0, common.x1, across.x1);
+        let ends_down = either_same(common.y0, down.y0, common.y1, down.y1);
         square && ends_across && ends_down
     } else {
         false
     }
 }
 
+fn is_square(r: Rect, side: i32) -> bool {
+    geom::width(r) == side && geom::height(r) == side
+}
+
+/// Whether `a` is `b` or `c` is `d`.
+fn either_same(a: i32, b: i32, c: i32, d: i32) -> bool {
+    a == b || c == d
+}
+
 /// The places where segments of two different edges cross (W001), as pairs of edge indexes,
 /// lower first, sorted. A pair of edges appears once for each pair of their segments that
 /// cross. Trunks and exceptions do not change the count.
 #[must_use]
-pub fn crossings(scene: &Admitted) -> Vec<(usize, usize)> {
-    let scene = scene.scene();
+pub fn crossings(whole: &Admitted) -> Vec<(usize, usize)> {
+    let whole = whole.scene();
     let mut out: Vec<(usize, usize)> = Vec::new();
     let mut e: usize = 0;
-    while e < scene.edges.len() {
-        crossings_of(scene, e, &mut out);
+    while e < whole.edges.len() {
+        crossings_of(whole, e, &mut out);
         e = e.saturating_add(1);
     }
     out
 }
 
-fn crossings_of(scene: &Scene, e: usize, out: &mut Vec<(usize, usize)>) {
+fn crossings_of(whole: &Scene, e: usize, out: &mut Vec<(usize, usize)>) {
     let mut f = e.saturating_add(1);
-    while f < scene.edges.len() {
-        crossings_between(scene, e, f, out);
+    while f < whole.edges.len() {
+        crossings_between(whole, e, f, out);
         f = f.saturating_add(1);
     }
 }
 
-fn crossings_between(scene: &Scene, e: usize, f: usize, out: &mut Vec<(usize, usize)>) {
-    if let Some(first) = scene.edges.get(e)
-        && let Some(second) = scene.edges.get(f)
+fn crossings_between(whole: &Scene, e: usize, f: usize, out: &mut Vec<(usize, usize)>) {
+    if let Some(first) = whole.edges.get(e)
+        && let Some(second) = whole.edges.get(f)
     {
         let end = first.first.saturating_add(first.count);
         let mut i = first.first;
         while i < end {
-            if let Some(ink) = rect_of(scene, i) {
-                crossings_at(scene, ink, *second, (e, f), out);
+            if let Some(ink) = rect_of(whole, i) {
+                crossings_at(whole, ink, *second, (e, f), out);
             }
             i = i.saturating_add(1);
         }
@@ -469,7 +490,7 @@ fn crossings_between(scene: &Scene, e: usize, f: usize, out: &mut Vec<(usize, us
 }
 
 fn crossings_at(
-    scene: &Scene,
+    whole: &Scene,
     ink: Rect,
     edge: Edge,
     pair: (usize, usize),
@@ -478,7 +499,7 @@ fn crossings_at(
     let end = edge.first.saturating_add(edge.count);
     let mut j = edge.first;
     while j < end {
-        if let Some(other) = rect_of(scene, j)
+        if let Some(other) = rect_of(whole, j)
             && cross(ink, other)
         {
             out.push(pair);

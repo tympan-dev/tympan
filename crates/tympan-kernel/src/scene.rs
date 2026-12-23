@@ -170,30 +170,30 @@ impl Admitted {
 ///
 /// A [`Refusal`] when the scene breaks a structural rule. This is a fault in the program that
 /// built the scene, not in the figure: placement mistakes are findings, not refusals.
-pub fn admit(scene: Scene) -> Result<Admitted, Refusal> {
-    match first_refusal(&scene) {
+pub fn admit(whole: Scene) -> Result<Admitted, Refusal> {
+    match first_refusal(&whole) {
         Some(refusal) => Err(refusal),
-        None => Ok(Admitted { scene }),
+        None => Ok(Admitted { scene: whole }),
     }
 }
 
-fn first_refusal(scene: &Scene) -> Option<Refusal> {
-    if scene.items.len() > ITEM_LIMIT {
+fn first_refusal(whole: &Scene) -> Option<Refusal> {
+    if whole.items.len() > ITEM_LIMIT {
         return Some(Refusal::TooManyItems);
     }
-    if scene.clearance < 0 {
+    if whole.clearance < 0 {
         return Some(Refusal::NegativeClearance);
     }
-    if !canvas_ok(scene.canvas) {
+    if !canvas_ok(whole.canvas) {
         return Some(Refusal::BadCanvas);
     }
-    if let Some(refusal) = refused_item(scene) {
+    if let Some(refusal) = refused_item(whole) {
         return Some(refusal);
     }
-    if let Some(refusal) = refused_edge(scene) {
+    if let Some(refusal) = refused_edge(whole) {
         return Some(refusal);
     }
-    refused_allow(scene)
+    refused_allow(whole)
 }
 
 fn canvas_ok(canvas: Rect) -> bool {
@@ -203,11 +203,11 @@ fn canvas_ok(canvas: Rect) -> bool {
         && geom::height(canvas) <= CANVAS_LIMIT
 }
 
-fn refused_item(scene: &Scene) -> Option<Refusal> {
+fn refused_item(whole: &Scene) -> Option<Refusal> {
     let mut i: usize = 0;
-    while i < scene.items.len() {
-        if let Some(item) = scene.items.get(i) {
-            let refusal = item_refusal(scene, i, *item);
+    while i < whole.items.len() {
+        if let Some(item) = whole.items.get(i) {
+            let refusal = item_refusal(whole, i, *item);
             if refusal.is_some() {
                 return refusal;
             }
@@ -217,17 +217,17 @@ fn refused_item(scene: &Scene) -> Option<Refusal> {
     None
 }
 
-fn item_refusal(scene: &Scene, i: usize, item: Item) -> Option<Refusal> {
+fn item_refusal(whole: &Scene, i: usize, item: Item) -> Option<Refusal> {
     if !geom::in_range(item.rect) || !geom::in_range(item.slot) {
         return Some(Refusal::OutOfRange(i));
     }
     if !geom::ordered(item.rect) || !geom::ordered(item.slot) || !slot_ok(item) {
         return Some(Refusal::MalformedRect(i));
     }
-    if !parent_ok(scene, i, item.parent) {
+    if !parent_ok(whole, i, item.parent) {
         return Some(Refusal::BadParent(i));
     }
-    if !item_edge_ok(scene, i, item) {
+    if !item_edge_ok(whole, i, item) {
         return Some(Refusal::BadItemEdge(i));
     }
     None
@@ -240,41 +240,41 @@ fn slot_ok(item: Item) -> bool {
     }
 }
 
-fn parent_ok(scene: &Scene, i: usize, parent: Option<usize>) -> bool {
+fn parent_ok(whole: &Scene, i: usize, parent: Option<usize>) -> bool {
     match parent {
-        Some(p) => p < i && is_box(scene, p),
+        Some(p) => p < i && is_box(whole, p),
         None => true,
     }
 }
 
-fn is_box(scene: &Scene, i: usize) -> bool {
-    match scene.items.get(i) {
+fn is_box(whole: &Scene, i: usize) -> bool {
+    match whole.items.get(i) {
         Some(item) => item.role == Role::Box,
         None => false,
     }
 }
 
-fn item_edge_ok(scene: &Scene, i: usize, item: Item) -> bool {
+fn item_edge_ok(whole: &Scene, i: usize, item: Item) -> bool {
     match item.role {
         Role::Box => item.edge.is_none(),
         Role::Label => match item.edge {
-            Some(e) => e < scene.edges.len(),
+            Some(e) => e < whole.edges.len(),
             None => true,
         },
         Role::Segment => match item.edge {
-            Some(e) => in_run(scene, e, i),
+            Some(e) => in_run(whole, e, i),
             None => false,
         },
         Role::Mark => match item.edge {
-            Some(e) => e < scene.edges.len(),
+            Some(e) => e < whole.edges.len(),
             None => false,
         },
     }
 }
 
 /// Whether item `i` lies in the segment run of edge `e`.
-fn in_run(scene: &Scene, e: usize, i: usize) -> bool {
-    match scene.edges.get(e) {
+fn in_run(whole: &Scene, e: usize, i: usize) -> bool {
+    match whole.edges.get(e) {
         Some(edge) => match edge.first.checked_add(edge.count) {
             Some(end) => edge.first <= i && i < end,
             None => false,
@@ -283,11 +283,11 @@ fn in_run(scene: &Scene, e: usize, i: usize) -> bool {
     }
 }
 
-fn refused_edge(scene: &Scene) -> Option<Refusal> {
+fn refused_edge(whole: &Scene) -> Option<Refusal> {
     let mut e: usize = 0;
-    while e < scene.edges.len() {
-        if let Some(edge) = scene.edges.get(e)
-            && !edge_ok(scene, e, *edge)
+    while e < whole.edges.len() {
+        if let Some(edge) = whole.edges.get(e)
+            && !edge_ok(whole, e, *edge)
         {
             return Some(Refusal::BadEdge(e));
         }
@@ -296,21 +296,21 @@ fn refused_edge(scene: &Scene) -> Option<Refusal> {
     None
 }
 
-fn edge_ok(scene: &Scene, e: usize, edge: Edge) -> bool {
-    if !is_box(scene, edge.from) || !is_box(scene, edge.to) || edge.count == 0 {
+fn edge_ok(whole: &Scene, e: usize, edge: Edge) -> bool {
+    if !is_box(whole, edge.from) || !is_box(whole, edge.to) || edge.count == 0 {
         return false;
     }
     match edge.first.checked_add(edge.count) {
-        Some(end) => end <= scene.items.len() && run_ok(scene, e, edge.first, end),
+        Some(end) => end <= whole.items.len() && run_ok(whole, e, edge.first, end),
         None => false,
     }
 }
 
 /// Whether every item in `[first, end)` is a segment of edge `e`.
-fn run_ok(scene: &Scene, e: usize, first: usize, end: usize) -> bool {
+fn run_ok(whole: &Scene, e: usize, first: usize, end: usize) -> bool {
     let mut i = first;
     while i < end {
-        if !is_segment_of(scene, i, e) {
+        if !is_segment_of(whole, i, e) {
             return false;
         }
         i = i.saturating_add(1);
@@ -318,18 +318,28 @@ fn run_ok(scene: &Scene, e: usize, first: usize, end: usize) -> bool {
     true
 }
 
-fn is_segment_of(scene: &Scene, i: usize, e: usize) -> bool {
-    match scene.items.get(i) {
-        Some(item) => item.role == Role::Segment && item.edge == Some(e),
+fn is_segment_of(whole: &Scene, i: usize, e: usize) -> bool {
+    match whole.items.get(i) {
+        Some(item) => item.role == Role::Segment && same_index(item.edge, Some(e)),
         None => false,
     }
 }
 
-fn refused_allow(scene: &Scene) -> Option<Refusal> {
+/// Whether two optional indexes are the same, both absent included. `==` on an `Option` does not
+/// translate (`AGENTS.md`, hard rule 3).
+pub(crate) fn same_index(a: Option<usize>, b: Option<usize>) -> bool {
+    match (a, b) {
+        (Some(x), Some(y)) => x == y,
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+fn refused_allow(whole: &Scene) -> Option<Refusal> {
     let mut k: usize = 0;
-    while k < scene.allows.len() {
-        if let Some(allow) = scene.allows.get(k)
-            && !allow_ok(scene, *allow)
+    while k < whole.allows.len() {
+        if let Some(allow) = whole.allows.get(k)
+            && !allow_ok(whole, *allow)
         {
             return Some(Refusal::BadAllow(k));
         }
@@ -338,12 +348,12 @@ fn refused_allow(scene: &Scene) -> Option<Refusal> {
     None
 }
 
-fn allow_ok(scene: &Scene, allow: Allow) -> bool {
+fn allow_ok(whole: &Scene, allow: Allow) -> bool {
     let second = match allow.b {
-        Some(b) => b < scene.items.len(),
+        Some(b) => b < whole.items.len(),
         None => true,
     };
-    allow.a < scene.items.len() && second
+    allow.a < whole.items.len() && second
 }
 
 #[cfg(test)]

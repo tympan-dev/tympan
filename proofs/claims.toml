@@ -1,0 +1,236 @@
+# Proof claims (tauten proof tier; `cargo tauten init --proofs` generated
+# this file). `cargo tauten proofs` runs the gate below and records one
+# outcome per claim in proofs/claims.json: proved, drift, build-failed,
+# audit-failed, mutant-survived or tool-missing.
+version = 1
+
+[gate]
+# Run from the workspace root. proofs/run.sh checks for Docker and the
+# pinned image, then runs proofs/gate.py in it.
+command = ["sh", "proofs/run.sh"]
+# Only translate (`cargo tauten proofs extract [--crate <dir>]`): the
+# authoritative check that kernel code stays inside what the toolchain
+# translates, without building the proofs.
+extract = ["sh", "proofs/run.sh", "python3", "proofs/gate.py", "--extract-only"]
+# The developer loop (`cargo tauten proofs try --theorems T… | --mutants M…`):
+# every stage, but only the named mutants, in parallel; never recorded.
+try = ["sh", "proofs/run.sh", "python3", "proofs/gate.py", "--only-mutants"]
+# Crate directories the gate translates with Charon/Aeneas.
+crates = ["crates/tympan-kernel"]
+# The Lean files the mutant stage builds (`lake build Proofs`). A ship-level
+# run binds a mutant whose kill needs `direct` to the files that import what
+# it changed, not to every Lean file.
+mutant_roots = ["Proofs.lean"]
+
+# One [[claim]] per proved Rust function, then its mutants: textual changes to the source
+# that must each break one of the claim's theorems.
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/geom.rs"
+function = "contains"
+lean = "tympan_kernel.geom.contains"
+theorems = ["Tympan.Kernel.contains_spec", "Tympan.Kernel.contains_eq_true", "Tympan.Kernel.contains_trans", "Tympan.Kernel.contains_mem"]
+total = "Tympan.Kernel.contains_spec"
+mutants = ["contains-strict-on-left", "contains-ignores-bottom"]
+
+[[mutant]]
+name = "contains-strict-on-left"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "outer.x0 <= inner.x0"
+after = "outer.x0 < inner.x0"
+
+[[mutant]]
+name = "contains-ignores-bottom"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "&& inner.y1 <= outer.y1"
+after = ""
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/geom.rs"
+function = "intersects"
+lean = "tympan_kernel.geom.intersects"
+theorems = ["Tympan.Kernel.intersects_iff", "Tympan.Kernel.intersects_symm", "Tympan.Kernel.not_intersects_of_touching"]
+total = "Tympan.Kernel.intersects_iff"
+mutants = ["intersects-counts-touching", "intersects-mixes-axes"]
+
+[[mutant]]
+name = "intersects-counts-touching"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "greater(a.x0, b.x0) < lesser(a.x1, b.x1) &&"
+after = "greater(a.x0, b.x0) <= lesser(a.x1, b.x1) &&"
+
+[[mutant]]
+name = "intersects-mixes-axes"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "&& greater(a.y0, b.y0) < lesser(a.y1, b.y1)\n"
+after = "&& greater(a.x0, b.y0) < lesser(a.y1, b.y1)\n"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/geom.rs"
+function = "intersection"
+lean = "tympan_kernel.geom.intersection"
+theorems = ["Tympan.Kernel.intersection_spec"]
+total = "Tympan.Kernel.intersection_spec"
+mutants = ["intersection-keeps-empty", "intersection-takes-far-bottom"]
+
+[[mutant]]
+name = "intersection-keeps-empty"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "if x0 < x1 && y0 < y1"
+after = "if x0 <= x1 && y0 < y1"
+
+[[mutant]]
+name = "intersection-takes-far-bottom"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "let y1 = lesser(a.y1, b.y1);"
+after = "let y1 = greater(a.y1, b.y1);"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/geom.rs"
+function = "gap_x"
+lean = "tympan_kernel.geom.gap_x"
+theorems = ["Tympan.Kernel.gap_x_spec", "Tympan.Kernel.gap_x_exact"]
+total = "Tympan.Kernel.gap_x_spec"
+mutants = ["gap-x-takes-lesser", "gap-x-from-wrong-side"]
+
+[[mutant]]
+name = "gap-x-takes-lesser"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "greater(b.x0.saturating_sub(a.x1), a.x0.saturating_sub(b.x1))"
+after = "lesser(b.x0.saturating_sub(a.x1), a.x0.saturating_sub(b.x1))"
+
+[[mutant]]
+name = "gap-x-from-wrong-side"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "b.x0.saturating_sub(a.x1)"
+after = "b.x0.saturating_sub(a.x0)"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/geom.rs"
+function = "gap_y"
+lean = "tympan_kernel.geom.gap_y"
+theorems = ["Tympan.Kernel.gap_y_spec", "Tympan.Kernel.gap_y_exact"]
+total = "Tympan.Kernel.gap_y_spec"
+mutants = ["gap-y-takes-lesser", "gap-y-from-wrong-side"]
+
+[[mutant]]
+name = "gap-y-takes-lesser"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "greater(b.y0.saturating_sub(a.y1), a.y0.saturating_sub(b.y1))"
+after = "lesser(b.y0.saturating_sub(a.y1), a.y0.saturating_sub(b.y1))"
+
+[[mutant]]
+name = "gap-y-from-wrong-side"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "b.y0.saturating_sub(a.y1)"
+after = "b.y0.saturating_sub(a.y0)"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/geom.rs"
+function = "in_range"
+lean = "tympan_kernel.geom.in_range"
+theorems = ["Tympan.Kernel.in_range_spec"]
+total = "Tympan.Kernel.in_range_spec"
+mutants = ["in-range-excludes-the-limit", "in-range-skips-a-coordinate"]
+
+[[mutant]]
+name = "in-range-excludes-the-limit"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "v >= -COORD_LIMIT"
+after = "v > -COORD_LIMIT"
+
+[[mutant]]
+name = "in-range-skips-a-coordinate"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "&& coord_in_range(r.y1)"
+after = ""
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/geom.rs"
+function = "ordered"
+lean = "tympan_kernel.geom.ordered"
+theorems = ["Tympan.Kernel.ordered_spec"]
+total = "Tympan.Kernel.ordered_spec"
+mutants = ["ordered-refuses-zero-width", "ordered-ignores-height"]
+
+[[mutant]]
+name = "ordered-refuses-zero-width"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "r.x0 <= r.x1"
+after = "r.x0 < r.x1"
+
+[[mutant]]
+name = "ordered-ignores-height"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "&& r.y0 <= r.y1"
+after = ""
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/geom.rs"
+function = "width"
+lean = "tympan_kernel.geom.width"
+theorems = ["Tympan.Kernel.width_spec", "Tympan.Kernel.width_exact"]
+total = "Tympan.Kernel.width_spec"
+mutants = ["width-reversed", "width-uses-the-wrong-edge"]
+
+[[mutant]]
+name = "width-reversed"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "r.x1.saturating_sub(r.x0)"
+after = "r.x0.saturating_sub(r.x1)"
+
+[[mutant]]
+name = "width-uses-the-wrong-edge"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "r.x1.saturating_sub(r.x0)"
+after = "r.y1.saturating_sub(r.x0)"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/geom.rs"
+function = "height"
+lean = "tympan_kernel.geom.height"
+theorems = ["Tympan.Kernel.height_spec", "Tympan.Kernel.height_exact"]
+total = "Tympan.Kernel.height_spec"
+mutants = ["height-reversed", "height-uses-the-wrong-edge"]
+
+[[mutant]]
+name = "height-reversed"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "r.y1.saturating_sub(r.y0)"
+after = "r.y0.saturating_sub(r.y1)"
+
+[[mutant]]
+name = "height-uses-the-wrong-edge"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "r.y1.saturating_sub(r.y0)"
+after = "r.x1.saturating_sub(r.y0)"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/geom.rs"
+function = "Rect::new"
+lean = "tympan_kernel.geom.Rect.new"
+theorems = ["Tympan.Kernel.new_spec"]
+total = "Tympan.Kernel.new_spec"
+mutants = ["new-accepts-either-check", "new-skips-order"]
+
+[[mutant]]
+name = "new-accepts-either-check"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "in_range(rect) && ordered(rect)"
+after = "in_range(rect) || ordered(rect)"
+
+[[mutant]]
+name = "new-skips-order"
+file = "crates/tympan-kernel/src/geom.rs"
+before = "&& ordered(rect)"
+after = ""

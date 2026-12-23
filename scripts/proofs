@@ -1,0 +1,25 @@
+#!/bin/sh
+# The proof gate and its faster stages, in the pinned toolchain image, with bounded CPU and
+# memory. Needs Docker and the image named in proofs/compose.yaml.
+#
+#   scripts/proofs            run the gate and record proofs/claims.json (commit first)
+#   scripts/proofs ship       the same, re-running only the mutants whose inputs changed
+#   scripts/proofs extract    translation only: does the kernel still translate without axioms?
+#   scripts/proofs refresh    rewrite proofs/Extracted/ after a kernel change
+#   scripts/proofs check      is the committed record present, fresh and proved? (no Docker)
+#
+# The limits can be raised or lowered with TAUTEN_PROOFS_CPUS, TAUTEN_PROOFS_MEMORY,
+# TAUTEN_PROOFS_CPU_SHARES and TAUTEN_MUTANT_JOBS.
+set -eu
+cd "$(dirname "$0")/.."
+export TAUTEN_PROOFS_CPUS="${TAUTEN_PROOFS_CPUS:-4}"
+export TAUTEN_PROOFS_MEMORY="${TAUTEN_PROOFS_MEMORY:-8g}"
+export TAUTEN_MUTANT_JOBS="${TAUTEN_MUTANT_JOBS:-1}"
+case "${1:-gate}" in
+    gate) exec nice -n 19 cargo tauten proofs ;;
+    ship) exec nice -n 19 cargo tauten proofs --level ship ;;
+    extract) exec nice -n 19 cargo tauten proofs extract ;;
+    refresh) exec nice -n 19 sh proofs/refresh.sh ;;
+    check) exec cargo tauten proofs --check-record --require-level ship ;;
+    *) echo "usage: scripts/proofs [gate | ship | extract | refresh | check]" >&2; exit 2 ;;
+esac
