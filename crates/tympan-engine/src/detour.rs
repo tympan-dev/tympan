@@ -26,6 +26,13 @@ fn length(points: &[[Units; 2]]) -> i64 {
         .fold(0, i64::saturating_add)
 }
 
+/// All routes added up.
+pub(crate) fn lengths(all: &[(usize, Vec<[Units; 2]>)]) -> i64 {
+    all.iter()
+        .map(|(_, p)| length(p))
+        .fold(0, i64::saturating_add)
+}
+
 /// Across and down together.
 fn distance(a: &[Units; 2], b: &[Units; 2]) -> i64 {
     let [x0, y0] = a.map(|u| i64::from(u.0));
@@ -37,10 +44,7 @@ fn distance(a: &[Units; 2], b: &[Units; 2]) -> i64 {
 /// The route of one edge and the length of all.
 fn measured(placed: &Placed, edge: usize) -> Option<(Vec<[Units; 2]>, i64)> {
     let all = routes(placed);
-    let total = all
-        .iter()
-        .map(|(_, p)| length(p))
-        .fold(0, i64::saturating_add);
+    let total = lengths(&all);
     let (_, points) = all.into_iter().find(|&(n, _)| n == edge)?;
     Some((points, total))
 }
