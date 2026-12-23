@@ -13,7 +13,7 @@ was to continue). **The side-by-side comparison is [the sheet](sheet/README.md).
 | `sheet/` | The comparison images and their verdicts |
 | `out/` | Not committed: Tympan's SVG and PNG renders in both themes, the sheet at 2x |
 | `render-baselines.sh` | Regenerates `baseline/`; pinned versions are at its top |
-| `render.sh` | Regenerates `sheet/` and `out/`; `cargo test` fails when the sheet's inputs have changed |
+| `render.sh` | Regenerates `sheet/` and `out/`, all or the figures named; `cargo test` fails for a figure whose picture or baseline has changed |
 
 ```console
 $ D2=/path/to/d2-0.12.0 gallery/render-baselines.sh

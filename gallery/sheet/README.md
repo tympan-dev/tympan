@@ -14,9 +14,9 @@ with them; the sources are in [`d2/`](../d2/) and [`typst/`](../typst/), and a b
 welcome. Edit turns were not recorded while the Tympan sources were written.
 
 `gallery/render.sh` rebuilds every image here, and writes the figures at 2x, Tympan's own SVG and
-PNG renders and its dark theme to `gallery/out/`, which is not committed. `cargo test` fails when a
-source, baseline, kit or version has changed since these images were made, not for each change
-inside Tympan, so an image can be older than the code. The D2 and Typst renders are the committed
+PNG renders and its dark theme to `gallery/out/`, which is not committed; name figures to redo
+only those. `cargo test` draws each Tympan figure again and fails for one whose pixels differ from
+those recorded here, or whose D2 or Typst source, baseline or tool version has changed. The D2 and Typst renders are the committed
 ones; `render-baselines.sh` makes those.
 
 In the crops, Tympan's rules cover whole pixels because it snaps for the export size. D2 and

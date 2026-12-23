@@ -1,7 +1,8 @@
 //! The comparison images in `gallery/sheet/`, which set the Tympan renders beside the D2 and
-//! Typst baselines. `gallery/render.sh` writes them; this test, without it, compares what they
-//! were made from with `sheet/inputs.txt`, so that a change inside Tympan asks for no new images
-//! and a changed source, baseline, kit or version does.
+//! Typst baselines. `gallery/render.sh` writes them, all or those of the figures named. This
+//! test, without it, renders each Tympan figure as the sheet shows it and compares a digest of the
+//! pixels with `sheet/inputs.txt`, and so for the D2 and Typst sources, their tool versions and
+//! the images. A change that leaves a figure's pixels alone asks for nothing.
 //!
 //! Everything else it renders (SVG and PNG in both themes, the sheet at 2x) goes to
 //! `gallery/out/`, which is not committed.
@@ -300,87 +301,147 @@ fn made(figure: &Figure) -> Vec<(String, Vec<u8>)> {
     files
 }
 
-/// What the committed images were made from, and the images themselves, a line each.
-fn manifest() -> String {
-    let gallery = gallery();
-    let digest = |path: String| {
-        // FNV-1a, 64 bits: enough to notice a change.
-        let found = fs::read(gallery.join(&path)).map(|bytes| {
-            let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, &byte| {
-                (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
-            });
-            format!("{hash:016x}")
-        });
-        format!("{} {path}\n", found.as_deref().unwrap_or("missing"))
-    };
-    let mut lines = format!("crops {CROP:?} x{ZOOM}, gutter {GUTTER}\n");
-    for figure in &FIGURES {
-        let name = figure.name;
-        let path = format!("tympan/{name}.toml");
-        let source = fs::read(gallery.join(&path)).expect("a source");
-        let options = Options {
-            theme: "",
-            want: Want::ReportOnly,
-            geometry: false,
-        };
-        let report = run(&path, &source, None, &options).report;
-        let report = serde_json::to_value(&report).expect("a report");
-        assert_eq!(report["ok"], true, "{name}: {report}");
-        lines += &format!(
-            "{name}: tympan {}, kit {}, points {:?} {:?} {:?}\n",
-            report["tympan"].as_str().expect("a version"),
-            report["kit"]["digest"].as_str().expect("a digest"),
-            figure.ids,
-            figure.d2,
-            figure.typst
-        );
-        lines += &digest(path);
-        for tool in ["d2", "typst"] {
-            for width in [830, 1660] {
-                lines += &digest(format!("baseline/{name}.{tool}.{width}.png"));
-            }
-        }
-        lines += &digest(format!("sheet/{name}.830.png"));
-        lines += &digest(format!("sheet/{name}.crops.png"));
-    }
-    lines
+/// FNV-1a, 64 bits: enough to notice a change.
+fn fnv(bytes: &[u8]) -> String {
+    let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, &byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("{hash:016x}")
 }
 
-/// Renders everything and writes it.
-fn write() {
-    let files: Vec<(String, Vec<u8>)> = std::thread::scope(|scope| {
-        let made: Vec<_> = FIGURES
+fn digest(path: &str) -> String {
+    let found = fs::read(gallery().join(path)).map(|bytes| fnv(&bytes));
+    format!("{} {path}\n", found.as_deref().unwrap_or("missing"))
+}
+
+/// What all figures share: how they are cut out, and what drew the baselines.
+fn shared() -> String {
+    let script = fs::read_to_string(gallery().join("render-baselines.sh")).expect("the script");
+    // The versions its header pins.
+    let versions: Vec<String> = script
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.strip_prefix('#')?.split_whitespace();
+            let tool = words.next().filter(|w| ["D2", "Typst"].contains(w))?;
+            let rest = words.collect::<Vec<_>>().join(" ");
+            let pinned = rest.starts_with(|c: char| c.is_ascii_digit()) && !rest.contains("writes");
+            pinned.then(|| format!("{tool} {rest}"))
+        })
+        .collect();
+    assert_eq!(versions.len(), 2, "{versions:?}");
+    let mut lines = format!("crops {CROP:?} x{ZOOM}, gutter {GUTTER}\n");
+    for version in versions {
+        lines += &format!("{version}\n");
+    }
+    lines + &digest("d2/kit.d2") + &digest("typst/kit.typ")
+}
+
+/// What one figure's images were made from, and the images themselves. Each line names the
+/// figure.
+fn block(figure: &Figure) -> String {
+    let name = figure.name;
+    let source = fs::read(gallery().join(format!("tympan/{name}.toml"))).expect("a source");
+    let want = Want::Png {
+        width: Some(830),
+        scale: 1,
+    };
+    let (png, _) = render(name, &source, "light", want);
+    let shown = Image::read(&png);
+    let mut lines = format!(
+        "{name}: points {:?} {:?} {:?}\n",
+        figure.ids, figure.d2, figure.typst
+    );
+    lines += &format!(
+        "{} {name} pixels {}x{}\n",
+        fnv(&shown.rgb),
+        shown.width,
+        shown.height
+    );
+    lines += &digest(&format!("d2/{name}.d2"));
+    lines += &digest(&format!("typst/{name}.typ"));
+    for tool in ["d2", "typst"] {
+        for width in [830, 1660] {
+            lines += &digest(&format!("baseline/{name}.{tool}.{width}.png"));
+        }
+    }
+    lines += &digest(&format!("sheet/{name}.830.png"));
+    lines + &digest(&format!("sheet/{name}.crops.png"))
+}
+
+/// Runs `of` for each figure, all at once.
+fn each<T: Send>(figures: &[&Figure], of: impl Fn(&Figure) -> T + Sync) -> Vec<T> {
+    std::thread::scope(|scope| {
+        let of = &of;
+        let running: Vec<_> = figures
             .iter()
-            .map(|figure| scope.spawn(move || made(figure)))
+            .map(|&figure| scope.spawn(move || of(figure)))
             .collect();
-        made.into_iter()
-            .flat_map(|one| one.join().expect("a figure"))
+        running
+            .into_iter()
+            .map(|one| one.join().expect("a figure"))
             .collect()
-    });
-    for (path, bytes) in &files {
+    })
+}
+
+/// Renders the figures named, or all, writes their files and records them.
+fn write(names: &[&str]) {
+    for name in names {
+        assert!(FIGURES.iter().any(|f| f.name == *name), "no figure {name}");
+    }
+    let named: Vec<&Figure> = FIGURES
+        .iter()
+        .filter(|f| names.is_empty() || names.contains(&f.name))
+        .collect();
+    for (path, bytes) in each(&named, made).into_iter().flatten() {
         let to = gallery().join(path);
         fs::create_dir_all(to.parent().expect("a directory")).expect("a directory");
         fs::write(to, bytes).expect("written");
     }
-    fs::write(gallery().join("sheet/inputs.txt"), manifest()).expect("written");
+    // The figures not named keep their recorded lines.
+    let recorded = fs::read_to_string(gallery().join("sheet/inputs.txt")).unwrap_or_default();
+    let mut manifest = shared();
+    for figure in &FIGURES {
+        if named.iter().any(|f| f.name == figure.name) {
+            manifest += &block(figure);
+        } else {
+            for line in recorded.lines().filter(|l| l.contains(figure.name)) {
+                manifest += &format!("{line}\n");
+            }
+        }
+    }
+    fs::write(gallery().join("sheet/inputs.txt"), manifest).expect("written");
 }
 
 #[test]
 fn the_committed_sheet_is_current() {
-    if std::env::var_os("TYMPAN_GALLERY").is_some_and(|v| v == "write") {
-        write();
+    let asked = std::env::var("TYMPAN_GALLERY").unwrap_or_default();
+    let mut words = asked.split_whitespace();
+    if words.next() == Some("write") {
+        write(&words.collect::<Vec<_>>());
     }
-    let made = manifest();
-    let committed = fs::read_to_string(gallery().join("sheet/inputs.txt")).unwrap_or_default();
-    let stale: Vec<&str> = made
-        .lines()
-        .filter(|line| !committed.lines().any(|c| c == *line))
-        .collect();
+    let recorded = fs::read_to_string(gallery().join("sheet/inputs.txt")).unwrap_or_default();
+    let has = |line: &str| recorded.lines().any(|r| r == line);
+    let shared = shared();
+    let all: Vec<&Figure> = FIGURES.iter().collect();
+    let blocks = each(&all, block);
+    let stale: Vec<&str> = if shared.lines().all(has) {
+        let changed = |b: &&String| !b.lines().all(has);
+        let pairs = all.iter().zip(&blocks);
+        pairs
+            .filter(|(_, b)| changed(b))
+            .map(|(f, _)| f.name)
+            .collect()
+    } else {
+        all.iter().map(|f| f.name).collect()
+    };
     assert!(
-        made == committed,
-        "run gallery/render.sh; these changed since the sheet was made: {stale:#?}"
+        stale.is_empty(),
+        "these figures changed since their images were made; run: gallery/render.sh {}",
+        stale.join(" ")
     );
     // Nothing is left from a figure that is gone.
+    let made = shared + &blocks.concat();
+    assert_eq!(recorded, made, "sheet/inputs.txt has lines of no figure");
     for entry in fs::read_dir(gallery().join("sheet")).expect("rendered once") {
         let file = entry.expect("an entry").file_name();
         let path = format!("sheet/{}", file.to_string_lossy());
