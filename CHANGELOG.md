@@ -14,6 +14,17 @@ The first render: figures of boxes, containers and edges between neighbours.
   running for minutes, and tried fixes are not run again for it
   ([#79](https://github.com/tympan-dev/tympan/issues/79)).
 
+### Fixed
+
+- A route or an edge label could be drawn over the symbol in a container's heading and the
+  report said `ok`. The symbol is now kept clear like a text, and `--geometry` lists it as
+  `NAME.symbol` ([#75](https://github.com/tympan-dev/tympan/issues/75)).
+- Lines of one label, note or title no longer overlap when marks are stacked on a letter: the
+  line moves down as far as its ink needs. Ordinary text is set as before
+  ([#77](https://github.com/tympan-dev/tympan/issues/77)).
+- Numbers in layout messages show at most two decimals, needs rounded up and the room there is
+  rounded down, and values the figure states are shown as written.
+
 ### Added
 
 - [A guide for agents](docs/guide.md): how to write a figure, choose an arrangement, refine it

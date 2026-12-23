@@ -25,7 +25,7 @@ use tympan_text::Fonts;
 
 use crate::allows;
 use crate::changes::{self, Laid};
-use crate::findings::{from_findings, tidy};
+use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
 use crate::raster;
 use crate::report::build;
@@ -180,7 +180,7 @@ fn earlier<'a>(
             .and_then(|s| s.location)
             .map_or_else(String::new, |l| format!(" at its line {}", l.line()));
         let said = first.map_or_else(String::new, |d| {
-            format!("{}{place}: {}", d.code(), tidy(&d.message))
+            format!("{}{place}: {}", d.code(), d.message)
         });
         format!("cannot be laid out. {said}")
     };
@@ -297,10 +297,7 @@ fn judged(figure: &Figure, kit: &Kit, fonts: &Fonts) -> Judged {
     let (placed, work) = tympan_layout::layout_counted(figure, kit, fonts);
     let placed = match placed {
         Ok(placed) => placed,
-        Err(mut more) => {
-            for diagnostic in &mut more {
-                diagnostic.message = tidy(&diagnostic.message);
-            }
+        Err(more) => {
             found.extend(more);
             return Judged {
                 placed: None,
@@ -331,12 +328,14 @@ fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
     let items = placed.scene().items.iter().zip(placed.items().iter());
     items
         .filter_map(|(item, what)| match what {
-            ItemRef::Box(name) => {
+            // A container's symbol goes by its name too.
+            ItemRef::Box(name) if item.role == Role::Box => {
                 let r = item.rect;
                 let size = (up(r.x1.saturating_sub(r.x0)), up(r.y1.saturating_sub(r.y0)));
                 Some((name.clone(), size))
             }
-            ItemRef::Figure
+            ItemRef::Box(_)
+            | ItemRef::Figure
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
             | ItemRef::Edge(_)
@@ -614,7 +613,10 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
         .iter()
         .zip(placed.items().iter())
         .map(|(item, what)| PlacedItem {
-            id: figure.report_id(what),
+            id: match (what, item.role) {
+                (ItemRef::Box(_), Role::Label) => format!("{}.symbol", figure.report_id(what)),
+                _ => figure.report_id(what),
+            },
             role: match item.role {
                 Role::Box => "box",
                 Role::Label => "label",

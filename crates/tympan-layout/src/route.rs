@@ -44,7 +44,7 @@ use crate::labels;
 use crate::lanes;
 use crate::of_file;
 use crate::overrides;
-use crate::place::{Arrangement, Measured, shown};
+use crate::place::{Arrangement, Measured, needed, there, written};
 use crate::ports::{
     Bearing, Port as Slot, SidePorts, border, extent, opposite, side_key, sideways,
 };
@@ -2430,12 +2430,12 @@ fn misfit(
             "{axis} gap {} of {of} is fixed {} units short of what runs through it, \
              which needs {}.",
             gap.saturating_add(1),
-            shown(short),
-            shown(least),
+            needed(short),
+            needed(least),
         ),
     );
     if let Some(spec) = fixed_gap(measured, grid, columns, gap) {
-        let set = format!(" (set here: {} = {})", spec.path, shown(size));
+        let set = format!(" (set here: {} = {})", spec.path, written(size));
         diagnostic.message = overrides::set_here(&diagnostic.message, &set);
         let item = grid.map(|name| ItemRef::Box(name.clone()));
         diagnostic.subjects.push(
@@ -2455,8 +2455,10 @@ fn misfit(
 fn containers(measured: &Measured<'_>, out: &Out) -> BTreeSet<usize> {
     (0..out.items.len())
         .filter(|&i| {
-            matches!(out.what(i), Some(ItemRef::Box(name))
-                if measured.boxes.get(name).is_some_and(|b| b.decl.container.is_some()))
+            // A container's symbol goes by its name too, and holds nothing.
+            out.items.get(i).is_some_and(|item| item.role == Role::Box)
+                && matches!(out.what(i), Some(ItemRef::Box(name))
+                    if measured.boxes.get(name).is_some_and(|b| b.decl.container.is_some()))
         })
         .collect()
 }
@@ -2763,7 +2765,7 @@ fn steer(
                      a line may meet; the corners are kept clear.",
                     port.path,
                     overrides::port_text(port.value),
-                    shown(beyond),
+                    needed(beyond),
                     end.value
                 );
                 let at = (port.path.as_str(), port.span);
@@ -2794,7 +2796,7 @@ fn steer(
                              clear.",
                             via.path,
                             end.value,
-                            shown(beyond)
+                            needed(beyond)
                         );
                         let mut d =
                             overrides::on_edge(figure, plan.number, Code::G009, at, message);
@@ -2861,9 +2863,9 @@ fn steer(
                 let message = format!(
                     "The {which} of {} is {} units, {} short of the {} it needs.",
                     via.path,
-                    shown(has),
-                    shown(short),
-                    shown(needs)
+                    there(has),
+                    needed(short),
+                    needed(needs)
                 );
                 let mut d = overrides::on_edge(figure, plan.number, Code::G010, at, message);
                 overrides::measure(&mut d, "shortfall", short);
