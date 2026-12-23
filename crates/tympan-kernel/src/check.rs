@@ -1,4 +1,5 @@
-//! The checker: every rule about boxes and labels, and the declared exceptions.
+//! The checker: every rule about boxes and labels, and the declared exceptions. The route rules
+//! are in [`crate::route`].
 //!
 //! An empty result from [`check`] is what `ok` means, so each rule is one function that reads
 //! like its row in the kernel RFC ("Checker semantics"), with one loop per function.
@@ -12,29 +13,26 @@
 //!
 //! Each rule reports in order of `(a, b)` and the rules run in the order of [`Rule`], so the
 //! result is sorted by `(rule, a, b)` without sorting it.
-//!
-//! The route rules (G006 to G009) are not written yet (#18). Until they are, a scene with an
-//! edge is never passed: see [`unchecked_routes`].
 
 use alloc::vec::Vec;
 
 use crate::geom::{self, Rect};
+use crate::route::check_routes;
 use crate::scene::{Admitted, Allow, Finding, Item, Role, Rule, Scene};
 
 /// Every violation in the scene that no exception excuses, then every exception that excuses
 /// nothing. Empty means `ok`. Sorted by `(rule, a, b)`.
 #[must_use]
-pub fn check(scene: &Admitted) -> Vec<Finding> {
-    let scene = scene.scene();
+pub fn check(admitted: &Admitted) -> Vec<Finding> {
+    let scene = admitted.scene();
     let mut violations: Vec<Finding> = Vec::new();
     outside_canvas(scene, &mut violations);
     outside_parent(scene, &mut violations);
     box_overlap(scene, &mut violations);
     label_overflow(scene, &mut violations);
     label_collision(scene, &mut violations);
-    // Route rules (#18) are called here, on `violations`, so that exceptions apply to them.
+    check_routes(admitted, &mut violations);
     let mut findings = unexcused(scene, &violations);
-    unchecked_routes(scene, &mut findings);
     unused_allows(scene, &violations, &mut findings);
     findings
 }
@@ -183,7 +181,7 @@ fn obstructs(scene: &Scene, i: usize, j: usize, role: Role) -> bool {
 
 /// Whether item `a` is reached from item `d` by following `parent` one or more times. Parents
 /// come before their children, so the walk ends.
-fn is_ancestor(scene: &Scene, a: usize, d: usize) -> bool {
+pub(crate) fn is_ancestor(scene: &Scene, a: usize, d: usize) -> bool {
     let mut next = parent_of(scene, d);
     while let Some(p) = next {
         if p == a {
@@ -202,7 +200,7 @@ fn parent_of(scene: &Scene, i: usize) -> Option<usize> {
 }
 
 /// The smallest rectangle containing an item's `rect` and `slot`.
-fn room(item: Item) -> Rect {
+pub(crate) fn room(item: Item) -> Rect {
     Rect {
         x0: lesser(item.rect.x0, item.slot.x0),
         y0: lesser(item.rect.y0, item.slot.y0),
@@ -283,44 +281,11 @@ fn names(allow: Allow, finding: Finding) -> bool {
     allow.rule == finding.rule && (straight || swapped)
 }
 
-/// Stands in for the route rules until #18 writes them: every edge is reported as
-/// [`Rule::RouteBroken`] on its first segment, with no amounts, and no exception excuses it.
-/// A route nobody has looked at must not pass. #18 removes this and [`is_deferred`].
-fn unchecked_routes(scene: &Scene, out: &mut Vec<Finding>) {
-    let mut i: usize = 0;
-    while i < scene.items.len() {
-        if starts_a_route(scene, i) {
-            out.push(Finding {
-                rule: Rule::RouteBroken,
-                a: i,
-                b: None,
-                dx: 0,
-                dy: 0,
-            });
-        }
-        i = i.saturating_add(1);
-    }
-}
-
-/// Whether item `i` is the first segment of its edge.
-fn starts_a_route(scene: &Scene, i: usize) -> bool {
-    if let Some(item) = scene.items.get(i)
-        && item.role == Role::Segment
-        && let Some(e) = item.edge
-        && let Some(edge) = scene.edges.get(e)
-    {
-        edge.first == i
-    } else {
-        false
-    }
-}
-
 /// A001: an exception that names no violation. `a` is the index of the exception.
 fn unused_allows(scene: &Scene, violations: &[Finding], out: &mut Vec<Finding>) {
     let mut k: usize = 0;
     while k < scene.allows.len() {
         if let Some(allow) = scene.allows.get(k)
-            && !is_deferred(scene, *allow)
             && !is_used(*allow, violations)
         {
             out.push(Finding {
@@ -333,20 +298,6 @@ fn unused_allows(scene: &Scene, violations: &[Finding], out: &mut Vec<Finding>) 
         }
         k = k.saturating_add(1);
     }
-}
-
-/// Whether an exception cannot be judged yet: it is for a route rule and the scene has routes.
-/// Such a scene is not passed anyway. Without an edge no route rule can ever fire, so the
-/// exception is judged, and is unused.
-fn is_deferred(scene: &Scene, allow: Allow) -> bool {
-    !scene.edges.is_empty() && is_route_rule(allow.rule)
-}
-
-fn is_route_rule(rule: Rule) -> bool {
-    matches!(
-        rule,
-        Rule::EdgeThroughBox | Rule::EdgeOverlap | Rule::EdgeOverLabel | Rule::RouteBroken
-    )
 }
 
 fn is_used(allow: Allow, violations: &[Finding]) -> bool {
@@ -365,7 +316,7 @@ fn is_used(allow: Allow, violations: &[Finding]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scene::{Edge, admit};
+    use crate::scene::admit;
     use alloc::vec;
 
     fn r(x0: i32, y0: i32, x1: i32, y1: i32) -> Rect {
@@ -607,42 +558,6 @@ mod tests {
                 finding(Rule::BoxOverlap, 0, Some(1), 105, 14),
                 unused(0),
             ]
-        );
-    }
-
-    #[test]
-    fn a_route_is_not_passed_before_the_route_rules_exist() {
-        let segment = Item {
-            role: Role::Segment,
-            rect: r(10, 4, 60, 6),
-            slot: r(10, 4, 60, 6),
-            parent: None,
-            edge: Some(0),
-        };
-        let mut joined = scene(
-            vec![
-                boxed(r(0, 0, 10, 10), None),
-                boxed(r(60, 0, 70, 10), None),
-                segment,
-            ],
-            vec![
-                allow(Rule::RouteBroken, 2, None),
-                allow(Rule::EdgeThroughBox, 2, Some(0)),
-            ],
-        );
-        joined.edges = vec![Edge {
-            from: 0,
-            to: 1,
-            first: 2,
-            count: 1,
-            trunk: None,
-        }];
-        assert_eq!(run(joined), [finding(Rule::RouteBroken, 2, None, 0, 0)]);
-        // With no edge there is no route, so such an exception is plainly unused.
-        let stale = vec![allow(Rule::EdgeOverLabel, 0, None)];
-        assert_eq!(
-            run(scene(vec![boxed(r(0, 0, 10, 10), None)], stale)),
-            [unused(0)]
         );
     }
 }
