@@ -115,14 +115,51 @@ def figures(root: Path, scratch: Path) -> list[Path]:
     return found
 
 
-def renders(binary: Path, figure: Path, directory: Path) -> dict[str, bytes]:
+# Colours by value, whose arithmetic the built-in kit's figures barely reach.
+OWN_COLORS = """[figure]
+title = "Colours of our own"
+alt = "Six boxes in colours given by value, joined in a row."
+areas = "a b c d e f"
+[colors]
+rust = "#B4530F"
+ink = "#0A0A12"
+pale = "#FDF6B2"
+sea = "oklch(0.62 0.11 214)"
+plum = "oklch(45% 0.19 330)"
+loud = "oklch(0.7 0.37 150)"
+[box.a]
+color = "rust"
+[box.b]
+color = "ink"
+[box.c]
+color = "pale"
+[box.d]
+color = "sea"
+[box.e]
+color = "plum"
+[box.f]
+color = "loud"
+[[edge]]
+from = "a"
+to = "b"
+[[edge]]
+from = "c"
+to = "d"
+[[edge]]
+from = "e"
+to = "f"
+"""
+
+
+def renders(binary: Path, figure: Path, directory: Path, kit: Path | None = None) -> dict[str, bytes]:
     """What a binary says and draws for one figure: the report, and SVG, PNG and GIF, light and
     dark, the PNG and SVG also snapped for a placed width."""
     directory.mkdir(parents=True)
     results = {}
 
     def one(label, *arguments):
-        done = subprocess.run([binary, *arguments], cwd=directory, capture_output=True, check=False, timeout=300)
+        done = subprocess.run([binary, *arguments, *(("--kit", kit) if kit else ())], cwd=directory,
+                              capture_output=True, check=False, timeout=300)
         results[label] = bytes([done.returncode & 255]) + done.stdout
 
     one("check", "check", figure, "--geometry")
@@ -142,20 +179,31 @@ def compare(first: Path, second: Path, root: Path = ROOT):
         scratch = Path(scratch)
         every = figures(root, scratch / "guide")
         require(len(every) > 40, f"found only {len(every)} figures")
+        (scratch / "own-colors.toml").write_text(OWN_COLORS)
+        every.append(scratch / "own-colors.toml")
+        for theme in ("light", "dark"):
+            done = subprocess.run([first.resolve(), "render", every[-1], "--theme", theme, "-o", scratch / "own.svg"],
+                                  capture_output=True, check=False)
+            require(done.returncode == 0, f"the figure of own colours is refused: {done.stdout.decode()[:2000]}")
+        # The gallery again in the second kit: other colours, type and corners.
+        drawings = [(figure, None) for figure in every]
+        drawings += [(figure, root / "kits/drafting") for figure in every
+                     if figure.parent.parent == root / "gallery" and figure.parent.name in ("tympan", "showcase")]
 
         def one(item):
-            n, figure = item
-            a = renders(first.resolve(), figure, scratch / f"{n}a")
-            b = renders(second.resolve(), figure, scratch / f"{n}b")
+            n, (figure, kit) = item
+            a = renders(first.resolve(), figure, scratch / f"{n}a", kit)
+            b = renders(second.resolve(), figure, scratch / f"{n}b", kit)
             differ = sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
             images = sum(k.endswith((".svg", ".png", ".gif")) and not k.startswith("run ") for k in a)
-            return figure, differ, images
+            return figure.name + (f" (kit {kit.name})" if kit else ""), differ, images
 
         with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
-            results = list(pool.map(one, enumerate(every)))
-    different = [f"{figure.name}: {', '.join(differ)}" for figure, differ, _ in results if differ]
+            results = list(pool.map(one, enumerate(drawings)))
+    different = [f"{name}: {', '.join(differ)}" for name, differ, _ in results if differ]
     require(not different, "the two builds differ:\n  " + "\n  ".join(different))
-    say(f"identical over {len(results)} figures, {sum(r[2] for r in results)} images and their reports")
+    say(f"identical over {len(results)} drawings of {len(every)} figures: "
+        f"{sum(r[2] for r in results)} images and every report")
 
 
 # --- the static binary -----------------------------------------------------------

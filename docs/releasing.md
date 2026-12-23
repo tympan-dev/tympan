@@ -22,6 +22,11 @@ version from `Cargo.toml` and the commit from `HEAD`, so run it in the tree to b
    three assets. It needs Docker, curl and the pinned Rust toolchain. Images it pulled are
    removed again.
 
+The dry run can be repeated at any commit: it starts from an empty `target/release-dist/` each
+time. To check a later commit in the same clone, `git pull --ff-only` and run the two commands
+again. Under other work on a shared machine, it takes a few minutes once the crates and images
+are there.
+
 ## Release
 
 3. In the same clone, with `HEAD` equal to `origin/main` and `gh` logged in:
