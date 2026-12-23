@@ -27,6 +27,13 @@ pub trait DataFiles {
     /// relative path without `..`, empty parts or backslashes.
     fn read(&self, path: &str) -> Option<Vec<u8>>;
 
+    /// What the file at `path` is, however it is reached: two paths with one identity are one
+    /// file. `None` where the files have none, as when they are not on a disk.
+    fn identity(&self, path: &str) -> Option<String> {
+        let _ = path;
+        None
+    }
+
     /// Opens the kit directory that `[figure] kit` names, by a relative path that may hold `..`.
     ///
     /// # Errors

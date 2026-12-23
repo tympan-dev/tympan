@@ -1376,6 +1376,7 @@ fn drawn(
         })
         .collect();
     written.iter_mut().for_each(scale::group_four);
+    let axis: Vec<String> = written.iter().map(|w| scale::minus(w)).collect();
     for (&tick, written) in y.ticks.iter().zip(written) {
         let written = scale::minus(&written);
         let mut set = sheet
@@ -2158,7 +2159,7 @@ fn drawn(
             format!("The scene and the drawing of the chart do not fit one another: {error:?}."),
         )]
     })?;
-    Ok((placed, short))
+    Ok((placed.with_axis(axis), short))
 }
 
 #[cfg(test)]

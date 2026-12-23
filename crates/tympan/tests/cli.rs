@@ -366,3 +366,95 @@ fn check_compares_with_an_earlier_version_from_a_file_or_standard_input() {
         (2, vec!["S023".to_owned()])
     );
 }
+
+/// A chart whose data is in `data.csv` beside it.
+const CHARTED: &str = "[figure]\ntitle = \"T\"\nalt = \"A.\"\n[chart.c]\nx = \"m\"\n\
+                       series = [{ column = \"v\" }]\ndata = \"data.csv\"\n";
+
+fn text(dir: &Path, arguments: &[&str]) -> String {
+    let (status, out) = tympan(dir, arguments);
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(status, 0, "{out}");
+    out
+}
+
+#[test]
+fn an_earlier_version_reads_the_data_and_the_kit_beside_it() {
+    let dir = scratch("before-beside");
+    for (folder, values, size) in [("old", "4", 14), ("new", "9", 18)] {
+        let folder = dir.join(folder);
+        fs::create_dir_all(folder.join("house")).unwrap();
+        fs::create_dir_all(folder.join(".git")).unwrap();
+        let csv = format!("m,v\n2026-01,3\n2026-02,{values}\n");
+        fs::write(folder.join("data.csv"), csv).unwrap();
+        let kit = format!(
+            "kit = 1\nname = \"house\"\nextends = \"tympan\"\n[text.note]\nsize = {size}\n"
+        );
+        fs::write(folder.join("house/kit.toml"), kit).unwrap();
+        let figure = CHARTED.replace("[figure]\n", "[figure]\nkit = \"house\"\n");
+        fs::write(folder.join("figure.toml"), figure).unwrap();
+    }
+    let arguments = ["check", "new/figure.toml", "--before", "old/figure.toml"];
+    let found = report(&tympan(&dir, &arguments).1);
+    let chart = &found["changes"]["chart"];
+    assert_eq!(chart["values"][0]["largest"]["before"], "4", "{found}");
+    assert_eq!(chart["shared_files"], Value::Array(Vec::new()));
+    // The ticks are set in each kit's own size.
+    assert!(!found["changes"]["resized"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn a_data_file_of_both_versions_is_said_to_be_one() {
+    let dir = scratch("before-shared");
+    fs::write(dir.join("data.csv"), "m,v\n2026-01,3\n2026-02,4\n").unwrap();
+    fs::write(dir.join("figure.toml"), CHARTED).unwrap();
+    fs::write(dir.join("old.toml"), CHARTED).unwrap();
+    let line = "data: data.csv is the same file for both versions, as it is now";
+    let arguments = ["check", "figure.toml", "--before", "old.toml"];
+    let found = report(&tympan(&dir, &arguments).1);
+    assert_eq!(found["changes"]["chart"]["shared_files"][0], "data.csv");
+    let said = text(&dir, &[&arguments[..], &["--format", "text"]].concat());
+    assert!(
+        said.contains("no changes against old.toml") && said.contains(line),
+        "{said}"
+    );
+    // A link to the file is the same file; a copy of it is another.
+    fs::create_dir_all(dir.join("linked")).unwrap();
+    fs::create_dir_all(dir.join("copied")).unwrap();
+    symlink("../data.csv", dir.join("linked/data.csv")).unwrap();
+    fs::copy(dir.join("data.csv"), dir.join("copied/data.csv")).unwrap();
+    for (folder, shared) in [("linked", true), ("copied", false)] {
+        fs::write(dir.join(folder).join("old.toml"), CHARTED).unwrap();
+        let before = format!("{folder}/old.toml");
+        let said = text(
+            &dir,
+            &[
+                "check",
+                "figure.toml",
+                "--before",
+                &before,
+                "--format",
+                "text",
+            ],
+        );
+        assert_eq!(said.contains(line), shared, "{folder}: {said}");
+    }
+    // Data written in the figure is no file.
+    let written = CHARTED.replace(
+        "data = \"data.csv\"",
+        "[chart.c.data]\nm = [\"2026-01\"]\nv = [3]",
+    );
+    fs::write(dir.join("written.toml"), written).unwrap();
+    let said = text(
+        &dir,
+        &[
+            "check",
+            "written.toml",
+            "--before",
+            "written.toml",
+            "--format",
+            "text",
+        ],
+    );
+    assert!(!said.contains("same file"), "{said}");
+}

@@ -98,6 +98,11 @@ impl DataFiles for DirData {
         path.is_file().then(|| read(&path).ok()).flatten()
     }
 
+    fn identity(&self, path: &str) -> Option<String> {
+        let found = fs::metadata(self.directory.join(path)).ok()?;
+        Some(format!("{}:{}", found.dev(), found.ino()))
+    }
+
     fn kit(&self, kit: &str) -> Result<(), String> {
         let real = fs::canonicalize(self.directory.join(kit))
             .ok()

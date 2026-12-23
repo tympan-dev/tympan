@@ -7,6 +7,9 @@ on Linux x86_64 only.
 
 ### Added
 
+- `check --before` compares two versions of a chart: which series and rows came or went, how
+  many values changed and the largest change, the axes, marked points and the labels that moved
+  ([#128](https://github.com/tympan-dev/tympan/issues/128)).
 - Math in labels: with `math = true` in `[figure]`, what stands between `$` in any text of a
   diagram or a chart is set as math from a LaTeX subset (scripts, Greek, operators, fractions,
   roots, sums with limits, growing delimiters, accents) in Noto Sans Math. What cannot be set is
@@ -49,6 +52,9 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- `check --before` reads the data files and the kit that the earlier figure names beside that
+  figure, not beside the new one, and says when both versions read one data file
+  ([#128](https://github.com/tympan-dev/tympan/issues/128)).
 - Subscripts, superscripts and limits in a label of ordinary weight no longer look bold beside
   their base: they are the plain glyphs shrunk, never thicker on paper than the letters they
   stand on ([#220](https://github.com/tympan-dev/tympan/issues/220)).
