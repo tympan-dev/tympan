@@ -170,21 +170,20 @@ fn a_removed_key_leaves_its_comment_and_an_added_one_keeps_the_line_endings() {
     assert!(changed.contains("\n# tight on purpose\n"), "{changed}");
 
     // No override is at fault here: with two boxes swapped in the areas, an edge needs a lane.
-    let gallery =
-        std::fs::read_to_string(root().join("gallery/tympan/03-museum-ticket.toml")).unwrap();
+    let gallery = std::fs::read_to_string(root().join("gallery/tympan/08-bike-hub.toml")).unwrap();
     let (head, areas) = gallery.split_once("areas = \"\"\"").unwrap();
     let (areas, tail) = areas.split_once("\"\"\"").unwrap();
     let areas = areas
-        .replace("ticket", "@")
-        .replace("audio", "ticket")
-        .replace('@', "audio");
+        .replace("app", "@")
+        .replace("control", "app")
+        .replace('@', "control");
     let source = format!("{head}areas = \"\"\"{areas}\"\"\"{tail}");
     for source in [source.to_owned(), source.replace('\n', "\r\n")] {
         let report = check(&source);
         let diagnostic = errors(&report).next().unwrap();
         let fix = &diagnostic.fixes[0];
         assert!(
-            fix.title().starts_with("Add edge[1].lane = "),
+            fix.title().starts_with("Add edge[4].lane = "),
             "{}",
             fix.title()
         );
