@@ -1,6 +1,6 @@
 //! Whether a leader, the hairline from a point to its name, runs over data it does not name.
 
-use tympan_model::drawing::{Drawing, OpKind};
+use tympan_model::drawing::{Op, OpKind};
 use tympan_model::geom::{Point, Rect};
 
 use crate::stroke::{self, INK_GAP, Stroke};
@@ -11,10 +11,10 @@ const LEADER: i32 = 1024;
 /// The groups of each pair of a leader and what it runs over: a point of another group, or
 /// another group's leader that it crosses. Leaders that start at one place diverge and do not
 /// cross.
-pub(crate) fn over(drawing: &Drawing) -> Vec<(usize, usize)> {
+pub(crate) fn over(ops: &[Op]) -> Vec<(usize, usize)> {
     let mut leaders = Vec::new();
     let mut dots = Vec::new();
-    for op in &drawing.ops {
+    for op in ops {
         match &op.kind {
             OpKind::Line {
                 points,
@@ -61,7 +61,10 @@ pub(crate) fn over(drawing: &Drawing) -> Vec<(usize, usize)> {
                 x1: centre.x.saturating_add(reach),
                 y1: centre.y.saturating_add(reach),
             };
-            if other != group && stroke::meets(line, room) {
+            // A leader starts beside its own point, which another may share.
+            let own =
+                a.y == centre.y && a.x.saturating_sub(centre.x).saturating_abs() <= 6 * INK_GAP;
+            if other != group && !own && stroke::meets(line, room) {
                 found.push((group, other));
             }
         }
