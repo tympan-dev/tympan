@@ -1,3 +1,4 @@
+import Proofs.Stroke
 import Proofs.Route
 
 /-!
@@ -15,21 +16,27 @@ namespace Tympan.Kernel
 
 /-! ## What the theorems say -/
 
+/-- The rules whose two indexes are of one kind, so that an exception may give them in either
+order. The others name a group of strokes beside an item. -/
+def EitherOrder (rule : scene.Rule) : Prop :=
+  rule ≠ .StrokeOutsideParent ∧ rule ≠ .LabelOnStroke
+
 /-- Some exception of the scene names exactly this rule and these items, a pair in either
 order. -/
 def Excused (s : scene.Scene) (rule : scene.Rule) (a : Nat) (b : Option Nat) : Prop :=
   ∃ al ∈ s.allows.val, al.rule = rule ∧
-    ((al.a.val = a ∧ al.b.map (·.val) = b) ∨ (al.b.map (·.val) = some a ∧ b = some al.a.val))
+    ((al.a.val = a ∧ al.b.map (·.val) = b) ∨
+      (EitherOrder rule ∧ al.b.map (·.val) = some a ∧ b = some al.a.val))
 
 /-- Some axis has at least `c` between the two rectangles. -/
 def Apart (c : Int) (a b : geom.Rect) : Prop :=
   c ≤ b.x0.val - a.x1.val ∨ c ≤ a.x0.val - b.x1.val ∨
   c ≤ b.y0.val - a.y1.val ∨ c ≤ a.y0.val - b.y1.val
 
-/-- Everything the rules about boxes and labels forbid. -/
+/-- Everything the rules about boxes, labels and strokes forbid. -/
 def Violates (s : scene.Scene) (v : Subject) : Prop :=
   (∃ i, OutCanvas s i v) ∨ (∃ i, OutParent s i v) ∨ (∃ i j, Overlap s i j v) ∨
-  (∃ i, Overflow s i v) ∨ (∃ i j, Collide s i j v)
+  (∃ i, Overflow s i v) ∨ (∃ i j, Collide s i j v) ∨ ViolatesStroke s v
 
 /-! ## Rectangles and their rooms -/
 
@@ -63,7 +70,13 @@ theorem rule_eq_spec (a b : scene.Rule) :
 
 /-- An exception names a finding. -/
 def Names (al : scene.Allow) (f : scene.Finding) : Prop :=
-  al.rule = f.rule ∧ ((al.a = f.a ∧ al.b = f.b) ∨ (al.b = some f.a ∧ f.b = some al.a))
+  al.rule = f.rule ∧
+    ((al.a = f.a ∧ al.b = f.b) ∨ (EitherOrder f.rule ∧ al.b = some f.a ∧ f.b = some al.a))
+
+theorem either_order_spec (rule : scene.Rule) :
+    check.either_order rule ⦃ r => (r = true ↔ EitherOrder rule) ⦄ := by
+  unfold check.either_order EitherOrder
+  cases rule <;> simp [WP.spec_ok]
 
 theorem names_spec (al : scene.Allow) (f : scene.Finding) :
     check.names al f ⦃ r => r = true → Names al f ⦄ := by
@@ -77,14 +90,22 @@ theorem names_spec (al : scene.Allow) (f : scene.Finding) :
     · simp [WP.spec_ok]
   apply WP.spec_bind straight
   intro x hx
-  apply WP.spec_bind (same_index_spec al.b (some f.a))
-  intro b hb
-  have swapped : (if b = true then scene.same_index f.b (some al.a) else ok false)
-      ⦃ r => r = true → al.b = some f.a ∧ f.b = some al.a ⦄ := by
+  apply WP.spec_bind (either_order_spec f.rule)
+  intro e he
+  have swapped : (if e = true then do
+        let b1 ← scene.same_index al.b (some f.a)
+        if b1 = true then scene.same_index f.b (some al.a) else ok false
+      else ok false)
+      ⦃ r => r = true → EitherOrder f.rule ∧ al.b = some f.a ∧ f.b = some al.a ⦄ := by
+    split
+    swap
+    · simp [WP.spec_ok]
+    apply WP.spec_bind (same_index_spec al.b (some f.a))
+    intro b hb
     split
     · apply WP.spec_mono (same_index_spec _ _)
       intro r hr h
-      exact ⟨hb.mp (by assumption), hr.mp h⟩
+      exact ⟨he.mp (by assumption), hb.mp (by assumption), hr.mp h⟩
     · simp [WP.spec_ok]
   apply WP.spec_bind swapped
   intro y hy
@@ -269,21 +290,25 @@ theorem check_spec (a : scene.Admitted) (w : WellFormed a.scene) :
   apply WP.spec_bind (check_routes_spec a parents o5 (by omega))
   intro o6 a6
   have l6 := a6.length_le
-  apply WP.spec_bind (unexcused_spec a.scene (alloc.vec.Vec.deref o6))
+  apply WP.spec_bind (check_strokes_spec a w o6 (by omega))
+  intro o7 a7
+  have l7 := a7.length_le
+  apply WP.spec_bind (unexcused_spec a.scene (alloc.vec.Vec.deref o7))
   rintro findings ⟨hlen, hkept⟩
   rw [vec_deref_val] at hlen hkept
   apply WP.spec_mono (unused_allows_spec a.scene _ findings (by omega))
   rintro r ⟨extra, hr, _⟩ hempty v hv
-  have all := ((((a1.trans a2).trans a3).trans a4).trans a5).trans a6
+  have all := (((((a1.trans a2).trans a3).trans a4).trans a5).trans a6).trans a7
   obtain ⟨ys, hys, _, hrep⟩ := all
-  have found : Reports o6.val v := by
+  have found : Reports o7.val v := by
     have : Reports ys v := hrep v (by
-      rcases hv with h | h | h | h | h
-      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h))))
+      rcases hv with h | h | h | h | h | h
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl h)))))
+      · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h)))))
       · exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr h))))
       · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
       · exact Or.inl (Or.inl (Or.inr h))
-      · exact Or.inl (Or.inr h))
+      · exact Or.inr h)
     exact this.mono (fun f hf => by rw [hys]; exact List.mem_append_right _ hf)
   obtain ⟨f, hf, hrule, hfa, hfb⟩ := found
   have excused : ∃ al ∈ a.scene.allows.val, Names al f := by
@@ -294,9 +319,9 @@ theorem check_spec (a : scene.Admitted) (w : WellFormed a.scene) :
     simp at this
   obtain ⟨al, hal, hrl, hpair⟩ := excused
   refine ⟨al, hal, hrl.trans hrule, ?_⟩
-  rcases hpair with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  rcases hpair with ⟨h1, h2⟩ | ⟨either, h1, h2⟩
   · exact Or.inl ⟨h1 ▸ hfa, h2 ▸ hfb⟩
-  · refine Or.inr ⟨by rw [h1, ← hfa]; rfl, by rw [← hfb, h2]; rfl⟩
+  · refine Or.inr ⟨by rw [← hrule]; exact either, by rw [h1, ← hfa]; rfl, by rw [← hfb, h2]; rfl⟩
 
 /-! ## Totality -/
 
@@ -333,12 +358,13 @@ theorem check_sound (s : scene.Scene) (a : scene.Admitted) (v : alloc.vec.Vec sc
   exact h' hv _ h
 
 theorem excused_symm (s : scene.Scene) (rule : scene.Rule) (i j : Nat)
-    (h : Excused s rule i (some j)) : Excused s rule j (some i) := by
+    (either : EitherOrder rule) (h : Excused s rule i (some j)) :
+    Excused s rule j (some i) := by
   obtain ⟨al, hal, hr, h⟩ := h
   refine ⟨al, hal, hr, ?_⟩
   rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · exact Or.inr ⟨h2, by rw [h1]⟩
-  · cases h2; exact Or.inl ⟨rfl, h1⟩
+  · exact Or.inr ⟨either, h2, by rw [h1]⟩
+  · cases h2.2; exact Or.inl ⟨rfl, h2.1⟩
 
 section
 
@@ -434,7 +460,7 @@ theorem check_sound_boxes (i j : Nat) (it other : scene.Item) (hij : i ≠ j)
     · refine Or.inl ?_
       unfold Apart at h ⊢
       omega
-    · exact Or.inr (excused_symm _ _ _ _ h)
+    · exact Or.inr (excused_symm _ _ _ _ (by simp [EitherOrder]) h)
 
 /-- T2: the ink of a label is inside its slot. -/
 theorem check_sound_slot (i : Nat) (it : scene.Item) (hi : s.items.val[i]? = some it)
@@ -456,12 +482,12 @@ theorem check_sound_labels (i j : Nat) (it other : scene.Item) (hij : i ≠ j)
   refine Or.inr ?_
   rcases Nat.lt_or_gt_of_ne hij with hlt | hlt
   · exact check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
-      ⟨i, j, it, other, hi, hj, hli, Or.inl ⟨hlj, hlt⟩, rfl, h⟩))))
+      (Or.inl ⟨i, j, it, other, hi, hj, hli, Or.inl ⟨hlj, hlt⟩, rfl, h⟩)))))
   · have h' : Meet (roomOf other) (roomOf it) := by
       obtain ⟨x, y, h1, h2⟩ := h
       exact ⟨x, y, h2, h1⟩
-    exact excused_symm _ _ _ _ (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
-      ⟨j, i, other, it, hj, hi, hlj, Or.inl ⟨hli, hlt⟩, rfl, h'⟩)))))
+    exact excused_symm _ _ _ _ (by simp [EitherOrder]) (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
+      (Or.inl ⟨j, i, other, it, hj, hi, hlj, Or.inl ⟨hli, hlt⟩, rfl, h'⟩))))))
 
 /-- T2: a label, with its slot, does not meet a box that it is not inside. -/
 theorem check_sound_label_box (i j : Nat) (it box : scene.Item)
@@ -474,7 +500,43 @@ theorem check_sound_label_box (i j : Nat) (it box : scene.Item)
   have hroom : roomOf box = box.rect :=
     roomOf_within (((admitted s a ha).2.items j box hj).boxSlot hb)
   exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
-    ⟨i, j, it, box, hi, hj, hl, Or.inr ⟨hb, hn⟩, rfl, hroom ▸ h⟩)))))
+    (Or.inl ⟨i, j, it, box, hi, hj, hl, Or.inr ⟨hb, hn⟩, rfl, hroom ▸ h⟩))))))
+
+/-- G013: for every label and every stroke, no point of the stroke's ink is within the ink gap of
+the label's room, unless an exception names the label and the stroke's group. -/
+theorem check_sound_strokes (i k : Nat) (it : scene.Item) (st : scene.Stroke)
+    (hi : s.items.val[i]? = some it) (hl : it.role = .Label)
+    (hk : s.strokes.val[k]? = some st) :
+    ¬Comes st (roomOf it) ∨ Excused s .LabelOnStroke i (some st.group.val) := by
+  by_cases h : Comes st (roomOf it)
+  swap
+  · exact Or.inl h
+  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+    (Or.inr (Or.inr ⟨i, it, k, st, hi, hl, hk, h, rfl⟩))))))))
+
+/-- G001: every point of every stroke's ink is in the canvas. -/
+theorem check_sound_stroke_canvas (k : Nat) (st : scene.Stroke)
+    (hk : s.strokes.val[k]? = some st) :
+    (∀ x y, Sweeps st x y → (s.canvas.x0.val : ℚ) ≤ x ∧ x ≤ s.canvas.x1.val ∧
+      (s.canvas.y0.val : ℚ) ≤ y ∧ y ≤ s.canvas.y1.val) ∨
+    Excused s .StrokeOutsideCanvas st.group.val none := by
+  by_cases h : InkWithin s.canvas st
+  · exact Or.inl (fun x y swept => sweeps_within h swept)
+  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+    (Or.inl ⟨k, st, hk, h, rfl⟩)))))))
+
+/-- G002: every point of the ink of a stroke that belongs to a box is in the box's slot. -/
+theorem check_sound_stroke_parent (k : Nat) (st : scene.Stroke) (p : Usize) (parent : scene.Item)
+    (hk : s.strokes.val[k]? = some st) (hp : st.parent = some p)
+    (hparent : s.items.val[p.val]? = some parent) :
+    (∀ x y, Sweeps st x y → (parent.slot.x0.val : ℚ) ≤ x ∧ x ≤ parent.slot.x1.val ∧
+      (parent.slot.y0.val : ℚ) ≤ y ∧ y ≤ parent.slot.y1.val) ∨
+    Excused s .StrokeOutsideParent st.group.val (some p.val) := by
+  by_cases h : HeldByParent s st
+  · exact Or.inl (fun x y swept => sweeps_within (h p parent hp hparent) swept)
+  refine Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+    (Or.inr (Or.inl ⟨k, st, hk, h, ?_⟩))))))))
+  rw [hp]; rfl
 
 end
 

@@ -6,7 +6,7 @@
 
 use alloc::vec::Vec;
 
-use crate::geom::{self, Rect};
+use crate::geom::{self, Point, Rect};
 use crate::{CANVAS_LIMIT_UNITS, SUBUNITS_PER_UNIT};
 
 /// The most items a scene may hold. It bounds the pairwise rules at about 2^24 tests.
@@ -14,6 +14,15 @@ pub const ITEM_LIMIT: usize = 4096;
 
 /// The most exceptions a scene may declare. It bounds the findings the checker can return.
 pub const ALLOW_LIMIT: usize = 65_536;
+
+/// The most strokes a scene may hold.
+pub const STROKE_LIMIT: usize = 65_536;
+
+/// Stroke groups are numbered below this.
+pub const GROUP_LIMIT: usize = 1024;
+
+/// The largest half width of a stroke, in sub-units.
+pub const HALF_LIMIT: i32 = 1_048_576;
 
 /// The largest canvas side in sub-units.
 pub const CANVAS_LIMIT: i32 = CANVAS_LIMIT_UNITS * SUBUNITS_PER_UNIT;
@@ -85,6 +94,12 @@ pub enum Rule {
     EdgeOverLabel,
     /// G009: a route is not a chain from its first box to its second.
     RouteBroken,
+    /// G001: a stroke reaches out of the canvas.
+    StrokeOutsideCanvas,
+    /// G002: a stroke reaches out of the slot of the box it belongs to.
+    StrokeOutsideParent,
+    /// G013: a stroke comes within the ink gap of a label.
+    LabelOnStroke,
     /// A001: a declared exception that excuses nothing.
     UnusedAllow,
 }
@@ -100,6 +115,24 @@ pub struct Allow {
     pub b: Option<usize>,
 }
 
+/// A straight piece of a chart's line with its half width; a point when the ends are one. The
+/// checker takes the ink to be the square swept along the segment from `a` to `b`, which holds
+/// the round or butt ended ink that is drawn.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stroke {
+    /// One end.
+    pub a: Point,
+    /// The other.
+    pub b: Point,
+    /// Half the width, rounded up.
+    pub half: i32,
+    /// The box that must hold the ink, if any.
+    pub parent: Option<usize>,
+    /// What the piece is part of: a series, the gridlines. A finding and an exception name the
+    /// group, not the piece.
+    pub group: usize,
+}
+
 /// Everything the checker judges.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Scene {
@@ -113,6 +146,8 @@ pub struct Scene {
     pub edges: Vec<Edge>,
     /// The declared exceptions.
     pub allows: Vec<Allow>,
+    /// The straight pieces of charts, listed by group.
+    pub strokes: Vec<Stroke>,
 }
 
 /// One violation, with the exact amount per axis in sub-units.
@@ -153,8 +188,14 @@ pub enum Refusal {
     BadItemEdge(usize),
     /// An edge names something other than two boxes and a non-empty run of its own segments.
     BadEdge(usize),
-    /// An exception names an item that does not exist.
+    /// An exception names something that cannot exist.
     BadAllow(usize),
+    /// More than [`STROKE_LIMIT`] strokes.
+    TooManyStrokes,
+    /// A stroke is out of range, has a half width or a group out of bounds, comes after a
+    /// stroke of a higher group, has a parent that is not a box, or has another parent than the
+    /// stroke of its group before it.
+    BadStroke(usize),
 }
 
 /// A scene that passed [`admit`]. There is no other way to make one.
@@ -203,7 +244,76 @@ fn first_refusal(whole: &Scene) -> Option<Refusal> {
     if let Some(refusal) = refused_edge(whole) {
         return Some(refusal);
     }
-    refused_allow(whole)
+    if let Some(refusal) = refused_allow(whole) {
+        return Some(refusal);
+    }
+    refused_stroke(whole)
+}
+
+fn refused_stroke(whole: &Scene) -> Option<Refusal> {
+    if whole.strokes.len() > STROKE_LIMIT {
+        return Some(Refusal::TooManyStrokes);
+    }
+    let mut k: usize = 0;
+    while k < whole.strokes.len() {
+        if let Some(piece) = whole.strokes.get(k)
+            && !stroke_ok(whole, k, *piece)
+        {
+            return Some(Refusal::BadStroke(k));
+        }
+        k = k.saturating_add(1);
+    }
+    None
+}
+
+fn stroke_ok(whole: &Scene, k: usize, piece: Stroke) -> bool {
+    point_in_range(piece.a)
+        && point_in_range(piece.b)
+        && half_ok(piece.half)
+        && piece.group < GROUP_LIMIT
+        && stroke_parent_ok(whole, piece.parent)
+        && follows(whole, k, piece)
+}
+
+fn point_in_range(p: Point) -> bool {
+    geom::in_range(Rect {
+        x0: p.x,
+        y0: p.y,
+        x1: p.x,
+        y1: p.y,
+    })
+}
+
+fn half_ok(half: i32) -> bool {
+    if half < 0 {
+        return false;
+    }
+    half <= HALF_LIMIT
+}
+
+fn stroke_parent_ok(whole: &Scene, parent: Option<usize>) -> bool {
+    match parent {
+        Some(p) => is_box(whole, p),
+        None => true,
+    }
+}
+
+/// Whether stroke `k` may come after the one before it: a later group, or the same group with
+/// the same parent.
+fn follows(whole: &Scene, k: usize, piece: Stroke) -> bool {
+    if k == 0 {
+        return true;
+    }
+    match whole.strokes.get(k.saturating_sub(1)) {
+        Some(before) => {
+            if before.group == piece.group {
+                same_index(before.parent, piece.parent)
+            } else {
+                before.group < piece.group
+            }
+        }
+        None => true,
+    }
 }
 
 fn canvas_ok(canvas: Rect) -> bool {
@@ -359,12 +469,37 @@ fn refused_allow(whole: &Scene) -> Option<Refusal> {
     None
 }
 
+/// Whether the indexes of an exception are of the kinds its rule reports.
 fn allow_ok(whole: &Scene, allow: Allow) -> bool {
-    let second = match allow.b {
-        Some(b) => b < whole.items.len(),
-        None => true,
-    };
-    allow.a < whole.items.len() && second
+    let items = whole.items.len();
+    match allow.rule {
+        Rule::LabelOnStroke => allow.a < items && some_below(allow.b, GROUP_LIMIT),
+        Rule::StrokeOutsideCanvas => allow.a < GROUP_LIMIT && allow.b.is_none(),
+        Rule::StrokeOutsideParent => allow.a < GROUP_LIMIT && some_below(allow.b, items),
+        Rule::OutsideCanvas
+        | Rule::OutsideParent
+        | Rule::BoxOverlap
+        | Rule::LabelOverflow
+        | Rule::LabelCollision
+        | Rule::EdgeThroughBox
+        | Rule::EdgeOverlap
+        | Rule::EdgeOverLabel
+        | Rule::RouteBroken
+        | Rule::UnusedAllow => {
+            let second = match allow.b {
+                Some(b) => b < items,
+                None => true,
+            };
+            allow.a < items && second
+        }
+    }
+}
+
+fn some_below(b: Option<usize>, limit: usize) -> bool {
+    match b {
+        Some(b) => b < limit,
+        None => false,
+    }
 }
 
 #[cfg(test)]
@@ -412,6 +547,7 @@ mod tests {
                 a: 0,
                 b: Some(1),
             }],
+            strokes: Vec::new(),
         }
     }
 
