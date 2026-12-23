@@ -611,6 +611,8 @@ fn centred(
         let last = [edge.from.span, edge.to.span]
             .into_iter()
             .chain(edge.label.as_ref().map(|v| v.span))
+            .chain(edge.from_label.as_ref().map(|v| v.span))
+            .chain(edge.to_label.as_ref().map(|v| v.span))
             .chain(edge.color.as_ref().map(|v| v.span))
             .chain(edge.style.as_ref().map(|v| v.span))
             .chain(edge.id.as_ref().map(|v| v.span))
@@ -1115,6 +1117,8 @@ fn additions(trial: &Trial<'_>, figure: &Figure, group: &[&Diagnostic]) -> Vec<V
                 Some(edge.from.span),
                 Some(edge.to.span),
                 edge.label.as_ref().map(|v| v.span),
+                edge.from_label.as_ref().map(|v| v.span),
+                edge.to_label.as_ref().map(|v| v.span),
                 edge.color.as_ref().map(|v| v.span),
                 edge.style.as_ref().map(|v| v.span),
                 edge.id.as_ref().map(|v| v.span),
