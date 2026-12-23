@@ -20,6 +20,10 @@ The first render: figures of boxes, containers and edges between neighbours.
 - Lines keep to the outlines of shaped boxes: ports are spread along what a side offers, a side
   with one point takes one line and the others go to another side, so far fewer figures with
   shapes are refused as G017 ([#124](https://github.com/tympan-dev/tympan/issues/124)).
+- A misspelt colour, style, text role, symbol, theme or shape with exactly one close name is
+  offered that name as a tried fix, and a fix is no longer withheld only because it lets a
+  stopped run go on and find another fault
+  ([#81](https://github.com/tympan-dev/tympan/issues/81)).
 - Return lines look as a person would draw them
   ([#111](https://github.com/tympan-dev/tympan/issues/111)): `lane = "below"` (and `above`,
   `left`, `right`) takes the nearest free gap beyond the two ends instead of going round the
