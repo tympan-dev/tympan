@@ -213,7 +213,7 @@ At 800%:
 
 | | Defects seen |
 |---|---|
-| Tympan | the line into the log from the warden stands 3 units below the line out of it ([#164](https://github.com/tympan-dev/tympan/issues/164)) |
+| Tympan | none seen |
 | D2 | the person's words stand below it, both lines alike; smallest type of the three |
 | Typst | the cloud's outline presses on its words. Fletcher has no document, person or cloud: the three are drawn here with CeTZ |
 
