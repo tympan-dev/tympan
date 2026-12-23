@@ -161,6 +161,25 @@ struct Missed {
     name: bool,
 }
 
+/// The total written for a row: of a stack of several series, where it is one end of one pile.
+fn total_of(chart: &Chart, row: usize) -> Option<Number> {
+    let whole = chart
+        .series
+        .iter()
+        .all(|s| s.values.get(row).copied().flatten().is_some());
+    let (above, under) = sums(chart, row);
+    (chart.bars.stack && chart.series.len() > 1 && whole && (above == 0 || under == 0))
+        .then(|| Number::from_parts(above.saturating_add(under)))
+        .flatten()
+}
+
+/// The rows that have a total to write.
+pub(crate) fn totalled(chart: &Chart) -> Vec<usize> {
+    (0..chart.x.len())
+        .filter(|&row| total_of(chart, row).is_some())
+        .collect()
+}
+
 pub(super) fn place(
     figure: &Figure,
     chart: &Chart,
@@ -547,15 +566,8 @@ fn drawn(
     }
     let mut totals: Vec<Option<(Set, bool)>> = Vec::new();
     for row in 0..chart.x.len() {
-        let whole = chart
-            .series
-            .iter()
-            .all(|s| s.values.get(row).copied().flatten().is_some());
-        let (above, under) = sums(chart, row);
-        // A total is written where it is one end of one pile.
-        let total = (stack && series > 1 && whole && (above == 0 || under == 0))
-            .then(|| Number::from_parts(above.saturating_add(under)))
-            .flatten();
+        let (_, under) = sums(chart, row);
+        let total = total_of(chart, row);
         totals.push(match total {
             Some(t) => {
                 let written = set(&sheet, &word(t), &strong)?;

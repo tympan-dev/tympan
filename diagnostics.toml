@@ -388,3 +388,7 @@ description = "Three or more plain letters in a row inside math are set as a pro
 slug = "math-not-switched-on"
 severity = "warning"
 description = "A label holds a dollar sign followed by a command, and the figure does not say math = true, so it is drawn as written. Add the key to the figure table."
+[W015]
+slug = "value-left-out"
+severity = "warning"
+description = "A bar chart with values = true has values or totals with no room at their bars. They are not written, and the value axis and its gridlines are drawn so that the bars can still be read. Give the chart a larger size, lay the bars down with horizontal = true, or drop values. This check is tested and not proved."

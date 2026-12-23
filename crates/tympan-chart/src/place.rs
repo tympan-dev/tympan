@@ -27,7 +27,7 @@ use crate::stroke::{self, Stroke};
 mod bar;
 mod span;
 
-pub(crate) use bar::fills;
+pub(crate) use bar::{fills, totalled};
 
 /// An empty rectangle, before the chart's box is measured.
 const NOWHERE: Rect = Rect {

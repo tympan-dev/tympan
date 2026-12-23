@@ -7,6 +7,8 @@ on Linux x86_64 only.
 
 ### Added
 
+- A bar chart that cannot write every value says so (W015), naming them, and a fix that was
+  tried lays the bars down or enlarges the chart. Before, they were left out without a word.
 - `check --before` compares two versions of a chart: which series and rows came or went, how
   many values changed and the largest change, the axes, marked points and the labels that moved
   ([#128](https://github.com/tympan-dev/tympan/issues/128)).

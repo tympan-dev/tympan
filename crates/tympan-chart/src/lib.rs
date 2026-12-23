@@ -13,8 +13,9 @@ mod place;
 pub mod scale;
 pub mod stroke;
 
+use std::collections::BTreeSet;
 use tympan_kernel::{Finding, Role, Rule, Scene};
-use tympan_model::chart::{Chart, Kind};
+use tympan_model::chart::{Chart, Kind, XColumn};
 use tympan_model::diag::{ChartSummary, Code, Diagnostic, SeriesSummary};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -88,7 +89,77 @@ pub fn findings(
         found.push(diagnostic);
     }
     found.extend(on_bars(figure, chart, scene, items, drawing));
+    found.extend(left_out(figure, chart, scene, items));
     found
+}
+
+/// W015: a bar chart that writes its values has some with no room, and did not write them.
+fn left_out(
+    figure: &Figure,
+    chart: &Chart,
+    scene: &Scene,
+    items: &ItemTable,
+) -> Option<Diagnostic> {
+    if chart.kind != Kind::Bar || !chart.bars.values {
+        return None;
+    }
+    let written: BTreeSet<&ItemRef> = (0..scene.items.len())
+        .filter_map(|n| items.get(n))
+        .collect();
+    let part = |part| ItemRef::Chart(chart.name.value.clone(), part);
+    let XColumn::Names(categories) = &chart.x else {
+        return None;
+    };
+    let category = |row: usize| categories.get(row).map_or("", String::as_str);
+    let mut missing = Vec::new();
+    for (series, row) in place::fills(chart) {
+        // A zero in a stack has no segment to label, and the total says the sum.
+        let zero = chart
+            .series
+            .get(series)
+            .and_then(|s| s.values.get(row).copied().flatten())
+            .is_some_and(|v| v.parts() == 0);
+        if chart.bars.stack && zero {
+            continue;
+        }
+        if !written.contains(&part(ChartPart::Value(series, row))) {
+            let name = chart.series.get(series).map_or("", |s| &s.column.value);
+            missing.push(format!("{name} of {}", category(row)));
+        }
+    }
+    for row in place::totalled(chart) {
+        if !written.contains(&part(ChartPart::Total(row))) {
+            missing.push(format!("the total of {}", category(row)));
+        }
+    }
+    let all = missing.len();
+    if all == 0 {
+        return None;
+    }
+    let rest = all.saturating_sub(SHOWN);
+    missing.truncate(SHOWN);
+    let more = if rest == 0 {
+        String::new()
+    } else {
+        format!(" and {rest} more")
+    };
+    let mut diagnostic = Diagnostic::new(
+        Code::W015,
+        format!(
+            "{all} value{} of {} {} no room and {} not written: {}{more}. The value axis is \
+             drawn so that the bars can still be read. Give the chart a larger `size`, set \
+             `horizontal = true`, or drop `values`.",
+            if all == 1 { "" } else { "s" },
+            chart.name.value,
+            if all == 1 { "has" } else { "have" },
+            if all == 1 { "is" } else { "are" },
+            missing.join(", "),
+        ),
+    );
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &chart.name.path, chart.name.span));
+    Some(diagnostic)
 }
 
 /// What a finding of the kernel's stroke rules says of the chart (G001, G002, G013); `None`
@@ -658,13 +729,16 @@ pub fn summary(chart: &Chart) -> ChartSummary {
                 missing: s.values.iter().filter(|v| v.is_none()).count(),
             })
             .collect(),
-        tested_only: vec![
+        tested_only: [
             Code::G013,
             Code::G016,
             Code::W007,
             Code::W008,
             Code::W009,
             Code::W010,
-        ],
+        ]
+        .into_iter()
+        .chain((chart.kind == Kind::Bar).then_some(Code::W015))
+        .collect(),
     }
 }
