@@ -1,0 +1,38 @@
+...@kit
+vars: {d2-config: {layout-engine: tala}}
+direction: right
+title: A returned book {class: title}
+
+slot: Return slot {class: [plain; blue]}
+scan: Scan {class: [plain; iris]}
+condition: "" {class: [card; orange]
+  t: Condition {class: [name; orange-t]}
+  n: pages, spine {class: note}
+}
+holds: "" {class: [card; iris]
+  t: Holds {class: [name; iris-t]}
+  n: anyone waiting? {class: note}
+}
+cart: Sorting cart {class: [plain; jade]}
+shelves: Shelves {class: [jade; store]}
+
+slot -> scan: book {class: to-iris}
+scan -> condition: the copy {class: to-orange}
+scan -> holds: the title {class: to-iris}
+condition -> cart: grade {class: to-jade}
+holds -> cart: shelf or desk {class: to-jade}
+cart -> shelves: by number {class: to-jade}
+
+# Positions locked (hand-set coordinates).
+slot.top: 75
+slot.left: 0
+scan.top: 75
+scan.left: 188
+condition.top: 0
+condition.left: 420
+holds.top: 140
+holds.left: 420
+cart.top: 75
+cart.left: 660
+shelves.top: 65
+shelves.left: 892

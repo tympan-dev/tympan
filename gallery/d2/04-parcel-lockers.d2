@@ -1,0 +1,37 @@
+...@kit
+vars: {d2-config: {layout-engine: tala}}
+direction: right
+title: A parcel and its locker {class: title}
+
+depot: "" {class: [card; blue]
+  t: Depot {class: [name; blue-t]}
+  n: sorts at 05:00 {class: note}
+}
+courier: Courier {class: [plain; iris]; height: 60; width: 132}
+locker: "" {class: [card; iris]
+  t: Locker {class: [name; iris-t]}
+  n: 24 doors {class: note}
+}
+message: "" {class: [card; iris]
+  t: Message {class: [name; iris-t]}
+  n: text or email {class: note}
+}
+collected: Collected {class: [plain; jade]; height: 60; width: 132}
+
+depot -> courier: route {class: to-iris}
+courier -> locker: parcel {class: to-iris}
+locker -> message: door shut {class: to-iris}
+message -> collected: code {class: to-jade}
+locker -> depot: unclaimed after 3 days {class: to-blue}
+
+# Positions locked (hand-set coordinates).
+depot.top: 0
+depot.left: 0
+courier.top: 0
+courier.left: 204
+locker.top: 0
+locker.left: 408
+message.top: 0
+message.left: 612
+collected.top: 0
+collected.left: 816

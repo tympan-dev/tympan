@@ -1,0 +1,75 @@
+...@kit
+vars: {d2-config: {layout-engine: tala}}
+direction: right
+title: A morning at the ferry terminal {class: title}
+
+web: Web booking {class: [plain; blue]; width: 148}
+kiosk: Kiosk {class: [plain; blue]; width: 148}
+harbour: Harbour office {class: [plain; blue]; width: 148}
+weather: Weather mast {class: [plain; orange]; width: 148}
+tides: Tide tables {class: [plain; blue]; width: 148}
+bookings: Bookings {class: [slate; store]; width: 148}
+timetable: Timetable {class: [plain; iris]; width: 148}
+berths: Berth plan {class: [plain; iris]; width: 148}
+roster: Crew roster {class: [plain; iris]; width: 148}
+deck: Deck plan {class: [plain; iris]; width: 148}
+gate: Gate scanner {class: [plain; jade]; width: 168}
+alerts: Text alerts {class: [plain; orange]; width: 168}
+board: Departures board {class: [plain; jade]; width: 168}
+queue: Vehicle lanes {class: [plain; jade]; width: 168}
+ramp: Boarding ramp {class: [plain; jade]; width: 168}
+log: "Ship's log" {class: [slate; store]; width: 148}
+
+web -> bookings: orders {class: to-slate}
+kiosk -> bookings: tickets {class: to-slate}
+harbour -> timetable: sailings {class: to-iris}
+weather -> timetable: gales {class: to-iris}
+timetable -> berths: arrivals {class: to-iris}
+tides -> berths: depth {class: to-iris}
+timetable -> roster: shifts {class: to-iris}
+bookings -> deck: vehicle sizes {class: to-iris}
+bookings -> gate: passes {class: to-jade}
+bookings -> alerts: numbers {class: to-orange}
+timetable -> alerts: delays {class: to-orange}
+timetable -> board: times {class: to-jade}
+berths -> board: berth {class: to-jade}
+berths -> ramp: position {class: to-jade}
+roster -> ramp: deckhands {class: to-jade}
+deck -> queue: load order {class: to-jade}
+gate -> queue: cleared {class: to-jade}
+queue -> ramp: next lane {class: to-jade}
+gate -> log: headcount {class: to-slate}
+ramp -> log: departed {class: to-slate}
+# Positions locked (hand-set coordinates).
+web.top: 0
+web.left: 0
+kiosk.top: 100
+kiosk.left: 0
+harbour.top: 300
+harbour.left: 0
+weather.top: 400
+weather.left: 0
+tides.top: 500
+tides.left: 0
+bookings.top: 45
+bookings.left: 280
+timetable.top: 340
+timetable.left: 280
+deck.top: 40
+deck.left: 560
+roster.top: 300
+roster.left: 560
+berths.top: 440
+berths.left: 560
+gate.top: 0
+gate.left: 860
+queue.top: 100
+queue.left: 860
+alerts.top: 210
+alerts.left: 860
+ramp.top: 330
+ramp.left: 860
+board.top: 470
+board.left: 860
+log.top: 210
+log.left: 1140

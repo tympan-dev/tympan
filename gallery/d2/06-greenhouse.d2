@@ -1,0 +1,39 @@
+...@kit
+vars: {d2-config: {layout-engine: tala}}
+direction: right
+title: Watering the greenhouse {class: title}
+
+site: Allotment site {class: group
+  tank: Rain tank {class: [plain; blue]}
+  house: Greenhouse {class: group
+    climate: Climate unit {class: [plain; iris]}
+    bench: Bench A {class: group
+      probe: Moisture probe {class: [plain; jade]; width: 140}
+      valve: Drip valve {class: [plain; jade]; width: 140}
+    }
+  }
+}
+phone: Gardener's phone {class: [plain; orange]; width: 156}
+
+site.house.bench.probe -> site.house.bench.valve: dry soil {class: to-jade}
+site.tank -> site.house.bench.valve: water {class: to-jade}
+site.house.bench.probe -> site.house.climate: readings {class: to-iris}
+site.house.climate -> phone: alerts {class: to-orange}
+phone -> site.house.bench.valve: water now {class: to-jade}
+# Positions locked (hand-set coordinates).
+site.top: 0
+site.left: 0
+site.tank.top: 117
+site.tank.left: 0
+site.house.top: 0
+site.house.left: 220
+site.house.bench.top: 0
+site.house.bench.left: 0
+site.house.bench.probe.top: 110
+site.house.bench.probe.left: 0
+site.house.bench.valve.top: 0
+site.house.bench.valve.left: 0
+site.house.climate.top: 169
+site.house.climate.left: 280
+phone.top: 180
+phone.left: 930
