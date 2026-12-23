@@ -12,6 +12,24 @@ cd "$(dirname "$0")/.."
 export CARGO_NET_OFFLINE=true
 step() { printf '\n== %s\n' "$*"; }
 
+# tests/audit is a workspace of its own, so that the root Cargo.toml, part of the proof record,
+# does not change. After a change to the root Cargo.lock, refresh tests/audit/Cargo.lock too
+# (copy the root's over it and run `cargo metadata --offline --manifest-path tests/audit/Cargo.toml`).
+# It has its own target directory, so it runs beside the other steps; its output is printed, and
+# its result counts, at the end.
+audit_log=$(mktemp)
+(
+    set -eu
+    export CARGO_TARGET_DIR="$PWD/target/audit"
+    cargo deny --manifest-path tests/audit/Cargo.toml --offline check --config "$PWD/deny.toml"
+    cargo fmt --manifest-path tests/audit/Cargo.toml -- --check
+    cargo clippy --manifest-path tests/audit/Cargo.toml --all-targets --locked -- -D warnings
+    cargo test --manifest-path tests/audit/Cargo.toml --locked
+    cd tests/audit && cargo tauten check
+) >"$audit_log" 2>&1 &
+audit=$!
+trap 'pkill -P "$audit" 2>/dev/null || true; kill "$audit" 2>/dev/null || true; rm -f "$audit_log"' EXIT
+
 step "dependency policy (offline)"; cargo deny --offline check
 step "fmt";                         cargo fmt --all -- --check
 step "clippy";                      cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -25,19 +43,11 @@ if json.load(open("tauten-baseline.json")).get("entries"):
 PY
 step "proof record (fresh and proved)"; scripts/proofs check
 step "stage crates stay independent"; python3 scripts/check_star.py
-# tests/audit is a workspace of its own, so that the root Cargo.toml, part of the proof record,
-# does not change. After a change to the root Cargo.lock, refresh tests/audit/Cargo.lock too
-# (copy the root's over it and run `cargo metadata --offline --manifest-path tests/audit/Cargo.toml`).
-step "audit: pixels, determinism, hostile input, soundness (tests/audit)"
-(
-    export CARGO_TARGET_DIR="$PWD/target/audit"
-    cargo deny --manifest-path tests/audit/Cargo.toml --offline check --config "$PWD/deny.toml"
-    cargo fmt --manifest-path tests/audit/Cargo.toml -- --check
-    cargo clippy --manifest-path tests/audit/Cargo.toml --all-targets --locked -- -D warnings
-    cargo test --manifest-path tests/audit/Cargo.toml --locked
-    cd tests/audit && cargo tauten check
-)
 step "process files"
 python3 scripts/rfc_frontmatter.py --self-test
 python3 scripts/rfc_frontmatter.py
+step "audit: pixels, determinism, hostile input, soundness (tests/audit)"
+audited=0; wait "$audit" || audited=$?
+cat "$audit_log"
+[ "$audited" -eq 0 ] || { printf '\nthe audit failed (%s)\n' "$audited"; exit 1; }
 printf '\nGATE OK\n'
