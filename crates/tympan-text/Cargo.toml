@@ -14,3 +14,7 @@ layer = "text"
 
 [dependencies]
 tympan-model = { workspace = true }
+# No default features: `std` in read-fonts pulls a Zlib-only hasher that deny.toml does not
+# allow, and `libm` keeps the little float arithmetic there is the same everywhere.
+harfrust = { version = "0.16.2", default-features = false, features = ["libm"] }
+skrifa = { version = "0.50.0", default-features = false, features = ["libm"] }
