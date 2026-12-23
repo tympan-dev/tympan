@@ -8,7 +8,7 @@ use tympan_kernel::{COORD_LIMIT, Rect, SUBUNITS_PER_UNIT};
 use tympan_model::kit::TextStyle;
 use tympan_model::text::{Line as Shaped, Measure, TextError};
 
-pub(crate) const UNIT: i64 = 1024;
+const UNIT: i64 = 1024;
 const _: () = assert!(SUBUNITS_PER_UNIT == 1024);
 
 pub(crate) fn add(a: i64, b: i64) -> i64 {

@@ -29,6 +29,12 @@ fn report(source: &str) -> Value {
 
 /// The width and height of a box.
 fn size(report: &Value, id: &str) -> (f64, f64) {
+    let (_, width, height) = placed(report, id);
+    (width, height)
+}
+
+/// The top, width and height of an item.
+fn placed(report: &Value, id: &str) -> (f64, f64, f64) {
     let items = report["geometry"]["items"].as_array();
     let rect = items
         .into_iter()
@@ -37,6 +43,7 @@ fn size(report: &Value, id: &str) -> (f64, f64) {
         .map(|item| item["rect"].clone())
         .unwrap_or_default();
     (
+        rect["y"].as_f64().unwrap_or_default(),
         rect["width"].as_f64().unwrap_or_default(),
         rect["height"].as_f64().unwrap_or_default(),
     )
@@ -64,18 +71,43 @@ fn a_fixed_diamond_grows_its_free_side_or_is_refused() {
     assert_eq!(found["diagnostics"][0]["code"], "G010", "{found}");
 }
 
-/// A line runs level from a person to the box beside it, whatever that box's shape.
+/// The middle of a person's body, under a head 28 units high and 4 of air.
+fn seat(report: &Value, id: &str) -> f64 {
+    let (top, _, height) = placed(report, id);
+    top + 32.0 + (height - 32.0) / 2.0
+}
+
+/// A line runs level from a person to the box beside it, whatever that box's shape: the body
+/// stands on the middle of the row.
 #[test]
 fn a_person_stands_level_with_its_neighbour() {
-    for shape in ["rectangle", "pill", "cylinder"] {
+    for shape in ["rectangle", "pill", "cylinder", "diamond"] {
         let source = format!(
-            "[figure]\nareas = \"who what\"\n[box.who]\nlabel = \"Gardener\"\nshape = \"person\"\n\
-             [box.what]\nlabel = \"Ask\"\nshape = \"{shape}\"\n[[edge]]\nfrom = \"who\"\n\
-             to = \"what\"\n"
+            "[figure]\ntitle = \"Borrowing\"\nareas = \"who what\"\n[box.who]\n\
+             label = \"Gardener\"\nshape = \"person\"\n[box.what]\nlabel = \"Ask\"\n\
+             shape = \"{shape}\"\n[[edge]]\nfrom = \"who\"\nto = \"what\"\n"
         );
         let found = report(&source);
         assert_eq!(found["ok"], true, "{found}");
         let warned = found["diagnostics"].as_array().map_or(0, Vec::len);
         assert_eq!(warned, 0, "{shape}: {found}");
+        let (top, _, height) = placed(&found, "what");
+        let middle = top + height / 2.0;
+        assert!(
+            (seat(&found, "who") - middle).abs() <= 1.0,
+            "{shape}: {found}"
+        );
     }
+}
+
+/// The row of a person takes the room for its head, so that it stays clear of what is above.
+#[test]
+fn a_person_alone_in_a_first_row_stays_under_the_title() {
+    let source = "[figure]\ntitle = \"Borrowing\"\nareas = \"who\"\n[box.who]\n\
+                  label = \"Gardener\"\nshape = \"person\"\n";
+    let found = report(source);
+    assert_eq!(found["ok"], true, "{found}");
+    let (title, _, title_height) = placed(&found, "figure.title");
+    let (top, _, _) = placed(&found, "who");
+    assert!(top - (title + title_height) >= 16.0, "{found}");
 }

@@ -10,7 +10,8 @@ on Linux x86_64 only.
 - Six more box shapes, sized from their words: diamond, pill, oval, circle, person and cloud
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
 - Layout sizes a diamond, pill, oval or circle from its words, centres its neighbours in a row
-  instead of stretching them to its height, and refuses a fixed size that cannot hold the words
+  instead of stretching them to its height, seats a person's body on the middle of its row so
+  that its lines run level, and refuses a fixed size that cannot hold the words
   ([#124](https://github.com/tympan-dev/tympan/issues/124)).
 
 ## [0.1.0]
