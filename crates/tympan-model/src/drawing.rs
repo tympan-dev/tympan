@@ -10,6 +10,7 @@ use std::ops::Range;
 use tympan_kernel::Rect;
 
 use crate::geom::Point;
+use crate::head::{HeadKind, HeadSize};
 use crate::kit::{Rgb8, Shape, Stroke};
 use crate::text::Run;
 
@@ -42,8 +43,23 @@ pub enum OpKind {
         width: i32,
         /// Its colour.
         color: Rgb8,
+        /// The pattern of a line that is not solid; [`dashes`] says what is painted.
+        dash: Option<Dash>,
     },
-    /// An arrowhead.
+    /// An arrowhead that is not the filled triangle.
+    Head {
+        /// Which head.
+        kind: HeadKind,
+        /// Where it points: the border of the box.
+        tip: Point,
+        /// The direction its line arrives in: one of the two is zero, the other 1 or -1.
+        direction: (i32, i32),
+        /// Its box.
+        size: HeadSize,
+        /// Its colour.
+        color: Rgb8,
+    },
+    /// A filled triangle: an arrowhead.
     Polygon {
         /// The corners.
         points: Vec<Point>,
@@ -99,6 +115,7 @@ impl Op {
                 .saturating_add(bends(points, *radius, *width).iter().flatten().count()),
             OpKind::Rect { .. }
             | OpKind::Polygon { .. }
+            | OpKind::Head { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Symbol { .. } => 1,
         };
@@ -196,6 +213,125 @@ fn leg(from: Point, to: Point) -> Option<(i32, i32, i32)> {
         (0, _) => Some((0, dy.signum(), dy.saturating_abs())),
         (_, _) => None,
     }
+}
+
+/// The pattern of a dashed or dotted line.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Dash {
+    /// The length of a dash.
+    pub on: i32,
+    /// The length of a gap, before it is fitted.
+    pub off: i32,
+    /// Dash ends fall on multiples of this: 1, or a device pixel of a snapped drawing.
+    pub grid: i32,
+}
+
+/// One unbroken piece of a dashed line: drawn as a route of these points with these bends.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Stretch {
+    /// Its corners, ends included.
+    pub points: Vec<Point>,
+    /// The bend at each inner corner, as in [`bends`].
+    pub bends: Vec<Option<Bend>>,
+}
+
+/// The pieces of a dashed line. Its ends and bends are always painted: each bend is solid, and
+/// each straight run between ends and bends starts and finishes with a dash, the gaps fitted
+/// between them. A run too short for dash, gap, dash is solid.
+#[must_use]
+pub fn dashes(points: &[Point], radius: i32, width: i32, dash: Dash) -> Vec<Stretch> {
+    let turns = bends(points, radius, width);
+    let mut all = Vec::new();
+    let Some(&first) = points.first() else {
+        return all;
+    };
+    // The piece being built: it runs on through corners.
+    let mut open = Stretch {
+        points: vec![first],
+        bends: Vec::new(),
+    };
+    let mut from = first;
+    let legs = points.len().saturating_sub(1);
+    for (i, &corner) in points.iter().skip(1).enumerate() {
+        let last = i.saturating_add(1) == legs;
+        let bend = if last {
+            None
+        } else {
+            turns.get(i).copied().flatten()
+        };
+        let to = bend.map_or(corner, |b| b.enter);
+        for (start, end) in gaps(from, to, dash) {
+            open.points.push(start);
+            all.push(open);
+            open = Stretch {
+                points: vec![end],
+                bends: Vec::new(),
+            };
+        }
+        if last {
+            open.points.push(to);
+        } else {
+            open.points.push(corner);
+            open.bends.push(bend);
+        }
+        from = bend.map_or(corner, |b| b.leave);
+    }
+    all.push(open);
+    all
+}
+
+/// The gaps of one straight run, each as where the dash before it ends and the next starts.
+fn gaps(from: Point, to: Point, dash: Dash) -> Vec<(Point, Point)> {
+    let Some((dx, dy, length)) = leg(from, to) else {
+        return Vec::new();
+    };
+    let (length, on, off) = (i64::from(length), i64::from(dash.on), i64::from(dash.off));
+    if on <= 0 || off <= 0 || length < on.saturating_mul(2).saturating_add(off) {
+        return Vec::new();
+    }
+    let pitch = on.saturating_add(off);
+    // The number of dashes that comes nearest to the pattern's own gap.
+    let count = length
+        .saturating_add(off)
+        .saturating_add(pitch >> 1)
+        .checked_div(pitch)
+        .unwrap_or(0)
+        .max(2);
+    let between = count.saturating_sub(1);
+    let room = length.saturating_sub(count.saturating_mul(on));
+    if room < between.saturating_mul(i64::from(dash.grid.max(1))) {
+        return Vec::new();
+    }
+    let grid = i64::from(dash.grid.max(1));
+    // A distance from `from`, on the grid.
+    let at = |d: i64| {
+        let d = d
+            .saturating_add(grid >> 1)
+            .checked_div(grid)
+            .unwrap_or(0)
+            .saturating_mul(grid);
+        let d = i32::try_from(d).unwrap_or(0);
+        Point {
+            x: from.x.saturating_add(dx.saturating_mul(d)),
+            y: from.y.saturating_add(dy.saturating_mul(d)),
+        }
+    };
+    (0..between)
+        .map(|n| {
+            let before = n
+                .saturating_mul(room)
+                .checked_div(between)
+                .unwrap_or(0)
+                .saturating_add(n.saturating_add(1).saturating_mul(on));
+            let after = n
+                .saturating_add(1)
+                .saturating_mul(room)
+                .checked_div(between)
+                .unwrap_or(0)
+                .saturating_add(n.saturating_add(1).saturating_mul(on));
+            (at(before), at(after))
+        })
+        .collect()
 }
 
 /// Half of a length, rounded down.

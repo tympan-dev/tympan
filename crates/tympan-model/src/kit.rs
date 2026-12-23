@@ -174,6 +174,8 @@ pub struct EdgeStyle {
     pub label_gap: i32,
     /// Kept free at each end of the leg that carries a label.
     pub label_margin: i32,
+    /// The dash and the gap of a line that is not solid.
+    pub dash: Option<(i32, i32)>,
 }
 
 /// The kit's distances between things ([source and kit RFC, "Rules of the format" and "A

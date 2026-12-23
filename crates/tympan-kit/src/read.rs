@@ -630,6 +630,26 @@ fn box_style(faults: &mut Faults, node: Node<'_>) -> Option<BoxSpec> {
     })
 }
 
+/// `dash = [on, off]`: two lengths above 0; absent, the line is solid.
+fn dash(faults: &mut Faults, node: Node<'_>) -> Option<Option<(i32, i32)>> {
+    let Some(value) = node.table.get("dash") else {
+        return Some(None);
+    };
+    let path = node.path_of("dash");
+    let values: Vec<&Value> = if let Value::Array(items) = value {
+        items.iter().collect()
+    } else {
+        Vec::new()
+    };
+    let &[on, off] = values.as_slice() else {
+        faults.shape(&path, "`dash` is two lengths, [dash, gap]".to_owned());
+        return None;
+    };
+    let on = length_of(faults, &path, "dash", on, 1);
+    let off = length_of(faults, &path, "dash", off, 1);
+    Some(Some((on?, off?)))
+}
+
 fn edge_style(faults: &mut Faults, node: Node<'_>) -> Option<EdgeStyle> {
     node.only(
         faults,
@@ -641,8 +661,10 @@ fn edge_style(faults: &mut Faults, node: Node<'_>) -> Option<EdgeStyle> {
             "head_width",
             "label_gap",
             "label_margin",
+            "dash",
         ],
     );
+    let dash = dash(faults, node);
     let stroke = node.length(faults, "stroke", 1);
     let corner = node.length(faults, "corner", 0);
     let label_gap = node.length(faults, "label_gap", 0);
@@ -693,6 +715,7 @@ fn edge_style(faults: &mut Faults, node: Node<'_>) -> Option<EdgeStyle> {
         head,
         label_gap: label_gap?,
         label_margin: label_margin?,
+        dash: dash?,
     })
 }
 
