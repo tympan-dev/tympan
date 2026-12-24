@@ -282,3 +282,103 @@ fn a_source_made_to_cost_is_read_and_refused() {
     let source = figure(&format!("{calls}alt y\n{replies}{others}end"));
     assert_eq!(places(&errors(&source)), ["S016 399:1"]);
 }
+
+#[test]
+fn a_bar_opened_in_a_branch_closes_in_it_whichever_branch_it_is() {
+    let open = "a ->+ b: hold".to_owned();
+    let branch = |marked: usize| {
+        let body: Vec<String> = (0..3)
+            .map(|n| {
+                if n == marked {
+                    open.clone()
+                } else {
+                    "a -> b: wait".to_owned()
+                }
+            })
+            .collect();
+        format!(
+            "alt x\n{}\nelse y\n{}\nelse z\n{}\nend",
+            body[0], body[1], body[2]
+        )
+    };
+    // The first, a middle and the last branch, and the same inside a loop.
+    for (marked, line) in [(0, 9), (1, 11), (2, 13)] {
+        for (steps, line) in [
+            (branch(marked), line),
+            (format!("loop l\n{}\nend", branch(marked)), line + 1),
+        ] {
+            let source = figure(&steps);
+            assert_eq!(
+                places(&errors(&source)),
+                [format!("S026 {line}:1")],
+                "{steps}"
+            );
+            let fixed = repaired(&source);
+            assert!(parse("figure.toml", fixed.as_bytes()).is_ok(), "{fixed}");
+        }
+    }
+    // A reply of its own branch takes the mark, and not one of the next.
+    let source = figure("alt x\na ->+ b: hold\nb --> a: held\nelse y\nb --> a: no\nend");
+    let fixed = repaired(&source);
+    assert!(fixed.contains("b -->- a: held"), "{fixed}");
+    assert!(parse("figure.toml", fixed.as_bytes()).is_ok(), "{fixed}");
+}
+
+#[test]
+fn a_bar_opened_before_an_alt_may_close_in_one_branch_only() {
+    for steps in [
+        "a ->+ b: go\nalt x\nb -->- a: done\nelse y\na -> b: wait\nend",
+        "a ->+ b: go\nalt x\na -> b: wait\nelse y\nb -->- a: done\nend",
+        "loop l\na ->+ b: go\nalt x\nb -->- a: done\nelse y\nend\nend",
+    ] {
+        let s = sequence(&figure(steps));
+        assert!(!s.bars.is_empty(), "{steps}");
+    }
+}
+
+/// Well-formed lines in any order: a sequence that is accepted has a bar from every `+` and a bar
+/// to every `-`, so none is dropped in silence.
+#[test]
+fn no_mark_is_dropped_in_silence() {
+    const LINES: [&str; 11] = [
+        "a ->+ b: x",
+        "b -->- a: y",
+        "b ->+ c: x",
+        "c -->- b: y",
+        "a -> b: x",
+        "b --> a: y",
+        "alt p",
+        "else q",
+        "loop r",
+        "opt s",
+        "end",
+    ];
+    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+    let mut next = |below: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        usize::try_from(seed % below as u64).unwrap_or(0)
+    };
+    let mut accepted = 0;
+    for _ in 0..60_000 {
+        let lines: Vec<&str> = (0..1 + next(10))
+            .map(|_| LINES[next(LINES.len())])
+            .collect();
+        let steps = lines.join("\n");
+        let Ok(parsed) = parse("figure.toml", figure(&steps).as_bytes()) else {
+            continue;
+        };
+        accepted += 1;
+        let s = parsed.sequence().expect("a sequence");
+        for (at, line) in lines.iter().enumerate() {
+            if line.contains("->+") {
+                assert!(s.bars.iter().any(|b| b.from == at), "+ of {at}: {steps}");
+            }
+            if line.contains(">-") {
+                assert!(s.bars.iter().any(|b| b.to == at), "- of {at}: {steps}");
+            }
+        }
+    }
+    assert!(accepted > 1_500, "{accepted} accepted");
+}
