@@ -36,6 +36,9 @@ audit_log=$(mktemp)
     cd tests/audit && cargo tauten check
 ) >"$audit_log" 2>&1 &
 audit=$!
+# A figure is some ten times slower to draw unoptimised. Debug assertions and overflow checks stay
+# on. Set after the audit starts: tests/audit has its own level in its manifest.
+export CARGO_PROFILE_DEV_OPT_LEVEL=1
 half_log=$(mktemp); half=
 trap '[ -z "$half" ] || { pkill -P "$half" 2>/dev/null || true; kill "$half" 2>/dev/null || true; }; rm -f "$half_log"; pkill -P "$audit" 2>/dev/null || true; kill "$audit" 2>/dev/null || true; rm -f "$audit_log" "$audit_log.linted" "$audit_log.failed"' EXIT
 
