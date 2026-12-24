@@ -49,12 +49,12 @@ values and that each index row agrees with its file.
 |---|---|---|---|---|
 | [Architecture: crates, tiers, the pipeline and what is trusted](2026-12-23-architecture.md) | 2026-12-23 | accepted | in-progress | [#1](https://github.com/tympan-dev/tympan/issues/1) |
 | [The kernel: integer geometry, the checker and its theorems](2026-12-23-kernel-and-checker.md) | 2026-12-23 | accepted | in-progress | [#2](https://github.com/tympan-dev/tympan/issues/2) |
-| [The source format and the kit format](2026-12-23-source-and-kit.md) | 2026-12-23 | accepted | in-progress | [#3](https://github.com/tympan-dev/tympan/issues/3) |
+| [The source format and the kit format](2026-12-23-source-and-kit.md) | 2026-12-23 | accepted | complete | [#3](https://github.com/tympan-dev/tympan/issues/3) |
 | [Diagnostics, the JSON report and the command line](2026-12-23-diagnostics-and-cli.md) | 2026-12-23 | accepted | in-progress | [#4](https://github.com/tympan-dev/tympan/issues/4) |
 | [Export: SVG, PNG and pixel snapping](2026-12-23-export-and-snapping.md) | 2026-12-23 | accepted | in-progress | [#5](https://github.com/tympan-dev/tympan/issues/5) |
-| [Vocabulary: box shapes, line styles, arrowheads and hues](2026-12-23-vocabulary.md) | 2026-12-23 | accepted | in-progress | [#86](https://github.com/tympan-dev/tympan/issues/86) |
+| [Vocabulary: box shapes, line styles, arrowheads and hues](2026-12-23-vocabulary.md) | 2026-12-23 | accepted | complete | [#86](https://github.com/tympan-dev/tympan/issues/86) |
 | [Charts from data](2026-12-23-charts.md) | 2026-12-23 | accepted | partial | [#91](https://github.com/tympan-dev/tympan/issues/91) |
-| [Math in labels](2026-12-23-math.md) | 2026-12-23 | accepted | in-progress | [#95](https://github.com/tympan-dev/tympan/issues/95) |
+| [Math in labels](2026-12-23-math.md) | 2026-12-23 | accepted | complete | [#95](https://github.com/tympan-dev/tympan/issues/95) |
 | [Type on the grid: whole baselines, capital centring, fitted heights and light text](2026-12-23-type-on-the-grid.md) | 2026-12-23 | accepted | complete | [#186](https://github.com/tympan-dev/tympan/issues/186) |
 | [Sequence diagrams](2026-12-23-sequence.md) | 2026-12-23 | accepted | in-progress | [#40](https://github.com/tympan-dev/tympan/issues/40) |
 | [Tables and classes: rows in a box, and lines that end at a row](2026-12-24-tables-and-classes.md) | 2026-12-24 | accepted | in-progress | [#88](https://github.com/tympan-dev/tympan/issues/88) |

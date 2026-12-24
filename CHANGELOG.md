@@ -13,6 +13,9 @@ on Linux x86_64 only.
   (which a reply closes), groups, notes and gaps are read and checked but not drawn yet, so a
   sequence with one is never `ok`. Mermaid's spellings are answered with the line to write, and
   each fix is tried (S025, S026) ([#40](https://github.com/tympan-dev/tympan/issues/40)).
+- The checker's kernel is proved to miss no fault and to report no false one for G001 to G009,
+  G013 (lines and points) and A001; `tympan explain` says so
+  ([#32](https://github.com/tympan-dev/tympan/issues/32)).
 - A box holds a table: `table`, one string with a row to a line, `id: integer PK`, drawn under a
   head in the box's colour with the names, types and keys (PK, UQ) in columns. `... 12 more
   columns` says openly what is left out. Lines written as in SQL, Mermaid or D2 are refused with
@@ -104,6 +107,10 @@ on Linux x86_64 only.
 
 ### Changed
 
+- What a new release owes a figure you have: until 1.0 the format is not frozen, but a figure or
+  kit that is `ok` in one release is read in the next with the same meaning, or gets a diagnostic
+  that gives the rewrite as a tried fix, listed in the release notes
+  ([#100](https://github.com/tympan-dev/tympan/issues/100)).
 - A tree draws as a tree with no keys: edges from one box to the boxes of one row (or column)
   on one side of it leave as one stem and part, and a label stands on its branch's drop.
   Labelled edges in different colours stay apart, except from a diamond. A stated `from_port`
