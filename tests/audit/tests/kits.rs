@@ -118,6 +118,26 @@ fn kit(seed: u64) -> String {
             length(rng, 0, 48),
         );
     }
+    if rng.chance(50) {
+        out.push_str("\n[table]\n");
+        for (key, low, high) in [("head", 10, 30), ("row", 8, 24)] {
+            let _ = writeln!(out, "{key} = {}", 2 * (low + rng.below(high - low)));
+        }
+        let _ = writeln!(out, "inset = {}", rng.below(16));
+        for (key, low, high) in [
+            ("padding", 0, 30),
+            ("column_gap", 0, 40),
+            ("key_gap", 0, 40),
+            ("head_size", 6, 24),
+            ("name_size", 6, 24),
+            ("type_size", 6, 24),
+            ("key_size", 6, 24),
+        ] {
+            if rng.chance(60) {
+                let _ = writeln!(out, "{key} = {}", length(rng, low, high));
+            }
+        }
+    }
     out
 }
 
@@ -154,6 +174,8 @@ fn look(seed: u64, n: usize, charts: &[(String, Vec<u8>)]) -> Looked {
             (format!("kit {seed}/{n}, figure {number}"), source)
         })
         .collect();
+    let source = generate::tabled(seed, n as u64).into_bytes();
+    figures.push((format!("kit {seed}/{n}, tables {n}"), source));
     let (name, source) = &charts[n % charts.len()];
     figures.push((format!("kit {seed}/{n}, {name}"), source.clone()));
     for (at, (name, source)) in figures.iter().enumerate() {

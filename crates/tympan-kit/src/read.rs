@@ -12,7 +12,7 @@ use tympan_model::geom::{Insets, Point, Rect};
 use tympan_model::id::Name;
 use tympan_model::kit::{
     ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, MathFace,
-    Moved, Ports, Rgb8, Spacing, Symbol, TextRoles, TextStyle,
+    Moved, Ports, Rgb8, Spacing, Symbol, TableStyle, TextRoles, TextStyle,
 };
 use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
@@ -873,6 +873,93 @@ fn spacing(faults: &mut Faults, node: Node<'_>) -> Option<Spacing> {
     })
 }
 
+/// The text roles every kit has.
+const TEXT_ROLES: [&str; 5] = ["title", "box", "note", "group", "edge"];
+
+fn text_roles(text: &BTreeMap<String, TextStyle>) -> Option<TextRoles> {
+    let role = |name: &str| text.get(name).cloned();
+    Some(TextRoles {
+        title: role("title")?,
+        label: role("box")?,
+        note: role("note")?,
+        group: role("group")?,
+        edge: role("edge")?,
+    })
+}
+
+/// `[table]`: the sizes of a table, each with a standard one. The words are the kit's text roles
+/// at the sizes stated here.
+fn table_style(
+    faults: &mut Faults,
+    node: Node<'_>,
+    text: &TextRoles,
+    lane_pitch: i32,
+) -> Option<TableStyle> {
+    node.only(
+        faults,
+        &[
+            "head",
+            "row",
+            "padding",
+            "inset",
+            "column_gap",
+            "key_gap",
+            "head_size",
+            "name_size",
+            "type_size",
+            "key_size",
+        ],
+    );
+    let standard = TableStyle::standard(text, lane_pitch);
+    let mut length = |key: &str, least: i64, default: i32, of: i32, wanted: &str| {
+        let value = node.length_or(faults, key, least, default)?;
+        if value.checked_rem(of) == Some(0) {
+            return Some(value);
+        }
+        faults.shape(&node.path_of(key), format!("`{key}` must be {wanted}"));
+        None
+    };
+    let even = "an even number of whole units, so that rows and their middles are on whole pixels";
+    let whole = "a whole number of units, so that rows are on whole pixels";
+    let head = length("head", 1, standard.head, 2048, even);
+    let row = length("row", 1, standard.row, 2048, even);
+    let inset = length("inset", 0, standard.inset, 1024, whole);
+    let mut any = |key: &str, least: i64, default: i32| length(key, least, default, 1, "");
+    let padding = any("padding", 0, standard.padding);
+    let column_gap = any("column_gap", 0, standard.column_gap);
+    let key_gap = any("key_gap", 0, standard.key_gap);
+    let head_size = any("head_size", 1, standard.head_text.size);
+    let name_size = any("name_size", 1, standard.name_text.size);
+    let type_size = any("type_size", 1, standard.type_text.size);
+    let key_size = any("key_size", 1, standard.key_text.size);
+    if row.is_some_and(|row| row < lane_pitch) {
+        faults.shape(
+            &node.path_of("row"),
+            "`row` must be at least `spacing.lane_pitch`, so that a line may end at each of two \
+             neighbouring rows"
+                .to_owned(),
+        );
+    }
+    let sized = |style: TextStyle, size: Option<i32>| {
+        Some(TextStyle {
+            size: size?,
+            ..style
+        })
+    };
+    Some(TableStyle {
+        head: head?,
+        row: row?,
+        padding: padding?,
+        inset: inset?,
+        column_gap: column_gap?,
+        key_gap: key_gap?,
+        head_text: sized(standard.head_text, head_size)?,
+        name_text: sized(standard.name_text, name_size)?,
+        type_text: sized(standard.type_text, type_size)?,
+        key_text: sized(standard.key_text, key_size)?,
+    })
+}
+
 fn colour(faults: &mut Faults, node: Node<'_>, key: &str) -> Option<Color> {
     let text = node.text(faults, key)?;
     let parsed = color::parse(text);
@@ -1530,6 +1617,7 @@ fn parts(
             "box",
             "edge",
             "spacing",
+            "table",
             "theme",
             "symbol",
             "color_words",
@@ -1547,13 +1635,9 @@ fn parts(
     });
 
     let fonts = fonts(faults, root, files, &mut hash);
-    let text = styles(
-        faults,
-        root,
-        "text",
-        &["title", "box", "note", "group", "edge"],
-        |faults, node| text_style(faults, node, &fonts),
-    );
+    let text = styles(faults, root, "text", &TEXT_ROLES, |faults, node| {
+        text_style(faults, node, &fonts)
+    });
     let boxes = styles(faults, root, "box", &["plain", "container"], box_style);
     let edges = styles(faults, root, "edge", &["default"], edge_style);
     let spacing = root.child(faults, "spacing").and_then(|table| {
@@ -1564,6 +1648,18 @@ fn parts(
                 path: "spacing",
             },
         )
+    });
+
+    let required = text.as_ref().and_then(text_roles);
+    let table_look = required.as_ref().zip(spacing).and_then(|(text, spacing)| {
+        if root.table.get("table").is_none() {
+            return Some(TableStyle::standard(text, spacing.lane_pitch));
+        }
+        let node = Node {
+            table: root.child(faults, "table")?,
+            path: "table",
+        };
+        table_style(faults, node, text, spacing.lane_pitch)
     });
 
     let symbols = symbols(faults, root, files, &mut hash);
@@ -1636,14 +1732,10 @@ fn parts(
     }
     let (theme, mut boxes) = chosen?;
     let mut text = text?;
+    for name in TEXT_ROLES {
+        text.remove(name);
+    }
     let mut edges = edges?;
-    let roles = TextRoles {
-        title: text.remove("title")?,
-        label: text.remove("box")?,
-        note: text.remove("note")?,
-        group: text.remove("group")?,
-        edge: text.remove("edge")?,
-    };
     let plain = boxes.remove("plain")?;
     let container = boxes.remove("container")?;
     let edge = edges.remove("default")?;
@@ -1661,7 +1753,7 @@ fn parts(
         moved: theme.moved,
         themes: names.iter().map(|&name| name.to_owned()).collect(),
         color_words,
-        text: roles,
+        text: required?,
         text_styles: named(text),
         plain,
         container,
@@ -1670,6 +1762,7 @@ fn parts(
         edge_styles: named(edges),
         symbols: symbols?,
         spacing: spacing?,
+        table: table_look?,
         math: math?,
         min_px: min_px?,
     })

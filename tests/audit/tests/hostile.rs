@@ -82,6 +82,8 @@ const TOKENS: &[&str] = &[
     "from_port = \"e:65535/65535\"\n",
     "to_port = \"n:+65536\"\n",
     "symbol = \"store\"\n",
+    "table = '''\nid: integer PK\n... 2 more\n'''\n",
+    "id integer PRIMARY KEY\n",
     "code = \"G001\"\nitems = [\"a\"]\nreason = \"x\"\n",
     "kit = \"../..\"\n",
     "theme = \"\"\n",
@@ -346,6 +348,7 @@ fn mutated_figures_are_reported_and_nothing_else() {
     let count = setting("AUDIT_MUTANTS", 6000) as usize;
     let mut sources: Vec<Vec<u8>> = corpus().into_iter().map(|(_, s)| s).collect();
     sources.extend((0..40).map(|i| generate::numbered(seed, i).into_bytes()));
+    sources.extend((0..20).map(|i| generate::tabled(seed, i).into_bytes()));
     let ran = parallel(count, |i| {
         let rng = &mut Rng(Rng(seed ^ 0x686f_7374).word().wrapping_add(i as u64));
         let from = rng.below(sources.len());

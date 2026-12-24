@@ -318,7 +318,7 @@ pub(crate) fn figure(
         .unwrap_or_default()
     {
         let table = Table::new(table, format!("allow[{n}]"), None, span);
-        let named = edges::Named::Diagram(&ids);
+        let named = edges::Named::Diagram(&ids, &parts.boxes);
         parts.allows.extend(edges::allow(&mut sink, &table, named));
     }
 
@@ -429,7 +429,7 @@ fn blank(source: &str, file: &str) -> Option<FigureParts> {
     })
 }
 
-/// The rewrites a sequence's `steps` might take.
+/// The rewrites a sequence's `steps`, or the tables of a figure of boxes, might take.
 pub(crate) fn repairs(
     sink: Sink,
     source: &str,
@@ -437,13 +437,25 @@ pub(crate) fn repairs(
     file: &str,
 ) -> Vec<Repair> {
     let top = entries(root.get_ref());
-    let node = top.iter().find(|(k, _, _)| *k == "sequence");
-    match (node, blank(source, file)) {
-        (Some((_, _, node)), Some(parts)) => {
-            sequence::read(sink, parts, source, root, *node).0.repairs
-        }
-        _ => Vec::new(),
+    let section = |key: &str| top.iter().find(|(k, _, _)| *k == key).map(|(_, _, n)| *n);
+    if let Some(node) = section("sequence") {
+        return blank(source, file).map_or_else(Vec::new, |parts| {
+            sequence::read(sink, parts, source, root, node).0.repairs
+        });
     }
+    let mut repairs = Vec::new();
+    let mut sink = sink;
+    let boxes = section("box").and_then(|node| node.value.as_table());
+    if section("chart").is_some() {
+        return repairs;
+    }
+    for (id, _, node) in boxes.map(entries).unwrap_or_default() {
+        let table = node.value.as_table().and_then(|t| t.get("table"));
+        if let Some(table) = table.filter(|t| t.get_ref().as_str().is_some()) {
+            crate::rows::read(&mut sink, &mut repairs, source, span_of(table), id);
+        }
+    }
+    repairs
 }
 
 /// The `[figure]` of a chart or a sequence, which has no grid.

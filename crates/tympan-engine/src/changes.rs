@@ -192,9 +192,10 @@ impl Spoken {
     fn of(&self, item: &ItemRef) -> bool {
         match item {
             ItemRef::Figure => self.title,
-            ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
-                self.boxes.contains(name)
-            }
+            ItemRef::Box(name)
+            | ItemRef::BoxLabel(name)
+            | ItemRef::BoxNote(name)
+            | ItemRef::Row(name, ..) => self.boxes.contains(name),
             ItemRef::Chart(name, _) => self.boxes.contains(name),
             ItemRef::Edge(n)
             | ItemRef::EdgeLabel(n)
@@ -439,9 +440,11 @@ impl Comparer<'_> {
             ItemRef::EdgeMark(n) => edge(n, ItemRef::EdgeMark),
             ItemRef::EndLabel(n, false) => edge(n, |j| ItemRef::EndLabel(j, false)),
             ItemRef::EndLabel(n, true) => edge(n, |j| ItemRef::EndLabel(j, true)),
-            ItemRef::Figure | ItemRef::Box(_) | ItemRef::BoxLabel(_) | ItemRef::BoxNote(_) => {
-                Thing::Item(item.clone())
-            }
+            ItemRef::Figure
+            | ItemRef::Box(_)
+            | ItemRef::BoxLabel(_)
+            | ItemRef::BoxNote(_)
+            | ItemRef::Row(..) => Thing::Item(item.clone()),
             ItemRef::Chart(name, part) => {
                 let as_now = self.chart.as_ref().and_then(|(m, _)| m.part(*part));
                 let now = self.new.figure.chart().map(|c| c.name.value.clone());
@@ -489,7 +492,8 @@ impl Comparer<'_> {
             };
             let named = self.speaks(item);
             // A box's own text goes with its box, and is listed only for moving inside it.
-            if let ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) = item {
+            if let ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) | ItemRef::Row(name, ..) = item
+            {
                 let of = Thing::Item(ItemRef::Box(name.clone()));
                 if let (Some(&a), Some(&b)) = (before.get(&of), after.get(&of))
                     && let Some(went) = displaced(a, b)

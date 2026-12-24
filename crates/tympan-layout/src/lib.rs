@@ -58,6 +58,7 @@ mod route;
 mod scene;
 mod search;
 mod settle;
+mod table;
 
 use tympan_model::diag::{Code, Diagnostic, Subject};
 use tympan_model::figure::Figure;

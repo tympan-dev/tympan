@@ -129,6 +129,9 @@ pub struct Style {
     pub overrides: bool,
     /// Text that is awkward to measure.
     pub odd: bool,
+    /// Tables among the boxes. Without it no random number is drawn for them, so that the
+    /// figures of a seed stay what they were.
+    pub tables: bool,
 }
 
 fn number(rng: &mut Rng, low: i64, high: i64) -> String {
@@ -140,7 +143,56 @@ fn number(rng: &mut Rng, low: i64, high: i64) -> String {
     }
 }
 
-fn box_table(rng: &mut Rng, out: &mut String, name: &str, style: Style) {
+/// One word for a row, so without a space; awkward words may hold what a row reads apart.
+fn row_word(rng: &mut Rng) -> String {
+    let word = words(rng, false);
+    let joined = word
+        .replace("\\n", "_")
+        .replace([' ', '#', '.', '"', ':'], "_");
+    joined.chars().take(24).collect()
+}
+
+/// The keys of a box that is a table.
+fn rows(rng: &mut Rng, out: &mut String, style: Style) {
+    if rng.chance(30) {
+        let _ = writeln!(
+            out,
+            "label = \"{}\"",
+            words(rng, style.odd).replace("\\n", " ")
+        );
+    }
+    out.push_str("table = '''\n");
+    for n in 0..=rng.below(9) {
+        let name = row_word(rng);
+        let kind = *rng.pick(&[
+            "integer",
+            "text",
+            "date?",
+            "timestamp with time zone",
+            "numeric(8, 2)",
+            "j",
+        ]);
+        let keys = *rng.pick(&["", "", "", " PK", " unique", " PK unique"]);
+        let _ = writeln!(out, "{name}{n}: {kind}{keys}");
+    }
+    if rng.chance(25) {
+        let _ = writeln!(out, "... {} more columns", rng.below(90));
+    }
+    out.push_str("'''\n");
+}
+
+/// Writes a box; whether it is a table, which holds no other boxes.
+fn box_table(rng: &mut Rng, out: &mut String, name: &str, style: Style) -> bool {
+    if style.tables && rng.chance(60) {
+        let _ = writeln!(out, "\n[box.{name}]");
+        rows(rng, out, style);
+        if rng.chance(50) {
+            let color = rng.pick(&["blue", "jade", "iris", "orange", "slate"]);
+            let _ = writeln!(out, "color = \"{color}\"");
+        }
+        placing(rng, out, style);
+        return true;
+    }
     let _ = write!(
         out,
         "\n[box.{name}]\nlabel = \"{}\"\n",
@@ -157,6 +209,12 @@ fn box_table(rng: &mut Rng, out: &mut String, name: &str, style: Style) {
         let color = rng.pick(&["blue", "jade", "iris", "orange", "slate"]);
         let _ = writeln!(out, "color = \"{color}\"");
     }
+    placing(rng, out, style);
+    false
+}
+
+/// Where an author puts a box, and how large.
+fn placing(rng: &mut Rng, out: &mut String, style: Style) {
     if !style.overrides {
         return;
     }
@@ -213,8 +271,7 @@ pub fn figure(seed: u64, style: Style) -> String {
 
     let mut all = top.names.clone();
     for name in &top.names {
-        box_table(rng, &mut out, name, style);
-        if !rng.chance(14) {
+        if box_table(rng, &mut out, name, style) || !rng.chance(14) {
             continue;
         }
         let inner = grid(rng, &format!("{name}-"), 3, 2);
@@ -230,8 +287,7 @@ pub fn figure(seed: u64, style: Style) -> String {
             }
         }
         for child in &inner.names {
-            box_table(rng, &mut out, child, style);
-            if rng.chance(6) {
+            if !box_table(rng, &mut out, child, style) && rng.chance(6) {
                 let deepest = grid(rng, &format!("{child}-"), 2, 1);
                 let _ = write!(out, "areas = \"\"\"\n{}\n\"\"\"\n", deepest.areas);
                 for leaf in &deepest.names {
@@ -313,13 +369,27 @@ pub fn figure(seed: u64, style: Style) -> String {
     out
 }
 
+/// Writes the figure of a seed and a number: [`numbered`] or [`tabled`].
+pub type Figures = fn(u64, u64) -> String;
+
 /// The figure with the number `index` of a run that started at `seed`: a third plain, a third
 /// with awkward text, a third with overrides.
 #[must_use]
 pub fn numbered(seed: u64, index: u64) -> String {
+    of(seed, index, false)
+}
+
+/// As [`numbered`], with tables among the boxes.
+#[must_use]
+pub fn tabled(seed: u64, index: u64) -> String {
+    of(seed, index, true)
+}
+
+fn of(seed: u64, index: u64, tables: bool) -> String {
     let style = Style {
         overrides: index % 3 == 2,
         odd: index % 3 == 1,
+        tables,
     };
     figure(Rng(seed ^ (index << 20)).word(), style)
 }

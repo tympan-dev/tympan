@@ -22,6 +22,7 @@ use crate::head::HeadKind;
 use crate::id::{ItemRef, Name};
 use crate::sequence::Sequence;
 use crate::span::{LineIndex, Located, Span};
+use crate::table::Table;
 
 /// Where one declared name sits in a grid, counted from 0 ([source and kit RFC, "Rules of the
 /// format"]).
@@ -287,6 +288,8 @@ pub struct BoxDecl {
     pub text: Option<Located<Name>>,
     /// Present exactly when the box has `areas`.
     pub container: Option<Container>,
+    /// The rows of a box with `table`, which is no container.
+    pub table: Option<Table>,
     /// Fixed width.
     pub width: Option<Located<i32>>,
     /// Fixed height.
@@ -314,6 +317,7 @@ impl BoxDecl {
             style: None,
             text: None,
             container: None,
+            table: None,
             width: None,
             height: None,
             min_width: None,
@@ -812,6 +816,7 @@ impl Figure {
             | ItemRef::Box(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
+            | ItemRef::Row(..)
             | ItemRef::Chart(..) => item.to_string(),
         }
     }

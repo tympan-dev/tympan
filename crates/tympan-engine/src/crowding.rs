@@ -113,7 +113,7 @@ fn words(figure: &Figure, item: &ItemRef) -> Option<ItemRef> {
     match item {
         ItemRef::Figure | ItemRef::EdgeLabel(_) | ItemRef::EndLabel(..) => Some(item.clone()),
         ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => heading(name),
-        ItemRef::Edge(_) | ItemRef::EdgeMark(_) | ItemRef::Chart(..) => None,
+        ItemRef::Row(..) | ItemRef::Edge(_) | ItemRef::EdgeMark(_) | ItemRef::Chart(..) => None,
     }
 }
 
@@ -130,6 +130,7 @@ fn crowded(figure: &Figure, placed: &Placed) -> Vec<Crowd> {
                 | ItemRef::Box(_)
                 | ItemRef::BoxLabel(_)
                 | ItemRef::BoxNote(_)
+                | ItemRef::Row(..)
                 | ItemRef::EdgeLabel(_)
                 | ItemRef::EndLabel(..)
                 | ItemRef::Chart(..) => return None,
@@ -152,6 +153,7 @@ fn crowded(figure: &Figure, placed: &Placed) -> Vec<Crowd> {
             | ItemRef::Box(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
+            | ItemRef::Row(..)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)
             | ItemRef::Chart(..) => None,
@@ -479,6 +481,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
             ItemRef::Figure
             | ItemRef::Box(_)
             | ItemRef::BoxNote(_)
+            | ItemRef::Row(..)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)
             | ItemRef::Chart(..) => (

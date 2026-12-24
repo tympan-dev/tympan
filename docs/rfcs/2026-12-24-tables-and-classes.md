@@ -2,7 +2,7 @@
 rfc: "2026-12-24-tables-and-classes"
 title: "Tables and classes: rows in a box, and lines that end at a row"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - claude
 created: 2026-12-24

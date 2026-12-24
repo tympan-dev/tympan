@@ -80,7 +80,8 @@ The id is a name (S005).
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `label` | string | required | The text of the box |
+| `label` | string | required; with `table`, the id | The text of the box |
+| `table` | rows, below | none | The box is a table: a head and its rows |
 | `note` | string | none | A quieter line under it |
 | `color` | colour name | none: slate | The box's colour; edges into it take it |
 | `symbol` | name of a kit symbol | none | Drawn beside the label: `store`, `queue`, `service`, `document`, `screen` |
@@ -102,6 +103,47 @@ height goes up until that box holds its words at it.
 A box with `areas` is a **container**. It takes the grid keys of `[figure]` (`areas`, `columns`,
 `rows`, `gap`, `column_gap`, `row_gap`, `padding`) and `heading`: `"nw"`, `"n"`, `"ne"`,
 `"sw"`, `"s"`, `"se"`, where its label stands. These keys on another box are S003.
+
+### `table`
+
+One string, one row to a line, best between `'''`:
+
+```toml
+[box.loan]
+color = "orange"
+table = '''
+# a comment
+id: integer PK
+code: text unique
+taken: timestamp with time zone
+... 3 more columns
+'''
+```
+
+```ebnf
+row  = name, ":", type, [ "PK" ], [ "unique" ] ;
+rest = "...", words ;
+```
+
+- The first colon ends the name, which is one word without a dot, quotation mark or space. The
+  type is the words after it. Indentation and blank lines mean nothing; a line that starts with
+  `#` is a comment.
+- `PK` is drawn as PK and `unique` as UQ, in a column of their own.
+- A line that starts with `...` is drawn quietly, as written, and says what is left out. A bare
+  `...` is refused.
+- The head is the `label`, which is one line, or else the id. `color` and the keys that size and
+  place a box mean what they mean on any box. `areas`, `note`, `symbol` and `shape` do not go with
+  `table`, nor do `style` and `text`: the look of a table is [`[table]` of the
+  kit](kit.md#table) (S003).
+- A table is as tall as its rows and takes no height from the boxes beside it. Nothing wraps. At
+  most 60 lines, comments not counted (S016).
+- A line that cannot be read is S027 with the line to write: SQL's `PRIMARY KEY` and `NOT NULL`,
+  Mermaid's `int id PK`, D2's `{constraint: primary_key}`. A row named twice is S011.
+- Edges join whole boxes. A reference from a row (`-> box.row`) and an edge end `box.row` are not
+  drawn yet and are refused, saying so; join the boxes with `from_head = "cf-many"` and
+  `to_head = "cf-one-required"`.
+- The report names the words of a row `loan.due`, `loan.due.type` and `loan.due.keys`. A row
+  called `label` or `note`, and a line `...`, stand between quotation marks: `loan."label"`.
 
 ## `[[edge]]`
 

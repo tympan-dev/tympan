@@ -218,6 +218,68 @@ pub struct Spacing {
     pub title_gap: i32,
 }
 
+/// How a table is set: `[table]` of the kit over its text roles ([tables RFC, "What is
+/// measured"]).
+///
+/// [tables RFC, "What is measured"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-tables-and-classes.md#what-is-measured
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct TableStyle {
+    /// The height of the head: an even number of whole units.
+    pub head: i32,
+    /// The height of a row: an even number of whole units, so that its middle is a whole one.
+    pub row: i32,
+    /// Between the side of the box and the words.
+    pub padding: i32,
+    /// Above the first row and below the last: whole units.
+    pub inset: i32,
+    /// Between the names and the types.
+    pub column_gap: i32,
+    /// Before the keys.
+    pub key_gap: i32,
+    /// The words of the head: the `box` role at `[table]`'s size.
+    pub head_text: TextStyle,
+    /// The names of the rows: the `edge` role.
+    pub name_text: TextStyle,
+    /// The types: the `note` role.
+    pub type_text: TextStyle,
+    /// The keys: the `group` role.
+    pub key_text: TextStyle,
+}
+
+impl TableStyle {
+    /// The built-in table over these text roles, in a kit whose lanes are `lane_pitch` apart: a
+    /// row is no lower than that, so that a line may end at each of two neighbouring rows.
+    #[must_use]
+    pub fn standard(text: &TextRoles, lane_pitch: i32) -> TableStyle {
+        let units = |n: i32| n.saturating_mul(1024);
+        let set = |role: &TextStyle, size: i32| TextStyle {
+            size: units(size),
+            ..role.clone()
+        };
+        let pair = units(2);
+        let lanes = lane_pitch
+            .saturating_add(pair.saturating_sub(1))
+            .div_euclid(pair)
+            .saturating_mul(pair);
+        TableStyle {
+            head: units(34),
+            row: units(26).max(lanes),
+            padding: units(14),
+            inset: units(6),
+            column_gap: units(18),
+            key_gap: units(14),
+            head_text: set(&text.label, 16),
+            name_text: set(&text.edge, 15),
+            type_text: set(&text.note, 14),
+            // Two capitals side by side need less air than a heading of small capitals.
+            key_text: TextStyle {
+                tracking: text.group.tracking >> 1,
+                ..set(&text.group, 11)
+            },
+        }
+    }
+}
+
 /// A colour a symbol asks for, to be resolved against the box it is drawn on ([source and kit
 /// RFC, "A kit"]).
 ///
@@ -364,6 +426,8 @@ pub struct KitParts {
     pub container: BoxStyle,
     /// Further box styles.
     pub box_styles: BTreeMap<Name, BoxStyle>,
+    /// `[table]`.
+    pub table: TableStyle,
     /// `edge.default`.
     pub edge: EdgeStyle,
     /// Further edge styles.
@@ -404,6 +468,8 @@ pub struct UnknownFont(pub FontId);
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Kit {
     parts: KitParts,
+    /// The style of a table's border.
+    table_box: BoxStyle,
 }
 
 impl Deref for Kit {
@@ -427,7 +493,18 @@ impl Kit {
             }
         }
         let t = &parts.text;
-        let required = [&t.title, &t.label, &t.note, &t.group, &t.edge];
+        let table = &parts.table;
+        let required = [
+            &t.title,
+            &t.label,
+            &t.note,
+            &t.group,
+            &t.edge,
+            &table.head_text,
+            &table.name_text,
+            &table.type_text,
+            &table.key_text,
+        ];
         for style in required.into_iter().chain(parts.text_styles.values()) {
             if style.font.0 >= parts.fonts.len() {
                 return Err(UnknownFont(style.font));
@@ -438,7 +515,21 @@ impl Kit {
         {
             return Err(UnknownFont(math.font));
         }
-        Ok(Kit { parts })
+        let table_box = BoxStyle {
+            shape: BoxShape::Rectangle,
+            // The head holds the round corners at the top whole, also where a small picture
+            // rounds its height down by a pixel: so three eighths of it, and not half.
+            radius: parts.plain.radius.min((table.head >> 3).saturating_mul(3)),
+            ..parts.plain.clone()
+        };
+        Ok(Kit { parts, table_box })
+    }
+
+    /// The border of a table: that of a plain box, no rounder than the head can hold, and a
+    /// rectangle whatever outline the kit gives plain boxes.
+    #[must_use]
+    pub fn table_box(&self) -> &BoxStyle {
+        &self.table_box
     }
 
     /// How a message goes on about a colour the kit lacks: what it calls that colour, else the
