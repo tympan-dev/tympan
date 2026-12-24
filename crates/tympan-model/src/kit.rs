@@ -468,6 +468,8 @@ pub struct UnknownFont(pub FontId);
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Kit {
     parts: KitParts,
+    /// The style of a table's border.
+    table_box: BoxStyle,
 }
 
 impl Deref for Kit {
@@ -513,7 +515,18 @@ impl Kit {
         {
             return Err(UnknownFont(math.font));
         }
-        Ok(Kit { parts })
+        let table_box = BoxStyle {
+            shape: BoxShape::Rectangle,
+            ..parts.plain.clone()
+        };
+        Ok(Kit { parts, table_box })
+    }
+
+    /// The border of a table: that of a plain box, and a rectangle whatever outline the kit
+    /// gives plain boxes.
+    #[must_use]
+    pub fn table_box(&self) -> &BoxStyle {
+        &self.table_box
     }
 
     /// How a message goes on about a colour the kit lacks: what it calls that colour, else the

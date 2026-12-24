@@ -1266,6 +1266,8 @@ fn measured_box<'a>(
     let container = decl.container.is_some();
     let default_style = if container {
         &kit.container
+    } else if decl.table.is_some() {
+        kit.table_box()
     } else {
         &kit.plain
     };

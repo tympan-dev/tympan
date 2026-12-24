@@ -13,7 +13,7 @@ use tympan_model::diag::Code;
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::BoxDecl;
 use tympan_model::id::{ItemRef, RowPart};
-use tympan_model::kit::{Kit, TableStyle};
+use tympan_model::kit::{BoxShape, Kit, TableStyle};
 use tympan_model::placed::Placed;
 use tympan_model::table::{Row, Table, TableLine};
 
@@ -293,4 +293,21 @@ fn a_table_is_drawn_in_the_sizes_of_its_kit() {
     let placed = layout(&figure, &kit, &Fake).expect("placed");
     let r = outer(&placed, "t");
     assert_eq!(r.y1 - r.y0, (40 + 8 + 30) * U);
+}
+
+/// A table is a rectangle, also in a kit whose plain boxes have another outline.
+#[test]
+fn a_table_is_a_rectangle_whatever_a_plain_box_is() {
+    let size = |shape: BoxShape| {
+        let mut parts_of = kit_parts();
+        parts_of.plain.shape = shape;
+        let kit = Kit::new(parts_of).expect("a kit");
+        let boxes = ["t", "u"].map(|id| tabled(id, vec![row("a", "a", true, false)]));
+        let figure = figure(parts(&["t", "u"], boxes.to_vec()));
+        let placed = layout(&figure, &kit, &Fake).expect("placed");
+        (outer(&placed, "t"), outer(&placed, "u"))
+    };
+    let plain = size(BoxShape::Rectangle);
+    assert_eq!(size(BoxShape::Diamond), plain);
+    assert_eq!(size(BoxShape::Oval), plain);
 }
