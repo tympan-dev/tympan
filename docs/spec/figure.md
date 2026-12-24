@@ -8,12 +8,13 @@ This file is the definition of the figure format;
 ## The file
 
 TOML 1.1, UTF-8, at most 1 MiB. A table or key that is not listed here is refused (S003), with
-the near name. A figure is one of two things:
+the near name. A figure is one of three things:
 
 | A figure of | Top-level tables |
 |---|---|
 | boxes | `[figure]`, `[box.<id>]`, `[[edge]]`, `[[allow]]`, `[colors]` |
 | one chart | `[figure]`, `[chart.<id>]`, `[colors]` |
+| one sequence | `[figure]`, `[sequence]`, `[box.<id>]`, `[colors]` |
 
 It holds at most 4096 boxes, edges and exceptions together, 16384 cells of `areas`, containers
 32 deep, and 4096 waypoints of `via`.
@@ -56,7 +57,7 @@ is never written at a `color` (S005). A label breaks at `\n`; nothing wraps.
 | `kit` | path or `"tympan"` | `"tympan"` | [Which kit draws a figure](kit.md#which-kit-draws-a-figure) |
 | `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
 
-A figure of boxes has these too. A chart figure takes none of them.
+A figure of boxes has these too. A chart or a sequence takes none of them.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -159,10 +160,10 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 | `x` | column name, or `{ column, title, unit, time }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"` |
 | `separator` | `","`, `";"` or `"\t"` | `","` | What separates the fields of a `.csv` file; never guessed |
 | `decimal` | `"."` or `","` | `"."` | The decimal mark of a `.csv` file's numbers |
-| `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end |
+| `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end. With `by`, entries `{ value, label, color, end_label }` follow the one that names the column |
 | `subtitle` | string | none | Under the title |
 | `y` | `{ title, unit, from, to, scale }` | from the data | The value axis; `from` below `to`; `scale` is `"linear"` or `"log"` |
-| `by` | a column | none | Line charts: the column that names each row's series, one value a row; `series` then names the column of values, and the rows may come in any order. Series stand in the order their names first appear; one of them cannot be named or coloured by itself yet (#251). A name with a space before or after it is refused; an empty value is a gap |
+| `by` | a column | none | Line charts: the column that names each row's series, one value a row; `series` then names the column of values, and the rows may come in any order. Series stand in the order their names first appear; an entry of `series` with a `value` in place of `column` says how that one is labelled or coloured, over what the column's entry says for all, and a value the data does not hold is refused. A name with a space before or after it is refused; an empty value is a gap |
 | `panels` | true or false | false | Line charts: each series in its own plot on shared scales, up to 16 |
 | `columns` | 1 to 16 | chosen | The columns of panels |
 | `size` | `[width, height]` | `[774, 360]`, taller for three rows of panels or more | The chart's size |
@@ -201,6 +202,20 @@ visitors = [120, 135]
 
 Or a file beside the figure, named by a relative path without `..` (S020), at most 8 MiB and
 65536 values drawn: CSV with a header row (`separator`, `decimal`), or JSON as an object of arrays or an array of objects.
+
+## `[sequence]`
+
+One sequence is the whole figure. It is read and its lines are checked; it is not drawn yet, so
+it is never `ok` ([#40](https://github.com/tympan-dev/tympan/issues/40)). The whole of the
+format is in [the sequence RFC](../rfcs/2026-12-23-sequence.md).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `lifelines` | array of names | required | The participants, left to right, at most 32 |
+| `steps` | string | required | One step to a line, at most 400 |
+
+A participant needs no table. `[box.<id>]` of a participant takes `label`, `note`, `color`,
+`shape` and `symbol`.
 
 ## Compatibility
 

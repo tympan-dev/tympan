@@ -1,0 +1,244 @@
+//! A figure that is one sequence: `[sequence]`, the participants' `[box.<id>]` tables and the
+//! lines of `steps` ([sequence RFC]).
+//!
+//! [sequence RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-sequence.md#source
+
+mod balance;
+mod lines;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use toml::Spanned;
+use toml::de::{DeTable, DeValue};
+use tympan_model::diag::{Code, Diagnostic};
+use tympan_model::figure::{BoxDecl, Figure, FigureParts};
+use tympan_model::id::Name;
+use tympan_model::sequence::Sequence;
+use tympan_model::span::{Located, Span};
+
+use crate::inside::{Repair, Text};
+use crate::read::{Node, Table, bad_name, entries, kind};
+use crate::sink::{Sink, quote};
+use crate::{boxes, structure};
+
+/// The most participants of a sequence.
+pub const MAX_PARTICIPANTS: usize = 32;
+/// The most steps of a sequence.
+pub const MAX_STEPS: usize = 400;
+/// The most groups one inside another.
+pub const MAX_NESTING: usize = 4;
+
+/// The keys of a participant's table: those of a box that mean something on a lifeline.
+const PARTICIPANT_KEYS: [&str; 5] = ["label", "note", "color", "shape", "symbol"];
+
+/// The findings and the repairs of one reading.
+pub(crate) struct Found {
+    pub(crate) sink: Sink,
+    pub(crate) repairs: Vec<Repair>,
+}
+
+impl Found {
+    /// A finding about a place in `steps`.
+    fn error(&mut self, code: Code, id: &str, span: Span, message: String) {
+        self.sink
+            .error(code, Some(id), Some("sequence.steps"), span, || message);
+    }
+}
+
+/// Reads a figure that has a `[sequence]` table.
+pub(crate) fn figure(
+    sink: Sink,
+    parts: FigureParts,
+    source: &str,
+    root: &Spanned<DeTable<'_>>,
+    node: Node<'_, '_>,
+) -> Result<Figure, Vec<Diagnostic>> {
+    let (found, built) = read(sink, parts, source, root, node);
+    match built {
+        Some(figure) if found.sink.is_empty() => Ok(figure),
+        _ => {
+            let mut sink = found.sink;
+            if sink.is_empty() {
+                let message = "The sequence was refused; this is a bug.".to_owned();
+                sink.whole_file(Code::I001, message);
+            }
+            Err(sink.finish())
+        }
+    }
+}
+
+/// Reads the sequence, gathering every finding and repair, and the figure if it can be built.
+pub(crate) fn read(
+    sink: Sink,
+    mut parts: FigureParts,
+    source: &str,
+    root: &Spanned<DeTable<'_>>,
+    node: Node<'_, '_>,
+) -> (Found, Option<Figure>) {
+    let mut found = Found {
+        sink,
+        repairs: Vec::new(),
+    };
+    let whole = Table::new(root.get_ref(), String::new(), None, Span::default());
+    whole.known_keys(
+        &mut found.sink,
+        &["figure", "sequence", "box", "colors"],
+        |key, _| {
+            matches!(key, "edge" | "chart" | "allow")
+                .then(|| ": a sequence takes none; take this out.".to_owned())
+        },
+    );
+    let top = entries(root.get_ref());
+    let section = |key: &str| top.iter().find(|(k, _, _)| *k == key).map(|(_, _, n)| *n);
+    parts.colors = structure::colors(&mut found.sink, section("colors"));
+    structure::plain_figure(&mut found.sink, &mut parts, section("figure"));
+    let Some(table) = node.value.as_table() else {
+        found
+            .sink
+            .error(Code::S004, None, Some("sequence"), node.span, || {
+                format!(
+                    "sequence must be a table [sequence], not {}.",
+                    kind(node.value)
+                )
+            });
+        return (found, None);
+    };
+    let table = Table::new(table, "sequence".to_owned(), None, node.span);
+    table.known_keys(&mut found.sink, &["lifelines", "steps"], |_, _| None);
+    let names = lifelines(&mut found.sink, &table);
+    let participants = participants(&mut found.sink, section("box"), &names);
+    let (Some(names), Some(written)) = (
+        names,
+        table.require(&mut found.sink, "steps", "one step to a line"),
+    ) else {
+        return (found, None);
+    };
+    if table.text(&mut found.sink, &written).is_none() {
+        return (found, None);
+    }
+    let text = Text::of(source, written.node.span);
+    let ids: Vec<&str> = names.iter().map(|n| n.value.as_str()).collect();
+    let lines = lines::read(&mut found, source, &text, &ids, parts.math);
+    let (steps, bars) = balance::resolve(&mut found, &text, &ids, lines);
+    let sequence = Sequence {
+        participants,
+        steps,
+        bars,
+    };
+    (
+        found,
+        Figure::new(parts).ok().map(|f| f.with_sequence(sequence)),
+    )
+}
+
+/// `lifelines`: the participants' names, left to right. `None` when there is no list to read.
+fn lifelines(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Located<Name>>> {
+    let field = table.require(sink, "lifelines", "the participants, left to right")?;
+    let elements = table.array(sink, &field, "a list of names, left to right")?;
+    let mut seen = BTreeSet::new();
+    let mut names = Vec::new();
+    for element in &elements {
+        let Some(name) = table.name(sink, element) else {
+            continue;
+        };
+        if !seen.insert(name.value.clone()) {
+            table.error(sink, Code::S011, element, || {
+                format!(
+                    "{} is in lifelines twice; keep one.",
+                    quote(name.value.as_str())
+                )
+            });
+            continue;
+        }
+        names.push(name);
+    }
+    if names.len() > MAX_PARTICIPANTS {
+        let count = names.len();
+        table.error(sink, Code::S016, &field, || {
+            format!("{count} participants; a sequence takes at most {MAX_PARTICIPANTS}.")
+        });
+        names.truncate(MAX_PARTICIPANTS);
+    }
+    Some(names)
+}
+
+/// A box for each name, from its `[box.<id>]` table or, with none, labelled by the name.
+fn participants(
+    sink: &mut Sink,
+    node: Option<Node<'_, '_>>,
+    names: &Option<Vec<Located<Name>>>,
+) -> Vec<BoxDecl> {
+    let mut declared = BTreeMap::new();
+    if let Some(node) = node {
+        match node.value.as_table() {
+            Some(table) => {
+                for (key, span, node) in entries(table) {
+                    declared.insert(key, (span, node));
+                }
+            }
+            None => sink.error(Code::S004, None, Some("box"), node.span, || {
+                format!(
+                    "box must be a table of [box.<id>] tables, not {}.",
+                    kind(node.value)
+                )
+            }),
+        }
+    }
+    let names = names.as_deref().unwrap_or_default();
+    let boxes: Vec<BoxDecl> = names
+        .iter()
+        .map(|name| {
+            let id = name.value.as_str();
+            let path = format!("box.{id}");
+            let label = Located::new(id.to_owned(), name.span, format!("{path}.label"));
+            let plain = BoxDecl::new(name.clone(), label);
+            match declared.remove(id) {
+                Some((_, node)) => participant(sink, node, path, plain),
+                None => plain,
+            }
+        })
+        .collect();
+    for (key, (span, _)) in declared {
+        let path = format!("box.{key}");
+        if Name::new(key).is_none() {
+            sink.error(Code::S005, Some(key), Some(&path), span, || {
+                bad_name(&path, key)
+            });
+        } else if !names.is_empty() {
+            sink.error(Code::S010, Some(key), Some(&path), span, || {
+                format!(
+                    "{path} is declared and lifelines does not name {}; add it or remove the \
+                     table.",
+                    quote(key)
+                )
+            });
+        }
+    }
+    boxes
+}
+
+fn participant(sink: &mut Sink, node: Node<'_, '_>, path: String, mut decl: BoxDecl) -> BoxDecl {
+    let Some(table) = node.value.as_table() else {
+        sink.error(Code::S004, None, Some(&path), node.span, || {
+            format!("{path} must be a table, not {}.", kind(node.value))
+        });
+        return decl;
+    };
+    let id = decl.name.value.as_str().to_owned();
+    let table = Table::new(table, path, Some(id), node.span);
+    table.known_keys(sink, &PARTICIPANT_KEYS, |key, _: &DeValue<'_>| {
+        Some(format!(
+            ": a participant takes {}; take `{key}` out.",
+            PARTICIPANT_KEYS.join(", ")
+        ))
+    });
+    decl.name = Located::new(decl.name.value, node.span, table.path.clone());
+    if let Some(label) = table.string(sink, "label") {
+        decl.label = label;
+    }
+    decl.note = table.string(sink, "note");
+    decl.symbol = table.optional_name(sink, "symbol");
+    decl.color = table.color(sink);
+    boxes::shape(sink, &table, &mut decl);
+    decl
+}

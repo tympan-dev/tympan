@@ -1736,6 +1736,61 @@ pub fn offer_for_source(
     suggestions(source, Some(file), pipeline, true, found);
 }
 
+/// The rewrites of a sequence's `steps` that the source proposes, each tried: one is offered
+/// when its finding is gone and it brought no other.
+pub fn offer_repairs(
+    source: &str,
+    pipeline: &Pipeline<'_>,
+    repairs: &[tympan_source::Repair],
+    found: &mut [Diagnostic],
+) {
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_RUNS,
+        most: MAX_RUNS,
+        work: 0,
+        stopped: true,
+        uncovering: false,
+    };
+    for repair in repairs {
+        let Some(diagnostic) = found.iter_mut().find(|d| {
+            d.code() == repair.code
+                && d.subjects
+                    .first()
+                    .is_some_and(|s| s.id.as_deref() == Some(repair.id.as_str()))
+        }) else {
+            continue;
+        };
+        let edits: Vec<Edit> = repair
+            .edits
+            .iter()
+            .map(|(span, text)| {
+                let op = if span.start() == span.end() {
+                    EditOp::Add
+                } else if text.is_empty() {
+                    EditOp::Remove
+                } else {
+                    EditOp::Set
+                };
+                let value = (op != EditOp::Remove).then(|| text.clone());
+                trial.edit(&repair.path, op, *span, value, text.clone())
+            })
+            .collect();
+        let target = [key(diagnostic)];
+        let Some((outcome, _)) = trial.run(&edits) else {
+            break;
+        };
+        if outcome.solves(&target) {
+            let title = repair.title.clone();
+            diagnostic.fixes = vec![Fix::tried(title, edits, outcome.errors, outcome.canvas)];
+        }
+    }
+}
+
 /// For a colour value written where a name goes (S005): the value put in `[colors]`, under the
 /// name that already has it or a new one, and the name written instead, tried.
 pub fn offer_named(source: &str, pipeline: &Pipeline<'_>, found: &mut [Diagnostic]) {

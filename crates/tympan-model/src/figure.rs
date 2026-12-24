@@ -20,6 +20,7 @@ use crate::diag::{Code, Location, Subject};
 use crate::geom::{Insets, Point};
 use crate::head::HeadKind;
 use crate::id::{ItemRef, Name};
+use crate::sequence::Sequence;
 use crate::span::{LineIndex, Located, Span};
 
 /// Where one declared name sits in a grid, counted from 0 ([source and kit RFC, "Rules of the
@@ -661,6 +662,8 @@ pub struct Figure {
     parents: BTreeMap<Name, Name>,
     /// The chart of a figure that is one chart.
     chart: Option<Chart>,
+    /// The sequence of a figure that is one.
+    sequence: Option<Sequence>,
 }
 
 impl Deref for Figure {
@@ -739,6 +742,7 @@ impl Figure {
                 index,
                 parents,
                 chart: None,
+                sequence: None,
             })
         } else {
             Err(errors)
@@ -756,6 +760,20 @@ impl Figure {
     #[must_use]
     pub fn chart(&self) -> Option<&Chart> {
         self.chart.as_ref()
+    }
+
+    /// The figure with its sequence: a figure that is one, whose participants are in the
+    /// sequence and not among [`FigureParts::boxes`].
+    #[must_use]
+    pub fn with_sequence(mut self, sequence: Sequence) -> Figure {
+        self.sequence = Some(sequence);
+        self
+    }
+
+    /// The sequence, when the figure is one.
+    #[must_use]
+    pub fn sequence(&self) -> Option<&Sequence> {
+        self.sequence.as_ref()
     }
 
     /// The parts, to change and check again.

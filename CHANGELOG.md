@@ -7,6 +7,15 @@ on Linux x86_64 only.
 
 ### Added
 
+- `[sequence]` is read: participants in `lifelines`, one step to a line of `steps`, with the
+  bars a reply closes. Its lines are checked (S025, S026), Mermaid's spellings are answered
+  with the line to write, and each fix is tried. A sequence is not drawn yet, so it is never
+  `ok` ([#40](https://github.com/tympan-dev/tympan/issues/40)).
+- A chart with `panels = true` takes bands over x: each is tinted in every plot and named once
+  ([#248](https://github.com/tympan-dev/tympan/issues/248)).
+- With `by`, one series of long-form data is labelled or coloured by an entry
+  `{ value = "...", label = "...", color = "..." }`
+  ([#251](https://github.com/tympan-dev/tympan/issues/251)).
 - `by` reads data with one value a row, a series for each value of the column it names.
   `panels = true` gives each series of a line chart its own plot, on shared scales, headed by
   its name and last value, up to 16. A mark's note that leaves it no place is offered to be

@@ -257,7 +257,7 @@ pub(crate) fn located_point(
 }
 
 /// `shape` names the kit's box style of that outline, so it stands instead of `style`.
-fn shape(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
+pub(crate) fn shape(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) {
     let Some(name) = table.optional_name(sink, "shape") else {
         return;
     };
