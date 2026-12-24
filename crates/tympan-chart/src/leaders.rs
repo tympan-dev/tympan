@@ -37,8 +37,8 @@ fn along((a, b): (Point, Point), (c, d): (Point, Point), half: i32) -> bool {
 
 /// The groups of each pair of a leader and what it runs over: a point of another group, a line
 /// of data that it lies along, or another group's leader that it crosses. Leaders that start at one place diverge and do not
-/// cross.
-pub(crate) fn over(ops: &[Op]) -> Vec<(usize, usize)> {
+/// cross. The points of the groups from 1 to `crossed` are passed over.
+pub(crate) fn over(ops: &[Op], crossed: usize) -> Vec<(usize, usize)> {
     let mut leaders = Vec::new();
     let mut dots = Vec::new();
     let mut data = Vec::new();
@@ -61,7 +61,11 @@ pub(crate) fn over(ops: &[Op]) -> Vec<(usize, usize)> {
                 radius,
                 group,
                 ..
-            } => dots.push((*centre, *radius, *group)),
+            } => {
+                if !(1..=crossed).contains(group) {
+                    dots.push((*centre, *radius, *group));
+                }
+            }
             OpKind::Line {
                 points,
                 width,
@@ -87,8 +91,9 @@ pub(crate) fn over(ops: &[Op]) -> Vec<(usize, usize)> {
     }
     let mut found = Vec::new();
     for (n, &(a, b, group)) in leaders.iter().enumerate() {
+        let own = dots.iter().find(|d| d.2 == group).map(|d| d.0);
         for &(centre, radius, other) in &dots {
-            if other != group && on_point((a, b), centre, radius) {
+            if other != group && own != Some(centre) && on_point((a, b), centre, radius) {
                 found.push((group, other));
             }
         }
@@ -109,8 +114,19 @@ pub(crate) fn over(ops: &[Op]) -> Vec<(usize, usize)> {
 }
 
 /// Whether a leader from `a` to `b` of `group` would run over a point of another group or cross
-/// another group's leader, among `ops`.
-pub(crate) fn hits(ops: &[Op], (a, b): (Point, Point), group: usize) -> bool {
+/// another group's leader, among `ops`. The points of the groups from 1 to `crossed` are passed
+/// over.
+pub(crate) fn hits(ops: &[Op], (a, b): (Point, Point), group: usize, crossed: usize) -> bool {
+    let own = ops.iter().find_map(|op| {
+        if let OpKind::Dot {
+            centre, group: of, ..
+        } = &op.kind
+        {
+            (*of == group).then_some(*centre)
+        } else {
+            None
+        }
+    });
     ops.iter().any(|op| match &op.kind {
         OpKind::Line {
             points,
@@ -128,7 +144,12 @@ pub(crate) fn hits(ops: &[Op], (a, b): (Point, Point), group: usize) -> bool {
             radius,
             group: other,
             ..
-        } => *other != group && on_point((a, b), *centre, *radius),
+        } => {
+            *other != group
+                && own != Some(*centre)
+                && !(1..=crossed).contains(other)
+                && on_point((a, b), *centre, *radius)
+        }
         OpKind::Line { .. }
         | OpKind::Rect { .. }
         | OpKind::Outline { .. }
@@ -145,7 +166,7 @@ pub(crate) fn hits(ops: &[Op], (a, b): (Point, Point), group: usize) -> bool {
 /// Whether the leader from `a` to `b` reaches the ink of a point. A leader starts five units
 /// from its own point, further than any point's radius and half the leader's width, so a
 /// point with the same centre is never reached.
-fn on_point((a, b): (Point, Point), centre: Point, radius: i32) -> bool {
+pub(crate) fn on_point((a, b): (Point, Point), centre: Point, radius: i32) -> bool {
     let line = Stroke {
         a,
         b,
@@ -210,9 +231,9 @@ mod tests {
                 group,
             },
         };
-        assert_eq!(over(&[line(1), dot(104, 2)]), [(1, 2)]);
+        assert_eq!(over(&[line(1), dot(104, 2)], 0), [(1, 2)]);
         // A point that is the leader's own, shared with another series, is not under it.
-        assert_eq!(over(&[line(1), dot(100, 2)]), []);
+        assert_eq!(over(&[line(1), dot(100, 2)], 0), []);
     }
 
     #[test]
@@ -243,7 +264,7 @@ mod tests {
             },
         };
         let leader = line(at(50, 20), at(200, 20), LEADER, 2);
-        let found = |a: Point, b: Point, group| over(&[line(a, b, 2560, group), leader.clone()]);
+        let found = |a: Point, b: Point, group| over(&[line(a, b, 2560, group), leader.clone()], 0);
         assert_eq!(found(at(0, 20), at(100, 20), 1), [(2, 1)]);
         assert_eq!(found(at(0, 21), at(100, 21), 1), [(2, 1)]);
         assert_eq!(found(at(0, 20), at(100, 20), 2), []);

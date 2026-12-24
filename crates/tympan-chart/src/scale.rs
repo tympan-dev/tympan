@@ -294,7 +294,7 @@ pub fn moment(x: &XColumn, row: usize) -> String {
         };
     }
     let mut text = format!("{day} {}", month_name(month));
-    let ends = at.first().zip(at.last());
+    let ends = at.iter().min().zip(at.iter().max());
     if ends.is_none_or(|(&a, &b)| day_of(a).0 != day_of(b).0) {
         text = format!("{text} {year}");
     }
@@ -367,10 +367,38 @@ pub fn group_four(label: &mut String) {
     }
 }
 
-/// Ticks of plain numbers, at most `most` of them.
-fn numbers(low: i128, high: i128, most: usize) -> Vec<Tick> {
-    let most = i128::try_from(most.max(2)).unwrap_or(2).saturating_sub(1);
-    let step = step(low, high, false, false, most);
+/// The ends of a logarithmic axis round the values from `least` to `greatest`, above zero: over
+/// a decade or more it starts at a power of ten, so that its foot is labelled.
+#[must_use]
+pub fn log_ends(least: i128, greatest: i128) -> (i128, i128) {
+    let low = if greatest >= least.saturating_mul(10) {
+        decade_down(least)
+    } else {
+        round_down(least)
+    };
+    (low, round_up(greatest.max(low.saturating_add(1))))
+}
+
+/// Ticks of plain numbers, each written with the decimals it has.
+#[must_use]
+pub fn written(at: &[i128]) -> Vec<Tick> {
+    let label = |at: i128| {
+        let mut label =
+            Number::from_parts(at).map_or_else(String::new, |v| minus(&v.written(v.places())));
+        group_four(&mut label);
+        label
+    };
+    let tick = |&at: &i128| Tick {
+        at,
+        label: label(at),
+        period: None,
+    };
+    at.iter().map(tick).collect()
+}
+
+/// Ticks of plain numbers at the multiples of `step`.
+#[must_use]
+pub fn numbers(low: i128, high: i128, step: i128) -> Vec<Tick> {
     let places = Number::from_parts(step).map_or(0, Number::places);
     let at = multiples(low, high, step);
     let mut labels: Vec<String> = at
@@ -457,7 +485,7 @@ fn days(first: i64, last: i64, every: i64) -> Vec<(i64, String, Option<String>)>
 #[must_use]
 pub fn x_ticks(x: &XColumn, most: usize) -> Vec<Tick> {
     let all = points(x);
-    let (Some(&low), Some(&high)) = (all.first(), all.last()) else {
+    let (Some(&low), Some(&high)) = (all.iter().min(), all.iter().max()) else {
         return Vec::new();
     };
     let most = most.max(2);
@@ -474,7 +502,10 @@ pub fn x_ticks(x: &XColumn, most: usize) -> Vec<Tick> {
                 period: None,
             }];
         }
-        XColumn::Numbers(_) => return numbers(low, high, most),
+        XColumn::Numbers(_) => {
+            let steps = i128::try_from(most).unwrap_or(2).saturating_sub(1);
+            return numbers(low, high, step(low, high, false, false, steps));
+        }
         XColumn::Times { form, .. } => *form,
         // Categories are written by the bars that stand for them.
         XColumn::Names(_) => return Vec::new(),

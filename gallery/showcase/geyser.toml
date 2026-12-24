@@ -1,0 +1,12 @@
+[figure]
+title = "After a long eruption, a long wait"
+alt = "1,501 eruptions of a geyser in two clouds: short ones of about 2 minutes are followed by waits near 55 minutes, long ones of over 4 minutes by waits near 80."
+
+[chart.geyser]
+kind = "scatter"
+subtitle = "Every eruption of Old Grumbler in one season, invented"
+data = "geyser.csv"
+x = { column = "lasted", title = "The eruption lasted", unit = "min" }
+y = { title = "Wait for the next one", unit = "min" }
+series = [{ column = "wait" }]
+marks = [{ x = "max", label = "The day of the earthquake", note = "{y}" }]
