@@ -228,9 +228,18 @@ fn grid_scene(
     drawing: &Drawing,
     pixels: i32,
 ) -> Result<Scene, ExportError> {
+    let sequence = placed
+        .items()
+        .iter()
+        .any(|item| matches!(item, ItemRef::Sequence));
     let mut on_grid = snapped_scene(scene, placed.drawing(), drawing, pixels)?;
     if !scene.strokes.is_empty() {
-        on_grid.strokes = tympan_chart::stroke::of_scene(drawing);
+        // A sequence's lines are its own stage's to read; the others' are charts'.
+        on_grid.strokes = if sequence {
+            tympan_sequence::strokes(drawing)
+        } else {
+            tympan_chart::stroke::of_scene(drawing)
+        };
     }
     Ok(on_grid)
 }
@@ -412,7 +421,16 @@ fn findings(
             (_, Some(rule)) => format!(
                 "makes a {} finding: {}",
                 Code::of_rule(rule),
-                happened(rule, &first, &second)
+                happened(
+                    rule,
+                    &first,
+                    &second,
+                    if figure.sequence().is_some() {
+                        "sequence"
+                    } else {
+                        "chart"
+                    }
+                )
             ),
             (Problem::Merged(..) | Problem::Finding(_), None) => {
                 format!("closes the gap between {first} and {second}, so they would merge")
@@ -461,7 +479,7 @@ fn findings(
     found
 }
 
-fn happened(rule: Rule, a: &str, b: &str) -> String {
+fn happened(rule: Rule, a: &str, b: &str, of: &str) -> String {
     match rule {
         Rule::OutsideCanvas => format!("{a} reaches outside the canvas"),
         Rule::OutsideParent => format!("{a} reaches outside {b}"),
@@ -475,9 +493,9 @@ fn happened(rule: Rule, a: &str, b: &str) -> String {
             format!("{a} no longer joins up, a leg being too short for its width")
         }
         // A stroke's index is its group, which names no item.
-        Rule::StrokeOutsideCanvas => "a line of a chart reaches outside the canvas".to_owned(),
-        Rule::StrokeOutsideParent => "a line of a chart leaves it".to_owned(),
-        Rule::LabelOnStroke => format!("{a} meets a line of a chart"),
+        Rule::StrokeOutsideCanvas => format!("a line of the {of} reaches outside the canvas"),
+        Rule::StrokeOutsideParent => format!("a line of the {of} leaves it"),
+        Rule::LabelOnStroke => format!("{a} meets a line of the {of}"),
         Rule::UnusedAllow => format!("an exception about {a} excuses nothing"),
     }
 }
@@ -487,6 +505,8 @@ fn named(figure: &Figure, item: &ItemRef) -> String {
     let id = figure.report_id(item);
     match item {
         ItemRef::Chart(..) => format!("the label {id}"),
+        ItemRef::Step(_) => format!("the words of {id}"),
+        ItemRef::Sequence => "the sequence".to_owned(),
         ItemRef::Box(name) if figure.chart().is_some() => format!("chart '{name}'"),
         ItemRef::Figure => "the title".to_owned(),
         ItemRef::Box(name) => format!("box '{name}'"),
@@ -517,7 +537,11 @@ fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subjec
             let name = &figure.chart()?.name;
             (name.path.clone(), name.span)
         }
-        ItemRef::Chart(..) => return None,
+        ItemRef::Step(n) => (
+            "sequence.steps".to_owned(),
+            figure.sequence()?.steps.get(*n)?.span,
+        ),
+        ItemRef::Chart(..) | ItemRef::Sequence => return None,
         ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
             let decl = figure.box_named(name)?;
             (decl.name.path.clone(), decl.name.span)

@@ -36,13 +36,16 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
             Some(ItemRef::Figure) => TypeKind::Title,
             Some(ItemRef::BoxLabel(name)) if container(name) => TypeKind::Heading,
             Some(ItemRef::BoxNote(_)) => TypeKind::Note,
-            Some(ItemRef::EdgeLabel(_) | ItemRef::EndLabel(..)) => TypeKind::Edge,
+            Some(ItemRef::EdgeLabel(_) | ItemRef::EndLabel(..) | ItemRef::Step(_)) => {
+                TypeKind::Edge
+            }
             Some(
                 ItemRef::Box(_)
                 | ItemRef::BoxLabel(_)
                 | ItemRef::Edge(_)
                 | ItemRef::EdgeMark(_)
-                | ItemRef::Chart(..),
+                | ItemRef::Chart(..)
+                | ItemRef::Sequence,
             )
             | None => TypeKind::Label,
         };

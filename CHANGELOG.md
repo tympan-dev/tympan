@@ -7,10 +7,12 @@ on Linux x86_64 only.
 
 ### Added
 
-- `[sequence]` is read: participants in `lifelines`, one step to a line of `steps`, with the
-  bars a reply closes. Its lines are checked (S025, S026), Mermaid's spellings are answered
-  with the line to write, and each fix is tried. A sequence is not drawn yet, so it is never
-  `ok` ([#40](https://github.com/tympan-dev/tympan/issues/40)).
+- `[sequence]`: a sequence diagram, participants in `lifelines` and one step to a line of
+  `steps`. Messages, replies and messages to oneself are drawn, measured and checked, in every
+  output; the report says what it holds and a kit spaces it in `[sequence]`. Activation bars
+  (which a reply closes), groups, notes and gaps are read and checked but not drawn yet, so a
+  sequence with one is never `ok`. Mermaid's spellings are answered with the line to write, and
+  each fix is tried (S025, S026) ([#40](https://github.com/tympan-dev/tympan/issues/40)).
 - `by` reads data with one value a row, a series for each value of the column it names.
   `panels = true` gives each series of a line chart its own plot, on shared scales, headed by
   its name and last value, up to 16. A mark's note that leaves it no place is offered to be

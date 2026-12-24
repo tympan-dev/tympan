@@ -115,6 +115,29 @@
       ],
       "additionalProperties": false
     },
+    "sequence": {
+      "type": "object",
+      "properties": {
+        "participants": {
+          "type": "integer"
+        },
+        "steps": {
+          "type": "integer"
+        },
+        "tested_only": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "participants",
+        "steps",
+        "tested_only"
+      ],
+      "additionalProperties": false
+    },
     "charts": {
       "type": "array",
       "items": {

@@ -175,6 +175,21 @@ All required: `column_gap`, `row_gap` (lengths, 0 or more; labels and routes wid
 between two routes in one channel), `margin` (insets, between drawing and canvas edge),
 `title_gap` (0 or more).
 
+### `[sequence]`
+
+How a sequence diagram is spaced. The table and each key may be left out.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `gap` | length, 0 or more | 112 | The least distance between two lifelines |
+| `box_gap` | length, 0 or more | 28 | The least distance between two participants' boxes; `clearance` if that is more |
+| `margin` | length, above 0 | 14 | Between words and the lifelines beside them, and under the last step |
+| `loop_width`, `loop_height` | length, above 0 | 30, 20 | The loop of a message to oneself |
+| `lifeline` | whole number, 1 to 100 | 50 | Percent of the participant's line colour a lifeline has; the rest is paper |
+
+Words are set in `text.edge`, lines take the stroke, corner and head of `edge.default`, and a
+reply the dash of `edge.dashed`.
+
 ### `[theme.<name>]`
 
 A theme holds every colour. All themes are checked whichever one is drawn.

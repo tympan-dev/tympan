@@ -135,6 +135,11 @@ pub(crate) fn read(
 fn lifelines(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<Located<Name>>> {
     let field = table.require(sink, "lifelines", "the participants, left to right")?;
     let elements = table.array(sink, &field, "a list of names, left to right")?;
+    if elements.is_empty() {
+        table.error(sink, Code::S004, &field, || {
+            "`lifelines` is empty: name at least one participant.".to_owned()
+        });
+    }
     let mut seen = BTreeSet::new();
     let mut names = Vec::new();
     for element in &elements {

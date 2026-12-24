@@ -200,6 +200,8 @@ impl Spoken {
             | ItemRef::EdgeLabel(n)
             | ItemRef::EndLabel(n, _)
             | ItemRef::EdgeMark(n) => self.edges.contains(n),
+            // A sequence is not compared.
+            ItemRef::Step(_) | ItemRef::Sequence => false,
         }
     }
 }
@@ -439,9 +441,12 @@ impl Comparer<'_> {
             ItemRef::EdgeMark(n) => edge(n, ItemRef::EdgeMark),
             ItemRef::EndLabel(n, false) => edge(n, |j| ItemRef::EndLabel(j, false)),
             ItemRef::EndLabel(n, true) => edge(n, |j| ItemRef::EndLabel(j, true)),
-            ItemRef::Figure | ItemRef::Box(_) | ItemRef::BoxLabel(_) | ItemRef::BoxNote(_) => {
-                Thing::Item(item.clone())
-            }
+            ItemRef::Figure
+            | ItemRef::Box(_)
+            | ItemRef::BoxLabel(_)
+            | ItemRef::BoxNote(_)
+            | ItemRef::Step(_)
+            | ItemRef::Sequence => Thing::Item(item.clone()),
             ItemRef::Chart(name, part) => {
                 let as_now = self.chart.as_ref().and_then(|(m, _)| m.part(*part));
                 let now = self.new.figure.chart().map(|c| c.name.value.clone());
