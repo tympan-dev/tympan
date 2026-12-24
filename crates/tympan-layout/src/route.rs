@@ -3627,10 +3627,7 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
     let placed = with_stems(measured, &BTreeSet::new(), work);
     // The checker lets the lines of a stem meet anywhere. Where they part and meet again, they
     // are drawn apart instead, if that draws clean.
-    let apart = placed
-        .as_ref()
-        .map(|p| meeting_again(p))
-        .unwrap_or_default();
+    let apart = placed.as_ref().map(meeting_again).unwrap_or_default();
     if apart.is_empty() || *work > ROUTING_LIMIT {
         return placed;
     }
@@ -3652,9 +3649,14 @@ fn meeting_again(placed: &Placed) -> BTreeSet<usize> {
         let Some(&ItemRef::Edge(number)) = placed.items().get(edge.first) else {
             continue;
         };
-        let route = placed.drawing().ops.iter().find_map(|op| match &op.kind {
-            OpKind::Route { points, .. } if op.item == edge.first => Some(points.as_slice()),
-            _ => None,
+        let route = placed.drawing().ops.iter().find_map(|op| {
+            if let OpKind::Route { points, .. } = &op.kind
+                && op.item == edge.first
+            {
+                Some(points.as_slice())
+            } else {
+                None
+            }
         });
         if let Some(points) = route {
             lines.push((trunk, number, points));
