@@ -2,7 +2,7 @@
 //!
 //! [tables RFC, "Tables"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-tables-and-classes.md#tables
 
-use crate::id::RowPart;
+use crate::id::{Name, RowPart};
 use crate::span::Located;
 
 /// The most lines of one box, comments and blank lines not counted.
@@ -35,17 +35,34 @@ pub struct Row {
     pub primary: bool,
     /// `unique`.
     pub unique: bool,
+    /// `-> box.row`: the row this one refers to. It is drawn as a line, one of the figure's
+    /// edges.
+    pub refers: Option<Reference>,
+}
+
+/// What a row refers to.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Reference {
+    /// The box.
+    pub to: Located<Name>,
+    /// The name of the row there.
+    pub row: Located<String>,
 }
 
 impl Row {
-    /// What the key column says of the row: `PK`, `UQ`, both or nothing.
+    /// What the key column says of the row: `PK`, `FK` where it refers to another, `UQ`, in
+    /// that order, or nothing.
     #[must_use]
     pub fn keys(&self) -> &'static str {
-        match (self.primary, self.unique) {
-            (true, true) => "PK UQ",
-            (true, false) => "PK",
-            (false, true) => "UQ",
-            (false, false) => "",
+        match (self.primary, self.refers.is_some(), self.unique) {
+            (true, true, true) => "PK FK UQ",
+            (true, true, false) => "PK FK",
+            (true, false, true) => "PK UQ",
+            (false, true, true) => "FK UQ",
+            (true, false, false) => "PK",
+            (false, true, false) => "FK",
+            (false, false, true) => "UQ",
+            (false, false, false) => "",
         }
     }
 }
@@ -62,6 +79,20 @@ impl TableLine {
 }
 
 impl Table {
+    /// The rows, without the lines that say what is left out.
+    pub fn rows(&self) -> impl Iterator<Item = &Row> {
+        self.lines.iter().filter_map(|line| match line {
+            TableLine::Row(row) => Some(row),
+            TableLine::Rest(_) => None,
+        })
+    }
+
+    /// The row of this name.
+    #[must_use]
+    pub fn row(&self, name: &str) -> Option<&Row> {
+        self.rows().find(|row| row.name.value == name)
+    }
+
     /// The line known by `name`.
     #[must_use]
     pub fn line(&self, name: &str) -> Option<&TableLine> {

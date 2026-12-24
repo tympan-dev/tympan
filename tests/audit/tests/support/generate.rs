@@ -366,6 +366,48 @@ pub fn figure(seed: u64, style: Style) -> String {
             );
         }
     }
+    if style.tables {
+        return at_rows(rng, &out);
+    }
+    out
+}
+
+/// The figure with some rows that refer to others, and some edges that end at rows.
+fn at_rows(rng: &mut Rng, source: &str) -> String {
+    let mut all: Vec<(String, String)> = Vec::new();
+    let (mut table, mut inside) = (String::new(), false);
+    for line in source.lines() {
+        if let Some(id) = line.strip_prefix("[box.").and_then(|l| l.strip_suffix(']')) {
+            table = id.to_owned();
+        }
+        if line.ends_with("'''") {
+            inside = line.starts_with("table");
+        } else if let Some((row, _)) = line.split_once(": ").filter(|_| inside) {
+            all.push((table.clone(), row.to_owned()));
+        }
+    }
+    if all.is_empty() {
+        return source.to_owned();
+    }
+    let mut out = String::new();
+    let mut inside = false;
+    for line in source.lines() {
+        out.push_str(line);
+        if line.ends_with("'''") {
+            inside = line.starts_with("table");
+        } else if inside && line.contains(": ") && rng.chance(14) {
+            let (to, row) = rng.pick(&all);
+            let _ = write!(out, " -> {to}.{row}");
+        } else if line.starts_with("from = ") || line.starts_with("to = ") {
+            let id = line.split('"').nth(1).unwrap_or_default();
+            let rows: Vec<_> = all.iter().filter(|(table, _)| table == id).collect();
+            if !rows.is_empty() && rng.chance(40) {
+                out.pop();
+                let _ = write!(out, ".{}\"", rng.pick(&rows).1);
+            }
+        }
+        out.push('\n');
+    }
     out
 }
 
@@ -379,7 +421,7 @@ pub fn numbered(seed: u64, index: u64) -> String {
     of(seed, index, false)
 }
 
-/// As [`numbered`], with tables among the boxes.
+/// As [`numbered`], with tables among the boxes, and lines at their rows.
 #[must_use]
 pub fn tabled(seed: u64, index: u64) -> String {
     of(seed, index, true)

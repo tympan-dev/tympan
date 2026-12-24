@@ -163,6 +163,10 @@ fn swaps(figure: &Figure, source: &str, ends: &[&Name]) -> Vec<Candidate> {
 
 /// For an edge with a `lane`, its removal; else each lane.
 fn lanes(source: &str, n: usize, edge: &EdgeDecl) -> Vec<Candidate> {
+    // A row that states an edge has no key for it.
+    if edge.by_row {
+        return Vec::new();
+    }
     let path = format!("edge[{n}].lane");
     if let Some(lane) = &edge.lane {
         let edit = unassign(source, &path, lane.span);
@@ -183,16 +187,28 @@ fn lanes(source: &str, n: usize, edge: &EdgeDecl) -> Vec<Candidate> {
 
 /// Each side for each end that has no port.
 fn ports(source: &str, n: usize, edge: &EdgeDecl) -> Vec<Candidate> {
+    if edge.by_row {
+        return Vec::new();
+    }
     let mut found = Vec::new();
     let ends = [
-        ("from_port", edge.from_port.is_some()),
-        ("to_port", edge.to_port.is_some()),
+        (
+            "from_port",
+            edge.from_port.is_some(),
+            edge.from_row.is_some(),
+        ),
+        ("to_port", edge.to_port.is_some(), edge.to_row.is_some()),
     ];
-    for (key, stated) in ends {
+    for (key, stated, at_row) in ends {
         if stated {
             continue;
         }
-        for side in ["n", "s", "e", "w"] {
+        let sides: &[&str] = if at_row {
+            &["e", "w"]
+        } else {
+            &["n", "s", "e", "w"]
+        };
+        for side in sides {
             let path = format!("edge[{n}].{key}");
             let value = format!("\"{side}\"");
             if let Some(edit) = assign(source, &path, None, edge.from.span.end(), value) {
