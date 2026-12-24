@@ -80,6 +80,8 @@ struct Panel {
     /// The top of its heading.
     head: i32,
     bands: Vec<(i32, i32, ColorRole)>,
+    /// Where a span's tint starts or ends inside the plot.
+    edges: Vec<i32>,
     color: ColorRole,
 }
 
@@ -99,7 +101,7 @@ impl Panel {
             x1: self.x1,
             inner: self.inner(),
             bands: &self.bands,
-            edges: &[],
+            edges: &self.edges,
             canvas,
             across,
         }
@@ -339,6 +341,7 @@ pub(super) fn place(
             bottom: y0.saturating_add(tall),
             head,
             bands: Vec::new(),
+            edges: Vec::new(),
             color,
         });
     }
@@ -352,7 +355,28 @@ pub(super) fn place(
         scale::along(v, first, last, wide).map_or(panel.x0, |d| panel.x0.saturating_add(d))
     };
 
-    // Bands lie under everything.
+    // Spans lie under everything, then bands: every panel's spans first.
+    let tints = span::tints(figure, chart, kit)?;
+    for panel in &mut panels {
+        for (span, &fill) in chart.spans.iter().zip(&tints) {
+            let (from, to) = span.x.value;
+            let (near, far) = (place_x(panel, from), place_x(panel, to));
+            let (x0, x1) = (panel.x0, panel.x1);
+            panel
+                .edges
+                .extend([near, far].into_iter().filter(|&x| x0 < x && x < x1));
+            let corner = |x: i32, y: i32| Point { x, y };
+            sheet.draw(OpKind::Polygon {
+                points: vec![
+                    corner(near, panel.y0),
+                    corner(far, panel.y0),
+                    corner(far, panel.bottom),
+                    corner(near, panel.bottom),
+                ],
+                fill,
+            });
+        }
+    }
     for panel in &mut panels {
         for band in &chart.bands {
             let color = role(figure, chart, kit, band.color.as_ref()).map_err(one)?;
@@ -587,7 +611,8 @@ pub(super) fn place(
     }
 
     // A line or band is named once: in the last panel of the first row, or in the next that
-    // has a free place. It may stand over a gridline, which then stops for it.
+    // has a free place. A span is named once too, over the data of the first plot that has
+    // room. A name may stand over a gridline, which then stops for it.
     let seen: Vec<Op> = sheet
         .ops
         .iter()
@@ -603,6 +628,37 @@ pub(super) fn place(
         .skip(start)
         .chain(panels.iter().take(start))
         .collect();
+    // A span's name is tied to its place along x, so it is placed before the level names.
+    for name_of in span::names(&sheet, figure, chart, kit, &strong)? {
+        let Some(span) = chart.spans.get(name_of.span) else {
+            continue;
+        };
+        let (from, to) = span.x.value;
+        let width = name_of.set.width();
+        if width > wide {
+            let at = span
+                .label
+                .as_ref()
+                .map_or((chart.name.path.as_str(), chart.span), |l| {
+                    (l.path.as_str(), l.span)
+                });
+            return Err(vec![too_wide(figure, at, width, wide, false)]);
+        }
+        let Some((x, y_at)) = span_place(
+            &sheet,
+            &lines,
+            &name_of.set,
+            &panels,
+            (from, to),
+            &place_x,
+            clearance,
+        ) else {
+            continue;
+        };
+        let part = ChartPart::Band(chart.bands.len().saturating_add(name_of.span));
+        let what = ItemRef::Chart(name.clone(), part);
+        sheet.label(name_of.set, At::Left, x, y_at, name_of.color, Some(0), what);
+    }
     let mut named = Vec::new();
     for (n, level) in chart.lines.iter().enumerate() {
         let Some(label) = &level.label else { continue };
@@ -658,10 +714,11 @@ pub(super) fn place(
     sheet.ops = kept;
     let mut under = Vec::new();
     for &(_, ends, at) in &gridlines {
-        under.extend(sheet.broken(ends, &[at], grid_color));
+        under.extend(sheet.broken(ends, &[at], grid_color, 3 * U));
     }
-    let bands_drawn = chart.bands.len().saturating_mul(count);
-    sheet.ops.splice(bands_drawn..bands_drawn, under);
+    let tinted = chart.bands.len().saturating_add(chart.spans.len());
+    let tinted = tinted.saturating_mul(count);
+    sheet.ops.splice(tinted..tinted, under);
 
     if y.log {
         let minor = scale::log_minor(y.low, y.high, &y.ticks);
@@ -674,10 +731,76 @@ pub(super) fn place(
                 (panel.x0, panel.x1),
                 &heights,
                 mix(kit.paper, panel_line(kit), 30),
+                3 * U,
             );
         }
     }
     Ok(finished(sheet, canvas, kit)?.with_axis(axis))
+}
+
+/// Where the name of a span can stand: over the data in the first plot, as they are read, that
+/// has a free place there within the span's tint, or else by it; then under the data in the
+/// same way. With no free place it is written where it would first be, and refused there.
+fn span_place(
+    sheet: &Sheet<'_>,
+    lines: &Obstacles,
+    set: &Set,
+    panels: &[Panel],
+    (from, to): (i128, i128),
+    place_x: &dyn Fn(&Panel, i128) -> i32,
+    clearance: i32,
+) -> Option<(i32, i32)> {
+    let width = set.width();
+    let mut places = Vec::new();
+    for over in [true, false] {
+        for panel in panels {
+            let (near, far) = (place_x(panel, from), place_x(panel, to));
+            let last = panel.x1.saturating_sub(width).max(panel.x0);
+            let centred = (near.saturating_add(far) >> 1).saturating_sub(width >> 1);
+            let starts = [
+                centred,
+                near.saturating_add(6 * U),
+                far.saturating_sub(width.saturating_add(6 * U)),
+            ];
+            let rows = if over {
+                [16 * U, 34 * U].map(|d| panel.y0.saturating_add(d))
+            } else {
+                [9 * U, 27 * U].map(|d| panel.bottom.saturating_sub(d))
+            };
+            for y in rows {
+                for x in starts.map(|x| x.clamp(panel.x0, last)) {
+                    let inside = x >= near && x.saturating_add(width) <= far;
+                    places.push((over, panel, x, y, inside));
+                }
+            }
+        }
+    }
+    let free = |place: &&(bool, &Panel, i32, i32, bool)| {
+        let &(_, panel, x, y, _) = *place;
+        let area = Rect {
+            x0: panel.x0,
+            x1: panel.x1,
+            ..panel.inner()
+        };
+        let spot = Spot {
+            set,
+            at: At::Left,
+            x,
+            y,
+        };
+        sheet.free(lines, &[spot], area, clearance)
+    };
+    let among = |over: bool| {
+        let here = places.iter().filter(move |p| p.0 == over).filter(free);
+        here.clone().find(|p| p.4).or_else(|| {
+            let mut here = here;
+            here.next()
+        })
+    };
+    among(true)
+        .or_else(|| among(false))
+        .or_else(|| places.first())
+        .map(|&(_, _, x, y, _)| (x, y))
 }
 
 fn panel_line(kit: &Kit) -> Rgb8 {

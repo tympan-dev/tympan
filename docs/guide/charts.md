@@ -50,9 +50,9 @@ Past a handful of lines, `panels = true` gives each series its own small plot on
 up to 16, headed by its name and last value; `columns` is chosen if absent. Data with one value
 a row, as exports write it, takes `by`: `x = "time"`, `by = "station"` and one entry `series =
 [{ column = "rain_mm" }]`. Rows come in any order, series stand in the order their names first
-appear (one cannot be labelled or coloured by itself yet, #251), and a time with no row, or no
-value, is a gap. A line or `y` band is in every plot and named once; a mark names its series, as
-`series = "North"`. A band over x is not drawn in panels yet (#248).
+appear (`{ value = "Saltmarsh", label = "Salt marsh", color = "red" }` sets one apart), and a
+time with no row, or no value, is a gap. A line or band, over x too, is in every plot and named
+once; a mark names its series, as `series = "North"`.
 
 ## Refining a chart
 
@@ -77,10 +77,10 @@ changes against before.toml:
   point of visits.mark[0]: Apr 2026, 980 -> Apr 2026, 1,200
   stayed: the x axis
   what the edit names:
-    moved 1 left, 7 up: visits.mark[0].label
+    moved 1 left, 9 up: visits.mark[0].label
     moved 1 left, 21 down: visits.series[0].label
     resized visits.series[0].value: 24.88 x 10.34 -> 25.94 x 10.34, its corner 1 left, 21 down
-    resized visits.mark[0].note: 106.57 x 13.51 -> 114.79 x 13.51, its corner 8.43 left, 7 up
+    resized visits.mark[0].note: 106.57 x 13.51 -> 114.79 x 13.51, its corner 8.43 left, 9 up
   what followed:
     moved 23 down: visits.band[0].label
     moved 40 down: visits.line[0].label
@@ -121,12 +121,30 @@ down, which suits long or many names: names that do not fit are refused, never t
 written at its bar and then there is no axis; `values = false` draws the axis instead. A series' name stands
 on its bars, or in a key when there is no room.
 
+## Area charts
+
+`kind = "area"` fills one series from its line to zero: an amount, as of snow or stock. `lines` and `marks` work
+as in a line chart, a missing value is a gap, `bands` are refused. The axis holds zero: a `y.from` above it is G015.
+
+```toml area.toml
+[figure]
+title = "Snow at the hut"
+alt = "Snow depth in cm by month, deepest in February."
+[chart.snow]
+kind = "area"
+x = "month"
+series = [{ column = "depth" }]
+data = { month = ["2026-01", "2026-02", "2026-03"], depth = [86, 131, 113] }
+```
+
 ## Spans of x
 
 `bands` also takes a span of the x axis, in a line or a bar chart: `{ x = ["2026-03", "2026-04"], label = "Works" }`,
 or two categories, both included. Its name stands over it (beside it for lying bars). Spans with the same label
 are named once. Two spans may not cross.
 
+`bands = [{ y = ["low", "high"], label = "8 in 10" }]` names two columns and draws the range between them, as of a
+forecast, in a line chart. Give it its line's `color`. A row without both is a gap; ranges may not overlap.
 
 In a figure with `math = true` the title, subtitle, axis title and unit, series names and the labels and notes of
 lines, bands and marks take math between `$`; data does not.

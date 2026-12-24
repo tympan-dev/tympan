@@ -282,7 +282,7 @@ description = "A value lies outside the range the axis states. Widen the range o
 [G015]
 slug = "bars-not-from-zero"
 severity = "error"
-description = "A bar chart's axis would leave zero out, or is logarithmic: a bar's length is its value, so bars start at zero. Remove the stated end or the log scale, or draw lines."
+description = "The axis of a bar or an area chart would leave zero out, or is logarithmic: the length of a bar and the height of an area are their values, so both start at zero. Remove the stated end or the log scale, or draw lines. Putting the end at zero is offered as a fix when that was tried and works."
 
 [G016]
 slug = "leader-over-data"
@@ -418,3 +418,8 @@ description = "Every x of a line chart is a whole number, rising, that is a time
 slug = "off-centre-line"
 severity = "warning"
 description = "A straight line between two boxes meets one of them in the middle and the other off it, because their middles are a few units apart, which reads as a mistake. The offset the message gives brings them into line; it is offered as a fix only when it was tried and left no edge with more bends, the canvas no larger and no more crossings."
+
+[W018]
+slug = "crowded-words"
+severity = "warning"
+description = "A line crowds words that are not its own. The title and the heading of a container belong to no line, so a leg, a bend or a head nearer to them than the clearance of the kit warns. A label of an edge warns when another line is as near to it as its own or nearer, since a reader gives words to the nearest line. Words inside a box and the words of a chart are not judged. The message says how far to move which way, the other line for a label of an end, which has no offset; a fix is offered only when it was tried and left no edge with more bends, the canvas no larger and no more crossings."

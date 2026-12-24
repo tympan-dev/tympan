@@ -217,6 +217,6 @@ At 800%:
 | D2 | the person's words stand below it, both lines alike; smallest type of the three |
 | Typst | the cloud's outline presses on its words. Fletcher has no document, person or cloud: the three are drawn here with CeTZ |
 
-**Verdict:** all three read well. Tympan and D2 have the shapes built in; Tympan needed one width and one height where the others needed nine positions.
+**Verdict:** all three read well. Tympan and D2 have the shapes built in; Tympan needed one width where the others needed nine positions.
 
 [Tympan source](../tympan/11-kayak-out.toml).

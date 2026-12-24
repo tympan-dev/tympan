@@ -21,7 +21,7 @@ because it reuses the kills of mutants whose inputs did not change. The rules fo
 
 The theorems are in `Proofs/`: `Geom.lean` for `geom`; `Admit.lean` for `admit`; `Check.lean`
 for the box and label rules; `Route.lean` for the route rules (what each forbids, then each pass
-of the kernel); `Stroke.lean` and `StrokeGeom.lean` for the stroke rules; `Snap.lean` for pixel snapping; `Fit.lean` for fitted heights; `Exact.lean` for what a finding claims and `ExactBox.lean` and `ExactRoute.lean` that those about boxes, labels and routes do; `Arith.lean` for the wide
+of the kernel); `Stroke.lean` and `StrokeGeom.lean` for the stroke rules; `Snap.lean` for pixel snapping; `Fit.lean` for fitted heights; `Exact.lean` for what a finding claims and `ExactBox.lean`, `ExactRoute.lean` and `ExactStroke.lean` that those about boxes, labels, routes and strokes do; `Arith.lean` for the wide
 arithmetic the last two share; `Sound.lean`
 for the statements about `check`. `Std.lean` and `Scan.lean` are what they share.
 

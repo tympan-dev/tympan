@@ -263,7 +263,7 @@ fn bars<'a>(
 ) -> impl Iterator<Item = ((usize, usize), Rect, Rgb8)> + 'a {
     let which = match chart.kind {
         Kind::Bar => place::fills(chart),
-        Kind::Line => Vec::new(),
+        Kind::Line | Kind::Area => Vec::new(),
     };
     let fills = drawing.ops.iter().filter_map(|op| match &op.kind {
         OpKind::Polygon { points, fill } => {
@@ -278,6 +278,7 @@ fn bars<'a>(
         }
         OpKind::Rule { .. }
         | OpKind::Line { .. }
+        | OpKind::Area { .. }
         | OpKind::Dot { .. }
         | OpKind::Rect { .. }
         | OpKind::Route { .. }
@@ -363,6 +364,9 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
     let mut edges = Vec::new();
     let mut bands = 0_usize;
     let mut spans = 0_usize;
+    // Panels draw each span once each.
+    let plots = if chart.panels { chart.series.len() } else { 1 };
+    let tints = chart.spans.len().saturating_mul(plots);
     for op in &drawing.ops {
         match &op.kind {
             OpKind::Rule {
@@ -376,7 +380,7 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
                 lines.push((from.y, *width >> 1, n));
             }
             // The spans are the first fills, then the bands; bars and keys follow.
-            OpKind::Polygon { .. } if spans < chart.spans.len() => {
+            OpKind::Polygon { .. } if spans < tints => {
                 spans = spans.saturating_add(1);
             }
             OpKind::Polygon { points, .. } if bands < chart.bands.len() => {
@@ -391,6 +395,7 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
             | OpKind::Route { .. }
             | OpKind::Head { .. }
             | OpKind::Polygon { .. }
+            | OpKind::Area { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Outline { .. }
             | OpKind::Symbol { .. } => {}
@@ -482,6 +487,7 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
             | OpKind::Route { .. }
             | OpKind::Head { .. }
             | OpKind::Polygon { .. }
+            | OpKind::Area { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Outline { .. }
             | OpKind::Symbol { .. } => None,
@@ -573,6 +579,7 @@ fn steps(chart: &Chart, drawing: &Drawing, n: usize) -> Vec<Drawn> {
         | OpKind::Route { .. }
         | OpKind::Head { .. }
         | OpKind::Polygon { .. }
+        | OpKind::Area { .. }
         | OpKind::Glyphs { .. }
         | OpKind::Outline { .. }
         | OpKind::Symbol { .. } => None,
@@ -734,7 +741,7 @@ pub fn looks_like_unix_time(chart: &Chart) -> Option<&'static str> {
     let XColumn::Numbers(all) = &chart.x else {
         return None;
     };
-    if chart.kind != Kind::Line || chart.x_unit.is_some() || all.len() < 2 {
+    if chart.kind == Kind::Bar || chart.x_unit.is_some() || all.len() < 2 {
         return None;
     }
     // A line's x rises, so its ends bound it.
@@ -794,6 +801,7 @@ pub fn summary(chart: &Chart) -> ChartSummary {
         kind: match chart.kind {
             Kind::Line => "line",
             Kind::Bar => "bar",
+            Kind::Area => "area",
         }
         .to_owned(),
         rows: chart.x.len(),
@@ -817,7 +825,7 @@ pub fn summary(chart: &Chart) -> ChartSummary {
         ]
         .into_iter()
         .chain((chart.kind == Kind::Bar).then_some(Code::W015))
-        .chain((chart.kind == Kind::Line).then_some(Code::W016))
+        .chain((chart.kind != Kind::Bar).then_some(Code::W016))
         .collect(),
     }
 }

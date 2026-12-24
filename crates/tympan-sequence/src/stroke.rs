@@ -115,6 +115,7 @@ pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
             | OpKind::Outline { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Line { .. }
+            | OpKind::Area { .. }
             | OpKind::Dot { .. }
             | OpKind::Symbol { .. } => {}
         }

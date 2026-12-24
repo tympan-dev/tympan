@@ -13,11 +13,28 @@ on Linux x86_64 only.
   (which a reply closes), groups, notes and gaps are read and checked but not drawn yet, so a
   sequence with one is never `ok`. Mermaid's spellings are answered with the line to write, and
   each fix is tried (S025, S026) ([#40](https://github.com/tympan-dev/tympan/issues/40)).
+- A chart with `panels = true` takes bands over x: each is tinted in every plot and named once
+  ([#248](https://github.com/tympan-dev/tympan/issues/248)).
+- With `by`, one series of long-form data is labelled or coloured by an entry
+  `{ value = "...", label = "...", color = "..." }`
+  ([#251](https://github.com/tympan-dev/tympan/issues/251)).
+- `bands = [{ y = ["low", "high"] }]` draws the range between two columns of the data under the
+  lines of a chart, such as a forecast's. The axis holds both columns, a row without both ends is
+  a gap, and the name stands inside the range where there is room
+  ([#230](https://github.com/tympan-dev/tympan/issues/230)).
+- `kind = "area"` fills one series of a chart from its line to zero. Its axis always holds zero,
+  a missing value is a gap, and a stated end that leaves zero out is refused (G015); for bars
+  and areas the report now offers to put that end at zero
+  ([#230](https://github.com/tympan-dev/tympan/issues/230)).
 - `by` reads data with one value a row, a series for each value of the column it names.
   `panels = true` gives each series of a line chart its own plot, on shared scales, headed by
   its name and last value, up to 16. A mark's note that leaves it no place is offered to be
   taken out
   ([#229](https://github.com/tympan-dev/tympan/issues/229)).
+- A new warning, W018, for a line that crowds words which are not its own: a leg or head nearer
+  to the title or a container's heading than the kit's clearance, or as near to an edge's label
+  as the label's own line. The message gives the distances and how far to move which way
+  ([#261](https://github.com/tympan-dev/tympan/issues/261)).
 - `tympan COMMAND --help` and `-h` print what a command does, its options and their defaults,
   one example and the exit statuses; an option a command does not take is refused naming the
   command that has it ([#236](https://github.com/tympan-dev/tympan/issues/236)).
@@ -77,6 +94,9 @@ on Linux x86_64 only.
 - A chart with much data is drawn faster: looking for a series that lies under others no longer
   takes time that grows with the square of its rows
   ([#241](https://github.com/tympan-dev/tympan/issues/241)).
+- Diamonds, and ovals, alone in cells of one column take one height, the lowest of theirs, and
+  grow wider instead, by at most a quarter over the widest
+  ([#264](https://github.com/tympan-dev/tympan/issues/264)).
 - A size the report names is a size the figure accepts: a row or column pinned at what
   `--geometry` gives for it could be refused (G010), because it was judged by the room that
   lines asked for while ways were tried that were then given up
@@ -125,6 +145,10 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- A chart with a marked point exports at any width from 400 pixels to twice its own: its
+  label could stand so near a line, its leader's among them, that rounding to whole pixels
+  brought the two together and the export was refused (X002)
+  ([#246](https://github.com/tympan-dev/tympan/issues/246)).
 - A box of a pointed shape keeps its border inside its box at every proportion: a diamond flatter
   than twice as wide as high drew its left and right points past it. Outline joins are round
   ([#92](https://github.com/tympan-dev/tympan/issues/92)).

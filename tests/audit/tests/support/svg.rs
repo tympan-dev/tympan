@@ -640,7 +640,7 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                 );
                 route(&whole)
             }
-            OpKind::Polygon { .. } => {
+            OpKind::Polygon { .. } | OpKind::Area { .. } => {
                 let element = body.next().expect("a polygon");
                 let corners = commands(attribute(element, "d").expect("d"))
                     .into_iter()

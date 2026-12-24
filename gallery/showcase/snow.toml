@@ -1,0 +1,13 @@
+# One winter of snow: how deep it lay, week by week, at an invented hut.
+[figure]
+title = "Snow at the Fennick hut"
+alt = "Snow depth by week over one winter: it builds from November to 148 cm in late February and is gone by early May."
+
+[chart.snow]
+kind = "area"
+subtitle = "Depth on the ground, measured every Monday"
+data = "snow.csv"
+x = "week"
+y = { unit = "cm" }
+series = [{ column = "depth_cm", label = "Snow", end_label = false }]
+marks = [{ x = "max", label = "Deepest, {y}", note = "{x}" }]

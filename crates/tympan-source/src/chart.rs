@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{
     Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_PANELS, MAX_SERIES, MAX_VALUES,
-    Mark, Number, NumberError, Series, Stretch, TimeForm, ValueAxis, XColumn, civil_from_days,
-    days_from_civil,
+    Mark, Number, NumberError, Ranged, Series, Stretch, TimeForm, ValueAxis, XColumn,
+    civil_from_days, days_from_civil,
 };
 use tympan_model::diag::Code;
 use tympan_model::geom::Point;
@@ -172,7 +172,7 @@ pub(crate) fn chart(
     let data = data(sink, &table, files);
     let by = match kind {
         Some(Kind::Line) => table.string(sink, "by"),
-        Some(Kind::Bar) | None => None,
+        Some(Kind::Bar | Kind::Area) | None => None,
     };
     let XKey {
         column: x_name,
@@ -185,6 +185,19 @@ pub(crate) fn chart(
     let panels = kind == Some(Kind::Line) && flag(sink, &table, "panels").unwrap_or(false);
     let columns = columns(sink, &table, panels);
     let series = series(sink, &table, if panels { MAX_PANELS } else { MAX_SERIES });
+    let (series, by_value) = series.map_or((None, Vec::new()), |(a, b)| (Some(a), b));
+    if by.is_none()
+        && let Some(entry) = by_value.first()
+    {
+        let message = format!(
+            "{}: `value` names one series of data with `by`; without it, a series is named by \
+             its `column`.",
+            entry.value.path
+        );
+        let at = &entry.value;
+        sink.error(Code::S013, Some(key), Some(&at.path), at.span, || message);
+        return None;
+    }
     let lines = lines(sink, &table);
     let bands = bands(sink, &table);
     let marks = marks(sink, &table);
@@ -194,13 +207,14 @@ pub(crate) fn chart(
     let most = if panels { MAX_PANELS } else { MAX_SERIES };
     let (data, series) = match &by {
         Some(by) => {
-            let (data, series) = gathered(sink, &table, &data, (&x_name, by), series?, most)?;
+            let asked = (series?, by_value);
+            let (data, series) = gathered(sink, &table, &data, (&x_name, by), asked, most)?;
             (data, Some(series))
         }
         None => (data, series),
     };
     let x = column(sink, &table, &data, &x_name).and_then(|cells| match kind {
-        Kind::Line => match time {
+        Kind::Line | Kind::Area => match time {
             Some(unix) => unix_times(sink, &table, &data, &x_name, cells, unix),
             None => x_values(sink, &table, &data, &x_name, cells),
         },
@@ -261,20 +275,23 @@ pub(crate) fn chart(
     } else {
         None
     };
-    let (lines, (bands, asked), marks) = (lines?, bands?, marks?);
-    let spans = placed_spans(sink, &table, &data, (&x, time), asked)?;
-    if panels && let Some(span) = spans.first() {
+    let (lines, (bands, asked, ranges), marks) = (lines?, bands?, marks?);
+    if let Some(range) = ranges.first()
+        && (kind != Kind::Line || panels || by.is_some())
+    {
+        let place = &range.low;
         let message = format!(
-            "{}: a span of x is not drawn in panels yet. Take it out, or panels.",
-            span.x.path
+            "{}: a range between two columns is drawn in a line chart without `panels` or `by`.",
+            place.path
         );
-        sink.error(
-            Code::S013,
-            Some(key),
-            Some(&span.x.path),
-            span.x.span,
-            || message,
-        );
+        sink.error(Code::S013, Some(key), Some(&place.path), place.span, || {
+            message
+        });
+        return None;
+    }
+    let ranges = placed_ranges(sink, &table, &data, ranges)?;
+    let spans = placed_spans(sink, &table, &data, (&x, time), asked)?;
+    if kind == Kind::Area && !alone(sink, &table, &drawn, bands.first(), spans.first()) {
         return None;
     }
     whole.then(|| Chart {
@@ -294,12 +311,45 @@ pub(crate) fn chart(
         lines,
         bands,
         spans,
+        ranges,
         marks,
         size,
     })
 }
 
-/// `kind = "line"`, the default, or `"bar"`.
+/// Whether an area has the chart to itself: one series, and no tint that its fill would hide.
+fn alone(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    series: &[Series],
+    band: Option<&Band>,
+    span: Option<&Stretch>,
+) -> bool {
+    let mut refuse = |path: &str, at: Span, message: String| {
+        sink.error(Code::S013, table.id.as_deref(), Some(path), at, || message);
+        false
+    };
+    if let Some(second) = series.get(1) {
+        let (path, at) = (&second.column.path, second.column.span);
+        let message = format!(
+            "{path}: areas of several series hide one another, so kind = \"area\" draws one. \
+             Take `kind` out to draw lines."
+        );
+        return refuse(path, at, message);
+    }
+    let tint = band
+        .map(|b| (b.y.path.as_str(), b.y.span))
+        .or_else(|| span.map(|s| (s.x.path.as_str(), s.x.span)));
+    tint.is_none_or(|(path, at)| {
+        let message = format!(
+            "{path}: an area's fill would hide a band. Take the band out, or take `kind` out to \
+             draw a line."
+        );
+        refuse(path, at, message)
+    })
+}
+
+/// `kind = "line"`, the default, `"bar"` or `"area"`.
 fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
     let Some(field) = table.get("kind") else {
         return Some(Kind::Line);
@@ -307,9 +357,10 @@ fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
     match table.text(sink, &field)? {
         "line" => Some(Kind::Line),
         "bar" => Some(Kind::Bar),
+        "area" => Some(Kind::Area),
         other => {
             let message = format!(
-                "{} is {}; it is \"line\" or \"bar\".",
+                "{} is {}; it is \"line\", \"bar\" or \"area\".",
                 field.path,
                 quote(other)
             );
@@ -632,8 +683,32 @@ struct AskedSpan {
     color: Option<Located<Name>>,
 }
 
-fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<(Vec<Band>, Vec<AskedSpan>)> {
+/// A range between two columns as written, before its values are read.
+struct AskedRange {
+    low: Located<String>,
+    high: Located<String>,
+    label: Option<Located<String>>,
+    color: Option<Located<Name>>,
+}
+
+/// The two columns a band's `y` names, and none where it gives numbers, in quotes or not.
+fn two_columns(ends: &[Field<'_, '_>]) -> Option<(Located<String>, Located<String>)> {
+    let [low, high] = ends else { return None };
+    let text = |e: &Field<'_, '_>| {
+        let text = e.node.value.as_str()?;
+        Some(Located::new(text.to_owned(), e.node.span, e.path.clone()))
+    };
+    let (low, high) = (text(low)?, text(high)?);
+    let number = |t: &Located<String>| Number::parse(&t.value).is_ok();
+    (!(number(&low) && number(&high))).then_some((low, high))
+}
+
+/// The bands of a chart: ranges of y, spans of x, and ranges between columns.
+type Bands = (Vec<Band>, Vec<AskedSpan>, Vec<AskedRange>);
+
+fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Bands> {
     let mut all = Vec::new();
+    let mut ranges = Vec::new();
     let mut spans = Vec::new();
     for inner in each(
         sink,
@@ -685,6 +760,34 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<(Vec<Band>, Vec<Asked
         }
         let field = inner.require(sink, "y", "the range, as y = [low, high] or x = [from, to]")?;
         let ends = inner.array(sink, &field, "[low, high]")?;
+        if let Some((low, high)) = two_columns(&ends) {
+            let asks = label.as_ref().filter(|l| l.value.contains("{y}"));
+            let why = "a range between two columns";
+            if let Some(label) = asks {
+                let message = format!("{}: {why} has no one {{y}} to write.", label.path);
+                sink.error(
+                    Code::S013,
+                    inner.id.as_deref(),
+                    Some(&label.path),
+                    label.span,
+                    || message,
+                );
+                return None;
+            }
+            if let Some(moved) = inner.get("label_offset") {
+                inner.error(sink, Code::S013, &moved, || {
+                    format!("{}: {why} names itself and is not moved.", moved.path)
+                });
+                return None;
+            }
+            ranges.push(AskedRange {
+                low,
+                high,
+                label,
+                color,
+            });
+            continue;
+        }
         let [low, high] = ends.as_slice() else {
             inner.error(sink, Code::S013, &field, || {
                 format!("{} must be [low, high].", field.path)
@@ -712,7 +815,104 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<(Vec<Band>, Vec<Asked
             offset,
         });
     }
-    Some((all, spans))
+    Some((all, spans, ranges))
+}
+
+/// Reads the two columns of each range. Its low end is never above its high one, and no two
+/// ranges lie over one another, since one would hide the other.
+fn placed_ranges(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    asked: Vec<AskedRange>,
+) -> Option<Vec<Ranged>> {
+    let mut all: Vec<Ranged> = Vec::new();
+    for range in asked {
+        let mut read = |named: &Located<String>| {
+            let cells = column(sink, table, data, named)?;
+            y_values(sink, table, data, named, cells)
+        };
+        let (lows, highs) = (read(&range.low), read(&range.high));
+        let rows: Vec<_> = lows?
+            .into_iter()
+            .zip(highs?)
+            .map(|(a, b)| a.zip(b))
+            .collect();
+        let (low, high) = (&range.low, &range.high);
+        let mut refuse = |code: Code, message: String| {
+            sink.error(code, table.id.as_deref(), Some(&low.path), low.span, || {
+                message
+            });
+        };
+        if rows.iter().all(Option::is_none) {
+            let message = format!(
+                "{}: no row of {} has both {} and {}.",
+                low.path,
+                data.place,
+                quote(&low.value),
+                quote(&high.value)
+            );
+            refuse(Code::S021, message);
+            return None;
+        }
+        let crossed = rows.iter().enumerate().find_map(|(row, ends)| {
+            let (a, b) = (*ends)?;
+            (a > b).then_some((row, a, b))
+        });
+        if let Some((row, a, b)) = crossed {
+            let message = format!(
+                "Row {} in {}: the low end of a range, {} = {}, is above its high end, {} = {}.",
+                data.row_number(row),
+                data.place,
+                quote(&low.value),
+                a.written(a.places()),
+                quote(&high.value),
+                b.written(b.places())
+            );
+            refuse(Code::S021, message);
+            return None;
+        }
+        if let Some(other) = all.iter().find(|r| over(&r.rows, &rows)) {
+            let message = format!(
+                "{} lies over {}: one would hide the other. Draw the wider, or give each its own \
+                 chart.",
+                low.path, other.low.path
+            );
+            refuse(Code::S013, message);
+            return None;
+        }
+        all.push(Ranged {
+            low: range.low,
+            high: range.high,
+            rows,
+            label: range.label,
+            color: range.color,
+        });
+    }
+    Some(all)
+}
+
+/// Whether two ranges lie over one another anywhere, at a row or between two.
+fn over(one: &[Option<(Number, Number)>], two: &[Option<(Number, Number)>]) -> bool {
+    // Which of them is above, as far as the rows since the last gap tell.
+    let mut above: Option<bool> = None;
+    for (a, b) in one.iter().zip(two) {
+        let (Some(a), Some(b)) = (a, b) else {
+            above = None;
+            continue;
+        };
+        let now = match (a.0 >= b.1, b.0 >= a.1) {
+            (true, true) => continue,
+            (true, false) => true,
+            (false, true) => false,
+            (false, false) => return true,
+        };
+        if above.is_some_and(|was| was != now) {
+            return true;
+        }
+        above = Some(now);
+    }
+    false
 }
 
 /// Finds both ends of each span on the x axis, and refuses two that lie over one another.
@@ -963,21 +1163,43 @@ fn columns(sink: &mut Sink, table: &Table<'_, '_>, panels: bool) -> Option<Locat
     found.map(|n| Located::new(n, field.node.span, field.path))
 }
 
-fn series(sink: &mut Sink, table: &Table<'_, '_>, most: usize) -> Option<Vec<Asked>> {
+/// How one series of data with `by` is written: the entry that names it by its value.
+struct ByValue {
+    value: Located<String>,
+    label: Option<Located<String>>,
+    color: Option<Located<Name>>,
+    end_label: Option<bool>,
+}
+
+/// The entries of `series` that name a column, and those that name a value of `by`.
+fn series(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    most: usize,
+) -> Option<(Vec<Asked>, Vec<ByValue>)> {
     let field = table.require(sink, "series", "the columns to draw, in order")?;
     let elements = table.array(sink, &field, "an array of { column = \"...\" }")?;
-    if elements.is_empty() || elements.len() > most {
+    let named = |e: &&Field<'_, '_>| {
+        e.node
+            .value
+            .as_table()
+            .is_some_and(|t| t.get("value").is_some())
+    };
+    let values = elements.iter().filter(named).count();
+    let columns = elements.len().saturating_sub(values);
+    if elements.is_empty() || columns > most || values > most {
         table.error(sink, Code::S013, &field, || {
             format!(
                 "{} has {} series; this chart draws 1 to {most}, and {MAX_PANELS} with a \
                  panel each.",
                 field.path,
-                elements.len()
+                columns.max(values)
             )
         });
         return None;
     }
     let mut all = Vec::new();
+    let mut by_value = Vec::new();
     for element in elements {
         let Some(inner) = element.node.value.as_table() else {
             table.wrong_type(sink, &element, "a table such as { column = \"visits\" }");
@@ -989,32 +1211,48 @@ fn series(sink: &mut Sink, table: &Table<'_, '_>, most: usize) -> Option<Vec<Ask
             table.id.clone(),
             element.node.span,
         );
-        inner.known_keys(sink, &["column", "label", "color", "end_label"], |_, _| {
-            None
-        });
+        let keys = ["column", "value", "label", "color", "end_label"];
+        inner.known_keys(sink, &keys, |_, _| None);
         let label = inner.string(sink, "label");
         let color = inner.color(sink);
-        if inner
+        let mut end_label = None;
+        if let Some(field) = inner.get("end_label") {
+            match field.node.value {
+                DeValue::Boolean(shown) => end_label = Some(*shown),
+                DeValue::String(_)
+                | DeValue::Integer(_)
+                | DeValue::Float(_)
+                | DeValue::Datetime(_)
+                | DeValue::Array(_)
+                | DeValue::Table(_) => inner.wrong_type(sink, &field, "true or false"),
+            }
+        }
+        if let Some(field) = inner.get("value") {
+            if inner.get("column").is_some() {
+                inner.error(sink, Code::S013, &field, || {
+                    format!(
+                        "{}: an entry names a `column` of the data or one `value` of `by`, not \
+                         both.",
+                        field.path
+                    )
+                });
+            } else if let Some(value) = inner.string(sink, "value") {
+                by_value.push(ByValue {
+                    value,
+                    label,
+                    color,
+                    end_label,
+                });
+            }
+        } else if inner
             .require(sink, "column", "the column to draw")
             .is_some()
             && let Some(column) = inner.string(sink, "column")
         {
-            let mut end_label = true;
-            if let Some(field) = inner.get("end_label") {
-                match field.node.value {
-                    DeValue::Boolean(shown) => end_label = *shown,
-                    DeValue::String(_)
-                    | DeValue::Integer(_)
-                    | DeValue::Float(_)
-                    | DeValue::Datetime(_)
-                    | DeValue::Array(_)
-                    | DeValue::Table(_) => inner.wrong_type(sink, &field, "true or false"),
-                }
-            }
-            all.push((label, color, column, end_label));
+            all.push((label, color, column, end_label.unwrap_or(true)));
         }
     }
-    Some(all)
+    Some((all, by_value))
 }
 
 /// The text of a number or date as it was written; `None` for another type.
@@ -1215,7 +1453,7 @@ fn gathered(
     table: &Table<'_, '_>,
     data: &Data,
     (x, by): (&Located<String>, &Located<String>),
-    series: Vec<Asked>,
+    (series, by_value): (Vec<Asked>, Vec<ByValue>),
     most: usize,
 ) -> Option<(Data, Vec<Asked>)> {
     let (first, rest) = series.split_first()?;
@@ -1227,8 +1465,9 @@ fn gathered(
     };
     if !rest.is_empty() || label.is_some() {
         let message = format!(
-            "{}: with `by`, series is one entry naming the column of values, with no label: each \
-             series is named by its value of {}.",
+            "{}: with `by`, one entry of series names the column of values, with no label: each \
+             series is named by its value of {}. To label or colour one, add an entry such as \
+             {{ value = \"...\", label = \"...\" }}.",
             value.path,
             quote(&by.value)
         );
@@ -1314,6 +1553,34 @@ fn gathered(
             return None;
         }
     }
+    let mut written: Vec<Option<ByValue>> = keys.iter().map(|_| None).collect();
+    for entry in by_value {
+        let name = entry.value.value.as_str();
+        let Some(n) = keys.iter().position(|k| *k == name) else {
+            let message = format!(
+                "{} is {}; {} holds no such value{}.",
+                entry.value.path,
+                quote(name),
+                quote(&by.value),
+                meant(name, keys.iter().copied())
+            );
+            let (at, id) = (&entry.value, table.id.as_deref());
+            sink.error(Code::S022, id, Some(&at.path), at.span, || message);
+            return None;
+        };
+        let slot = written.get_mut(n)?;
+        if slot.is_some() {
+            let message = format!(
+                "{}: {} already has an entry; say all of it in one.",
+                entry.value.path,
+                quote(name)
+            );
+            let (at, id) = (&entry.value, table.id.as_deref());
+            sink.error(Code::S013, id, Some(&at.path), at.span, || message);
+            return None;
+        }
+        *slot = Some(entry);
+    }
     let rows: Vec<usize> = order.values().copied().collect();
     let cell = |cells: &[Option<String>], row: usize| cells.get(row).cloned().flatten();
     let mut columns: Vec<csv::Column> = vec![(
@@ -1331,7 +1598,11 @@ fn gathered(
             .collect();
         columns.push(((*name).to_owned(), column));
         let named = Located::new((*name).to_owned(), value.span, value.path.clone());
-        asked.push((None, color.clone(), named, *end_label));
+        let own = written.get_mut(n).and_then(Option::take);
+        let (label, own_color, shown) =
+            own.map_or((None, None, None), |e| (e.label, e.color, e.end_label));
+        let color = own_color.or_else(|| color.clone());
+        asked.push((label, color, named, shown.unwrap_or(*end_label)));
     }
     let gathered = Data {
         columns,

@@ -7,8 +7,9 @@
 use std::collections::BTreeSet;
 
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::drawing::{Op, OpKind};
+use tympan_model::drawing::{Op, OpKind, area_outline};
 use tympan_model::figure::Figure;
+use tympan_model::geom::Point;
 use tympan_model::id::ItemRef;
 use tympan_model::kit::Rgb8;
 use tympan_model::placed::Placed;
@@ -67,6 +68,25 @@ pub(crate) fn ratio(a: Rgb8, b: Rgb8) -> u64 {
         .unwrap_or_default()
 }
 
+/// Whether a point is inside a closed outline: a level ray from it crosses the outline an odd
+/// number of times.
+fn inside(outline: &[Point], (x, y): (i32, i32)) -> bool {
+    let (x, y) = (i64::from(x), i64::from(y));
+    let next = outline.iter().cycle().skip(1);
+    let crossings = outline.iter().zip(next).filter(|(a, b)| {
+        let (ax, ay) = (i64::from(a.x), i64::from(a.y));
+        let (bx, by) = (i64::from(b.x), i64::from(b.y));
+        if (ay > y) == (by > y) {
+            return false;
+        }
+        // Which side of the segment the point is on, the segment taken upwards.
+        let along = (bx.saturating_sub(ax)).saturating_mul(y.saturating_sub(ay));
+        let across = (x.saturating_sub(ax)).saturating_mul(by.saturating_sub(ay));
+        (across < along) == (by > ay)
+    });
+    crossings.count() & 1 == 1
+}
+
 /// What is painted behind a point before the op at `at`.
 fn behind(ops: &[Op], at: usize, (x, y): (i32, i32), paper: Rgb8) -> Rgb8 {
     let holds = |r: &tympan_kernel::Rect| r.x0 <= x && x <= r.x1 && r.y0 <= y && y <= r.y1;
@@ -83,12 +103,19 @@ fn behind(ops: &[Op], at: usize, (x, y): (i32, i32), paper: Rgb8) -> Rgb8 {
             };
             return holds(&rect).then_some(*fill);
         }
+        if let OpKind::Area {
+            upper, lower, fill, ..
+        } = &op.kind
+        {
+            return inside(&area_outline(upper, lower), (x, y)).then_some(*fill);
+        }
         let (rect, fill) = match &op.kind {
             OpKind::Rect { rect, fill, .. } => (rect, *fill),
             OpKind::Outline { rect, fill, .. } => (rect, Some(*fill)),
             OpKind::Route { .. }
             | OpKind::Head { .. }
             | OpKind::Polygon { .. }
+            | OpKind::Area { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Rule { .. }
             | OpKind::Line { .. }
@@ -166,4 +193,38 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, theme: &str) -> Vec<Dia
         found.push(diagnostic);
     }
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_area_is_behind_what_is_in_it_and_not_beside_it() {
+        let at = |x: i32, y: i32| Point { x, y };
+        let shade = |r: u8| Rgb8 { r, g: 0, b: 0 };
+        // Over zero, which is at 50, and then under it.
+        let ops = [Op {
+            item: 0,
+            kind: OpKind::Area {
+                upper: vec![at(0, 10), at(40, 10), at(60, 90), at(100, 90)],
+                lower: vec![at(0, 50), at(100, 50)],
+                fill: shade(9),
+                group: 1,
+            },
+        }];
+        for (point, inside) in [
+            ((20, 30), true),
+            ((80, 70), true),
+            ((80, 30), false),
+            ((20, 70), false),
+            ((20, 5), false),
+            ((-5, 30), false),
+            ((105, 70), false),
+        ] {
+            let paper = shade(1);
+            let wanted = if inside { shade(9) } else { paper };
+            assert_eq!(behind(&ops, 1, point, paper), wanted, "{point:?}");
+        }
+    }
 }

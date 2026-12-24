@@ -87,10 +87,17 @@ The id is a name (S005).
 | `shape` | `"circle"`, `"cloud"`, `"cylinder"`, `"diamond"`, `"document"`, `"hexagon"`, `"oval"`, `"person"`, `"pill"`, `"queue"`, `"rectangle"` | `"rectangle"` | The outline; not with `style` or on a container |
 | `style` | name of a kit box style | `plain` or `container` | How it is drawn |
 | `text` | name of a kit text role | `box` | The type of its label |
-| `width`, `height` | size above 0 | fit | A size, which may be too small (G004) |
+| `width`, `height` | size above 0 | fit | A size, which may be too small (G004); see below for diamonds and ovals |
 | `min_width`, `min_height` | size | none | At least this; not above `width`, `height` |
 | `align` | `"start"`, `"center"`, `"end"`, `"stretch"`, or `[x, y]` of them | fills the column, level in its row | Where it stands in its cells |
 | `offset` | `[x, y]` | `[0, 0]` | Moves the box, what it holds and the lines that end on it |
+
+Diamonds, and likewise ovals, that stand alone in cells of one column take **one height**, the
+lowest of theirs, each growing wider instead; where one would then be more than a quarter wider
+than the widest of them was, the height goes up until none is. A stated `height` is kept, and the
+others take it if each can hold its words at it within that quarter and no two stated heights
+differ; otherwise they go by the rule among themselves. A stated `width` is kept, and the one
+height goes up until that box holds its words at it.
 
 A box with `areas` is a **container**. It takes the grid keys of `[figure]` (`areas`, `columns`,
 `rows`, `gap`, `column_gap`, `row_gap`, `padding`) and `heading`: `"nw"`, `"n"`, `"ne"`,
@@ -148,20 +155,20 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `kind` | `"line"` or `"bar"` | `"line"` | What is drawn |
+| `kind` | `"line"`, `"bar"` or `"area"` | `"line"` | What is drawn |
 | `data` | table of columns, or a `.csv` or `.json` file name | required | [Data](#data) |
 | `x` | column name, or `{ column, title, unit, time }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"` |
 | `separator` | `","`, `";"` or `"\t"` | `","` | What separates the fields of a `.csv` file; never guessed |
 | `decimal` | `"."` or `","` | `"."` | The decimal mark of a `.csv` file's numbers |
-| `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end |
+| `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end. With `by`, entries `{ value, label, color, end_label }` follow the one that names the column |
 | `subtitle` | string | none | Under the title |
 | `y` | `{ title, unit, from, to, scale }` | from the data | The value axis; `from` below `to`; `scale` is `"linear"` or `"log"` |
-| `by` | a column | none | Line charts: the column that names each row's series, one value a row; `series` then names the column of values, and the rows may come in any order. Series stand in the order their names first appear; one of them cannot be named or coloured by itself yet (#251). A name with a space before or after it is refused; an empty value is a gap |
+| `by` | a column | none | Line charts: the column that names each row's series, one value a row; `series` then names the column of values, and the rows may come in any order. Series stand in the order their names first appear; an entry of `series` with a `value` in place of `column` says how that one is labelled or coloured, over what the column's entry says for all, and a value the data does not hold is refused. A name with a space before or after it is refused; an empty value is a gap |
 | `panels` | true or false | false | Line charts: each series in its own plot on shared scales, up to 16 |
 | `columns` | 1 to 16 | chosen | The columns of panels |
 | `size` | `[width, height]` | `[774, 360]`, taller for three rows of panels or more | The chart's size |
 | `lines` | up to 16 of `{ y, label, color, label_offset }` | none | Reference levels |
-| `bands` | up to 16 of `{ y = [low, high] }` or `{ x = [from, to] }`, with `label`, `color`, and on `y` `label_offset` | none | A range of values, or a span of x |
+| `bands` | up to 16 of `{ y = [low, high] }`, `{ y = ["column", "column"] }` or `{ x = [from, to] }`, with `label`, `color`, and on a `y` of numbers `label_offset` | none | A range of values, a range between two columns, or a span of x |
 | `marks` | up to 16 of `{ x, series, label, note, label_offset }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |
 
 `label_offset = [dx, dy]` moves a name (and a mark's note) from where it was placed, in canvas
@@ -172,7 +179,14 @@ note `{x}` by its place on the x axis. `{x}` on a line or a band is refused.
 
 A bar chart takes three more: `stack`, `horizontal` and `values`, each true or false.
 
-A line chart's x is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,
+A range between two columns is drawn in a line chart without `panels` or `by`, and its columns
+are part of what the y axis holds. A row without both ends is a gap, a low end above its high one
+is S021, and two ranges that lie over one another are S013. Two numbers in quotes are numbers.
+
+An area chart draws one series, filled to zero. It takes no `bands` (S013), which the fill would
+hide, and its axis holds zero: a `from` above it, a `to` below it and a log scale are G015.
+
+The x of a line or an area chart is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,
 `2026-03-01` and a time, `2026-03-01T14:00`, with a space allowed for the `T`, seconds, and a
 fraction of them down to a microsecond (finer is S021, never rounded). A time may carry an
 offset from UTC, `Z`, `+02`, `+0200` or `+02:00`, after a space or not, or ` UTC` or ` GMT`: every

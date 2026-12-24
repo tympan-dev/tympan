@@ -604,10 +604,78 @@ mod tests {
     /// Every chart that passes is exported at every width from `from` up to `past`: snapping
     /// to whole pixels finds nothing, so text at a chart's edge has the room it needs.
     fn every_width(from: u32, past: u32) {
+        exports(&CHARTS.map(|source| (source, "")), from, past);
+    }
+
+    /// Two ranges on a log scale, whose light lines give way to the names in them.
+    const RANGES: &str = r#"[figure]
+title = "Moths at the lamp"
+alt = "Moths."
+[chart.moths]
+x = "night"
+y = { scale = "log" }
+series = [{ column = "count" }]
+bands = [
+  { y = ["low", "high"], label = "Usual" },
+  { y = ["least", "most"], label = "In rain" },
+]
+[chart.moths.data]
+night = [1, 2, 3, 4, 5]
+count = [30, 40, 40, 50, 600]
+low = [10, 20, 30, 40, 100]
+high = [100, 200, 300, 400, 1000]
+least = [1, 1, 1, 2, 2]
+most = [10, 20, 20, 20, 20]
+"#;
+
+    /// Charts with marks: a mark's label is tied to its point, so it stands the nearest to
+    /// lines of anything a chart writes.
+    const MARKED: [(&str, &str); 10] = [
+        (RANGES, ""),
+        (include_str!("../../../examples/area.toml"), ""),
+        (
+            include_str!("../../../gallery/showcase/snow.toml"),
+            include_str!("../../../gallery/showcase/snow.csv"),
+        ),
+        (
+            include_str!("../../../gallery/showcase/river.toml"),
+            include_str!("../../../gallery/showcase/river.csv"),
+        ),
+        (include_str!("../../../examples/math/decay.toml"), ""),
+        (include_str!("../../../examples/math/fall.toml"), ""),
+        (
+            include_str!("../../../gallery/showcase/saturday.toml"),
+            include_str!("../../../gallery/showcase/saturday.csv"),
+        ),
+        (
+            include_str!("../../../gallery/showcase/tea.toml"),
+            include_str!("../../../gallery/showcase/tea.csv"),
+        ),
+        (
+            include_str!("../../../gallery/showcase/tides.toml"),
+            include_str!("../../../gallery/showcase/tides.csv"),
+        ),
+        (
+            include_str!("../../../gallery/showcase/rain.toml"),
+            include_str!("../../../gallery/showcase/rain.csv"),
+        ),
+    ];
+
+    /// The one data file a chart of these tests names.
+    struct Beside(&'static str);
+
+    impl tympan_model::chart::DataFiles for Beside {
+        fn read(&self, _: &str) -> Option<Vec<u8>> {
+            Some(self.0.as_bytes().to_vec())
+        }
+    }
+
+    fn exports(charts: &[(&str, &'static str)], from: u32, past: u32) {
         let kit = tympan_kit::builtin("light").expect("a kit");
         let fonts = Fonts::new(&kit.fonts);
-        for source in CHARTS {
-            let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+        for &(source, data) in charts {
+            let figure = tympan_source::parse_with("c.toml", source.as_bytes(), &Beside(data))
+                .expect("parses");
             let chart = figure.chart().expect("a chart");
             let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
             let failed: Vec<u32> = (from..past)
@@ -635,6 +703,26 @@ mod tests {
     #[test]
     fn charts_export_from_1350_to_1600_pixels() {
         every_width(1350, 1601);
+    }
+
+    #[test]
+    fn marks_export_from_400_pixels() {
+        exports(&MARKED, 400, 700);
+    }
+
+    #[test]
+    fn marks_export_from_700_pixels() {
+        exports(&MARKED, 700, 1000);
+    }
+
+    #[test]
+    fn marks_export_from_1000_pixels() {
+        exports(&MARKED, 1000, 1300);
+    }
+
+    #[test]
+    fn marks_export_from_1300_pixels_to_twice_their_size() {
+        exports(&MARKED, 1300, 1661);
     }
 
     /// Two boxes and two labels that were apart and touch on the grid are reported; a line's
