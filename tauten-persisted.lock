@@ -267,14 +267,6 @@
         },
         {
           "disposition": "identical",
-          "to": "d037f5fc23c85cfa",
-          "moved": [
-            "item:crates/tympan-model/src/diag.rs"
-          ],
-          "reason": "Two source codes, S025 and S026, are named among the constants; nothing of the report's serialised shape changes (#40)."
-        },
-        {
-          "disposition": "identical",
           "to": "718cb4ddab51c34c",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
@@ -283,11 +275,19 @@
         },
         {
           "disposition": "identical",
+          "to": "c77572d47f108446",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Two source codes, S025 and S026, are named among the constants; nothing of the report's serialised shape changes (#40)."
+        },
+        {
+          "disposition": "identical",
           "to": "6af556094e2ddc44",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],
-          "reason": "The codes S025, S026, S027 and W018 are named together; no field or key of the report changed (#40, #88)."
+          "reason": "A new diagnostic code only (S027); no field or key of the report changed (#88)."
         }
       ]
     }

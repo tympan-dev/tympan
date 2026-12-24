@@ -361,6 +361,9 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
     let mut edges = Vec::new();
     let mut bands = 0_usize;
     let mut spans = 0_usize;
+    // Panels draw each span once each.
+    let plots = if chart.panels { chart.series.len() } else { 1 };
+    let tints = chart.spans.len().saturating_mul(plots);
     for op in &drawing.ops {
         match &op.kind {
             OpKind::Rule {
@@ -374,7 +377,7 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
                 lines.push((from.y, *width >> 1, n));
             }
             // The spans are the first fills, then the bands; bars and keys follow.
-            OpKind::Polygon { .. } if spans < chart.spans.len() => {
+            OpKind::Polygon { .. } if spans < tints => {
                 spans = spans.saturating_add(1);
             }
             OpKind::Polygon { points, .. } if bands < chart.bands.len() => {

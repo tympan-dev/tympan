@@ -549,6 +549,10 @@
               "column": {
                 "type": "string"
               },
+              "value": {
+                "description": "With by: the one series this entry labels or colours",
+                "type": "string"
+              },
               "label": {
                 "type": "string"
               },
@@ -560,13 +564,11 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "column"
-            ],
+            "description": "A column to draw, or with by a value whose series it labels or colours",
             "additionalProperties": false
           },
           "minItems": 1,
-          "maxItems": 8
+          "maxItems": 17
         },
         "size": {
           "type": "array",
