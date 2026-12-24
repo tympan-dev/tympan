@@ -122,6 +122,10 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- A chart with a marked point exports at any width from 400 pixels to twice its own: its
+  label could stand so near a line, its leader's among them, that rounding to whole pixels
+  brought the two together and the export was refused (X002)
+  ([#246](https://github.com/tympan-dev/tympan/issues/246)).
 - A box of a pointed shape keeps its border inside its box at every proportion: a diamond flatter
   than twice as wide as high drew its left and right points past it. Outline joins are round
   ([#92](https://github.com/tympan-dev/tympan/issues/92)).
