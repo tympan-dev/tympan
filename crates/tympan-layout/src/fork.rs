@@ -27,6 +27,7 @@ use tympan_model::figure::{Area, EdgeDecl, Figure, Side};
 use tympan_model::id::Name;
 
 /// The edges of one box that leave it, or arrive at it, as one line.
+#[derive(Clone)]
 pub(crate) struct Fork {
     /// The box they have in common.
     pub at: Name,

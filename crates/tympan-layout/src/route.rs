@@ -4048,6 +4048,67 @@ fn with_stems(
         |name| outline::shape_of(measured, name) == BoxShape::Diamond,
     );
     forks.retain(|fork| fork.edges.is_disjoint(apart));
+    let joins: Vec<Fork>;
+    (joins, forks) = forks.into_iter().partition(|fork| fork.joins);
+    let mut placed = with_forks(measured, &mut forks, apart, work);
+    let Some(mut fewest) = placed
+        .as_ref()
+        .ok()
+        .filter(|p| passes(p))
+        .map(|p| shape_of(p).0)
+    else {
+        // Without the joins the checker refuses the figure: with them it may not.
+        forks.extend(joins);
+        let mut spent = *work;
+        return match choose(measured, &forks, apart, &mut spent) {
+            Ok(joined) if passes(&joined) => {
+                *work = spent;
+                Ok(joined)
+            }
+            _ => placed,
+        };
+    };
+    // A join makes a figure calmer or it is not made: one that costs a crossing is given up as a
+    // whole. All of them are tried, and where that fails, one after the other.
+    let mut one_by_one = Vec::new();
+    if joins.len() > 1 {
+        one_by_one.extend(joins.iter().map(|join| vec![join.clone()]));
+    }
+    for more in std::iter::once(joins).chain(one_by_one) {
+        let all = more.len() > 1;
+        if more.is_empty() {
+            break;
+        }
+        let kept = forks.len();
+        forks.extend(more);
+        // What a refused attempt took is not held against the next.
+        let mut spent = *work;
+        let joined = choose(measured, &forks, apart, &mut spent);
+        let crossings = joined
+            .as_ref()
+            .ok()
+            .filter(|p| passes(p))
+            .map(|p| shape_of(p).0);
+        if let Some(crossings) = crossings.filter(|&n| n <= fewest) {
+            (placed, fewest) = (joined, crossings);
+            *work = spent;
+            if all {
+                break;
+            }
+        } else {
+            forks.truncate(kept);
+        }
+    }
+    placed
+}
+
+/// The layout with those of these forks that it can have, which are the ones left in `forks`.
+fn with_forks(
+    measured: &Measured<'_>,
+    forks: &mut Vec<Fork>,
+    apart: &BTreeSet<usize>,
+    work: &mut u64,
+) -> Result<Placed, Vec<Diagnostic>> {
     // Where a box covers every target of its fork and straight lines reach them all without
     // the stem, they stay as they are.
     if forks.iter().any(|f| f.beside) {
@@ -4072,15 +4133,16 @@ fn with_stems(
         let out = given_up.map(|i| forks.remove(i));
         // What a refused attempt took is not held against the next.
         let mut spent = *work;
-        let placed = choose(measured, &forks, apart, &mut spent);
-        if let (Some(i), Some(out)) = (given_up, out) {
-            forks.insert(i, out);
-        }
+        let placed = choose(measured, forks, apart, &mut spent);
         if placed.as_ref().is_ok_and(passes) {
             *work = spent;
             return placed;
         }
+        if let (Some(i), Some(out)) = (given_up, out) {
+            forks.insert(i, out);
+        }
     }
+    forks.clear();
     choose(measured, &[], apart, work)
 }
 
@@ -4191,22 +4253,28 @@ fn turn_up(arrangement: &Arrangement, plans: &mut [Plan<'_>]) {
     }
 }
 
-/// The crossings of different lines, and the legs of all of them.
+/// The crossings of different lines, and the legs of all of them. Lines of one stem do not
+/// cross where they part.
 fn shape_of(placed: &Placed) -> (usize, usize) {
+    let stem = |item: &Item| {
+        let edge = placed.scene().edges.get(item.edge?)?;
+        edge.trunk
+    };
     let legs: Vec<_> = placed
         .scene()
         .items
         .iter()
         .filter(|i| i.role == Role::Segment)
-        .map(|i| (i.edge, i.rect))
+        .map(|i| ((i.edge, stem(i)), i.rect))
         .collect();
     let level = |r: Rect| sub(i64::from(r.x1), r.x0.into()) >= sub(i64::from(r.y1), r.y0.into());
     let crossings = legs
         .iter()
         .enumerate()
         .flat_map(|(n, a)| legs.iter().skip(n.saturating_add(1)).map(move |b| (a, b)))
-        .filter(|((edge, a), (other, b))| {
+        .filter(|(((edge, stem), a), ((other, of), b))| {
             edge != other
+                && (stem.is_none() || stem != of)
                 && level(*a) != level(*b)
                 && a.x0 < b.x1
                 && b.x0 < a.x1
