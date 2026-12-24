@@ -162,6 +162,9 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- `--geometry` lists the route of an edge with a `from_head` from the border of the box it leaves,
+  and no longer from the base of that head
+  ([#309](https://github.com/tympan-dev/tympan/issues/309)).
 - Two lines of one label, title or note could overlap by a fraction of a unit where marks
   stacked over a capital stood under a stroke reaching below the line: lines were kept apart by
   the ink the font draws, not as painted with heights fitted to the grid
