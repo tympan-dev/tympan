@@ -260,6 +260,42 @@ fn an_edge_is_drawn_and_its_route_listed() {
     assert_eq!(x(1), rect("b", "x"));
 }
 
+/// A route is reported from border to border, whatever heads its line has: one straight, one
+/// with bends, one from below, and one with a head only where it leaves.
+#[test]
+fn a_route_with_a_head_at_each_end_is_listed_from_border_to_border() {
+    let fixture = "crates/tympan-engine/tests/fixtures/heads-at-both-ends.toml";
+    let (status, out) = tympan(&root(), &["check", fixture, "--geometry"]);
+    let report = report(&out);
+    assert_eq!(status, 0, "{report}");
+    let geometry = &report["geometry"];
+    let number = |v: &serde_json::Value| v.as_f64().unwrap();
+    let on_border = |id: &str, point: &serde_json::Value| {
+        let items = geometry["items"].as_array().unwrap();
+        let rect = &items.iter().find(|i| i["id"] == id).unwrap()["rect"];
+        let (x, y) = (number(&point[0]), number(&point[1]));
+        let (x0, y0) = (number(&rect["x"]), number(&rect["y"]));
+        let (x1, y1) = (x0 + number(&rect["width"]), y0 + number(&rect["height"]));
+        let across = x0 <= x && x <= x1 && (y == y0 || y == y1);
+        across || y0 <= y && y <= y1 && (x == x0 || x == x1)
+    };
+    let ends = [
+        ("straight", "desk", "shelf"),
+        ("bent", "desk", "store"),
+        ("upright", "store", "shelf"),
+        ("leaving", "desk", "hall"),
+    ];
+    let routes = geometry["routes"].as_array().unwrap();
+    assert_eq!(routes.len(), ends.len());
+    for (id, from, to) in ends {
+        let route = routes.iter().find(|r| r["id"] == id).unwrap();
+        let points = route["points"].as_array().unwrap();
+        assert!(on_border(from, &points[0]), "{id} leaves at {}", points[0]);
+        let last = points.last().unwrap();
+        assert!(on_border(to, last), "{id} arrives at {last}");
+    }
+}
+
 /// The gallery figures draw completely, and no route steps by less than its bends can show.
 #[test]
 fn every_gallery_figure_is_drawn_without_tiny_jogs() {

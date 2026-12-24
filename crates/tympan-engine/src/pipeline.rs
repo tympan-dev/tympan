@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use tympan_export::{SvgOptions, svg};
-use tympan_kernel::{Item, Role, Scene, admit, check};
+use tympan_kernel::{Item, Rect, Role, Scene, admit, check};
 use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
@@ -985,24 +985,33 @@ fn id_prefix(source: &[u8], digest: &str, theme: &str) -> String {
     format!("t{hash:016x}")
 }
 
-/// The drawn line stops under its arrowhead, but an author reasons about where the edge arrives:
-/// the box's border, which is where the route's last segment item ends.
+/// The drawn line stops under its arrowheads, but an author reasons about where the edge leaves
+/// and arrives: the borders of the boxes, which is where the route's first and last segment items
+/// end.
 fn reach_the_border(points: &mut [[Units; 2]], first: usize, items: &[Item]) {
-    let legs = points.len().saturating_sub(1);
-    let Some(leg) = legs
-        .checked_sub(1)
-        .and_then(|last| items.get(first.saturating_add(last)))
-        .filter(|item| item.role == Role::Segment)
-    else {
+    let Some(last) = points.len().checked_sub(2) else {
         return;
     };
-    let [.., from, tip] = points else { return };
-    let (axis, low, high) = if from[1].0 == tip[1].0 {
-        (0, leg.rect.x0, leg.rect.x1)
-    } else {
-        (1, leg.rect.y0, leg.rect.y1)
+    let leg = |number: usize| {
+        let item = items.get(first.saturating_add(number))?;
+        (item.role == Role::Segment).then_some(item.rect)
     };
-    if let (Some(&Units(start)), Some(end)) = (from.get(axis), tip.get_mut(axis)) {
+    if let ([.., next, end], Some(leg)) = (&mut *points, leg(last)) {
+        stretch(end, *next, leg);
+    }
+    if let ([end, next, ..], Some(leg)) = (points, leg(0)) {
+        stretch(end, *next, leg);
+    }
+}
+
+/// Moves the end of a line, away from the point before it, to where its leg ends.
+fn stretch(end: &mut [Units; 2], next: [Units; 2], leg: Rect) {
+    let (axis, low, high) = if next[1].0 == end[1].0 {
+        (0, leg.x0, leg.x1)
+    } else {
+        (1, leg.y0, leg.y1)
+    };
+    if let (Some(&Units(start)), Some(end)) = (next.get(axis), end.get_mut(axis)) {
         *end = Units(if end.0 >= start { high } else { low });
     }
 }
