@@ -159,10 +159,12 @@ it is set in: the scripts and fraction parts of math are not counted.
   with its id, and every grid's column widths, row heights and gaps, so an agent can reason about
   positions without rendering. It is off by default to
   keep reports small, and is absent unless asked for:
-  `"geometry": { "items": [ { "id", "role", "rect", "slot" } ], "routes": [ { "id", "points" } ], "grids": [ { "id", "columns", "column_gaps", "rows", "row_gaps" } ] }`,
+  `"geometry": { "items": [ { "id", "role", "rect", "slot" } ], "routes": [ { "id", "points", "stem" } ], "grids": [ { "id", "columns", "column_gaps", "rows", "row_gaps" } ] }`,
   where a rectangle is `{ "x", "y", "width", "height" }`, a point `[x, y]`, `role` one of `box`,
   `label`, `segment`, `mark`, and `slot` is `null` for all but labels. A grid's `id` is its
   container's, or `null` for the figure's; its sizes are what the keys of the same kind fix.
+  A route's `stem` is there only where it runs as one line with others (a `trunk` or a fork)
+  and names the first of them.
 - **A drawing plan on request.** `check --plan` adds `plan`, how to draw the figure in another app:
   absent unless asked for, `null` unless the report is `ok`, and otherwise an object with a
   `schema` of its own ([plan RFC](2026-12-24-drawing-plan.md)).

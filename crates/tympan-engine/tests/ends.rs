@@ -74,8 +74,7 @@ fn codes(source: &str) -> Vec<String> {
 #[test]
 fn end_labels_find_clear_places() {
     assert_eq!(codes(RECORDS), [""; 0]);
-    // `ack` stands nearer the head of the other line than its own line, which is said.
-    assert_eq!(codes(PORTS), ["W018"]);
+    assert_eq!(codes(PORTS), [""; 0]);
 }
 
 #[test]

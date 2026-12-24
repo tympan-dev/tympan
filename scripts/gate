@@ -36,13 +36,25 @@ audit_log=$(mktemp)
     cd tests/audit && cargo tauten check
 ) >"$audit_log" 2>&1 &
 audit=$!
-trap 'pkill -P "$audit" 2>/dev/null || true; kill "$audit" 2>/dev/null || true; rm -f "$audit_log" "$audit_log.linted" "$audit_log.failed"' EXIT
+half_log=$(mktemp); half=
+trap '[ -z "$half" ] || { pkill -P "$half" 2>/dev/null || true; kill "$half" 2>/dev/null || true; }; rm -f "$half_log"; pkill -P "$audit" 2>/dev/null || true; kill "$audit" 2>/dev/null || true; rm -f "$audit_log" "$audit_log.linted" "$audit_log.failed"' EXIT
 
 step "dependency policy (offline)"; cargo deny --offline check
 step "fmt";                         cargo fmt --all -- --check
 step "clippy";                      cargo clippy --workspace --all-targets --locked -- -D warnings
 while kill -0 "$audit" 2>/dev/null && ! [ -e "$audit_log.linted" ]; do sleep 1; done
-step "tests";                       cargo test --workspace --locked
+# Built first, then run in two halves side by side: the binary's own tests, which draw whole figures,
+# and everything else. Both must pass, and both are run to their end and printed.
+step "tests"
+cargo test -p tympan --locked --no-run
+cargo test --workspace --exclude tympan --locked --no-run
+cargo test -p tympan --locked >"$half_log" 2>&1 &
+half=$!
+halves=0; cargo test --workspace --exclude tympan --locked || halves=$?
+wait "$half" || halves=$?
+half=
+cat "$half_log"
+[ "$halves" -eq 0 ] || { printf '\nthe tests failed (%s)\n' "$halves"; exit 1; }
 step "tauten check (baseline must stay empty)"
 cargo tauten check
 python3 - <<'PY'

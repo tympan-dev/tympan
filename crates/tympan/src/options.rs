@@ -241,7 +241,7 @@ pub const KIT_CHECK: Cmd = Cmd {
 pub const SCHEMA: Cmd = Cmd {
     name: "schema",
     usage: "schema figure|kit|plan",
-    short: "the JSON Schema of a figure, a kit or a plan",
+    short: "the JSON Schema of each format",
     about: "Print the JSON Schema of a figure, a kit's kit.toml or a drawing plan.",
     options: &[],
     example: "schema figure",

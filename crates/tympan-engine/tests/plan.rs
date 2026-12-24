@@ -368,6 +368,42 @@ color = "iris"
     assert_eq!(plan["must_know"]["head"], serde_json::json!(["triangle"]));
 }
 
+/// Lines that leave one box as one share it without a `trunk` in the source.
+#[test]
+fn a_fork_is_shared_like_a_trunk() {
+    let (outcome, plan) = of(r#"[figure]
+areas = """
+.     desk   .
+shelf repair sale
+"""
+[box]
+desk = { label = "Desk" }
+shelf = { label = "Shelf" }
+repair = { label = "Repair", color = "jade" }
+sale = { label = "Sale" }
+[[edge]]
+from = "desk"
+to = "shelf"
+[[edge]]
+from = "desk"
+to = "repair"
+[[edge]]
+from = "desk"
+to = "sale"
+"#);
+    assert!(outcome.report.ok());
+    let steps = plan["steps"].as_array().unwrap();
+    let lines: Vec<_> = steps.iter().filter(|s| s["draw"] == "line").collect();
+    assert_eq!(lines.len(), 3);
+    for line in lines {
+        let shared = line["shared"].as_array().unwrap();
+        assert_eq!(shared.len(), 1);
+        assert_eq!(shared[0]["end"], "from");
+        assert_eq!(shared[0]["with"].as_array().unwrap().len(), 2);
+        assert!(shared[0]["until"].is_array() && shared[0]["color"].is_string());
+    }
+}
+
 #[test]
 fn exceptions_and_crossings_are_named() {
     let (outcome, plan) = of(r#"[figure]
