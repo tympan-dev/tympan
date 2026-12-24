@@ -10,8 +10,8 @@ changes only when the facts change.
 | Constants `SUBUNITS_PER_UNIT`, `CANVAS_LIMIT_UNITS`, `COORD_LIMIT`, `SCALE_LIMIT` and the overflow bounds between them | Checked by the compiler (constant assertions in `src/lib.rs`) |
 | `geom`: `Rect` and its predicates | **Proved** (below). Also tested: unit tests, and every predicate against its point-wise definition for all pairs of rectangles on a small grid |
 | `scene`: the types and `admit` | **Proved** (below). Also tested: one case per refusal |
-| `check`: the box and label rules (G001 to G005) and exceptions (A001) | **Proved** sound: no violation goes unreported (below). The findings of G001 to G005 for items, and of G006 to G009 (the `route` row), are also proved **real**, with the right `dx` and `dy` (T1c, below); that no exception covers a finding, that none is reported twice and that A001 is right are tested only: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
-| `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke. Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart reaches it, at its own size and again on the snapped grid. Tested only: that the chart stage hands the kernel every line it draws, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill; and the amounts a G013 message gives |
+| `check`: the box and label rules (G001 to G005) and exceptions (A001) | **Proved** sound: no violation goes unreported (below). The findings of G001 to G005 for items, and of the route and stroke rules (the next rows), are also proved **real**, with the right `dx` and `dy` (T1c, below); that no exception covers a finding, that none is reported twice and that A001 is right are tested only: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
+| `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke, and every finding the stroke rules append is real (T1c, below). Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart reaches it, at its own size and again on the snapped grid. Tested only: that the chart stage hands the kernel every line it draws, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill; and the amounts a G013 message gives |
 | `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported, and every finding the route rules append is real, with the right `dx` and `dy` (T1c, below). Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is tested only |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | **Proved** (T5, below). Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
@@ -56,7 +56,7 @@ order; a group and an item in the order the rule reports them):
 | `check_sound_stroke_canvas` | every point of a stroke's ink is inside the canvas |
 | `check_sound_stroke_parent` | every point of the ink of a stroke that belongs to a box is inside the box's `slot` |
 
-**And the findings of the box, label and route rules are real** (T1c). For a
+**And the findings of the box, label, route and stroke rules are real** (T1c). For a
 well-formed scene, every finding that the rule function appends makes the claim of its rule in
 [`Exact.lean`](../../proofs/Proofs/Exact.lean): the fault it names is there, and `dx` and `dy`
 are its amounts.
@@ -72,7 +72,11 @@ are its amounts.
 | `edge_overlap_exact`, `edge_over_label_exact` | G007, G008 | `INK_GAP` less the signed gap; for G008 to the label's room |
 | `route_broken_exact` | G009 | the shared width and height where a route meets itself, and zero otherwise |
 
-`check_routes_exact` says the same of everything `check_routes` appends.
+| `outside_canvas_strokes_exact`, `outside_parent_strokes_exact` | G001, G002 for a chart's lines | none: a stroke of the group leaves the canvas, or the slot of its box |
+| `strokes_on_exact`, `on_labels_exact` | G013 | none: a stroke of the group comes within `INK_GAP` of the label's room |
+
+`check_routes_exact` and `check_strokes_exact` say the same of everything `check_routes` and
+`check_strokes` append.
 
 These speak of the rule functions, before the exceptions are applied: the step from them to the
 findings of `check` (`CheckExact`) waits for the other families.
@@ -80,7 +84,9 @@ findings of `check` (`CheckExact`) waits for the other families.
 **What a real finding is real of.** All theorems speak of the scene as it is given to the kernel,
 whose ink is rounded outward to whole sub-units. A finding is real there. On paper it can be too
 strict by up to that rounding: two things a finding holds to be too near can be, before the
-rounding, just far enough apart.
+rounding, just far enough apart. In the same way a finding about a stroke is real of the square
+of its half width swept along it, which reaches further at its ends and corners than a butt or
+round end that is drawn.
 
 For routes (T3), with the same exception clause. Two rectangles are *parted* (`Parted c`) when
 one of them has no area or at least `c` lies between them on some axis; a segment or mark is
@@ -108,7 +114,7 @@ when the label's rectangle has area and some such point is within the gap.
 The statements are about item indexes and do not mention the code. `is_ancestor_spec` says the
 kernel's ancestor test is the transitive closure of `parent` on a well-formed scene.
 
-Not covered: that a finding of a chart's line is never false (T1c); `crossings`.
+Not covered: `crossings`.
 
 ### Pixel snapping
 
