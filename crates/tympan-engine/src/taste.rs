@@ -11,7 +11,7 @@ use tympan_layout::ROUTING_LIMIT;
 use tympan_model::diag::{Code, Diagnostic, Edit, Fix, Severity, Size, Units};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::{Align, Figure};
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{ItemRef, Name, RowPart};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 use tympan_model::span::Span;
@@ -57,8 +57,10 @@ fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i64> {
                 .box_named(name)
                 .is_some_and(|b| b.container.is_some())
         };
-        matches!(what, Some(ItemRef::Figure))
-            || matches!(what, Some(ItemRef::BoxLabel(name)) if container(name))
+        matches!(
+            what,
+            Some(ItemRef::Figure | ItemRef::Row(_, _, RowPart::Keys))
+        ) || matches!(what, Some(ItemRef::BoxLabel(name)) if container(name))
     };
     placed
         .drawing()

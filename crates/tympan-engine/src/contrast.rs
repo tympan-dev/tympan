@@ -110,6 +110,10 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
         ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
             figure.box_named(name).map(|b| b.label.span)
         }
+        ItemRef::Row(name, row, part) => figure
+            .box_named(name)
+            .and_then(|b| b.table.as_ref()?.word(row, *part))
+            .map(|(_, at)| at.span),
         ItemRef::Edge(n)
         | ItemRef::EdgeLabel(n)
         | ItemRef::EdgeMark(n)

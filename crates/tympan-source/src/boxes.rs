@@ -13,9 +13,11 @@ use tympan_model::figure::{
 use tympan_model::geom::{Insets, Point};
 use tympan_model::id::Name;
 use tympan_model::span::Located;
+use tympan_model::table::Table as Rows;
 
 use crate::areas::{self, Picture};
 use crate::read::{Field, Least, Table};
+use crate::rows;
 use crate::sink::{Sink, plural, quote};
 
 const GRID_KEYS: [&str; 7] = [
@@ -28,8 +30,9 @@ const GRID_KEYS: [&str; 7] = [
     "padding",
 ];
 const FIGURE_KEYS: [&str; 6] = ["title", "alt", "kit", "theme", "target", "math"];
-const BOX_KEYS: [&str; 14] = [
+const BOX_KEYS: [&str; 15] = [
     "label",
+    "table",
     "note",
     "symbol",
     "color",
@@ -330,6 +333,49 @@ fn heading(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<Heading>> {
     Some(Located::new(value, field.node.span, field.path))
 }
 
+/// The keys a table does not take, each with why.
+const NOT_OF_A_TABLE: [(&str, &str); 6] = [
+    ("areas", "a box is a table or holds other boxes, not both"),
+    ("note", "a table has a head and rows, and no second text"),
+    ("symbol", "a table has a head and rows, and no symbol"),
+    ("shape", "a table is a rectangle"),
+    ("style", "the look of a table is [table] of the kit"),
+    ("text", "the look of a table is [table] of the kit"),
+];
+
+/// The rows of a box with `table`, and what such a box does not take.
+fn tabled(
+    sink: &mut Sink,
+    source: &str,
+    table: &Table<'_, '_>,
+    field: &Field<'_, '_>,
+    decl: &BoxDecl,
+) -> Option<Rows> {
+    for (key, why) in NOT_OF_A_TABLE {
+        if let Some(field) = table.get(key) {
+            table.error(sink, Code::S003, &field, || {
+                format!("`{key}` does not go with `table` in {}: {why}.", table.path)
+            });
+        }
+    }
+    if decl.label.value.contains('\n')
+        && let Some(field) = table.get("label")
+    {
+        table.error(sink, Code::S013, &field, || {
+            format!("{} is the head of a table, which is one line.", field.path)
+        });
+    }
+    if field.node.value.as_str().is_none() {
+        table.wrong_type(sink, field, "a string, one row to a line");
+        return None;
+    }
+    // What might answer the findings is asked for apart (`crate::repairs`).
+    let mut repairs = Vec::new();
+    let id = decl.name.value.as_str();
+    let span = field.node.span;
+    Some(rows::read(sink, &mut repairs, source, span, id))
+}
+
 /// A `[box.<id>]` table, and its picture when it is a container.
 pub(crate) fn declared(
     sink: &mut Sink,
@@ -349,14 +395,22 @@ pub(crate) fn declared(
             )
         })
     });
-    let label = table
-        .require(sink, "label", "the text of the box")
-        .and_then(|field| {
-            let text = table.text(sink, &field)?;
-            Some(Located::new(text.to_owned(), field.node.span, field.path))
-        });
+    // A table is headed by its id where it has no label.
+    let rows = table.get("table");
+    let label = if rows.is_some() {
+        table.get("label")
+    } else {
+        table.require(sink, "label", "the text of the box")
+    };
+    let label = label.and_then(|field| {
+        let text = table.text(sink, &field)?;
+        Some(Located::new(text.to_owned(), field.node.span, field.path))
+    });
     let label = label.unwrap_or_else(|| Located::new(id, table.span, table.path_of("label")));
     let mut decl = BoxDecl::new(Located::new(name, table.span, table.path.clone()), label);
+    if let Some(field) = rows {
+        decl.table = tabled(sink, grids.source, table, &field, &decl);
+    }
     decl.note = table.string(sink, "note");
     decl.symbol = table.optional_name(sink, "symbol");
     decl.color = table.color(sink);
@@ -404,6 +458,13 @@ pub(crate) fn declared(
             for key in GRID_KEYS.iter().chain(&["heading"]) {
                 if let Some(field) = table.get(key) {
                     table.error(sink, Code::S003, &field, || {
+                        if *key == "rows" && field.node.value.as_str().is_some() {
+                            return format!(
+                                "`rows` is the row sizes of a container; the rows of a table are \
+                                 written in {}.table.",
+                                table.path
+                            );
+                        }
                         format!(
                             "`{key}` applies only to a container, and {} has no `areas`; add \
                              `areas` or remove the key.",

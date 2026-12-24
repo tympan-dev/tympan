@@ -32,6 +32,7 @@ mod inside;
 mod json;
 mod number;
 mod read;
+mod rows;
 mod sequence;
 mod sink;
 mod structure;
@@ -107,8 +108,8 @@ pub fn parse_with(
     structure::figure(sink, text, &root, file_name, data)
 }
 
-/// The rewrites that might answer the findings [`parse`] has of a sequence's `steps`, for the
-/// caller to try. Empty for any other figure.
+/// The rewrites that might answer the findings [`parse`] has of a sequence's `steps` or of the
+/// `table` of a box, for the caller to try. Empty for a chart.
 #[must_use]
 pub fn repairs(file_name: &str, bytes: &[u8]) -> Vec<Repair> {
     let Some(text) = std::str::from_utf8(bytes)
