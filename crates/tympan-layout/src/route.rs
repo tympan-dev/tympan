@@ -226,8 +226,21 @@ enum Trunk {
     Named(Name),
     /// A fork: the box it leaves, and the row if it leaves one.
     Fork(Name, Option<String>),
-    /// Rows that refer to one row, and end in one head there: whether that allows none.
-    Row(Name, String, bool),
+    /// A join: the box it arrives at.
+    Join(Name),
+    /// Lines that arrive at one row.
+    Row(Arrival),
+}
+
+/// What lines that arrive at one row must have in common to do so as one: all that is drawn of
+/// their last stretch.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Arrival {
+    to: Name,
+    row: String,
+    style: Option<Name>,
+    /// The head's name, if the figure names a head or none.
+    head: Option<Option<&'static str>>,
 }
 
 impl Plan<'_> {
@@ -879,20 +892,35 @@ fn plans<'a>(
         };
         edges.iter().filter(over).count()
     };
-    // How many rows refer to one row by one head: more than one run as one line at that end.
-    let to_row = |edge: &EdgeDecl| {
-        let none = edge
-            .to_head
-            .as_ref()
-            .is_some_and(|h| h.value == Some(HeadKind::One));
-        let row = edge.row(true).filter(|_| edge.by_row)?;
-        Some(Trunk::Row(edge.to.value.clone(), row.to_owned(), none))
+    // The lines that arrive at each row alike: more than one run as one at that end. Labelled
+    // lines of different colours are different things, and then none of them does.
+    let to_row = |number: usize, edge: &EdgeDecl| {
+        let told = edge.from_port.is_some()
+            || edge.to_port.is_some()
+            || edge.lane.is_some()
+            || edge.via.is_some()
+            || edge.trunk.is_some()
+            || forks.iter().any(|f| f.edges.contains(&number));
+        let row = edge.row(true).filter(|_| !told)?;
+        Some(Arrival {
+            to: edge.to.value.clone(),
+            row: row.to_owned(),
+            style: edge.style.as_ref().map(|s| s.value.clone()),
+            head: (edge.to_head.as_ref()).map(|h| h.value.map(HeadKind::name)),
+        })
     };
-    let mut joined: BTreeMap<Trunk, usize> = BTreeMap::new();
-    for trunk in edges.iter().filter_map(to_row) {
-        let n = joined.entry(trunk).or_insert(0);
-        *n = n.saturating_add(1);
+    let mut arriving: BTreeMap<Arrival, Vec<&EdgeDecl>> = BTreeMap::new();
+    for (number, edge) in edges.iter().enumerate() {
+        if let Some(arrival) = to_row(number, edge) {
+            arriving.entry(arrival).or_default().push(edge);
+        }
     }
+    arriving.retain(|_, lines| {
+        let line = |edge: &EdgeDecl| edge_color(measured, edge).map(|c| c.line);
+        let labelled = lines.iter().any(|edge| edge.label.is_some());
+        let first = lines.first().map(|edge| line(edge));
+        lines.len() > 1 && (!labelled || lines.iter().all(|edge| Some(line(edge)) == first))
+    });
     let (lane_loops, mut taken) = loop_corners(measured);
     let mut found = Vec::new();
     let mut plans = Vec::new();
@@ -1066,8 +1094,7 @@ fn plans<'a>(
         if let Some(fork) = fork_of {
             ways.retain(|w| {
                 matches!(w.shape, Shape::Straight | Shape::Channel(_))
-                    && w.leave == fork.side
-                    && w.enter == opposite(fork.side)
+                    && (w.leave, w.enter) == fork.sides()
             });
         }
         let routed = !ways.is_empty();
@@ -1092,8 +1119,11 @@ fn plans<'a>(
             trunk: match (&decl.trunk, fork_of) {
                 _ if apart.contains(&number) => None,
                 (Some(t), _) => Some(Trunk::Named(t.value.clone())),
-                (None, Some(fork)) => Some(Trunk::Fork(fork.from.clone(), fork.row.clone())),
-                (None, None) => to_row(decl).filter(|t| joined.get(t).is_some_and(|&n| n > 1)),
+                (None, Some(fork)) if fork.joins => Some(Trunk::Join(fork.at.clone())),
+                (None, Some(fork)) => Some(Trunk::Fork(fork.at.clone(), fork.row.clone())),
+                (None, None) => to_row(number, decl)
+                    .filter(|arrival| arriving.contains_key(arrival))
+                    .map(Trunk::Row),
             },
             grid,
             outer: (a, b),
@@ -2739,7 +2769,9 @@ fn geometry(
             // A straight line has its label at the end a Z would.
             // A branch of a fork is labelled on its drop, where it is by itself.
             let branch = matches!(plan.trunk, Some(Trunk::Fork(..)));
-            let target = branch || label_end(way, count).unwrap_or(count[0] > count[1]);
+            // And of a join on the leg from its source.
+            let joins = matches!(plan.trunk, Some(Trunk::Join(_) | Trunk::Row(_)));
+            let target = branch || !joins && label_end(way, count).unwrap_or(count[0] > count[1]);
             let pen = plan.pen;
             // The source is on the low side when the route leaves east or south.
             let side = if target { way.enter } else { way.leave };

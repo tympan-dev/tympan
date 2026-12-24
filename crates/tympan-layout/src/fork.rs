@@ -14,6 +14,9 @@
 //! Edges from different rows of a table are different lines and stay apart; those from one row
 //! are a fork by the same rule, to the left or right, where a row takes lines.
 //!
+//! Two or more edges that arrive at one box are a join by the same rules, read from that end; the
+//! diamond has no counterpart there. An edge that could be in both is the fork's.
+//!
 //! A box that stands beside all of its targets, tall or wide enough to reach each by a straight
 //! line, keeps those straight lines: a stem would only bend them. That is known once it is
 //! placed, so here such a fork is only marked.
@@ -23,22 +26,41 @@ use std::collections::{BTreeMap, BTreeSet};
 use tympan_model::figure::{Area, EdgeDecl, Figure, Side};
 use tympan_model::id::Name;
 
-/// The edges of one box that leave it as one line.
+/// The edges of one box that leave it, or arrive at it, as one line.
 pub(crate) struct Fork {
-    /// The box they leave.
-    pub from: Name,
+    /// The box they have in common.
+    pub at: Name,
     /// The row they leave, if they leave one.
     pub row: Option<String>,
-    /// The side they leave it by; each enters its target by the opposite one.
+    /// Whether they arrive there: a join, which is a fork read from its other end.
+    pub joins: bool,
+    /// The side of that box they use; each uses the opposite one of its other box.
     pub side: Side,
-    /// Whether the box covers a row (or column) of every target, so that straight lines to
+    /// Whether the box covers a row (or column) of every other box, so that straight lines to
     /// all of them may exist.
     pub beside: bool,
     /// Their numbers in the file.
     pub edges: BTreeSet<usize>,
 }
 
-/// What edges leave: a box, or one row of it.
+impl Fork {
+    /// The sides its edges leave and enter by.
+    pub(crate) fn sides(&self) -> (Side, Side) {
+        let other = match self.side {
+            Side::N => Side::S,
+            Side::E => Side::W,
+            Side::S => Side::N,
+            Side::W => Side::E,
+        };
+        if self.joins {
+            (other, self.side)
+        } else {
+            (self.side, other)
+        }
+    }
+}
+
+/// Where edges meet: a box, or one row of it.
 type Source<'a> = (&'a Name, Option<&'a str>);
 
 /// The side of `a` that the boxes `b` all stand beyond, starting level with one another.
@@ -72,26 +94,55 @@ fn level(a: &Area, b: &Area, side: Side) -> bool {
     from < start.saturating_add(size) && start < from.saturating_add(long)
 }
 
-/// The forks of a figure, by the name of the box they leave. `colour` is what an edge's line is
-/// drawn in, and `decides` whether a box is one that takes one of its ways.
+/// The forks of a figure, by the name of the box they leave, and then its joins, by the name of
+/// the box they arrive at. `colour` is what an edge's line is drawn in, and `decides` whether a
+/// box is one that takes one of its ways. An edge that could be in a fork and in a join is the
+/// fork's.
 pub(crate) fn find<'a, C: PartialEq>(
     figure: &'a Figure,
     grids: &[(Option<&'a Name>, &'a [Area])],
     colour: impl Fn(&EdgeDecl) -> C,
     decides: impl Fn(&Name) -> bool,
 ) -> Vec<Fork> {
-    let mut leaving: BTreeMap<Source<'_>, Vec<(usize, &EdgeDecl)>> = BTreeMap::new();
+    let mut found = shared(figure, grids, &colour, &decides, None);
+    let taken: BTreeSet<usize> = found.iter().flat_map(|f| f.edges.clone()).collect();
+    found.extend(shared(figure, grids, &colour, &|_| false, Some(&taken)));
+    found
+}
+
+/// The forks, or, given the edges that are in one, the joins of the others.
+fn shared<'a, C: PartialEq>(
+    figure: &'a Figure,
+    grids: &[(Option<&'a Name>, &'a [Area])],
+    colour: &impl Fn(&EdgeDecl) -> C,
+    decides: &impl Fn(&Name) -> bool,
+    forked: Option<&BTreeSet<usize>>,
+) -> Vec<Fork> {
+    let joins = forked.is_some();
+    let far = |edge: &'a EdgeDecl| {
+        if joins {
+            &edge.from.value
+        } else {
+            &edge.to.value
+        }
+    };
+    let mut meeting: BTreeMap<Source<'_>, Vec<(usize, &EdgeDecl)>> = BTreeMap::new();
     for (number, edge) in figure.edges.iter().enumerate() {
         let told = edge.from_port.is_some()
             || edge.to_port.is_some()
             || edge.lane.is_some()
             || edge.via.is_some()
             || edge.trunk.is_some();
-        if !told && edge.from.value != edge.to.value {
-            leaving
-                .entry((&edge.from.value, edge.row(false)))
-                .or_default()
-                .push((number, edge));
+        // What arrives at one row is one line wherever it comes from; see `route.rs`.
+        let other = joins && edge.row(true).is_some()
+            || forked.is_some_and(|forked| forked.contains(&number));
+        if !told && !other && edge.from.value != edge.to.value {
+            let near = if joins {
+                (&edge.to.value, None)
+            } else {
+                (&edge.from.value, edge.row(false))
+            };
+            meeting.entry(near).or_default().push((number, edge));
         }
     }
     let drawn = |edge: &EdgeDecl| {
@@ -102,38 +153,39 @@ pub(crate) fn find<'a, C: PartialEq>(
         )
     };
     let mut forks = Vec::new();
-    for ((from, row), edges) in leaving {
+    for ((at, row), edges) in meeting {
         let Some(&(_, first)) = edges.first() else {
             continue;
         };
-        let grid = figure.parent_of(from);
+        let grid = figure.parent_of(at);
         let Some(&(_, areas)) = grids.iter().find(|(c, _)| *c == grid) else {
             continue;
         };
         let area = |name: &Name| areas.iter().find(|a| &a.name == name);
-        let targets: BTreeSet<&Name> = edges.iter().map(|(_, e)| &e.to.value).collect();
+        let others: BTreeSet<&Name> = edges.iter().map(|&(_, e)| far(e)).collect();
         if edges.len() < 2
-            || targets.len() < edges.len()
+            || others.len() < edges.len()
             || edges.iter().any(|(_, e)| drawn(e) != drawn(first))
-            || targets.iter().any(|t| figure.parent_of(t) != grid)
+            || others.iter().any(|t| figure.parent_of(t) != grid)
         {
             continue;
         }
-        let Some(a) = area(from) else { continue };
-        let found: Vec<&Area> = targets.iter().filter_map(|t| area(t)).collect();
-        if found.len() < targets.len() {
+        let Some(a) = area(at) else { continue };
+        let found: Vec<&Area> = others.iter().filter_map(|t| area(t)).collect();
+        if found.len() < others.len() {
             continue;
         }
         let labelled = edges.iter().any(|(_, e)| e.label.is_some());
-        if labelled && !decides(from) && edges.iter().any(|(_, e)| colour(e) != colour(first)) {
+        if labelled && !decides(at) && edges.iter().any(|(_, e)| colour(e) != colour(first)) {
             continue;
         }
-        let at_rows = row.is_some() || edges.iter().any(|(_, e)| e.row(true).is_some());
+        let at_rows = (edges.iter()).any(|(_, e)| e.from_row.is_some() || e.to_row.is_some());
         let beyond = side_of(a, &found);
         if let Some(side) = beyond.filter(|side| !at_rows || matches!(side, Side::E | Side::W)) {
             forks.push(Fork {
-                from: from.clone(),
+                at: at.clone(),
                 row: row.map(str::to_owned),
+                joins,
                 side,
                 beside: found.iter().all(|t| level(a, t, side)),
                 edges: edges.iter().map(|&(number, _)| number).collect(),
