@@ -228,6 +228,7 @@ codes! {
     W017 = Taste 17 "A straight line off the middle of a box.";
     W018 = Taste 18 "A line crowds words that are not its own.";
     W019 = Taste 19 "A total stacked on its own parts.";
+    W020 = Taste 20 "A range inside another, or round one, without a name.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";

@@ -12,6 +12,10 @@ on Linux x86_64 only.
   spaces it in `[sequence]`. One with activation bars (which a reply closes), groups, notes or
   gaps is read and checked but not drawn yet, so it is never `ok`
   ([#40](https://github.com/tympan-dev/tympan/issues/40)).
+- Ranges between columns may lie inside one another, up to three, as the likeliest 5 in 10 inside
+  a wider 8 in 10: drawn widest first, each a step deeper in one hue. Ranges that cross are still
+  refused, now with the row, and W020 tells of one among them that has no name
+  ([#284](https://github.com/tympan-dev/tympan/issues/284)).
 
 ### Fixed
 

@@ -6,9 +6,34 @@
 use tympan_model::chart::Ranged;
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::geom::{Point, Rect};
-use tympan_model::kit::Rgb8;
+use tympan_model::kit::{ColorRole, Rgb8};
 
-use super::{At, FINE_LINE, GRID, Obstacles, Set, Sheet, Spot, U, down, grown};
+use super::{At, FINE_LINE, GRID, Obstacles, Set, Sheet, Spot, U, area, down, grown, mix};
+
+/// The fills of `steps` ranges inside one another, the widest first: even steps from the paper to
+/// the deepest tint that quiet text can be read on, which a range by itself has.
+#[must_use]
+pub fn tints(paper: Rgb8, hue: ColorRole, steps: usize) -> Vec<Rgb8> {
+    let of = u32::try_from(steps).unwrap_or(1).max(1);
+    let step = |n: u32| area::TINT.saturating_mul(n).div_euclid(of);
+    (1..=of).map(|n| mix(paper, hue.line, step(n))).collect()
+}
+
+/// The ranges that hold range `n`, the narrowest first.
+pub(super) fn holders(ranges: &[Ranged], n: usize) -> impl Iterator<Item = usize> + '_ {
+    let up = |n: usize| ranges.get(n).and_then(|r| r.inside);
+    std::iter::successors(up(n), move |&n| up(n))
+}
+
+/// The step of range `n` among those inside one another, the widest having none before it, and
+/// how many steps there are from the widest to the narrowest in it.
+pub(super) fn step(ranges: &[Ranged], n: usize) -> (usize, usize) {
+    let widest = |n: usize| holders(ranges, n).last().unwrap_or(n);
+    let deep = |n: usize| holders(ranges, n).count();
+    let of = (0..ranges.len()).filter(|&m| widest(m) == widest(n));
+    let most = of.map(deep).max().unwrap_or(0);
+    (deep(n), most.saturating_add(1))
+}
 
 /// An unbroken run of a range: its upper edge and its lower, a point of each at every row.
 pub(super) struct Run {
@@ -45,12 +70,13 @@ pub(super) fn runs(
 
 impl Run {
     /// What is drawn: the fill, or for a row with none beside it, which has no width to fill, an
-    /// upright line.
-    pub(super) fn op(&self, fill: Rgb8, line: Rgb8, group: usize) -> Op {
+    /// upright line, the heavier the more ranges hold this one.
+    pub(super) fn op(&self, fill: Rgb8, line: Rgb8, group: usize, held: usize) -> Op {
+        let heavier = i32::try_from(held).unwrap_or(0).saturating_add(1);
         let kind = match (self.upper.as_slice(), self.lower.as_slice()) {
             ([high], [low]) => OpKind::Line {
                 points: vec![*high, *low],
-                width: FINE_LINE,
+                width: FINE_LINE.saturating_mul(heavier),
                 color: line,
                 group,
             },
@@ -71,6 +97,46 @@ impl Run {
             x: high.x,
             y: high.y.midpoint(low.y),
         })
+    }
+
+    /// The middle of a part of its last row that neither a range inside it nor one of `lines`,
+    /// heights there, takes: the highest that is at least half as tall as the tallest, so that
+    /// the names of ranges about one line stand in one order.
+    pub(super) fn open_end(&self, inner: &[&Run], lines: &[i32]) -> Option<Point> {
+        let (high, low) = (self.upper.last()?, self.lower.last()?);
+        let ends = inner.iter().filter_map(|r| {
+            let (top, foot) = (r.upper.last()?, r.lower.last()?);
+            (top.x == high.x).then_some((top.y, foot.y))
+        });
+        let mut taken: Vec<(i32, i32)> = ends.chain(lines.iter().map(|&y| (y, y))).collect();
+        taken.sort_unstable();
+        let mut from = high.y;
+        let mut open = Vec::new();
+        for (top, foot) in taken.into_iter().chain([(low.y, low.y)]) {
+            let to = top.min(low.y);
+            open.push((to.saturating_sub(from), from.midpoint(to)));
+            from = from.max(foot);
+        }
+        let tallest = open.iter().map(|o| o.0).max().filter(|&t| t > 0);
+        let first = tallest.and_then(|t| open.iter().find(|o| o.0 >= t.div_euclid(2).max(1)));
+        Some(Point {
+            x: high.x,
+            y: first.map_or(high.y.midpoint(low.y), |o| o.1),
+        })
+    }
+
+    /// Whether any of the range lies in `block`.
+    fn meets(&self, block: Rect) -> bool {
+        let (Some(first), Some(last)) = (self.upper.first(), self.upper.last()) else {
+            return false;
+        };
+        let (left, right) = (block.x0.max(first.x), block.x1.min(last.x));
+        if left > right {
+            return false;
+        }
+        let top = over(&self.upper, left, right).min().unwrap_or(first.y);
+        let foot = over(&self.lower, left, right).max().unwrap_or(first.y);
+        top < block.y1 && block.y0 < foot
     }
 
     /// The highest and the lowest y that are inside the range all the way from `left` to
@@ -106,12 +172,13 @@ pub(super) fn over(edge: &[Point], left: i32, right: i32) -> impl Iterator<Item 
 const AIR: [i32; 7] = [20, 17, 14, 12, 10, 8, 6];
 
 /// Where a range's name stands inside it: the place with most air, and of those the first from
-/// the left. `lines` are the lines it must keep clear of, the gridlines not among them.
+/// the left. `lines` are the lines it must keep clear of, the gridlines not among them, and
+/// `inner` the ranges inside this one, on whose tint it would be taken for their name.
 pub(super) fn name_place(
     sheet: &Sheet<'_>,
     lines: &Obstacles,
     set: &Set,
-    runs: &[Run],
+    (runs, inner): (&[Run], &[&Run]),
     area: Rect,
     clearance: i32,
 ) -> Option<(i32, i32)> {
@@ -139,19 +206,22 @@ pub(super) fn name_place(
                         x,
                         y,
                     };
-                    sheet.free_by(lines, &[spot], area, (clearance, air))
+                    let block = grown(spot.ink(), air);
+                    !inner.iter().any(|r| r.meets(block))
+                        && sheet.free_by(lines, &[spot], area, (clearance, air))
                 })
             })
     })
 }
 
 /// Where the name of a range that ends early stands when there is no room in it: beside its end,
-/// or else over or under it, as near its end as may be. It needs no leader there.
+/// or else over or under it, as near its end as may be, and never on one of the `others`. It
+/// needs no leader there.
 pub(super) fn beside(
     sheet: &Sheet<'_>,
     lines: &Obstacles,
     set: &Set,
-    runs: &[Run],
+    (runs, others): (&[Run], &[&Run]),
     area: Rect,
     clearance: i32,
 ) -> Option<(i32, i32)> {
@@ -181,7 +251,10 @@ pub(super) fn beside(
             x,
             y,
         };
-        sheet.free_by(lines, &[spot], area, (clearance, air.saturating_sub(U)))
+        let air = air.saturating_sub(U);
+        let block = grown(spot.ink(), air);
+        !others.iter().any(|r| r.meets(block))
+            && sheet.free_by(lines, &[spot], area, (clearance, air))
     })
 }
 

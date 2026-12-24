@@ -6,7 +6,7 @@ implementation: in-progress
 authors:
   - claude
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 issue: https://github.com/tympan-dev/tympan/issues/4
 milestone: "0.6.0"
 supersedes: []
@@ -100,7 +100,7 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
   | `T` | Text: missing glyph, unshapeable run | error, exit 2 |
   | `G` | Geometry: the checker's rules G001 to G009, track misfit G010, declared type size not met G011, no route without a lane G012 | error, exit 1 |
   | `A` | Exceptions: an `[[allow]]` that matches nothing (A001) | error, exit 1 |
-  | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006, a straight line off the middle of a box W017, a line crowding words not its own W018, a total stacked on its own parts W019 | warning |
+  | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006, a straight line off the middle of a box W017, a line crowding words not its own W018, a total stacked on its own parts W019, an unnamed range among nested ones W020 | warning |
   | `X` | Export: output too large, snapping made a finding at this size, an embedded image out of date (X003), a figure that has no drawing plan (X004) | error, exit 1 |
   | `M` | Markdown embedding: a marker, a path or a file that cannot be used (M001 to M003) | error, exit 2 |
   | `I` | Internal: Tympan could not finish. Never treat a missing report as clean | error, exit 2 |

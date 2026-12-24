@@ -238,7 +238,10 @@ chart takes `stack`.
 
 A range between two columns is drawn in a line chart without `panels` or `by`, and its columns
 are part of what the y axis holds. A row without both ends is a gap, a low end above its high one
-is S021, and two ranges that lie over one another are S013. Two numbers in quotes are numbers.
+is S021. Ranges may lie over one another only where one holds the other at every row; both then
+have one `color`, and up to three inside one another (S016) are drawn widest first, each a step
+deeper. Ranges that cross are S013, which names the row. One of several inside one another without
+a `label` is W020. Two numbers in quotes are numbers.
 
 An area chart draws one series, filled to zero, or with `stack = true` several, each on the sum of
 those before it. A stack has no `marks` (S013), and a value that is missing or below zero is S021:
