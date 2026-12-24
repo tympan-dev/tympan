@@ -1,0 +1,114 @@
+//! A box's edges to the row of boxes under it leave as one stem, with no key saying so (#174).
+
+use serde_json::Value;
+use tympan_engine::{Options, Want, run};
+
+const TREE: &str = include_str!("fixtures/fork-tree.toml");
+const DECISION: &str = include_str!("fixtures/fork-decision.toml");
+
+/// Each route of the figure as its stem (`Value::Null` where it has none) and its corners.
+fn routes(source: &str) -> Vec<(Value, Value)> {
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: true,
+    };
+    let report = run("figure.toml", source.as_bytes(), None, &options).report;
+    assert!(report.ok(), "{report:?}");
+    let json = serde_json::to_value(&report).unwrap_or_default();
+    let routes = json["geometry"]["routes"].as_array().cloned();
+    routes
+        .unwrap_or_default()
+        .iter()
+        .map(|r| (r["stem"].clone(), r["points"].clone()))
+        .collect()
+}
+
+/// The stems of the routes, in order.
+fn stems(routes: &[(Value, Value)]) -> Vec<&str> {
+    routes
+        .iter()
+        .map(|(stem, _)| stem.as_str().unwrap_or("-"))
+        .collect()
+}
+
+/// Whether two routes start at one point.
+fn leave_as_one(routes: &[(Value, Value)], a: usize, b: usize) -> bool {
+    matches!((routes.get(a), routes.get(b)), (Some(a), Some(b)) if a.1[0] == b.1[0])
+}
+
+#[test]
+fn a_bare_tree_draws_as_a_tree() {
+    let found = routes(TREE);
+    assert_eq!(
+        stems(&found),
+        [
+            "edge[0]", "edge[0]", "edge[0]", "edge[3]", "edge[3]", "edge[5]", "edge[5]"
+        ]
+    );
+    assert!(leave_as_one(&found, 0, 2) && leave_as_one(&found, 3, 4));
+}
+
+#[test]
+fn a_decision_with_both_ways_on_one_side_forks() {
+    let found = routes(DECISION);
+    assert_eq!(stems(&found), ["-", "edge[1]", "edge[1]"]);
+    assert!(leave_as_one(&found, 1, 2));
+}
+
+#[test]
+fn a_stated_port_takes_one_edge_out_of_the_fork() {
+    let source = TREE.replacen(
+        "to = \"flowers\"\n",
+        "to = \"flowers\"\nfrom_port = \"e\"\n",
+        1,
+    );
+    assert_ne!(source, TREE);
+    let found = routes(&source);
+    assert_eq!(stems(&found)[..3], ["edge[0]", "edge[0]", "-"]);
+}
+
+/// Labelled lines in different colours carry different things: each leaves by itself, unless the
+/// box is a diamond, which takes one of its ways.
+#[test]
+fn labelled_lines_of_two_colours_fork_only_from_a_diamond() {
+    let apart = DECISION.replacen("shape = \"diamond\"\n", "", 1);
+    assert_ne!(apart, DECISION);
+    assert_eq!(stems(&routes(&apart)), ["-", "-", "-"]);
+}
+
+#[test]
+fn labelled_lines_of_one_colour_fork() {
+    let one = DECISION
+        .replacen("shape = \"diamond\"\n", "", 1)
+        .replace("color = \"pink\"", "color = \"jade\"");
+    // As wide as both its targets, the box reaches each by a straight line and keeps them.
+    assert_eq!(stems(&routes(&one)), ["-", "-", "-"]);
+
+    let narrow = one.replacen(
+        "ask    ask\nshelf  shelf\nhand   wait\n",
+        "ask  ask    ask\n.    shelf  .\nhand .      wait\n",
+        1,
+    );
+    assert_ne!(narrow, one);
+    assert_eq!(stems(&routes(&narrow)), ["-", "edge[1]", "edge[1]"]);
+}
+
+/// Edges of one trunk, one arriving at a box and one leaving it: each has its own port, or the
+/// head would read as the leaving line's own (#278).
+#[test]
+fn a_trunk_keeps_arriving_and_leaving_ends_apart() {
+    let found = routes(include_str!("fixtures/trunk-loop.toml"));
+    let arrives = found[0].1.as_array().and_then(|p| p.last());
+    let leaves = found[1].1.as_array().and_then(|p| p.first());
+    assert!(arrives.is_some() && leaves.is_some());
+    assert_ne!(arrives, leaves);
+}
+
+/// Lines of one trunk that would part and meet again are drawn apart (#278).
+#[test]
+fn a_trunk_whose_lines_would_meet_again_is_drawn_apart() {
+    let found = routes(include_str!("fixtures/trunk-crossing.toml"));
+    assert_eq!(stems(&found)[3], "-");
+    assert_eq!(stems(&found)[5], "-");
+}

@@ -47,9 +47,11 @@
 mod block;
 mod channel;
 mod draw;
+mod fork;
 mod grid;
 mod labels;
 mod lanes;
+pub mod near;
 mod outline;
 mod overrides;
 mod place;

@@ -7,7 +7,11 @@
 //! - an edge starts on its `from` box and ends on its `to` box, from inside when that box holds
 //!   the other end; it crosses the border of every container that holds one of its ends;
 //! - two edges may cross, each going straight on past the other;
-//! - two edges of one `trunk` that share a `from` or a `to` may run together;
+//! - two edges of one `trunk` that share a `from` or a `to` may run together from that end
+//!   until they first part;
+//! - so may the branches of a fork from where they leave their box: two edges that the source
+//!   gives no way of their own, alike in style and heads, to targets beyond one side of the
+//!   box, and not labelled in different colours unless the box is a diamond;
 //! - whatever an `[[allow]]` names (figures with one are left out of the smoke test).
 //!
 //! Everything else must be apart: not overlapping and not touching.
@@ -15,8 +19,9 @@
 use tympan_engine::{DataFiles, KitFiles, Options, Outcome, Want, run_with};
 use tympan_export::{size, snapped};
 use tympan_kit::Builtin;
-use tympan_model::figure::Figure;
+use tympan_model::figure::{EdgeDecl, Figure};
 use tympan_model::id::{ItemRef, ItemTable, Name};
+use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 
 use crate::support::svg::{self, B, Picture, Piece, Shape};
@@ -28,6 +33,8 @@ const TOUCH: f64 = 0.001;
 pub struct Subject {
     pub figure: Figure,
     pub placed: Placed,
+    /// For what a colour's name is drawn as.
+    pub kit: Kit,
 }
 
 impl Subject {
@@ -49,7 +56,11 @@ impl Subject {
             None => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
         };
         let placed = tympan_engine::outlines::dressed(&figure, &kit, placed);
-        Some(Subject { figure, placed })
+        Some(Subject {
+            figure,
+            placed,
+            kit,
+        })
     }
 
     fn items(&self) -> &ItemTable {
@@ -410,6 +421,7 @@ pub fn detect_snapped_in(source: &[u8], width: u32, files: &dyn KitFiles) -> Opt
     let subject = Subject {
         figure: subject.figure,
         placed: Placed::new(scene, items, on_grid).expect("the same items"),
+        kit: subject.kit,
     };
     let found = detect(&subject, &file);
     Some(
@@ -808,20 +820,23 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
         }
 
         for other in &parts.ways[i + 1..] {
-            let second = &subject.figure.edges[other.edge];
-            let trunk = edge.trunk.as_ref().map(|t| &t.value);
-            if trunk.is_some()
-                && trunk == second.trunk.as_ref().map(|t| &t.value)
-                && (from == &second.from.value || to == &second.to.value)
-            {
-                continue;
-            }
+            let shared = shared_runs(subject, parts, way, other);
+            // Where two that may run together still do.
+            let excused = |a: B, b: B| {
+                let both = B {
+                    x0: a.x0.max(b.x0),
+                    y0: a.y0.max(b.y0),
+                    x1: a.x1.min(b.x1),
+                    y1: a.y1.min(b.y1),
+                };
+                shared.iter().any(|run| run.holds(both, TOUCH))
+            };
             let pair = format!("edge[{n}] and edge[{}]", other.edge);
             // Flush is judged by `crosses_at_an_end`; here each need only go on at all.
             let by = TOUCH;
             for &a in &way.pieces {
                 for &b in &other.pieces {
-                    if meet(a.ink(), b.ink()) && !crosses(a, b, by) {
+                    if meet(a.ink(), b.ink()) && !crosses(a, b, by) && !excused(a.ink(), b.ink()) {
                         let kind = if !overlap(a.ink(), b.ink()) {
                             "flush-edge"
                         } else if crosses_at_an_end(a, b) {
@@ -838,6 +853,9 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
             for (heads, against) in [(&way.heads, other), (&other.heads, way)] {
                 for head in heads {
                     for piece in &against.pieces {
+                        if excused(head_bounds(head), piece.ink()) {
+                            continue;
+                        }
                         meets |= head_meets(head, piece.ink());
                         covers |= head_overlaps(head, piece.ink());
                     }
@@ -845,6 +863,13 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
             }
             for head in &way.heads {
                 for second in &other.heads {
+                    // One head drawn twice, where two lines end as one.
+                    let one = head_bounds(head);
+                    let twice = head_bounds(second);
+                    let drawn_twice = one.holds(twice, TOUCH) && twice.holds(one, TOUCH);
+                    if drawn_twice && shared.iter().any(|run| meet(*run, one)) {
+                        continue;
+                    }
                     meets |= head_meets(head, head_bounds(second));
                     covers |= head_overlaps(head, head_bounds(second));
                 }
@@ -853,6 +878,134 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
                 let kind = if covers { "edge-head" } else { "flush-head" };
                 found.push(format!("{kind}: {pair} meet at an arrowhead"));
             }
+        }
+    }
+}
+
+/// The ground on which two lines may run together: for two that may, what they cover between
+/// their common end and the point where they first part, with the bends they part by.
+fn shared_runs(subject: &Subject, parts: &Parts, one: &Way, other: &Way) -> Vec<B> {
+    let edges = &subject.figure.edges;
+    let (a, b) = (&edges[one.edge], &edges[other.edge]);
+    let same = |p: Option<(f64, f64)>, q: Option<(f64, f64)>| matches!((p, q), (Some(p), Some(q)) if (p.0 - q.0).hypot(p.1 - q.1) < TOUCH);
+    let trunk = a.trunk.as_ref().map(|t| &t.value);
+    let trunked = trunk.is_some() && trunk == b.trunk.as_ref().map(|t| &t.value);
+    let leaving = a.from.value == b.from.value
+        && same(one.start, other.start)
+        && (trunked || may_fork(subject, parts, a, b));
+    let arriving = trunked && a.to.value == b.to.value && same(one.end, other.end);
+    let mut runs = Vec::new();
+    if leaving {
+        common(&one.pieces, &other.pieces, &mut runs);
+    }
+    if arriving {
+        let back = |way: &Way| way.pieces.iter().rev().copied().collect::<Vec<_>>();
+        common(&back(one), &back(other), &mut runs);
+    }
+    runs
+}
+
+/// Whether what the source says of two edges from one box lets them be a fork: neither told its
+/// way, one style and the same heads, both targets beyond one side of the box, and not two
+/// labelled lines of different colours from a box that is no diamond.
+fn may_fork(subject: &Subject, parts: &Parts, a: &EdgeDecl, b: &EdgeDecl) -> bool {
+    let told = |e: &EdgeDecl| {
+        e.trunk.is_some()
+            || e.lane.is_some()
+            || e.via.is_some()
+            || e.from_port.is_some()
+            || e.to_port.is_some()
+    };
+    let drawn = |e: &EdgeDecl| {
+        (
+            e.style.as_ref().map(|s| s.value.clone()),
+            e.from_head.as_ref().map(|h| h.value),
+            e.to_head.as_ref().map(|h| h.value),
+        )
+    };
+    let decl = |name: &Name| subject.figure.boxes.iter().find(|d| &d.name.value == name);
+    // The kit's colour for the name a line states, else the name its target states, else the
+    // neutral one: two names of one colour are one colour.
+    let colour = |e: &EdgeDecl| {
+        let stated = e
+            .color
+            .as_ref()
+            .or_else(|| decl(&e.to.value)?.color.as_ref());
+        let role = stated.and_then(|c| subject.kit.colors.get(&c.value));
+        role.unwrap_or(&subject.kit.neutral).line
+    };
+    let rect = |name: &Name| parts.boxes.iter().find(|p| p.name == name).map(|p| p.rect);
+    let (Some(from), Some(one), Some(two)) =
+        (rect(&a.from.value), rect(&a.to.value), rect(&b.to.value))
+    else {
+        return false;
+    };
+    let both = |beyond: &dyn Fn(B) -> bool| beyond(one) && beyond(two);
+    let one_side = both(&|t| t.y0 >= from.y1)
+        || both(&|t| t.y1 <= from.y0)
+        || both(&|t| t.x0 >= from.x1)
+        || both(&|t| t.x1 <= from.x0);
+    let diamond = decl(&a.from.value)
+        .and_then(|d| d.style.as_ref())
+        .is_some_and(|s| s.value.as_str() == "diamond");
+    let labelled = a.label.is_some() || b.label.is_some();
+    !told(a)
+        && !told(b)
+        && drawn(a) == drawn(b)
+        && one_side
+        && (diamond || !labelled || colour(a) == colour(b))
+}
+
+/// What two routes that start together cover until they first part, the bends they part by
+/// with it.
+fn common(one: &[Piece], other: &[Piece], runs: &mut Vec<B>) {
+    let near = |a: f64, b: f64| (a - b).abs() < TOUCH;
+    let alike =
+        |a: B, b: B| near(a.x0, b.x0) && near(a.y0, b.y0) && near(a.x1, b.x1) && near(a.y1, b.y1);
+    let mut at = 0;
+    while let (Some(a), Some(b)) = (one.get(at), other.get(at))
+        && alike(a.ink(), b.ink())
+    {
+        runs.push(a.ink());
+        at += 1;
+    }
+    // Two legs along one line from one end: together as far as the shorter goes.
+    let part = |a: B, b: B| B {
+        x0: a.x0.max(b.x0),
+        y0: a.y0.max(b.y0),
+        x1: a.x1.min(b.x1),
+        y1: a.y1.min(b.y1),
+    };
+    let (mut first, mut second) = (at, at);
+    match (one.get(at), other.get(at)) {
+        (Some(&Piece::Across(a)), Some(&Piece::Across(b)))
+            if near(a.y0, b.y0) && (near(a.x0, b.x0) || near(a.x1, b.x1)) =>
+        {
+            runs.push(part(a, b));
+            first += usize::from(a.x1 - a.x0 <= b.x1 - b.x0 + TOUCH);
+            second += usize::from(b.x1 - b.x0 <= a.x1 - a.x0 + TOUCH);
+        }
+        (Some(&Piece::Down(a)), Some(&Piece::Down(b)))
+            if near(a.x0, b.x0) && (near(a.y0, b.y0) || near(a.y1, b.y1)) =>
+        {
+            runs.push(part(a, b));
+            first += usize::from(a.y1 - a.y0 <= b.y1 - b.y0 + TOUCH);
+            second += usize::from(b.y1 - b.y0 <= a.y1 - a.y0 + TOUCH);
+        }
+        _ => {}
+    }
+    for (way, from) in [(one, first), (other, second)] {
+        let bend = way
+            .get(from..)
+            .and_then(|rest| grouped(rest).into_iter().next());
+        if let Some(bend) = bend
+            && matches!(bend.first(), Some(Piece::Arc { .. }))
+        {
+            let mut ink = B::NONE;
+            for piece in bend {
+                ink.union(piece.ink());
+            }
+            runs.push(ink);
         }
     }
 }

@@ -162,6 +162,17 @@ breathe, and its label on the longest quiet stretch.
   at one height, or at one x in a column, where the sides of all their boxes allow it: at the
   middle of the row, which is the middle most of their ends share. A tall box beside the row
   does not pull them off it.
+- Two or more edges that leave one box are a fork, drawn as one stem that parts, where every
+  target stands on one side of the box and all of them start in one row (or column) of its grid,
+  none inside another container; none of the edges states a port, lane, waypoints or a trunk;
+  and all have one style and the same heads. An edge that states one is left out and the others
+  may still fork. Each branch enters the side facing the stem, and its label stands on its
+  drop. Branches of one colour give the stem that colour, otherwise it is grey. The stem says
+  that one thing goes to several places or that one of several ways is taken, so edges with
+  labels and in different colours are not a fork, except from a diamond. Where
+  the checker refuses the figure with a fork, that whole fork is given up, never one branch.
+  A box that stands beside all its targets and reaches each by a straight line keeps those.
+  `--geometry` gives each route that shares a line the `stem` it shares.
 - A box with room in its row, placed by neither `offset` nor `align`, stands level with what it
   is joined to. A box that could not move is followed first, and a fork or a hub stays evenly
   between its partners. A line between two boxes then no longer level turns once. All of this
@@ -204,7 +215,7 @@ reported), and `label_offset` moves its label alone.
 | `[box.<id>]` | `shape` | The box style of that outline: `"cylinder"`, `"document"`, `"hexagon"`, `"queue"`; see the [vocabulary RFC](2026-12-23-vocabulary.md#shapes) |
 | `[[edge]]` | `from_head`, `to_head` | The arrowhead at either end, by name, or `"none"`; see the [vocabulary RFC](2026-12-23-vocabulary.md#arrowheads) |
 | `[[edge]]` | `lane` | Route around instead of through: `"above"`, `"below"`, `"left"`, `"right"` of the two ends and what lies between them, by the nearest free gap of the grid that holds both (see "Which way a line takes"); or through an inner gap: `"row:2"` is the gap after row 2, `"column:3"` the gap after column 3, counted from 1 in that grid. For a self-loop, the side the loop is on; the default is the first corner, from the top right, whose sides no straight edge uses, or else the top right with the loop beside the straight edge |
-| `[[edge]]` | `trunk` | A name. Edges with the same `trunk` that share a `from` or a `to` leave (or arrive) as one line and may run along each other |
+| `[[edge]]` | `trunk` | A name. Edges with the same `trunk` that share a `from` or a `to` leave (or arrive) as one line and may run along each other. Lines that leave never share a port with lines that arrive; lines that share none are judged like any two, and lines that would part and meet again are drawn apart |
 | `[[edge]]` | `via = [[x, y], ...]` | Explicit waypoints in scene units from the canvas's top left corner; the route must still be orthogonal. The first waypoint is level with, above or below the box the edge leaves, and the last likewise for the box it enters; with `from_port` or `to_port` it is level with that port. The canvas keeps its margin to the right of and below the line; a waypoint outside the canvas is an error. Not with `lane` |
 | `[[edge]]` | `label_at`, `label_offset = [dx, dy]` | Which segment of the route carries the label, counted from 1 at `from`, and an exact nudge |
 | anywhere a style applies | `color`, `style`, `text` | A kit role by name; never a raw font or hex in the figure |
@@ -373,3 +384,5 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
   built-in colour role within `kit = 1`. A figure may now state a colour value, in `[colors]` only,
   which amends "a figure names roles, never raw values". Accepted under the owner's delegation
   (#175, #39, #178).
+- 2026-12-23: Forks: bare edges from one box to a row of boxes share a stem, as under a `trunk`
+  nobody wrote. Accepted under the owner's delegation (#174).

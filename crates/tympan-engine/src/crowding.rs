@@ -4,6 +4,7 @@
 //! line. Words inside a box stand behind its border, and a chart's words are not looked at.
 
 use tympan_kernel::{Rect, Role};
+use tympan_layout::near::{distance, near, squared};
 use tympan_model::diag::{Code, Diagnostic, Edit, Fix, Units};
 use tympan_model::figure::{EdgeDecl, Figure, PortAt, Side};
 use tympan_model::id::{ItemRef, Name};
@@ -25,56 +26,6 @@ type Area = [i64; 4];
 
 fn area(r: Rect) -> Area {
     [r.x0, r.y0, r.x1, r.y1].map(i64::from)
-}
-
-/// What is left of `of` outside `without`: two edges of a trunk run as one line, and what a
-/// label's own line covers is its own.
-fn outside(of: Area, without: Area, left: &mut Vec<Area>) {
-    let [x0, y0, x1, y1] = of;
-    let [a, b, c, d] = without;
-    if a >= x1 || c <= x0 || b >= y1 || d <= y0 {
-        left.push(of);
-        return;
-    }
-    let (top, bottom) = (y0.max(b), y1.min(d));
-    for piece in [
-        [x0, y0, x1, b],
-        [x0, d, x1, y1],
-        [x0, top, a, bottom],
-        [c, top, x1, bottom],
-    ] {
-        let [l, t, r, u] = piece;
-        if l < r && t < u {
-            left.push(piece);
-        }
-    }
-}
-
-/// The way from the words to the line, on each axis: how far apart they stand, signed towards
-/// the line, and 0 where they share the axis.
-fn way(words: Area, line: Area) -> (i64, i64) {
-    let [x0, y0, x1, y1] = words;
-    let [a, b, c, d] = line;
-    let axis = |low: i64, high: i64, from: i64, to: i64| {
-        if from > high {
-            from.saturating_sub(high)
-        } else if low > to {
-            to.saturating_sub(low)
-        } else {
-            0
-        }
-    };
-    (axis(x0, x1, a, c), axis(y0, y1, b, d))
-}
-
-fn squared((x, y): (i64, i64)) -> u128 {
-    let square = |v: i64| u128::from(v.unsigned_abs()).saturating_mul(u128::from(v.unsigned_abs()));
-    square(x).saturating_add(square(y))
-}
-
-/// The distance in sub-units, rounded down.
-fn distance(way: (i64, i64)) -> i64 {
-    i64::try_from(squared(way).isqrt()).unwrap_or(i64::MAX)
 }
 
 /// One place of a distance, rounded down, so that a line just inside is not read as outside.
@@ -121,11 +72,27 @@ fn words(figure: &Figure, item: &ItemRef) -> Option<ItemRef> {
 fn crowded(figure: &Figure, placed: &Placed) -> Vec<Crowd> {
     let scene = placed.scene();
     let clearance = i64::from(scene.clearance);
-    let items = || scene.items.iter().zip(placed.items().iter());
-    let lines: Vec<(usize, bool, Area)> = items()
-        .filter_map(|(item, what)| {
-            let edge = match what {
-                ItemRef::Edge(n) | ItemRef::EdgeMark(n) => *n,
+    let mut found: Vec<Crowd> = Vec::new();
+    let labels = scene.items.iter().zip(placed.items().iter());
+    for (item, what) in labels.filter(|(item, _)| item.role == Role::Label) {
+        let Some(text) = words(figure, what) else {
+            continue;
+        };
+        let near = near(item.rect, item.edge, &scene.items);
+        let Some(stranger) = near.stranger else {
+            continue;
+        };
+        let crowds = match near.own {
+            Some(_) => near.taken(),
+            None => squared(stranger.way) < squared((clearance, 0)),
+        };
+        if !crowds {
+            continue;
+        }
+        let (edge, head) = match placed.items().get(stranger.item) {
+            Some(ItemRef::Edge(n)) => (*n, false),
+            Some(ItemRef::EdgeMark(n)) => (*n, true),
+            Some(
                 ItemRef::Figure
                 | ItemRef::Box(_)
                 | ItemRef::BoxLabel(_)
@@ -133,71 +100,16 @@ fn crowded(figure: &Figure, placed: &Placed) -> Vec<Crowd> {
                 | ItemRef::Row(..)
                 | ItemRef::EdgeLabel(_)
                 | ItemRef::EndLabel(..)
-                | ItemRef::Chart(..) => return None,
-            };
-            matches!(item.role, Role::Segment | Role::Mark).then(|| {
-                let head = matches!(what, ItemRef::EdgeMark(_));
-                (edge, head, area(item.rect))
-            })
-        })
-        .collect();
-    let mut found: Vec<Crowd> = Vec::new();
-    for (item, what) in items().filter(|(item, _)| item.role == Role::Label) {
-        let Some(text) = words(figure, what) else {
-            continue;
+                | ItemRef::Chart(..),
+            )
+            | None => continue,
         };
-        let ink = area(item.rect);
-        let mine = match text {
-            ItemRef::EdgeLabel(n) | ItemRef::EndLabel(n, _) => Some(n),
-            ItemRef::Figure
-            | ItemRef::Box(_)
-            | ItemRef::BoxLabel(_)
-            | ItemRef::BoxNote(_)
-            | ItemRef::Row(..)
-            | ItemRef::Edge(_)
-            | ItemRef::EdgeMark(_)
-            | ItemRef::Chart(..) => None,
-        };
-        let own: Vec<Area> = lines
-            .iter()
-            .filter(|(edge, ..)| Some(*edge) == mine)
-            .map(|&(.., line)| line)
-            .collect();
-        let at_own = own.iter().map(|&line| distance(way(ink, line))).min();
-        let nearest = lines
-            .iter()
-            .filter(|(edge, ..)| Some(*edge) != mine)
-            .flat_map(|&(edge, head, line)| {
-                let mut pieces = vec![line];
-                for &shared in &own {
-                    let mut left = Vec::new();
-                    for piece in pieces {
-                        outside(piece, shared, &mut left);
-                    }
-                    pieces = left;
-                }
-                pieces
-                    .into_iter()
-                    .map(move |piece| (edge, head, way(ink, piece)))
-            })
-            .min_by_key(|&(.., way)| squared(way));
-        let Some((edge, head, to)) = nearest else {
-            continue;
-        };
-        let crowds = match at_own {
-            // As near as its own, or nearer.
-            Some(own) => distance(to) <= own,
-            None => squared(to) < squared((clearance, 0)),
-        };
-        if !crowds {
-            continue;
-        }
         let new = Crowd {
             words: text,
             edge,
             head,
-            way: to,
-            own: at_own,
+            way: stranger.way,
+            own: near.own,
         };
         // A heading may be several items: the nearest of them speaks for it.
         match found.iter_mut().find(|c| c.words == new.words) {
@@ -549,22 +461,4 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
         found.push(diagnostic);
     }
     found
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Two edges of a trunk run as one line: what they share is no other's.
-    #[test]
-    fn what_a_line_covers_is_taken_from_another() {
-        let mut left = Vec::new();
-        outside([0, 0, 10, 2], [0, 0, 6, 2], &mut left);
-        assert_eq!(left, [[6, 0, 10, 2]]);
-        left.clear();
-        outside([0, 0, 10, 2], [0, 0, 10, 2], &mut left);
-        assert!(left.is_empty());
-        outside([0, 0, 10, 2], [20, 0, 30, 2], &mut left);
-        assert_eq!(left, [[0, 0, 10, 2]]);
-    }
 }

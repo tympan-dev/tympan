@@ -335,8 +335,8 @@ fn lines_in_one_column_nest() {
     assert!(turn("room.leads_to.line") > room[2]);
 }
 
-/// Lines at two rows of one box never share a port, even in one trunk; two at one row may, in
-/// one trunk only.
+/// Lines at two rows of one box never share a port, even in one trunk; two at one row may, as a
+/// trunk or a fork.
 #[test]
 fn only_lines_at_one_row_share_its_port() {
     let figure = |a: &str, b: &str, trunk: &str| {
@@ -357,8 +357,12 @@ fn only_lines_at_one_row_share_its_port() {
     }
     let (one, two) = start(&figure("one", "one", "trunk = \"t\"\n"));
     assert_eq!(one, two);
-    // Without a trunk the second has to leave by the other side.
+    // Two alike are a fork without being told. One of another style is a line of its own, and
+    // has to leave by the other side.
     let (one, two) = start(&figure("one", "one", ""));
+    assert_eq!(one, two);
+    let apart = format!("{}style = \"dashed\"\n", figure("one", "one", ""));
+    let (one, two) = start(&apart);
     assert_eq!(one.1, two.1);
     assert_ne!(one.0, two.0);
 }
@@ -435,4 +439,46 @@ fn a_table_does_not_leave_a_cell_of_a_stated_height() {
     let top = held.frames["a"][1].min(held.frames["b"][1]);
     let bottom = held.frames["a"][3].max(held.frames["b"][3]);
     assert!(bottom - top <= height + 10.0);
+}
+
+/// A table is the source of a fork like any box. Lines from one row of it are a fork too, and
+/// lines from two rows are not.
+#[test]
+fn a_table_and_a_row_of_it_may_be_the_source_of_a_fork() {
+    let figure = |areas: &str, ends: [&str; 2]| {
+        let mut out = format!(
+            "[figure]\nareas = \"\"\"\n{areas}\n\"\"\"\n[box.shelf]\ntable = \"\"\"\none: x\ntwo: x\n\"\"\"\n"
+        );
+        for id in ["book", "reader"] {
+            let _ = write!(out, "[box.{id}]\nlabel = \"{id}\"\n");
+        }
+        for (from, to) in ends.iter().zip(["book", "reader"]) {
+            let _ = write!(out, "[[edge]]\nfrom = \"{from}\"\nto = \"{to}\"\n");
+        }
+        out
+    };
+    let below = ".    shelf .\nbook .     reader";
+    let beside = ".     book\nshelf .\n.     reader";
+    let routes = |source: &str| {
+        let mut drawn = drawn(source);
+        ["edge[0]", "edge[1]"].map(|id| drawn.routes.remove(id).expect("a route"))
+    };
+    // From the box, below and beside: one port, and one turn.
+    for areas in [below, beside] {
+        let [a, b] = routes(&figure(areas, ["shelf", "shelf"]));
+        assert_eq!((a.len(), b.len()), (4, 4), "{areas}");
+        assert_eq!(a[..2], b[..2], "{areas}");
+    }
+    // From one row, beside, at the middle of the row.
+    let source = figure(beside, ["shelf.two", "shelf.two"]);
+    let [a, b] = routes(&source);
+    assert_eq!(a[..2], b[..2]);
+    stands_at(&drawn(&source), a[0], "shelf.two");
+    // From two rows: two lines.
+    let source = figure(beside, ["shelf.one", "shelf.two"]);
+    let [a, b] = routes(&source);
+    assert_ne!(a[0], b[0]);
+    // And so below, where a row takes no line.
+    let [a, b] = routes(&figure(below, ["shelf.one", "shelf.two"]));
+    assert_ne!(a[0], b[0]);
 }

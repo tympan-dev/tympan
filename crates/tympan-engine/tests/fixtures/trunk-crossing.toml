@@ -1,0 +1,47 @@
+[figure]
+areas = """
+b0 b1 b2 b3
+"""
+
+[box.b0]
+label = "extraordinarily Bake\nQueue"
+
+[box.b1]
+label = "W W W gjpqy Rise"
+
+[box.b2]
+label = "Internationalisation Queue"
+
+[box.b3]
+label = "Pack"
+
+[[edge]]
+from = "b3"
+to = "b3"
+trunk = "t"
+
+[[edge]]
+from = "b1"
+to = "b3"
+lane = "above"
+trunk = "t"
+
+[[edge]]
+from = "b2"
+to = "b1"
+
+[[edge]]
+from = "b2"
+to = "b0"
+lane = "column:1"
+trunk = "t"
+
+[[edge]]
+from = "b1"
+to = "b1"
+label = "of Ship W W W"
+
+[[edge]]
+from = "b2"
+to = "b1"
+trunk = "t"
