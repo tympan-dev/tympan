@@ -435,7 +435,8 @@
         "kind": {
           "enum": [
             "line",
-            "bar"
+            "bar",
+            "area"
           ]
         },
         "subtitle": {

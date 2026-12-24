@@ -82,6 +82,18 @@ pub enum OpKind {
         /// Its colour.
         fill: Rgb8,
     },
+    /// The filled area of a chart, between two edges that share their ends' x. Snapping scales it
+    /// with the data, as a [`OpKind::Line`]; its upright sides go to whole pixels.
+    Area {
+        /// The values, from left to right.
+        upper: Vec<Point>,
+        /// What the area stands on, from left to right.
+        lower: Vec<Point>,
+        /// Its colour.
+        fill: Rgb8,
+        /// What it is part of: the number of its series.
+        group: usize,
+    },
     /// One line of text.
     Glyphs {
         /// The shaped line.
@@ -171,6 +183,7 @@ impl Op {
             OpKind::Rect { .. }
             | OpKind::Outline { .. }
             | OpKind::Polygon { .. }
+            | OpKind::Area { .. }
             | OpKind::Head { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Rule { .. }
@@ -180,6 +193,12 @@ impl Op {
         };
         self.item..self.item.saturating_add(count)
     }
+}
+
+/// The outline of an [`OpKind::Area`]: along the values and back along what they stand on.
+#[must_use]
+pub fn area_outline(upper: &[Point], lower: &[Point]) -> Vec<Point> {
+    upper.iter().chain(lower.iter().rev()).copied().collect()
 }
 
 /// The display list of one figure ([export RFC, "Design and boundaries"]).

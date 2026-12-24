@@ -585,7 +585,12 @@ mod tests {
 
     /// Charts with marks: a mark's label is tied to its point, so it stands the nearest to
     /// lines of anything a chart writes.
-    const MARKED: [(&str, &str); 6] = [
+    const MARKED: [(&str, &str); 8] = [
+        (include_str!("../../../examples/area.toml"), ""),
+        (
+            include_str!("../../../gallery/showcase/snow.toml"),
+            include_str!("../../../gallery/showcase/snow.csv"),
+        ),
         (include_str!("../../../examples/math/decay.toml"), ""),
         (include_str!("../../../examples/math/fall.toml"), ""),
         (

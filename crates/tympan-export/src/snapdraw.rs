@@ -357,6 +357,7 @@ fn head_at(entry: usize, op: &Op, end: Point) -> Option<Drawn> {
         | OpKind::Rule { .. }
         | OpKind::Line { .. }
         | OpKind::Dot { .. }
+        | OpKind::Area { .. }
         | OpKind::Symbol { .. } => return None,
     };
     (drawn.stop == end).then_some(drawn)
@@ -603,6 +604,29 @@ fn line(
         radius: scale.radius(radius),
     };
     Ok((line, [end_painted, start_painted]))
+}
+
+/// The height on the grid of an edge that is level: the middle of the rule that is drawn there.
+fn level_foot(edge: &[Point], scale: &Scale) -> Option<i32> {
+    let first = edge.first()?;
+    edge.iter().all(|p| p.y == first.y).then(|| {
+        let (low, high) = snap_span(first.y, PIXEL, &scale.ratio);
+        low.saturating_add(high).saturating_mul(PIXEL) >> 1
+    })
+}
+
+/// An edge of an area: its ends on whole pixels across, every other point where it is.
+fn scaled_edge(edge: &[Point], level: Option<i32>, scale: &Scale) -> Vec<Point> {
+    let last = edge.len().saturating_sub(1);
+    let point = |(n, p): (usize, &Point)| Point {
+        x: if n == 0 || n == last {
+            scale.edge(p.x)
+        } else {
+            scale.near(p.x)
+        },
+        y: level.unwrap_or_else(|| scale.near(p.y)),
+    };
+    edge.iter().enumerate().map(point).collect()
 }
 
 /// The drawing on the grid of an export `pixels` device pixels wide of a canvas `canvas_width`
@@ -930,6 +954,19 @@ fn snapped_op(
             points: points.iter().map(|&p| scale.near_point(p)).collect(),
             width: scale.near(*width),
             color: *color,
+            group: *group,
+        },
+        // An area is data too. Only its upright sides, and a level foot, which stands on a rule,
+        // go where the grid puts them.
+        OpKind::Area {
+            upper,
+            lower,
+            fill,
+            group,
+        } => OpKind::Area {
+            upper: scaled_edge(upper, None, scale),
+            lower: scaled_edge(lower, level_foot(lower, scale), scale),
+            fill: *fill,
             group: *group,
         },
         OpKind::Dot {

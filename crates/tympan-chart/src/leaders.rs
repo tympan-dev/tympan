@@ -39,6 +39,7 @@ pub(crate) fn over(ops: &[Op]) -> Vec<(usize, usize)> {
             | OpKind::Route { .. }
             | OpKind::Head { .. }
             | OpKind::Polygon { .. }
+            | OpKind::Area { .. }
             | OpKind::Glyphs { .. }
             | OpKind::Rule { .. }
             | OpKind::Outline { .. }
@@ -90,6 +91,7 @@ pub(crate) fn hits(ops: &[Op], (a, b): (Point, Point), group: usize) -> bool {
         | OpKind::Route { .. }
         | OpKind::Head { .. }
         | OpKind::Polygon { .. }
+        | OpKind::Area { .. }
         | OpKind::Glyphs { .. }
         | OpKind::Rule { .. }
         | OpKind::Symbol { .. } => false,

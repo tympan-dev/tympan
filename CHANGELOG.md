@@ -16,6 +16,10 @@ on Linux x86_64 only.
 - With `by`, one series of long-form data is labelled or coloured by an entry
   `{ value = "...", label = "...", color = "..." }`
   ([#251](https://github.com/tympan-dev/tympan/issues/251)).
+- `kind = "area"` fills one series of a chart from its line to zero. Its axis always holds zero,
+  a missing value is a gap, and a stated end that leaves zero out is refused (G015); for bars
+  and areas the report now offers to put that end at zero
+  ([#230](https://github.com/tympan-dev/tympan/issues/230)).
 - `by` reads data with one value a row, a series for each value of the column it names.
   `panels = true` gives each series of a line chart its own plot, on shared scales, headed by
   its name and last value, up to 16. A mark's note that leaves it no place is offered to be
