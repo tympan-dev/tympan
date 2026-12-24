@@ -1,0 +1,33 @@
+[figure]
+title = "A table for four"
+alt = "A guest picks a table, the app holds it in the dining room, takes a deposit by card and confirms the booking."
+
+[sequence]
+lifelines = ["guest", "app", "room", "card"]
+steps = '''
+guest -> app: a table for four, Friday
+app -> room: hold table 12
+room --> app: held for ten minutes
+app -> app: price the deposit
+app -> guest: ask for the deposit
+guest -> app: pay by card
+app -> card: charge 20
+app --> guest: booked for Friday
+'''
+
+[box.guest]
+label = "Guest"
+color = "orange"
+
+[box.app]
+label = "Booking app"
+color = "blue"
+
+[box.room]
+label = "Dining room"
+note = "the table plan"
+color = "jade"
+
+[box.card]
+label = "Card service"
+color = "iris"

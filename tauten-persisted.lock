@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "748c063817242430",
+        "item:crates/tympan-model/src/diag.rs": "17ee96bb6ca645dd",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -272,6 +272,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "W018 joins the codes; every report without it keeps its bytes"
+        },
+        {
+          "disposition": "identical",
+          "to": "c77572d47f108446",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Two source codes, S025 and S026, are named among the constants; nothing of the report's serialised shape changes (#40)."
         }
       ]
     }

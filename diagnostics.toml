@@ -52,17 +52,17 @@ description = "An areas block names a box that has no [box.<id>] table. Declare 
 [S010]
 slug = "box-not-placed"
 severity = "error"
-description = "A declared box is named in no areas block. Place it or remove it."
+description = "A declared box is named in no areas block. Place it or remove it. Of a sequence: a [box.<id>] table that no name in lifelines has."
 
 [S011]
 slug = "box-placed-twice"
 severity = "error"
-description = "A box is named in two areas blocks. Keep it in one."
+description = "A box is named in two areas blocks. Keep it in one. Of a sequence: a name twice in lifelines."
 
 [S012]
 slug = "unknown-endpoint"
 severity = "error"
-description = "An edge starts or ends at a box that is not declared. Correct from or to, or declare the box."
+description = "An edge starts or ends at a box that is not declared. Correct from or to, or declare the box. Of a sequence: a step names a participant that lifelines does not; a close name is offered as a fix."
 
 [S013]
 slug = "value-out-of-range"
@@ -82,7 +82,7 @@ description = "An allow without a reason, or with a code that cannot be excused.
 [S016]
 slug = "input-too-large"
 severity = "error"
-description = "The source is over 1 MiB or declares more than 4096 items, or finding its routes takes more than the routing limit. Split the figure, or give long edges a lane or waypoints."
+description = "The source is over 1 MiB or declares more than 4096 items, or finding its routes takes more than the routing limit. Split the figure, or give long edges a lane or waypoints. A sequence takes at most 32 participants, 400 steps and groups 4 deep."
 
 [S017]
 slug = "bad-via"
@@ -123,6 +123,16 @@ description = "The earlier version given with --before cannot be read, is not a 
 slug = "colour-name-taken"
 severity = "error"
 description = "A name in [colors] is a colour the kit already has, such as blue, so it would have two meanings. Give yours another name; to change what a kit calls blue, write its theme table."
+
+[S025]
+slug = "bad-step"
+severity = "error"
+description = "A line of a sequence's steps cannot be read, or is written as Mermaid writes it. The message says what to write. One finding stands for every line with the same spelling, and its fix rewrites them all."
+
+[S026]
+slug = "unbalanced-steps"
+severity = "error"
+description = "A group or an activation bar of a sequence does not balance: an end with no group, a group never ended, an else outside alt, a - with no bar to close or a + never closed. Correct the line the message names."
 
 [K001]
 slug = "missing-file"
