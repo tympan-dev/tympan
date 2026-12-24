@@ -67,6 +67,9 @@ on Linux x86_64 only.
 
 ### Changed
 
+- A chart with much data is drawn faster: looking for a series that lies under others no longer
+  takes time that grows with the square of its rows
+  ([#241](https://github.com/tympan-dev/tympan/issues/241)).
 - A size the report names is a size the figure accepts: a row or column pinned at what
   `--geometry` gives for it could be refused (G010), because it was judged by the room that
   lines asked for while ways were tried that were then given up
