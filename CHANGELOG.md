@@ -110,6 +110,10 @@ on Linux x86_64 only.
 
 ### Changed
 
+- The heads `cf-one` and `cf-many` have the ring that crow's foot notation gives them, zero or one
+  and zero or many. Without it an optional end read as a required one. Both are longer for it, so a
+  figure that uses them may grow by a few units
+  ([#88](https://github.com/tympan-dev/tympan/issues/88)).
 - What a new release owes a figure you have: until 1.0 the format is not frozen, but a figure or
   kit that is `ok` in one release is read in the next with the same meaning, or gets a diagnostic
   that gives the rewrite as a tried fix, listed in the release notes
