@@ -10,6 +10,12 @@ on Linux x86_64 only.
 - The checker's kernel is proved to miss no fault and to report no false one for G001 to G009,
   G013 (lines and points) and A001; `tympan explain` says so
   ([#32](https://github.com/tympan-dev/tympan/issues/32)).
+- `tympan check FIGURE --plan` adds to the report how to draw a checked figure in another app, for
+  an agent that holds the app's tools: one step for each thing, in drawing order, with its place,
+  text, colours and line ends. The plan is `null` unless the report is `ok`; a chart or a table has
+  none and is refused by name (X004). Its format, `tympan.plan/v1-draft`, may change until it has been
+  tried on real apps. `tympan guide plan` says how to use it, `tympan schema plan` prints its
+  schema ([#280](https://github.com/tympan-dev/tympan/issues/280)).
 - A box holds a table: `table`, one string with a row to a line, `id: integer PK`, drawn under a
   head in the box's colour with the names, types and keys (PK, UQ) in columns. `... 12 more
   columns` says openly what is left out. Lines written as in SQL, Mermaid or D2 are refused with
