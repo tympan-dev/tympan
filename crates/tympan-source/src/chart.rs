@@ -263,20 +263,6 @@ pub(crate) fn chart(
     };
     let (lines, (bands, asked), marks) = (lines?, bands?, marks?);
     let spans = placed_spans(sink, &table, &data, (&x, time), asked)?;
-    if panels && let Some(span) = spans.first() {
-        let message = format!(
-            "{}: a span of x is not drawn in panels yet. Take it out, or panels.",
-            span.x.path
-        );
-        sink.error(
-            Code::S013,
-            Some(key),
-            Some(&span.x.path),
-            span.x.span,
-            || message,
-        );
-        return None;
-    }
     whole.then(|| Chart {
         panels,
         columns,
