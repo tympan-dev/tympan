@@ -103,3 +103,13 @@ becd56c421344bcf baseline/10-ferry-terminal.typst.830.png
 d9cf6c1955eb7635 baseline/10-ferry-terminal.typst.1660.png
 75a84c04338610f4 sheet/10-ferry-terminal.830.png
 e5d84bd93bf5d816 sheet/10-ferry-terminal.crops.png
+11-kayak-out: points ["ask", "edge[1].label"] [(293, 76), (545, 204)] [(293, 76), (545, 197)]
+9f4179b136108fc2 11-kayak-out pixels 830x620
+0a145380350c59b2 d2/11-kayak-out.d2
+32b168bc99759e04 typst/11-kayak-out.typ
+417a7af13b6f1b6c baseline/11-kayak-out.d2.830.png
+19059b616fca4918 baseline/11-kayak-out.d2.1660.png
+3fa41bcd10067fc5 baseline/11-kayak-out.typst.830.png
+af6de5490262df0d baseline/11-kayak-out.typst.1660.png
+d313bf967486d30f sheet/11-kayak-out.830.png
+fb028a89751cca54 sheet/11-kayak-out.crops.png

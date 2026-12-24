@@ -5,7 +5,7 @@ alt = "A cart's acceleration rises in a straight line with the angle of the trac
 math = true
 
 [chart.cart]
-x = "angle"
+x = { column = "angle", title = '$\theta$ in degrees' }
 subtitle = 'Acceleration measured at seven slopes'
 y = { from = 0, title = '$a$ in $\mathrm{m\,s^{-2}}$' }
 series = [
