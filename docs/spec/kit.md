@@ -197,7 +197,7 @@ kit states none. Every key is a length.
 The heights are whole, so every edge of a row and every baseline is on a whole pixel at one and at
 two pixels to a unit. The head is the box's `solid` with words in `paper`; names are `ink`, types
 `muted`, keys the box's `text`; the rows stand on `paper`. The border and its radius are those of
-`[box.plain]`.
+`[box.plain]`, the radius at most three eighths of `head`.
 
 ### `[theme.<name>]`
 

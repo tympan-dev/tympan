@@ -517,13 +517,16 @@ impl Kit {
         }
         let table_box = BoxStyle {
             shape: BoxShape::Rectangle,
+            // The head holds the round corners at the top whole, also where a small picture
+            // rounds its height down by a pixel: so three eighths of it, and not half.
+            radius: parts.plain.radius.min((table.head >> 3).saturating_mul(3)),
             ..parts.plain.clone()
         };
         Ok(Kit { parts, table_box })
     }
 
-    /// The border of a table: that of a plain box, and a rectangle whatever outline the kit
-    /// gives plain boxes.
+    /// The border of a table: that of a plain box, no rounder than the head can hold, and a
+    /// rectangle whatever outline the kit gives plain boxes.
     #[must_use]
     pub fn table_box(&self) -> &BoxStyle {
         &self.table_box

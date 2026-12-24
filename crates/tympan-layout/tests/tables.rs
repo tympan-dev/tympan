@@ -312,3 +312,23 @@ fn a_table_is_a_rectangle_whatever_a_plain_box_is() {
     assert_eq!(size(BoxShape::Diamond), plain);
     assert_eq!(size(BoxShape::Oval), plain);
 }
+
+/// The head of a table holds the round corners of its border, however round a plain box is.
+#[test]
+fn a_table_is_no_rounder_than_its_head_holds() {
+    let mut parts_of = kit_parts();
+    parts_of.plain.radius = 40 * U;
+    let kit = Kit::new(parts_of).expect("a kit");
+    let figure = figure(parts(
+        &["t"],
+        vec![tabled("t", vec![row("a", "a", false, false)])],
+    ));
+    let placed = layout(&figure, &kit, &Fake).expect("placed");
+    let round = |op: &tympan_model::drawing::Op| match op.kind {
+        OpKind::Rect { radius, .. } if radius > 0 => Some(radius),
+        _ => None,
+    };
+    let radii: Vec<i32> = placed.drawing().ops.iter().filter_map(round).collect();
+    // The frame, the head and the border once more.
+    assert_eq!(radii, [34 * U / 8 * 3; 3]);
+}
