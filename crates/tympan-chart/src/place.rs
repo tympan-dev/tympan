@@ -1197,6 +1197,21 @@ fn with_x_unit(chart: &Chart, written: String) -> String {
     }
 }
 
+/// What stands beside a series' name: its last value, with the axis's unit if asked, and where
+/// the series ends before the chart's last x, when that value is from.
+fn end_value(chart: &Chart, series: &Series, unit: bool) -> Option<String> {
+    let rows = series.values.iter().enumerate().rev();
+    let (row, value) = rows.filter_map(|(row, v)| Some((row, (*v)?))).next()?;
+    let mut written = styled(value, places(series));
+    if unit {
+        written = with_unit(chart, written);
+    }
+    if row.saturating_add(1) < series.values.len() {
+        written = format!("{written}, {}", along_x(chart, row));
+    }
+    Some(written)
+}
+
 /// A number as a label of a chart writes it.
 fn styled(value: Number, places: u32) -> String {
     let mut written = value.written(places);
@@ -1779,8 +1794,7 @@ fn drawn(
         let name_set = sheet
             .set(&shown.value, &strong, &shown.path, shown.span)
             .map_err(one)?;
-        let end = series.values.iter().rev().flatten().next();
-        let written = end.map_or_else(String::new, |v| styled(*v, places(series)));
+        let written = end_value(chart, series, false).unwrap_or_default();
         // A single number keeps the font's own spacing: only a column of them is evened.
         let value_set = sheet
             .set(&written, &edge, &series.column.path, series.column.span)
