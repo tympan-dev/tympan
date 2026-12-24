@@ -1133,6 +1133,9 @@
             "minItems": 2,
             "maxItems": 2
           }
+        },
+        "stem": {
+          "type": "string"
         }
       },
       "required": [

@@ -1,0 +1,58 @@
+[figure]
+title = "A seed library"
+alt = "The seed library holds vegetables, herbs and flowers. Vegetables are beans and squash; herbs are basil and dill."
+areas = """
+.      .       library  .      .       .
+.      veg     .        herbs  .       flowers
+beans  .       squash   basil  .       dill
+"""
+
+[box.library]
+label = "Seed library"
+color = "iris"
+
+[box.veg]
+label = "Vegetables"
+color = "jade"
+
+[box.herbs]
+label = "Herbs"
+color = "jade"
+
+[box.flowers]
+label = "Flowers"
+color = "pink"
+
+[box.beans]
+label = "Beans"
+
+[box.squash]
+label = "Squash"
+
+[box.basil]
+label = "Basil"
+
+[box.dill]
+label = "Dill"
+
+[[edge]]
+from = "library"
+to = "veg"
+[[edge]]
+from = "library"
+to = "herbs"
+[[edge]]
+from = "library"
+to = "flowers"
+[[edge]]
+from = "veg"
+to = "beans"
+[[edge]]
+from = "veg"
+to = "squash"
+[[edge]]
+from = "herbs"
+to = "basil"
+[[edge]]
+from = "herbs"
+to = "dill"

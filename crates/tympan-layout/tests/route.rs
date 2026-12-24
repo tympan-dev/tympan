@@ -188,7 +188,7 @@ fn two_routes_in_one_gap_take_two_tracks() {
 }
 
 #[test]
-fn a_fork_leaves_the_two_sides_of_a_box() {
+fn three_branches_to_one_side_leave_as_one_stem() {
     let placed = place(with(
         &[". b", "a c", ". d"],
         boxes("abcd"),
@@ -197,9 +197,9 @@ fn a_fork_leaves_the_two_sides_of_a_box() {
     assert_eq!(
         routes(&placed),
         [
-            vec![(51, 108), (51, 50), (112, 50)],
-            vec![(78, 134), (112, 134)],
-            vec![(51, 160), (51, 218), (112, 218)],
+            vec![(78, 134), (100, 134), (100, 50), (128, 50)],
+            vec![(78, 134), (128, 134)],
+            vec![(78, 134), (100, 134), (100, 218), (128, 218)],
         ]
     );
 }
@@ -214,8 +214,8 @@ fn the_two_halves_of_a_fork_turn_on_one_line() {
     assert_eq!(
         routes(&placed),
         [
-            vec![(78, 83), (100, 83), (100, 50), (116, 50)],
-            vec![(78, 100), (100, 100), (100, 134), (116, 134)],
+            vec![(78, 92), (100, 92), (100, 50), (128, 50)],
+            vec![(78, 92), (100, 92), (100, 134), (128, 134)],
         ]
     );
 }

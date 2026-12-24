@@ -102,6 +102,12 @@ on Linux x86_64 only.
 
 ### Changed
 
+- A tree draws as a tree with no keys: edges from one box to the boxes of one row (or column)
+  on one side of it leave as one stem and part, and a label stands on its branch's drop.
+  Labelled edges in different colours stay apart, except from a diamond. A stated `from_port`
+  (or lane, waypoints, trunk) takes an edge out. `--geometry` names the `stem` a route shares,
+  and `tympan guide trees` is the guide to it
+  ([#174](https://github.com/tympan-dev/tympan/issues/174)).
 - A chart with much data is drawn faster: looking for a series that lies under others no longer
   takes time that grows with the square of its rows
   ([#241](https://github.com/tympan-dev/tympan/issues/241)).
@@ -156,6 +162,10 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- Edges of one `trunk` no longer put one's head on the port another leaves by, run over one
+  another without sharing a port, or meet again after parting: a port is shared only between
+  lines that leave by it or lines that arrive, only lines that share one are checked as one, and
+  lines that would cross again are drawn apart ([#278](https://github.com/tympan-dev/tympan/issues/278)).
 - A chart with a marked point exports at any width from 400 pixels to twice its own: its
   label could stand so near a line, its leader's among them, that rounding to whole pixels
   brought the two together and the export was refused (X002)
