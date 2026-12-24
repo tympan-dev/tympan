@@ -87,7 +87,7 @@ fn every_baseline_is_on_a_whole_unit() {
 }
 
 /// Of the generated figures, those that pass: a figure that is refused is not drawn.
-fn whole_units(write: fn(u64, u64) -> String, count: usize) {
+fn whole_units(write: generate::Figures, count: usize) {
     let looked = parallel(count, |i| {
         let source = write(28, i as u64);
         let passes = render(source.as_bytes(), Want::ReportOnly).report.ok();

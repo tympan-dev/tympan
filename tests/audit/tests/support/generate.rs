@@ -369,6 +369,9 @@ pub fn figure(seed: u64, style: Style) -> String {
     out
 }
 
+/// Writes the figure of a seed and a number: [`numbered`] or [`tabled`].
+pub type Figures = fn(u64, u64) -> String;
+
 /// The figure with the number `index` of a run that started at `seed`: a third plain, a third
 /// with awkward text, a third with overrides.
 #[must_use]

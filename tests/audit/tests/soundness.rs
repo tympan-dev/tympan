@@ -383,7 +383,7 @@ fn generated_figures_with_tables_that_pass_have_no_overlap() {
 }
 
 /// Looks at `count` figures of `write`, of which at least one in `share` passes.
-fn generated(write: fn(u64, u64) -> String, count: u64, share: u64) {
+fn generated(write: generate::Figures, count: u64, share: u64) {
     let seed = setting("AUDIT_SEED", 28);
     let looked = parallel(count as usize, |i| {
         let source = write(seed, i as u64);
