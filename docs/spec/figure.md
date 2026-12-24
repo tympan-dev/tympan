@@ -197,7 +197,7 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `kind` | `"line"` or `"bar"` | `"line"` | What is drawn |
+| `kind` | `"line"`, `"bar"` or `"area"` | `"line"` | What is drawn |
 | `data` | table of columns, or a `.csv` or `.json` file name | required | [Data](#data) |
 | `x` | column name, or `{ column, title, unit, time }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"` |
 | `separator` | `","`, `";"` or `"\t"` | `","` | What separates the fields of a `.csv` file; never guessed |
@@ -210,7 +210,7 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 | `columns` | 1 to 16 | chosen | The columns of panels |
 | `size` | `[width, height]` | `[774, 360]`, taller for three rows of panels or more | The chart's size |
 | `lines` | up to 16 of `{ y, label, color, label_offset }` | none | Reference levels |
-| `bands` | up to 16 of `{ y = [low, high] }` or `{ x = [from, to] }`, with `label`, `color`, and on `y` `label_offset` | none | A range of values, or a span of x |
+| `bands` | up to 16 of `{ y = [low, high] }`, `{ y = ["column", "column"] }` or `{ x = [from, to] }`, with `label`, `color`, and on a `y` of numbers `label_offset` | none | A range of values, a range between two columns, or a span of x |
 | `marks` | up to 16 of `{ x, series, label, note, label_offset }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |
 
 `label_offset = [dx, dy]` moves a name (and a mark's note) from where it was placed, in canvas
@@ -221,7 +221,14 @@ note `{x}` by its place on the x axis. `{x}` on a line or a band is refused.
 
 A bar chart takes three more: `stack`, `horizontal` and `values`, each true or false.
 
-A line chart's x is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,
+A range between two columns is drawn in a line chart without `panels` or `by`, and its columns
+are part of what the y axis holds. A row without both ends is a gap, a low end above its high one
+is S021, and two ranges that lie over one another are S013. Two numbers in quotes are numbers.
+
+An area chart draws one series, filled to zero. It takes no `bands` (S013), which the fill would
+hide, and its axis holds zero: a `from` above it, a `to` below it and a log scale are G015.
+
+The x of a line or an area chart is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,
 `2026-03-01` and a time, `2026-03-01T14:00`, with a space allowed for the `T`, seconds, and a
 fraction of them down to a microsecond (finer is S021, never rounded). A time may carry an
 offset from UTC, `Z`, `+02`, `+0200` or `+02:00`, after a space or not, or ` UTC` or ` GMT`: every

@@ -38,7 +38,8 @@ pub(crate) fn refused(figure: &Figure, entry: &StatedColor, why: &Refused) -> Op
     Some(diagnostic)
 }
 
-/// Every colour role a figure names: of boxes, edges, series, reference lines and bands.
+/// Every colour role a figure names: of boxes, edges, series, reference lines and bands
+/// of every kind.
 pub(crate) fn named(figure: &Figure) -> BTreeSet<&Name> {
     let boxes = figure.boxes.iter().filter_map(|b| b.color.as_ref());
     let edges = figure.edges.iter().filter_map(|e| e.color.as_ref());
@@ -46,7 +47,9 @@ pub(crate) fn named(figure: &Figure) -> BTreeSet<&Name> {
         let series = chart.series.iter().filter_map(|s| s.color.as_ref());
         let lines = chart.lines.iter().filter_map(|l| l.color.as_ref());
         let bands = chart.bands.iter().filter_map(|b| b.color.as_ref());
-        series.chain(lines).chain(bands)
+        let spans = chart.spans.iter().filter_map(|s| s.color.as_ref());
+        let ranges = chart.ranges.iter().filter_map(|r| r.color.as_ref());
+        series.chain(lines).chain(bands).chain(spans).chain(ranges)
     });
     boxes.chain(edges).chain(chart).map(|c| &c.value).collect()
 }

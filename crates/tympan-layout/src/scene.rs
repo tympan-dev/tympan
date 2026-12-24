@@ -526,6 +526,9 @@ pub(crate) fn moved(arrangement: &mut Arrangement, out: &mut Out, (dx, dy): (i32
             OpKind::Route { points, .. }
             | OpKind::Polygon { points, .. }
             | OpKind::Line { points, .. } => points.iter_mut().for_each(point),
+            OpKind::Area { upper, lower, .. } => {
+                upper.iter_mut().chain(lower).for_each(point);
+            }
             OpKind::Head { tip, .. } => point(tip),
             OpKind::Glyphs { origin, .. } | OpKind::Symbol { origin, .. } => point(origin),
             OpKind::Rule { from, to, .. } => {

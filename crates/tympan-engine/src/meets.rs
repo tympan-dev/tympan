@@ -139,6 +139,7 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
                 OpKind::Route { .. }
                 | OpKind::Head { .. }
                 | OpKind::Polygon { .. }
+                | OpKind::Area { .. }
                 | OpKind::Rule { .. }
                 | OpKind::Line { .. }
                 | OpKind::Dot { .. } => None,
@@ -265,6 +266,7 @@ fn inside(drawing: &Drawing, item: usize) -> Option<Rect> {
                 OpKind::Route { .. }
                 | OpKind::Head { .. }
                 | OpKind::Polygon { .. }
+                | OpKind::Area { .. }
                 | OpKind::Glyphs { .. }
                 | OpKind::Rule { .. }
                 | OpKind::Line { .. }

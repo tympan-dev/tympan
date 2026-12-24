@@ -121,12 +121,30 @@ down, which suits long or many names: names that do not fit are refused, never t
 written at its bar and then there is no axis; `values = false` draws the axis instead. A series' name stands
 on its bars, or in a key when there is no room.
 
+## Area charts
+
+`kind = "area"` fills one series from its line to zero: an amount, as of snow or stock. `lines` and `marks` work
+as in a line chart, a missing value is a gap, `bands` are refused. The axis holds zero: a `y.from` above it is G015.
+
+```toml area.toml
+[figure]
+title = "Snow at the hut"
+alt = "Snow depth in cm by month, deepest in February."
+[chart.snow]
+kind = "area"
+x = "month"
+series = [{ column = "depth" }]
+data = { month = ["2026-01", "2026-02", "2026-03"], depth = [86, 131, 113] }
+```
+
 ## Spans of x
 
 `bands` also takes a span of the x axis, in a line or a bar chart: `{ x = ["2026-03", "2026-04"], label = "Works" }`,
 or two categories, both included. Its name stands over it (beside it for lying bars). Spans with the same label
 are named once. Two spans may not cross.
 
+`bands = [{ y = ["low", "high"], label = "8 in 10" }]` names two columns and draws the range between them, as of a
+forecast, in a line chart. Give it its line's `color`. A row without both is a gap; ranges may not overlap.
 
 In a figure with `math = true` the title, subtitle, axis title and unit, series names and the labels and notes of
 lines, bands and marks take math between `$`; data does not.

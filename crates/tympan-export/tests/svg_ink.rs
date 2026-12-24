@@ -428,7 +428,7 @@ fn rectangles(op: &Op) -> Vec<Rect> {
             origin.x + line.ink.x1,
             origin.y + line.ink.y1,
         )],
-        OpKind::Rule { .. } | OpKind::Line { .. } | OpKind::Dot { .. } => {
+        OpKind::Rule { .. } | OpKind::Line { .. } | OpKind::Dot { .. } | OpKind::Area { .. } => {
             panic!("this drawing holds no chart")
         }
         // The square is 48 across and its border, centred, adds three quarters of a unit.

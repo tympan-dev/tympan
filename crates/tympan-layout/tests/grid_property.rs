@@ -275,6 +275,7 @@ fn what_fixes_nothing_passes_the_check() {
                 }
                 OpKind::Route { .. }
                 | OpKind::Polygon { .. }
+                | OpKind::Area { .. }
                 | OpKind::Head { .. }
                 | OpKind::Outline { .. } => {
                     panic!("no edges yet")

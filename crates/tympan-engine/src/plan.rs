@@ -216,6 +216,7 @@ impl Builder<'_> {
                 | OpKind::Polygon { .. }
                 | OpKind::Rule { .. }
                 | OpKind::Line { .. }
+                | OpKind::Area { .. }
                 | OpKind::Dot { .. },
                 _,
             ) => None,

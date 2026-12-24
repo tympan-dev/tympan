@@ -24,7 +24,9 @@ use std::fmt;
 
 use tympan_kernel::fit;
 use tympan_kernel::geom::{height, width};
-use tympan_model::drawing::{Bend, Drawing, Op, OpKind, Stretch, bends, dashes, parted};
+use tympan_model::drawing::{
+    Bend, Drawing, Op, OpKind, Stretch, area_outline, bends, dashes, parted,
+};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
 use tympan_model::text::{FontInstance, Glyph, Line, Outlines, Part, Run};
@@ -240,6 +242,9 @@ impl Writer<'_> {
                 color,
             } => self.head(&kind.path(*tip, *direction, *size), *color),
             OpKind::Polygon { points, fill } => self.polygon(points, *fill),
+            OpKind::Area {
+                upper, lower, fill, ..
+            } => self.polygon(&area_outline(upper, lower), *fill),
             OpKind::Glyphs {
                 line,
                 origin,

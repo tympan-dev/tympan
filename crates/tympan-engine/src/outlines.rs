@@ -94,7 +94,8 @@ fn ends(figure: &Figure, placed: &Placed) -> Vec<[Option<Point>; 2]> {
             | OpKind::Symbol { .. }
             | OpKind::Rule { .. }
             | OpKind::Line { .. }
-            | OpKind::Dot { .. } => None,
+            | OpKind::Dot { .. }
+            | OpKind::Area { .. } => None,
         };
         let (Some(tip), Some(&ItemRef::EdgeMark(n))) = (tip, placed.items().get(op.item)) else {
             continue;

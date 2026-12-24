@@ -246,8 +246,8 @@ matches nothing is an error (A001), so never add one ahead of time.
 
 ## Charts and other topics
 
-A figure may be a chart instead of boxes: **line and bar charts**, from data in the source or in a `.csv` or
-`.json` file, with series, reference lines, bands and marks; no area or scatter charts yet. Read the topic first.
+A figure may be a chart instead of boxes: **line, bar and area charts**, from data in the source or in a `.csv`
+or `.json` file, with series, lines, bands and marks; no stacked areas or scatter yet. Read the topic first.
 
 | Topic | Read it with |
 |---|---|
