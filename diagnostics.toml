@@ -217,47 +217,47 @@ description = "A control character or line break between dollars, usually a back
 [G001]
 slug = "outside-canvas"
 severity = "error"
-description = "Something reaches outside the canvas. Usually an offset or a label nudge pushes it out: reduce or remove it, or add room on that side. In a diagram, overflow_x and overflow_y are how far it sticks out on the worse side of each axis, not the sum of the two sides; overflow_left, overflow_right, overflow_top and overflow_bottom give each side. What sticks out on both sides of an axis is not cured by moving it that far: it has to become smaller, or its room larger. A line of a chart is reported without amounts."
+description = "Something reaches outside the canvas. Usually an offset or a label nudge pushes it out: reduce or remove it, or add room on that side. In a diagram, overflow_x and overflow_y are how far it sticks out on the worse side of each axis, not the sum of the two sides; overflow_left, overflow_right, overflow_top and overflow_bottom give each side. What sticks out on both sides of an axis is not cured by moving it that far: it has to become smaller, or its room larger. A line of a chart is reported without amounts. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G002]
 slug = "outside-parent"
 severity = "error"
-description = "A box or label reaches outside the box that encloses it, or onto its border. Usually fixed by removing the offset, or by enlarging or unfixing the width or height of the container or the child. In a diagram, overflow_x and overflow_y are how far it sticks out of the inside of that border on the worse side of each axis, not the sum of the two sides; overflow_left, overflow_right, overflow_top and overflow_bottom give each side. What sticks out on both sides of an axis is not cured by moving it that far: it has to become smaller, or the box around it larger. A chart reports its lines and labels without amounts."
+description = "A box or label reaches outside the box that encloses it, or onto its border. Usually fixed by removing the offset, or by enlarging or unfixing the width or height of the container or the child. In a diagram, overflow_x and overflow_y are how far it sticks out of the inside of that border on the worse side of each axis, not the sum of the two sides; overflow_left, overflow_right, overflow_top and overflow_bottom give each side. What sticks out on both sides of an axis is not cured by moving it that far: it has to become smaller, or the box around it larger. A chart reports its lines and labels without amounts. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G003]
 slug = "box-overlap"
 severity = "error"
-description = "Two boxes overlap or are closer than the clearance of the kit. Usually fixed by removing or reducing an offset, shrinking a fixed size, or widening the gap between their tracks. missing_x and missing_y are the clearance that is missing on each axis: moving one of the two boxes that far along that axis alone, the right way, leaves the clearance between them. Either axis will do. Each is the clearance less the gap, so for a box inside another it is large. overlap_x and overlap_y, given when the two overlap, are the size of the shared area and not a move."
+description = "Two boxes overlap or are closer than the clearance of the kit. Usually fixed by removing or reducing an offset, shrinking a fixed size, or widening the gap between their tracks. missing_x and missing_y are the clearance that is missing on each axis: moving one of the two boxes that far along that axis alone, the right way, leaves the clearance between them. Either axis will do. Each is the clearance less the gap, so for a box inside another it is large. overlap_x and overlap_y, given when the two overlap, are the size of the shared area and not a move. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G004]
 slug = "label-overflow"
 severity = "error"
-description = "A label does not fit the room reserved for it. Usually fixed by widening or unfixing the box or gap that holds it, by breaking the text with a newline, or by reducing label_offset. Tympan never shortens a label. overflow_x and overflow_y are how far the ink sticks out of the room reserved for it, on the worse side of each axis, not the sum of the two sides; overflow_left, overflow_right, overflow_top and overflow_bottom give each side. A label too wide for its room sticks out on both sides, and moving it that far does not cure it."
+description = "A label does not fit the room reserved for it. Usually fixed by widening or unfixing the box or gap that holds it, by breaking the text with a newline, or by reducing label_offset. Tympan never shortens a label. overflow_x and overflow_y are how far the ink sticks out of the room reserved for it, on the worse side of each axis, not the sum of the two sides; overflow_left, overflow_right, overflow_top and overflow_bottom give each side. A label too wide for its room sticks out on both sides, and moving it that far does not cure it. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G005]
 slug = "label-collision"
 severity = "error"
-description = "A label meets another label or a box that does not own it. Usually fixed by widening the gap it sits in, moving it with label_at or label_offset, or breaking the text with a newline. overlap_x and overlap_y are the width and height of the area the two share. They are a size and not a move: where one holds the other, moving by that much does not part them. The message says how far to move."
+description = "A label meets another label or a box that does not own it. Usually fixed by widening the gap it sits in, moving it with label_at or label_offset, or breaking the text with a newline. overlap_x and overlap_y are the width and height of the area the two share. They are a size and not a move: where one holds the other, moving by that much does not part them. The message says how far to move. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G006]
 slug = "edge-through-box"
 severity = "error"
-description = "An edge goes through a box, or runs along the border of its container, which it may only cross at right angles. Usually fixed by sending the edge round it with lane, changing a port, correcting via, or arranging the areas so that the boxes it joins are neighbours. For a box that holds neither end of the edge, past_left, past_right, past_top and past_bottom are how far the leg, bend or arrowhead has to move that way alone to clear the box, keeping one unit from it unless it joins it; overlap_x and overlap_y are the size of what they share. Along the border of a container, clear_x or clear_y is how far the leg has to move to keep one unit from one side only, the first it runs along of top, bottom, left and right: a leg near two sides of a small box may be told of the other on the next run."
+description = "An edge goes through a box, or runs along the border of its container, which it may only cross at right angles. Usually fixed by sending the edge round it with lane, changing a port, correcting via, or arranging the areas so that the boxes it joins are neighbours. For a box that holds neither end of the edge, past_left, past_right, past_top and past_bottom are how far the leg, bend or arrowhead has to move that way alone to clear the box, keeping one unit from it unless it joins it; overlap_x and overlap_y are the size of what they share. Along the border of a container, clear_x or clear_y is how far the leg has to move to keep one unit from one side only, the first it runs along of top, bottom, left and right: a leg near two sides of a small box may be told of the other on the next run. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G007]
 slug = "edge-overlap"
 severity = "error"
-description = "Two edges run along each other or touch other than in a clean crossing. Usually fixed with different ports or lanes; if they are meant to run as one line, give them the same trunk. clear_x and clear_y are how far one of the two has to move along that axis alone, the right way, to leave one unit between them. overlap_x and overlap_y are the size of what they share and not a move."
+description = "Two edges run along each other or touch other than in a clean crossing. Usually fixed with different ports or lanes; if they are meant to run as one line, give them the same trunk. clear_x and clear_y are how far one of the two has to move along that axis alone, the right way, to leave one unit between them. overlap_x and overlap_y are the size of what they share and not a move. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G008]
 slug = "edge-over-label"
 severity = "error"
-description = "An edge runs through a label. Usually fixed by moving the label with label_at or label_offset, or by giving the edge another lane or port. past_left, past_right, past_top and past_bottom are how far the leg, bend or arrowhead has to move that way alone to keep one unit from the label; overlap_x and overlap_y are the size of what they share and not a move."
+description = "An edge runs through a label. Usually fixed by moving the label with label_at or label_offset, or by giving the edge another lane or port. past_left, past_right, past_top and past_bottom are how far the leg, bend or arrowhead has to move that way alone to keep one unit from the label; overlap_x and overlap_y are the size of what they share and not a move. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G009]
 slug = "route-broken"
 severity = "error"
-description = "A route is not one line from its first box to its second. With via, correct the waypoints so that they join both boxes without doubling back, clear of the corners; a from_port or to_port must lie on its side, clear of the corners. Otherwise this is a bug in Tympan. overlap_x and overlap_y, given when a route meets itself, are the size of the shared area and not a move. gap_x and gap_y are the space left between two legs, or a leg and its box, that should meet."
+description = "A route is not one line from its first box to its second. With via, correct the waypoints so that they join both boxes without doubling back, clear of the corners; a from_port or to_port must lie on its side, clear of the corners. Otherwise this is a bug in Tympan. overlap_x and overlap_y, given when a route meets itself, are the size of the shared area and not a move. gap_x and gap_y are the space left between two legs, or a leg and its box, that should meet. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G010]
 slug = "track-misfit"
@@ -277,7 +277,7 @@ description = "No route exists without a lane. Give the edge a lane, or arrange 
 [G013]
 slug = "label-on-data"
 severity = "error"
-description = "A label of a chart touches a line or a point, or lies over a bar. Shorten the label; a larger size is offered as a fix when one was tried and works. That a label keeps off lines and points is proved; off bars, tested. The report gives no measurements. Where the message says how far the label would have to move, that is tested and not proved."
+description = "A label of a chart touches a line or a point, or lies over a bar. Shorten the label; a larger size is offered as a fix when one was tried and works. For lines and points the checker's kernel is proved to miss no fault of this rule and to report none that is not there; for bars this is tested. The report gives no measurements. Where the message says how far the label would have to move, that is tested and not proved."
 
 [G014]
 slug = "value-outside-axis"
@@ -302,7 +302,7 @@ description = "A line would end on the rectangle of a shaped box at a place wher
 [A001]
 slug = "unused-allow"
 severity = "error"
-description = "An allow that excuses nothing. Remove it, or correct its code and items to the finding it is meant for. An allow is used if the drawing has a fault of its code about its items, so two allows for one fault are both used. No amounts are given."
+description = "An allow that excuses nothing. Remove it, or correct its code and items to the finding it is meant for. An allow is used if the drawing has a fault of its code about its items, so two allows for one fault are both used. No amounts are given. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [W001]
 slug = "edges-cross"
@@ -343,6 +343,11 @@ description = "Snapping to pixels at this export size made a geometry finding. E
 slug = "stale-embed"
 severity = "error"
 description = "An image a Markdown file embeds, or the markup around it, is missing or does not match the figure's source, kit and this Tympan. Run tympan md render on the Markdown file and commit what it writes."
+
+[X004]
+slug = "no-plan"
+severity = "error"
+description = "A drawing plan was asked for with --plan, and the figure holds something a plan has no step for, which the message names. The figure itself passed its checks. A chart has no plan, since another app shows it as a picture, and a table has none yet: tympan render writes a picture of either. Nothing is ever left out of a plan silently."
 
 [M001]
 slug = "bad-marker"

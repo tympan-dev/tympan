@@ -100,7 +100,7 @@ pub fn embed(
     let kind = match want {
         Want::Svg => Some("svg".to_owned()),
         Want::Png { width, scale } => Some(format!("png {} {scale}", width.unwrap_or(0))),
-        Want::ReportOnly | Want::Gif { .. } | Want::SnappedSvg { .. } => None,
+        Want::ReportOnly | Want::Plan | Want::Gif { .. } | Want::SnappedSvg { .. } => None,
     };
     let data = Reading {
         files: data,

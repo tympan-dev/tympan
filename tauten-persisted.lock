@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "d2fb10871e1463e6",
+        "item:crates/tympan-model/src/diag.rs": "a1f2ed2c512a55e2",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -304,6 +304,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "A route of the geometry may carry a new optional key, stem, absent where it shares no line; reports written before read the same."
+        },
+        {
+          "disposition": "identical",
+          "to": "338992b13b503b06",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "The report gains the key plan, absent unless --plan asks for it; every other report encodes to the same bytes"
         }
       ]
     }

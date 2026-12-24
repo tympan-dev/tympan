@@ -7,6 +7,8 @@ import Proofs.TautenTotal
 import Proofs.Admit
 import Proofs.Arith
 import Proofs.Exact
+import Proofs.ExactCheck
+import Proofs.ExactOnce
 import Proofs.ExactBox
 import Proofs.ExactRoute
 import Proofs.ExactStroke

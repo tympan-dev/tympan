@@ -59,7 +59,7 @@ Proposals by the founding agent. Each is open to the owner's revision.
 | P5 | An `[[allow]]` that matches nothing is an error (A001). | kernel, source |
 | P6 | Theorem list T0 to T7 and its schedule: soundness for boxes and labels in 0.1.0 off the render path; routes, exactness, tracks, snapping and print size in 0.2.0. | kernel |
 | P7 | Figures name kit roles only; raw fonts and colours live in kits. Sizes in the source have at most three decimal places. | source and kit |
-| P8 | Key names and the override table (`columns`, `gap`, `align`, `offset`, `from_port`, `lane`, `via`, `label_offset`, `[figure.target]`). The syntax freezes at 0.1.0. | source and kit |
+| P8 | Key names and the override table (`columns`, `gap`, `align`, `offset`, `from_port`, `lane`, `via`, `label_offset`, `[figure.target]`). The syntax freezes at 1.0; until then P18 holds (amended 2026-12-24). | source and kit |
 | P9 | Report `tympan.report/v1`; codes of one letter and three digits in classes S, K, T, G, A, W, X, I; exit statuses 0, 1, 2; a failed run writes nothing. | diagnostics |
 | P10 | Snapping rounds to the nearest device pixel with ties upward, snaps text as a block, and the snapped scene is checked again. PNG limits: 16,384 pixels a side, 64 million in all. | export |
 | P11 | Third parties: `toml` 1.x, `harfrust` and `skrifa` for text, `zeno`, `png` and `gif` for rasters (export RFC), `serde` and `serde_json`. None in the kernel. | architecture |
@@ -69,3 +69,9 @@ Proposals by the founding agent. Each is open to the owner's revision.
 | P15 | Charts: a label touching any line or point and bars not starting at zero are errors; labels are placed automatically; `[[allow]]` with a reason excuses one. | charts |
 | P16 | Charts are drawn with exact integer positions and nothing paints over data; slanted lines are checked by an exact stroke rule, tested outside the kernel until it is proved there. | charts |
 | P17 | Hues red, green, pink and cyan; line styles dashed, dotted and thick; `from_head` and `to_head`, every head in one box per style; ten box shapes judged by their bounding rectangle, with lines attaching only where the outline meets it, so the kernel does not change. | [vocabulary](../rfcs/2026-12-23-vocabulary.md) |
+
+## Accepted under the owner's delegation, 2026-12-24
+
+| # | Decision | Recorded in |
+|---|---|---|
+| P18 | Amends P8 and the report's freeze. Until 1.0 the format is not frozen, but it does not break in silence: a figure or kit that is `ok` in one release is read in the next with the same meaning, or gets a named diagnostic that gives the rewrite as a tried fix, and the release notes list it. Drawings may improve between releases. The schema `tympan.report/v1` only gains keys. Formats marked draft (the drawing plan) are outside this. At 1.0 the syntax freezes. | [source and kit](../rfcs/2026-12-23-source-and-kit.md), [diagnostics](../rfcs/2026-12-23-diagnostics-and-cli.md), #100 |

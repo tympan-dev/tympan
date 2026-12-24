@@ -16,7 +16,7 @@ pub use png::{png, png_at};
 pub use snapdraw::{
     AREA_LIMIT, ExportError, SIDE_LIMIT, glyph_ink, size, snapped, snapped_scene, symbol_ink,
 };
-pub use svg::{SvgError, SvgOptions, svg};
+pub use svg::{SvgError, SvgOptions, artwork, hex_color, outline_data, svg};
 
 /// The size a PNG is asked for ([export RFC, "PNG"]).
 ///
