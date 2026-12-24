@@ -10,7 +10,7 @@ changes only when the facts change.
 | Constants `SUBUNITS_PER_UNIT`, `CANVAS_LIMIT_UNITS`, `COORD_LIMIT`, `SCALE_LIMIT` and the overflow bounds between them | Checked by the compiler (constant assertions in `src/lib.rs`) |
 | `geom`: `Rect` and its predicates | **Proved** (below). Also tested: unit tests, and every predicate against its point-wise definition for all pairs of rectangles on a small grid |
 | `scene`: the types and `admit` | **Proved** (below). Also tested: one case per refusal |
-| `check`: the box and label rules (G001 to G005) and exceptions (A001) | **Proved** sound: no violation goes unreported (below). That every finding is a real one, with the right `dx` and `dy`, is tested only (T1c is not proved): unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
+| `check`: the box and label rules (G001 to G005) and exceptions (A001) | **Proved** sound: no violation goes unreported (below). The findings of G001 to G005 for items are also proved **real**, with the right `dx` and `dy` (T1c, below); that no exception covers a finding, that none is reported twice and that A001 is right are tested only: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
 | `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke. Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart reaches it, at its own size and again on the snapped grid. Tested only: that the chart stage hands the kernel every line it draws, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill; and the amounts a G013 message gives |
 | `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported. Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is tested only |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
@@ -56,6 +56,27 @@ order; a group and an item in the order the rule reports them):
 | `check_sound_stroke_canvas` | every point of a stroke's ink is inside the canvas |
 | `check_sound_stroke_parent` | every point of the ink of a stroke that belongs to a box is inside the box's `slot` |
 
+**And the findings of the box and label rules are real** (T1c, the first family). For a
+well-formed scene, every finding that the rule function appends makes the claim of its rule in
+[`Exact.lean`](../../proofs/Proofs/Exact.lean): the fault it names is there, and `dx` and `dy`
+are its amounts.
+
+| Theorem | Rule | `dx`, `dy` |
+|---|---|---|
+| `outside_canvas_exact` | G001, items | how far the item sticks out of the canvas, the worse side of each axis |
+| `outside_parent_exact` | G002 | the same, against the parent's `slot` |
+| `box_overlap_exact` | G003 | `clearance` less the signed gap between the nearer sides |
+| `label_overflow_exact` | G004 | as G001, the ink against the slot |
+| `label_collision_exact` | G005 | the width and height of the shared area |
+
+These speak of each rule function, before the exceptions are applied: the step from them to the
+findings of `check` (`CheckExact`) waits for the other families.
+
+**What a real finding is real of.** All theorems speak of the scene as it is given to the kernel,
+whose ink is rounded outward to whole sub-units. A finding is real there. On paper it can be too
+strict by up to that rounding: two things a finding holds to be too near can be, before the
+rounding, just far enough apart.
+
 For routes (T3), with the same exception clause. Two rectangles are *parted* (`Parted c`) when
 one of them has no area or at least `c` lies between them on some axis; a segment or mark is
 *painted*; the gap below is `INK_GAP` unless said otherwise.
@@ -82,8 +103,8 @@ when the label's rectangle has area and some such point is within the gap.
 The statements are about item indexes and do not mention the code. `is_ancestor_spec` says the
 kernel's ancestor test is the transitive closure of `parent` on a well-formed scene.
 
-Not covered: that a finding is never false, or that its `dx` and `dy` are right (T1c);
-`crossings`.
+Not covered: that a finding of a route rule or of a chart's line is never false, or that its `dx`
+and `dy` are right (T1c); `crossings`.
 
 ### Pixel snapping
 
