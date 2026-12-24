@@ -2188,7 +2188,8 @@ fn around(
         {
             let (a, b) = (on(from, way.leave, a), on(to, way.enter, b));
             if let Some(slot) = points.get_mut(p) {
-                *slot = long_enough(pen, way, vec![a, (x, a.1), (x, b.1), b]);
+                *slot = long_enough(pen, way, vec![a, (x, a.1), (x, b.1), b])
+                    .filter(|points| ends_apart(plan, way, points));
             }
             if measured.labels.contains_key(&plan.number) {
                 homes.insert(p, (1, None));
@@ -2266,7 +2267,8 @@ fn around(
                 work,
             )
             .filter(|c| c.len() <= CORNERS)
-            .and_then(|c| long_enough(pen, way, c));
+            .and_then(|c| long_enough(pen, way, c))
+            .filter(|points| ends_apart(plan, way, points));
         if let (Some(found), Some(slot)) = (found, points.get_mut(p)) {
             if let Some((level, line)) = via
                 && measured.labels.contains_key(&plan.number)
@@ -2978,7 +2980,24 @@ fn route(
             return Some(overrides::corners(&all));
         }
     };
-    long_enough(plan.pen, way, points)
+    long_enough(plan.pen, way, points).filter(|points| ends_apart(plan, way, points))
+}
+
+/// Whether the two ends of a line that comes back to the side it left keep clear of one another,
+/// each with its head. Rows are close, and the checker does not hold a line against itself.
+fn ends_apart(plan: &Plan<'_>, way: Way, points: &[(i64, i64)]) -> bool {
+    let (Some(a), Some(b)) = (points.first(), points.last()) else {
+        return false;
+    };
+    let across = |head: Option<HeadKind>| {
+        let width = if head.is_some() { plan.pen.size.1 } else { 0 };
+        half(width.max(plan.pen.width))
+    };
+    let need = add(add(across(plan.pen.head), across(plan.pen.tail)), UNIT);
+    way.leave != way.enter
+        || !plan.at_rows()
+        || !sideways(way.leave)
+        || sub(a.1, b.1).saturating_abs() >= need
 }
 
 /// The corners, if every leg is long enough for what it carries.

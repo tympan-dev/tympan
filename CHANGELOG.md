@@ -167,6 +167,9 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- In a kit whose lines are thick against their heads, a crow's foot or a hollow triangle stays
+  within the space that was checked for it
+  ([#88](https://github.com/tympan-dev/tympan/issues/88)).
 - Edges of one `trunk` no longer put one's head on the port another leaves by, run over one
   another without sharing a port, or meet again after parting: a port is shared only between
   lines that leave by it or lines that arrive, only lines that share one are checked as one, and
