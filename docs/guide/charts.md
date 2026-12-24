@@ -36,13 +36,13 @@ may end in `Z`, `+02:00` or `UTC` if every row ends alike; they are shown as wri
 in UTC if offsets differ. Unix time needs `x = { column = "t", time = "unix" }` (or
 `"unix-ms"`). A `.csv` with semicolons takes `separator = ";"`, and `decimal = ","` for numbers
 written `1,5`. A missing value is left empty (`nan` inline, `null` in JSON) and leaves a gap;
-`NA` is refused. `x` as `{ column = "t", title = "Time, UTC" }` titles the axis. `y` takes
-`from`, `to`, `title`, `unit` (written in labels and on the top y label) and `scale = "log"`; a
-series takes `end_label = false`. A `{x}` date is as coarse as all x are: `Jun 2025` where each
-begins a month. A mark's `x` is a value, `"max"` or `"min"` (with `series` if several); `size =
-[width, height]`. Up to 8 series. Labels place themselves; `label_offset = [dx, dy]` on a mark,
-line or `y` band nudges one, and `[[allow]]` excuses a G013 with `items = ["c.mark[0].label",
-"c.series[0]"]`. Not yet: several charts.
+`NA` is refused. A series that ends early dates its last value. `x` as `{ column = "t", title =
+"Time, UTC" }` titles the axis. `y` takes `from`, `to`, `title`, `unit` (written in labels and
+on the top y label) and `scale = "log"`; a series takes `end_label = false`. A `{x}` date is as
+coarse as all x are: `Jun 2025` where each begins a month. A mark's `x` is a value, `"max"` or
+`"min"` (with `series` if several); `size = [width, height]`. Up to 8 series. Labels place
+themselves; `label_offset = [dx, dy]` on a mark, line or `y` band nudges one, and `[[allow]]`
+excuses a G013 with `items = ["c.mark[0].label", "c.series[0]"]`. Not yet: several charts.
 
 ## A plot for each series
 

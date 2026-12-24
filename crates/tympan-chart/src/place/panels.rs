@@ -386,11 +386,9 @@ pub(super) fn place(
             .saturating_add(6 * U);
         let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
         sheet.label(heading, At::Left, panel.x0, line, kit.ink, Some(0), what);
-        let end = series.values.iter().rev().flatten().next();
         if series.end_label
-            && let Some(end) = end
+            && let Some(text) = end_value(chart, series, true)
         {
-            let text = with_unit(chart, styled(*end, places(series)));
             let value = sheet
                 .set(&text, &edge, &series.column.path, series.column.span)
                 .map_err(one)?;
