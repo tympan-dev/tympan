@@ -14,8 +14,6 @@ shape = "pill"
 color = "jade"
 
 [box.swim]
-# As high as the diamond under it, which stands in the same column.
-height = 108
 label = "Can you swim?"
 shape = "diamond"
 color = "orange"
