@@ -274,3 +274,8 @@ A participant needs no table. `[box.<id>]` of a participant takes `label`, `note
 A later Tympan may add an optional key, table or value whose absence means what it meant before;
 an older one refuses it by name. A key that is removed, renamed or given another meaning or
 default makes a new version of the format.
+
+Until 1.0 the format is not frozen, but it does not break in silence: a figure that is `ok` in one
+release is read in the next with the same meaning, or gets a named diagnostic that gives the
+rewrite as a tried fix, and the release notes list it. Drawings may improve between releases. At
+1.0 the syntax freezes (decision P18 in the [decision log](decisions.md)).

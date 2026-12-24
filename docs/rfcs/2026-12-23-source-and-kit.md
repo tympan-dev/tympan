@@ -328,8 +328,10 @@ and track sizing is a kernel function (T4 in the [kernel RFC](2026-12-23-kernel-
 
 ## Compatibility and reversibility
 
-The syntax above is the working design, not yet a frozen contract: it becomes one at 0.1.0, and
-changes after that need an RFC amendment. Before 1.0 a figure file carries no format version;
+Until 1.0 the format is not frozen, but it does not break in silence: a figure or kit that is
+`ok` in one release is read in the next with the same meaning, or gets a named diagnostic that
+gives the rewrite as a tried fix, and the release notes list it. Drawings may improve between
+releases. At 1.0 the syntax freezes, and changes after that need an RFC amendment (decision P18). Before 1.0 a figure file carries no format version;
 whether to require one at 1.0 is an open question below.
 
 ## Alternatives
@@ -367,7 +369,8 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
 - 2026-12-23: Exceptions are declared in the source with a reason. Accepted by the owner (D4).
 - 2026-12-23: The key names, the override table, ports and lanes syntax, the role-only rule for
   figures, the kit layout and the built-in kit's contents were accepted under the owner's
-  delegation, 2026-12-23. Open to the owner's revision; the syntax freezes at 0.1.0.
+  delegation, 2026-12-23. Open to the owner's revision; the syntax freezes at 1.0, and until then
+  decision P18 of 2026-12-24 says what may change.
 - 2026-12-23: Added inner-gap lanes, self-loops (`from` equal to `to`), `trunk` and `heading`,
   because the gallery briefs (#15) could not be written without them or without absolute `via`
   points. Accepted under the owner's delegation.
