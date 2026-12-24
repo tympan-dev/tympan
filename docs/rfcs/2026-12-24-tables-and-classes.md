@@ -308,7 +308,7 @@ rule's conditions fail.
   - a row referring to a row of its own box extends the self-loop code, which chooses its own
     ports today;
   - no kernel change, as long as a row (26) is at least a lane's pitch (16).
-- `tympan-engine`: codes, report (an edge from a row is addressed `loan.member_id`).
+- `tympan-engine`: codes, report (the line of a row that refers to another is addressed `loan.member_id.line`).
   `tympan-export`: unchanged. `tympan-kit`: `[table]`.
 
 Edges that come from rows follow the `[[edge]]`s, in the order of the boxes in the file and of
@@ -370,3 +370,10 @@ None blocking.
   `methods`, composite keys out of scope as one line, the proof table held to the record, and
   the measure of crossings for the second pull request.
 - 2026-12-24: The key is `table`, not `rows`, which a container already has.
+- 2026-12-24: The line of a row is reported as `loan.member_id.line`, not `loan.member_id`, which
+  is the name of the row as drawn: every id of a report is of one thing. The name of a row holds no
+  dot, so `line`, `type` and `keys` after it clash with nothing, and no name is refused for them.
+- 2026-12-24: References (`->`) to one row with one head there share its port and their turn from
+  the second pull request on: a side of a row takes one line, so without it the example of this
+  RFC could not be drawn. Joins of `[[edge]]`s, and of lines that come by different ways, stay
+  with the third.

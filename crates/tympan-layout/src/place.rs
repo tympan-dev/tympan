@@ -235,6 +235,15 @@ impl<'a> Measured<'a> {
         }
     }
 
+    /// How far below the top of a box the middle of one of its rows is.
+    pub(crate) fn row_of(&self, name: &Name, row: &str) -> Option<i64> {
+        self.boxes
+            .get(name)?
+            .table
+            .as_ref()?
+            .middle_of(self.kit, row)
+    }
+
     /// Places every box. Without `nudged`, offsets are left out: what the gaps and boxes
     /// must have is taken from that placement, so that a nudge moves its box and nothing else.
     pub(crate) fn arrange(
@@ -764,7 +773,15 @@ impl<'a> Measured<'a> {
                     }
                 })
             };
-            areas.areas().iter().filter_map(extent).collect()
+            let mut all: Vec<Extent> = areas.areas().iter().filter_map(extent).collect();
+            if !across {
+                all.extend(demand.rows.iter().map(|(&first, &size)| Extent {
+                    first,
+                    span: 1,
+                    size: size.into(),
+                }));
+            }
+            all
         };
         let columns = self.tracks(
             (container, "Column"),
