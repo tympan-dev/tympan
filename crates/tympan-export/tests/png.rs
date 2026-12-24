@@ -202,6 +202,54 @@ fn arrow(line: i32) -> Drawing {
     )
 }
 
+/// An area's data points are scaled and not moved; its upright sides stand on pixel edges and a
+/// level foot in the middle of the rule that is drawn there.
+#[test]
+fn an_area_keeps_its_data_and_stands_on_its_rule_at_every_size() {
+    let at = |x: i32, y: i32| Point { x, y };
+    let upper = vec![at(10_752, 9_000), at(47_111, 5_003), at(101_888, 20_017)];
+    let foot = 33_280;
+    let whole = drawing(
+        120 * 1024,
+        40 * 1024,
+        vec![
+            OpKind::Area {
+                upper: upper.clone(),
+                lower: vec![at(10_752, foot), at(101_888, foot)],
+                fill: INK,
+                group: 1,
+            },
+            OpKind::Rule {
+                from: at(10_752, foot),
+                to: at(101_888, foot),
+                width: 1024,
+                color: INK,
+                group: 0,
+                dash: None,
+            },
+        ],
+    );
+    for pixels in 40..300 {
+        let px = snapped(&whole, 120 * 1024, pixels).unwrap();
+        let (
+            OpKind::Area {
+                upper: up, lower, ..
+            },
+            OpKind::Rule { from, to, .. },
+        ) = (&px.ops[0].kind, &px.ops[1].kind)
+        else {
+            panic!("an area and a rule");
+        };
+        let exact = |v: i32| f64::from(v) * f64::from(pixels) / 120.0;
+        for (was, is) in upper.iter().zip(up) {
+            assert!((exact(was.y) - f64::from(is.y)).abs() <= 1.0, "{pixels}");
+        }
+        assert!((exact(upper[1].x) - f64::from(up[1].x)).abs() <= 1.0);
+        assert_eq!((up[0].x % PX, up[2].x % PX), (0, 0), "{pixels}");
+        assert_eq!(lower, &[*from, *to], "{pixels}");
+    }
+}
+
 #[test]
 fn an_arrowhead_is_symmetric_about_its_line_at_every_size() {
     for line in [1024, 2048] {

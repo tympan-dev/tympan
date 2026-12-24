@@ -61,6 +61,9 @@
       "additionalProperties": {
         "$ref": "#/$defs/chart"
       }
+    },
+    "sequence": {
+      "$ref": "#/$defs/sequence"
     }
   },
   "required": [
@@ -405,13 +408,35 @@
       ],
       "additionalProperties": false
     },
+    "sequence": {
+      "type": "object",
+      "properties": {
+        "lifelines": {
+          "description": "The participants, left to right",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "steps": {
+          "description": "One step to a line",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lifelines",
+        "steps"
+      ],
+      "additionalProperties": false
+    },
     "chart": {
       "type": "object",
       "properties": {
         "kind": {
           "enum": [
             "line",
-            "bar"
+            "bar",
+            "area"
           ]
         },
         "subtitle": {
@@ -512,6 +537,10 @@
               "column": {
                 "type": "string"
               },
+              "value": {
+                "description": "With by: the one series this entry labels or colours",
+                "type": "string"
+              },
               "label": {
                 "type": "string"
               },
@@ -523,13 +552,11 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "column"
-            ],
+            "description": "A column to draw, or with by a value whose series it labels or colours",
             "additionalProperties": false
           },
           "minItems": 1,
-          "maxItems": 8
+          "maxItems": 17
         },
         "size": {
           "type": "array",
@@ -582,7 +609,7 @@
               "y": {
                 "type": "array",
                 "items": {
-                  "description": "A number, a date or a category",
+                  "description": "A number, or both the names of columns",
                   "type": [
                     "number",
                     "string"

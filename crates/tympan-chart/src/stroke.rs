@@ -5,7 +5,7 @@
 //!
 //! [charts RFC, "Proof obligations"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#proof-obligations
 
-use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::drawing::{Drawing, Op, OpKind, area_outline};
 use tympan_model::geom::{Point, Rect};
 
 pub use tympan_kernel::INK_GAP;
@@ -154,6 +154,19 @@ pub(crate) fn strokes_of(ops: &[Op]) -> Vec<Stroke> {
                 group,
                 ..
             } => add(*centre, *centre, *radius, *group),
+            // The whole edge of a fill, so that no label crosses it: it has no width.
+            OpKind::Area {
+                upper,
+                lower,
+                group,
+                ..
+            } => {
+                let outline = area_outline(upper, lower);
+                let next = outline.iter().cycle().skip(1);
+                for (a, b) in outline.iter().zip(next) {
+                    add(*a, *b, 0, *group);
+                }
+            }
             OpKind::Rect { .. }
             | OpKind::Outline { .. }
             | OpKind::Route { .. }

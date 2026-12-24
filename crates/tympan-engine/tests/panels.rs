@@ -185,16 +185,11 @@ fn what_long_form_and_panels_refuse_is_said() {
         "series = [{ column = \"mm\" }]",
         "series = [{ column = \"mm\" }, { column = \"t\" }]",
     );
-    let span = source(
-        "panels = true\nbands = [{ x = [\"2025-02-01\", \"2025-04-01\"], label = \"S\" }]",
-        "",
-    );
     let columns = source("columns = 2", "");
     let spaced = source(PANELS, "").replacen("\"east\"", "\"east \"", 1);
     for (source, said) in [
         (twice, "Rows 1 and 2"),
-        (two, "series is one entry"),
-        (span, "a span of x is not drawn in panels yet"),
+        (two, "one entry of series names"),
         (columns, "is for a chart with panels = true"),
         (spaced, "has a space before or after it"),
     ] {
@@ -288,4 +283,68 @@ fn ends_early(source: &str) -> String {
     all[16] = "nan";
     all[17] = "nan";
     format!("{before}mm = [{}]{after}", all.join(", "))
+}
+
+#[test]
+fn a_span_is_tinted_in_every_plot_and_named_once_within_it() {
+    let spanned = "panels = true\nbands = [{ x = [\"2025-07-01\", \"2026-02-01\"], label = \"Wet\" }, \
+                   { y = [150, 180], label = \"Flood\" }]";
+    let (ok, report) = checked(&source(spanned, ""));
+    assert!(ok, "{report}");
+    let items = report["geometry"]["items"].as_array().expect("items");
+    let named = items
+        .iter()
+        .filter(|i| i["id"] == "c.band[1].label")
+        .count();
+    assert_eq!(named, 1, "{report}");
+    // The frame is the plain chart's: a span takes no room of its own.
+    let (_, plain) = checked(&source(PANELS, ""));
+    assert_eq!(frame(&plain), frame(&report));
+}
+
+#[test]
+fn one_series_of_long_form_data_is_labelled_and_coloured_by_its_value() {
+    let with = |entry: &str| {
+        source(PANELS, "").replacen(
+            "series = [{ column = \"mm\" }]",
+            &format!("series = [{{ column = \"mm\" }}, {entry}]"),
+            1,
+        )
+    };
+    let (ok, plain) = checked(&source(PANELS, ""));
+    assert!(ok, "{plain}");
+    let (ok, report) = checked(&with(
+        "{ value = \"east\", label = \"The eastern fell\", color = \"red\" }",
+    ));
+    assert!(ok, "{report}");
+    let width = |report: &serde_json::Value, n: usize| {
+        item(report, &format!("c.series[{n}].label"))
+            .expect("a heading")
+            .2
+    };
+    assert!(width(&report, 1) > width(&plain, 1) * 2.0, "{report}");
+    assert!((width(&report, 0) - width(&plain, 0)).abs() < f64::EPSILON);
+    for (entry, said) in [
+        ("{ value = \"eest\" }", "did you mean `east`?"),
+        (
+            "{ value = \"east\" }, { value = \"east\" }",
+            "already has an entry",
+        ),
+        ("{ value = \"east\", column = \"mm\" }", "not both"),
+        ("{ column = \"mm\" }", "one entry of series names"),
+    ] {
+        let (ok, report) = checked(&with(entry));
+        let text = report.to_string();
+        assert!(!ok && text.contains(said), "{said}: {text}");
+    }
+    let without = source("", "")
+        .replacen("by = \"station\"\n", "", 1)
+        .replacen(
+            "series = [{ column = \"mm\" }]",
+            "series = [{ value = \"east\" }]",
+            1,
+        );
+    let (ok, report) = checked(&without);
+    let text = report.to_string();
+    assert!(!ok && text.contains("data with `by`"), "{text}");
 }

@@ -1,0 +1,59 @@
+[figure]
+title = "Borrowing a cello from the music library"
+alt = "A member asks for a cello. The desk finds one, has the workshop check it, insures it for the loan and sends it by courier."
+
+[sequence]
+lifelines = ["member", "desk", "shelf", "shop", "cover", "courier"]
+steps = '''
+member ->+ desk: may I borrow a cello?
+desk -> shelf: which are free?
+shelf --> desk: two: 3/4 and 4/4
+desk -> member: which size fits?
+member -> desk: full size
+desk -> shop: check number 7
+loop until in tune
+  shop -> shop: tune the strings
+  shop -> shop: rest overnight
+end
+shop --> desk: ready to lend
+gap: two days later
+desk -> cover: insure it for one term
+alt the insurer accepts
+  cover --> desk: certificate
+  desk -> shelf: mark it as lent
+  desk -> courier: collect on Monday
+  courier -> member: deliver the cello
+  courier --> desk: signed for
+else it asks for a deposit
+  cover --> desk: deposit needed
+  desk -> member: ask for the deposit
+  member -> desk: paid at the desk
+  desk -> shelf: reserve it
+end
+note over member, desk: The loan runs to the end of term and\nrenews once
+desk -->- member: enjoy your playing
+'''
+
+[box.member]
+label = "Member"
+color = "orange"
+
+[box.desk]
+label = "Front desk"
+color = "blue"
+
+[box.shelf]
+label = "Catalogue"
+color = "jade"
+
+[box.shop]
+label = "Workshop"
+color = "iris"
+
+[box.cover]
+label = "Insurer"
+color = "pink"
+
+[box.courier]
+label = "Courier"
+color = "cyan"
