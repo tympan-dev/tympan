@@ -179,3 +179,51 @@ fn every_shape_refuses_a_label_too_large_for_it() {
         assert_eq!(fix["edits"][1]["path"], "box.a.height", "{shape}: {found}");
     }
 }
+
+/// Two boxes one above the other: a diamond labelled `first`, and one of the keys `second`.
+fn two(first: &str, second: &str) -> Value {
+    report(&format!(
+        "[figure]\nareas = \"\"\"\na\nb\n\"\"\"\n[box.a]\nlabel = \"{first}\"\n\
+         shape = \"diamond\"\n[box.b]\n{second}\n"
+    ))
+}
+
+fn column(second: &str) -> Value {
+    two("Can you swim?", second)
+}
+
+/// Diamonds of one column are as high as each other, and no column is made more than a quarter
+/// wider for it: beside a long question the short one is low no longer. A box of another shape
+/// is left alone. A height or width the author chose is kept.
+#[test]
+fn diamonds_in_a_column_take_one_height() {
+    let found = column("label = \"Tide up?\"\nshape = \"diamond\"");
+    assert_eq!(found["ok"], true, "{found}");
+    assert_eq!(size(&found, "a"), size(&found, "b"), "{found}");
+    let oval = column("label = \"Tide up?\"\nshape = \"oval\"");
+    assert!(size(&oval, "a").1 > size(&found, "a").1, "{oval}");
+    // A long question beside "Go?": the one height is above the lowest, so that the long one
+    // is within a quarter of its own width.
+    let go = two(
+        "Go?",
+        "label = \"Has the ferry for the far island left the harbour yet today?\"\n\
+         shape = \"diamond\"",
+    );
+    let alone = two("Go?", "label = \"Go?\"\nshape = \"diamond\"");
+    assert_eq!(go["ok"], true, "{go}");
+    assert_eq!(size(&go, "a"), size(&go, "b"), "{go}");
+    assert!(size(&go, "a").1 > size(&alone, "a").1 * 1.5, "{go}");
+
+    // A chosen height is kept, and the other takes it.
+    let chosen = column("label = \"Tide up?\"\nshape = \"diamond\"\nheight = 200");
+    assert!((size(&chosen, "b").1 - 200.0).abs() < 0.5, "{chosen}");
+    assert_eq!(size(&chosen, "a").1, size(&chosen, "b").1, "{chosen}");
+    // Not where the other cannot hold its words at it without growing past the limit.
+    let low = column("label = \"Tide up?\"\nshape = \"diamond\"\nheight = 60");
+    assert!((size(&low, "b").1 - 60.0).abs() < 0.5, "{low}");
+    assert!(size(&low, "a").1 > 80.0, "{low}");
+    // A chosen width is kept, and the height goes up until it holds there.
+    let narrow = column("label = \"Tide up?\"\nshape = \"diamond\"\nwidth = 230");
+    assert_eq!(narrow["ok"], true, "{narrow}");
+    assert_eq!(size(&narrow, "a").1, size(&narrow, "b").1, "{narrow}");
+}

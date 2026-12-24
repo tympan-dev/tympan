@@ -12,6 +12,10 @@ on Linux x86_64 only.
   its name and last value, up to 16. A mark's note that leaves it no place is offered to be
   taken out
   ([#229](https://github.com/tympan-dev/tympan/issues/229)).
+- A new warning, W018, for a line that crowds words which are not its own: a leg or head nearer
+  to the title or a container's heading than the kit's clearance, or as near to an edge's label
+  as the label's own line. The message gives the distances and how far to move which way
+  ([#261](https://github.com/tympan-dev/tympan/issues/261)).
 - `tympan COMMAND --help` and `-h` print what a command does, its options and their defaults,
   one example and the exit statuses; an option a command does not take is refused naming the
   command that has it ([#236](https://github.com/tympan-dev/tympan/issues/236)).
@@ -77,6 +81,9 @@ on Linux x86_64 only.
 - A chart with much data is drawn faster: looking for a series that lies under others no longer
   takes time that grows with the square of its rows
   ([#241](https://github.com/tympan-dev/tympan/issues/241)).
+- Diamonds, and ovals, alone in cells of one column take one height, the lowest of theirs, and
+  grow wider instead, by at most a quarter over the widest
+  ([#264](https://github.com/tympan-dev/tympan/issues/264)).
 - A size the report names is a size the figure accepts: a row or column pinned at what
   `--geometry` gives for it could be refused (G010), because it was judged by the room that
   lines asked for while ways were tried that were then given up
@@ -129,6 +136,10 @@ on Linux x86_64 only.
   another without sharing a port, or meet again after parting: a port is shared only between
   lines that leave by it or lines that arrive, only lines that share one are checked as one, and
   lines that would cross again are drawn apart ([#278](https://github.com/tympan-dev/tympan/issues/278)).
+- A chart with a marked point exports at any width from 400 pixels to twice its own: its
+  label could stand so near a line, its leader's among them, that rounding to whole pixels
+  brought the two together and the export was refused (X002)
+  ([#246](https://github.com/tympan-dev/tympan/issues/246)).
 - A box of a pointed shape keeps its border inside its box at every proportion: a diamond flatter
   than twice as wide as high drew its left and right points past it. Outline joins are round
   ([#92](https://github.com/tympan-dev/tympan/issues/92)).

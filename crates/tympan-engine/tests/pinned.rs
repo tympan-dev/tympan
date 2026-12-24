@@ -6,6 +6,7 @@ use tympan_model::diag::Code;
 
 const TIMETABLE: &str = include_str!("../../../gallery/tympan/05-school-timetable.toml");
 const OBSERVATORY: &str = include_str!("pinned_figures/observatory.toml");
+const KAYAK: &str = include_str!("../../../gallery/tympan/11-kayak-out.toml");
 
 fn report(source: &str) -> Report {
     let options = Options {
@@ -62,4 +63,28 @@ fn the_size_a_refusal_names_is_accepted() {
     };
     assert_eq!(refused.code(), Code::G010);
     assert!(refused.message.contains("needs 50"), "{}", refused.message);
+}
+
+/// The heights the diamonds of one column take together, and their widths, are sizes the figure
+/// accepts: of each alone, and of both.
+#[test]
+fn diamonds_pinned_at_their_reported_sizes_draw_as_before() {
+    let was = drawn(KAYAK);
+    let size = |id: &str, field: &str| {
+        let items = was["items"].as_array().into_iter().flatten();
+        let mut rects = items.filter(|item| item["id"] == id);
+        let value = rects.next().and_then(|item| item["rect"][field].as_f64());
+        value.unwrap_or_default()
+    };
+    let line = |id: &str, key: &str| format!("{key} = {}", size(id, key));
+    let mut both = KAYAK.to_owned();
+    for (id, header) in [("swim", "[box.swim]"), ("tide", "[box.tide]")] {
+        for key in ["width", "height"] {
+            let one = pinned(KAYAK, header, &line(id, key));
+            assert_ne!(one, KAYAK);
+            assert_eq!(drawn(&one), was, "{id} {key}");
+            both = pinned(&both, header, &line(id, key));
+        }
+    }
+    assert_eq!(drawn(&both), was);
 }

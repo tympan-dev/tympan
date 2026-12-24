@@ -20,7 +20,7 @@ use crate::changes::crossed;
 use crate::findings::number;
 use crate::fixes::{apply, assign};
 use crate::pipeline::{canvas_of, routes};
-use crate::{contrast, crossing, detour, gaps, legible};
+use crate::{contrast, crossing, crowding, detour, gaps, legible};
 
 /// The width a page shows a figure at, and the least height in its pixels that the text of a
 /// label should keep there.
@@ -510,7 +510,7 @@ fn off_centre(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Di
 }
 
 /// Whether no edge of `after` bends more than it did, nothing crosses more and nothing is larger.
-fn no_worse(before: &Placed, after: &Placed) -> bool {
+pub(crate) fn no_worse(before: &Placed, after: &Placed) -> bool {
     let (was, is) = (bends(before), bends(after));
     let (old, new): (Size, Size) = (canvas_of(before), canvas_of(after));
     is.len() == was.len()
@@ -557,6 +557,7 @@ pub(crate) fn warnings(
         found.extend(gaps::findings(figure, placed, &mut tries));
         // Last, so that it takes no trial from a warning that was given before it.
         found.extend(off_centre(figure, placed, &mut tries));
+        found.extend(crowding::findings(figure, placed, &mut tries));
     }
     debug_assert!(found.iter().all(|d| d.severity() == Severity::Warning));
     found

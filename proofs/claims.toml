@@ -467,8 +467,8 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/stroke.rs"
 function = "check_strokes"
 lean = "tympan_kernel.stroke.check_strokes"
-theorems = ["Tympan.Kernel.check_strokes_spec", "Tympan.Kernel.outside_canvas_strokes_spec", "Tympan.Kernel.outside_parent_strokes_spec", "Tympan.Kernel.strokes_on_spec", "Tympan.Kernel.on_labels_spec", "Tympan.Kernel.group_scan_spec", "Tympan.Kernel.strokes_sorted", "Tympan.Kernel.sweeps_within"]
-mutants = ["stroke-skips-the-next-group", "stroke-label-loop-one-short", "stroke-ink-without-its-width"]
+theorems = ["Tympan.Kernel.check_strokes_spec", "Tympan.Kernel.outside_canvas_strokes_spec", "Tympan.Kernel.outside_parent_strokes_spec", "Tympan.Kernel.strokes_on_spec", "Tympan.Kernel.on_labels_spec", "Tympan.Kernel.group_scan_spec", "Tympan.Kernel.strokes_sorted", "Tympan.Kernel.sweeps_within", "Tympan.Kernel.group_scan_only", "Tympan.Kernel.report_group_exact", "Tympan.Kernel.outside_canvas_strokes_exact", "Tympan.Kernel.outside_parent_strokes_exact", "Tympan.Kernel.strokes_on_exact", "Tympan.Kernel.on_labels_exact", "Tympan.Kernel.check_strokes_exact"]
+mutants = ["stroke-skips-the-next-group", "stroke-label-loop-one-short", "stroke-ink-without-its-width", "stroke-finding-with-an-amount", "stroke-every-item-is-a-label", "stroke-parent-named-is-the-group", "stroke-outside-canvas-named-twice-over", "stroke-loose-without-leaving"]
 
 [[mutant]]
 name = "stroke-skips-the-next-group"
@@ -487,6 +487,48 @@ name = "stroke-ink-without-its-width"
 file = "crates/tympan-kernel/src/stroke.rs"
 before = "x0: lesser(piece.a.x, piece.b.x).saturating_sub(piece.half),"
 after = "x0: lesser(piece.a.x, piece.b.x),"
+
+[[mutant]]
+name = "stroke-finding-with-an-amount"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = '''
+        dx: 0,
+        dy: 0,'''
+after = '''
+        dx: 1,
+        dy: 0,'''
+
+[[mutant]]
+name = "stroke-every-item-is-a-label"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = '''
+&& item.role == Role::Label
+        {'''
+after = '''
+&& item.role != Role::Mark
+        {'''
+
+[[mutant]]
+name = "stroke-parent-named-is-the-group"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = '''
+piece.group,
+                piece.parent,'''
+after = '''
+piece.group,
+                Some(piece.group),'''
+
+[[mutant]]
+name = "stroke-outside-canvas-named-twice-over"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "out.push(finding(Rule::StrokeOutsideCanvas, piece.group, None));"
+after = "out.push(finding(Rule::StrokeOutsideCanvas, piece.group, Some(piece.group)));"
+
+[[mutant]]
+name = "stroke-loose-without-leaving"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "&& !held(whole, *piece)"
+after = "&& (!held(whole, *piece) || piece.half == 0)"
 
 [[claim]]
 crate = "tympan-kernel"
