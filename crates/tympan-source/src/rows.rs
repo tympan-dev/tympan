@@ -1,13 +1,14 @@
-//! `table` of a box: one row to a line, `name: type`, then `PK` and `unique` ([tables RFC,
-//! "Tables"]). What an author brings from Mermaid, D2 or SQL is answered with the line to write.
+//! `table` of a box: one row to a line, `name: type`, then `PK`, `unique` and `-> box.row`
+//! ([tables RFC, "Tables"]). What an author brings from Mermaid, D2 or SQL is answered with the line to write.
 //!
 //! [tables RFC, "Tables"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-tables-and-classes.md#tables
 
 use std::collections::BTreeSet;
 
 use tympan_model::diag::Code;
+use tympan_model::id::Name;
 use tympan_model::span::{Located, Span};
-use tympan_model::table::{MAX_LINES, Row, Table, TableLine};
+use tympan_model::table::{MAX_LINES, Reference, Row, Table, TableLine};
 
 use crate::inside::{Repair, Spellings, Text};
 use crate::sink::{Sink, quote};
@@ -113,6 +114,7 @@ pub(crate) fn read(
                         },
                         primary: row.primary,
                         unique: row.unique,
+                        refers: row.to.and_then(|to| reference(&text, &at, to, &place.path)),
                     }),
                 };
                 let name = read.name();
@@ -155,6 +157,21 @@ pub(crate) fn read(
         });
     }
     table
+}
+
+/// The row a line refers to, each part where it stands in the file.
+fn reference(text: &Text, at: &At<'_>, (to, row): (&str, &str), path: &str) -> Option<Reference> {
+    let arrow = at.line.find("->")?.saturating_add(2);
+    let tail = at.line.get(arrow..)?;
+    let start = arrow.saturating_add(tail.find(to)?);
+    let dot = start.saturating_add(to.len());
+    let after = dot.saturating_add(1);
+    let of = |n: usize| at.from.saturating_add(n);
+    let end = after.saturating_add(row.len());
+    Some(Reference {
+        to: Located::new(Name::new(to)?, text.span(of(start), of(dot)), path.to_owned()),
+        row: Located::new(row.to_owned(), text.span(of(after), of(end)), path.to_owned()),
+    })
 }
 
 /// Where the words of the type stand in a line that is read.
@@ -237,6 +254,8 @@ struct Said<'a> {
     kind: String,
     primary: bool,
     unique: bool,
+    /// The box and the row after `->`.
+    to: Option<(&'a str, &'a str)>,
 }
 
 impl Said<'_> {
@@ -248,6 +267,12 @@ impl Said<'_> {
         }
         if self.unique {
             line.push_str(" unique");
+        }
+        if let Some((to, row)) = self.to {
+            line.push_str(" -> ");
+            line.push_str(to);
+            line.push('.');
+            line.push_str(row);
         }
         line
     }
@@ -269,8 +294,12 @@ struct Words<'a> {
     kind: Vec<&'a str>,
     primary: bool,
     unique: bool,
-    /// `FK`, or an arrow and what follows it.
+    /// `FK`, `REFERENCES` or the like: the row refers to another.
     refers: bool,
+    /// An arrow.
+    arrow: bool,
+    /// The box and the row referred to.
+    to: Option<(&'a str, &'a str)>,
     /// A key word of another language.
     foreign: bool,
     /// `NOT NULL`.
@@ -310,21 +339,44 @@ fn key_word<'a>(out: &mut Words<'a>, rest: &[&'a str]) -> usize {
             out.not_null = true;
             2
         }
-        ("fk" | "references", _) => {
+        ("fk", _) => {
             out.refers = true;
+            1
+        }
+        // SQL's `REFERENCES member(id)`, with or without a space.
+        ("references", _) => {
+            out.refers = true;
+            let mut parts = rest.iter().skip(1).flat_map(|word| {
+                let word = word.trim_end_matches([',', ';']);
+                word.split(['(', ')']).filter(|part| !part.is_empty())
+            });
+            out.to = parts.next().zip(parts.next()).filter(|to| names(*to));
             rest.len()
         }
         _ => 0,
     }
 }
 
+/// Whether these can be a box and a row of it.
+fn names((to, row): (&str, &str)) -> bool {
+    Name::new(to).is_some() && !row.is_empty() && !row.contains(['.', '"'])
+}
+
 fn words(after: &str) -> Words<'_> {
+    let whole = after.len();
     let mut out = Words::default();
     let (after, tail) = match after.split_once("->") {
-        Some((before, _)) => (before, true),
-        None => (after, false),
+        Some((before, tail)) => (before, Some(tail)),
+        None => (after, None),
     };
-    out.refers = tail;
+    // What the arrow points at is its first word; keys after it are read, and written before it.
+    let mut tail = tail.unwrap_or_default().split_whitespace();
+    out.arrow = after.len() < whole;
+    if let Some(target) = tail.next() {
+        let bare = target.trim_end_matches([',', ';']);
+        out.stop = bare.len() != target.len();
+        out.to = bare.split_once('.').filter(|to| names(*to));
+    }
     // D2's `{constraint: primary_key}`, or a list of them between brackets.
     let after = match after.split_once('{') {
         Some((before, inside)) if inside.trim_start().starts_with("constraint") => {
@@ -345,8 +397,8 @@ fn words(after: &str) -> Words<'_> {
     };
     let after = after.trim_end();
     let bare = after.trim_end_matches([',', ';']);
-    out.stop = bare.len() != after.len();
-    let all: Vec<&str> = bare.split_whitespace().collect();
+    out.stop |= bare.len() != after.len();
+    let all: Vec<&str> = bare.split_whitespace().chain(tail).collect();
     let mut n = 0_usize;
     while let Some(word) = all.get(n) {
         let taken = key_word(&mut out, all.get(n..).unwrap_or_default());
@@ -398,6 +450,7 @@ fn colon_line<'a>(line: &'a str, name: &'a str, after: &'a str) -> Result<Read<'
         kind: words.kind.join(" "),
         primary: words.primary,
         unique: words.unique,
+        to: words.to,
     };
     if name.is_empty() {
         return Err(unreadable(line));
@@ -426,12 +479,19 @@ fn colon_line<'a>(line: &'a str, name: &'a str, after: &'a str) -> Result<Read<'
     if words.kind.is_empty() {
         return Err(no_type(name, &row));
     }
-    if words.refers {
-        return Err(refers(line, &row));
+    if words.to.is_none() && (words.refers || words.arrow) {
+        return Err(no_target(&words, &row));
     }
     let (kind, advice, title): (_, fn(&str) -> String, _) = if words.constraint {
         let advice = |to: &str| format!("A key is a word after the type: write `{to}`.");
         ("constraint", advice, "Write PK and unique after the type")
+    } else if words.refers {
+        let advice = |to: &str| {
+            format!(
+                "A row says what it refers to by `->`, and `FK` is drawn for it: write `{to}`."
+            )
+        };
+        ("foreign", advice, "Write -> for the references")
     } else if words.foreign || words.not_null {
         let advice = |to: &str| {
             format!(
@@ -445,8 +505,8 @@ fn colon_line<'a>(line: &'a str, name: &'a str, after: &'a str) -> Result<Read<'
         ("stop", advice, "Take out the ends of the lines")
     } else if words.comment || !ends_with_keys(after, &row) {
         let advice =
-            |to: &str| format!("After the type come only `PK` and then `unique`: write `{to}`.");
-        ("order", advice, "Write PK and unique after the type")
+            |to: &str| format!("After the type come only `PK`, `unique` and `-> box.row`: write `{to}`.");
+        ("order", advice, "Write PK, unique and -> after the type")
     } else {
         return Ok(Read::Row(row));
     };
@@ -476,6 +536,7 @@ fn bare_line(line: &str) -> Result<Read<'_>, Refusal> {
             kind: String::new(),
             primary: false,
             unique: false,
+            to: None,
         };
         return Err(no_type(word, &row));
     };
@@ -511,12 +572,13 @@ fn bare_line(line: &str) -> Result<Read<'_>, Refusal> {
         kind: words.kind.join(" "),
         primary: words.primary,
         unique: words.unique,
+        to: words.to,
     };
     if words.kind.is_empty() {
         return Err(no_type(name, &row));
     }
-    if words.refers {
-        return Err(refers(line, &row));
+    if words.to.is_none() && (words.refers || words.arrow) {
+        return Err(no_target(&words, &row));
     }
     let (kind, advice, title): (_, fn(&str) -> String, _) = if turned {
         let advice = |to: &str| format!("A row is its name, a colon and its type: write `{to}`.");
@@ -548,7 +610,8 @@ fn answer(
     title: &'static str,
 ) -> Refusal {
     let to = row.written();
-    let whole = !words.comment && !words.refers && !row.kind.is_empty();
+    let lost = words.to.is_none() && (words.refers || words.arrow);
+    let whole = !words.comment && !lost && !row.kind.is_empty();
     Refusal {
         kind,
         advice: advice(&to),
@@ -575,21 +638,20 @@ fn no_type(name: &str, row: &Said<'_>) -> Refusal {
     }
 }
 
-/// A row that refers to another: such lines come with ports at a row.
-fn refers(line: &str, row: &Said<'_>) -> Refusal {
-    let to = line
-        .split_once("->")
-        .and_then(|(_, to)| to.trim().split(['.', ' ']).next())
-        .filter(|to| !to.is_empty())
-        .map_or_else(|| "the other box".to_owned(), quote);
+/// A row that says that it refers to another, and not to which.
+fn no_target(words: &Words<'_>, row: &Said<'_>) -> Refusal {
+    let line = row.written();
+    let advice = if words.arrow {
+        format!("`->` is followed by a box and one of its rows: write `{line} -> box.row`.")
+    } else {
+        format!(
+            "`FK` is drawn for a row that says what it refers to: write `{line} -> box.row`, with \
+             the box and its row."
+        )
+    };
     Refusal {
         kind: "reference",
-        advice: format!(
-            "A row that refers to another (`-> box.row`, or FK) is not drawn yet: write `{}`, and \
-             join the two boxes by an [[edge]] to {to} with from_head = \"cf-many\" and to_head = \
-             \"cf-one-required\".",
-            row.written()
-        ),
+        advice,
         title: "",
         rewrite: None,
     }
@@ -599,7 +661,8 @@ fn unreadable(line: &str) -> Refusal {
     Refusal {
         kind: "unreadable",
         advice: format!(
-            "{} is not a row: write `name: type`, then `PK` and `unique` where they hold.",
+            "{} is not a row: write `name: type`, then `PK`, `unique` and `-> box.row` where they \
+             hold.",
             quote(line)
         ),
         title: "",

@@ -7,13 +7,14 @@ use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::figure::{Figure, FigureError, FigureParts, Grid, Lane, StatedColor};
+use tympan_model::figure::{EdgeDecl, Figure, FigureError, FigureParts, Grid, Lane, StatedColor};
 use tympan_model::id::Name;
 use tympan_model::span::{LineIndex, Located, Span};
 
 use crate::areas::{self, Picture};
 use crate::boxes::{self, Grids};
 use crate::inside::Repair;
+use crate::refs::{self, Tables};
 use crate::read::{Node, Table, bad_name, entries, kind, span_of};
 use crate::sequence;
 use crate::sink::{Sink, list, meant, quote};
@@ -293,6 +294,7 @@ pub(crate) fn figure(
     let mut numbers = Vec::new();
     let mut ids = BTreeMap::new();
     let mut via_budget = MAX_ITEMS;
+    // Every readable table with its number; rows state the edges after them.
     for (n, table, span) in section("edge")
         .map(|node| tables(&mut sink, "edge", node))
         .unwrap_or_default()
@@ -313,12 +315,39 @@ pub(crate) fn figure(
             parts.edges.push(edge);
         }
     }
+    let tables: Tables<'_> = parts
+        .boxes
+        .iter()
+        .map(|b| (&b.name.value, b.table.as_ref()))
+        .collect();
+    let mut stated: Vec<EdgeDecl> = parts
+        .boxes
+        .iter()
+        .filter_map(|b| Some(refs::stated(&b.name.value, b.table.as_ref()?)))
+        .flatten()
+        .collect();
+    if parts.edges.len().saturating_add(stated.len()) > MAX_ITEMS {
+        sink.whole_file(
+            Code::S016,
+            format!(
+                "The figure has {} edges, those its rows state by `->` among them; at most \
+                 {MAX_ITEMS} are accepted.",
+                parts.edges.len().saturating_add(stated.len())
+            ),
+        );
+        return Err(sink.finish());
+    }
+    let next = numbers.last().map_or(0, |n: &usize| n.saturating_add(1));
+    numbers.extend(next..next.saturating_add(stated.len()));
+    parts.edges.append(&mut stated);
+    let numbered: Vec<(usize, &EdgeDecl)> = numbers.iter().copied().zip(&parts.edges).collect();
+    refs::check(&mut sink, &mut Vec::new(), source, &tables, &numbered);
     for (n, table, span) in section("allow")
         .map(|node| tables(&mut sink, "allow", node))
         .unwrap_or_default()
     {
         let table = Table::new(table, format!("allow[{n}]"), None, span);
-        let named = edges::Named::Diagram(&ids, &parts.boxes);
+        let named = edges::Named::Diagram(&ids, &parts.boxes, &parts.edges);
         parts.allows.extend(edges::allow(&mut sink, &table, named));
     }
 
@@ -449,12 +478,31 @@ pub(crate) fn repairs(
     if section("chart").is_some() {
         return repairs;
     }
+    let mut read = Vec::new();
     for (id, _, node) in boxes.map(entries).unwrap_or_default() {
         let table = node.value.as_table().and_then(|t| t.get("table"));
-        if let Some(table) = table.filter(|t| t.get_ref().as_str().is_some()) {
-            crate::rows::read(&mut sink, &mut repairs, source, span_of(table), id);
-        }
+        let table = table
+            .filter(|t| t.get_ref().as_str().is_some())
+            .map(|table| crate::rows::read(&mut sink, &mut repairs, source, span_of(table), id));
+        read.extend(Name::new(id).map(|name| (name, table)));
     }
+    let tables: Tables<'_> = read.iter().map(|(n, table)| (n, table.as_ref())).collect();
+    let mut edges = Vec::new();
+    let mut budget = MAX_ITEMS;
+    for (n, table, span) in section("edge")
+        .map(|node| self::tables(&mut sink, "edge", node))
+        .unwrap_or_default()
+    {
+        let table = Table::new(table, format!("edge[{n}]"), None, span);
+        let edge = edges::edge(&mut sink, &table, &BTreeSet::new(), &mut budget);
+        edges.extend(edge.map(|edge| (n, edge)));
+    }
+    let stated = tables
+        .iter()
+        .filter_map(|(name, table)| Some(refs::stated(name, (*table)?)));
+    edges.extend(stated.flatten().map(|edge| (0, edge)));
+    let edges: Vec<(usize, &EdgeDecl)> = edges.iter().map(|(n, edge)| (*n, edge)).collect();
+    refs::check(&mut sink, &mut repairs, source, &tables, &edges);
     repairs
 }
 
@@ -610,12 +658,17 @@ fn check(
         .iter()
         .map(|d| (d.name.value.clone(), d.name.span))
         .collect();
+    let number = |i: usize| numbers.get(i).copied().unwrap_or(i);
     let ends: Vec<_> = parts
         .edges
         .iter()
-        .map(|e| (e.id.clone(), e.from.clone(), e.to.clone()))
+        .enumerate()
+        .map(|(i, e)| {
+            let row = e.from_row.clone().filter(|_| e.by_row);
+            let item = refs::name_of(number(i), e);
+            ((e.id.clone(), item, row), e.from.clone(), e.to.clone())
+        })
         .collect();
-    let number = |i: usize| numbers.get(i).copied().unwrap_or(i);
     let figure = match Figure::new(parts) {
         Ok(figure) => figure,
         Err(errors) => {
@@ -628,7 +681,7 @@ fn check(
                     | FigureError::TrackCount(_)
                     | FigureError::UndeclaredArea { .. } => {}
                     FigureError::DuplicateEdgeId(i) => {
-                        let Some((Some(id), _, _)) = ends.get(i) else {
+                        let Some(((Some(id), ..), ..)) = ends.get(i) else {
                             continue;
                         };
                         let taken = if declared.contains(&id.value) {
@@ -648,28 +701,29 @@ fn check(
                     }
                     FigureError::UnknownEndpoint(_) if no_boxes => {}
                     FigureError::UnknownEndpoint(i) => {
-                        let Some((id, from, to)) = ends.get(i) else {
+                        let Some(((_, item, row), from, to)) = ends.get(i) else {
                             continue;
                         };
-                        let item = id.as_ref().map_or_else(
-                            || format!("edge[{}]", number(i)),
-                            |id| id.value.to_string(),
-                        );
                         for end in [from, to] {
                             if declared.contains(&end.value) {
                                 continue;
                             }
                             let name = &end.value;
-                            sink.error(Code::S012, Some(&item), Some(&end.path), end.span, || {
+                            sink.error(Code::S012, Some(item), Some(&end.path), end.span, || {
+                                let from = row.as_ref().map_or_else(
+                                    || format!("{} is", end.path),
+                                    |row| format!("The row {} refers to", quote(&row.value)),
+                                );
                                 format!(
-                                    "{} is {}, which is not a box{}",
-                                    end.path,
+                                    "{from} {}, which is not a box{}",
                                     quote(name.as_str()),
                                     or_boxes(name, &declared)
                                 )
                             });
                         }
                     }
+                    // Reported by `refs::check`.
+                    FigureError::UnknownRow(_) => {}
                     FigureError::NotPlaced(name) => {
                         if !hidden {
                             not_placed(&mut sink, &name, &headers, places);

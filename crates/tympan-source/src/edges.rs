@@ -17,6 +17,7 @@ use crate::boxes::{located_point, point};
 use crate::chart::named_in_a_chart;
 use crate::number;
 use crate::read::{Field, Table};
+use crate::refs;
 use crate::sink::{Sink, quote};
 
 const EDGE_KEYS: [&str; 18] = [
@@ -163,6 +164,28 @@ fn via(sink: &mut Sink, table: &Table<'_, '_>, budget: &mut usize) -> Option<Loc
     Some(Located::new(points, field.node.span, field.path))
 }
 
+/// A line meets a row at its left or right side, at the middle: S014 for a port that says
+/// anything else.
+fn port_at_row(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    row: &str,
+    port: Port,
+    field: &Field<'_, '_>,
+) {
+    if port.at == PortAt::Auto && matches!(port.side, Side::E | Side::W) {
+        return;
+    }
+    table.error(sink, Code::S014, field, || {
+        format!(
+            "{} is of the row {}, which a line meets at the middle of its left or right side: \
+             write `w` or `e`.",
+            field.path,
+            quote(row)
+        )
+    });
+}
+
 /// One `[[edge]]`. `None` when an end is missing or is not a name.
 pub(crate) fn edge(
     sink: &mut Sink,
@@ -177,25 +200,23 @@ pub(crate) fn edge(
         if field.node.value.as_str().is_some_and(|t| bad.contains(t)) {
             return None;
         }
-        // Read as its box, so that nothing follows from it.
+        // `box.row`: whether the row is there is known once every box is read.
         if let Some((owner, row)) = field.node.value.as_str().and_then(|t| t.split_once('.'))
             && let Some(owner) = Name::new(owner)
         {
-            table.error(sink, Code::S005, &field, || {
-                format!(
-                    "{} names the row {} of {}: a line that ends at a row is not drawn yet; write \
-                     `{owner}`, the box.",
-                    field.path,
-                    quote(row),
-                    quote(owner.as_str()),
-                )
-            });
-            return Some(Located::new(owner, field.node.span, field.path));
+            if bad.contains(owner.as_str()) {
+                return None;
+            }
+            let row = Located::new(row.to_owned(), field.node.span, field.path.clone());
+            return Some((
+                Located::new(owner, field.node.span, field.path),
+                Some(row),
+            ));
         }
-        table.name(sink, &field)
+        table.name(sink, &field).map(|name| (name, None))
     };
-    let from = end("from", "the box the edge leaves");
-    let to = end("to", "the box the edge enters");
+    let from = end("from", "the box the edge leaves, or a row of it as `box.row`");
+    let to = end("to", "the box the edge enters, or a row of it as `box.row`");
     let id = table.optional_name(sink, "id");
     let label = table.string(sink, "label");
     let from_label = table.string(sink, "from_label");
@@ -248,7 +269,7 @@ pub(crate) fn edge(
             }
         }
     }
-    if let (Some(from), Some(to), Some(lane)) = (&from, &to, &lane)
+    if let (Some((from, _)), Some((to, _)), Some(lane)) = (&from, &to, &lane)
         && from.value == to.value
         && matches!(lane.value, Lane::Row(_) | Lane::Column(_))
         && let Some(field) = table.get("lane")
@@ -260,7 +281,33 @@ pub(crate) fn edge(
             )
         });
     }
-    let mut decl = EdgeDecl::new(table.span, from?, to?);
+    let (from, from_row) = from?;
+    let (to, to_row) = to?;
+    for (row, port, key) in [
+        (&from_row, &from_port, "from_port"),
+        (&to_row, &to_port, "to_port"),
+    ] {
+        if let (Some(row), Some(port), Some(field)) = (row, port, table.get(key)) {
+            port_at_row(sink, table, &row.value, port.value, &field);
+        }
+    }
+    if from.value == to.value
+        && from_row.is_some()
+        && let Some(lane) = &lane
+        && matches!(lane.value, Lane::Above | Lane::Below)
+        && let Some(field) = table.get("lane")
+    {
+        table.error(sink, Code::S014, &field, || {
+            format!(
+                "{} is the side of a line between two rows of one box, which must be left or \
+                 right.",
+                field.path
+            )
+        });
+    }
+    let mut decl = EdgeDecl::new(table.span, from, to);
+    decl.from_row = from_row;
+    decl.to_row = to_row;
     decl.id = id;
     decl.label = label;
     decl.from_label = from_label;
@@ -281,7 +328,7 @@ pub(crate) fn edge(
 }
 
 const ITEM_FORMS: &str = "a box id (also <id>.label, <id>.note, and of a table <id>.<row>, \
-                          <id>.<row>.type, <id>.<row>.keys), an edge id or edge[<n>] (also \
+                          <id>.<row>.type, <id>.<row>.keys, <id>.<row>.line), an edge id or edge[<n>] (also \
                           .label, .from_label, .to_label, .mark), or figure.title";
 
 /// The item an `[[allow]]` names. A name that matches nothing is left for the check (A001).
@@ -313,6 +360,21 @@ fn item(text: &str, ids: &BTreeMap<Name, usize>) -> Option<ItemRef> {
     }
 }
 
+/// The line of a row that refers to another, or its head, as a report names it.
+fn line_of_a_row(text: &str, edges: &[EdgeDecl]) -> Option<ItemRef> {
+    let (line, mark) = match text.strip_suffix(".mark") {
+        Some(line) => (line, true),
+        None => (text, false),
+    };
+    let mut all = edges.iter().enumerate().filter(|(_, edge)| edge.by_row);
+    let (n, _) = all.find(|&(n, edge)| refs::name_of(n, edge) == line)?;
+    Some(if mark {
+        ItemRef::EdgeMark(n)
+    } else {
+        ItemRef::Edge(n)
+    })
+}
+
 /// A word of a table, as a report names it.
 fn word_of_a_table(text: &str, boxes: &[BoxDecl]) -> Option<ItemRef> {
     let (owner, _) = text.split_once('.')?;
@@ -330,8 +392,9 @@ fn word_of_a_table(text: &str, boxes: &[BoxDecl]) -> Option<ItemRef> {
 /// The things a figure's exceptions can name.
 #[derive(Clone, Copy)]
 pub(crate) enum Named<'a> {
-    /// A diagram's: edge ids and their numbers, and the boxes.
-    Diagram(&'a BTreeMap<Name, usize>, &'a [BoxDecl]),
+    /// A diagram's: edge ids and their numbers, the boxes, and the edges with those that rows
+    /// state.
+    Diagram(&'a BTreeMap<Name, usize>, &'a [BoxDecl], &'a [EdgeDecl]),
     /// A chart figure's, by the chart's id.
     Chart(&'a Name),
 }
@@ -358,9 +421,9 @@ fn allowed_items(
         .map(|element: &Field<'_, '_>| {
             let text = table.text(sink, element)?;
             let found = match named {
-                Named::Diagram(ids, boxes) => {
-                    item(text, ids).or_else(|| word_of_a_table(text, boxes))
-                }
+                Named::Diagram(ids, boxes, edges) => item(text, ids)
+                    .or_else(|| word_of_a_table(text, boxes))
+                    .or_else(|| line_of_a_row(text, edges)),
                 Named::Chart(chart) => named_in_a_chart(text, chart),
             };
             if found.is_none() {

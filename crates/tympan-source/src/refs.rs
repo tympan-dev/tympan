@@ -1,0 +1,218 @@
+//! Lines that end at a row: the edges that rows state by `->`, and what is refused of an end
+//! `box.row` once every table is known ([tables RFC, "Lines at a row"]).
+//!
+//! [tables RFC, "Lines at a row"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-tables-and-classes.md#lines-at-a-row
+
+use std::collections::BTreeMap;
+
+use tympan_model::diag::Code;
+use tympan_model::figure::EdgeDecl;
+use tympan_model::head::HeadKind;
+use tympan_model::id::{ItemRef, Name, RowPart};
+use tympan_model::near::closest;
+use tympan_model::span::{Located, Span};
+use tympan_model::table::{Row, Table};
+
+use crate::inside::Repair;
+use crate::sink::{Sink, list, quote};
+
+/// The table of each box, for one that has one.
+pub(crate) type Tables<'a> = BTreeMap<&'a Name, Option<&'a Table>>;
+
+/// The crow's feet of a reference: at the row that refers and at the one referred to.
+fn feet(table: &Table, row: &Row) -> (HeadKind, HeadKind) {
+    let only_key = row.primary && table.rows().filter(|r| r.primary).count() == 1;
+    let from = if row.unique || only_key {
+        HeadKind::One
+    } else {
+        HeadKind::Many
+    };
+    let to = if row.kind.value.ends_with('?') {
+        HeadKind::One
+    } else {
+        HeadKind::OneRequired
+    };
+    (from, to)
+}
+
+/// The edges that the rows of a box state, in the order of the rows.
+pub(crate) fn stated(id: &Name, table: &Table) -> Vec<EdgeDecl> {
+    let edge = |row: &Row| {
+        let refers = row.refers.as_ref()?;
+        let place = |name: &Name| Located::new(name.clone(), row.name.span, row.name.path.clone());
+        let mut edge = EdgeDecl::new(row.name.span, place(id), refers.to.clone());
+        edge.from_row = Some(row.name.clone());
+        edge.to_row = Some(refers.row.clone());
+        edge.by_row = true;
+        let (tail, head) = feet(table, row);
+        let foot = |kind| Located::new(Some(kind), row.name.span, row.name.path.clone());
+        (edge.from_head, edge.to_head) = (Some(foot(tail)), Some(foot(head)));
+        Some(edge)
+    };
+    table.rows().filter_map(edge).collect()
+}
+
+/// What a report calls an edge before there is a figure to ask: `edge[3]`, its own id, or
+/// `loan.member_id.line`.
+pub(crate) fn name_of(number: usize, edge: &EdgeDecl) -> String {
+    match (&edge.id, &edge.from_row) {
+        (Some(id), _) => id.value.to_string(),
+        (None, Some(row)) if edge.by_row => {
+            let row = ItemRef::Row(edge.from.value.clone(), row.value.clone(), RowPart::Name);
+            format!("{row}.line")
+        }
+        (None, _) => format!("edge[{number}]"),
+    }
+}
+
+/// Whether an end names a row of a box that is there. A box that is not there is reported
+/// itself, and of a table that is refused nothing is known.
+fn missing<'a>(
+    sink: &Sink,
+    tables: &Tables<'a>,
+    end: &Located<Name>,
+    row: &str,
+) -> Option<Option<&'a Table>> {
+    let table = *tables.get(&end.value)?;
+    let refused = sink.has(&format!("box.{}.table", end.value));
+    (!refused && table.is_none_or(|t| t.row(row).is_none())).then_some(table)
+}
+
+/// Reports what only the whole figure shows of its rows: an end at a row that is not there
+/// (S028), a reference stated by `->` and again by an edge (S011), and a row joined to itself.
+/// `edges` come with the numbers their messages give.
+pub(crate) fn check(
+    sink: &mut Sink,
+    repairs: &mut Vec<Repair>,
+    source: &str,
+    tables: &Tables<'_>,
+    edges: &[(usize, &EdgeDecl)],
+) {
+    for &(number, edge) in edges {
+        let id = name_of(number, edge);
+        for (end, row) in [(&edge.from, &edge.from_row), (&edge.to, &edge.to_row)] {
+            if let Some(row) = row
+                && let Some(table) = missing(sink, tables, end, &row.value)
+            {
+                unknown(sink, repairs, &id, (edge, end, row), table);
+            }
+        }
+        let same = edge.from.value == edge.to.value && edge.row(false) == edge.row(true);
+        if same && let Some(row) = &edge.to_row {
+            sink.error(Code::S013, Some(&id), Some(&row.path), row.span, || {
+                format!(
+                    "The row {} of {} is joined to itself, which no line can show: name another \
+                     row.",
+                    quote(&row.value),
+                    quote(edge.from.value.as_str())
+                )
+            });
+        }
+        if !edge.by_row {
+            twice(sink, repairs, source, tables, &id, edge);
+        }
+    }
+}
+
+/// S028, with the rows there are, and the nearest of them as the repair.
+fn unknown(
+    sink: &mut Sink,
+    repairs: &mut Vec<Repair>,
+    id: &str,
+    (edge, end, row): (&EdgeDecl, &Located<Name>, &Located<String>),
+    table: Option<&Table>,
+) {
+    let owner = end.value.as_str();
+    let names = || table.into_iter().flat_map(Table::rows).map(|r| r.name.value.as_str());
+    let near = closest(&row.value, names());
+    let from = if edge.by_row {
+        format!("The row {} refers to", quote(edge.row(false).unwrap_or_default()))
+    } else {
+        format!("{} names", row.path)
+    };
+    sink.error(Code::S028, Some(id), Some(&row.path), row.span, || {
+        let what = format!("{from} the row {} of {}", quote(&row.value), quote(owner));
+        match (table, near) {
+            (None, _) if edge.by_row => format!(
+                "{what}, a box without rows: give it a `table`, or join the two boxes by an \
+                 [[edge]] in place of the `->`."
+            ),
+            (None, _) => {
+                format!("{what}, a box without rows: write `{owner}`, the box alone.")
+            }
+            (Some(_), Some(near)) => format!(
+                "{what}, which is not there; did you mean `{near}`? Its rows are {}.",
+                list(names())
+            ),
+            (Some(_), None) => format!(
+                "{what}, which is not there. Its rows are {}.",
+                list(names())
+            ),
+        }
+    });
+    let to = match (table, near) {
+        (Some(_), Some(near)) if edge.by_row => near.to_owned(),
+        (Some(_), Some(near)) => format!("\"{owner}.{near}\""),
+        (None, _) if !edge.by_row => format!("\"{owner}\""),
+        _ => return,
+    };
+    let title = if table.is_some() {
+        format!("Name the row {}", near.unwrap_or_default())
+    } else {
+        format!("Name the box {owner} alone")
+    };
+    repairs.push(Repair {
+        code: Code::S028,
+        id: id.to_owned(),
+        path: row.path.clone(),
+        title,
+        edits: vec![(row.span, to)],
+    });
+}
+
+/// S011 for an `[[edge]]` from a row that says by `->` what it refers to, with the edge taken
+/// out as the repair.
+fn twice(
+    sink: &mut Sink,
+    repairs: &mut Vec<Repair>,
+    source: &str,
+    tables: &Tables<'_>,
+    id: &str,
+    edge: &EdgeDecl,
+) {
+    let table = tables.get(&edge.from.value).copied().flatten();
+    let Some(row) = edge.row(false) else { return };
+    if table
+        .and_then(|t| t.row(row))
+        .is_none_or(|row| row.refers.is_none())
+    {
+        return;
+    }
+    let path = &edge.from.path;
+    sink.error(Code::S011, Some(id), Some(path), edge.from.span, || {
+        let row = format!("{}.{row}", edge.from.value);
+        format!(
+            "{} says by `->` what it refers to, and this edge says it again: take out the edge, \
+             or take the `->` off the row to set a port, a colour or a label on the edge.",
+            quote(&row)
+        )
+    });
+    repairs.push(Repair {
+        code: Code::S011,
+        id: id.to_owned(),
+        path: path.clone(),
+        title: "Take out the edge".to_owned(),
+        edits: vec![(whole(source, edge.span), String::new())],
+    });
+}
+
+/// The lines of the table that starts at `span`, up to the next one or the end of the file.
+fn whole(source: &str, span: Span) -> Span {
+    let start = source
+        .get(..span.start())
+        .and_then(|before| before.rfind('\n'))
+        .map_or(0, |at| at.saturating_add(1));
+    let rest = source.get(span.start()..).unwrap_or_default();
+    let next = rest.find("\n[").map_or(rest.len(), |at| at.saturating_add(1));
+    Span::new(start, span.start().saturating_add(next))
+}
