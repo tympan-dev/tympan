@@ -27,7 +27,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -179,7 +179,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -326,7 +326,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -881,7 +881,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1024,7 +1024,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1166,7 +1166,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1309,7 +1309,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1452,7 +1452,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1591,7 +1591,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1729,7 +1729,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1871,7 +1871,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -2538,7 +2538,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -2898,7 +2898,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -3855,7 +3855,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -4328,18 +4328,30 @@
         "Tympan.Kernel.on_labels_spec",
         "Tympan.Kernel.group_scan_spec",
         "Tympan.Kernel.strokes_sorted",
-        "Tympan.Kernel.sweeps_within"
+        "Tympan.Kernel.sweeps_within",
+        "Tympan.Kernel.group_scan_only",
+        "Tympan.Kernel.report_group_exact",
+        "Tympan.Kernel.outside_canvas_strokes_exact",
+        "Tympan.Kernel.outside_parent_strokes_exact",
+        "Tympan.Kernel.strokes_on_exact",
+        "Tympan.Kernel.on_labels_exact",
+        "Tympan.Kernel.check_strokes_exact"
       ],
       "total": null,
       "subsumes": [],
       "mutants": [
         "stroke-skips-the-next-group",
         "stroke-label-loop-one-short",
-        "stroke-ink-without-its-width"
+        "stroke-ink-without-its-width",
+        "stroke-finding-with-an-amount",
+        "stroke-every-item-is-a-label",
+        "stroke-parent-named-is-the-group",
+        "stroke-outside-canvas-named-twice-over",
+        "stroke-loose-without-leaving"
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -4348,15 +4360,23 @@
         "lean:check.box_overlap": "fnv1a64:6431811574f94887",
         "lean:check.box_overlap_loop": "fnv1a64:133bd3ffd786c261",
         "lean:check.box_overlap_loop.body": "fnv1a64:ad95b247dcd0955c",
+        "lean:check.check": "fnv1a64:3916a902f52514d4",
         "lean:check.collisions_of": "fnv1a64:c8f6f0c40b44fe2a",
         "lean:check.collisions_of_loop": "fnv1a64:63cbd068f58cac31",
         "lean:check.collisions_of_loop.body": "fnv1a64:e205adf3691b26df",
+        "lean:check.either_order": "fnv1a64:da9802db4c247fa6",
         "lean:check.excess": "fnv1a64:67d0cd97c54c2acb",
         "lean:check.greater": "fnv1a64:4f64da4f22eb5328",
         "lean:check.inside_parent": "fnv1a64:5666d9e295f4655a",
         "lean:check.is_ancestor": "fnv1a64:9c6c0637d861f186",
         "lean:check.is_ancestor_loop": "fnv1a64:192c9c3102246afb",
         "lean:check.is_ancestor_loop.body": "fnv1a64:04af4bc77d904bdb",
+        "lean:check.is_excused": "fnv1a64:fa66a5a3f6d32127",
+        "lean:check.is_excused_loop": "fnv1a64:d9e3623ff6e95649",
+        "lean:check.is_excused_loop.body": "fnv1a64:1fa87fb7f8afdfe0",
+        "lean:check.is_used": "fnv1a64:b64d940edd4f7858",
+        "lean:check.is_used_loop": "fnv1a64:872263601b8ee8da",
+        "lean:check.is_used_loop.body": "fnv1a64:30f25a35346e25ca",
         "lean:check.label_collision": "fnv1a64:bf10d42a8afb76d7",
         "lean:check.label_collision_loop": "fnv1a64:27934e5811facb85",
         "lean:check.label_collision_loop.body": "fnv1a64:373456832deed9ab",
@@ -4364,6 +4384,7 @@
         "lean:check.label_overflow_loop": "fnv1a64:1838cf72902f63bd",
         "lean:check.label_overflow_loop.body": "fnv1a64:53b7aa71f615009f",
         "lean:check.lesser": "fnv1a64:c963fa96cd4f4263",
+        "lean:check.names": "fnv1a64:e8aa1243c1570efb",
         "lean:check.obstructs": "fnv1a64:c1ecf443a9f5e6c0",
         "lean:check.outside_canvas": "fnv1a64:35655924becc7c38",
         "lean:check.outside_canvas_loop": "fnv1a64:a8d844d2139a5b3e",
@@ -4378,6 +4399,12 @@
         "lean:check.require_apart": "fnv1a64:14c228d74c5086bc",
         "lean:check.require_inside": "fnv1a64:8fc1d8410d9c38fa",
         "lean:check.room": "fnv1a64:a1730d7fa6241e57",
+        "lean:check.unexcused": "fnv1a64:efc6e222282f8482",
+        "lean:check.unexcused_loop": "fnv1a64:83face56bb851927",
+        "lean:check.unexcused_loop.body": "fnv1a64:71cee96ac09a97e7",
+        "lean:check.unused_allows": "fnv1a64:5de02477e8886b17",
+        "lean:check.unused_allows_loop": "fnv1a64:60395c9909a15a70",
+        "lean:check.unused_allows_loop.body": "fnv1a64:9e459251cb7e2464",
         "lean:geom.Point": "fnv1a64:191f26f6ab107ddf",
         "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
         "lean:geom.Rect.Insts.CoreCmpPartialEqRect": "fnv1a64:7ff3407220692f96",
@@ -4395,6 +4422,71 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:route.Axis": "fnv1a64:ed0b51e3090ee673",
+        "lean:route.End": "fnv1a64:cc9c18d184ff00ea",
+        "lean:route.across_end_on": "fnv1a64:a0f2d31d273cf163",
+        "lean:route.axis": "fnv1a64:e6bbd5ef59f13bba",
+        "lean:route.box_met": "fnv1a64:0d4c042095d07bda",
+        "lean:route.boxes_met": "fnv1a64:f624f8e47597a997",
+        "lean:route.boxes_met_loop": "fnv1a64:ce7b0f5cfdaccbd6",
+        "lean:route.boxes_met_loop.body": "fnv1a64:da83329600307201",
+        "lean:route.break_between": "fnv1a64:749c2d6655a0e328",
+        "lean:route.breaks_of": "fnv1a64:1d8f1e105ccf58eb",
+        "lean:route.breaks_of_loop": "fnv1a64:48eea2fbfa36566a",
+        "lean:route.breaks_of_loop.body": "fnv1a64:b6ddef8720319def",
+        "lean:route.broken": "fnv1a64:98b94019e3730d54",
+        "lean:route.check_routes": "fnv1a64:6fe9307ea0ebf0a8",
+        "lean:route.corner": "fnv1a64:5823c081a0841ffa",
+        "lean:route.cross": "fnv1a64:d88ac5781b4771ab",
+        "lean:route.crosses": "fnv1a64:14029aa6cc20c6e4",
+        "lean:route.edge_of": "fnv1a64:b91a97193042b9d4",
+        "lean:route.edge_over_label": "fnv1a64:ddad216122ea9a12",
+        "lean:route.edge_over_label_loop": "fnv1a64:51491780556ddf90",
+        "lean:route.edge_over_label_loop.body": "fnv1a64:986e3bc011d9b430",
+        "lean:route.edge_overlap": "fnv1a64:43a074572ac1b712",
+        "lean:route.edge_overlap_loop": "fnv1a64:83293f21bca0151c",
+        "lean:route.edge_overlap_loop.body": "fnv1a64:467a4ea696e43be6",
+        "lean:route.edge_through_box": "fnv1a64:795b28ac1c699692",
+        "lean:route.edge_through_box_loop": "fnv1a64:d0cf7459ef388cac",
+        "lean:route.edge_through_box_loop.body": "fnv1a64:1cc39712164c54c4",
+        "lean:route.either_end": "fnv1a64:f2dd4a0ba166d55b",
+        "lean:route.either_index": "fnv1a64:c825328d18d98986",
+        "lean:route.either_same": "fnv1a64:b8aa3f055baf37c5",
+        "lean:route.end_on": "fnv1a64:e0cb5cbc1410e214",
+        "lean:route.ends_on": "fnv1a64:12e05f5fe323cc82",
+        "lean:route.free_end_on": "fnv1a64:d895ee10aae4abdb",
+        "lean:route.goes_past": "fnv1a64:0a48b7e9000cfe8e",
+        "lean:route.has_area": "fnv1a64:75a416f543d6e778",
+        "lean:route.holds_an_end": "fnv1a64:be520640046f3093",
+        "lean:route.is_crossing": "fnv1a64:84f035f201810628",
+        "lean:route.is_joined_at": "fnv1a64:5df9e9db5dc58583",
+        "lean:route.is_painted_route": "fnv1a64:7c98f7f6b8d5f4ae",
+        "lean:route.is_square": "fnv1a64:f052060817a32ea3",
+        "lean:route.join": "fnv1a64:deed7b00d5773498",
+        "lean:route.labels_met": "fnv1a64:0a5d090267f51468",
+        "lean:route.labels_met_loop": "fnv1a64:372929bb935c5223",
+        "lean:route.labels_met_loop.body": "fnv1a64:099a267fcf4f4526",
+        "lean:route.last_of": "fnv1a64:9df46d61ae6d6458",
+        "lean:route.least_from_box": "fnv1a64:d2c635a16bdf73ab",
+        "lean:route.loose_mark": "fnv1a64:67a76e26c62f8daf",
+        "lean:route.loose_mark_loop": "fnv1a64:1fb73b1dc41c0b3b",
+        "lean:route.loose_mark_loop.body": "fnv1a64:89ad912eb3b456c9",
+        "lean:route.near": "fnv1a64:a289292c1ac63ce5",
+        "lean:route.opposite_ends_on": "fnv1a64:f1a5b9c46adbaf0a",
+        "lean:route.overlapped_after": "fnv1a64:08f8d0381b270cdf",
+        "lean:route.overlapped_after_loop": "fnv1a64:d9fcf856345cb680",
+        "lean:route.overlapped_after_loop.body": "fnv1a64:d682e729cd8465c3",
+        "lean:route.rect_of": "fnv1a64:1fcd6fb022d83138",
+        "lean:route.require_clear": "fnv1a64:ef6c6a15b07c51d0",
+        "lean:route.require_disjoint": "fnv1a64:9306229fdf58eeeb",
+        "lean:route.route_broken": "fnv1a64:83ef70eac7e3ce30",
+        "lean:route.route_broken_loop": "fnv1a64:240a8c97031b03be",
+        "lean:route.route_broken_loop.body": "fnv1a64:29ac5f3216beee83",
+        "lean:route.run_along": "fnv1a64:9e28f70eb6385ff8",
+        "lean:route.same_trunk": "fnv1a64:6dcfdda0417a0d5b",
+        "lean:route.share_trunk": "fnv1a64:3913fe96044ef21a",
+        "lean:route.starts_on": "fnv1a64:94494d2358365dd0",
+        "lean:route.transposed": "fnv1a64:69d8da3ef020b6ea",
         "lean:scene.ALLOW_LIMIT": "fnv1a64:7cb3400f9e107ece",
         "lean:scene.Admitted": "fnv1a64:ecd659896fb8723a",
         "lean:scene.Admitted.impl.scene": "fnv1a64:067d528271caac67",
@@ -4411,6 +4503,8 @@
         "lean:scene.Role.Insts.CoreCmpPartialEqRole": "fnv1a64:45ebdeeabaa59464",
         "lean:scene.Role.Insts.CoreCmpPartialEqRole.eq": "fnv1a64:d403faad667947a5",
         "lean:scene.Rule": "fnv1a64:5eff7fbe9158753b",
+        "lean:scene.Rule.Insts.CoreCmpPartialEqRule": "fnv1a64:4072d1f0074e87ae",
+        "lean:scene.Rule.Insts.CoreCmpPartialEqRule.eq": "fnv1a64:ee4c0f57863f76d9",
         "lean:scene.STROKE_LIMIT": "fnv1a64:18718f761ae484a5",
         "lean:scene.Scene": "fnv1a64:fd00a3f270d8a82b",
         "lean:scene.Stroke": "fnv1a64:4dc6ef85be8bfcde",
@@ -4475,14 +4569,25 @@
         "lean:stroke.strokes_on": "fnv1a64:1210568be14afb69",
         "lean:stroke.strokes_on_loop": "fnv1a64:65fc6ad197b756c3",
         "lean:stroke.strokes_on_loop.body": "fnv1a64:b5f77c2d956510dc",
+        "mutant:stroke-every-item-is-a-label": "fnv1a64:047bace6efdbe9b3",
+        "mutant:stroke-finding-with-an-amount": "fnv1a64:6a7d6a24ee583cfb",
         "mutant:stroke-ink-without-its-width": "fnv1a64:a0f6b99024076c02",
         "mutant:stroke-label-loop-one-short": "fnv1a64:9cc0290200a0af1a",
+        "mutant:stroke-loose-without-leaving": "fnv1a64:197773484ee1797a",
+        "mutant:stroke-outside-canvas-named-twice-over": "fnv1a64:906d098f443842fa",
+        "mutant:stroke-parent-named-is-the-group": "fnv1a64:c97a0b0d70265831",
         "mutant:stroke-skips-the-next-group": "fnv1a64:b5fc109979d3c7ca",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
         "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
+        "proof:Proofs/Exact.lean": "fnv1a64:999d017defcb7fc2",
+        "proof:Proofs/ExactBox.lean": "fnv1a64:5a6f443df0d0a5ac",
+        "proof:Proofs/ExactRoute.lean": "fnv1a64:13d5459effe97be1",
+        "proof:Proofs/ExactStroke.lean": "fnv1a64:514938c59e4f3220",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Route.lean": "fnv1a64:1765a241d99bc486",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
+        "proof:Proofs/Sound.lean": "fnv1a64:cc1ad0de3a6590b8",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
         "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
@@ -4502,7 +4607,7 @@
         "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
       },
       "check_inputs": {
-        "claim": "fnv1a64:110f600c79e2edac",
+        "claim": "fnv1a64:fe856b4a2a90564d",
         "gate": "fnv1a64:f70dcf0628381499",
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -4511,15 +4616,23 @@
         "lean:check.box_overlap": "fnv1a64:6431811574f94887",
         "lean:check.box_overlap_loop": "fnv1a64:133bd3ffd786c261",
         "lean:check.box_overlap_loop.body": "fnv1a64:ad95b247dcd0955c",
+        "lean:check.check": "fnv1a64:3916a902f52514d4",
         "lean:check.collisions_of": "fnv1a64:c8f6f0c40b44fe2a",
         "lean:check.collisions_of_loop": "fnv1a64:63cbd068f58cac31",
         "lean:check.collisions_of_loop.body": "fnv1a64:e205adf3691b26df",
+        "lean:check.either_order": "fnv1a64:da9802db4c247fa6",
         "lean:check.excess": "fnv1a64:67d0cd97c54c2acb",
         "lean:check.greater": "fnv1a64:4f64da4f22eb5328",
         "lean:check.inside_parent": "fnv1a64:5666d9e295f4655a",
         "lean:check.is_ancestor": "fnv1a64:9c6c0637d861f186",
         "lean:check.is_ancestor_loop": "fnv1a64:192c9c3102246afb",
         "lean:check.is_ancestor_loop.body": "fnv1a64:04af4bc77d904bdb",
+        "lean:check.is_excused": "fnv1a64:fa66a5a3f6d32127",
+        "lean:check.is_excused_loop": "fnv1a64:d9e3623ff6e95649",
+        "lean:check.is_excused_loop.body": "fnv1a64:1fa87fb7f8afdfe0",
+        "lean:check.is_used": "fnv1a64:b64d940edd4f7858",
+        "lean:check.is_used_loop": "fnv1a64:872263601b8ee8da",
+        "lean:check.is_used_loop.body": "fnv1a64:30f25a35346e25ca",
         "lean:check.label_collision": "fnv1a64:bf10d42a8afb76d7",
         "lean:check.label_collision_loop": "fnv1a64:27934e5811facb85",
         "lean:check.label_collision_loop.body": "fnv1a64:373456832deed9ab",
@@ -4527,6 +4640,7 @@
         "lean:check.label_overflow_loop": "fnv1a64:1838cf72902f63bd",
         "lean:check.label_overflow_loop.body": "fnv1a64:53b7aa71f615009f",
         "lean:check.lesser": "fnv1a64:c963fa96cd4f4263",
+        "lean:check.names": "fnv1a64:e8aa1243c1570efb",
         "lean:check.obstructs": "fnv1a64:c1ecf443a9f5e6c0",
         "lean:check.outside_canvas": "fnv1a64:35655924becc7c38",
         "lean:check.outside_canvas_loop": "fnv1a64:a8d844d2139a5b3e",
@@ -4541,6 +4655,12 @@
         "lean:check.require_apart": "fnv1a64:14c228d74c5086bc",
         "lean:check.require_inside": "fnv1a64:8fc1d8410d9c38fa",
         "lean:check.room": "fnv1a64:a1730d7fa6241e57",
+        "lean:check.unexcused": "fnv1a64:efc6e222282f8482",
+        "lean:check.unexcused_loop": "fnv1a64:83face56bb851927",
+        "lean:check.unexcused_loop.body": "fnv1a64:71cee96ac09a97e7",
+        "lean:check.unused_allows": "fnv1a64:5de02477e8886b17",
+        "lean:check.unused_allows_loop": "fnv1a64:60395c9909a15a70",
+        "lean:check.unused_allows_loop.body": "fnv1a64:9e459251cb7e2464",
         "lean:geom.Point": "fnv1a64:191f26f6ab107ddf",
         "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
         "lean:geom.Rect.Insts.CoreCmpPartialEqRect": "fnv1a64:7ff3407220692f96",
@@ -4558,6 +4678,71 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:route.Axis": "fnv1a64:ed0b51e3090ee673",
+        "lean:route.End": "fnv1a64:cc9c18d184ff00ea",
+        "lean:route.across_end_on": "fnv1a64:a0f2d31d273cf163",
+        "lean:route.axis": "fnv1a64:e6bbd5ef59f13bba",
+        "lean:route.box_met": "fnv1a64:0d4c042095d07bda",
+        "lean:route.boxes_met": "fnv1a64:f624f8e47597a997",
+        "lean:route.boxes_met_loop": "fnv1a64:ce7b0f5cfdaccbd6",
+        "lean:route.boxes_met_loop.body": "fnv1a64:da83329600307201",
+        "lean:route.break_between": "fnv1a64:749c2d6655a0e328",
+        "lean:route.breaks_of": "fnv1a64:1d8f1e105ccf58eb",
+        "lean:route.breaks_of_loop": "fnv1a64:48eea2fbfa36566a",
+        "lean:route.breaks_of_loop.body": "fnv1a64:b6ddef8720319def",
+        "lean:route.broken": "fnv1a64:98b94019e3730d54",
+        "lean:route.check_routes": "fnv1a64:6fe9307ea0ebf0a8",
+        "lean:route.corner": "fnv1a64:5823c081a0841ffa",
+        "lean:route.cross": "fnv1a64:d88ac5781b4771ab",
+        "lean:route.crosses": "fnv1a64:14029aa6cc20c6e4",
+        "lean:route.edge_of": "fnv1a64:b91a97193042b9d4",
+        "lean:route.edge_over_label": "fnv1a64:ddad216122ea9a12",
+        "lean:route.edge_over_label_loop": "fnv1a64:51491780556ddf90",
+        "lean:route.edge_over_label_loop.body": "fnv1a64:986e3bc011d9b430",
+        "lean:route.edge_overlap": "fnv1a64:43a074572ac1b712",
+        "lean:route.edge_overlap_loop": "fnv1a64:83293f21bca0151c",
+        "lean:route.edge_overlap_loop.body": "fnv1a64:467a4ea696e43be6",
+        "lean:route.edge_through_box": "fnv1a64:795b28ac1c699692",
+        "lean:route.edge_through_box_loop": "fnv1a64:d0cf7459ef388cac",
+        "lean:route.edge_through_box_loop.body": "fnv1a64:1cc39712164c54c4",
+        "lean:route.either_end": "fnv1a64:f2dd4a0ba166d55b",
+        "lean:route.either_index": "fnv1a64:c825328d18d98986",
+        "lean:route.either_same": "fnv1a64:b8aa3f055baf37c5",
+        "lean:route.end_on": "fnv1a64:e0cb5cbc1410e214",
+        "lean:route.ends_on": "fnv1a64:12e05f5fe323cc82",
+        "lean:route.free_end_on": "fnv1a64:d895ee10aae4abdb",
+        "lean:route.goes_past": "fnv1a64:0a48b7e9000cfe8e",
+        "lean:route.has_area": "fnv1a64:75a416f543d6e778",
+        "lean:route.holds_an_end": "fnv1a64:be520640046f3093",
+        "lean:route.is_crossing": "fnv1a64:84f035f201810628",
+        "lean:route.is_joined_at": "fnv1a64:5df9e9db5dc58583",
+        "lean:route.is_painted_route": "fnv1a64:7c98f7f6b8d5f4ae",
+        "lean:route.is_square": "fnv1a64:f052060817a32ea3",
+        "lean:route.join": "fnv1a64:deed7b00d5773498",
+        "lean:route.labels_met": "fnv1a64:0a5d090267f51468",
+        "lean:route.labels_met_loop": "fnv1a64:372929bb935c5223",
+        "lean:route.labels_met_loop.body": "fnv1a64:099a267fcf4f4526",
+        "lean:route.last_of": "fnv1a64:9df46d61ae6d6458",
+        "lean:route.least_from_box": "fnv1a64:d2c635a16bdf73ab",
+        "lean:route.loose_mark": "fnv1a64:67a76e26c62f8daf",
+        "lean:route.loose_mark_loop": "fnv1a64:1fb73b1dc41c0b3b",
+        "lean:route.loose_mark_loop.body": "fnv1a64:89ad912eb3b456c9",
+        "lean:route.near": "fnv1a64:a289292c1ac63ce5",
+        "lean:route.opposite_ends_on": "fnv1a64:f1a5b9c46adbaf0a",
+        "lean:route.overlapped_after": "fnv1a64:08f8d0381b270cdf",
+        "lean:route.overlapped_after_loop": "fnv1a64:d9fcf856345cb680",
+        "lean:route.overlapped_after_loop.body": "fnv1a64:d682e729cd8465c3",
+        "lean:route.rect_of": "fnv1a64:1fcd6fb022d83138",
+        "lean:route.require_clear": "fnv1a64:ef6c6a15b07c51d0",
+        "lean:route.require_disjoint": "fnv1a64:9306229fdf58eeeb",
+        "lean:route.route_broken": "fnv1a64:83ef70eac7e3ce30",
+        "lean:route.route_broken_loop": "fnv1a64:240a8c97031b03be",
+        "lean:route.route_broken_loop.body": "fnv1a64:29ac5f3216beee83",
+        "lean:route.run_along": "fnv1a64:9e28f70eb6385ff8",
+        "lean:route.same_trunk": "fnv1a64:6dcfdda0417a0d5b",
+        "lean:route.share_trunk": "fnv1a64:3913fe96044ef21a",
+        "lean:route.starts_on": "fnv1a64:94494d2358365dd0",
+        "lean:route.transposed": "fnv1a64:69d8da3ef020b6ea",
         "lean:scene.ALLOW_LIMIT": "fnv1a64:7cb3400f9e107ece",
         "lean:scene.Admitted": "fnv1a64:ecd659896fb8723a",
         "lean:scene.Admitted.impl.scene": "fnv1a64:067d528271caac67",
@@ -4574,6 +4759,8 @@
         "lean:scene.Role.Insts.CoreCmpPartialEqRole": "fnv1a64:45ebdeeabaa59464",
         "lean:scene.Role.Insts.CoreCmpPartialEqRole.eq": "fnv1a64:d403faad667947a5",
         "lean:scene.Rule": "fnv1a64:5eff7fbe9158753b",
+        "lean:scene.Rule.Insts.CoreCmpPartialEqRule": "fnv1a64:4072d1f0074e87ae",
+        "lean:scene.Rule.Insts.CoreCmpPartialEqRule.eq": "fnv1a64:ee4c0f57863f76d9",
         "lean:scene.STROKE_LIMIT": "fnv1a64:18718f761ae484a5",
         "lean:scene.Scene": "fnv1a64:fd00a3f270d8a82b",
         "lean:scene.Stroke": "fnv1a64:4dc6ef85be8bfcde",
@@ -4641,14 +4828,25 @@
         "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
+        "mutant:stroke-every-item-is-a-label": "fnv1a64:047bace6efdbe9b3",
+        "mutant:stroke-finding-with-an-amount": "fnv1a64:6a7d6a24ee583cfb",
         "mutant:stroke-ink-without-its-width": "fnv1a64:a0f6b99024076c02",
         "mutant:stroke-label-loop-one-short": "fnv1a64:9cc0290200a0af1a",
+        "mutant:stroke-loose-without-leaving": "fnv1a64:197773484ee1797a",
+        "mutant:stroke-outside-canvas-named-twice-over": "fnv1a64:906d098f443842fa",
+        "mutant:stroke-parent-named-is-the-group": "fnv1a64:c97a0b0d70265831",
         "mutant:stroke-skips-the-next-group": "fnv1a64:b5fc109979d3c7ca",
         "proof:Proofs/Admit.lean": "fnv1a64:9effc6f62111e9a6",
         "proof:Proofs/Arith.lean": "fnv1a64:54c124ac7c0aadc0",
         "proof:Proofs/Check.lean": "fnv1a64:f951ea601d7240f3",
+        "proof:Proofs/Exact.lean": "fnv1a64:999d017defcb7fc2",
+        "proof:Proofs/ExactBox.lean": "fnv1a64:5a6f443df0d0a5ac",
+        "proof:Proofs/ExactRoute.lean": "fnv1a64:13d5459effe97be1",
+        "proof:Proofs/ExactStroke.lean": "fnv1a64:514938c59e4f3220",
         "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Route.lean": "fnv1a64:1765a241d99bc486",
         "proof:Proofs/Scan.lean": "fnv1a64:142e1e34ad8a8f56",
+        "proof:Proofs/Sound.lean": "fnv1a64:cc1ad0de3a6590b8",
         "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
         "proof:Proofs/Stroke.lean": "fnv1a64:bfda834aacd3eab7",
         "proof:Proofs/StrokeGeom.lean": "fnv1a64:6298d6f7720ab292",
@@ -4689,8 +4887,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "0c8c8b000a066e0df94d80befe23dc8da1a2da82"
         },
         {
           "mutant": "stroke-label-loop-one-short",
@@ -4708,8 +4906,8 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "0c8c8b000a066e0df94d80befe23dc8da1a2da82"
         },
         {
           "mutant": "stroke-ink-without-its-width",
@@ -4731,8 +4929,111 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "carried",
-          "observed_at": "1a781393f65ab8200857d41fc40d41df43b7a414"
+          "source": "observed",
+          "observed_at": "0c8c8b000a066e0df94d80befe23dc8da1a2da82"
+        },
+        {
+          "mutant": "stroke-finding-with-an-amount",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.check_strokes_exact",
+            "Tympan.Kernel.on_labels_exact",
+            "Tympan.Kernel.outside_canvas_strokes_exact",
+            "Tympan.Kernel.outside_parent_strokes_exact",
+            "Tympan.Kernel.report_group_exact",
+            "Tympan.Kernel.strokes_on_exact"
+          ],
+          "direct": [
+            "Tympan.Kernel.report_group_exact"
+          ],
+          "dependent": [
+            "Tympan.Kernel.check_strokes_exact",
+            "Tympan.Kernel.on_labels_exact",
+            "Tympan.Kernel.outside_canvas_strokes_exact",
+            "Tympan.Kernel.outside_parent_strokes_exact",
+            "Tympan.Kernel.strokes_on_exact"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "0c8c8b000a066e0df94d80befe23dc8da1a2da82"
+        },
+        {
+          "mutant": "stroke-every-item-is-a-label",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.check_strokes_spec",
+            "Tympan.Kernel.on_labels_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.on_labels_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.check_strokes_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "0c8c8b000a066e0df94d80befe23dc8da1a2da82"
+        },
+        {
+          "mutant": "stroke-parent-named-is-the-group",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.check_strokes_spec",
+            "Tympan.Kernel.outside_parent_strokes_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.outside_parent_strokes_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.check_strokes_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "0c8c8b000a066e0df94d80befe23dc8da1a2da82"
+        },
+        {
+          "mutant": "stroke-outside-canvas-named-twice-over",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.check_strokes_spec",
+            "Tympan.Kernel.outside_canvas_strokes_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.outside_canvas_strokes_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.check_strokes_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "0c8c8b000a066e0df94d80befe23dc8da1a2da82"
+        },
+        {
+          "mutant": "stroke-loose-without-leaving",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.check_strokes_spec",
+            "Tympan.Kernel.outside_parent_strokes_spec"
+          ],
+          "direct": [
+            "Tympan.Kernel.outside_parent_strokes_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.check_strokes_spec"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "0c8c8b000a066e0df94d80befe23dc8da1a2da82"
         }
       ]
     },
@@ -4824,7 +5125,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -5385,7 +5686,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5409,7 +5710,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5432,7 +5733,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5459,7 +5760,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5480,7 +5781,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5501,7 +5802,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5523,7 +5824,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5557,7 +5858,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5591,7 +5892,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5619,7 +5920,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5645,7 +5946,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5678,7 +5979,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5710,7 +6011,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5742,7 +6043,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5767,7 +6068,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5791,7 +6092,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5813,7 +6114,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         },
         {
@@ -5834,7 +6135,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c790dee045002b70ab5c83ca40036e4438959455"
         }
       ]
@@ -5855,7 +6156,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6005,7 +6306,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6244,7 +6545,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6392,7 +6693,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6539,7 +6840,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6703,7 +7004,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6985,7 +7286,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7332,7 +7633,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7522,7 +7823,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:55f9c96e93c7dc59",
+      "fingerprint": "fnv1a64:57b9e73034051e84",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7694,5 +7995,5 @@
       ]
     }
   ],
-  "commit": "c790dee045002b70ab5c83ca40036e4438959455"
+  "commit": "0c8c8b000a066e0df94d80befe23dc8da1a2da82"
 }
