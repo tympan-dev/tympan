@@ -160,10 +160,10 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 | `x` | column name, or `{ column, title, unit, time }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"` |
 | `separator` | `","`, `";"` or `"\t"` | `","` | What separates the fields of a `.csv` file; never guessed |
 | `decimal` | `"."` or `","` | `"."` | The decimal mark of a `.csv` file's numbers |
-| `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end |
+| `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end. With `by`, entries `{ value, label, color, end_label }` follow the one that names the column |
 | `subtitle` | string | none | Under the title |
 | `y` | `{ title, unit, from, to, scale }` | from the data | The value axis; `from` below `to`; `scale` is `"linear"` or `"log"` |
-| `by` | a column | none | Line charts: the column that names each row's series, one value a row; `series` then names the column of values, and the rows may come in any order. Series stand in the order their names first appear; one of them cannot be named or coloured by itself yet (#251). A name with a space before or after it is refused; an empty value is a gap |
+| `by` | a column | none | Line charts: the column that names each row's series, one value a row; `series` then names the column of values, and the rows may come in any order. Series stand in the order their names first appear; an entry of `series` with a `value` in place of `column` says how that one is labelled or coloured, over what the column's entry says for all, and a value the data does not hold is refused. A name with a space before or after it is refused; an empty value is a gap |
 | `panels` | true or false | false | Line charts: each series in its own plot on shared scales, up to 16 |
 | `columns` | 1 to 16 | chosen | The columns of panels |
 | `size` | `[width, height]` | `[774, 360]`, taller for three rows of panels or more | The chart's size |
