@@ -373,3 +373,7 @@ None blocking.
 - 2026-12-24: The line of a row is reported as `loan.member_id.line`, not `loan.member_id`, which
   is the name of the row as drawn: every id of a report is of one thing. The name of a row holds no
   dot, so `line`, `type` and `keys` after it clash with nothing, and no name is refused for them.
+- 2026-12-24: References (`->`) to one row with one head there share its port and their turn from
+  the second pull request on: a side of a row takes one line, so without it the example of this
+  RFC could not be drawn. Joins of `[[edge]]`s, and of lines that come by different ways, stay
+  with the third.

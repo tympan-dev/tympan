@@ -415,3 +415,24 @@ fn a_levelled_table_stays_in_its_cell() {
         }
     }
 }
+
+/// A row of the grid whose height is stated does not grow, so rows of its tables that would
+/// stand level only past the cell stay as they are.
+#[test]
+fn a_table_does_not_leave_a_cell_of_a_stated_height() {
+    let figure = |height: &str| {
+        format!(
+            "[figure]\nareas = \"\"\"\na b\nc d\n\"\"\"\n{height}[box.a]\ntable = \"\"\"\none: x\ntwo: x -> b.one\nthree: x\n\"\"\"\n[box.b]\ntable = \"\"\"\none: x\ntwo: x\nthree: x\n\"\"\"\n\
+             [box.c]\nlabel = \"C\"\n[box.d]\nlabel = \"D\"\n"
+        )
+    };
+    let corners = |drawn: &Drawn| drawn.routes["a.two.line"].len();
+    let free = drawn(&figure(""));
+    assert_eq!(corners(&free), 2);
+    let height = free.frames["a"][3] - free.frames["a"][1];
+    let held = drawn(&figure(&format!("rows = [{}, \"fit\"]\n", height + 10.0)));
+    assert_eq!(corners(&held), 4);
+    let top = held.frames["a"][1].min(held.frames["b"][1]);
+    let bottom = held.frames["a"][3].max(held.frames["b"][3]);
+    assert!(bottom - top <= height + 10.0);
+}
