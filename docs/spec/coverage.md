@@ -25,7 +25,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Sequence diagrams | yes | by package | read and checked, not drawn yet (#40) |
 | Entity-relation tables, UML classes | yes | by hand | tables joined as whole boxes; lines from row to row and classes wanted (#88) |
 | Emphasis, code, lists in boxes | Markdown and code | yes | wanted (#87) |
-| Charts from data (line, bar, area, scatter) | lines, partly | by package | **line, bar, area, stacked area, ranges between columns and small multiples** ([compared](../../gallery/showcase/README.md)); scatter wanted (#231) |
+| Charts from data (line, bar, area, scatter) | lines, partly | by package | **line, bar, area, stacked area, ranges between columns, scatter and small multiples** ([compared](../../gallery/showcase/README.md)) |
 | Steps and scenarios | yes | by hand | wanted (#89) |
 | Reuse across figures | classes, vars, imports | functions | wanted (#90) |
 | PDF | yes | yes | later, when asked for (#46); the SVG embeds in Typst and in pages |

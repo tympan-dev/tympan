@@ -10,6 +10,11 @@ on Linux x86_64 only.
 - The checker's kernel is proved to miss no fault and to report no false one for G001 to G009,
   G013 (lines and points) and A001; `tympan explain` says so
   ([#32](https://github.com/tympan-dev/tympan/issues/32)).
+- `kind = "scatter"` draws a point for each value over an `x` in any order, which may be on a log
+  scale. `names` says which column names the rows, a mark finds its point by `name`, and `{name}`
+  writes it. Points have paper round them, which gives way to deeper tones where many crowd, and
+  W009 counts those that others hide. More than 20,000 points are refused (S016)
+  ([#231](https://github.com/tympan-dev/tympan/issues/231)).
 - A box holds a table: `table`, one string with a row to a line, `id: integer PK`, drawn under a
   head in the box's colour with the names, types and keys (PK, UQ) in columns. `... 12 more
   columns` says openly what is left out. Lines written as in SQL, Mermaid or D2 are refused with
