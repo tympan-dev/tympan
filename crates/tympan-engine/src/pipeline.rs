@@ -522,7 +522,7 @@ fn carried_out(
     found.extend(also);
     let mut report = build(info, found);
     if let Some(chart) = figure.chart() {
-        report.set_charts(vec![tympan_chart::summary(chart)]);
+        report.set_charts(vec![tympan_chart::summary(chart, &placed)]);
     }
     report.set_colors(colors::moves(&figure, &kit));
     if options.geometry {

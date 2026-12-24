@@ -15,13 +15,14 @@ pub mod stroke;
 
 use std::collections::BTreeSet;
 use tympan_kernel::{Finding, Role, Rule, Scene};
-use tympan_model::chart::{Chart, Kind, Number, XColumn};
+use tympan_model::chart::{Chart, Kind, Number, Series, XColumn};
 use tympan_model::diag::{ChartSummary, Code, Diagnostic, SeriesSummary};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
 use tympan_model::geom::{Point, Rect};
 use tympan_model::id::{ChartPart, Drawn as Lines, ItemRef, ItemTable};
 use tympan_model::kit::Rgb8;
+use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 
 pub use place::{Widening, default_size, place, widenings};
@@ -80,7 +81,12 @@ pub fn findings(
                         .saturating_add(chart.lines.len())
                         .saturating_add(1)
                 {
-                    "Mark fewer points, or give the chart a larger `size`."
+                    match chart.drawn(group) {
+                        Lines::Band(_) => "Shorten its label, or give the chart a larger `size`.",
+                        Lines::Grid | Lines::Series(_) | Lines::Line(_) | Lines::Mark(_) => {
+                            "Mark fewer points, or give the chart a larger `size`."
+                        }
+                    }
                 } else {
                     "Set `end_label = false` on it."
                 },
@@ -91,6 +97,7 @@ pub fn findings(
     }
     found.extend(on_bars(figure, chart, scene, items, drawing));
     found.extend(left_out(figure, chart, scene, items));
+    found.extend(counted_twice(figure, chart));
     found
 }
 
@@ -476,6 +483,12 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
                 group,
                 ..
             } if *width > UNIT && *group == n.saturating_add(1) => Some(*color),
+            // A layer of a stack is its fill alone.
+            OpKind::Area { fill, group, .. }
+                if chart.bars.stack && *group == n.saturating_add(1) =>
+            {
+                Some(*fill)
+            }
             OpKind::Line { .. }
             | OpKind::Rule { .. }
             | OpKind::Dot { .. }
@@ -499,12 +512,16 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
                 let bar = filled.iter().find(|(of, _, _)| of.0 == n);
                 bar.map(|b| b.2)
             });
-            Some((s.color.as_ref()?, color?))
+            Some((n, s.color.as_ref()?, color?))
         })
         .collect();
     let mut found = Vec::new();
-    for (n, (second, color)) in stated.iter().enumerate() {
-        let near = stated.iter().take(n).find_map(|(first, other)| {
+    for (at, (n, second, color)) in stated.iter().enumerate() {
+        let near = stated.iter().take(at).find_map(|(m, first, other)| {
+            // The layers of a stack are named in place: only two that touch are confused.
+            if place::stack::is(chart) && n.abs_diff(*m) > 1 {
+                return None;
+            }
             let distance = apart::tenths(*color, *other);
             (distance < APART).then_some((first, distance))
         });
@@ -687,16 +704,28 @@ pub fn crowded(
     };
     let (mut shared, mut pairs, mut least) = (0_usize, 0_usize, u64::MAX);
     for op in &drawing.ops {
-        let OpKind::Line {
-            points,
-            width,
-            group,
-            ..
-        } = &op.kind
-        else {
-            continue;
+        let (points, group) = match &op.kind {
+            OpKind::Line {
+                points,
+                width,
+                group,
+                ..
+            } if *width > UNIT => (points, group),
+            // A layer of a stack is its fill alone.
+            OpKind::Area { upper, group, .. } if place::stack::is(chart) => (upper, group),
+            OpKind::Line { .. }
+            | OpKind::Area { .. }
+            | OpKind::Rule { .. }
+            | OpKind::Dot { .. }
+            | OpKind::Rect { .. }
+            | OpKind::Route { .. }
+            | OpKind::Head { .. }
+            | OpKind::Polygon { .. }
+            | OpKind::Glyphs { .. }
+            | OpKind::Outline { .. }
+            | OpKind::Symbol { .. } => continue,
         };
-        if *width <= UNIT || !(1..=chart.series.len()).contains(group) {
+        if !(1..=chart.series.len()).contains(group) {
             continue;
         }
         for pair in points.windows(2) {
@@ -789,9 +818,84 @@ fn group_name(chart: &Chart, group: usize) -> String {
     }
 }
 
+/// W019: a series of a stack that is, exactly and in every row, the sum of all the others.
+fn counted_twice(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
+    if !chart.bars.stack || chart.kind == Kind::Line || chart.series.len() < 3 {
+        return None;
+    }
+    let value = |s: &Series, row: usize| s.values.get(row).copied().flatten().map(Number::parts);
+    let rows: Option<Vec<i128>> = (0..chart.x.len())
+        .map(|row| {
+            let mut parts = chart.series.iter().map(|s| value(s, row));
+            parts.try_fold(0_i128, |sum, v| sum.checked_add(v?))
+        })
+        .collect();
+    let sums = rows?;
+    let is_total = |series: &Series| {
+        let mut rows = sums.iter().enumerate();
+        rows.all(|(row, sum)| value(series, row).and_then(|v| v.checked_mul(2)) == Some(*sum))
+    };
+    let (n, total) = chart.series.iter().enumerate().find(|(_, s)| is_total(s))?;
+    // Beside one other that is ever more than nothing it is that one's equal, not a total.
+    let others = chart
+        .series
+        .iter()
+        .enumerate()
+        .filter(|(m, s)| *m != n && s.values.iter().flatten().any(|v| v.parts() != 0));
+    if others.count() < 2 {
+        return None;
+    }
+    let mut diagnostic = Diagnostic::new(
+        Code::W019,
+        format!(
+            "{}.series[{n}], column `{}`, is in every row the sum of the other series, so the \
+             stack counts everything twice. Take it out: the top of the stack is the total.",
+            chart.name.value, total.column.value
+        ),
+    );
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &total.column.path, total.column.span));
+    Some(diagnostic)
+}
+
+/// The columns of a stack of areas whose names are not in their layers but at the right.
+fn named_at_right(chart: &Chart, placed: &Placed) -> Vec<String> {
+    if !place::stack::is(chart) {
+        return Vec::new();
+    }
+    let ends = placed.drawing().ops.iter().filter_map(|op| match &op.kind {
+        OpKind::Area { upper, .. } => upper.last().map(|p| p.x),
+        OpKind::Line { .. }
+        | OpKind::Rule { .. }
+        | OpKind::Dot { .. }
+        | OpKind::Rect { .. }
+        | OpKind::Route { .. }
+        | OpKind::Head { .. }
+        | OpKind::Polygon { .. }
+        | OpKind::Glyphs { .. }
+        | OpKind::Outline { .. }
+        | OpKind::Symbol { .. } => None,
+    });
+    let Some(end) = ends.max() else {
+        return Vec::new();
+    };
+    let items = placed.scene().items.iter().enumerate();
+    items
+        .filter(|(_, item)| item.rect.x0 > end)
+        .filter_map(|(n, _)| {
+            let ItemRef::Chart(_, ChartPart::SeriesName(n)) = placed.items().get(n)? else {
+                return None;
+            };
+            chart.series.get(*n)
+        })
+        .map(|s| s.column.value.clone())
+        .collect()
+}
+
 /// What a report says a chart holds.
 #[must_use]
-pub fn summary(chart: &Chart) -> ChartSummary {
+pub fn summary(chart: &Chart, placed: &Placed) -> ChartSummary {
     ChartSummary {
         id: chart.name.value.to_string(),
         kind: match chart.kind {
@@ -811,6 +915,7 @@ pub fn summary(chart: &Chart) -> ChartSummary {
                 missing_at_end: s.values.iter().rev().take_while(|v| v.is_none()).count(),
             })
             .collect(),
+        named_at_right: named_at_right(chart, placed),
         tested_only: [
             Code::G013,
             Code::G016,
@@ -822,6 +927,7 @@ pub fn summary(chart: &Chart) -> ChartSummary {
         .into_iter()
         .chain((chart.kind == Kind::Bar).then_some(Code::W015))
         .chain((chart.kind != Kind::Bar).then_some(Code::W016))
+        .chain((chart.bars.stack && chart.kind != Kind::Line).then_some(Code::W019))
         .collect(),
     }
 }
