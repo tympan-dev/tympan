@@ -240,9 +240,8 @@ Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a 
 G005, a wider box or gap, `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or
 neighbouring cells; G010, a larger size or `"fit"`.
 
-If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code`
-(G001 to G009), `items` (one or two ids, such as `["badge", "shelf"]`) and `reason`. One that
-matches nothing is an error (A001), so never add one ahead of time.
+If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code` (G001 to G009), `items` (one or two
+ids, such as `["badge", "shelf"]`) and `reason`. One that matches nothing is an error (A001), so never add one ahead of time.
 
 ## Charts and other topics
 
