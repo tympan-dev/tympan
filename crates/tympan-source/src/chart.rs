@@ -172,7 +172,7 @@ pub(crate) fn chart(
     let data = data(sink, &table, files);
     let by = match kind {
         Some(Kind::Line) => table.string(sink, "by"),
-        Some(Kind::Bar) | None => None,
+        Some(Kind::Bar | Kind::Area) | None => None,
     };
     let XKey {
         column: x_name,
@@ -200,7 +200,7 @@ pub(crate) fn chart(
         None => (data, series),
     };
     let x = column(sink, &table, &data, &x_name).and_then(|cells| match kind {
-        Kind::Line => match time {
+        Kind::Line | Kind::Area => match time {
             Some(unix) => unix_times(sink, &table, &data, &x_name, cells, unix),
             None => x_values(sink, &table, &data, &x_name, cells),
         },
@@ -277,6 +277,9 @@ pub(crate) fn chart(
         );
         return None;
     }
+    if kind == Kind::Area && !alone(sink, &table, &drawn, bands.first(), spans.first()) {
+        return None;
+    }
     whole.then(|| Chart {
         panels,
         columns,
@@ -299,7 +302,39 @@ pub(crate) fn chart(
     })
 }
 
-/// `kind = "line"`, the default, or `"bar"`.
+/// Whether an area has the chart to itself: one series, and no tint that its fill would hide.
+fn alone(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    series: &[Series],
+    band: Option<&Band>,
+    span: Option<&Stretch>,
+) -> bool {
+    let mut refuse = |path: &str, at: Span, message: String| {
+        sink.error(Code::S013, table.id.as_deref(), Some(path), at, || message);
+        false
+    };
+    if let Some(second) = series.get(1) {
+        let (path, at) = (&second.column.path, second.column.span);
+        let message = format!(
+            "{path}: areas of several series hide one another, so kind = \"area\" draws one. \
+             Take `kind` out to draw lines."
+        );
+        return refuse(path, at, message);
+    }
+    let tint = band
+        .map(|b| (b.y.path.as_str(), b.y.span))
+        .or_else(|| span.map(|s| (s.x.path.as_str(), s.x.span)));
+    tint.is_none_or(|(path, at)| {
+        let message = format!(
+            "{path}: an area's fill would hide a band. Take the band out, or take `kind` out to \
+             draw a line."
+        );
+        refuse(path, at, message)
+    })
+}
+
+/// `kind = "line"`, the default, `"bar"` or `"area"`.
 fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
     let Some(field) = table.get("kind") else {
         return Some(Kind::Line);
@@ -307,9 +342,10 @@ fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
     match table.text(sink, &field)? {
         "line" => Some(Kind::Line),
         "bar" => Some(Kind::Bar),
+        "area" => Some(Kind::Area),
         other => {
             let message = format!(
-                "{} is {}; it is \"line\" or \"bar\".",
+                "{} is {}; it is \"line\", \"bar\" or \"area\".",
                 field.path,
                 quote(other)
             );

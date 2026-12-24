@@ -314,7 +314,7 @@ fn lie_down(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [D
     let target: Vec<Key> = found.iter().filter(|d| crowded(d)).map(key).collect();
     let standing = match chart.kind {
         ChartKind::Bar => !chart.bars.horizontal,
-        ChartKind::Line => false,
+        ChartKind::Line | ChartKind::Area => false,
     };
     if !standing || target.is_empty() {
         return;
@@ -618,6 +618,42 @@ fn widen(
         if let Some(outcome) = trial.solved(&edits, &target) {
             diagnostic.fixes.push(Fix::tried(
                 format!("Widen {} to {}", candidate.path, candidate.value),
+                edits,
+                outcome.errors,
+                outcome.canvas,
+            ));
+        }
+    }
+}
+
+/// An end of the axis that leaves zero out of a bar or an area chart is put at zero, and
+/// offered if that run has the error gone and nothing new.
+fn from_zero(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [Diagnostic]) {
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MAX_RUNS,
+        most: MAX_RUNS,
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    for diagnostic in found.iter_mut().filter(|d| d.code() == Code::G015) {
+        let ends = [&chart.y.from, &chart.y.to].into_iter().flatten();
+        let Some(end) = ends.into_iter().find(|end| {
+            let mut subjects = diagnostic.subjects.iter();
+            subjects.any(|s| s.path.as_deref() == Some(&end.path))
+        }) else {
+            continue;
+        };
+        let target = [key(diagnostic)];
+        let edits = vec![trial.set(&end.path, end.span, "0".to_owned())];
+        if let Some(outcome) = trial.solved(&edits, &target) {
+            diagnostic.fixes.push(Fix::tried(
+                format!("Set {} to 0", end.path),
                 edits,
                 outcome.errors,
                 outcome.canvas,
@@ -1630,6 +1666,7 @@ pub fn offer(
     suggestions(source, None, pipeline, stopped, found);
     if let Some(chart) = figure.chart() {
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
+        from_zero(source, pipeline, chart, found);
         lie_down(source, pipeline, chart, found);
         enlarge(source, pipeline, chart, found);
         return;

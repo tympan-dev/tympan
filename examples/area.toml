@@ -1,0 +1,16 @@
+[figure]
+title = "Water in the garden tank"
+alt = "Litres in a rain tank by month in 2026: near 190 in spring, least in August, with no reading in May and June."
+
+[chart.tank]
+kind = "area"
+subtitle = "Litres on the first of the month; the gauge was broken in May and June"
+x = "month"
+y = { unit = "L" }
+series = [{ column = "litres", label = "Tank", color = "cyan" }]
+lines = [{ y = 60, label = "Pump stops, {y}", color = "red" }]
+marks = [{ x = "min", label = "Lowest, {y}", note = "{x}" }]
+
+[chart.tank.data]
+month = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
+litres = [182, 190, 186, 171, nan, nan, 96, 81, 88, 117, 149, 170]

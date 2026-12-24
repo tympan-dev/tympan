@@ -154,7 +154,7 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `kind` | `"line"` or `"bar"` | `"line"` | What is drawn |
+| `kind` | `"line"`, `"bar"` or `"area"` | `"line"` | What is drawn |
 | `data` | table of columns, or a `.csv` or `.json` file name | required | [Data](#data) |
 | `x` | column name, or `{ column, title, unit, time }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"` |
 | `separator` | `","`, `";"` or `"\t"` | `","` | What separates the fields of a `.csv` file; never guessed |
@@ -178,7 +178,10 @@ note `{x}` by its place on the x axis. `{x}` on a line or a band is refused.
 
 A bar chart takes three more: `stack`, `horizontal` and `values`, each true or false.
 
-A line chart's x is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,
+An area chart draws one series, filled to zero. It takes no `bands` (S013), which the fill would
+hide, and its axis holds zero: a `from` above it, a `to` below it and a log scale are G015.
+
+The x of a line or an area chart is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,
 `2026-03-01` and a time, `2026-03-01T14:00`, with a space allowed for the `T`, seconds, and a
 fraction of them down to a microsecond (finer is S021, never rounded). A time may carry an
 offset from UTC, `Z`, `+02`, `+0200` or `+02:00`, after a space or not, or ` UTC` or ` GMT`: every
