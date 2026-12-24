@@ -716,12 +716,19 @@ impl<'a> Measured<'a> {
 
     /// The height a heading takes from its container, the gap under it included.
     fn band(&self, b: &MeasuredBox<'_>, head_height: i64) -> i64 {
+        // A symbol may fill the band to its last unit: a kit with little or no gap under a
+        // heading still parts it from what the container holds.
+        let least = if b.symbol.is_some() {
+            LEAST_SYMBOL_GAP
+        } else {
+            0
+        };
         if head_height == 0 {
             0
         } else {
             add(
                 up_whole(head_height),
-                up_whole(i64::from(b.style.heading_gap).max(0)),
+                up_whole(i64::from(b.style.heading_gap).max(least)),
             )
         }
     }

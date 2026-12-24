@@ -7,6 +7,9 @@ on Linux x86_64 only.
 
 ### Added
 
+- The checker's kernel is proved to miss no fault and to report no false one for G001 to G009,
+  G013 (lines and points) and A001; `tympan explain` says so
+  ([#32](https://github.com/tympan-dev/tympan/issues/32)).
 - A box holds a table: `table`, one string with a row to a line, `id: integer PK`, drawn under a
   head in the box's colour with the names, types and keys (PK, UQ) in columns. `... 12 more
   columns` says openly what is left out. Lines written as in SQL, Mermaid or D2 are refused with
@@ -107,6 +110,10 @@ on Linux x86_64 only.
 
 ### Changed
 
+- What a new release owes a figure you have: until 1.0 the format is not frozen, but a figure or
+  kit that is `ok` in one release is read in the next with the same meaning, or gets a diagnostic
+  that gives the rewrite as a tried fix, listed in the release notes
+  ([#100](https://github.com/tympan-dev/tympan/issues/100)).
 - A tree draws as a tree with no keys: edges from one box to the boxes of one row (or column)
   on one side of it leave as one stem and part, and a label stands on its branch's drop.
   Labelled edges in different colours stay apart, except from a diamond. A stated `from_port`
@@ -170,6 +177,13 @@ on Linux x86_64 only.
 - In a kit whose lines are thick against their heads, a crow's foot or a hollow triangle stays
   within the space that was checked for it
   ([#88](https://github.com/tympan-dev/tympan/issues/88)).
+- Two lines of one label, title or note could overlap by a fraction of a unit where marks
+  stacked over a capital stood under a stroke reaching below the line: lines were kept apart by
+  the ink the font draws, not as painted with heights fitted to the grid
+  ([#287](https://github.com/tympan-dev/tympan/issues/287)).
+- A container's symbol no longer touches what the container holds under a kit with little or no
+  `heading_gap`: at least 4 units part them
+  ([#288](https://github.com/tympan-dev/tympan/issues/288)).
 - Edges of one `trunk` no longer put one's head on the port another leaves by, run over one
   another without sharing a port, or meet again after parting: a port is shared only between
   lines that leave by it or lines that arrive, only lines that share one are checked as one, and

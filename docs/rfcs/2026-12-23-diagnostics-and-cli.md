@@ -8,7 +8,7 @@ authors:
 created: 2026-12-23
 updated: 2026-12-23
 issue: https://github.com/tympan-dev/tympan/issues/4
-milestone: "0.2.0"
+milestone: "0.4.0"
 supersedes: []
 superseded_by: []
 blocked_on: []
@@ -317,8 +317,9 @@ tested with one fixture per code.
 
 ## Compatibility and reversibility
 
-`tympan.report/v1` freezes at 0.1.0. After that, fields may be added; removing or changing one
-needs `v2`. Codes are never reused.
+The schema `tympan.report/v1` only gains keys, from 0.1.0 on: removing or changing one needs
+`v2`. Codes are never reused. A release that no longer reads a figure or kit that was `ok` says so
+with a diagnostic of its own that gives the rewrite as a tried fix (decision P18).
 
 ## Alternatives
 
@@ -374,7 +375,7 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
 - 2026-12-23: Geometry problems are errors, taste issues are warnings. Accepted by the owner (D4).
 - 2026-12-23: The command set, exit statuses, the report shape, the code classes and the
   ordering rule were accepted under the owner's delegation, 2026-12-23. Open to the owner's
-  revision; the report freezes at 0.1.0.
+  revision; from 0.1.0 the report only gains keys (decision P18, 2026-12-24).
 - 2026-12-23: With the model (#7): absent values are `null`; `ok` needs a computed scene; the
   shapes of an `artifacts` entry and of `geometry` are fixed; a diagnostic's slug is filled in
   from the catalogue when the report is built. Accepted under the owner's delegation.

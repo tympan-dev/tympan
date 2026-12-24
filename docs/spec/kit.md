@@ -151,7 +151,7 @@ for with `text = "<name>"`.
 | `stroke` | length, 0 or more | yes | | Border width, inside the box |
 | `padding` | insets, 0 or more | yes | | Between border and content. A shape asks a least padding, which the fault names; a round corner asks at least about 0.29 of `radius - stroke` (K009) |
 | `color` | colour role | no | the theme's `neutral` | The colour of a box that names none |
-| `heading_gap` | length, 0 or more | no | 0 | Between a container's heading and its grid |
+| `heading_gap` | length, 0 or more | no | 0 | Between a container's heading and its grid; at least 4 where the heading has a symbol |
 | `shape` | `rectangle`, `cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud` | no | `rectangle` | The outline. A container is a rectangle |
 
 ### `[edge.<name>]`
@@ -342,3 +342,7 @@ The built-in kit gains no colour role within `kit = 1`: a figure or kit may give
 colour of its own, and a later release must not take it. Its roles are `blue`, `iris`, `jade`,
 `orange`, `red`, `green`, `pink`, `cyan`, `slate` and `panel`, and a test holds the list. Its
 look may change between releases; a kit that extends it changes with it, and its digest says so.
+
+Until 1.0, a kit that is `ok` in one release is read in the next with the same meaning, or gets a
+named diagnostic that gives the rewrite as a tried fix, and the release notes list it (decision
+P18 in the [decision log](decisions.md)).
