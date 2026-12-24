@@ -73,7 +73,7 @@ lane = "below"
 
 Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`), `from_head` (`"none"`):
 `none`, `triangle`, `open`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`,
-`cf-one`, `cf-many`, `cf-one-required`, `cf-many-required`. Else `style`, `text` name kit roles; no `id` is `edge[n]`.
+`cf-one` (zero or one), `cf-many` (zero or many), `cf-one-required` (one), `cf-many-required` (one or many). Else `style`, `text` name kit roles; no `id` is `edge[n]`.
 
 ## The loop: write, check, fix, look, refine
 
