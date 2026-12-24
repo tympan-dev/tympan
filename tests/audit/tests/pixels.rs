@@ -307,6 +307,17 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
             color: *color,
             group: *group,
         },
+        OpKind::Area {
+            upper,
+            lower,
+            fill,
+            group,
+        } => OpKind::Area {
+            upper: upper.iter().map(|p| at(*p)).collect(),
+            lower: lower.iter().map(|p| at(*p)).collect(),
+            fill: *fill,
+            group: *group,
+        },
         OpKind::Dot {
             centre,
             radius,
@@ -687,6 +698,34 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
         faults.push(format!(
             "{name}: {values} values and {corners} corners of data lines"
         ));
+    }
+    // An area is filled under the whole of its line and nowhere else.
+    if matches!(chart.kind, Kind::Area) {
+        let lines: Vec<&Vec<Point>> = drawing
+            .ops
+            .iter()
+            .filter_map(|op| match &op.kind {
+                OpKind::Line { points, width, .. } if *width > PIXEL && points.len() > 1 => {
+                    Some(points)
+                }
+                _ => None,
+            })
+            .collect();
+        let fills: Vec<&Vec<Point>> = drawing
+            .ops
+            .iter()
+            .filter_map(|op| match &op.kind {
+                OpKind::Area { upper, .. } => Some(upper),
+                _ => None,
+            })
+            .collect();
+        if lines != fills {
+            faults.push(format!(
+                "{name}: {} lines of an area and {} fills that do not follow them",
+                lines.len(),
+                fills.len()
+            ));
+        }
     }
 }
 

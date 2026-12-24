@@ -72,6 +72,7 @@ pub(crate) fn shown(figure: &Figure, placed: &Placed, snapped: &Drawing) -> Show
                 OpKind::Route { width, .. } => route.then_some(*width),
                 OpKind::Head { .. }
                 | OpKind::Polygon { .. }
+                | OpKind::Area { .. }
                 | OpKind::Glyphs { .. }
                 | OpKind::Rule { .. }
                 | OpKind::Line { .. }

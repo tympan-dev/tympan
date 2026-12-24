@@ -371,3 +371,26 @@ fn a_chart_and_boxes_are_not_compared() {
         assert_eq!(report.changes(), &Comparison::Impossible);
     }
 }
+
+/// The columns of a range are compared as a series' are, though no line draws them.
+#[test]
+fn the_columns_of_a_range_are_compared() {
+    let source = |high: &str| {
+        format!(
+            "[figure]\ntitle = \"T\"\nalt = \"T.\"\n[chart.c]\nx = \"t\"\nseries = [{{ column \
+             = \"v\" }}]\nbands = [{{ y = [\"lo\", \"hi\"], label = \"Usual\" }}]\n\
+             [chart.c.data]\nt = [1, 2, 3]\nv = [5, 5, 5]\nlo = [1, 1, 1]\nhi = [{high}]\n"
+        )
+    };
+    let found = chart_changes(&source("8, 8, 8"), &source("8, 9, 8"));
+    let values = found.chart.expect("a chart").values;
+    let [hi] = values.as_slice() else {
+        panic!("one column changed: {values:?}");
+    };
+    assert_eq!((hi.column.as_str(), hi.changed), ("hi", 1));
+    let largest = hi.largest.as_ref().expect("a change");
+    assert_eq!(
+        (largest.before.as_str(), largest.after.as_str()),
+        ("8", "9")
+    );
+}

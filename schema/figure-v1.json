@@ -448,7 +448,8 @@
         "kind": {
           "enum": [
             "line",
-            "bar"
+            "bar",
+            "area"
           ]
         },
         "subtitle": {
@@ -621,7 +622,7 @@
               "y": {
                 "type": "array",
                 "items": {
-                  "description": "A number, a date or a category",
+                  "description": "A number, or both the names of columns",
                   "type": [
                     "number",
                     "string"

@@ -95,7 +95,9 @@ fn pale(kind: &OpKind, background: Rgb8) -> OpKind {
         | OpKind::Dot { color, .. } => {
             *color = faded(*color, background);
         }
-        OpKind::Polygon { fill, .. } => *fill = faded(*fill, background),
+        OpKind::Polygon { fill, .. } | OpKind::Area { fill, .. } => {
+            *fill = faded(*fill, background)
+        }
         OpKind::Rect { .. } | OpKind::Outline { .. } | OpKind::Symbol { .. } => {}
     }
     kind
@@ -240,7 +242,7 @@ fn own_colours(drawing: &Drawing, steps: &[Step]) -> Vec<[u8; 3]> {
             | OpKind::Rule { color, .. }
             | OpKind::Line { color, .. }
             | OpKind::Dot { color, .. } => own.push(*color),
-            OpKind::Polygon { fill, .. } => own.push(*fill),
+            OpKind::Polygon { fill, .. } | OpKind::Area { fill, .. } => own.push(*fill),
             OpKind::Symbol { shapes, .. } => {
                 for shape in shapes {
                     if let Some(Paint::Solid(c)) = &shape.fill {

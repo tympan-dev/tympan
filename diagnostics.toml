@@ -287,7 +287,7 @@ description = "A value lies outside the range the axis states. Widen the range o
 [G015]
 slug = "bars-not-from-zero"
 severity = "error"
-description = "A bar chart's axis would leave zero out, or is logarithmic: a bar's length is its value, so bars start at zero. Remove the stated end or the log scale, or draw lines."
+description = "The axis of a bar or an area chart would leave zero out, or is logarithmic: the length of a bar and the height of an area are their values, so both start at zero. Remove the stated end or the log scale, or draw lines. Putting the end at zero is offered as a fix when that was tried and works."
 
 [G016]
 slug = "leader-over-data"
