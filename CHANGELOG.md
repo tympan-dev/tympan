@@ -7,6 +7,9 @@ on Linux x86_64 only.
 
 ### Added
 
+- The checker's kernel is proved to miss no fault and to report no false one for G001 to G009,
+  G013 (lines and points) and A001; `tympan explain` says so
+  ([#32](https://github.com/tympan-dev/tympan/issues/32)).
 - A box holds a table: `table`, one string with a row to a line, `id: integer PK`, drawn under a
   head in the box's colour with the names, types and keys (PK, UQ) in columns. `... 12 more
   columns` says openly what is left out. Lines written as in SQL, Mermaid or D2 are refused with
