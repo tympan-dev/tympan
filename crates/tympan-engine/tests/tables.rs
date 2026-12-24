@@ -2,7 +2,7 @@
 //! at several sizes; what is refused, and the fixes that are offered.
 
 use tympan_engine::fixes::apply;
-use tympan_engine::{Options, Outcome, Report, Severity, Want, run};
+use tympan_engine::{Before, Options, Outcome, Report, Severity, Want, run, run_against};
 
 const LIBRARY: &str = include_str!("fixtures/tables.toml");
 
@@ -117,4 +117,24 @@ fn an_allow_names_a_word_of_a_table() {
     assert_eq!(codes(&check(&allow("loan.due.type"))), ["A001"]);
     // A row that is not there is refused.
     assert!(!check(&allow("loan.price")).ok());
+}
+
+/// `check --before` names the words of a row that was added.
+#[test]
+fn a_row_that_was_added_is_named_among_the_changes() {
+    let options = Options {
+        theme: "",
+        want: Want::ReportOnly,
+        geometry: false,
+    };
+    let source = LIBRARY.replacen("due: date\n", "due: date\nprice: numeric\n", 1);
+    let before = Before {
+        name: "f.toml",
+        source: Ok(LIBRARY.as_bytes()),
+    };
+    let report = run_against("f.toml", source.as_bytes(), before, None, &options).report;
+    let json = serde_json::to_value(&report).unwrap_or_default();
+    let changes = json["changes"].to_string();
+    assert!(changes.contains("loan.price.type"), "{json}");
+    assert!(!changes.contains("loan.due"), "{changes}");
 }
