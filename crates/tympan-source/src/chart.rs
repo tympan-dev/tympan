@@ -185,6 +185,19 @@ pub(crate) fn chart(
     let panels = kind == Some(Kind::Line) && flag(sink, &table, "panels").unwrap_or(false);
     let columns = columns(sink, &table, panels);
     let series = series(sink, &table, if panels { MAX_PANELS } else { MAX_SERIES });
+    let (series, by_value) = series.map_or((None, Vec::new()), |(a, b)| (Some(a), b));
+    if by.is_none()
+        && let Some(entry) = by_value.first()
+    {
+        let message = format!(
+            "{}: `value` names one series of data with `by`; without it, a series is named by \
+             its `column`.",
+            entry.value.path
+        );
+        let at = &entry.value;
+        sink.error(Code::S013, Some(key), Some(&at.path), at.span, || message);
+        return None;
+    }
     let lines = lines(sink, &table);
     let bands = bands(sink, &table);
     let marks = marks(sink, &table);
@@ -194,7 +207,8 @@ pub(crate) fn chart(
     let most = if panels { MAX_PANELS } else { MAX_SERIES };
     let (data, series) = match &by {
         Some(by) => {
-            let (data, series) = gathered(sink, &table, &data, (&x_name, by), series?, most)?;
+            let asked = (series?, by_value);
+            let (data, series) = gathered(sink, &table, &data, (&x_name, by), asked, most)?;
             (data, Some(series))
         }
         None => (data, series),
@@ -949,21 +963,43 @@ fn columns(sink: &mut Sink, table: &Table<'_, '_>, panels: bool) -> Option<Locat
     found.map(|n| Located::new(n, field.node.span, field.path))
 }
 
-fn series(sink: &mut Sink, table: &Table<'_, '_>, most: usize) -> Option<Vec<Asked>> {
+/// How one series of data with `by` is written: the entry that names it by its value.
+struct ByValue {
+    value: Located<String>,
+    label: Option<Located<String>>,
+    color: Option<Located<Name>>,
+    end_label: Option<bool>,
+}
+
+/// The entries of `series` that name a column, and those that name a value of `by`.
+fn series(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    most: usize,
+) -> Option<(Vec<Asked>, Vec<ByValue>)> {
     let field = table.require(sink, "series", "the columns to draw, in order")?;
     let elements = table.array(sink, &field, "an array of { column = \"...\" }")?;
-    if elements.is_empty() || elements.len() > most {
+    let named = |e: &&Field<'_, '_>| {
+        e.node
+            .value
+            .as_table()
+            .is_some_and(|t| t.get("value").is_some())
+    };
+    let values = elements.iter().filter(named).count();
+    let columns = elements.len().saturating_sub(values);
+    if elements.is_empty() || columns > most || values > most {
         table.error(sink, Code::S013, &field, || {
             format!(
                 "{} has {} series; this chart draws 1 to {most}, and {MAX_PANELS} with a \
                  panel each.",
                 field.path,
-                elements.len()
+                columns.max(values)
             )
         });
         return None;
     }
     let mut all = Vec::new();
+    let mut by_value = Vec::new();
     for element in elements {
         let Some(inner) = element.node.value.as_table() else {
             table.wrong_type(sink, &element, "a table such as { column = \"visits\" }");
@@ -975,32 +1011,48 @@ fn series(sink: &mut Sink, table: &Table<'_, '_>, most: usize) -> Option<Vec<Ask
             table.id.clone(),
             element.node.span,
         );
-        inner.known_keys(sink, &["column", "label", "color", "end_label"], |_, _| {
-            None
-        });
+        let keys = ["column", "value", "label", "color", "end_label"];
+        inner.known_keys(sink, &keys, |_, _| None);
         let label = inner.string(sink, "label");
         let color = inner.color(sink);
-        if inner
+        let mut end_label = None;
+        if let Some(field) = inner.get("end_label") {
+            match field.node.value {
+                DeValue::Boolean(shown) => end_label = Some(*shown),
+                DeValue::String(_)
+                | DeValue::Integer(_)
+                | DeValue::Float(_)
+                | DeValue::Datetime(_)
+                | DeValue::Array(_)
+                | DeValue::Table(_) => inner.wrong_type(sink, &field, "true or false"),
+            }
+        }
+        if let Some(field) = inner.get("value") {
+            if inner.get("column").is_some() {
+                inner.error(sink, Code::S013, &field, || {
+                    format!(
+                        "{}: an entry names a `column` of the data or one `value` of `by`, not \
+                         both.",
+                        field.path
+                    )
+                });
+            } else if let Some(value) = inner.string(sink, "value") {
+                by_value.push(ByValue {
+                    value,
+                    label,
+                    color,
+                    end_label,
+                });
+            }
+        } else if inner
             .require(sink, "column", "the column to draw")
             .is_some()
             && let Some(column) = inner.string(sink, "column")
         {
-            let mut end_label = true;
-            if let Some(field) = inner.get("end_label") {
-                match field.node.value {
-                    DeValue::Boolean(shown) => end_label = *shown,
-                    DeValue::String(_)
-                    | DeValue::Integer(_)
-                    | DeValue::Float(_)
-                    | DeValue::Datetime(_)
-                    | DeValue::Array(_)
-                    | DeValue::Table(_) => inner.wrong_type(sink, &field, "true or false"),
-                }
-            }
-            all.push((label, color, column, end_label));
+            all.push((label, color, column, end_label.unwrap_or(true)));
         }
     }
-    Some(all)
+    Some((all, by_value))
 }
 
 /// The text of a number or date as it was written; `None` for another type.
@@ -1201,7 +1253,7 @@ fn gathered(
     table: &Table<'_, '_>,
     data: &Data,
     (x, by): (&Located<String>, &Located<String>),
-    series: Vec<Asked>,
+    (series, by_value): (Vec<Asked>, Vec<ByValue>),
     most: usize,
 ) -> Option<(Data, Vec<Asked>)> {
     let (first, rest) = series.split_first()?;
@@ -1213,8 +1265,9 @@ fn gathered(
     };
     if !rest.is_empty() || label.is_some() {
         let message = format!(
-            "{}: with `by`, series is one entry naming the column of values, with no label: each \
-             series is named by its value of {}.",
+            "{}: with `by`, one entry of series names the column of values, with no label: each \
+             series is named by its value of {}. To label or colour one, add an entry such as \
+             {{ value = \"...\", label = \"...\" }}.",
             value.path,
             quote(&by.value)
         );
@@ -1300,6 +1353,34 @@ fn gathered(
             return None;
         }
     }
+    let mut written: Vec<Option<ByValue>> = keys.iter().map(|_| None).collect();
+    for entry in by_value {
+        let name = entry.value.value.as_str();
+        let Some(n) = keys.iter().position(|k| *k == name) else {
+            let message = format!(
+                "{} is {}; {} holds no such value{}.",
+                entry.value.path,
+                quote(name),
+                quote(&by.value),
+                meant(name, keys.iter().copied())
+            );
+            let (at, id) = (&entry.value, table.id.as_deref());
+            sink.error(Code::S022, id, Some(&at.path), at.span, || message);
+            return None;
+        };
+        let slot = written.get_mut(n)?;
+        if slot.is_some() {
+            let message = format!(
+                "{}: {} already has an entry; say all of it in one.",
+                entry.value.path,
+                quote(name)
+            );
+            let (at, id) = (&entry.value, table.id.as_deref());
+            sink.error(Code::S013, id, Some(&at.path), at.span, || message);
+            return None;
+        }
+        *slot = Some(entry);
+    }
     let rows: Vec<usize> = order.values().copied().collect();
     let cell = |cells: &[Option<String>], row: usize| cells.get(row).cloned().flatten();
     let mut columns: Vec<csv::Column> = vec![(
@@ -1317,7 +1398,11 @@ fn gathered(
             .collect();
         columns.push(((*name).to_owned(), column));
         let named = Located::new((*name).to_owned(), value.span, value.path.clone());
-        asked.push((None, color.clone(), named, *end_label));
+        let own = written.get_mut(n).and_then(Option::take);
+        let (label, own_color, shown) =
+            own.map_or((None, None, None), |e| (e.label, e.color, e.end_label));
+        let color = own_color.or_else(|| color.clone());
+        asked.push((label, color, named, shown.unwrap_or(*end_label)));
     }
     let gathered = Data {
         columns,

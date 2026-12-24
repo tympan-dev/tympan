@@ -50,9 +50,9 @@ Past a handful of lines, `panels = true` gives each series its own small plot on
 up to 16, headed by its name and last value; `columns` is chosen if absent. Data with one value
 a row, as exports write it, takes `by`: `x = "time"`, `by = "station"` and one entry `series =
 [{ column = "rain_mm" }]`. Rows come in any order, series stand in the order their names first
-appear (one cannot be labelled or coloured by itself yet, #251), and a time with no row, or no
-value, is a gap. A line or band, over x too, is in every plot and named once; a mark names its
-series, as `series = "North"`.
+appear (`{ value = "Saltmarsh", label = "Salt marsh", color = "red" }` sets one apart), and a
+time with no row, or no value, is a gap. A line or band, over x too, is in every plot and named
+once; a mark names its series, as `series = "North"`.
 
 ## Refining a chart
 
