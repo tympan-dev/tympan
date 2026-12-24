@@ -275,3 +275,20 @@ fn odd_kits_that_say_ok_draw_what_was_checked() {
         "only {drawn} figures pass: the test has gone blind"
     );
 }
+
+/// Figures a generated kit drew with a finding, cut to the least that shows it.
+#[test]
+fn the_fixed_bugs_of_odd_kits_stay_fixed() {
+    // #288: with no gap under a heading, a symbol ended on the line its container's box began.
+    let odd = Odd(
+        "kit = 1\nname = \"odd\"\nextends = \"tympan\"\n[box.container]\nheading_gap = 0\n".into(),
+    );
+    let source =
+        b"[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Depot\"\nsymbol = \"store\"\nareas = \"b\"\n\
+                   [box.b]\nlabel = \"Bay\"\n";
+    let file = render_in(source, Want::Svg, Some(&odd))
+        .artifact
+        .expect("a file");
+    let subject = Subject::in_kit(source, &odd).expect("an ok figure");
+    assert_eq!(detect(&subject, &file), Vec::<String>::new());
+}

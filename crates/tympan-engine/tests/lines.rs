@@ -53,6 +53,23 @@ fn stacked_marks_move_their_line_down() {
     assert_eq!(pairs, 4);
 }
 
+/// Spacing by the font's own ink left these two meeting once their heights were fitted to the
+/// grid (#287).
+#[test]
+fn lines_stay_apart_as_painted() {
+    let source = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"a\"\n[box.b]\nlabel = \"b\"\n\
+                  [[edge]]\nfrom = \"a\"\nto = \"b\"\nlabel = \"/\\nǺ́\"\n";
+    let found = lines(&placed(source));
+    let pairs: Vec<_> = found
+        .windows(2)
+        .filter_map(|pair| match pair {
+            [(item, _, bottom), (next, top, _)] if item == next => Some(top - bottom),
+            _ => None,
+        })
+        .collect();
+    assert!(matches!(pairs.as_slice(), [air] if *air > 0), "{pairs:?}");
+}
+
 #[test]
 fn ordinary_lines_keep_their_line_height() {
     let source = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"gjpqy\\nÅÉÎ Žluťoučký\"\n";
