@@ -535,7 +535,7 @@ fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subjec
         ItemRef::Edge(n)
         | ItemRef::EdgeLabel(n)
         | ItemRef::EndLabel(n, _)
-        | ItemRef::EdgeMark(n) => (format!("edge[{n}]"), figure.edges.get(*n)?.span),
+        | ItemRef::EdgeMark(n) => (figure.edge_path(*n), figure.edges.get(*n)?.span),
     };
     Some(figure.subject(Some(item), &path, span))
 }

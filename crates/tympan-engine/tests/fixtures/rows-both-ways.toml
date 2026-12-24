@@ -1,0 +1,27 @@
+[figure]
+title = "A festival, both ways"
+areas = "stage act"
+
+[box.stage]
+color = "blue"
+table = '''
+id: integer PK
+name: text
+opener_id: integer -> act.id
+closer_id: integer? -> act.code
+host_id: integer -> act.lead_id
+sound_id: integer -> act.crew_id
+site: text
+'''
+
+[box.act]
+color = "orange"
+table = '''
+id: integer PK
+code: text unique
+stage_id: integer -> stage.id
+spare_id: integer? -> stage.site
+lead_id: integer
+crew_id: integer
+sign: text -> stage.name
+'''

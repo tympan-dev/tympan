@@ -184,7 +184,7 @@
           "type": "string"
         },
         "table": {
-          "description": "One row per line: name: type, then PK and unique; ... N more columns for rows left out",
+          "description": "One row per line: name: type, then PK, unique and -> box.row; ... N more columns for rows left out",
           "type": "string"
         },
         "note": {
@@ -317,11 +317,11 @@
           "type": "string"
         },
         "from": {
-          "description": "The box the edge leaves",
+          "description": "The box the edge leaves, or a row of it as box.row",
           "type": "string"
         },
         "to": {
-          "description": "The box the edge enters",
+          "description": "The box the edge enters, or a row of it as box.row",
           "type": "string"
         },
         "label": {

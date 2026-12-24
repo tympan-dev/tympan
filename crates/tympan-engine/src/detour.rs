@@ -52,6 +52,10 @@ fn measured(placed: &Placed, edge: usize) -> Option<(Vec<[Units; 2]>, i64)> {
 /// The changes worth trying: without the edge's `lane` or `via`, or, when it has neither, with
 /// each lane.
 fn candidates(source: &str, n: usize, edge: &EdgeDecl) -> Vec<(String, Edit)> {
+    // A row that states an edge has no key for it.
+    if edge.by_row {
+        return Vec::new();
+    }
     let without = |key: &str, span| {
         let edit = unassign(source, &format!("edge[{n}].{key}"), span)?;
         Some((format!("Remove `{key}`"), edit))
@@ -123,7 +127,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
         );
         diagnostic
             .subjects
-            .push(figure.subject(Some(&item), &format!("edge[{n}]"), edge.span));
+            .push(figure.subject(Some(&item), &figure.edge_path(n), edge.span));
         diagnostic
             .fixes
             .push(Fix::tried(what, edits, 0, Some(canvas)));

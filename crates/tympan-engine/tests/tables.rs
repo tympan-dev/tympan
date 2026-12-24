@@ -70,14 +70,13 @@ fn a_line_of_another_language_is_repaired_by_its_fix() {
     }
 }
 
-/// A reference is drawn in a later version: its line is refused, and nothing is offered that
-/// would drop it silently.
+/// A reference is drawn, and an `[[edge]]` that states it again is refused.
 #[test]
-fn a_reference_is_refused_without_a_fix() {
+fn a_reference_is_stated_once() {
     let source = LIBRARY.replacen("member_id: integer", "member_id: integer -> member.id", 1);
-    let report = check(&source);
-    assert_eq!(codes(&report), ["S027"]);
-    assert!(report.diagnostics()[0].fixes.is_empty());
+    assert!(check(&source).ok());
+    let again = format!("{source}\n[[edge]]\nfrom = \"loan.member_id\"\nto = \"member.id\"\n");
+    assert_eq!(codes(&check(&again)), ["S011"]);
 }
 
 /// A word that no font of the kit has is reported at the row it stands in.

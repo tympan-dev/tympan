@@ -181,14 +181,14 @@ impl HeadKind {
         let l = i64::from(size.length);
         let h = part(i64::from(size.width), 1, 2);
         let s = i64::from(size.stroke);
-        // Strokes of a head are a little finer than the line.
-        let t = part(s, 7, 8);
-        // Upright bar, its near side `x` from the tip.
+        // Strokes of a head are a little finer than the line, and no thicker than the head.
+        let t = part(s, 7, 8).min(l).min(i64::from(size.width));
+        // Upright bar, its near side `x` from the tip, cut where the head ends.
         let bar = |x: i64| {
             Part::Polygon(vec![
                 (x, h.saturating_neg()),
-                (x.saturating_add(t), h.saturating_neg()),
-                (x.saturating_add(t), h),
+                (x.saturating_add(t).min(l), h.saturating_neg()),
+                (x.saturating_add(t).min(l), h),
                 (x, h),
             ])
         };
@@ -212,10 +212,16 @@ impl HeadKind {
                 let apex = part(t, slant, h);
                 let base = l.saturating_sub(t);
                 let half = part(base.saturating_sub(apex).max(0), h, l);
-                vec![
-                    Part::Polygon(vec![(0, 0), (l, h), (l, h.saturating_neg())]),
-                    Part::Polygon(vec![(apex, 0), (base, half.saturating_neg()), (base, half)]),
-                ]
+                let mut parts = vec![Part::Polygon(vec![(0, 0), (l, h), (l, h.saturating_neg())])];
+                // Strokes this thick leave no room inside.
+                if apex < base {
+                    parts.push(Part::Polygon(vec![
+                        (apex, 0),
+                        (base, half.saturating_neg()),
+                        (base, half),
+                    ]));
+                }
+                parts
             }
             HeadKind::Open => {
                 let inner = part(part(l, 5, 4), s, h).min(l);
@@ -262,7 +268,7 @@ impl HeadKind {
             HeadKind::Circle => vec![Part::Disc((r, 0), r, false)],
             HeadKind::HollowCircle => vec![
                 Part::Disc((r, 0), r, false),
-                Part::Disc((r, 0), r.saturating_sub(t), true),
+                Part::Disc((r, 0), r.saturating_sub(t).max(0), true),
             ],
             HeadKind::Cross => {
                 let near = part(l, 1, 6);
@@ -328,6 +334,11 @@ mod tests {
                 (12288, 10240, 2048),
                 (13824, 12288, 3072),
                 (4096, 4096, 1024),
+                // Lines as thick as a kit may make them against a head.
+                (11776, 141_312, 11776),
+                (11776, 4096, 11776),
+                (2048, 2048, 12288),
+                (12288, 10240, 6144),
             ] {
                 let size = HeadSize {
                     length,

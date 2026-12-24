@@ -1,0 +1,32 @@
+[figure]
+title = "A museum"
+areas = """
+room
+case
+item
+"""
+
+[box.room]
+color = "blue"
+table = '''
+id: integer PK
+name: text
+leads_to: integer? -> room.id
+'''
+
+[box.case]
+color = "orange"
+table = '''
+id: integer PK
+room_id: integer -> room.id
+key_item: integer? -> item.id
+'''
+
+[box.item]
+color = "jade"
+table = '''
+id: integer PK
+case_id: integer -> case.id
+room_id: integer -> room.id
+copy_of: integer? -> item.id
+'''
