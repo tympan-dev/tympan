@@ -802,3 +802,74 @@ fn k002_holds_for_the_builtin_fonts_too() {
         assert_eq!(first.as_ref().map(|f| f.0), Some(Code::K002), "{faults:#?}");
     }
 }
+
+// ---------------------------------------------------------------- [table]
+
+/// A kit in memory that extends the built-in one.
+struct Written(String);
+
+impl KitFiles for Written {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        (path == KIT_FILE).then(|| self.0.clone().into_bytes())
+    }
+}
+
+fn written(rest: &str) -> Result<Kit, Vec<Diagnostic>> {
+    let kit = format!("kit = 1\nname = \"k\"\nextends = \"tympan\"\n{rest}");
+    resolve(&Written(kit), "light")
+}
+
+/// The values docs/spec/kit.md lists as standard.
+#[test]
+fn a_kit_without_a_table_has_the_standard_one() {
+    let table = light().table.clone();
+    let lengths = [
+        table.head,
+        table.row,
+        table.inset,
+        table.padding,
+        table.column_gap,
+        table.key_gap,
+        table.head_text.size,
+        table.name_text.size,
+        table.type_text.size,
+        table.key_text.size,
+    ];
+    assert_eq!(
+        lengths,
+        [34, 26, 6, 14, 18, 14, 16, 15, 14, 11].map(|v| v * U)
+    );
+    let wide = written("[spacing]\nlane_pitch = 26.5\n").expect("a kit");
+    assert_eq!(wide.table.row, 28 * U);
+}
+
+/// Even one that states the standard values: an embedded figure is drawn again.
+#[test]
+fn a_kit_that_states_a_table_has_another_digest() {
+    let without = written("").expect("a kit");
+    let standard = written("[table]\nrow = 26\n").expect("a kit");
+    let taller = written("[table]\nrow = 30\nname_size = 16\n").expect("a kit");
+    assert_eq!(without.table, standard.table);
+    assert_eq!(taller.table.row, 30 * U);
+    assert_eq!(taller.table.name_text.size, 16 * U);
+    assert_eq!(taller.table.head, without.table.head);
+    assert!(without.digest != standard.digest && standard.digest != taller.digest);
+}
+
+#[test]
+fn k005_a_table_that_would_leave_the_grid() {
+    for (line, key) in [
+        ("head = 33", "head"),
+        ("row = 25", "row"),
+        ("row = 26.5", "row"),
+        ("row = 12", "row"),
+        ("inset = 6.5", "inset"),
+        ("padding = -1", "padding"),
+        ("name_size = 0", "name_size"),
+        ("rows = 3", "rows"),
+    ] {
+        let faults = written(&format!("[table]\n{line}\n")).expect_err(line);
+        let found: Vec<_> = faults.iter().map(summary).collect();
+        assert_eq!(found, [at(Code::K005, &format!("table.{key}"))], "{line}");
+    }
+}

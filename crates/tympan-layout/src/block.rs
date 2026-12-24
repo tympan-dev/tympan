@@ -69,6 +69,16 @@ pub(crate) fn drop_for(floor: Option<i64>, top: i64) -> i64 {
         .map_or(0, |floor| up_whole(sub(add(floor, UNIT), top)))
 }
 
+/// The highest and the lowest a line's ink reaches from its baseline, as the font draws it and
+/// as it is painted: fitting heights to the grid may raise a top past the one room was made
+/// for, and lines must stay apart in the picture.
+pub(crate) fn reach(line: &tympan_model::text::Line) -> (i64, i64) {
+    (
+        i64::from(line.unfitted.y0.min(line.ink.y0)),
+        i64::from(line.unfitted.y1.max(line.ink.y1)),
+    )
+}
+
 /// How the lines of a caption line up with one another.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Flush {
@@ -106,12 +116,12 @@ pub(crate) struct Block {
     above: i64,
     below: i64,
     /// How far the block reaches left and right of its anchor.
-    left: i64,
-    right: i64,
+    pub left: i64,
+    pub right: i64,
 }
 
 impl Block {
-    fn shape(
+    pub(crate) fn shape(
         text: &str,
         style: &TextStyle,
         flush: Flush,
@@ -155,12 +165,13 @@ impl Block {
             );
             if inked {
                 // Only ink that would not fit under the line above moves a line.
-                let ink_top = add(baseline, i64::from(ink.y0));
+                let (high, low) = reach(&shaped);
+                let ink_top = add(baseline, high);
                 let air = if over > 0 || deep { air(style) } else { 0 };
                 let lower = drop_for(floor.map(|f| add(f, air)), ink_top);
                 top = add(top, lower);
                 baseline = add(baseline, lower);
-                let lowest_ink = add(baseline, i64::from(ink.y1));
+                let lowest_ink = add(baseline, low);
                 floor = Some(floor.map_or(lowest_ink, |f: i64| f.max(lowest_ink)));
             }
             block.height = add(add(top, line_height), under);

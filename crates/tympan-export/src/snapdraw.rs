@@ -21,7 +21,7 @@
 //!
 //! [export RFC, "Snapping"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#snapping
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use tympan_kernel::geom::intersects;
@@ -300,6 +300,8 @@ enum Form {
 struct Plan {
     lines: BTreeMap<usize, Line>,
     heads: BTreeMap<usize, Head>,
+    /// The heights of the level rules, in the figure.
+    rules: BTreeSet<i32>,
 }
 
 /// An entry as the head of the line that stops at `end`.
@@ -398,7 +400,26 @@ fn plan(drawing: &Drawing, scale: &Scale) -> Result<Plan, ExportError> {
         }
         lines.insert(n, line);
     }
-    Ok(Plan { lines, heads })
+    let rule = |op: &Op| match &op.kind {
+        OpKind::Rule { from, to, .. } if from.y == to.y => Some(from.y),
+        OpKind::Rule { .. }
+        | OpKind::Line { .. }
+        | OpKind::Area { .. }
+        | OpKind::Dot { .. }
+        | OpKind::Rect { .. }
+        | OpKind::Route { .. }
+        | OpKind::Head { .. }
+        | OpKind::Polygon { .. }
+        | OpKind::Glyphs { .. }
+        | OpKind::Outline { .. }
+        | OpKind::Symbol { .. } => None,
+    };
+    let rules = drawing.ops.iter().filter_map(rule).collect();
+    Ok(Plan {
+        lines,
+        heads,
+        rules,
+    })
 }
 
 /// A head on the grid at one end of a line whose last leg there is `leg`: where its line stops,
@@ -606,10 +627,12 @@ fn line(
     Ok((line, [end_painted, start_painted]))
 }
 
-/// The height on the grid of an edge that is level: the middle of the rule that is drawn there.
-fn level_foot(edge: &[Point], scale: &Scale) -> Option<i32> {
+/// The height on the grid of a level edge that lies on a rule, one of those at `rules`: the
+/// middle of the rule as it is drawn there. The foot of a layer in a stack lies on none.
+fn level_foot(edge: &[Point], rules: &BTreeSet<i32>, scale: &Scale) -> Option<i32> {
     let first = edge.first()?;
-    edge.iter().all(|p| p.y == first.y).then(|| {
+    let level = rules.contains(&first.y) && edge.iter().all(|p| p.y == first.y);
+    level.then(|| {
         let (low, high) = snap_span(first.y, PIXEL, &scale.ratio);
         low.saturating_add(high).saturating_mul(PIXEL) >> 1
     })
@@ -965,7 +988,7 @@ fn snapped_op(
             group,
         } => OpKind::Area {
             upper: scaled_edge(upper, None, scale),
-            lower: scaled_edge(lower, level_foot(lower, scale), scale),
+            lower: scaled_edge(lower, level_foot(lower, &plan.rules, scale), scale),
             fill: *fill,
             group: *group,
         },

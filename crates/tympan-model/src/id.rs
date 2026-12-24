@@ -38,7 +38,8 @@ impl fmt::Display for Name {
 ///
 /// Edges are numbered from 0 in source order. `Display` gives the form used in reports and in
 /// `[[allow]]`: `badge`, `badge.label`, `badge.note`, `edge[3]`, `edge[3].label`,
-/// `edge[3].mark`, `figure.title`. An edge with an id is reported by its id instead.
+/// `edge[3].mark`, `figure.title`, and of a table `loan.due`, `loan.due.type`, `loan.due.keys`. An
+/// edge with an id is reported by its id instead.
 ///
 /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
 /// [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
@@ -52,6 +53,9 @@ pub enum ItemRef {
     BoxLabel(Name),
     /// A box's note, the quieter second line.
     BoxNote(Name),
+    /// A word of a box's table: the box, the name of the row (or the words of a line that says
+    /// what is left out) and which word it is.
+    Row(Name, String, RowPart),
     /// An edge's route: every segment and every bend of it.
     Edge(usize),
     /// An edge's label.
@@ -66,6 +70,27 @@ pub enum ItemRef {
     Step(usize),
     /// The area of a sequence: its lifelines and everything on them. It is not drawn.
     Sequence,
+}
+
+/// Which word of a row of a table.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum RowPart {
+    /// Its name, or the whole of a line that says what is left out.
+    Name,
+    /// Its type.
+    Kind,
+    /// What the key column says of it.
+    Keys,
+}
+
+/// How a report names a row after its box: the row's name; in quotation marks where it is the
+/// words of a line without one, or would read as the box's own label or note.
+fn row_id(row: &str) -> String {
+    if row.starts_with("...") || matches!(row, "label" | "note") {
+        format!("\"{row}\"")
+    } else {
+        row.to_owned()
+    }
 }
 
 /// Which label of a chart.
@@ -133,6 +158,14 @@ impl fmt::Display for ItemRef {
             ItemRef::Box(name) => write!(f, "{name}"),
             ItemRef::BoxLabel(name) => write!(f, "{name}.label"),
             ItemRef::BoxNote(name) => write!(f, "{name}.note"),
+            ItemRef::Row(name, row, part) => {
+                let row = row_id(row);
+                match part {
+                    RowPart::Name => write!(f, "{name}.{row}"),
+                    RowPart::Kind => write!(f, "{name}.{row}.type"),
+                    RowPart::Keys => write!(f, "{name}.{row}.keys"),
+                }
+            }
             ItemRef::Edge(n) => write!(f, "edge[{n}]"),
             ItemRef::EdgeLabel(n) => write!(f, "edge[{n}].label"),
             ItemRef::EndLabel(n, false) => write!(f, "edge[{n}].from_label"),

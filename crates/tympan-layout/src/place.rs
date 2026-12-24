@@ -22,6 +22,7 @@ use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, t
 use crate::grid::{AxisError, Demand, Extent, GridDemand, Tracks, axis, gaps, open_gaps};
 use crate::labels::Text;
 use crate::search;
+use crate::table::SetTable;
 use crate::{of_file, overrides};
 
 /// Where one box is.
@@ -93,11 +94,16 @@ pub(crate) struct MeasuredBox<'a> {
     pub symbol_height: i64,
     /// Between the symbol and the caption.
     pub symbol_gap: i64,
+    /// The rows of a table, whose head is the caption.
+    pub table: Option<SetTable>,
 }
 
 impl MeasuredBox<'_> {
-    /// The symbol and caption side by side.
+    /// The symbol and caption side by side, or a whole table.
     fn head(&self) -> (i64, i64) {
+        if let Some(table) = &self.table {
+            return (table.width, table.height);
+        }
         (
             add(add(self.symbol_width, self.symbol_gap), self.caption.width),
             self.caption.height.max(self.symbol_height),
@@ -171,10 +177,15 @@ impl<'a> Measured<'a> {
             next = next.saturating_add(1);
         }
 
-        // The title, then an item for each box, label and note, and for each edge's label.
+        // The title, then an item for each box, label, note and word of a table, and for each edge's label.
         let items = figure.boxes.iter().fold(1_usize, |n, b| {
             n.saturating_add(2)
                 .saturating_add(usize::from(b.note.is_some()))
+                .saturating_add(
+                    b.table
+                        .as_ref()
+                        .map_or(0, |t| t.lines.len().saturating_mul(3)),
+                )
         });
         let items = items.saturating_add(figure.edges.len());
         if items > ITEM_LIMIT {
@@ -258,6 +269,12 @@ impl<'a> Measured<'a> {
                 if let Some(b) = self.boxes.get(&area.name)
                     && b.decl.container.is_none()
                 {
+                    let (width, height) = b.head();
+                    if b.table.is_some() {
+                        let natural = Size { width, height };
+                        sizes.insert(&area.name, self.tabled(b, demand, natural, &mut found));
+                        continue;
+                    }
                     // The least box whose outline holds the words and what is kept clear.
                     let content = content(b);
                     let least = b.style.shape.size(content);
@@ -469,6 +486,49 @@ impl<'a> Measured<'a> {
         size
     }
 
+    /// The size of a table: a side fixed too short for its rows is refused, and grown to them.
+    fn tabled(
+        &self,
+        b: &MeasuredBox<'_>,
+        demand: &Demand,
+        natural: Size,
+        found: &mut Vec<Diagnostic>,
+    ) -> Size {
+        let size = asked(demand, b.decl, natural);
+        let name = &b.decl.name.value;
+        for (key, fixed, has, needs) in [
+            ("width", &b.decl.width, size.width, natural.width),
+            ("height", &b.decl.height, size.height, natural.height),
+        ] {
+            let Some(fixed) = fixed.as_ref().filter(|_| has < needs) else {
+                continue;
+            };
+            let short = sub(needs, has);
+            let message = format!(
+                "The {key} of '{name}' is fixed {} units short of its rows, which need {} (set \
+                 here: {} = {}).",
+                needed(short),
+                needed(needs),
+                fixed.path,
+                written(has),
+            );
+            let mut diagnostic = Diagnostic::new(Code::G010, message);
+            let item = ItemRef::Box(name.clone());
+            diagnostic
+                .subjects
+                .push(self.figure.subject(Some(&item), &fixed.path, fixed.span));
+            let measurements = &mut diagnostic.measurements;
+            measurements.set("content", Units(to_i32(needs)));
+            measurements.set("fixed", Units(to_i32(has)));
+            measurements.set("shortfall", Units(to_i32(short)));
+            found.push(diagnostic);
+        }
+        Size {
+            width: size.width.max(natural.width),
+            height: size.height.max(natural.height),
+        }
+    }
+
     /// Padding the author gave a container is room its fixed size may not eat into.
     fn padded(&self, b: &MeasuredBox<'_>, natural: Size, found: &mut Vec<Diagnostic>) {
         let grid = b.decl.container.as_ref().map(|c| &c.grid);
@@ -514,18 +574,17 @@ impl<'a> Measured<'a> {
     }
 
     /// Boxes that stand in one row of a grid are as tall as the tallest of them. A container
-    /// neither takes that height nor gives it, a box over several rows keeps its own, and so
-    /// does one whose height the author chose.
+    /// or a table neither takes that height nor gives it, a box over several rows keeps its own,
+    /// and so does one whose height the author chose.
     fn level_rows<'n>(&self, grid: &'n Grid, sizes: &mut BTreeMap<&'n Name, Size>)
     where
         'a: 'n,
     {
         let plain = |area: &Area| {
             area.rows == 1
-                && self
-                    .boxes
-                    .get(&area.name)
-                    .is_some_and(|b| b.decl.container.is_none() && b.decl.height.is_none())
+                && self.boxes.get(&area.name).is_some_and(|b| {
+                    b.decl.container.is_none() && b.table.is_none() && b.decl.height.is_none()
+                })
         };
         // In a row with a shape much taller than its words, the others are not made as tall.
         let swollen: BTreeSet<usize> = grid
@@ -648,12 +707,19 @@ impl<'a> Measured<'a> {
 
     /// The height a heading takes from its container, the gap under it included.
     fn band(&self, b: &MeasuredBox<'_>, head_height: i64) -> i64 {
+        // A symbol may fill the band to its last unit: a kit with little or no gap under a
+        // heading still parts it from what the container holds.
+        let least = if b.symbol.is_some() {
+            LEAST_SYMBOL_GAP
+        } else {
+            0
+        };
         if head_height == 0 {
             0
         } else {
             add(
                 up_whole(head_height),
-                up_whole(i64::from(b.style.heading_gap).max(0)),
+                up_whole(i64::from(b.style.heading_gap).max(least)),
             )
         }
     }
@@ -1207,6 +1273,8 @@ fn measured_box<'a>(
     let container = decl.container.is_some();
     let default_style = if container {
         &kit.container
+    } else if decl.table.is_some() {
+        kit.table_box()
     } else {
         &kit.plain
     };
@@ -1230,6 +1298,8 @@ fn measured_box<'a>(
     };
     let default_text: &TextStyle = if container {
         &kit.text.group
+    } else if decl.table.is_some() {
+        &kit.table.head_text
     } else {
         &kit.text.label
     };
@@ -1263,6 +1333,7 @@ fn measured_box<'a>(
         {
             Flush::Left
         }
+        _ if decl.table.is_some() => Flush::Left,
         _ if !container => Flush::Center,
         Some(Located {
             value: Heading::N | Heading::S,
@@ -1291,6 +1362,14 @@ fn measured_box<'a>(
         }
     };
 
+    let table = match &decl.table {
+        Some(table) => {
+            let of = (decl, table);
+            Some(SetTable::new(figure, kit, of, &caption, measure, found)?)
+        }
+        None => None,
+    };
+
     let size = |from: i32, to: i32| sub(i64::from(to), i64::from(from)).max(0);
     let symbol_width = symbol.map_or(0, |s| size(s.bounds.x0, s.bounds.x1));
     let symbol_height = symbol.map_or(0, |s| size(s.bounds.y0, s.bounds.y1));
@@ -1311,10 +1390,11 @@ fn measured_box<'a>(
         symbol_width,
         symbol_height,
         symbol_gap,
+        table,
     })
 }
 
-fn text_fault(
+pub(crate) fn text_fault(
     figure: &Figure,
     item: &ItemRef,
     text: &Located<String>,

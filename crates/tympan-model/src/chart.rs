@@ -452,7 +452,8 @@ pub struct Chart {
     pub subtitle: Option<Located<String>>,
     /// What the values are drawn as.
     pub kind: Kind,
-    /// How bars are laid out; read only for [`Kind::Bar`].
+    /// How bars are laid out, read only for [`Kind::Bar`]; but `stack` is read for
+    /// [`Kind::Area`] too.
     pub bars: Bars,
     /// The x column: strictly increasing, or for bars the categories as written.
     pub x: XColumn,

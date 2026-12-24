@@ -16,7 +16,7 @@ use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
 use tympan_model::diag::{Code, Diagnostic, Severity, Size, Units};
 use tympan_model::drawing::Drawing;
 use tympan_model::figure::Figure;
-use tympan_model::id::ItemRef;
+use tympan_model::id::{ItemRef, RowPart};
 use tympan_model::placed::Placed;
 use tympan_text::Fonts;
 
@@ -512,6 +512,11 @@ fn named(figure: &Figure, item: &ItemRef) -> String {
         ItemRef::Box(name) => format!("box '{name}'"),
         ItemRef::BoxLabel(name) => format!("the label of box '{name}'"),
         ItemRef::BoxNote(name) => format!("the note of box '{name}'"),
+        ItemRef::Row(name, row, part) => match part {
+            RowPart::Name => format!("the row '{row}' of box '{name}'"),
+            RowPart::Kind => format!("the type of '{row}' in box '{name}'"),
+            RowPart::Keys => format!("the key of '{row}' in box '{name}'"),
+        },
         ItemRef::Edge(_) => format!("the line of '{id}'"),
         ItemRef::EdgeLabel(n) => format!("the label of '{}'", figure.report_id(&ItemRef::Edge(*n))),
         ItemRef::EndLabel(n, to) => format!(
@@ -542,6 +547,11 @@ fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subjec
             figure.sequence()?.steps.get(*n)?.span,
         ),
         ItemRef::Chart(..) | ItemRef::Sequence => return None,
+        ItemRef::Row(name, row, part) => {
+            let table = figure.box_named(name)?.table.as_ref()?;
+            let (_, at) = table.word(row, *part)?;
+            (at.path.clone(), at.span)
+        }
         ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => {
             let decl = figure.box_named(name)?;
             (decl.name.path.clone(), decl.name.span)
@@ -607,6 +617,24 @@ mod tests {
         exports(&CHARTS.map(|source| (source, "")), from, past);
     }
 
+    /// A stack with thin layers, some named at the right, and a level over it.
+    const LAYERS: &str = r#"[figure]
+title = "Stalls at the market"
+alt = "Stalls."
+[chart.stalls]
+kind = "area"
+stack = true
+x = "week"
+series = [{ column = "bread" }, { column = "fruit" }, { column = "honey" }, { column = "books" }]
+lines = [{ y = 22, label = "Pitches" }]
+[chart.stalls.data]
+week = [1, 2, 3, 4]
+bread = [8, 9, 8, 10]
+fruit = [6, 7, 9, 2]
+honey = [1, 0, 1, 2]
+books = [5, 6, 7, 8]
+"#;
+
     /// Two ranges on a log scale, whose light lines give way to the names in them.
     const RANGES: &str = r#"[figure]
 title = "Moths at the lamp"
@@ -630,7 +658,12 @@ most = [10, 20, 20, 20, 20]
 
     /// Charts with marks: a mark's label is tied to its point, so it stands the nearest to
     /// lines of anything a chart writes.
-    const MARKED: [(&str, &str); 10] = [
+    const MARKED: [(&str, &str); 12] = [
+        (LAYERS, ""),
+        (
+            include_str!("../../../gallery/showcase/island.toml"),
+            include_str!("../../../gallery/showcase/island.csv"),
+        ),
         (RANGES, ""),
         (include_str!("../../../examples/area.toml"), ""),
         (

@@ -13,7 +13,7 @@ use tympan_kernel::{Edge, Finding, Item, Rect, Role, Rule, Scene, geom};
 use tympan_model::diag::{Code, Diagnostic, Subject, Units};
 use tympan_model::figure::{BoxDecl, EdgeDecl, Figure, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
-use tympan_model::id::{ItemRef, ItemTable, Name};
+use tympan_model::id::{ItemRef, ItemTable, Name, RowPart};
 use tympan_model::span::{Located, Span};
 
 /// The most characters of a label quoted in a message.
@@ -288,6 +288,7 @@ fn own_label(item: &ItemRef) -> ItemRef {
         | ItemRef::Box(_)
         | ItemRef::BoxLabel(_)
         | ItemRef::BoxNote(_)
+        | ItemRef::Row(..)
         | ItemRef::Chart(..)
         | ItemRef::Step(_)
         | ItemRef::Sequence => item.clone(),
@@ -520,6 +521,22 @@ impl Run<'_> {
                 let note = decl.note.as_ref()?;
                 let name = format!("the note {} of box '{id}'", quoted(&note.value));
                 let mut party = new(name, &note.path, note.span);
+                box_override(&mut party, decl, Cause::Obstacle);
+                Some(party)
+            }
+            ItemRef::Row(id, row, part) => {
+                let decl = self.box_decl(id)?;
+                let (said, at) = decl.table.as_ref()?.word(row, *part)?;
+                let name = match part {
+                    RowPart::Name => format!("the row {} of box '{id}'", quoted(said)),
+                    RowPart::Kind => {
+                        format!("the type {} of '{row}' in box '{id}'", quoted(said))
+                    }
+                    RowPart::Keys => {
+                        format!("the key {} of '{row}' in box '{id}'", quoted(said))
+                    }
+                };
+                let mut party = new(name, &at.path, at.span);
                 box_override(&mut party, decl, Cause::Obstacle);
                 Some(party)
             }
@@ -862,7 +879,7 @@ impl Run<'_> {
 
     /// The fixed size of the box that owns a label, on a faulted axis.
     fn owner_size(&self, label: &ItemRef, x: bool, y: bool) -> Option<Party> {
-        let (ItemRef::BoxLabel(id) | ItemRef::BoxNote(id)) = label else {
+        let (ItemRef::BoxLabel(id) | ItemRef::BoxNote(id) | ItemRef::Row(id, ..)) = label else {
             return None;
         };
         let decl = self.box_decl(id)?;

@@ -1,0 +1,18 @@
+[figure]
+title = "Where the island gets its power"
+alt = "Monthly electricity by source over two years: tide is steady, hydro and wind peak in winter, sun in summer, and diesel shrinks from about 50 MWh to almost none."
+
+[chart.power]
+kind = "area"
+stack = true
+subtitle = "Megawatt hours a month"
+data = "island.csv"
+x = "month"
+y = { unit = "MWh" }
+series = [
+  { column = "tide", label = "Tide", color = "blue" },
+  { column = "hydro", label = "Hydro", color = "cyan" },
+  { column = "wind", label = "Wind", color = "iris" },
+  { column = "sun", label = "Sun", color = "orange" },
+  { column = "diesel", label = "Diesel", color = "slate" },
+]

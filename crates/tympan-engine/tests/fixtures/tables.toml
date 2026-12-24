@@ -1,0 +1,65 @@
+[figure]
+title = "The loans desk"
+alt = "Members and their loans are two tables of the loans desk. The reader at the door looks loans up, and a reminder goes out for those that are due."
+areas = """
+reader desk   reminder
+.      branch .
+"""
+
+[box.reader]
+label = "Card reader"
+note = "at the door"
+
+[box.desk]
+label = "Loans desk"
+areas = "loan member"
+
+[box.loan]
+color = "orange"
+table = '''
+id: integer PK
+member_id: integer
+due: date
+... 3 more columns
+'''
+
+[box.member]
+color = "iris"
+table = '''
+id: integer PK
+card: text unique
+'''
+
+[box.reminder]
+label = "Reminder"
+symbol = "service"
+color = "jade"
+
+[box.branch]
+label = "Branches"
+table = '''
+id: integer PK
+town: text
+'''
+
+[[edge]]
+from = "loan"
+to = "member"
+from_head = "cf-many"
+to_head = "cf-one-required"
+
+[[edge]]
+from = "reader"
+to = "desk"
+label = "look up"
+
+[[edge]]
+from = "desk"
+to = "reminder"
+label = "due"
+
+[[edge]]
+from = "desk"
+to = "branch"
+from_head = "cf-many"
+to_head = "cf-one-required"

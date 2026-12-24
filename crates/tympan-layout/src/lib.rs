@@ -47,9 +47,11 @@
 mod block;
 mod channel;
 mod draw;
+mod fork;
 mod grid;
 mod labels;
 mod lanes;
+pub mod near;
 mod outline;
 mod overrides;
 mod place;
@@ -58,6 +60,7 @@ mod route;
 mod scene;
 mod search;
 mod settle;
+mod table;
 
 use tympan_model::diag::{Code, Diagnostic, Subject};
 use tympan_model::figure::Figure;

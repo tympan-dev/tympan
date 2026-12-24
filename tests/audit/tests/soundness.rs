@@ -25,6 +25,104 @@ const MOST_FINDINGS: usize = 100;
 /// one snapped to it.
 const FIXED: &[(u32, Option<u32>, &str)] = &[
     (
+        287,
+        None,
+        r#"[figure]
+areas = "a b"
+
+[box.a]
+label = "a"
+
+[box.b]
+label = "b"
+
+[[edge]]
+from = "a"
+to = "b"
+label = "/\nǺ́"
+"#,
+    ),
+    (
+        278,
+        None,
+        r#"[figure]
+areas = """
+b0
+b1
+"""
+
+[box.b0]
+label = "Rise Ship"
+
+[box.b1]
+label = "Sort a Pack"
+
+[[edge]]
+from = "b1"
+to = "b1"
+lane = "below"
+trunk = "u"
+
+[[edge]]
+from = "b1"
+to = "b0"
+lane = "right"
+trunk = "u"
+"#,
+    ),
+    (
+        278,
+        None,
+        r#"[figure]
+areas = """
+b0 b1 b2 b3
+"""
+
+[box.b0]
+label = "extraordinarily Bake\nQueue"
+
+[box.b1]
+label = "W W W gjpqy Rise"
+
+[box.b2]
+label = "Internationalisation Queue"
+
+[box.b3]
+label = "Pack"
+
+[[edge]]
+from = "b3"
+to = "b3"
+trunk = "t"
+
+[[edge]]
+from = "b1"
+to = "b3"
+lane = "above"
+trunk = "t"
+
+[[edge]]
+from = "b2"
+to = "b1"
+
+[[edge]]
+from = "b2"
+to = "b0"
+lane = "column:1"
+trunk = "t"
+
+[[edge]]
+from = "b1"
+to = "b1"
+label = "of Ship W W W"
+
+[[edge]]
+from = "b2"
+to = "b1"
+trunk = "t"
+"#,
+    ),
+    (
         76,
         None,
         r#"[figure]
@@ -374,10 +472,19 @@ fn the_corpus_has_no_overlap() {
 
 #[test]
 fn generated_figures_that_pass_have_no_overlap() {
+    generated(generate::numbered, setting("AUDIT_FIGURES", 4000), 8);
+}
+
+#[test]
+fn generated_figures_with_tables_that_pass_have_no_overlap() {
+    generated(generate::tabled, setting("AUDIT_FIGURES", 4000) / 2, 8);
+}
+
+/// Looks at `count` figures of `write`, of which at least one in `share` passes.
+fn generated(write: generate::Figures, count: u64, share: u64) {
     let seed = setting("AUDIT_SEED", 28);
-    let count = setting("AUDIT_FIGURES", 4000);
     let looked = parallel(count as usize, |i| {
-        let source = generate::numbered(seed, i as u64);
+        let source = write(seed, i as u64);
         let width = Rng(i as u64)
             .chance(35)
             .then(|| 200 + Rng(!(i as u64)).below(1400) as u32);
@@ -397,7 +504,7 @@ fn generated_figures_that_pass_have_no_overlap() {
             if std::env::var_os("AUDIT_ALL").is_some() {
                 eprintln!("fault {seed} {i} {fault}");
             }
-            let source = generate::numbered(seed, i as u64);
+            let source = write(seed, i as u64);
             match KNOWN.iter().find(|k| (k.matches)(&source, fault)) {
                 Some(k) => *known.entry(k.issue).or_default() += 1,
                 None => {
@@ -424,9 +531,116 @@ fn generated_figures_that_pass_have_no_overlap() {
     }
     assert!(new.is_empty(), "seed {seed}\n{report}");
     assert!(
-        ok * 8 > count,
+        ok * share > count,
         "only {ok} of {count} figures pass: the test has gone blind"
     );
+}
+
+/// A desk with two places to its right, each line labelled.
+const FORK: &str = r#"[figure]
+title = "t"
+alt = "t"
+areas = """
+a b
+. c
+"""
+[box.a]
+label = "Desk"
+[box.b]
+label = "Shelf"
+[box.c]
+label = "Bin"
+[[edge]]
+from = "a"
+to = "b"
+label = "one"
+[[edge]]
+from = "a"
+to = "c"
+label = "two"
+"#;
+
+/// The detector's findings of two edges that meet.
+fn meeting(subject: &Subject, file: &[u8]) -> Vec<String> {
+    let mut found = detect(subject, file);
+    found.retain(|f| matches!(kind(f), "edge-edge" | "flush-edge" | "flush-crossing"));
+    found
+}
+
+#[test]
+fn a_fork_is_excused_only_until_it_parts() {
+    let subject = Subject::new(FORK.as_bytes()).expect("an ok figure");
+    let file = render(FORK.as_bytes(), Want::Svg).artifact.expect("a file");
+    assert_eq!(meeting(&subject, &file), Vec::<String>::new());
+
+    // The second branch turns off the first and comes back onto it.
+    let text = String::from_utf8(file).expect("text");
+    let line = text
+        .split("<path d=\"")
+        .filter(|part| part.contains("stroke-width"))
+        .nth(1)
+        .and_then(|part| part.split('"').next())
+        .expect("a second line");
+    let numbers: Vec<&str> = line.split(['M', 'L', 'A', ' ']).collect();
+    let (x, y) = (
+        numbers[1].parse::<f64>().expect("x"),
+        numbers[2].parse::<f64>().expect("y"),
+    );
+    let again = format!(
+        "M{x} {y}L{} {y}L{} {}L{} {}L{} {y}L{} {y}",
+        x + 10.0,
+        x + 10.0,
+        y + 30.0,
+        x + 30.0,
+        y + 30.0,
+        x + 30.0,
+        x + 40.0,
+    );
+    let bent = text.replacen(line, &again, 1);
+    let found = meeting(&subject, bent.as_bytes());
+    assert!(!found.is_empty(), "{again}");
+}
+
+#[test]
+fn lines_of_two_colours_with_labels_may_not_start_as_one() {
+    let file = render(FORK.as_bytes(), Want::Svg).artifact.expect("a file");
+    let mut subject = Subject::new(FORK.as_bytes()).expect("an ok figure");
+    // The same drawing, of a source that says the two carry different things.
+    let other = FORK.replacen("to = \"c\"\n", "to = \"c\"\ncolor = \"pink\"\n", 1);
+    subject.figure = Subject::new(other.as_bytes()).expect("an ok figure").figure;
+    assert!(!meeting(&subject, &file).is_empty());
+}
+
+#[test]
+fn one_head_of_a_trunk_drawn_twice_is_excused_and_no_other() {
+    // Two boxes to the left of a third, both told to arrive in the middle of its left side.
+    let source = FORK
+        .replace("a b\n. c\n", "a b\nc b\n")
+        .replace("label = \"one\"\n", "to_port = \"w\"\ntrunk = \"t\"\n")
+        .replace("label = \"two\"\n", "to_port = \"w\"\ntrunk = \"t\"\n")
+        .replace("from = \"a\"\nto = \"c\"", "from = \"c\"\nto = \"b\"");
+    let subject = Subject::new(source.as_bytes()).expect("an ok figure");
+    let file = render(source.as_bytes(), Want::Svg)
+        .artifact
+        .expect("a file");
+    assert_eq!(detect(&subject, &file), Vec::<String>::new());
+    // The same drawing of a source with no trunk: two heads on one another are a fault.
+    let mut told = Subject::new(source.as_bytes()).expect("an ok figure");
+    told.figure = Subject::new(source.replace("trunk = \"t\"\n", "").as_bytes())
+        .expect("an ok figure")
+        .figure;
+    let found = detect(&told, &file);
+    assert!(found.iter().any(|f| kind(f) == "edge-head"), "{found:?}");
+}
+
+#[test]
+fn the_neutral_colour_by_name_is_no_second_colour() {
+    let named = FORK.replacen("to = \"c\"\n", "to = \"c\"\ncolor = \"slate\"\n", 1);
+    let subject = Subject::new(named.as_bytes()).expect("an ok figure");
+    let file = render(named.as_bytes(), Want::Svg)
+        .artifact
+        .expect("a file");
+    assert_eq!(meeting(&subject, &file), Vec::<String>::new());
 }
 
 #[test]

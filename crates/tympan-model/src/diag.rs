@@ -173,6 +173,7 @@ codes! {
     S024 = Source 24 "A colour name the kit already has.";
     S025 = Source 25 "A line of a sequence's steps that cannot be read.";
     S026 = Source 26 "Groups or bars of a sequence that do not balance.";
+    S027 = Source 27 "A line of a table that cannot be read.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -224,6 +225,7 @@ codes! {
     W016 = Taste 16 "Numbers along x that look like Unix time.";
     W017 = Taste 17 "A straight line off the middle of a box.";
     W018 = Taste 18 "A line crowds words that are not its own.";
+    W019 = Taste 19 "A total stacked on its own parts.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -756,6 +758,10 @@ pub struct PlacedRoute {
     pub id: String,
     /// Its corners, ends included, as `[x, y]`.
     pub points: Vec<[Units; 2]>,
+    /// Where it leaves or arrives as one line with other edges (a trunk, or a fork), the id of
+    /// the first of them; absent where it runs by itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stem: Option<String>,
 }
 
 /// One grid's sizes ([diagnostics RFC, "Observable behaviour"], `--geometry`): what `columns`,
@@ -794,7 +800,7 @@ pub struct Geometry {
 /// [charts RFC, "Report and codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#report-and-codes
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct ChartSummary {
-    /// `line` or `bar`.
+    /// `line`, `bar` or `area`.
     pub kind: String,
     /// Its id.
     pub id: String,
@@ -802,6 +808,10 @@ pub struct ChartSummary {
     pub rows: usize,
     /// Its series, in source order.
     pub series: Vec<SeriesSummary>,
+    /// The columns of a stack of areas whose layers have no place high enough for their names,
+    /// which stand at the right.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub named_at_right: Vec<String>,
     /// The codes of this chart that no theorem stands behind yet.
     pub tested_only: Vec<Code>,
 }

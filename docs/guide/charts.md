@@ -111,10 +111,6 @@ north = [128, 84, 46]
 south = [96, 112, 31]
 ```
 
-```console
-$ tympan check bars.toml
-```
-
 Bars start at zero, so a `y.from` or `y.to` that leaves it out is G015. `stack = true` piles the series, with
 each stack's total; a stack with parts on both sides of zero shows none. `horizontal = true` lays the bars
 down, which suits long or many names: names that do not fit are refused, never turned or cut. Each value is
@@ -125,6 +121,10 @@ on its bars, or in a key when there is no room.
 
 `kind = "area"` fills one series from its line to zero: an amount, as of snow or stock. `lines` and `marks` work
 as in a line chart, a missing value is a gap, `bands` are refused. The axis holds zero: a `y.from` above it is G015.
+
+With `stack = true` several series pile up to a whole, the first at the foot: put the steadiest there. Every value
+must be given, 0 for none, and none is below zero (S021); there are no `marks`. A name stands in its layer, or at the
+right if the layer is too thin; the report lists those in `named_at_right`. Leave a total out: it is the top (W019).
 
 ```toml area.toml
 [figure]

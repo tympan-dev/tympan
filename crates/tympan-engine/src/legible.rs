@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use tympan_model::diag::{Code, Diagnostic, Fix, Shown, TypeKind, Units};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{ItemRef, Name, RowPart};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 
@@ -35,13 +35,16 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
             _ if figure.chart().is_some() => TypeKind::Chart,
             Some(ItemRef::Figure) => TypeKind::Title,
             Some(ItemRef::BoxLabel(name)) if container(name) => TypeKind::Heading,
-            Some(ItemRef::BoxNote(_)) => TypeKind::Note,
+            Some(ItemRef::BoxNote(_) | ItemRef::Row(_, _, RowPart::Kind)) => TypeKind::Note,
+            // Small capitals, as those of a container's heading.
+            Some(ItemRef::Row(_, _, RowPart::Keys)) => TypeKind::Heading,
             Some(ItemRef::EdgeLabel(_) | ItemRef::EndLabel(..) | ItemRef::Step(_)) => {
                 TypeKind::Edge
             }
             Some(
                 ItemRef::Box(_)
                 | ItemRef::BoxLabel(_)
+                | ItemRef::Row(_, _, RowPart::Name)
                 | ItemRef::Edge(_)
                 | ItemRef::EdgeMark(_)
                 | ItemRef::Chart(..)

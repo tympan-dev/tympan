@@ -111,11 +111,12 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
     fs::write(dir.join("boxes.toml"), boxes).unwrap();
     fs::write(dir.join("line.toml"), chart.replace("KIND", "line")).unwrap();
     fs::write(dir.join("bar.toml"), chart.replace("KIND", "bar")).unwrap();
+    fs::write(dir.join("area.toml"), chart.replace("KIND", "area")).unwrap();
     let sequence =
         "zz = 1\n[figure]\nzz = 1\n[sequence]\nlifelines = [\"a\"]\nsteps = \"\"\nzz = 1\n";
     fs::write(dir.join("sequence.toml"), sequence).unwrap();
-    let [boxes, line, bar, sequence] = ["boxes.toml", "line.toml", "bar.toml", "sequence.toml"]
-        .map(|f| tympan(&dir, &["check", f]));
+    let [boxes, line, bar, area, sequence] = ["boxes", "line", "bar", "area", "sequence"]
+        .map(|f| tympan(&dir, &["check", &format!("{f}.toml")]));
     let schema: Value = serde_json::from_str(FIGURE).unwrap();
     let keys = |pointer: &str| schema_keys(&schema, pointer);
 
@@ -142,9 +143,16 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
     );
     let mut chart = read_keys(&line, "chart.c");
     let bars = read_keys(&bar, "chart.c");
+    let areas = read_keys(&area, "chart.c");
+    assert!(areas.is_subset(&bars.union(&chart).cloned().collect()));
     for only_bars in bars.difference(&chart) {
         let note = &schema["$defs"]["chart"]["properties"][only_bars]["description"];
-        assert_eq!(note, "Bar charts only", "{only_bars}");
+        let said = if areas.contains(only_bars) {
+            "Bar and area charts only"
+        } else {
+            "Bar charts only"
+        };
+        assert_eq!(note, said, "{only_bars}");
     }
     chart.extend(bars);
     assert_eq!(chart, keys("/$defs/chart"));
@@ -226,7 +234,7 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
                [spacing]\nzz = 1\n[theme.light]\nzz = 1\n[theme.light.derive]\nzz = 1\n\
                [theme.light.derive.fill]\nzz = 1\n[theme.light.color.blue]\nzz = 1\n\
                [symbol.store]\nzz = 1\nports = { zz = 1 }\n\
-               [math]\nzz = 1\n[sequence]\nzz = 1\n";
+               [math]\nzz = 1\n[sequence]\nzz = 1\n[table]\nzz = 1\n";
     fs::create_dir_all(dir.join("k")).unwrap();
     fs::write(dir.join("k/kit.toml"), kit).unwrap();
     fs::write(
@@ -245,6 +253,7 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
         ("spacing", "/properties/spacing"),
         ("math", "/properties/math"),
         ("sequence", "/properties/sequence"),
+        ("table", "/properties/table"),
         ("theme.light", "/properties/theme/additionalProperties"),
         (
             "theme.light.derive",

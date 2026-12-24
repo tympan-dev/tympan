@@ -7,7 +7,9 @@
 //! checker says what it runs into: it is never left out.
 //!
 //! A label of an end (`from_label`, `to_label`) is placed the same way but next to that end: as
-//! near it as is clear, on the leg that ends there or, failing that, the one after.
+//! near it as is clear, on the leg that ends there or, failing that, the one after. Of those
+//! places, one whose words stand farther from every other line than from their own is taken
+//! before one that reads as another's.
 
 use std::cmp::Reverse;
 
@@ -17,7 +19,7 @@ use tympan_model::id::ItemRef;
 use tympan_model::kit::{Rgb8, TextStyle};
 use tympan_model::text::{Line, Measure, TextError};
 
-use crate::block::{add, air, drop_for, floor_whole, half, rect, sub, to_i32, up_whole};
+use crate::block::{add, air, drop_for, floor_whole, half, reach, rect, sub, to_i32, up_whole};
 use crate::draw;
 use crate::place::Sides;
 use crate::scene::Out;
@@ -70,10 +72,11 @@ impl Text {
                 down = add(down, i64::from(line.over));
             }
             if line.unfitted.x0 < line.unfitted.x1 && line.unfitted.y0 < line.unfitted.y1 {
-                let ink_top = add(down, i64::from(line.unfitted.y0));
+                let (high, low) = reach(&line);
+                let ink_top = add(down, high);
                 let air = if line.over > 0 || deep { air(style) } else { 0 };
                 down = add(down, drop_for(floor.map(|f| add(f, air)), ink_top));
-                let lowest = add(down, i64::from(line.unfitted.y1));
+                let lowest = add(down, low);
                 floor = Some(floor.map_or(lowest, |f| f.max(lowest)));
             }
             made.below = made.below.max(add(down, i64::from(line.descent)));
@@ -364,8 +367,14 @@ fn legs(points: &[(i64, i64)]) -> Vec<Leg> {
         .collect()
 }
 
-/// The allowed start in `low..=high` nearest to `wanted`.
-fn nearest_start(wanted: i64, low: i64, high: i64, forbidden: &[(i64, i64)]) -> Option<i64> {
+/// The allowed start in `low..=high` nearest to `wanted`, of those that will `do`.
+fn nearest_start(
+    wanted: i64,
+    low: i64,
+    high: i64,
+    forbidden: &[(i64, i64)],
+    will_do: impl Fn(i64) -> bool,
+) -> Option<i64> {
     let allowed =
         |at: i64| low <= at && at <= high && !forbidden.iter().any(|&(a, b)| a < at && at < b);
     forbidden
@@ -373,18 +382,20 @@ fn nearest_start(wanted: i64, low: i64, high: i64, forbidden: &[(i64, i64)]) -> 
         .flat_map(|&(a, b)| [a, b])
         .chain([wanted, low, high])
         .flat_map(|at| [floor_whole(at), at])
-        .filter(|&at| allowed(at))
+        .filter(|&at| allowed(at) && will_do(at))
         .min_by_key(|&at| (sub(at, wanted).saturating_abs(), at))
 }
 
 /// The place for the label of one end: on the leg at that end, else on the next, as near the
-/// end as is clear and never more than its own length further off.
+/// end as is clear and never more than its own length further off. With `apart`, only a place
+/// where the words do not read as another line's, or none.
 fn end_spot(
     out: &Out,
     containers: &dyn Fn(usize) -> bool,
     canvas: Rect,
     wanted: &Wanted<'_>,
     to: bool,
+    apart: bool,
 ) -> Option<Spot> {
     let mut all = legs(wanted.points);
     if to {
@@ -416,17 +427,27 @@ fn end_spot(
         for canvas in [Some(inner), padding, Some(open)].into_iter().flatten() {
             for &first_side in wanted.sides() {
                 let blocked = forbidden(out, containers, canvas, wanted, leg, first_side);
-                if let Some(start) = nearest_start(start, low, high, &blocked) {
-                    return Some(Spot {
-                        leg,
-                        first_side,
-                        start,
-                        length,
-                        clear: true,
-                    });
+                let at = |start| Spot {
+                    leg,
+                    first_side,
+                    start,
+                    length,
+                    clear: true,
+                };
+                let will_do = |start| {
+                    !apart || {
+                        let ink = drawn(wanted, at(start)).ink;
+                        !crate::near::near(ink, Some(wanted.edge), &out.items).taken()
+                    }
+                };
+                if let Some(start) = nearest_start(start, low, high, &blocked, will_do) {
+                    return Some(at(start));
                 }
             }
         }
+    }
+    if apart {
+        return None;
     }
     // Nowhere clear: where it belongs, for the checker to say what it meets.
     let &leg = all.first()?;
@@ -465,9 +486,10 @@ fn spot(
     containers: &dyn Fn(usize) -> bool,
     canvas: Rect,
     wanted: &Wanted<'_>,
+    apart: bool,
 ) -> Option<Spot> {
     if let Some(to) = wanted.end {
-        return end_spot(out, containers, canvas, wanted, to);
+        return end_spot(out, containers, canvas, wanted, to, apart);
     }
     let all = legs(wanted.points);
     let preferred = wanted.forced.unwrap_or(wanted.leg);
@@ -548,55 +570,54 @@ pub(crate) fn together(
     ends: &[Wanted<'_>],
 ) -> (Option<bool>, bool) {
     let before = out.items.len();
-    for (side, ends_first) in [
+    let ways = [
         (Some(true), false),
         (Some(false), false),
         (Some(true), true),
         (Some(false), true),
         (None, false),
         (None, true),
-    ] {
-        let mut order: Vec<&Wanted<'_>> = ends.iter().collect();
-        order.insert(if ends_first { order.len() } else { 0 }, label);
-        let all = order.into_iter().all(|wanted| {
-            let wanted = Wanted { side, ..*wanted };
-            let Some(spot) = spot(out, containers, canvas, &wanted).filter(|s| s.clear) else {
-                return false;
-            };
-            let slot = wanted.room(spot);
-            out.items.push(Item {
-                role: Role::Label,
-                rect: slot,
-                slot,
-                parent: None,
-                edge: Some(wanted.edge),
+    ];
+    // First a way that leaves no label of an end reading as another line's.
+    for apart in [true, false] {
+        for (side, ends_first) in ways {
+            let mut order: Vec<&Wanted<'_>> = ends.iter().collect();
+            order.insert(if ends_first { order.len() } else { 0 }, label);
+            let all = order.into_iter().all(|wanted| {
+                let wanted = Wanted { side, ..*wanted };
+                let Some(spot) = spot(out, containers, canvas, &wanted, apart).filter(|s| s.clear)
+                else {
+                    return false;
+                };
+                let slot = wanted.room(spot);
+                out.items.push(Item {
+                    role: Role::Label,
+                    rect: slot,
+                    slot,
+                    parent: None,
+                    edge: Some(wanted.edge),
+                });
+                true
             });
-            true
-        });
-        out.items.truncate(before);
-        if all {
-            return (side, ends_first);
+            out.items.truncate(before);
+            if all {
+                return (side, ends_first);
+            }
         }
     }
     (None, false)
 }
 
-/// Appends the label and its glyphs. `containers` says which box items hold other boxes.
-pub(crate) fn place(
-    out: &mut Out,
-    containers: &dyn Fn(usize) -> bool,
-    canvas: &mut Rect,
-    wanted: &Wanted<'_>,
-) {
-    let chosen =
-        spot(out, containers, *canvas, wanted).filter(|s| wanted.side.is_none() || s.clear);
-    let free = Wanted {
-        side: None,
-        ..*wanted
-    };
-    let Some(spot) = chosen.or_else(|| spot(out, containers, *canvas, &free)) else {
-        return;
-    };
+/// A label as it would be drawn at a spot: its room, its ink and each line with where it goes.
+struct Drawn<'a> {
+    slot: Rect,
+    ink: Rect,
+    lines: Vec<(&'a Line, i64, i64)>,
+    /// The length of the whole text along the leg.
+    whole: i64,
+}
+
+fn drawn<'a>(wanted: &Wanted<'a>, spot: Spot) -> Drawn<'a> {
     let text = wanted.text;
     let slot = wanted.room(spot);
     // Where the whole text goes: the slot, unless the leg is too short for it.
@@ -656,6 +677,39 @@ pub(crate) fn place(
             i64::from(slot.y0),
         )
     });
+    Drawn {
+        slot,
+        ink,
+        lines: placed,
+        whole,
+    }
+}
+
+/// Appends the label and its glyphs. `containers` says which box items hold other boxes.
+pub(crate) fn place(
+    out: &mut Out,
+    containers: &dyn Fn(usize) -> bool,
+    canvas: &mut Rect,
+    wanted: &Wanted<'_>,
+) {
+    let free = Wanted {
+        side: None,
+        ..*wanted
+    };
+    let pick = |apart| {
+        spot(out, containers, *canvas, wanted, apart)
+            .filter(|s| wanted.side.is_none() || s.clear)
+            .or_else(|| spot(out, containers, *canvas, &free, apart))
+    };
+    let Some(spot) = pick(true).or_else(|| pick(false)) else {
+        return;
+    };
+    let Drawn {
+        slot,
+        ink,
+        lines: placed,
+        whole,
+    } = drawn(wanted, spot);
     // The baseline is rounded to a whole unit, so the slot reaches as high as the ink does.
     let slot = if spot.length == whole {
         rect(

@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "94eb2059441b3324",
+        "item:crates/tympan-model/src/diag.rs": "25bf1ddfc40f4661",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -283,7 +283,31 @@
         },
         {
           "disposition": "identical",
-          "to": "8ebf50b413b45403",
+          "to": "a349f771b50b370b",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "a chart's summary gains named_at_right, left out when empty; W019 is a new code"
+        },
+        {
+          "disposition": "identical",
+          "to": "e219ae95fa555de3",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "A new diagnostic code only (S027); no field or key of the report changed (#88)."
+        },
+        {
+          "disposition": "identical",
+          "to": "935ce10b22fc39bb",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "A route of the geometry may carry a new optional key, stem, absent where it shares no line; reports written before read the same."
+        },
+        {
+          "disposition": "identical",
+          "to": "f26a3229d4db34e0",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

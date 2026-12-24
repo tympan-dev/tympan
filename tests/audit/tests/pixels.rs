@@ -40,16 +40,17 @@ fn figures() -> Vec<(String, Vec<u8>)> {
     let mut figures = passing();
     let seed = setting("AUDIT_SEED", 28);
     let wanted = setting("AUDIT_PIXEL_FIGURES", 16) as usize;
-    let more = (0..)
-        .map(|i| {
-            (
-                format!("generated {seed}/{i}"),
-                generate::numbered(seed, i).into_bytes(),
-            )
-        })
-        .filter(|(_, source)| render(source, Want::Svg).report.ok())
-        .take(wanted);
-    figures.extend(more);
+    let kinds: [(&str, generate::Figures); 2] = [
+        ("generated", generate::numbered),
+        ("generated tables", generate::tabled),
+    ];
+    for (kind, write) in kinds {
+        let more = (0..)
+            .map(|i| (format!("{kind} {seed}/{i}"), write(seed, i).into_bytes()))
+            .filter(|(_, source)| render(source, Want::Svg).report.ok())
+            .take(wanted);
+        figures.extend(more);
+    }
     figures
 }
 
@@ -684,12 +685,15 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
         of_bars(name, subject, tinted, values, faults);
         return;
     }
+    let stacked = matches!(chart.kind, Kind::Area) && chart.bars.stack;
     // Data lines are the wide ones: rules and leaders are one unit.
     let corners: usize = drawing
         .ops
         .iter()
         .filter_map(|op| match &op.kind {
             OpKind::Line { points, width, .. } if *width > PIXEL => Some(points.len()),
+            // A layer of a stack is its fill alone.
+            OpKind::Area { upper, .. } if stacked => Some(upper.len()),
             _ => None,
         })
         .sum();
@@ -699,7 +703,7 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
         ));
     }
     // An area is filled under the whole of its line and nowhere else.
-    if matches!(chart.kind, Kind::Area) {
+    if matches!(chart.kind, Kind::Area) && !stacked {
         let lines: Vec<&Vec<Point>> = drawing
             .ops
             .iter()

@@ -100,7 +100,7 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
   | `T` | Text: missing glyph, unshapeable run | error, exit 2 |
   | `G` | Geometry: the checker's rules G001 to G009, track misfit G010, declared type size not met G011, no route without a lane G012 | error, exit 1 |
   | `A` | Exceptions: an `[[allow]]` that matches nothing (A001) | error, exit 1 |
-  | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006, a straight line off the middle of a box W017, a line crowding words not its own W018 | warning |
+  | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006, a straight line off the middle of a box W017, a line crowding words not its own W018, a total stacked on its own parts W019 | warning |
   | `X` | Export: output too large, snapping made a finding at this size, an embedded image out of date (X003) | error, exit 1 |
   | `M` | Markdown embedding: a marker, a path or a file that cannot be used (M001 to M003) | error, exit 2 |
   | `I` | Internal: Tympan could not finish. Never treat a missing report as clean | error, exit 2 |
@@ -159,10 +159,12 @@ it is set in: the scripts and fraction parts of math are not counted.
   with its id, and every grid's column widths, row heights and gaps, so an agent can reason about
   positions without rendering. It is off by default to
   keep reports small, and the one key that is absent unless asked for:
-  `"geometry": { "items": [ { "id", "role", "rect", "slot" } ], "routes": [ { "id", "points" } ], "grids": [ { "id", "columns", "column_gaps", "rows", "row_gaps" } ] }`,
+  `"geometry": { "items": [ { "id", "role", "rect", "slot" } ], "routes": [ { "id", "points", "stem" } ], "grids": [ { "id", "columns", "column_gaps", "rows", "row_gaps" } ] }`,
   where a rectangle is `{ "x", "y", "width", "height" }`, a point `[x, y]`, `role` one of `box`,
   `label`, `segment`, `mark`, and `slot` is `null` for all but labels. A grid's `id` is its
   container's, or `null` for the figure's; its sizes are what the keys of the same kind fix.
+  A route's `stem` is there only where it runs as one line with others (a `trunk` or a fork)
+  and names the first of them.
 - Diagnostics are sorted by severity, then source position, then code, so reports diff cleanly.
   Those that follow from another come right after it.
 

@@ -524,7 +524,7 @@ fn carried_out(
     found.extend(also);
     let mut report = build(info, found);
     if let Some(chart) = figure.chart() {
-        report.set_charts(vec![tympan_chart::summary(chart)]);
+        report.set_charts(vec![tympan_chart::summary(chart, &placed)]);
     }
     if let Some(sequence) = figure.sequence() {
         report.set_sequence(SequenceSummary {
@@ -644,6 +644,7 @@ fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
             | ItemRef::Figure
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
+            | ItemRef::Row(..)
             | ItemRef::Edge(_)
             | ItemRef::EdgeLabel(_)
             | ItemRef::EndLabel(..)
@@ -1001,6 +1002,24 @@ fn reach_the_border(points: &mut [[Units; 2]], first: usize, items: &[Item]) {
     }
 }
 
+/// For every edge that runs as one line with others, the first of those edges in the file.
+fn stems(placed: &Placed) -> BTreeMap<usize, usize> {
+    let mut sharing: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
+    for edge in &placed.scene().edges {
+        let what = placed.items().get(edge.first);
+        if let (Some(trunk), Some(&ItemRef::Edge(number))) = (edge.trunk, what) {
+            sharing.entry(trunk).or_default().push(number);
+        }
+    }
+    let mut stems = BTreeMap::new();
+    for numbers in sharing.into_values() {
+        if let (Some(&first), true) = (numbers.iter().min(), numbers.len() > 1) {
+            stems.extend(numbers.into_iter().map(|number| (number, first)));
+        }
+    }
+    stems
+}
+
 /// Every item and route of a placed figure, by the ids an author knows.
 fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
     let items = placed
@@ -1023,11 +1042,15 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
             slot: (item.role == Role::Label).then(|| Bounds::from(item.slot)),
         })
         .collect();
+    let stems = stems(placed);
     let routes = routes(placed)
         .into_iter()
         .map(|(edge, points)| PlacedRoute {
             id: figure.report_id(&ItemRef::Edge(edge)),
             points,
+            stem: stems
+                .get(&edge)
+                .map(|&first| figure.report_id(&ItemRef::Edge(first))),
         })
         .collect();
     let sizes = |list: &[i32]| list.iter().map(|&size| Units(size)).collect();

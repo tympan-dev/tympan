@@ -82,9 +82,14 @@ fn every_baseline_is_on_a_whole_unit() {
         let found = found.unwrap_or_default();
         assert!(found.is_empty(), "{name}: {found:?}");
     }
-    // Of the generated figures, those that pass: a figure that is refused is not drawn.
-    let looked = parallel(1500, |i| {
-        let source = generate::numbered(28, i as u64);
+    whole_units(generate::numbered, 1500);
+    whole_units(generate::tabled, 600);
+}
+
+/// Of the generated figures, those that pass: a figure that is refused is not drawn.
+fn whole_units(write: generate::Figures, count: usize) {
+    let looked = parallel(count, |i| {
+        let source = write(28, i as u64);
         let passes = render(source.as_bytes(), Want::ReportOnly).report.ok();
         off_the_grid(source.as_bytes()).filter(|_| passes)
     });
@@ -102,6 +107,7 @@ fn every_baseline_is_on_a_whole_unit() {
     // Text whose ink fills its room, so that no whole baseline holds it, stands where the
     // room is. No figure here has such text: a number never to be raised.
     assert!(off.is_empty(), "{off:?}");
+    assert!(drawn * 8 > count, "only {drawn} of {count} are drawn");
 }
 
 /// A box that holds only its text, and that text only words: no grid of its own, no symbol
@@ -114,6 +120,7 @@ fn plain(subject: &Subject) -> Vec<&Name> {
     let boxes = subject.figure.boxes.iter();
     boxes
         .filter(|b| b.container.is_none() && b.symbol.is_none() && b.offset.is_none())
+        .filter(|b| b.table.is_none())
         .filter(|b| !formula(&b.label.value))
         .filter(|b| !b.note.as_ref().is_some_and(|note| formula(&note.value)))
         .map(|b| &b.name.value)

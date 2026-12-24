@@ -247,3 +247,36 @@ fn a_name_on_its_range_reads_in_every_hue_and_theme() {
         }
     }
 }
+
+/// A thin range that ends early, over a line that runs level from there on.
+const EARLY: [&str; 3] = [
+    "3, 4, 4, 5, 6, 5, 4, 4, 4, 3",
+    "2.9, 3.9, 3.9, 4.9, 5.9, 4.9, 3.9, nan, nan, nan",
+    "3.1, 4.1, 4.1, 5.1, 6.1, 5.1, 4.1, nan, nan, nan",
+];
+
+/// The name has no room in the range, and a leader from its end to the right would lie on the
+/// line: the name stands beside the range and has none.
+#[test]
+fn a_thin_range_that_ends_early_is_named_without_a_leader_along_the_line() {
+    let source = figure("", ", label = \"The usual range\"", EARLY);
+    let placed = placed(&source);
+    let leaders = placed
+        .drawing()
+        .ops
+        .iter()
+        .filter(|op| matches!(&op.kind, OpKind::Line { width: 1024, .. }));
+    assert_eq!(leaders.count(), 0);
+    let (upper, lower) = areas(&placed.drawing().ops)[0];
+    let name = rect(&placed, ChartPart::Band(0));
+    let near = |p: &Point| {
+        let past = |v: i32, low: i32, high: i32| (low - v).max(v - high).max(0);
+        past(p.x, name.x0, name.x1) < 16 * 1024 && past(p.y, name.y0, name.y1) < 24 * 1024
+    };
+    assert!(
+        upper.iter().chain(lower).any(near),
+        "{name:?} is by no point of the range"
+    );
+    let (ok, json) = report(&source, "");
+    assert!(ok, "{json}");
+}

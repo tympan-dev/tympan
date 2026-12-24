@@ -265,6 +265,53 @@
       },
       "additionalProperties": false
     },
+    "table": {
+      "description": "The sizes of a box with rows; an absent key has its standard value",
+      "type": "object",
+      "properties": {
+        "head": {
+          "description": "Scene units, an even whole number",
+          "type": "number"
+        },
+        "row": {
+          "description": "Scene units, an even whole number, at least spacing.lane_pitch",
+          "type": "number"
+        },
+        "inset": {
+          "description": "Scene units, a whole number",
+          "type": "number"
+        },
+        "padding": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "column_gap": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "key_gap": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "head_size": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "name_size": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "type_size": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "key_size": {
+          "description": "Scene units, a multiple of 0.125",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
     "theme": {
       "type": "object",
       "additionalProperties": {

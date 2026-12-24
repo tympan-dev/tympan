@@ -13,11 +13,24 @@ on Linux x86_64 only.
   (which a reply closes), groups, notes and gaps are read and checked but not drawn yet, so a
   sequence with one is never `ok`. Mermaid's spellings are answered with the line to write, and
   each fix is tried (S025, S026) ([#40](https://github.com/tympan-dev/tympan/issues/40)).
+- A box holds a table: `table`, one string with a row to a line, `id: integer PK`, drawn under a
+  head in the box's colour with the names, types and keys (PK, UQ) in columns. `... 12 more
+  columns` says openly what is left out. Lines written as in SQL, Mermaid or D2 are refused with
+  the line to write, as a tried fix where one is certain (S027). Tables are joined as whole boxes
+  by `[[edge]]`; lines from row to row come later. A kit may size them under `[table]`
+  ([#88](https://github.com/tympan-dev/tympan/issues/88)).
 - A chart with `panels = true` takes bands over x: each is tinted in every plot and named once
   ([#248](https://github.com/tympan-dev/tympan/issues/248)).
 - With `by`, one series of long-form data is labelled or coloured by an entry
   `{ value = "...", label = "...", color = "..." }`
   ([#251](https://github.com/tympan-dev/tympan/issues/251)).
+- `stack = true` with `kind = "area"` piles several series up to a whole. Each name stands in its
+  layer, or at the right where the layer is too thin, which the report tells in
+  `named_at_right`. A value that is missing or below zero is refused (S021)
+  ([#230](https://github.com/tympan-dev/tympan/issues/230)).
+- W019 warns when one series of a stack, of bars or of areas, is in every row the sum of all the
+  others: a total, counted twice
+  ([#230](https://github.com/tympan-dev/tympan/issues/230)).
 - `bands = [{ y = ["low", "high"] }]` draws the range between two columns of the data under the
   lines of a chart, such as a forecast's. The axis holds both columns, a row without both ends is
   a gap, and the name stands inside the range where there is room
@@ -91,6 +104,12 @@ on Linux x86_64 only.
 
 ### Changed
 
+- A tree draws as a tree with no keys: edges from one box to the boxes of one row (or column)
+  on one side of it leave as one stem and part, and a label stands on its branch's drop.
+  Labelled edges in different colours stay apart, except from a diamond. A stated `from_port`
+  (or lane, waypoints, trunk) takes an edge out. `--geometry` names the `stem` a route shares,
+  and `tympan guide trees` is the guide to it
+  ([#174](https://github.com/tympan-dev/tympan/issues/174)).
 - A chart with much data is drawn faster: looking for a series that lies under others no longer
   takes time that grows with the square of its rows
   ([#241](https://github.com/tympan-dev/tympan/issues/241)).
@@ -145,10 +164,24 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- Two lines of one label, title or note could overlap by a fraction of a unit where marks
+  stacked over a capital stood under a stroke reaching below the line: lines were kept apart by
+  the ink the font draws, not as painted with heights fitted to the grid
+  ([#287](https://github.com/tympan-dev/tympan/issues/287)).
+- A container's symbol no longer touches what the container holds under a kit with little or no
+  `heading_gap`: at least 4 units part them
+  ([#288](https://github.com/tympan-dev/tympan/issues/288)).
+- Edges of one `trunk` no longer put one's head on the port another leaves by, run over one
+  another without sharing a port, or meet again after parting: a port is shared only between
+  lines that leave by it or lines that arrive, only lines that share one are checked as one, and
+  lines that would cross again are drawn apart ([#278](https://github.com/tympan-dev/tympan/issues/278)).
 - A chart with a marked point exports at any width from 400 pixels to twice its own: its
   label could stand so near a line, its leader's among them, that rounding to whole pixels
   brought the two together and the export was refused (X002)
   ([#246](https://github.com/tympan-dev/tympan/issues/246)).
+- `from_label` and `to_label` are placed where they do not read as another line's: where one of
+  the places beside their own line stands farther from every other line and head than from
+  their own, it is taken ([#274](https://github.com/tympan-dev/tympan/issues/274)).
 - A box of a pointed shape keeps its border inside its box at every proportion: a diamond flatter
   than twice as wide as high drew its left and right points past it. Outline joins are round
   ([#92](https://github.com/tympan-dev/tympan/issues/92)).

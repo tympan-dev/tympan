@@ -1,0 +1,39 @@
+[figure]
+title = "Lending a tool"
+alt = "A request for a tool is checked against the shelf. If it is there it is handed over; if not, the member joins the waiting list."
+areas = """
+ask    ask
+shelf  shelf
+hand   wait
+"""
+
+[box.ask]
+label = "Ask for a tool"
+shape = "pill"
+
+[box.shelf]
+label = "On the shelf?"
+shape = "diamond"
+color = "orange"
+
+[box.hand]
+label = "Hand it over"
+color = "jade"
+
+[box.wait]
+label = "Join the waiting list"
+color = "pink"
+
+[[edge]]
+from = "ask"
+to = "shelf"
+
+[[edge]]
+from = "shelf"
+to = "hand"
+label = "yes"
+
+[[edge]]
+from = "shelf"
+to = "wait"
+label = "no"

@@ -50,7 +50,7 @@ impl Out {
     /// its room, it stands where the room is, as it did before baselines were whole.
     ///
     /// [type RFC, "Where a line stands"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#where-a-line-stands
-    fn text(
+    pub(crate) fn text(
         &mut self,
         block: &Block,
         spot: Spot,
@@ -126,16 +126,16 @@ impl Out {
 
 /// Where a block of text stands.
 #[derive(Clone, Copy)]
-struct Spot {
+pub(crate) struct Spot {
     /// What its lines are flush with or centred on.
-    anchor: i64,
+    pub anchor: i64,
     /// The top of its line boxes, where its text is to stand.
-    top: i64,
+    pub top: i64,
     /// The same, where its reserved room puts it.
-    room: i64,
+    pub room: i64,
     /// Where the ink of each line starts, for text set flush left: its ink, and not its side
     /// bearing, is on the edge.
-    edge: Option<i64>,
+    pub edge: Option<i64>,
 }
 
 /// The boxes and their captions, and the index of every box's item.
@@ -165,6 +165,10 @@ pub(crate) fn boxes<'a>(
             let name = &b.decl.name.value;
             let index = out.push(item, ItemRef::Box(name.clone()));
             indexes.insert(name, index);
+            if let Some(table) = &b.table {
+                table.draw(measured.kit, b, frame.rect, index, &mut out);
+                continue;
+            }
             out.ops
                 .push(draw::frame(index, frame.rect, b.style, b.color));
             contents(measured, b, frame, index, &mut out);
@@ -178,7 +182,7 @@ pub(crate) fn boxes<'a>(
 
 /// Where a box's contents may lie: inside its border, which is painted within its rectangle. A
 /// border wider than half the box leaves no inside.
-fn within_border(outer: Rect, border: i32) -> Rect {
+pub(crate) fn within_border(outer: Rect, border: i32) -> Rect {
     let axis = |from: i32, to: i32| {
         let low = from.saturating_add(border.max(0)).min(from.midpoint(to));
         (low, to.saturating_sub(border.max(0)).max(low))

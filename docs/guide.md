@@ -6,8 +6,7 @@ it. You never give coordinates and nothing places boxes for you (no sequence dia
 wrapping yet; for line charts see the topics). A report says `ok` only when the checker passed the finished geometry:
 no overlaps, nothing off the canvas, every label inside its room. Heed its `W` warnings too.
 
-No `tympan` here? On Linux x86_64, `curl -fsSL https://tympan-dev.github.io/install.sh | sh`
-installs the newest release, when there is one, without root.
+No `tympan` here? On Linux x86_64, `curl -fsSL https://tympan-dev.github.io/install.sh | sh` installs the newest release, when there is one, without root.
 
 ## A figure
 
@@ -68,7 +67,7 @@ lane = "below"
 | Table | Keys |
 |---|---|
 | `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `math` (math between `$`: `tympan guide math`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_px`: the page's pixels, W014 if type is small there; with `min_px`, or on paper `width_mm` and `min_pt`: G011) |
-| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`), `style`, `text` |
+| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
 | `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
 
@@ -88,10 +87,10 @@ State the page first: `target = { width_px = 830 }` (a README). Without `--forma
 not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. `--theme dark`
 draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
-**Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
-small type (W005), a needless bend (W006), chart levels, colours or points too alike (W007 to W011), a
-word set as math (W012), math without its key (W013), small type at the width asked for (W014), a bar
-value left out (W015), Unix time as numbers (W016), a line off a box's middle (W017) or crowding words (W018). Do **open the PNG**.
+**Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004), small
+type (W005), a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math
+without its key (W013), small type at that width (W014), a bar value left out (W015), Unix time as numbers
+(W016), a line off a box's middle (W017), crowded words (W018) or a doubled total (W019). Do **open the PNG**.
 
 ## Choosing an arrangement
 
@@ -106,6 +105,7 @@ Put joined boxes in neighbouring cells:
 | A hub that several lines should enter level | On the spanning box, try `align = ["center", "stretch"]` |
 | A way back (retry, feedback) | An edge with `lane = "below"` or `"above"`: it takes the nearest free gap on that side |
 | Parts of one thing | A container, with one edge to the whole rather than one per part |
+| A tree or a decision | Children in one row or column on one side, a bare edge each: the lines share a stem |
 
 **Aiming for a width.** Box text is 16 canvas units and edge labels 14. Placed narrower than
 the `canvas` width that `check` prints, type shrinks in proportion. For 1000 px keep the canvas
@@ -193,6 +193,7 @@ Take the first row that can say it.
 | "Top of the cell / fill the cell" | `align = "start"`, `"end"`, `"center"`, `"stretch"`, or `["start", "center"]` for x and y |
 | "Go round the other way" | `lane = "above"`, `"below"`, `"left"`, `"right"`, `"row:1"` (the gap after row 1), `"column:2"` |
 | "Leave from that side" | `from_port = "s"`, `to_port = "w:1/3"` or `"n:+12"` |
+| "Not on the shared stem" | a `from_port` on that edge |
 | "Two edges as one line" | the same `trunk = "name"` on both, which share a `from` or a `to`; if their colours differ, the shared stretch is grey |
 | "Label on the other stretch / a bit lower" | `label_at = 2` (leg, from 1), `label_offset = [0, -4]` |
 | "Just nudge it" | `offset = [dx, dy]` on a box |
@@ -236,9 +237,8 @@ error G002 outside-parent at broken.toml:5:9
 **Apply the first fix** unless you have a reason not to (`edits` give `span`, the bytes, and
 `text`; no command applies them). It was run, but `ok` is not the same as good: look. A
 diagnostic with `cause` follows from another: fix that one. See `tympan explain CODE`, `COMMAND --help`.
-Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004,
-G005, a wider box or gap, `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or
-neighbouring cells; G010, a larger size or `"fit"`.
+Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004, G005, a wider box or gap,
+`\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or neighbouring cells; G010, a larger size or `"fit"`.
 
 If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code`
 (G001 to G009), `items` (one or two ids, such as `["badge", "shelf"]`) and `reason`. One that
@@ -246,14 +246,14 @@ matches nothing is an error (A001), so never add one ahead of time.
 
 ## Charts and other topics
 
-A figure may be a chart instead of boxes: **line, bar and area charts**, from data written in the source or in
-a `.csv` or `.json` file, with series, reference lines, bands and marks. Stacked areas and scatter charts are not
-here yet. Read the topic before you write one.
+A figure may be a chart instead of boxes: **line, bar and area charts**, from data written in the source or in a `.csv` or `.json`
+file, with series, reference lines, bands and marks. Scatter charts are not here yet. Read the topic before you write one.
 
 | Topic | Read it with |
 |---|---|
 | Charts | `tympan guide charts` |
 | Math | `tympan guide math` |
+| Trees and decisions | `tympan guide trees` |
 
 ## In Markdown
 

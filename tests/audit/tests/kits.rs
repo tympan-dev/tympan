@@ -118,6 +118,26 @@ fn kit(seed: u64) -> String {
             length(rng, 0, 48),
         );
     }
+    if rng.chance(50) {
+        out.push_str("\n[table]\n");
+        for (key, low, high) in [("head", 10, 30), ("row", 8, 24)] {
+            let _ = writeln!(out, "{key} = {}", 2 * (low + rng.below(high - low)));
+        }
+        let _ = writeln!(out, "inset = {}", rng.below(16));
+        for (key, low, high) in [
+            ("padding", 0, 30),
+            ("column_gap", 0, 40),
+            ("key_gap", 0, 40),
+            ("head_size", 6, 24),
+            ("name_size", 6, 24),
+            ("type_size", 6, 24),
+            ("key_size", 6, 24),
+        ] {
+            if rng.chance(60) {
+                let _ = writeln!(out, "{key} = {}", length(rng, low, high));
+            }
+        }
+    }
     out
 }
 
@@ -154,6 +174,8 @@ fn look(seed: u64, n: usize, charts: &[(String, Vec<u8>)]) -> Looked {
             (format!("kit {seed}/{n}, figure {number}"), source)
         })
         .collect();
+    let source = generate::tabled(seed, n as u64).into_bytes();
+    figures.push((format!("kit {seed}/{n}, tables {n}"), source));
     let (name, source) = &charts[n % charts.len()];
     figures.push((format!("kit {seed}/{n}, {name}"), source.clone()));
     for (at, (name, source)) in figures.iter().enumerate() {
@@ -252,4 +274,21 @@ fn odd_kits_that_say_ok_draw_what_was_checked() {
         drawn * 3 > count,
         "only {drawn} figures pass: the test has gone blind"
     );
+}
+
+/// Figures a generated kit drew with a finding, cut to the least that shows it.
+#[test]
+fn the_fixed_bugs_of_odd_kits_stay_fixed() {
+    // #288: with no gap under a heading, a symbol ended on the line its container's box began.
+    let odd = Odd(
+        "kit = 1\nname = \"odd\"\nextends = \"tympan\"\n[box.container]\nheading_gap = 0\n".into(),
+    );
+    let source =
+        b"[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Depot\"\nsymbol = \"store\"\nareas = \"b\"\n\
+                   [box.b]\nlabel = \"Bay\"\n";
+    let file = render_in(source, Want::Svg, Some(&odd))
+        .artifact
+        .expect("a file");
+    let subject = Subject::in_kit(source, &odd).expect("an ok figure");
+    assert_eq!(detect(&subject, &file), Vec::<String>::new());
 }

@@ -151,7 +151,7 @@ for with `text = "<name>"`.
 | `stroke` | length, 0 or more | yes | | Border width, inside the box |
 | `padding` | insets, 0 or more | yes | | Between border and content. A shape asks a least padding, which the fault names; a round corner asks at least about 0.29 of `radius - stroke` (K009) |
 | `color` | colour role | no | the theme's `neutral` | The colour of a box that names none |
-| `heading_gap` | length, 0 or more | no | 0 | Between a container's heading and its grid |
+| `heading_gap` | length, 0 or more | no | 0 | Between a container's heading and its grid; at least 4 where the heading has a symbol |
 | `shape` | `rectangle`, `cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud` | no | `rectangle` | The outline. A container is a rectangle |
 
 ### `[edge.<name>]`
@@ -189,6 +189,30 @@ How a sequence diagram is spaced. The table and each key may be left out.
 
 Words are set in `text.edge`, lines take the stroke, corner and head of `edge.default`, and a
 reply the dash of `edge.dashed`.
+
+### `[table]`
+
+The sizes of a box with `table` ([the figure format, "`table`"](figure.md#table)). Neither the
+table nor any key is required. **A key that is absent has the standard value below**; the built-in
+kit states none. Every key is a length.
+
+| Key | Range | Standard | Meaning |
+|---|---|---|---|
+| `head` | an even whole number above 0 | 34 | Height of the head |
+| `row` | an even whole number, at least `spacing.lane_pitch` | 26, or `lane_pitch` to the next even number where that is more | Height of a row |
+| `inset` | a whole number, 0 or more | 6 | Above the first row and below the last |
+| `padding` | 0 or more | 14 | Between the border and the words, left and right |
+| `column_gap` | 0 or more | 18 | Between the names and the types |
+| `key_gap` | 0 or more | 14 | Between the types and the keys |
+| `head_size` | above 0 | 16 | Size of the head's words, set as `[text.box]` |
+| `name_size` | above 0 | 15 | Size of a row's name, set as `[text.edge]` |
+| `type_size` | above 0 | 14 | Size of its type, set as `[text.note]` |
+| `key_size` | above 0 | 11 | Size of `PK` and `UQ`, set as `[text.group]` with half its tracking |
+
+The heights are whole, so every edge of a row and every baseline is on a whole pixel at one and at
+two pixels to a unit. The head is the box's `solid` with words in `paper`; names are `ink`, types
+`muted`, keys the box's `text`; the rows stand on `paper`. The border and its radius are those of
+`[box.plain]`, the radius at most three eighths of `head`.
 
 ### `[theme.<name>]`
 
@@ -309,7 +333,7 @@ that reads too faintly, in every theme:
 | Each role's `line` on paper | 3 to 1; `panel`, which draws gridlines, is not measured |
 
 It also draws a specimen: a figure with a box in every colour, every box style, text role and
-symbol, a container, and an edge in every edge style, checked like any figure. With
+symbol, a container, a table, and an edge in every edge style, checked like any figure. With
 `-o OUT.svg` or `-o OUT.png` it writes `OUT.toml`, the specimen, which the report's lines point
 into, and one picture to a theme, `OUT.light.png` and so on. `ok` is false, and no picture is
 written, when the kit has a fault or cannot draw its specimen; `--deny-warnings` makes a warning
