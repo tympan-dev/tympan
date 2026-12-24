@@ -112,17 +112,19 @@ for dash, gap, dash is solid.
 | `diamond`, `hollow-diamond` | composition, aggregation |
 | `circle`, `hollow-circle` | a dot |
 | `cross` | an X: refused, lost |
-| `cf-one`, `cf-many`, `cf-one-required`, `cf-many-required` | crow's foot, D2's names |
+| `cf-one`, `cf-many`, `cf-one-required`, `cf-many-required` | crow's foot, D2's names: zero or one, zero or many, exactly one, one or many |
 | `none` | no head; the default at `from` |
 
 `to_head = "none"` is a plain line, `from_head = "triangle"` a two-way one. There is no
 `direction = "both"`: one way to say a thing.
 
-D2's `box` is left out. A stroke across the line is `cf-one`.
+D2's `box` is left out.
 
-**Every head fits the box of its style's triangle** (6 strokes long, 5 wide). Layout therefore
-reserves the same room whatever the head, and the checker's mark is that box or less. A crow's
-foot with its bar is small at this size; a kit that wants larger heads sets `head_length`.
+**Every head fits the box of its style's triangle** (6 strokes long, 5 wide). The two
+crow's feet that allow zero are longer, by five twelfths: their ring stands behind the bar or the
+foot. Layout reserves the room of the head that is drawn, and the checker's mark is its box or
+less. A crow's foot with its bar is small at this size; a kit that wants larger heads sets
+`head_length`.
 
 ### Shapes
 
@@ -281,3 +283,4 @@ None that blocks acceptance.
   owner sees the gallery before and after before it is merged.
 - 2026-12-24: Implementation complete: hues, line styles, heads, shapes and end labels are on
   `main` (#86, #92, #124, #274). A parallelogram is #233.
+- 2026-12-24: `cf-one` and `cf-many` have a ring and are longer for it (#88).

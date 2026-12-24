@@ -180,7 +180,9 @@ Edges are numbered from 0 in the order written.
 
 `label_at` and `label_offset` need a `label`. A head is `none`, `triangle`, `open`,
 `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`,
-`cf-many`, `cf-one-required` or `cf-many-required`.
+`cf-many`, `cf-one-required` or `cf-many-required`. The last four are crow's feet: zero or one (a
+bar and a ring), zero or many (a foot and a ring), exactly one (two bars), one or many (a foot and
+a bar).
 
 ## `[[allow]]`
 
