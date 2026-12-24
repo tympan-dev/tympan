@@ -586,9 +586,11 @@ fn lines_of_two_colours_with_labels_may_not_start_as_one() {
 
 #[test]
 fn one_head_of_a_trunk_drawn_twice_is_excused_and_no_other() {
+    // Two boxes to the left of a third, both told to arrive in the middle of its left side.
     let source = FORK
-        .replace("label = \"one\"\n", "trunk = \"t\"\n")
-        .replace("label = \"two\"\n", "trunk = \"t\"\n")
+        .replace("a b\n. c\n", "a b\nc b\n")
+        .replace("label = \"one\"\n", "to_port = \"w\"\ntrunk = \"t\"\n")
+        .replace("label = \"two\"\n", "to_port = \"w\"\ntrunk = \"t\"\n")
         .replace("from = \"a\"\nto = \"c\"", "from = \"c\"\nto = \"b\"");
     let subject = Subject::new(source.as_bytes()).expect("an ok figure");
     let file = render(source.as_bytes(), Want::Svg)
