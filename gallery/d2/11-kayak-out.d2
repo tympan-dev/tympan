@@ -1,0 +1,61 @@
+...@kit
+vars: {d2-config: {layout-engine: tala}}
+direction: down
+title: Taking a kayak out {class: title}
+
+# The kit of the other figures has four hues; these three are the Tympan kit's, mixed the same way.
+classes: {
+  red: {style: {fill: "#FFEDEC"; stroke: "#D02940"; stroke-width: 1; font-color: "#771C25"; font-size: 16; bold: true}}
+  cyan: {style: {fill: "#E3F6F9"; stroke: "#008A99"; stroke-width: 1; font-color: "#094B54"; font-size: 16; bold: true}}
+  pink: {style: {fill: "#FFECF6"; stroke: "#D446A1"; stroke-width: 1; font-color: "#6D1F51"; font-size: 16; bold: true}}
+  to-red: {style: {stroke: "#D02940"; stroke-width: 2; font-color: "#771C25"; font-size: 13; italic: true; bold: false}}
+  to-cyan: {style: {stroke: "#008A99"; stroke-width: 2; stroke-dash: 4; font-color: "#094B54"}}
+
+  pill: {shape: rectangle; width: 180; height: 50; style.border-radius: 25}
+  choice: {shape: diamond; width: 250; height: 110; label.near: center-center}
+  mid: {label.near: center-center}
+}
+
+ask: Ask for a boat {class: [jade; pill]}
+swim: Can you swim? {class: [orange; choice]}
+lesson: "" {class: [card; red; pill]; width: 220; height: 66; style.border-radius: 33
+  t: Book a lesson {class: name; style.font-color: "#771C25"}
+  n: Saturdays at the pool {class: note; width: 160}
+}
+forecast: Tide times {class: [cyan; mid]; shape: cloud; width: 160; height: 96}
+tide: Tide up? {class: [orange; choice]}
+later: Come back later {class: [red; pill]}
+warden: "Warden\nfits your vest" {class: pink; shape: person; width: 90; height: 80}
+log: "" {class: [card; iris]; shape: document; width: 170; height: 80; style.border-radius: 0
+  t: Sign the log {class: [name; iris-t]}
+  n: name and hour {class: note}
+}
+out: Out on the water {class: [jade; pill]}
+
+ask -> swim {class: to-orange}
+swim -> lesson: no {class: to-red}
+swim -> tide: yes {class: to-orange}
+forecast -> tide {class: to-cyan}
+tide -> later: no {class: to-red}
+tide -> log: yes {class: to-iris}
+warden -> log {class: to-iris}
+log -> out {class: to-jade}
+# Positions locked (hand-set coordinates).
+ask.top: 0
+ask.left: 280
+swim.top: 90
+swim.left: 245
+lesson.top: 112
+lesson.left: 580
+forecast.top: 257
+forecast.left: 10
+tide.top: 250
+tide.left: 245
+later.top: 280
+later.left: 580
+warden.top: 410
+warden.left: 45
+log.top: 420
+log.left: 285
+out.top: 435
+out.left: 580

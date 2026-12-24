@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "b78f2ffcc1f089ad",
+        "item:crates/tympan-model/src/diag.rs": "9722d5ae7b24c203",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -259,7 +259,15 @@
         },
         {
           "disposition": "identical",
-          "to": "8ffa835465444b7e",
+          "to": "f9f4b4d9baf7f1a3",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "a series summary gains missing_at_end; no written report is read back"
+        },
+        {
+          "disposition": "identical",
+          "to": "d037f5fc23c85cfa",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

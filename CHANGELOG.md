@@ -11,6 +11,11 @@ on Linux x86_64 only.
   bars a reply closes. Its lines are checked (S025, S026), Mermaid's spellings are answered
   with the line to write, and each fix is tried. A sequence is not drawn yet, so it is never
   `ok` ([#40](https://github.com/tympan-dev/tympan/issues/40)).
+- `by` reads data with one value a row, a series for each value of the column it names.
+  `panels = true` gives each series of a line chart its own plot, on shared scales, headed by
+  its name and last value, up to 16. A mark's note that leaves it no place is offered to be
+  taken out
+  ([#229](https://github.com/tympan-dev/tympan/issues/229)).
 - `tympan COMMAND --help` and `-h` print what a command does, its options and their defaults,
   one example and the exit statuses; an option a command does not take is refused naming the
   command that has it ([#236](https://github.com/tympan-dev/tympan/issues/236)).
@@ -121,6 +126,9 @@ on Linux x86_64 only.
 - A box of a pointed shape keeps its border inside its box at every proportion: a diamond flatter
   than twice as wide as high drew its left and right points past it. Outline joins are round
   ([#92](https://github.com/tympan-dev/tympan/issues/92)).
+- The value beside a series' name says when it is from where the series ends before the chart
+  does; before, it read as the latest. The report counts those rows in `missing_at_end`
+  ([#252](https://github.com/tympan-dev/tympan/issues/252)).
 - A chart's stated `y.from` or `y.to` that the usual ticks miss takes a finer step that holds
   it, where the labels fit; before, the plot ran on past its last label.
 - A name in a line chart no longer lies across the edge of a span's tint where another place is
