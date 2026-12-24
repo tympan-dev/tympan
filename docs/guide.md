@@ -88,10 +88,10 @@ State the page first: `target = { width_px = 830 }` (a README). Without `--forma
 not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. `--theme dark`
 draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
-**Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
-small type (W005), a needless bend (W006), chart levels, colours or points too alike (W007 to W011), a
-word set as math (W012), math without its key (W013), small type at the width asked for (W014), a bar
-value left out (W015), Unix time as numbers (W016), a line off a box's middle (W017) or crowding words (W018). Do **open the PNG**.
+**Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004), small
+type (W005), a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math
+without its key (W013), small type at that width (W014), a bar value left out (W015), Unix time as numbers
+(W016), a line off a box's middle (W017), crowded words (W018) or a doubled total (W019). Do **open the PNG**.
 
 ## Choosing an arrangement
 
@@ -247,7 +247,7 @@ matches nothing is an error (A001), so never add one ahead of time.
 ## Charts and other topics
 
 A figure may be a chart instead of boxes: **line, bar and area charts**, from data in the source or in a `.csv`
-or `.json` file, with series, lines, bands and marks; no stacked areas or scatter yet. Read the topic first.
+or `.json` file, with series, lines, bands and marks; no scatter charts yet. Read the topic first.
 
 | Topic | Read it with |
 |---|---|

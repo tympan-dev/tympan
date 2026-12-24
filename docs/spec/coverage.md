@@ -26,7 +26,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Sequence diagrams | yes | by package | wanted (#40) |
 | Entity-relation tables, UML classes | yes | by hand | tables joined as whole boxes; lines from row to row and classes wanted (#88) |
 | Emphasis, code, lists in boxes | Markdown and code | yes | wanted (#87) |
-| Charts from data (line, bar, area, scatter) | lines, partly | by package | **line, bar, one area and ranges between columns** ([compared](../../gallery/showcase/README.md)); stacked areas and scatter wanted (#230, #231) |
+| Charts from data (line, bar, area, scatter) | lines, partly | by package | **line, bar, area, stacked area and ranges between columns** ([compared](../../gallery/showcase/README.md)); scatter wanted (#230, #231) |
 | Steps and scenarios | yes | by hand | wanted (#89) |
 | Reuse across figures | classes, vars, imports | functions | wanted (#90) |
 | PDF | yes | yes | wanted (#46) |

@@ -549,7 +549,7 @@ fn carried_out(
         report.set_plan(drawn);
     }
     if let Some(chart) = figure.chart() {
-        report.set_charts(vec![tympan_chart::summary(chart)]);
+        report.set_charts(vec![tympan_chart::summary(chart, &placed)]);
     }
     report.set_colors(colors::moves(&figure, &kit));
     if options.geometry {

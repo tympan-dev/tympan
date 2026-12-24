@@ -703,7 +703,7 @@
           "maxItems": 16
         },
         "stack": {
-          "description": "Bar charts only",
+          "description": "Bar and area charts only",
           "type": "boolean"
         },
         "horizontal": {

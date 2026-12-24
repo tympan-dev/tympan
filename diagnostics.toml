@@ -292,7 +292,7 @@ description = "The axis of a bar or an area chart would leave zero out, or is lo
 [G016]
 slug = "leader-over-data"
 severity = "error"
-description = "The line from a series to its name at the right runs over a point of another series or crosses another such line. Set end_label = false on that series and name it in the subtitle, or mark fewer points. This check is tested and not proved."
+description = "The line from a series or a range to its name runs over a point of another series, lies along the line of another, or crosses another such line. Set end_label = false on that series and name it in the subtitle, or mark fewer points. This check is tested and not proved."
 
 [G017]
 slug = "off-outline"
@@ -433,3 +433,8 @@ description = "A straight line between two boxes meets one of them in the middle
 slug = "crowded-words"
 severity = "warning"
 description = "A line crowds words that are not its own. The title and the heading of a container belong to no line, so a leg, a bend or a head nearer to them than the clearance of the kit warns. A label of an edge warns when another line is as near to it as its own or nearer, since a reader gives words to the nearest line. Words inside a box and the words of a chart are not judged. The message says how far to move which way, the other line for a label of an end, which has no offset; a fix is offered only when it was tried and left no edge with more bends, the canvas no larger and no more crossings."
+
+[W019]
+slug = "counted-twice"
+severity = "warning"
+description = "In every row of a stack of three series or more, one series is exactly the sum of all the others. It is most likely their total, which a stack counts twice: its top is then twice the total. Take the series out, since the top of the stack is the total already. Nothing is said where fewer than two of the others are ever other than zero, or where a value is missing."

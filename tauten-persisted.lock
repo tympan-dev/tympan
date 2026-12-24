@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "e5844d526c0c1d05",
+        "item:crates/tympan-model/src/diag.rs": "09f278d29c4546e0",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -283,7 +283,15 @@
         },
         {
           "disposition": "identical",
-          "to": "6af556094e2ddc44",
+          "to": "a349f771b50b370b",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "a chart's summary gains named_at_right, left out when empty; W019 is a new code"
+        },
+        {
+          "disposition": "identical",
+          "to": "e219ae95fa555de3",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],
@@ -291,7 +299,7 @@
         },
         {
           "disposition": "identical",
-          "to": "9b690a257ddc9243",
+          "to": "28f9dc24303fa052",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],
