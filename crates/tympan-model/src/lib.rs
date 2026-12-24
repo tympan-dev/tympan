@@ -39,5 +39,6 @@ pub mod kit;
 pub mod near;
 pub mod outline;
 pub mod placed;
+pub mod plan;
 pub mod span;
 pub mod text;

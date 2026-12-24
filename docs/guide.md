@@ -246,14 +246,14 @@ matches nothing is an error (A001), so never add one ahead of time.
 
 ## Charts and other topics
 
-A figure may be a chart instead of boxes: **line and bar charts**, from data written in the source or in
-a `.csv` or `.json` file, with series, reference lines, bands and marks. Area and scatter charts are not
-here yet. Read the topic before you write one.
+A figure may be a chart instead of boxes: **line and bar charts**, from data in the source or in a `.csv` or
+`.json` file, with series, reference lines, bands and marks; no area or scatter charts yet. Read the topic first.
 
 | Topic | Read it with |
 |---|---|
 | Charts | `tympan guide charts` |
 | Math | `tympan guide math` |
+| Drawing it in another app (`check --plan`) | `tympan guide plan` |
 
 ## In Markdown
 

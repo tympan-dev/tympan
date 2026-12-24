@@ -10,7 +10,8 @@
 //!   with none shown must succeed.
 //! * ` ```json NAME ` is part of the report of `check NAME`.
 //!
-//! Any other kind of block is an error.
+//! Any other kind of block is an error. The directory holds one file more, `board/Board.ttf`, a
+//! font.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,11 +22,12 @@ use serde_json::Value;
 const GUIDE: &str = include_str!("../../../docs/guide.md");
 
 /// The main guide and each topic: the name that prints it, its text and the most lines it has.
-const PARTS: [(&str, &str, usize); 4] = [
+const PARTS: [(&str, &str, usize); 5] = [
     ("", GUIDE, 270),
     ("charts", include_str!("../../../docs/guide/charts.md"), 150),
     ("kit", include_str!("../../../docs/guide/kit.md"), 150),
     ("math", include_str!("../../../docs/guide/math.md"), 150),
+    ("plan", include_str!("../../../docs/guide/plan.md"), 150),
 ];
 
 struct Block {
@@ -187,7 +189,11 @@ fn session(name: &str, text: &'static str) {
     if dir.exists() {
         fs::remove_dir_all(&dir).unwrap();
     }
-    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(dir.join("board")).unwrap();
+    // The font of the app that the topic on plans speaks of.
+    let font = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../kits/tympan/fonts/SpaceGrotesk-Variable.ttf");
+    fs::copy(font, dir.join("board/Board.ttf")).unwrap();
     let found = blocks(text);
     assert!(!found.is_empty(), "{name} has no example");
     for block in found {
@@ -273,7 +279,7 @@ fn the_binary_prints_each_part_and_the_main_guide_names_the_topics() {
     }
     let (succeeded, printed) = tympan(here, &["guide", "nothing"], None);
     assert!(
-        !succeeded && printed.contains("Topics: charts, kit, math."),
+        !succeeded && printed.contains("Topics: charts, kit, math, plan."),
         "{printed}"
     );
 }

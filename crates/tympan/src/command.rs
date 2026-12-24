@@ -17,16 +17,18 @@ use crate::{kit, markdown, themes};
 /// The authoring guide, carried in the binary so that it is there wherever Tympan is.
 const GUIDE: &str = include_str!("../../../docs/guide.md");
 
-const SCHEMAS: [(&str, &str); 2] = [
+const SCHEMAS: [(&str, &str); 3] = [
     ("figure", include_str!("../../../schema/figure-v1.json")),
     ("kit", include_str!("../../../schema/kit-v1.json")),
+    ("plan", include_str!("../../../schema/plan-v1-draft.json")),
 ];
 
 /// The guide's further parts, each read by name.
-const TOPICS: [(&str, &str); 3] = [
+const TOPICS: [(&str, &str); 4] = [
     ("charts", include_str!("../../../docs/guide/charts.md")),
     ("kit", include_str!("../../../docs/guide/kit.md")),
     ("math", include_str!("../../../docs/guide/math.md")),
+    ("plan", include_str!("../../../docs/guide/plan.md")),
 ];
 
 /// What goes to standard output, and the exit status.
@@ -90,7 +92,7 @@ fn schema(format: &str) -> Printed {
     refused(
         "",
         Code::S019,
-        format!("There is no schema of '{format}'. Formats: figure, kit."),
+        format!("There is no schema of '{format}'. Formats: figure, kit, plan."),
     )
 }
 
@@ -205,7 +207,11 @@ fn carry_out(job: &Job) -> Printed {
     };
     let options = Options {
         theme: &job.theme,
-        want: wanted(job.output),
+        want: if job.plan {
+            Want::Plan
+        } else {
+            wanted(job.output)
+        },
         geometry: job.geometry,
     };
     let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });

@@ -69,6 +69,18 @@ fn against(root: &Value, schema: &Value, value: &Value, at: &str) -> Result<(), 
                     }
                 }
             }
+            "anyOf" => {
+                let tried: Vec<_> = want
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|one| against(root, one, value, at))
+                    .collect();
+                if !tried.iter().any(Result::is_ok) {
+                    let why: Vec<_> = tried.into_iter().filter_map(Result::err).collect();
+                    return Err(why.join("; or "));
+                }
+            }
             "items" => {
                 for (i, item) in value.as_array().into_iter().flatten().enumerate() {
                     against(root, want, item, &format!("{at}[{i}]"))?;

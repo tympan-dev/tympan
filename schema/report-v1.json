@@ -201,6 +201,21 @@
         "additionalProperties": false
       }
     },
+    "plan": {
+      "description": "Asked for with --plan: null unless the report is ok. What is inside is described by the schema it names, a draft until that says otherwise.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "schema": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema"
+      ]
+    },
     "changes": {
       "type": [
         "object",

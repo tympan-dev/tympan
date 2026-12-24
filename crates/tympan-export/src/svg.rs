@@ -109,6 +109,59 @@ pub fn svg(
     Ok(out.into_bytes())
 }
 
+/// Some entries of a drawing as a small SVG of their own, transparent and on one line, whose
+/// `viewBox` is `view`, so that every coordinate is the one the whole file has
+/// ([plan RFC, "What each kind of step holds"]).
+///
+/// # Errors
+///
+/// As [`svg`].
+///
+/// [plan RFC, "What each kind of step holds"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-drawing-plan.md#what-each-kind-of-step-holds
+pub fn artwork(
+    ops: &[Op],
+    view: Rect,
+    outlines: &dyn Outlines,
+    prefix: &str,
+) -> Result<String, SvgError> {
+    let mut writer = Writer {
+        outlines,
+        prefix: id_prefix(prefix),
+        defs: String::new(),
+        body: String::new(),
+        glyphs: BTreeMap::new(),
+        gradients: Vec::new(),
+    };
+    for op in ops {
+        writer.op(op)?;
+    }
+    let (w, h) = (decimal(width(view)), decimal(height(view)));
+    let defs = match writer.defs.as_str() {
+        "" => String::new(),
+        defs => format!("<defs>{defs}</defs>"),
+    };
+    let whole = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" \
+         viewBox=\"{} {} {w} {h}\">{defs}{}</svg>",
+        decimal(view.x0),
+        decimal(view.y0),
+        writer.body
+    );
+    Ok(whole.replace('\n', ""))
+}
+
+/// Path data for a filled outline, in scene units.
+#[must_use]
+pub fn outline_data(path: &[PathCommand]) -> String {
+    path_data(path, pair)
+}
+
+/// `#rrggbb`.
+#[must_use]
+pub fn hex_color(color: Rgb8) -> String {
+    hex(color)
+}
+
 /// What tells one definition of a glyph from another: its cut, itself, and where it is fitted
 /// the size, its height over the baseline, and whether it takes the lowercase line.
 type Defined = (FontInstance, u16, Option<(i32, i32, bool)>);

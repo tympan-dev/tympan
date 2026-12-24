@@ -329,6 +329,11 @@ slug = "stale-embed"
 severity = "error"
 description = "An image a Markdown file embeds, or the markup around it, is missing or does not match the figure's source, kit and this Tympan. Run tympan md render on the Markdown file and commit what it writes."
 
+[X004]
+slug = "no-plan"
+severity = "error"
+description = "A drawing plan was asked for with --plan, and the figure holds something a plan has no step for, which the message names. The figure itself passed its checks. A chart has no plan: another app shows it as a picture, which tympan render writes. Nothing is ever left out of a plan silently."
+
 [M001]
 slug = "bad-marker"
 severity = "error"
