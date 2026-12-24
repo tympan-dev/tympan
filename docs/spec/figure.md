@@ -176,13 +176,16 @@ units; it is checked where it lands, and a mark moved far from its point gets a 
 In a label `{y}` is replaced by the value (of a level, range or mark), and in a mark's label or
 note `{x}` by its place on the x axis. `{x}` on a line or a band is refused.
 
-A bar chart takes three more: `stack`, `horizontal` and `values`, each true or false.
+A bar chart takes three more: `stack`, `horizontal` and `values`, each true or false. An area
+chart takes `stack`.
 
 A range between two columns is drawn in a line chart without `panels` or `by`, and its columns
 are part of what the y axis holds. A row without both ends is a gap, a low end above its high one
 is S021, and two ranges that lie over one another are S013. Two numbers in quotes are numbers.
 
-An area chart draws one series, filled to zero. It takes no `bands` (S013), which the fill would
+An area chart draws one series, filled to zero, or with `stack = true` several, each on the sum of
+those before it. A stack has no `marks` (S013), and a value that is missing or below zero is S021:
+an empty cell may mean zero, and only the author knows. An area takes no `bands` (S013), which the fill would
 hide, and its axis holds zero: a `from` above it, a `to` below it and a log scale are G015.
 
 The x of a line or an area chart is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,

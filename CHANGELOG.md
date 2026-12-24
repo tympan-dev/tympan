@@ -7,6 +7,13 @@ on Linux x86_64 only.
 
 ### Added
 
+- `stack = true` with `kind = "area"` piles several series up to a whole. Each name stands in its
+  layer, or at the right where the layer is too thin, which the report tells in
+  `named_at_right`. A value that is missing or below zero is refused (S021)
+  ([#230](https://github.com/tympan-dev/tympan/issues/230)).
+- W019 warns when one series of a stack, of bars or of areas, is in every row the sum of all the
+  others: a total, counted twice
+  ([#230](https://github.com/tympan-dev/tympan/issues/230)).
 - `bands = [{ y = ["low", "high"] }]` draws the range between two columns of the data under the
   lines of a chart, such as a forecast's. The axis holds both columns, a row without both ends is
   a gap, and the name stands inside the range where there is room

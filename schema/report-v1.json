@@ -157,6 +157,13 @@
               "additionalProperties": false
             }
           },
+          "named_at_right": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The columns of a stack of areas whose layers have no place high enough for their names, which stand at the right."
+          },
           "tested_only": {
             "type": "array",
             "items": {

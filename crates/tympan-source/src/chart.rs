@@ -158,6 +158,9 @@ pub(crate) fn chart(
     if kind == Some(Kind::Bar) {
         keys.extend(["stack", "horizontal", "values"]);
     }
+    if kind == Some(Kind::Area) {
+        keys.push("stack");
+    }
     if kind == Some(Kind::Line) {
         keys.extend(["by", "panels", "columns"]);
     }
@@ -167,6 +170,9 @@ pub(crate) fn chart(
         bars.stack = flag(sink, &table, "stack").unwrap_or(bars.stack);
         bars.horizontal = flag(sink, &table, "horizontal").unwrap_or(bars.horizontal);
         bars.values = flag(sink, &table, "values").unwrap_or(bars.values);
+    }
+    if kind == Some(Kind::Area) {
+        bars.stack = flag(sink, &table, "stack").unwrap_or(false);
     }
     let subtitle = table.string(sink, "subtitle");
     let data = data(sink, &table, files);
@@ -291,8 +297,19 @@ pub(crate) fn chart(
         );
         return None;
     }
-    if kind == Kind::Area && !alone(sink, &table, &drawn, bands.first(), spans.first()) {
-        return None;
+    if kind == Kind::Area {
+        if !alone(
+            sink,
+            &table,
+            (&drawn, bars.stack),
+            bands.first(),
+            spans.first(),
+        ) {
+            return None;
+        }
+        if bars.stack && whole && !piled(sink, &table, &data, &drawn, marks.first()) {
+            return None;
+        }
     }
     whole.then(|| Chart {
         panels,
@@ -317,11 +334,66 @@ pub(crate) fn chart(
     })
 }
 
+/// Whether the series can be piled into a stack: two rows at least, a value of zero or more in
+/// each of them, and no point to mark, since the top of a layer is a sum and not its value.
+fn piled(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    series: &[Series],
+    mark: Option<&Mark>,
+) -> bool {
+    if let Some(mark) = mark {
+        let (path, at) = (&mark.label.path, mark.label.span);
+        sink.error(Code::S013, table.id.as_deref(), Some(path), at, || {
+            format!(
+                "{path}: a stack has no marks: the top of a layer is a sum, not the value of its \
+                 series."
+            )
+        });
+        return false;
+    }
+    for one in series {
+        let named = &one.column;
+        if one.values.len() < 2 {
+            let message = format!(
+                "{}: a stack of areas runs from row to row, and {} has one. Use kind = \"bar\".",
+                named.path, data.place
+            );
+            sink.error(
+                Code::S013,
+                table.id.as_deref(),
+                Some(&named.path),
+                named.span,
+                || message,
+            );
+            return false;
+        }
+        for (row, value) in one.values.iter().enumerate() {
+            let (text, why) = match value {
+                None => (
+                    String::new(),
+                    "is missing, and a stack needs every value: write 0 if there was none, or \
+                     take the row or the column out",
+                ),
+                Some(v) if v.parts() < 0 => (
+                    v.written(v.places()),
+                    "is below zero, which a stack has no place for: draw lines, or stacked bars",
+                ),
+                Some(_) => continue,
+            };
+            bad_cell(sink, table, data, named, row, &text, why);
+            return false;
+        }
+    }
+    true
+}
+
 /// Whether an area has the chart to itself: one series, and no tint that its fill would hide.
 fn alone(
     sink: &mut Sink,
     table: &Table<'_, '_>,
-    series: &[Series],
+    (series, stack): (&[Series], bool),
     band: Option<&Band>,
     span: Option<&Stretch>,
 ) -> bool {
@@ -329,11 +401,11 @@ fn alone(
         sink.error(Code::S013, table.id.as_deref(), Some(path), at, || message);
         false
     };
-    if let Some(second) = series.get(1) {
+    if let Some(second) = series.get(1).filter(|_| !stack) {
         let (path, at) = (&second.column.path, second.column.span);
         let message = format!(
             "{path}: areas of several series hide one another, so kind = \"area\" draws one. \
-             Take `kind` out to draw lines."
+             Set `stack = true` if they add up to a whole, or take `kind` out to draw lines."
         );
         return refuse(path, at, message);
     }

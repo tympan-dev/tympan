@@ -12,8 +12,8 @@ use super::{At, FINE_LINE, GRID, Obstacles, Set, Sheet, Spot, U, down, grown};
 
 /// An unbroken run of a range: its upper edge and its lower, a point of each at every row.
 pub(super) struct Run {
-    upper: Vec<Point>,
-    lower: Vec<Point>,
+    pub(super) upper: Vec<Point>,
+    pub(super) lower: Vec<Point>,
 }
 
 /// The unbroken runs of a range: a row without both its ends breaks it.
@@ -75,7 +75,7 @@ impl Run {
 
     /// The highest and the lowest y that are inside the range all the way from `left` to
     /// `right`; `None` where the run does not reach that far.
-    fn room(&self, left: i32, right: i32) -> Option<(i32, i32)> {
+    pub(super) fn room(&self, left: i32, right: i32) -> Option<(i32, i32)> {
         let (first, last) = (self.upper.first()?.x, self.upper.last()?.x);
         if left < first || right > last {
             return None;
@@ -87,7 +87,7 @@ impl Run {
 }
 
 /// The heights of an edge at its points between `left` and `right` and at both of those.
-fn over(edge: &[Point], left: i32, right: i32) -> impl Iterator<Item = i32> + '_ {
+pub(super) fn over(edge: &[Point], left: i32, right: i32) -> impl Iterator<Item = i32> + '_ {
     let from = edge.partition_point(|p| p.x < left);
     let to = edge.partition_point(|p| p.x <= right);
     let inside = edge.get(from..to).unwrap_or_default();
@@ -142,6 +142,46 @@ pub(super) fn name_place(
                     sheet.free_by(lines, &[spot], area, (clearance, air))
                 })
             })
+    })
+}
+
+/// Where the name of a range that ends early stands when there is no room in it: beside its end,
+/// or else over or under it, as near its end as may be. It needs no leader there.
+pub(super) fn beside(
+    sheet: &Sheet<'_>,
+    lines: &Obstacles,
+    set: &Set,
+    runs: &[Run],
+    area: Rect,
+    clearance: i32,
+) -> Option<(i32, i32)> {
+    let last = runs.last()?;
+    let (first, end) = (last.upper.first()?.x, last.end()?);
+    let ink = set.line.unfitted;
+    let tall = ink.y1.saturating_sub(ink.y0);
+    let air = 6 * U;
+    let level = end.y.saturating_sub(tall >> 1).saturating_sub(ink.y0);
+    let after = [(end.x.saturating_add(10 * U), level)].into_iter();
+    let from = end.x.saturating_sub(set.width() >> 1);
+    let steps = from.saturating_sub(first).max(0).div_euclid(4 * U);
+    let along = (0..=steps).flat_map(|n| {
+        let x = down(from.saturating_sub(n.saturating_mul(4 * U)));
+        let (left, right) = (x.saturating_add(ink.x0), x.saturating_add(ink.x1));
+        let top = over(&last.upper, left, right).min().unwrap_or(end.y);
+        let foot = over(&last.lower, left, right).max().unwrap_or(end.y);
+        [
+            (x, down(top.saturating_sub(air).saturating_sub(ink.y1))),
+            (x, down(foot.saturating_add(air + U).saturating_sub(ink.y0))),
+        ]
+    });
+    after.chain(along).find(|&(x, y)| {
+        let spot = Spot {
+            set,
+            at: At::Left,
+            x,
+            y,
+        };
+        sheet.free_by(lines, &[spot], area, (clearance, air.saturating_sub(U)))
     })
 }
 

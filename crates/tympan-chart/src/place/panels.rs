@@ -100,6 +100,7 @@ impl Panel {
             inner: self.inner(),
             bands: &self.bands,
             edges: &[],
+            stack: &[],
             canvas,
             across,
         }

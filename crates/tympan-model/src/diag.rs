@@ -222,6 +222,7 @@ codes! {
     W016 = Taste 16 "Numbers along x that look like Unix time.";
     W017 = Taste 17 "A straight line off the middle of a box.";
     W018 = Taste 18 "A line crowds words that are not its own.";
+    W019 = Taste 19 "A total stacked on its own parts.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -792,7 +793,7 @@ pub struct Geometry {
 /// [charts RFC, "Report and codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#report-and-codes
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct ChartSummary {
-    /// `line` or `bar`.
+    /// `line`, `bar` or `area`.
     pub kind: String,
     /// Its id.
     pub id: String,
@@ -800,6 +801,10 @@ pub struct ChartSummary {
     pub rows: usize,
     /// Its series, in source order.
     pub series: Vec<SeriesSummary>,
+    /// The columns of a stack of areas whose layers have no place high enough for their names,
+    /// which stand at the right.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub named_at_right: Vec<String>,
     /// The codes of this chart that no theorem stands behind yet.
     pub tested_only: Vec<Code>,
 }
