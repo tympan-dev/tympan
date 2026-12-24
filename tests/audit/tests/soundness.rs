@@ -374,10 +374,19 @@ fn the_corpus_has_no_overlap() {
 
 #[test]
 fn generated_figures_that_pass_have_no_overlap() {
+    generated(generate::numbered, setting("AUDIT_FIGURES", 4000), 8);
+}
+
+#[test]
+fn generated_figures_with_tables_that_pass_have_no_overlap() {
+    generated(generate::tabled, setting("AUDIT_FIGURES", 4000) / 2, 8);
+}
+
+/// Looks at `count` figures of `write`, of which at least one in `share` passes.
+fn generated(write: fn(u64, u64) -> String, count: u64, share: u64) {
     let seed = setting("AUDIT_SEED", 28);
-    let count = setting("AUDIT_FIGURES", 4000);
     let looked = parallel(count as usize, |i| {
-        let source = generate::numbered(seed, i as u64);
+        let source = write(seed, i as u64);
         let width = Rng(i as u64)
             .chance(35)
             .then(|| 200 + Rng(!(i as u64)).below(1400) as u32);
@@ -397,7 +406,7 @@ fn generated_figures_that_pass_have_no_overlap() {
             if std::env::var_os("AUDIT_ALL").is_some() {
                 eprintln!("fault {seed} {i} {fault}");
             }
-            let source = generate::numbered(seed, i as u64);
+            let source = write(seed, i as u64);
             match KNOWN.iter().find(|k| (k.matches)(&source, fault)) {
                 Some(k) => *known.entry(k.issue).or_default() += 1,
                 None => {
@@ -424,7 +433,7 @@ fn generated_figures_that_pass_have_no_overlap() {
     }
     assert!(new.is_empty(), "seed {seed}\n{report}");
     assert!(
-        ok * 8 > count,
+        ok * share > count,
         "only {ok} of {count} figures pass: the test has gone blind"
     );
 }

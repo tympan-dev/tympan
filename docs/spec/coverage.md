@@ -23,7 +23,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Labels at the ends of a line | yes | yes | **yes** |
 | Hues | themes and any colour | any colour | **eight** and slate, contrast and distinctness tested; a kit adds more |
 | Sequence diagrams | yes | by package | wanted (#40) |
-| Entity-relation tables, UML classes | yes | by hand | wanted (#88) |
+| Entity-relation tables, UML classes | yes | by hand | tables joined as whole boxes; lines from row to row and classes wanted (#88) |
 | Emphasis, code, lists in boxes | Markdown and code | yes | wanted (#87) |
 | Charts from data (line, bar, area, scatter) | lines, partly | by package | **line and bar** ([compared](../../gallery/showcase/README.md)); area and scatter wanted (#230, #231) |
 | Steps and scenarios | yes | by hand | wanted (#89) |

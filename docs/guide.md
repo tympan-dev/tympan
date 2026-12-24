@@ -68,7 +68,7 @@ lane = "below"
 | Table | Keys |
 |---|---|
 | `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `math` (math between `$`: `tympan guide math`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_px`: the page's pixels, W014 if type is small there; with `min_px`, or on paper `width_mm` and `min_pt`: G011) |
-| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`), `style`, `text` |
+| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
 | `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
 

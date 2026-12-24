@@ -225,6 +225,7 @@ fn specimen(kit: &Kit) -> String {
         row(&mut areas, &ids);
     }
     row(&mut areas, &["group".to_owned(), "group".to_owned()]);
+    row(&mut areas, &["rows".to_owned(), "rows".to_owned()]);
     // One pair of boxes to each edge style.
     let edges: Vec<&str> = std::iter::once("default")
         .chain(kit.edge_styles.keys().map(|n| n.as_str()))
@@ -249,6 +250,11 @@ fn specimen(kit: &Kit) -> String {
     source.push_str("\n[box.group]\nlabel = \"a container\"\nareas = \"g0 g1\"\n");
     boxes.push(("g0".to_owned(), "label = \"one\"\n".to_owned()));
     boxes.push(("g1".to_owned(), "label = \"two\"\n".to_owned()));
+    let rows = "id: integer PK\nname: text unique\n... 2 more columns";
+    boxes.push((
+        "rows".to_owned(),
+        format!("label = \"a table\"\ntable = '''\n{rows}\n'''\n"),
+    ));
     for (id, keys) in &boxes {
         source.push_str(&format!("\n[box.{id}]\n{keys}"));
     }

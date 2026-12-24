@@ -566,7 +566,7 @@ fn of_container(subject: &Subject, name: &Name) -> &'static str {
 /// The box whose caption this is.
 fn owner(what: &ItemRef) -> Option<&Name> {
     match what {
-        ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => Some(name),
+        ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) | ItemRef::Row(name, ..) => Some(name),
         _ => None,
     }
 }

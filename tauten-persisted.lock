@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "9722d5ae7b24c203",
+        "item:crates/tympan-model/src/diag.rs": "0ccb86195c47d9f9",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -272,6 +272,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Two source codes, S025 and S026, are named among the constants; nothing of the report's serialised shape changes (#40)."
+        },
+        {
+          "disposition": "identical",
+          "to": "0ef7dff21b158e0d",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "A new diagnostic code only (S027); no field or key of the report changed (#88)."
         }
       ]
     }

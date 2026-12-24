@@ -373,6 +373,11 @@ fn line(line: &str) -> Result<Read<'_>, Refusal> {
         }
         return Ok(Read::Rest(line));
     }
+    // A name between quotation marks, as SQL writes one.
+    if let Some((name, after)) = line.strip_prefix('"').and_then(|l| l.split_once('"')) {
+        let after = after.trim_start();
+        return colon_line(line, name, after.strip_prefix(':').unwrap_or(after));
+    }
     // The colon of a constraint or of a comment ends no name.
     let own = line.find(['{', '"']).unwrap_or(line.len());
     let colon = line.get(..own).and_then(|own| own.split_once(':'));
@@ -397,19 +402,26 @@ fn colon_line<'a>(line: &'a str, name: &'a str, after: &'a str) -> Result<Read<'
     if name.is_empty() {
         return Err(unreadable(line));
     }
-    if name.contains(char::is_whitespace) {
-        let joined = name.split_whitespace().collect::<Vec<_>>().join("_");
+    // A dot would give two things one id: a report calls the type of `due` `due.type`.
+    let parts = name.split(|c: char| c.is_whitespace() || matches!(c, '.' | '"'));
+    let parts: Vec<&str> = parts.filter(|part| !part.is_empty()).collect();
+    if parts.is_empty() {
+        return Err(unreadable(line));
+    }
+    if line.starts_with('"') || parts.concat() != name {
+        let joined = parts.join("_");
         let one = Said {
             name: &joined,
             ..row
         };
-        return Err(answer(
-            "name",
-            &one,
-            &words,
-            |to| format!("The name of a row is one word: write `{to}`."),
-            "Write each name as one word",
-        ));
+        let advice = |to: &str| {
+            format!(
+                "The name of a row is one word without a dot or quotation marks, because \
+                 `box.row.type` names the type of a row: write `{to}`."
+            )
+        };
+        let title = "Write each name as one word";
+        return Err(answer("name", &one, &words, advice, title));
     }
     if words.kind.is_empty() {
         return Err(no_type(name, &row));
@@ -513,6 +525,13 @@ fn bare_line(line: &str) -> Result<Read<'_>, Refusal> {
         let advice = |to: &str| format!("A colon ends the name of a row: write `{to}`.");
         ("colon", advice, "Write a colon after each name")
     };
+    if name.contains(['.', '"']) {
+        // Read again as if it had its colon, which says what is wrong with the name.
+        return Err(match colon_line(line, name, after) {
+            Err(refusal) => refusal,
+            Ok(_) => unreadable(line),
+        });
+    }
     Err(answer(kind, &row, &words, advice, title))
 }
 

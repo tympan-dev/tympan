@@ -40,16 +40,17 @@ fn figures() -> Vec<(String, Vec<u8>)> {
     let mut figures = passing();
     let seed = setting("AUDIT_SEED", 28);
     let wanted = setting("AUDIT_PIXEL_FIGURES", 16) as usize;
-    let more = (0..)
-        .map(|i| {
-            (
-                format!("generated {seed}/{i}"),
-                generate::numbered(seed, i).into_bytes(),
-            )
-        })
-        .filter(|(_, source)| render(source, Want::Svg).report.ok())
-        .take(wanted);
-    figures.extend(more);
+    let kinds: [(&str, fn(u64, u64) -> String); 2] = [
+        ("generated", generate::numbered),
+        ("generated tables", generate::tabled),
+    ];
+    for (kind, write) in kinds {
+        let more = (0..)
+            .map(|i| (format!("{kind} {seed}/{i}"), write(seed, i).into_bytes()))
+            .filter(|(_, source)| render(source, Want::Svg).report.ok())
+            .take(wanted);
+        figures.extend(more);
+    }
     figures
 }
 

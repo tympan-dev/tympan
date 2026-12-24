@@ -38,6 +38,9 @@ impl Column {
     }
 }
 
+/// A word as it is written, and the type it is set in.
+type Said<'a> = (RowPart, Located<String>, &'a TextStyle);
+
 /// One word of a line, and which one it is.
 struct Word {
     part: RowPart,
@@ -100,7 +103,7 @@ fn set_line(
 ) -> Option<SetLine> {
     let name = line.name();
     let style = &kit.table;
-    let (rest, words): (bool, Vec<(RowPart, Located<String>, &TextStyle)>) = match line {
+    let (rest, words): (bool, Vec<Said<'_>>) = match line {
         TableLine::Row(row) => {
             let keys = Located::new(row.keys().to_owned(), name.span, name.path.clone());
             let words = vec![
