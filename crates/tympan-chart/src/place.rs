@@ -251,6 +251,17 @@ impl Sheet<'_> {
     /// Whether these labels stay in `area`, keep `clearance` from the labels already placed and
     /// stand clear of every line drawn.
     fn free(&self, lines: &Obstacles, texts: &[Spot<'_>], area: Rect, clearance: i32) -> bool {
+        self.free_by(lines, texts, area, (clearance, EASE))
+    }
+
+    /// [`Sheet::free`], keeping `ease` from the lines.
+    fn free_by(
+        &self,
+        lines: &Obstacles,
+        texts: &[Spot<'_>],
+        area: Rect,
+        (clearance, ease): (i32, i32),
+    ) -> bool {
         texts.iter().map(Spot::ink).all(|r| {
             r.x0 >= area.x0
                 && r.y0 >= area.y0
@@ -261,22 +272,22 @@ impl Sheet<'_> {
                     .iter()
                     .filter(|i| i.role == Role::Label)
                     .all(|i| !overlap(grown(r, clearance), i.rect))
-                && !lines.meet(grown(r, EASE))
+                && !lines.meet(grown(r, ease))
         })
     }
 
     /// The leader from `point` to a name whose ink is `block`, if the name is far enough off
-    /// to need one: from beside the point to the nearest side of the block.
-    fn leader(point: Point, block: Rect) -> Option<(Point, Point)> {
+    /// to need one: from beside the point to `gap` short of the nearest side of the block.
+    fn leader(point: Point, block: Rect, gap: i32) -> Option<(Point, Point)> {
         let to = Point {
             x: point
                 .x
-                .max(block.x0.saturating_sub(3 * U))
-                .min(block.x1.saturating_add(3 * U)),
+                .max(block.x0.saturating_sub(gap))
+                .min(block.x1.saturating_add(gap)),
             y: point
                 .y
-                .max(block.y0.saturating_sub(3 * U))
-                .min(block.y1.saturating_add(3 * U)),
+                .max(block.y0.saturating_sub(gap))
+                .min(block.y1.saturating_add(gap)),
         };
         let (dx, dy) = (to.x.saturating_sub(point.x), to.y.saturating_sub(point.y));
         if dx.saturating_abs().max(dy.saturating_abs()) <= 16 * U {
@@ -657,6 +668,14 @@ fn grown(r: Rect, by: i32) -> Rect {
 
 fn overlap(a: Rect, b: Rect) -> bool {
     a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+}
+
+/// How far a mark's label should keep from a line, and its leader stop short of it, on a canvas `width` wide. A mark is tied to
+/// its point, so its label is often as near a line as it may be, and an export narrower than the
+/// canvas must not bring the two together: rounding takes up to a pixel of the line's place and
+/// of the label's, 2.1 units each drawn 400 wide.
+fn mark_air(width: i32) -> i32 {
+    up(width.div_euclid(400)).saturating_add(2 * U)
 }
 
 /// The chart's box: the frame everything is placed in, and around it the room a snap to pixels
@@ -1547,7 +1566,7 @@ fn name_mark(
             y1: block.y1.saturating_add(by.y),
         });
         let lead = (may_have_leader || by.is_some())
-            .then(|| Sheet::leader(at, block))
+            .then(|| Sheet::leader(at, block, mark_air(plot.canvas)))
             .flatten();
         if lead.is_some_and(|(from, to)| !sheet.may_lead(from, to, group)) {
             continue;
@@ -1567,12 +1586,32 @@ fn name_mark(
         }
     }
     let crowded = chosen.as_ref().is_none_or(|c| c.3.is_some());
-    let (side, x, y, lead) = chosen.unwrap_or((
+    let (side, x, mut y, mut lead) = chosen.unwrap_or((
         At::Left,
         at.x.saturating_add(14 * U),
         at.y.saturating_add(up_over),
         None,
     ));
+    // A label nearer a line than an export can bear is eased up or down, the least that frees
+    // it, where that puts nothing else against it. A name the author moved stays put.
+    let wanted = (clearance, mark_air(plot.canvas));
+    let clear = |y| sheet.free_by(&lines, &spots(side, x, y), plot.inner, wanted);
+    if mark.offset.is_none() && least.0 < u32::MAX && !clear(y) {
+        let eased = (1..=8_i32)
+            .flat_map(|k| [k, k.saturating_neg()])
+            .map(|k| y.saturating_add(k.saturating_mul(U)))
+            .filter(|&y| clear(y))
+            .find_map(|y| {
+                let block = block(&spots(side, x, y))?;
+                let gap = mark_air(plot.canvas);
+                let moved = lead.and_then(|_| Sheet::leader(at, block, gap));
+                let may = moved.is_none_or(|(from, to)| sheet.may_lead(from, to, group));
+                (may && surroundings.against(block, moved) <= least.0).then_some((y, moved))
+            });
+        if let Some(eased) = eased {
+            (y, lead) = eased;
+        }
+    }
     if let Some((from, to)) = lead {
         sheet.draw(OpKind::Line {
             points: vec![from, to],
