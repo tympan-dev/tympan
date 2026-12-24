@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{
     Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_PANELS, MAX_SERIES, MAX_VALUES,
-    Mark, Number, NumberError, Series, Stretch, TimeForm, ValueAxis, XColumn, civil_from_days,
-    days_from_civil,
+    Mark, Number, NumberError, Ranged, Series, Stretch, TimeForm, ValueAxis, XColumn,
+    civil_from_days, days_from_civil,
 };
 use tympan_model::diag::Code;
 use tympan_model::geom::Point;
@@ -275,7 +275,21 @@ pub(crate) fn chart(
     } else {
         None
     };
-    let (lines, (bands, asked), marks) = (lines?, bands?, marks?);
+    let (lines, (bands, asked, ranges), marks) = (lines?, bands?, marks?);
+    if let Some(range) = ranges.first()
+        && (kind != Kind::Line || panels || by.is_some())
+    {
+        let place = &range.low;
+        let message = format!(
+            "{}: a range between two columns is drawn in a line chart without `panels` or `by`.",
+            place.path
+        );
+        sink.error(Code::S013, Some(key), Some(&place.path), place.span, || {
+            message
+        });
+        return None;
+    }
+    let ranges = placed_ranges(sink, &table, &data, ranges)?;
     let spans = placed_spans(sink, &table, &data, (&x, time), asked)?;
     if kind == Kind::Area && !alone(sink, &table, &drawn, bands.first(), spans.first()) {
         return None;
@@ -297,6 +311,7 @@ pub(crate) fn chart(
         lines,
         bands,
         spans,
+        ranges,
         marks,
         size,
     })
@@ -668,8 +683,32 @@ struct AskedSpan {
     color: Option<Located<Name>>,
 }
 
-fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<(Vec<Band>, Vec<AskedSpan>)> {
+/// A range between two columns as written, before its values are read.
+struct AskedRange {
+    low: Located<String>,
+    high: Located<String>,
+    label: Option<Located<String>>,
+    color: Option<Located<Name>>,
+}
+
+/// The two columns a band's `y` names, and none where it gives numbers, in quotes or not.
+fn two_columns(ends: &[Field<'_, '_>]) -> Option<(Located<String>, Located<String>)> {
+    let [low, high] = ends else { return None };
+    let text = |e: &Field<'_, '_>| {
+        let text = e.node.value.as_str()?;
+        Some(Located::new(text.to_owned(), e.node.span, e.path.clone()))
+    };
+    let (low, high) = (text(low)?, text(high)?);
+    let number = |t: &Located<String>| Number::parse(&t.value).is_ok();
+    (!(number(&low) && number(&high))).then_some((low, high))
+}
+
+/// The bands of a chart: ranges of y, spans of x, and ranges between columns.
+type Bands = (Vec<Band>, Vec<AskedSpan>, Vec<AskedRange>);
+
+fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Bands> {
     let mut all = Vec::new();
+    let mut ranges = Vec::new();
     let mut spans = Vec::new();
     for inner in each(
         sink,
@@ -721,6 +760,34 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<(Vec<Band>, Vec<Asked
         }
         let field = inner.require(sink, "y", "the range, as y = [low, high] or x = [from, to]")?;
         let ends = inner.array(sink, &field, "[low, high]")?;
+        if let Some((low, high)) = two_columns(&ends) {
+            let asks = label.as_ref().filter(|l| l.value.contains("{y}"));
+            let why = "a range between two columns";
+            if let Some(label) = asks {
+                let message = format!("{}: {why} has no one {{y}} to write.", label.path);
+                sink.error(
+                    Code::S013,
+                    inner.id.as_deref(),
+                    Some(&label.path),
+                    label.span,
+                    || message,
+                );
+                return None;
+            }
+            if let Some(moved) = inner.get("label_offset") {
+                inner.error(sink, Code::S013, &moved, || {
+                    format!("{}: {why} names itself and is not moved.", moved.path)
+                });
+                return None;
+            }
+            ranges.push(AskedRange {
+                low,
+                high,
+                label,
+                color,
+            });
+            continue;
+        }
         let [low, high] = ends.as_slice() else {
             inner.error(sink, Code::S013, &field, || {
                 format!("{} must be [low, high].", field.path)
@@ -748,7 +815,104 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<(Vec<Band>, Vec<Asked
             offset,
         });
     }
-    Some((all, spans))
+    Some((all, spans, ranges))
+}
+
+/// Reads the two columns of each range. Its low end is never above its high one, and no two
+/// ranges lie over one another, since one would hide the other.
+fn placed_ranges(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    asked: Vec<AskedRange>,
+) -> Option<Vec<Ranged>> {
+    let mut all: Vec<Ranged> = Vec::new();
+    for range in asked {
+        let mut read = |named: &Located<String>| {
+            let cells = column(sink, table, data, named)?;
+            y_values(sink, table, data, named, cells)
+        };
+        let (lows, highs) = (read(&range.low), read(&range.high));
+        let rows: Vec<_> = lows?
+            .into_iter()
+            .zip(highs?)
+            .map(|(a, b)| a.zip(b))
+            .collect();
+        let (low, high) = (&range.low, &range.high);
+        let mut refuse = |code: Code, message: String| {
+            sink.error(code, table.id.as_deref(), Some(&low.path), low.span, || {
+                message
+            });
+        };
+        if rows.iter().all(Option::is_none) {
+            let message = format!(
+                "{}: no row of {} has both {} and {}.",
+                low.path,
+                data.place,
+                quote(&low.value),
+                quote(&high.value)
+            );
+            refuse(Code::S021, message);
+            return None;
+        }
+        let crossed = rows.iter().enumerate().find_map(|(row, ends)| {
+            let (a, b) = (*ends)?;
+            (a > b).then_some((row, a, b))
+        });
+        if let Some((row, a, b)) = crossed {
+            let message = format!(
+                "Row {} in {}: the low end of a range, {} = {}, is above its high end, {} = {}.",
+                data.row_number(row),
+                data.place,
+                quote(&low.value),
+                a.written(a.places()),
+                quote(&high.value),
+                b.written(b.places())
+            );
+            refuse(Code::S021, message);
+            return None;
+        }
+        if let Some(other) = all.iter().find(|r| over(&r.rows, &rows)) {
+            let message = format!(
+                "{} lies over {}: one would hide the other. Draw the wider, or give each its own \
+                 chart.",
+                low.path, other.low.path
+            );
+            refuse(Code::S013, message);
+            return None;
+        }
+        all.push(Ranged {
+            low: range.low,
+            high: range.high,
+            rows,
+            label: range.label,
+            color: range.color,
+        });
+    }
+    Some(all)
+}
+
+/// Whether two ranges lie over one another anywhere, at a row or between two.
+fn over(one: &[Option<(Number, Number)>], two: &[Option<(Number, Number)>]) -> bool {
+    // Which of them is above, as far as the rows since the last gap tell.
+    let mut above: Option<bool> = None;
+    for (a, b) in one.iter().zip(two) {
+        let (Some(a), Some(b)) = (a, b) else {
+            above = None;
+            continue;
+        };
+        let now = match (a.0 >= b.1, b.0 >= a.1) {
+            (true, true) => continue,
+            (true, false) => true,
+            (false, true) => false,
+            (false, false) => return true,
+        };
+        if above.is_some_and(|was| was != now) {
+            return true;
+        }
+        above = Some(now);
+    }
+    false
 }
 
 /// Finds both ends of each span on the x axis, and refuses two that lie over one another.

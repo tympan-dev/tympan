@@ -35,16 +35,20 @@ fn written(value: Number) -> String {
     scale::minus(&text)
 }
 
-/// The values a series has, by x: each with its row.
-fn values(series: &Series, at: &[At]) -> BTreeMap<At, (usize, Number)> {
+/// The values a column has, by x: each with its row.
+fn values(column: &[Option<Number>], at: &[At]) -> BTreeMap<At, (usize, Number)> {
     at.iter()
-        .zip(&series.values)
+        .zip(column)
         .enumerate()
         .filter_map(|(row, (x, value))| Some((x.clone(), (row, (*value)?))))
         .collect()
 }
 
-fn series_change(column: &str, was: &Chart, is: &Chart, a: &Series, b: &Series) -> SeriesChange {
+fn series_change(
+    column: &str,
+    (was, a): (&Chart, &[Option<Number>]),
+    (is, b): (&Chart, &[Option<Number>]),
+) -> SeriesChange {
     let before = values(a, &rows(&was.x));
     let after = values(b, &rows(&is.x));
     let mut change = SeriesChange {
@@ -148,11 +152,12 @@ impl Matched {
     pub(super) fn new(was: &Chart, is: &Chart) -> Matched {
         let column = |s: &Series| s.column.value.clone();
         let bands = |c: &Chart| -> Vec<Option<String>> {
-            // Spans are numbered after the bands, as their labels are.
+            // Spans are numbered after the bands, and ranges after them, as their labels are.
             let bands = c.bands.iter().map(|b| b.label.as_ref());
             let spans = c.spans.iter().map(|s| s.label.as_ref());
             bands
                 .chain(spans)
+                .chain(c.ranges.iter().map(|r| r.label.as_ref()))
                 .map(|l| l.map(|l| l.value.clone()))
                 .collect()
         };
@@ -252,7 +257,20 @@ pub(super) fn named(
                     .is_some_and(|s| data.values.iter().any(|v| v.column == s.column.value))
         }
         ChartPart::Line(n) => under(&format!("lines[{n}]")),
-        ChartPart::Band(n) => under(&format!("bands[{n}]")),
+        ChartPart::Band(n) => {
+            // The number counts bands, then spans, then ranges; the path has the place written.
+            let bands = chart.bands.iter().map(|b| &b.y.path);
+            let spans = chart.spans.iter().map(|s| &s.x.path);
+            let ranges = chart.ranges.iter().map(|r| &r.low.path);
+            let path = bands.chain(spans).chain(ranges).nth(n);
+            let entry = path.and_then(|p| Some(p.get(..=p.rfind("].")?)?.to_owned()));
+            let range = n.checked_sub(chart.bands.len().saturating_add(chart.spans.len()));
+            let columns = range
+                .and_then(|n| chart.ranges.get(n))
+                .map(|r| [&r.low.value, &r.high.value]);
+            entry.is_some_and(spoken)
+                || columns.is_some_and(|c| data.values.iter().any(|v| c.contains(&&v.column)))
+        }
         ChartPart::Mark(n) | ChartPart::MarkNote(n) => {
             let mark = format!("{id}.mark[{n}]");
             under(&format!("marks[{n}]")) || data.marks.iter().any(|m| m.id == mark)
@@ -292,10 +310,31 @@ pub(super) fn compare(
             found.series_removed.push(column.clone());
             continue;
         };
-        let change = series_change(column, was, is, a, b);
+        let change = series_change(column, (was, &a.values), (is, &b.values));
         if change.added == 0 && change.removed == 0 && change.changed == 0 {
             found.series_same.push(column.clone());
         } else {
+            found.values.push(change);
+        }
+    }
+    // The columns of ranges, where both versions draw them: a range that came or went is told
+    // by the source.
+    let ends = |chart: &Chart| -> BTreeMap<String, Vec<Option<Number>>> {
+        let ranges = chart.ranges.iter().flat_map(|r| {
+            let low = r.rows.iter().map(|e| e.map(|e| e.0)).collect();
+            let high = r.rows.iter().map(|e| e.map(|e| e.1)).collect();
+            [(r.low.value.clone(), low), (r.high.value.clone(), high)]
+        });
+        ranges.collect()
+    };
+    let later = ends(is);
+    for (column, a) in ends(was) {
+        let Some(b) = later.get(&column) else {
+            continue;
+        };
+        let change = series_change(&column, (was, &a), (is, b));
+        let told = found.values.iter().any(|v| v.column == column);
+        if !told && (change.added, change.removed, change.changed) != (0, 0, 0) {
             found.values.push(change);
         }
     }

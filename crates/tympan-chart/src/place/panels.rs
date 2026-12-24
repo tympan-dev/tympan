@@ -714,7 +714,7 @@ pub(super) fn place(
     sheet.ops = kept;
     let mut under = Vec::new();
     for &(_, ends, at) in &gridlines {
-        under.extend(sheet.broken(ends, &[at], grid_color));
+        under.extend(sheet.broken(ends, &[at], grid_color, 3 * U));
     }
     let tinted = chart.bands.len().saturating_add(chart.spans.len());
     let tinted = tinted.saturating_mul(count);
@@ -731,6 +731,7 @@ pub(super) fn place(
                 (panel.x0, panel.x1),
                 &heights,
                 mix(kit.paper, panel_line(kit), 30),
+                3 * U,
             );
         }
     }

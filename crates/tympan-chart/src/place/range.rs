@@ -1,0 +1,194 @@
+//! A range between two columns: its fill, and the place of its name inside it ([charts RFC,
+//! "Area"]).
+//!
+//! [charts RFC, "Area"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#area
+
+use tympan_model::chart::Ranged;
+use tympan_model::drawing::{Op, OpKind};
+use tympan_model::geom::{Point, Rect};
+use tympan_model::kit::Rgb8;
+
+use super::{At, FINE_LINE, GRID, Obstacles, Set, Sheet, Spot, U, down, grown};
+
+/// An unbroken run of a range: its upper edge and its lower, a point of each at every row.
+pub(super) struct Run {
+    upper: Vec<Point>,
+    lower: Vec<Point>,
+}
+
+/// The unbroken runs of a range: a row without both its ends breaks it.
+pub(super) fn runs(
+    points: &[i128],
+    range: &Ranged,
+    place_x: impl Fn(i128) -> i32,
+    place_y: impl Fn(i128) -> i32,
+) -> Vec<Run> {
+    let mut runs = Vec::new();
+    let mut open: Option<Run> = None;
+    for (at, row) in points.iter().zip(&range.rows) {
+        let Some((low, high)) = row else {
+            runs.extend(open.take());
+            continue;
+        };
+        let x = place_x(*at);
+        let run = open.get_or_insert_with(|| Run {
+            upper: Vec::new(),
+            lower: Vec::new(),
+        });
+        let point = |y: i128| Point { x, y: place_y(y) };
+        run.upper.push(point(high.parts()));
+        run.lower.push(point(low.parts()));
+    }
+    runs.extend(open);
+    runs
+}
+
+impl Run {
+    /// What is drawn: the fill, or for a row with none beside it, which has no width to fill, an
+    /// upright line.
+    pub(super) fn op(&self, fill: Rgb8, line: Rgb8, group: usize) -> Op {
+        let kind = match (self.upper.as_slice(), self.lower.as_slice()) {
+            ([high], [low]) => OpKind::Line {
+                points: vec![*high, *low],
+                width: FINE_LINE,
+                color: line,
+                group,
+            },
+            _ => OpKind::Area {
+                upper: self.upper.clone(),
+                lower: self.lower.clone(),
+                fill,
+                group,
+            },
+        };
+        Op { item: 0, kind }
+    }
+
+    /// The middle of its last row.
+    pub(super) fn end(&self) -> Option<Point> {
+        let (high, low) = (self.upper.last()?, self.lower.last()?);
+        Some(Point {
+            x: high.x,
+            y: high.y.midpoint(low.y),
+        })
+    }
+
+    /// The highest and the lowest y that are inside the range all the way from `left` to
+    /// `right`; `None` where the run does not reach that far.
+    fn room(&self, left: i32, right: i32) -> Option<(i32, i32)> {
+        let (first, last) = (self.upper.first()?.x, self.upper.last()?.x);
+        if left < first || right > last {
+            return None;
+        }
+        let top = over(&self.upper, left, right).max()?;
+        let foot = over(&self.lower, left, right).min()?;
+        Some((top, foot))
+    }
+}
+
+/// The heights of an edge at its points between `left` and `right` and at both of those.
+fn over(edge: &[Point], left: i32, right: i32) -> impl Iterator<Item = i32> + '_ {
+    let from = edge.partition_point(|p| p.x < left);
+    let to = edge.partition_point(|p| p.x <= right);
+    let inside = edge.get(from..to).unwrap_or_default();
+    let ends = [(from, left), (to, right)].into_iter();
+    let ends = ends.filter_map(|(next, x)| {
+        let (a, b) = (edge.get(next.checked_sub(1)?)?, edge.get(next)?);
+        let of = |v: i32, w: i32| i64::from(v).saturating_sub(i64::from(w));
+        let rise = of(b.y, a.y).saturating_mul(of(x, a.x));
+        let by = rise.checked_div(of(b.x, a.x))?;
+        i32::try_from(i64::from(a.y).saturating_add(by)).ok()
+    });
+    inside.iter().map(|p| p.y).chain(ends)
+}
+
+/// The air a name is given on every side of it, in units: the most that some place has.
+const AIR: [i32; 7] = [20, 17, 14, 12, 10, 8, 6];
+
+/// Where a range's name stands inside it: the place with most air, and of those the first from
+/// the left. `lines` are the lines it must keep clear of, the gridlines not among them.
+pub(super) fn name_place(
+    sheet: &Sheet<'_>,
+    lines: &Obstacles,
+    set: &Set,
+    runs: &[Run],
+    area: Rect,
+    clearance: i32,
+) -> Option<(i32, i32)> {
+    let ink = set.line.unfitted;
+    let past = area.x1.saturating_sub(8 * U).saturating_sub(set.width());
+    let step = usize::try_from(4 * U).unwrap_or(1);
+    AIR.iter().find_map(|&air| {
+        let air = air.saturating_mul(U);
+        (area.x0.saturating_add(8 * U)..past)
+            .step_by(step)
+            .find_map(|x| {
+                let x = down(x);
+                let left = x.saturating_add(ink.x0).saturating_sub(air);
+                let right = x.saturating_add(ink.x1).saturating_add(air);
+                let (top, foot) = runs.iter().find_map(|r| r.room(left, right))?;
+                let highest = top.saturating_add(air).saturating_sub(ink.y0);
+                let lowest = down(foot.saturating_sub(air).saturating_sub(ink.y1));
+                let rows = (0..)
+                    .map(|n: i32| lowest.saturating_sub(n.saturating_mul(2 * U)))
+                    .take_while(|&y| y >= highest);
+                rows.map(|y| (x, y)).find(|&(x, y)| {
+                    let spot = Spot {
+                        set,
+                        at: At::Left,
+                        x,
+                        y,
+                    };
+                    sheet.free_by(lines, &[spot], area, (clearance, air))
+                })
+            })
+    })
+}
+
+/// Whether an entry is a light gridline, `base` being the height of the axis.
+pub(super) fn is_grid(op: &Op, base: i32) -> bool {
+    matches!(&op.kind, OpKind::Rule { from, to, group: GRID, .. }
+        if from.y == to.y && from.y != base)
+}
+
+/// Breaks the gridlines nearer than `air` to the name just placed.
+pub(super) fn give_way(sheet: &mut Sheet<'_>, base: i32, air: i32) {
+    let Some(name) = sheet.items.last().map(|i| i.rect) else {
+        return;
+    };
+    let name = grown(name, air);
+    let taken = (name.x0, name.x1);
+    let mut ops = Vec::with_capacity(sheet.ops.len().saturating_add(4));
+    for op in sheet.ops.drain(..) {
+        let near = is_grid(&op, base);
+        if let OpKind::Rule {
+            from,
+            to,
+            width,
+            color,
+            group,
+            dash,
+        } = op.kind
+            && near
+            && name.y0 < from.y
+            && from.y < name.y1
+        {
+            for (start, end) in Sheet::open(from.x, to.x, vec![taken]) {
+                ops.push(Op {
+                    item: op.item,
+                    kind: OpKind::Rule {
+                        from: Point { x: start, ..from },
+                        to: Point { x: end, ..to },
+                        width,
+                        color,
+                        group,
+                        dash,
+                    },
+                });
+            }
+        } else {
+            ops.push(op);
+        }
+    }
+    sheet.ops = ops;
+}

@@ -16,6 +16,10 @@ on Linux x86_64 only.
 - With `by`, one series of long-form data is labelled or coloured by an entry
   `{ value = "...", label = "...", color = "..." }`
   ([#251](https://github.com/tympan-dev/tympan/issues/251)).
+- `bands = [{ y = ["low", "high"] }]` draws the range between two columns of the data under the
+  lines of a chart, such as a forecast's. The axis holds both columns, a row without both ends is
+  a gap, and the name stands inside the range where there is room
+  ([#230](https://github.com/tympan-dev/tympan/issues/230)).
 - `kind = "area"` fills one series of a chart from its line to zero. Its axis always holds zero,
   a missing value is a gap, and a stated end that leaves zero out is refused (G015); for bars
   and areas the report now offers to put that end at zero
