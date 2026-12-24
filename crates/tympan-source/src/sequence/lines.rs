@@ -1,15 +1,13 @@
 //! One line of `steps` to one step, and Mermaid's spellings answered with what to write.
 
-use std::collections::BTreeMap;
-
 use tympan_model::diag::Code;
 use tympan_model::near::closest;
 use tympan_model::sequence::Group;
 use tympan_model::span::Span;
 
-use super::text::Text;
-use super::{Found, MAX_PARTICIPANTS, MAX_STEPS, Repair};
-use crate::sink::{list, plural, quote};
+use super::{Found, MAX_PARTICIPANTS, MAX_STEPS};
+use crate::inside::{Repair, Spelling, Spellings, Text};
+use crate::sink::{list, quote};
 
 /// A line that is a step, before groups and bars are resolved.
 pub(super) struct Line {
@@ -60,25 +58,13 @@ const ARROWS: [(&str, bool, Option<&str>); 10] = [
     (" -) ", false, Some("lost")),
 ];
 
-/// Every line with one refused spelling.
-struct Spelling {
-    count: usize,
-    first: Span,
-    /// What is wrong and what to write, of the first line.
-    advice: String,
-    title: &'static str,
-    edits: Vec<(Span, String)>,
-    /// Whether the edits answer every one of the lines.
-    whole: bool,
-}
-
 /// What one reading of the lines gathers.
 struct Reader<'a> {
     text: &'a Text,
     source: &'a str,
     names: &'a [&'a str],
     math: bool,
-    spellings: BTreeMap<&'static str, Spelling>,
+    spellings: Spellings,
     lines: Vec<Line>,
     /// `participant` and `actor` lines: the name, its label, whether an actor, and the line.
     declared: Vec<(String, Option<String>, bool, Span)>,
@@ -114,7 +100,7 @@ pub(super) fn read(
         source,
         names,
         math,
-        spellings: BTreeMap::new(),
+        spellings: Spellings::default(),
         lines: Vec::new(),
         declared: Vec::new(),
     };
@@ -144,7 +130,13 @@ pub(super) fn read(
         }
     }
     reader.participants();
-    reader.report(found);
+    reader.spellings.report(
+        &mut found.sink,
+        &mut found.repairs,
+        Code::S025,
+        "sequence.steps",
+        "steps",
+    );
     reader.lines
 }
 
@@ -161,21 +153,8 @@ impl Reader<'_> {
         advice: impl FnOnce() -> (String, &'static str),
         edits: Vec<(Span, String)>,
     ) {
-        let first = self.span(at.from, at.to());
-        let spelling = self.spellings.entry(kind).or_insert_with(|| {
-            let (advice, title) = advice();
-            Spelling {
-                count: 0,
-                first,
-                advice,
-                title,
-                edits: Vec::new(),
-                whole: true,
-            }
-        });
-        spelling.count = spelling.count.saturating_add(1);
-        spelling.whole &= !edits.is_empty();
-        spelling.edits.extend(edits);
+        let place = self.span(at.from, at.to());
+        self.spellings.add(kind, place, advice, edits);
     }
 
     /// `\n` between `"""` is a new line to TOML, so it is refused: `'''` keeps it.
@@ -204,7 +183,7 @@ impl Reader<'_> {
             Vec::new()
         };
         let count = self.text.escapes.len();
-        self.spellings.insert(
+        self.spellings.set(
             "escape",
             Spelling {
                 count,
@@ -446,6 +425,7 @@ impl Reader<'_> {
         found.error(Code::S012, &id, span, message);
         let near = near?;
         found.repairs.push(Repair {
+            path: "sequence.steps".to_owned(),
             code: Code::S012,
             id,
             title: format!("Write {near} for {name}"),
@@ -543,6 +523,7 @@ impl Reader<'_> {
             );
             found.error(Code::S025, &id, span, message);
             found.repairs.push(Repair {
+                path: "sequence.steps".to_owned(),
                 code: Code::S025,
                 id,
                 title: "Add the colon".to_owned(),
@@ -661,7 +642,7 @@ impl Reader<'_> {
             };
             edits.push((Span::new(end, end), format!("{lead}{tables}")));
         }
-        self.spellings.insert(
+        self.spellings.set(
             "participant",
             Spelling {
                 count: declared.len(),
@@ -672,30 +653,5 @@ impl Reader<'_> {
                 whole,
             },
         );
-    }
-
-    /// One finding for each kind, with its fix.
-    fn report(&mut self, found: &mut Found) {
-        for (kind, spelling) in std::mem::take(&mut self.spellings) {
-            let id = format!("steps:{kind}");
-            let many = if spelling.count > 1 {
-                format!(
-                    " {} are written so; this is the first.",
-                    plural(spelling.count, "line", "lines")
-                )
-            } else {
-                String::new()
-            };
-            let message = format!("{}{many}", spelling.advice);
-            found.error(Code::S025, &id, spelling.first, message);
-            if spelling.whole && !spelling.edits.is_empty() {
-                found.repairs.push(Repair {
-                    code: Code::S025,
-                    id,
-                    title: spelling.title.to_owned(),
-                    edits: spelling.edits,
-                });
-            }
-        }
     }
 }

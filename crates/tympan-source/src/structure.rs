@@ -13,8 +13,9 @@ use tympan_model::span::{LineIndex, Located, Span};
 
 use crate::areas::{self, Picture};
 use crate::boxes::{self, Grids};
+use crate::inside::Repair;
 use crate::read::{Node, Table, bad_name, entries, kind, span_of};
-use crate::sequence::{self, Repair};
+use crate::sequence;
 use crate::sink::{Sink, list, meant, quote};
 use crate::{MAX_DEPTH, MAX_ITEMS, edges};
 

@@ -1777,7 +1777,7 @@ pub fn offer_repairs(
                     EditOp::Set
                 };
                 let value = (op != EditOp::Remove).then(|| text.clone());
-                trial.edit("sequence.steps", op, *span, value, text.clone())
+                trial.edit(&repair.path, op, *span, value, text.clone())
             })
             .collect();
         let target = [key(diagnostic)];

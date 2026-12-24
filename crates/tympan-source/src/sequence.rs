@@ -5,7 +5,6 @@
 
 mod balance;
 mod lines;
-mod text;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -17,6 +16,7 @@ use tympan_model::id::Name;
 use tympan_model::sequence::Sequence;
 use tympan_model::span::{Located, Span};
 
+use crate::inside::{Repair, Text};
 use crate::read::{Node, Table, bad_name, entries, kind};
 use crate::sink::{Sink, quote};
 use crate::{boxes, structure};
@@ -30,20 +30,6 @@ pub const MAX_NESTING: usize = 4;
 
 /// The keys of a participant's table: those of a box that mean something on a lifeline.
 const PARTICIPANT_KEYS: [&str; 5] = ["label", "note", "color", "shape", "symbol"];
-
-/// A rewrite of `steps` that would answer one finding. It is offered as a fix only once it has
-/// been run.
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct Repair {
-    /// The finding's code.
-    pub code: Code,
-    /// The id of the finding's subject.
-    pub id: String,
-    /// What it does, for the report.
-    pub title: String,
-    /// The bytes replaced and what takes their place.
-    pub edits: Vec<(Span, String)>,
-}
 
 /// The findings and the repairs of one reading.
 pub(crate) struct Found {
@@ -130,7 +116,7 @@ pub(crate) fn read(
     if table.text(&mut found.sink, &written).is_none() {
         return (found, None);
     }
-    let text = text::Text::of(source, written.node.span);
+    let text = Text::of(source, written.node.span);
     let ids: Vec<&str> = names.iter().map(|n| n.value.as_str()).collect();
     let lines = lines::read(&mut found, source, &text, &ids, parts.math);
     let (steps, bars) = balance::resolve(&mut found, &text, &ids, lines);

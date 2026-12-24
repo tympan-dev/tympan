@@ -7,8 +7,8 @@ use tympan_model::sequence::{Bar, Group, Message, Step, StepKind};
 use tympan_model::span::Span;
 
 use super::lines::{Arrow, Line, What};
-use super::text::Text;
-use super::{Found, MAX_NESTING, MAX_STEPS, Repair};
+use super::{Found, MAX_NESTING, MAX_STEPS};
+use crate::inside::{Repair, Text};
 
 /// The most bars the branches of a sequence give.
 const MAX_BARS: usize = 2 * MAX_STEPS;
@@ -87,6 +87,7 @@ impl Resolver<'_> {
         self.found.error(Code::S026, &id, span, message);
         if let Some((title, edits)) = repair {
             self.found.repairs.push(Repair {
+                path: "sequence.steps".to_owned(),
                 code: Code::S026,
                 id,
                 title: title.to_owned(),

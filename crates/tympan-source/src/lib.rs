@@ -28,6 +28,7 @@ mod chart;
 mod csv;
 mod diff;
 mod edges;
+mod inside;
 mod json;
 mod number;
 mod read;
@@ -42,7 +43,8 @@ use tympan_model::figure::Figure;
 use tympan_model::span::Span;
 
 pub use crate::diff::differences;
-pub use crate::sequence::{MAX_NESTING, MAX_PARTICIPANTS, MAX_STEPS, Repair};
+pub use crate::inside::Repair;
+pub use crate::sequence::{MAX_NESTING, MAX_PARTICIPANTS, MAX_STEPS};
 use crate::sink::Sink;
 pub use crate::structure::{Written, stated_colors};
 
