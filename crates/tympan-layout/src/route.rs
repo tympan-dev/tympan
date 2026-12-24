@@ -365,9 +365,11 @@ fn row_ways(
     };
     let (left, right) = (way(Lane::Left, Side::W), way(Lane::Right, Side::E));
     // Nothing runs in a margin but such lines.
-    let busy = |way: Way| match way.shape {
-        Shape::Channel(gap) => Some(lines(gap)),
-        _ => None,
+    let busy = |way: Way| {
+        let Shape::Channel(gap) = way.shape else {
+            return None;
+        };
+        Some(lines(gap))
     };
     if busy(left) < busy(right) {
         vec![left, right]
