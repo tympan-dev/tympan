@@ -111,17 +111,22 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
     fs::write(dir.join("boxes.toml"), boxes).unwrap();
     fs::write(dir.join("line.toml"), chart.replace("KIND", "line")).unwrap();
     fs::write(dir.join("bar.toml"), chart.replace("KIND", "bar")).unwrap();
-    let [boxes, line, bar] =
-        ["boxes.toml", "line.toml", "bar.toml"].map(|f| tympan(&dir, &["check", f]));
+    let sequence =
+        "zz = 1\n[figure]\nzz = 1\n[sequence]\nlifelines = [\"a\"]\nsteps = \"\"\nzz = 1\n";
+    fs::write(dir.join("sequence.toml"), sequence).unwrap();
+    let [boxes, line, bar, sequence] = ["boxes.toml", "line.toml", "bar.toml", "sequence.toml"]
+        .map(|f| tympan(&dir, &["check", f]));
     let schema: Value = serde_json::from_str(FIGURE).unwrap();
     let keys = |pointer: &str| schema_keys(&schema, pointer);
 
-    // The top of a figure of boxes and of a chart are one table of the schema.
+    // The top of a figure of each kind is one table of the schema.
     let mut top = read_keys(&boxes, "");
     let charts = "[figure]\ntitle = \"T\"\nzz = 1\n[chart.c]\n";
     fs::write(dir.join("top.toml"), format!("zz = 1\n{charts}")).unwrap();
     top.extend(read_keys(&tympan(&dir, &["check", "top.toml"]), ""));
+    top.extend(read_keys(&sequence, ""));
     assert_eq!(top, keys(""));
+    assert_eq!(read_keys(&sequence, "sequence"), keys("/$defs/sequence"));
     let mut figure = read_keys(&boxes, "figure");
     figure.extend(read_keys(&line, "figure"));
     assert_eq!(figure, keys("/$defs/figure"));
@@ -164,6 +169,7 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
             "/$defs/box",
             "/$defs/edge",
             "/$defs/chart",
+            "/$defs/sequence",
             "/properties/allow/items",
         ]
         .map(str::to_owned),

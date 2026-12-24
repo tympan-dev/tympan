@@ -292,6 +292,9 @@ fn earlier<'a>(
     let figure = tympan_source::parse_with(before.name, source, data).map_err(because)?;
     // It parsed, so it is UTF-8.
     let text = std::str::from_utf8(source).map_err(|error| format!("is not UTF-8: {error}."))?;
+    if figure.sequence().is_some() {
+        return Err("is a sequence, which is not compared yet.".to_owned());
+    }
     let chart = figure.chart();
     match (chart.is_some(), charted) {
         (true, Some(false)) => return Err("is a chart, and this figure is not.".to_owned()),
@@ -344,6 +347,8 @@ fn carried_out(
                 let pipeline = |text: &[u8]| candidate(parse(text), kit_files, data, options.theme);
                 fixes::offer_for_source(text, file_name, &pipeline, &mut found);
                 fixes::offer_named(text, &pipeline, &mut found);
+                let repairs = tympan_source::repairs(file_name, source);
+                fixes::offer_repairs(text, &pipeline, &repairs, &mut found);
             }
             return unlaid(info, found, also);
         }
@@ -365,6 +370,9 @@ fn carried_out(
         theme: kit.theme.clone(),
         digest: kit.digest.clone(),
     });
+    if figure.sequence().is_some() {
+        return unlaid(info, vec![not_drawn(&figure)], also);
+    }
     let fonts = fonts_of(&figure, &kit);
     let Judged {
         placed,
@@ -663,9 +671,27 @@ fn candidate(
         Err(found) => return unplaced(found),
     };
     match kit_of(&figure, kit_files, data, theme) {
+        // Nothing is drawn of a sequence yet, so reading it is all a candidate can be asked.
+        Ok(_) if figure.sequence().is_some() => unplaced(Vec::new()),
         Ok(kit) => ran(judged(&figure, &kit)),
         Err(found) => unplaced(found),
     }
+}
+
+/// A sequence is read and checked line by line, and until its stage lands (#40) nothing places
+/// it: it is never `ok`.
+fn not_drawn(figure: &Figure) -> Diagnostic {
+    let mut diagnostic = Diagnostic::new(
+        Code::S003,
+        "`sequence` is read and its lines are checked, and this version does not draw it yet: \
+         there is no picture and no `ok`.",
+    );
+    let first = figure.sequence().and_then(|s| s.steps.first());
+    let at = first.map_or_else(Default::default, |step| step.span);
+    diagnostic
+        .subjects
+        .push(figure.subject(None, "sequence.steps", at));
+    diagnostic
 }
 
 /// What the checker says of a figure's scene, with the figure's exceptions applied: a diagnostic

@@ -28,9 +28,11 @@ mod chart;
 mod csv;
 mod diff;
 mod edges;
+mod inside;
 mod json;
 mod number;
 mod read;
+mod sequence;
 mod sink;
 mod structure;
 mod syntax;
@@ -41,6 +43,8 @@ use tympan_model::figure::Figure;
 use tympan_model::span::Span;
 
 pub use crate::diff::differences;
+pub use crate::inside::Repair;
+pub use crate::sequence::{MAX_NESTING, MAX_PARTICIPANTS, MAX_STEPS};
 use crate::sink::Sink;
 pub use crate::structure::{Written, stated_colors};
 
@@ -101,4 +105,21 @@ pub fn parse_with(
         return Err(sink.finish());
     };
     structure::figure(sink, text, &root, file_name, data)
+}
+
+/// The rewrites that might answer the findings [`parse`] has of a sequence's `steps`, for the
+/// caller to try. Empty for any other figure.
+#[must_use]
+pub fn repairs(file_name: &str, bytes: &[u8]) -> Vec<Repair> {
+    let Some(text) = std::str::from_utf8(bytes)
+        .ok()
+        .filter(|text| text.len() <= MAX_BYTES)
+    else {
+        return Vec::new();
+    };
+    let mut sink = Sink::new(file_name, text);
+    match syntax::read(&mut sink, text) {
+        Some(root) => structure::repairs(sink, text, &root, file_name),
+        None => Vec::new(),
+    }
 }

@@ -8,12 +8,13 @@ This file is the definition of the figure format;
 ## The file
 
 TOML 1.1, UTF-8, at most 1 MiB. A table or key that is not listed here is refused (S003), with
-the near name. A figure is one of two things:
+the near name. A figure is one of three things:
 
 | A figure of | Top-level tables |
 |---|---|
 | boxes | `[figure]`, `[box.<id>]`, `[[edge]]`, `[[allow]]`, `[colors]` |
 | one chart | `[figure]`, `[chart.<id>]`, `[colors]` |
+| one sequence | `[figure]`, `[sequence]`, `[box.<id>]`, `[colors]` |
 
 It holds at most 4096 boxes, edges and exceptions together, 16384 cells of `areas`, containers
 32 deep, and 4096 waypoints of `via`.
@@ -56,7 +57,7 @@ is never written at a `color` (S005). A label breaks at `\n`; nothing wraps.
 | `kit` | path or `"tympan"` | `"tympan"` | [Which kit draws a figure](kit.md#which-kit-draws-a-figure) |
 | `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
 
-A figure of boxes has these too. A chart figure takes none of them.
+A figure of boxes has these too. A chart or a sequence takes none of them.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -201,6 +202,20 @@ visitors = [120, 135]
 
 Or a file beside the figure, named by a relative path without `..` (S020), at most 8 MiB and
 65536 values drawn: CSV with a header row (`separator`, `decimal`), or JSON as an object of arrays or an array of objects.
+
+## `[sequence]`
+
+One sequence is the whole figure. It is read and its lines are checked; it is not drawn yet, so
+it is never `ok` ([#40](https://github.com/tympan-dev/tympan/issues/40)). The whole of the
+format is in [the sequence RFC](../rfcs/2026-12-23-sequence.md).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `lifelines` | array of names | required | The participants, left to right, at most 32 |
+| `steps` | string | required | One step to a line, at most 400 |
+
+A participant needs no table. `[box.<id>]` of a participant takes `label`, `note`, `color`,
+`shape` and `symbol`.
 
 ## Compatibility
 
