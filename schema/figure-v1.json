@@ -61,6 +61,9 @@
       "additionalProperties": {
         "$ref": "#/$defs/chart"
       }
+    },
+    "sequence": {
+      "$ref": "#/$defs/sequence"
     }
   },
   "required": [
@@ -402,6 +405,27 @@
       "required": [
         "from",
         "to"
+      ],
+      "additionalProperties": false
+    },
+    "sequence": {
+      "type": "object",
+      "properties": {
+        "lifelines": {
+          "description": "The participants, left to right",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "steps": {
+          "description": "One step to a line",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lifelines",
+        "steps"
       ],
       "additionalProperties": false
     },
