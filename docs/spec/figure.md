@@ -197,9 +197,9 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `kind` | `"line"`, `"bar"` or `"area"` | `"line"` | What is drawn |
+| `kind` | `"line"`, `"bar"`, `"area"` or `"scatter"` | `"line"` | What is drawn |
 | `data` | table of columns, or a `.csv` or `.json` file name | required | [Data](#data) |
-| `x` | column name, or `{ column, title, unit, time }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"` |
+| `x` | column name, or `{ column, title, unit, time, scale }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"`; `scale`, for the numbers of a scatter chart, is `"linear"` or `"log"` |
 | `separator` | `","`, `";"` or `"\t"` | `","` | What separates the fields of a `.csv` file; never guessed |
 | `decimal` | `"."` or `","` | `"."` | The decimal mark of a `.csv` file's numbers |
 | `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end. With `by`, entries `{ value, label, color, end_label }` follow the one that names the column |
@@ -212,6 +212,7 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 | `lines` | up to 16 of `{ y, label, color, label_offset }` | none | Reference levels |
 | `bands` | up to 16 of `{ y = [low, high] }`, `{ y = ["column", "column"] }` or `{ x = [from, to] }`, with `label`, `color`, and on a `y` of numbers `label_offset` | none | A range of values, a range between two columns, or a span of x |
 | `marks` | up to 16 of `{ x, series, label, note, label_offset }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |
+| `names` | a column | none | Scatter charts: what each row is called. A mark may then give `name` in place of `x` |
 
 `label_offset = [dx, dy]` moves a name (and a mark's note) from where it was placed, in canvas
 units; it is checked where it lands, and a mark moved far from its point gets a leader.
@@ -230,6 +231,14 @@ An area chart draws one series, filled to zero, or with `stack = true` several, 
 those before it. A stack has no `marks` (S013), and a value that is missing or below zero is S021:
 an empty cell may mean zero, and only the author knows. An area takes no `bands` (S013), which the fill would
 hide, and its axis holds zero: a `from` above it, a `to` below it and a log scale are G015.
+
+A scatter chart draws a point for each value and joins none. Its x is in any order and may repeat,
+its y need not hold zero, and a missing value is no point. A mark finds its point by `x`, or by
+`name` in the column that `names` says, and `{name}` in its label or note writes that name; a name
+or an x that several rows have, or none, is S021. A log scale takes no value at or below zero
+(G014). Several series are named in a line of keys. Up to 20,000 points are drawn (S016). A point
+of which less than a quarter shows from under the others is counted in W009. No label lies on a
+point (G013); the leader of a mark may cross points no mark names, and the fewer the better.
 
 The x of a line or an area chart is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,
 `2026-03-01` and a time, `2026-03-01T14:00`, with a space allowed for the `T`, seconds, and a

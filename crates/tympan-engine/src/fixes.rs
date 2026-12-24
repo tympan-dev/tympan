@@ -314,7 +314,7 @@ fn lie_down(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [D
     let target: Vec<Key> = found.iter().filter(|d| crowded(d)).map(key).collect();
     let standing = match chart.kind {
         ChartKind::Bar => !chart.bars.horizontal,
-        ChartKind::Line | ChartKind::Area => false,
+        ChartKind::Line | ChartKind::Area | ChartKind::Scatter => false,
     };
     if !standing || target.is_empty() {
         return;

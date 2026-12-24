@@ -9,7 +9,7 @@
 use std::collections::BTreeSet;
 
 use tympan_kernel::{Item, Role, Scene};
-use tympan_model::chart::{Chart, Kind, Mark, Number, Series};
+use tympan_model::chart::{Chart, Kind, Mark, Number, Series, XColumn};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Dash, Drawing, Op, OpKind};
 use tympan_model::figure::Figure;
@@ -28,10 +28,12 @@ mod area;
 mod bar;
 mod panels;
 mod range;
+pub(crate) mod scatter;
 mod span;
 pub(crate) mod stack;
 
 pub use panels::default_size;
+pub use scatter::tones;
 
 pub(crate) use bar::{fills, totalled};
 
@@ -312,9 +314,10 @@ impl Sheet<'_> {
             parent: None,
             group,
         };
+        let crossed = self.figure.chart().map_or(0, scatter::crossed);
         let mut labels = self.items.iter().filter(|i| i.role == Role::Label);
         !labels.any(|i| stroke::meets(stroke, i.rect))
-            && !leaders::hits(&self.ops, (from, to), group)
+            && !leaders::hits(&self.ops, (from, to), group, crossed)
     }
 
     fn draw(&mut self, kind: OpKind) {
@@ -512,16 +515,24 @@ struct Surroundings<'a> {
     /// The other points.
     dots: Vec<Point>,
     own: Point,
+    /// In a scatter chart a leader may cross points, and an unnamed one is never far.
+    scatter: bool,
 }
 
 impl<'a> Surroundings<'a> {
-    fn of(ops: &[Op], bands: &'a [(i32, i32, ColorRole)], own: Point) -> Surroundings<'a> {
+    fn of(
+        ops: &[Op],
+        bands: &'a [(i32, i32, ColorRole)],
+        own: Point,
+        scatter: bool,
+    ) -> Surroundings<'a> {
         let mut found = Surroundings {
             data: Vec::new(),
             level: Vec::new(),
             bands,
             dots: Vec::new(),
             own,
+            scatter,
         };
         for op in ops {
             match &op.kind {
@@ -568,6 +579,18 @@ impl<'a> Surroundings<'a> {
                 for &line in &self.data {
                     if leaders::cross((from, to), line) {
                         count = count.saturating_add(8);
+                    }
+                }
+                // The fewer points a leader crosses the better, and a name right beside another
+                // point reads as that one's.
+                for &point in self.dots.iter().filter(|_| self.scatter) {
+                    if leaders::on_point((from, to), point, U) {
+                        count = count.saturating_add(1);
+                    }
+                    let room = grown(block, 16 * U);
+                    let beside = room.x0 < point.x && point.x < room.x1;
+                    if beside && room.y0 < point.y && point.y < room.y1 {
+                        count = count.saturating_add(3);
                     }
                 }
                 let dx = to.x.saturating_sub(from.x).saturating_abs();
@@ -973,6 +996,34 @@ fn not_positive(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
         ),
     );
     diagnostic.subjects.push(figure.subject(None, path, span));
+    Some(diagnostic)
+}
+
+/// G014 for an x of a logarithmic axis at or below zero.
+fn x_not_positive(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
+    let XColumn::Numbers(all) = &chart.x else {
+        return None;
+    };
+    let mut rows = all.iter().enumerate().filter(|_| chart.x_log);
+    let (row, value) = rows.find(|(_, v)| v.parts() <= 0)?;
+    let named = chart.names.as_ref().and_then(|n| n.get(row));
+    let named = named.and_then(Option::as_deref);
+    let which = named.map_or_else(
+        || format!("in row {}", row.saturating_add(1)),
+        |name| format!("at {name}"),
+    );
+    let column = &chart.x_column;
+    let mut diagnostic = Diagnostic::new(
+        Code::G014,
+        format!(
+            "{} {which} is {}, and a log scale has no place for zero or below. Remove the row, \
+             or use a linear scale.",
+            column.value,
+            value.written(value.places())
+        ),
+    );
+    let subject = figure.subject(None, &column.path, column.span);
+    diagnostic.subjects.push(subject);
     Some(diagnostic)
 }
 
@@ -1439,6 +1490,11 @@ pub fn place(
             }
         }
         Kind::Line => {}
+        Kind::Scatter => {
+            if let Some(found) = x_not_positive(figure, chart) {
+                return Err(vec![found]);
+            }
+        }
     }
     if chart.panels {
         return panels::place(figure, chart, kit, measure);
@@ -1505,12 +1561,19 @@ fn name_mark(
     let word = |text: &str| {
         let x = along_x(chart, mark.row);
         let y = worded(chart, value, places(series));
-        let put = |words: &str, x: &str| words.replace("{x}", x).replace("{y}", &y);
+        let row = chart.names.as_ref().and_then(|n| n.get(mark.row));
+        let called = row.and_then(Option::as_deref);
+        let put = |words: &str, x: &str, called: Option<&str>| {
+            // The name last: what it holds is data, and stands for nothing.
+            let put = words.replace("{x}", x).replace("{y}", &y);
+            called.map_or(put.clone(), |name| put.replace("{name}", name))
+        };
         if figure.math {
             // Between dollars a brace is math's, and a category's dollar sign is money.
-            outside_math(text, |words| put(words, &literal(&x)))
+            let (x, called) = (literal(&x), called.map(literal));
+            outside_math(text, |words| put(words, &x, called.as_deref()))
         } else {
-            put(text, &x)
+            put(text, &x, called)
         }
     };
     let text = word(&mark.label.value);
@@ -1591,7 +1654,7 @@ fn name_mark(
         (At::Centre, 0, up_over.saturating_add(2 * U)),
         (At::Centre, 0, 26 * U),
     ];
-    let surroundings = Surroundings::of(&sheet.ops, plot.bands, at);
+    let surroundings = Surroundings::of(&sheet.ops, plot.bands, at, scatter::is(chart));
     // The places beside the point, then anywhere in the plot, the nearest first. The first
     // with nothing against it is taken; else the one with least against it.
     let beside = near.iter().map(|&(side, dx, dy)| {
@@ -1840,11 +1903,17 @@ fn drawn(
     let (width, height) = (up(width), up(height));
     let left = margin.left;
     let (top, title_width) = titles(&mut sheet, figure, chart, kit, &note)?;
+    let hues = colors(figure, chart, kit).map_err(one)?;
+    // Points are named in a line of keys right under the subtitle.
+    let within = (left, left.saturating_add(width));
+    let keys = scatter::keys(&sheet, (figure, chart, kit), (&strong, &note), top, within)?;
+    let (box_top, head) = keys.span(top);
     let frame = Rect {
         x0: left,
-        y0: top,
+        y0: box_top,
         x1: left.saturating_add(width),
-        y1: top.saturating_add(height),
+        // The keys take no height from a plot whose size nobody stated.
+        y1: if chart.size.is_none() { head } else { top }.saturating_add(height),
     };
     let canvas = Rect {
         x0: 0,
@@ -1863,10 +1932,6 @@ fn drawn(
     let y = range(figure, chart, need, 6, steps_that_fit(chart))?;
     let axis_places = y.places;
     let points = scale::points(&chart.x);
-    let (first, last) = (
-        points.first().copied().unwrap_or(0),
-        points.last().copied().unwrap_or(0),
-    );
 
     // Room to the left for the y labels, to the right for the names, below for the x labels.
     let mut y_labels = Vec::new();
@@ -1899,12 +1964,11 @@ fn drawn(
         y_width = y_width.max(set.width());
         y_labels.push((tick, set));
     }
-    let hues = colors(figure, chart, kit).map_err(one)?;
     let mut names = Vec::new();
     let mut end_width = 0;
     let stacked = stack::is(chart);
     for series in &chart.series {
-        if !series.end_label || stacked {
+        if !series.end_label || stacked || scatter::is(chart) {
             names.push(None);
             continue;
         }
@@ -2013,7 +2077,7 @@ fn drawn(
         return Err(vec![found]);
     }
 
-    let mut plot_top = frame.y0.saturating_add(8 * U);
+    let mut plot_top = head.saturating_add(8 * U);
     if let Some(title) = &chart.y.title {
         let set = sheet
             .set(&title.value, &note, &title.path, title.span)
@@ -2026,7 +2090,7 @@ fn drawn(
             set,
             At::Left,
             frame.x0,
-            frame.y0.saturating_add(line),
+            head.saturating_add(line),
             kit.muted,
             parent,
             what,
@@ -2039,7 +2103,7 @@ fn drawn(
     let entries = if stacked {
         beside_layers.len()
     } else {
-        chart.series.iter().filter(|s| s.end_label).count()
+        names.iter().flatten().count()
     };
     let gap = if entries.saturating_add(outside_sets.len()) > 1 {
         GAP_FAN
@@ -2070,12 +2134,12 @@ fn drawn(
         .saturating_add(1);
     // The names of spans stand in rows over the plot.
     let span_names = span::names(&sheet, figure, chart, kit, &strong)?;
-    let across = |v: i128| {
-        scale::along(v, first, last, x1.saturating_sub(x0)).map_or(x0, |d| x0.saturating_add(d))
-    };
+    let axis_x = scatter::Axis::of(chart, &points, most);
+    let place_x = |v: i128| axis_x.place(v, (x0, x1));
     let middle = |n: usize| {
-        let (from, to) = chart.spans.get(n).map_or((first, first), |s| s.x.value);
-        across(from).saturating_add(across(to)) >> 1
+        let ends = chart.spans.get(n).map(|s| s.x.value);
+        let (from, to) = ends.unwrap_or((axis_x.low, axis_x.low));
+        place_x(from).saturating_add(place_x(to)) >> 1
     };
     let (span_places, span_rows) = span::rows(figure, chart, &span_names, middle, (x0, x1))?;
     let header = match i32::try_from(span_rows).unwrap_or(0) {
@@ -2085,7 +2149,7 @@ fn drawn(
             .saturating_add(4 * U),
     };
     plot_top = plot_top.saturating_add(header);
-    let ticks: Vec<Tick> = scale::x_ticks(&chart.x, most);
+    let ticks: &[Tick] = &axis_x.ticks;
     let periods = ticks.iter().any(|t| t.period.is_some());
     // The title of the x axis stands under its labels.
     let titled = match &chart.x_title {
@@ -2120,8 +2184,6 @@ fn drawn(
     let place_y = |v: i128| {
         scale::along(measured(v), low, high, tall).map_or(bottom, |d| bottom.saturating_sub(d))
     };
-    let wide = x1.saturating_sub(x0);
-    let place_x = |v: i128| scale::along(v, first, last, wide).map_or(x0, |d| x0.saturating_add(d));
 
     // Spans lie under everything, then bands.
     // Where a span's tint starts or ends inside the plot: a name reads better on one side.
@@ -2268,14 +2330,20 @@ fn drawn(
         }
     }
 
+    for &at in &axis_x.minor {
+        let at = down(place_x(at)).saturating_add(U >> 1);
+        sheet.rule((at, bottom), (at, bottom.saturating_add(3 * U)), base);
+    }
+    keys.draw(&mut sheet, chart, &hues);
+
     let layer_hues = hues.clone();
     let traces: Vec<Trace> = chart
         .series
         .iter()
         .zip(hues)
         .zip(names)
-        // A layer of a stack is its fill alone.
-        .filter(|_| !stacked)
+        // A layer of a stack is its fill alone, and points are joined by nothing.
+        .filter(|_| !stacked && !scatter::is(chart))
         .map(|((series, color), end)| {
             let runs = runs(&points, series, place_x, place_y);
             Trace { runs, color, end }
@@ -2325,6 +2393,11 @@ fn drawn(
             }
         }
     }
+    let look = scatter::is(chart).then(|| {
+        let colors = (layer_hues.as_slice(), kit.ink, kit.paper);
+        let places = (&place_x, &place_y, bottom);
+        scatter::cloud(&mut sheet, chart, &points, places, colors)
+    });
     // Both sides of a gap, and a value between two gaps, are marked; nothing is bridged.
     for (series, trace) in traces.iter().enumerate() {
         let count = trace.runs.len();
@@ -2538,6 +2611,13 @@ fn drawn(
     // Every marked point first, so that no name or leader is put where another point will be.
     for (n, mark) in chart.marks.iter().enumerate() {
         if let Some((_, _, centre)) = marked(mark) {
+            if let Some(look) = look {
+                let color = hues.get(mark.series).map_or(kit.ink, |c| c.line);
+                let group = mark_group(chart, n);
+                let colors = (color, kit.paper);
+                look.marked().point(&mut sheet, centre, group, colors);
+                continue;
+            }
             sheet.draw(OpKind::Dot {
                 centre,
                 radius: END_DOT,

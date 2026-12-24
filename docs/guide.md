@@ -245,8 +245,8 @@ ids, such as `["badge", "shelf"]`) and `reason`. One that matches nothing is an 
 
 ## Charts and other topics
 
-A figure may be a chart instead of boxes: **line, bar and area charts**, from data in the source or in a `.csv`
-or `.json` file, with series, lines, bands and marks; no scatter charts yet. Read the topic first.
+A figure may be a chart instead of boxes: **line, bar, area and scatter charts**, from data in the source or in a
+`.csv` or `.json` file, with series, lines, bands and marks. Read the topic first.
 
 | Topic | Read it with |
 |---|---|
