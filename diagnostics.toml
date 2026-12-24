@@ -408,3 +408,8 @@ description = "Every x of a line chart is a whole number, rising, that is a time
 slug = "off-centre-line"
 severity = "warning"
 description = "A straight line between two boxes meets one of them in the middle and the other off it, because their middles are a few units apart, which reads as a mistake. The offset the message gives brings them into line; it is offered as a fix only when it was tried and left no edge with more bends, the canvas no larger and no more crossings."
+
+[W018]
+slug = "crowded-words"
+severity = "warning"
+description = "A line crowds words that are not its own. The title and the heading of a container belong to no line, so a leg, a bend or a head nearer to them than the clearance of the kit warns. A label of an edge warns when another line is as near to it as its own or nearer, since a reader gives words to the nearest line. Words inside a box and the words of a chart are not judged. The message says how far to move which way, the other line for a label of an end, which has no offset; a fix is offered only when it was tried and left no edge with more bends, the canvas no larger and no more crossings."
