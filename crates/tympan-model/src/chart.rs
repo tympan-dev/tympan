@@ -349,6 +349,21 @@ pub struct Band {
     pub offset: Option<Located<Point>>,
 }
 
+/// A range between two columns of the data, drawn as a tint from one to the other.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Ranged {
+    /// The column of its lower end.
+    pub low: Located<String>,
+    /// The column of its upper end.
+    pub high: Located<String>,
+    /// Both ends at each row, the lower first; `None` where either is missing.
+    pub rows: Vec<Option<(Number, Number)>>,
+    /// Its name.
+    pub label: Option<Located<String>>,
+    /// A kit colour role.
+    pub color: Option<Located<Name>>,
+}
+
 /// A span of the x axis, drawn as a tinted band. Spans with one label are named once.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Stretch {
@@ -457,6 +472,8 @@ pub struct Chart {
     pub bands: Vec<Band>,
     /// Spans of the x axis.
     pub spans: Vec<Stretch>,
+    /// Ranges between two columns. A label is numbered over bands, spans and these.
+    pub ranges: Vec<Ranged>,
     /// Marked points, in source order.
     pub marks: Vec<Mark>,
     /// Each series in its own plot, on shared scales: small multiples.

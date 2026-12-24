@@ -1741,7 +1741,7 @@ fn drawn(
                 .filter(|&v| v != foot_line)
                 .collect()
         };
-        let mut under = sheet.broken(ends, &lines, grid);
+        let mut under = sheet.broken(ends, &lines, grid, 3 * U);
         if turn.across {
             let marks: Vec<i32> = gridded.iter().map(|&v| values_at.at(v)).collect();
             for x in marks {

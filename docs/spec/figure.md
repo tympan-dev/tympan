@@ -168,7 +168,7 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 | `columns` | 1 to 16 | chosen | The columns of panels |
 | `size` | `[width, height]` | `[774, 360]`, taller for three rows of panels or more | The chart's size |
 | `lines` | up to 16 of `{ y, label, color, label_offset }` | none | Reference levels |
-| `bands` | up to 16 of `{ y = [low, high] }` or `{ x = [from, to] }`, with `label`, `color`, and on `y` `label_offset` | none | A range of values, or a span of x |
+| `bands` | up to 16 of `{ y = [low, high] }`, `{ y = ["column", "column"] }` or `{ x = [from, to] }`, with `label`, `color`, and on a `y` of numbers `label_offset` | none | A range of values, a range between two columns, or a span of x |
 | `marks` | up to 16 of `{ x, series, label, note, label_offset }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |
 
 `label_offset = [dx, dy]` moves a name (and a mark's note) from where it was placed, in canvas
@@ -178,6 +178,10 @@ In a label `{y}` is replaced by the value (of a level, range or mark), and in a 
 note `{x}` by its place on the x axis. `{x}` on a line or a band is refused.
 
 A bar chart takes three more: `stack`, `horizontal` and `values`, each true or false.
+
+A range between two columns is drawn in a line chart without `panels` or `by`, and its columns
+are part of what the y axis holds. A row without both ends is a gap, a low end above its high one
+is S021, and two ranges that lie over one another are S013. Two numbers in quotes are numbers.
 
 An area chart draws one series, filled to zero. It takes no `bands` (S013), which the fill would
 hide, and its axis holds zero: a `from` above it, a `to` below it and a log scale are G015.

@@ -27,6 +27,7 @@ use crate::stroke::{self, Stroke};
 mod area;
 mod bar;
 mod panels;
+mod range;
 mod span;
 
 pub use panels::default_size;
@@ -322,8 +323,8 @@ impl Sheet<'_> {
 
     /// Light lines at `heights`, under everything else and broken where a label stands. They
     /// only show how a log scale is spaced, so they are drawn last and give the labels way.
-    fn between(&mut self, x: (i32, i32), heights: &[i32], color: Rgb8) {
-        let between = self.broken(x, heights, color);
+    fn between(&mut self, x: (i32, i32), heights: &[i32], color: Rgb8, air: i32) {
+        let between = self.broken(x, heights, color, air);
         let first = self
             .ops
             .iter()
@@ -347,8 +348,9 @@ impl Sheet<'_> {
         open
     }
 
-    /// Level lines at `heights` from `x0` to `x1`, broken where a label stands, not yet drawn.
-    fn broken(&mut self, (x0, x1): (i32, i32), heights: &[i32], color: Rgb8) -> Vec<Op> {
+    /// Level lines at `heights` from `x0` to `x1`, broken where a label is within `air`, not yet
+    /// drawn.
+    fn broken(&mut self, (x0, x1): (i32, i32), heights: &[i32], color: Rgb8, air: i32) -> Vec<Op> {
         let drawn = self.ops.len();
         for &y in heights {
             let taken = self
@@ -356,12 +358,15 @@ impl Sheet<'_> {
                 .iter()
                 .filter(|item| {
                     matches!(item.role, Role::Label)
-                        && item.rect.y0.saturating_sub(3 * U) < y
-                        && y < item.rect.y1.saturating_add(3 * U)
+                        && item.rect.y0.saturating_sub(air) < y
+                        && y < item.rect.y1.saturating_add(air)
                 })
                 .map(|item| {
                     let rect = item.rect;
-                    (rect.x0.saturating_sub(4 * U), rect.x1.saturating_add(4 * U))
+                    (
+                        rect.x0.saturating_sub(air.max(4 * U)),
+                        rect.x1.saturating_add(air.max(4 * U)),
+                    )
                 })
                 .collect();
             for (from, to) in Sheet::open(x0, x1, taken) {
@@ -763,7 +768,7 @@ enum Side {
 }
 
 /// Every value the y axis must hold, with what names it in a message: the data, the reference
-/// lines and both ends of each band.
+/// lines, both ends of each band and those of each range at every row.
 fn shown(chart: &Chart) -> impl Iterator<Item = (Number, Shown<'_>)> {
     let data = chart.series.iter().flat_map(|s| {
         let name = s.label.as_ref().unwrap_or(&s.column).value.as_str();
@@ -776,7 +781,15 @@ fn shown(chart: &Chart) -> impl Iterator<Item = (Number, Shown<'_>)> {
         let (low, high) = b.y.value;
         [(low, Shown::Band(n)), (high, Shown::Band(n))]
     });
-    data.chain(lines).chain(bands)
+    let ranges = chart.ranges.iter().flat_map(|r| {
+        let rows = r.rows.iter().enumerate();
+        rows.filter_map(|(row, ends)| Some((row, (*ends)?)))
+            .flat_map(move |(row, (low, high))| {
+                let (a, b) = (r.low.value.as_str(), r.high.value.as_str());
+                [(low, Shown::Row(a, row)), (high, Shown::Row(b, row))]
+            })
+    });
+    data.chain(lines).chain(bands).chain(ranges)
 }
 
 #[derive(Clone, Copy)]
@@ -1914,6 +1927,20 @@ fn drawn(
             color: role(figure, chart, kit, band.color.as_ref()).map_err(one)?,
         });
     }
+    // Ranges between columns are numbered after the bands among names, and after the spans too
+    // among the chart's parts.
+    let first_range = chart.bands.len();
+    for (n, range) in chart.ranges.iter().enumerate() {
+        let Some(label) = &range.label else { continue };
+        let part = first_range.saturating_add(chart.spans.len());
+        levels_named.push(Level {
+            key: (true, first_range.saturating_add(n)),
+            label,
+            text: label.value.clone(),
+            part: ChartPart::Band(part.saturating_add(n)),
+            color: role(figure, chart, kit, range.color.as_ref()).map_err(one)?,
+        });
+    }
     let (outside, inside): (Vec<_>, Vec<_>) = levels_named
         .into_iter()
         .partition(|l| need.outside.contains(&l.key));
@@ -2097,6 +2124,18 @@ fn drawn(
             fill: mix(kit.paper, color.line, 14),
         });
         bands.push((top, foot, color));
+    }
+
+    let mut ranges = Vec::new();
+    for (n, asked) in chart.ranges.iter().enumerate() {
+        let color = role(figure, chart, kit, asked.color.as_ref()).map_err(one)?;
+        let runs = range::runs(&points, asked, place_x, place_y);
+        let at = first_range.saturating_add(chart.spans.len());
+        let group = band_group(chart, at.saturating_add(n));
+        let fill = area::tint(kit, &color);
+        let ops = runs.iter().map(|run| run.op(fill, color.line, group));
+        sheet.ops.extend(ops);
+        ranges.push((runs, group));
     }
 
     // An area lies under the gridlines, so that its values can be read off them.
@@ -2327,7 +2366,14 @@ fn drawn(
     }
     for (level, set) in outside_sets {
         let (band, n) = level.key;
-        let (y, group) = if band {
+        let past = n.checked_sub(first_range).filter(|_| band);
+        let ended = past.and_then(|n| {
+            let (runs, group) = ranges.get(n)?;
+            Some((runs.last()?.end()?, *group))
+        });
+        let (y, group) = if let Some((end, group)) = ended {
+            (end.y, group)
+        } else if band {
             let middle = bands
                 .get(n)
                 .map_or(y0, |&(top, foot, _)| top.saturating_add(foot) >> 1);
@@ -2338,7 +2384,10 @@ fn drawn(
         };
         let part = ItemRef::Chart(name.clone(), level.part);
         entries.push(Entry {
-            end: Point { x: x1, y },
+            end: Point {
+                x: ended.map_or(x1, |(end, _)| end.x),
+                y,
+            },
             line: level.color.line,
             group,
             name: (set, level.color.text, part),
@@ -2442,6 +2491,9 @@ fn drawn(
     // A level's name is along its line, a band's at an edge of its tint: first at the usual
     // places, then anywhere along, and where neither is clear, outside at the right.
     let lines = Obstacles::of(&sheet.ops, canvas.x1);
+    let (between, inside): (Vec<_>, Vec<_>) = inside
+        .into_iter()
+        .partition(|l| l.key.0 && l.key.1 >= first_range);
     for level in inside {
         let (band, n) = level.key;
         let rows = if band {
@@ -2473,12 +2525,44 @@ fn drawn(
         sheet.label(set, side, x, y, level.color.text, Some(0), what);
     }
 
+    // A range's name is inside it, where the gridlines give way to it, or else at the right.
+    for level in between {
+        let n = level.key.1.saturating_sub(first_range);
+        let Some((runs, _)) = ranges.get(n) else {
+            continue;
+        };
+        let set = sheet
+            .set(&level.text, &strong, &level.label.path, level.label.span)
+            .map_err(one)?;
+        let kept: Vec<Op> = sheet
+            .ops
+            .iter()
+            .filter(|op| !range::is_grid(op, bottom))
+            .cloned()
+            .collect();
+        let lines = Obstacles::of(&kept, canvas.x1);
+        let area = Rect {
+            x0,
+            x1,
+            ..plot.inner
+        };
+        let found = range::name_place(&sheet, &lines, &set, runs, area, clearance);
+        let Some((x, y)) = found else {
+            short.outside.push(level.key);
+            continue;
+        };
+        let what = ItemRef::Chart(name.clone(), level.part);
+        sheet.label(set, At::Left, x, y, level.color.text, Some(0), what);
+        range::give_way(&mut sheet, bottom, mark_air(canvas.x1));
+    }
+
     if y.log {
         let heights: Vec<i32> = scale::log_minor(y.low, y.high, &y.ticks)
             .into_iter()
             .map(|v| down(place_y(v)).saturating_add(U >> 1))
             .collect();
-        sheet.between((x0, x1), &heights, mix(kit.paper, panel, 30));
+        let light = mix(kit.paper, panel, 30);
+        sheet.between((x0, x1), &heights, light, mark_air(canvas.x1));
     }
 
     let placed = finished(sheet, canvas, kit)?;

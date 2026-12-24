@@ -62,6 +62,9 @@ fn labels<'a>(figure: &'a Figure) -> Vec<Label<'a>> {
         for span in &chart.spans {
             add(span.label.as_ref(), None);
         }
+        for range in &chart.ranges {
+            add(range.label.as_ref(), None);
+        }
         for mark in &chart.marks {
             add(Some(&mark.label), None);
             add(mark.note.as_ref(), None);
