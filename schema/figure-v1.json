@@ -449,7 +449,8 @@
           "enum": [
             "line",
             "bar",
-            "area"
+            "area",
+            "scatter"
           ]
         },
         "subtitle": {
@@ -504,6 +505,13 @@
               "enum": [
                 "unix",
                 "unix-ms"
+              ]
+            },
+            "scale": {
+              "description": "Scatter charts only",
+              "enum": [
+                "linear",
+                "log"
               ]
             }
           },
@@ -663,6 +671,10 @@
           },
           "maxItems": 16
         },
+        "names": {
+          "description": "Scatter charts only",
+          "type": "string"
+        },
         "marks": {
           "type": "array",
           "items": {
@@ -674,6 +686,10 @@
                   "number",
                   "string"
                 ]
+              },
+              "name": {
+                "description": "Scatter charts only",
+                "type": "string"
               },
               "series": {
                 "type": "string"
@@ -695,7 +711,6 @@
               }
             },
             "required": [
-              "x",
               "label"
             ],
             "additionalProperties": false
