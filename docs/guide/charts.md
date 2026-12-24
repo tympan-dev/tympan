@@ -30,18 +30,29 @@ $ tympan check chart.toml
 ```
 
 `data` may instead name a `.csv` or `.json` file beside the figure: `data = "visits.csv"`. A
-line's `x` rises: numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00`
-(a space for the `T`, seconds and fractions to a microsecond are read). Times may end in `Z`,
-`+02:00` or `UTC` if every row ends alike; they are shown as written, so export in UTC if offsets
-differ. Unix time needs `x = { column = "t", time = "unix" }` (or `"unix-ms"`). A `.csv` with
-semicolons takes `separator = ";"`, and `decimal = ","` for numbers written `1,5`. A missing value
-is left empty (`nan` inline, `null` in JSON) and leaves a gap; `NA` is refused. `x` as
-`{ column = "t", title = "Time, UTC" }` titles the axis. `y` takes `from`, `to`, `title`, `unit`
-(written in labels and on the top y label) and `scale = "log"`; a series takes
-`end_label = false`; a mark's `x` is a value, `"max"` or `"min"` (with `series` if several);
-`size = [width, height]`. Up to 8 series. Labels place themselves; `label_offset = [dx, dy]` on a
-mark, line or `y` band nudges one, and `[[allow]]` excuses a G013 with
-`items = ["c.mark[0].label", "c.series[0]"]`. Not yet: several charts.
+line's `x` rises: numbers, or dates written `2026`, `2026-03`, `2026-03-01` or
+`2026-03-01T14:00` (a space for the `T`, seconds and fractions to a microsecond are read). Times
+may end in `Z`, `+02:00` or `UTC` if every row ends alike; they are shown as written, so export
+in UTC if offsets differ. Unix time needs `x = { column = "t", time = "unix" }` (or
+`"unix-ms"`). A `.csv` with semicolons takes `separator = ";"`, and `decimal = ","` for numbers
+written `1,5`. A missing value is left empty (`nan` inline, `null` in JSON) and leaves a gap;
+`NA` is refused. `x` as `{ column = "t", title = "Time, UTC" }` titles the axis. `y` takes
+`from`, `to`, `title`, `unit` (written in labels and on the top y label) and `scale = "log"`; a
+series takes `end_label = false`. A `{x}` date is as coarse as all x are: `Jun 2025` where each
+begins a month. A mark's `x` is a value, `"max"` or `"min"` (with `series` if several); `size =
+[width, height]`. Up to 8 series. Labels place themselves; `label_offset = [dx, dy]` on a mark,
+line or `y` band nudges one, and `[[allow]]` excuses a G013 with `items = ["c.mark[0].label",
+"c.series[0]"]`. Not yet: several charts.
+
+## A plot for each series
+
+Past a handful of lines, `panels = true` gives each series its own small plot on shared scales,
+up to 16, headed by its name and last value; `columns` is chosen if absent. Data with one value
+a row, as exports write it, takes `by`: `x = "time"`, `by = "station"` and one entry `series =
+[{ column = "rain_mm" }]`. Rows come in any order, series stand in the order their names first
+appear (one cannot be labelled or coloured by itself yet, #251), and a time with no row, or no
+value, is a gap. A line or `y` band is in every plot and named once; a mark names its series, as
+`series = "North"`. A band over x is not drawn in panels yet (#248).
 
 ## Refining a chart
 

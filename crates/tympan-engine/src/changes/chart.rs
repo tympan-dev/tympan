@@ -197,6 +197,9 @@ impl Matched {
             | ChartPart::XTick(_)
             | ChartPart::XPeriod(_)
             | ChartPart::YTick(_)
+            | ChartPart::PanelXTick(..)
+            | ChartPart::PanelXPeriod(..)
+            | ChartPart::PanelYTick(..)
             | ChartPart::Drawn(_) => part,
         })
     }
@@ -212,6 +215,9 @@ pub(super) fn counted_apart(item: &ItemRef) -> bool {
             ChartPart::XTick(_)
                 | ChartPart::XPeriod(_)
                 | ChartPart::YTick(_)
+                | ChartPart::PanelXTick(..)
+                | ChartPart::PanelXPeriod(..)
+                | ChartPart::PanelYTick(..)
                 | ChartPart::Value(..)
                 | ChartPart::Total(_)
         )
@@ -254,6 +260,9 @@ pub(super) fn named(
         ChartPart::XTick(_)
         | ChartPart::XPeriod(_)
         | ChartPart::YTick(_)
+        | ChartPart::PanelXTick(..)
+        | ChartPart::PanelXPeriod(..)
+        | ChartPart::PanelYTick(..)
         | ChartPart::Value(..)
         | ChartPart::Total(_)
         | ChartPart::Drawn(_) => false,

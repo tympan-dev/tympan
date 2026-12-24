@@ -427,6 +427,9 @@
             "type": "array"
           }
         },
+        "by": { "type": "string", "description": "Line charts: the column that names each row's series, for data with one value a row. `series` is then one entry naming the column of values." },
+        "panels": { "type": "boolean", "description": "Line charts: each series in its own plot, on shared scales. Up to 16 series." },
+        "columns": { "type": "integer", "minimum": 1, "maximum": 16, "description": "The columns of panels; chosen when absent." },
         "separator": {
           "description": "What separates the fields of a .csv file",
           "enum": [
