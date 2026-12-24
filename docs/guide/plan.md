@@ -35,8 +35,8 @@ $ tympan check figure.toml --plan
 ```
 
 The plan is the report's last key, `plan`, with one step to a line. It is `null` unless the
-report is `ok`. A figure with something a plan has no step for, such as a chart, passes its checks
-and is refused by name (X004): show a picture of it, from `tympan render`.
+report is `ok`. A figure with something a plan has no step for, such as a chart or a table, passes its
+checks and is refused by name (X004): show a picture of it, from `tympan render`.
 
 ## Before the first call
 

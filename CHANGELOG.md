@@ -9,8 +9,8 @@ on Linux x86_64 only.
 
 - `tympan check FIGURE --plan` adds to the report how to draw a checked figure in another app, for
   an agent that holds the app's tools: one step for each thing, in drawing order, with its place,
-  text, colours and line ends. The plan is `null` unless the report is `ok`; a chart has none and
-  is refused by name (X004). Its format, `tympan.plan/v1-draft`, may change until it has been
+  text, colours and line ends. The plan is `null` unless the report is `ok`; a chart or a table has
+  none and is refused by name (X004). Its format, `tympan.plan/v1-draft`, may change until it has been
   tried on real apps. `tympan guide plan` says how to use it, `tympan schema plan` prints its
   schema ([#280](https://github.com/tympan-dev/tympan/issues/280)).
 - A box holds a table: `table`, one string with a row to a line, `id: integer PK`, drawn under a

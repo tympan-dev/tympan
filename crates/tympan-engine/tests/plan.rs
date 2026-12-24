@@ -182,8 +182,10 @@ fn every_figure_has_a_plan_or_is_refused_by_name() {
                 .collect();
             assert_eq!(refused.len(), usize::from(plain.ok()), "{name}");
             if let Some(refused) = refused.first() {
-                assert!(refused.message.contains("is a chart"), "{name}");
-                charts += 1;
+                let known = ["is a chart", "is a table"];
+                let of = known.iter().position(|k| refused.message.contains(k));
+                assert!(of.is_some(), "{name}: {}", refused.message);
+                charts += usize::from(of == Some(0));
             }
         }
     }
@@ -277,6 +279,28 @@ fn a_chart_is_refused_and_the_message_says_first_that_the_figure_passed() {
     };
     assert!(refused.message.starts_with("The figure passed its checks"));
     assert_eq!(refused.subjects[0].id.as_deref(), Some("visits"));
+}
+
+#[test]
+fn a_table_is_refused_by_name() {
+    let source = LOAN.replace(
+        "label = \"Shelf\"",
+        "label = \"Shelf\"\ntable = \"\"\"\nid: integer PK\nplace: text\n\"\"\"",
+    );
+    let (outcome, plan) = of(&source);
+    assert!(plan.is_null() && !outcome.report.ok());
+    let errors: Vec<_> = outcome.report.diagnostics().iter().collect();
+    let [refused] = errors.as_slice() else {
+        panic!("{errors:?}")
+    };
+    assert_eq!(refused.code().to_string(), "X004");
+    assert_eq!(refused.subjects[0].id.as_deref(), Some("shelf"));
+    let message = &refused.message;
+    assert!(
+        message.starts_with("The figure passed its checks")
+            && message.contains("'shelf' is a table"),
+        "{message}"
+    );
 }
 
 /// One of everything whose place in a plan is a rule of its own.

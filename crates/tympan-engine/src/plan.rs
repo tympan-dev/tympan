@@ -65,6 +65,15 @@ pub(crate) fn build(
             .push(figure.subject(Some(&item), "chart", chart.span));
         return Err(Box::new(diagnostic));
     }
+    if let Some(decl) = figure.boxes.iter().find(|b| b.table.is_some()) {
+        let name = &decl.name;
+        let mut diagnostic = refusal(&format!("'{}' is a table,", name.value));
+        let item = ItemRef::Box(name.value.clone());
+        diagnostic
+            .subjects
+            .push(figure.subject(Some(&item), &name.path, name.span));
+        return Err(Box::new(diagnostic));
+    }
     let builder = Builder {
         figure,
         kit,
@@ -84,7 +93,7 @@ fn refusal(what: &str) -> Diagnostic {
         Code::X004,
         format!(
             "The figure passed its checks, but it has no drawing plan: {what} of a kind a plan \
-             has no step for. Write a picture of it with tympan render."
+             has no step for yet. Write a picture of the figure with tympan render."
         ),
     )
 }
@@ -570,7 +579,11 @@ impl Builder<'_> {
                 };
                 Some((&label.as_ref()?.value, kind, Some(step)))
             }
-            ItemRef::Box(_) | ItemRef::Edge(_) | ItemRef::EdgeMark(_) | ItemRef::Chart(..) => None,
+            ItemRef::Box(_)
+            | ItemRef::Row(..)
+            | ItemRef::Edge(_)
+            | ItemRef::EdgeMark(_)
+            | ItemRef::Chart(..) => None,
         }
     }
 
@@ -612,7 +625,11 @@ impl Builder<'_> {
             ItemRef::EdgeLabel(n) => of_line(n, "label"),
             ItemRef::EndLabel(n, false) => of_line(n, "from_label"),
             ItemRef::EndLabel(n, true) => of_line(n, "to_label"),
-            ItemRef::Box(_) | ItemRef::Edge(_) | ItemRef::EdgeMark(_) | ItemRef::Chart(..) => None,
+            ItemRef::Box(_)
+            | ItemRef::Row(..)
+            | ItemRef::Edge(_)
+            | ItemRef::EdgeMark(_)
+            | ItemRef::Chart(..) => None,
         }
     }
 
