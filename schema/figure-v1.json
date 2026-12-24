@@ -183,6 +183,10 @@
         "label": {
           "type": "string"
         },
+        "table": {
+          "description": "One row per line: name: type, then PK and unique; ... N more columns for rows left out",
+          "type": "string"
+        },
         "note": {
           "type": "string"
         },
@@ -292,8 +296,17 @@
           ]
         }
       },
-      "required": [
-        "label"
+      "anyOf": [
+        {
+          "required": [
+            "label"
+          ]
+        },
+        {
+          "required": [
+            "table"
+          ]
+        }
       ],
       "additionalProperties": false
     },

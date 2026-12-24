@@ -57,7 +57,7 @@ description = "A declared box is named in no areas block. Place it or remove it.
 [S011]
 slug = "box-placed-twice"
 severity = "error"
-description = "A box is named in two areas blocks. Keep it in one. Of a sequence: a name twice in lifelines."
+description = "A box is named in two areas blocks. Keep it in one. Of a sequence: a name twice in lifelines. Of a table: two rows of one name; the fix takes out the second."
 
 [S012]
 slug = "unknown-endpoint"
@@ -82,7 +82,7 @@ description = "An allow without a reason, or with a code that cannot be excused.
 [S016]
 slug = "input-too-large"
 severity = "error"
-description = "The source is over 1 MiB or declares more than 4096 items, or finding its routes takes more than the routing limit. Split the figure, or give long edges a lane or waypoints. A sequence takes at most 32 participants, 400 steps and groups 4 deep."
+description = "The source is over 1 MiB or declares more than 4096 items, or finding its routes takes more than the routing limit. Split the figure, or give long edges a lane or waypoints. A sequence takes at most 32 participants, 400 steps and groups 4 deep; a table at most 60 lines."
 
 [S017]
 slug = "bad-via"
@@ -133,6 +133,11 @@ description = "A line of a sequence's steps cannot be read, or is written as Mer
 slug = "unbalanced-steps"
 severity = "error"
 description = "A group or an activation bar of a sequence does not balance: an end with no group, a group never ended, an else outside alt, a - with no bar to close or a + never closed. Correct the line the message names."
+
+[S027]
+slug = "bad-row"
+severity = "error"
+description = "A line of the table of a box cannot be read, or is written as Mermaid, D2 or SQL writes it. A row is name: type, then PK and unique where they hold; a line that starts ... says in words which rows are left out. The message gives the line to write. One finding stands for every line with the same spelling, and its fix rewrites them all."
 
 [K001]
 slug = "missing-file"

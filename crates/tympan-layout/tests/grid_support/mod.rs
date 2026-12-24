@@ -8,7 +8,7 @@ use tympan_model::geom::{Insets, PathCommand, Point};
 use tympan_model::id::Name;
 use tympan_model::kit::{
     BoxStyle, ColorRole, EdgeStyle, FontData, FontId, KitParts, Ports, Rgb8, Shape, Spacing,
-    Symbol, TextRoles, TextStyle, Tone,
+    Symbol, TableStyle, TextRoles, TextStyle, Tone,
 };
 use tympan_model::placed::Placed;
 use tympan_model::span::{LineIndex, Located, Span};
@@ -181,6 +181,13 @@ pub fn kit_parts() -> KitParts {
         b: 255,
     };
     let dark = Rgb8 { r: 0, g: 0, b: 0 };
+    let text = TextRoles {
+        title: style(24, 32),
+        label: style(16, 22),
+        note: style(12, 18),
+        group: style(14, 20),
+        edge: style(12, 16),
+    };
     KitParts {
         min_px: 8 * 1024,
         name: "test".to_owned(),
@@ -202,13 +209,8 @@ pub fn kit_parts() -> KitParts {
         moved: std::collections::BTreeMap::new(),
         themes: Vec::new(),
         color_words: BTreeMap::new(),
-        text: TextRoles {
-            title: style(24, 32),
-            label: style(16, 22),
-            note: style(12, 18),
-            group: style(14, 20),
-            edge: style(12, 16),
-        },
+        table: TableStyle::standard(&text, 12 * U),
+        text,
         text_styles: BTreeMap::new(),
         plain,
         container,

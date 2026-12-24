@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "8960f5334e96468c",
+        "item:crates/tympan-model/src/diag.rs": "3a0c792911a83f4a",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -288,6 +288,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "a chart's summary gains named_at_right, left out when empty; W019 is a new code"
+        },
+        {
+          "disposition": "identical",
+          "to": "e219ae95fa555de3",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "A new diagnostic code only (S027); no field or key of the report changed (#88)."
         }
       ]
     }

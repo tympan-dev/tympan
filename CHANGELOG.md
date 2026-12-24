@@ -7,6 +7,12 @@ on Linux x86_64 only.
 
 ### Added
 
+- A box holds a table: `table`, one string with a row to a line, `id: integer PK`, drawn under a
+  head in the box's colour with the names, types and keys (PK, UQ) in columns. `... 12 more
+  columns` says openly what is left out. Lines written as in SQL, Mermaid or D2 are refused with
+  the line to write, as a tried fix where one is certain (S027). Tables are joined as whole boxes
+  by `[[edge]]`; lines from row to row come later. A kit may size them under `[table]`
+  ([#88](https://github.com/tympan-dev/tympan/issues/88)).
 - `[sequence]` is read: participants in `lifelines`, one step to a line of `steps`, with the
   bars a reply closes. Its lines are checked (S025, S026), Mermaid's spellings are answered
   with the line to write, and each fix is tried. A sequence is not drawn yet, so it is never

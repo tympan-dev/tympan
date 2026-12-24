@@ -87,6 +87,7 @@ pub(crate) fn symbols(
 /// there was to spare, so both drawings are looked at.
 pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
+    let mut framed = BTreeSet::new();
     for frame in &drawing.ops {
         let OpKind::Rect {
             rect,
@@ -103,7 +104,8 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
             .is_some_and(|i| i.role == Role::Box);
         let border = stroke.map_or(0, |s| s.width);
         let round = drawn_radius(*rect, *radius).saturating_sub(border);
-        if !is_box || round <= 0 {
+        // The first is the box's frame; the head of a table is painted in it.
+        if !framed.insert(frame.item) || !is_box || round <= 0 {
             continue;
         }
         let inner = Rect {
