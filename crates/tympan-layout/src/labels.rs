@@ -17,7 +17,7 @@ use tympan_model::id::ItemRef;
 use tympan_model::kit::{Rgb8, TextStyle};
 use tympan_model::text::{Line, Measure, TextError};
 
-use crate::block::{add, air, drop_for, floor_whole, half, rect, sub, to_i32, up_whole};
+use crate::block::{add, air, drop_for, floor_whole, half, reach, rect, sub, to_i32, up_whole};
 use crate::draw;
 use crate::place::Sides;
 use crate::scene::Out;
@@ -70,10 +70,11 @@ impl Text {
                 down = add(down, i64::from(line.over));
             }
             if line.unfitted.x0 < line.unfitted.x1 && line.unfitted.y0 < line.unfitted.y1 {
-                let ink_top = add(down, i64::from(line.unfitted.y0));
+                let (high, low) = reach(&line);
+                let ink_top = add(down, high);
                 let air = if line.over > 0 || deep { air(style) } else { 0 };
                 down = add(down, drop_for(floor.map(|f| add(f, air)), ink_top));
-                let lowest = add(down, i64::from(line.unfitted.y1));
+                let lowest = add(down, low);
                 floor = Some(floor.map_or(lowest, |f| f.max(lowest)));
             }
             made.below = made.below.max(add(down, i64::from(line.descent)));

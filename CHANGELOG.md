@@ -149,6 +149,10 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- Two lines of one label, title or note could overlap by a fraction of a unit where marks
+  stacked over a capital stood under a stroke reaching below the line: lines were kept apart by
+  the ink the font draws, not as painted with heights fitted to the grid
+  ([#287](https://github.com/tympan-dev/tympan/issues/287)).
 - Edges of one `trunk` no longer put one's head on the port another leaves by, run over one
   another without sharing a port, or meet again after parting: a port is shared only between
   lines that leave by it or lines that arrive, only lines that share one are checked as one, and
