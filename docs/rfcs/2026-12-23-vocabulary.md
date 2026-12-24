@@ -2,11 +2,11 @@
 rfc: "2026-12-23-vocabulary"
 title: "Vocabulary: box shapes, line styles, arrowheads and hues"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - claude
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 issue: https://github.com/tympan-dev/tympan/issues/86
 milestone: "0.2.0"
 supersedes: []
@@ -279,3 +279,5 @@ None that blocks acceptance.
   the kernel left as it is. Open to the owner's revision.
 - 2026-12-23: Iris and blue moved apart, the smallest change found that reaches 15 and 8. The
   owner sees the gallery before and after before it is merged.
+- 2026-12-24: Implementation complete: hues, line styles, heads, shapes and end labels are on
+  `main` (#86, #92, #124, #274). A parallelogram is #233.
