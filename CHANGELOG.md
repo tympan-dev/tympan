@@ -179,6 +179,9 @@ on Linux x86_64 only.
   stacked over a capital stood under a stroke reaching below the line: lines were kept apart by
   the ink the font draws, not as painted with heights fitted to the grid
   ([#287](https://github.com/tympan-dev/tympan/issues/287)).
+- Two edges of one trunk, one to a box and one to what holds it, no longer draw their arrowheads
+  one behind the other on one line: where a line of a trunk runs into another's head, the two are
+  drawn apart, if that draws clean ([#303](https://github.com/tympan-dev/tympan/issues/303)).
 - A container's symbol no longer touches what the container holds under a kit with little or no
   `heading_gap`: at least 4 units part them
   ([#288](https://github.com/tympan-dev/tympan/issues/288)).
