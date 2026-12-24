@@ -1,7 +1,7 @@
 ---
 rfc: "2026-12-24-drawing-plan"
 title: "The drawing plan: how to draw a checked figure in another app"
-status: draft
+status: accepted
 implementation: not-started
 authors:
   - claude
@@ -51,6 +51,8 @@ This RFC decides `--plan`. It outlines [the way back](#the-way-back), which gets
   then not `ok`, as when an export cannot be made (X001). Today that is a chart: a chart in
   another app is a picture, so the message says to render one. A sequence and a table are refused
   the same way until each has a kind of step.
+  Its message begins by saying that the figure passed its checks, so that nobody looks for a fault
+  in the figure.
 - A plan is of one theme, that of the run.
 
 ### The format, `tympan.plan/v1-draft`
@@ -136,10 +138,11 @@ updated in an app should be given an `id`.
 - **Mathematics.** The `text` of a label with a formula is its source, dollars included, and `svg`
   is the whole label drawn, at its place. Other texts have `svg` `null`.
 - **Lines.** `points` run from border to border, bends as sharp corners; `corner` is the radius of a
-  bend, at most half of either leg beside it. `legs` is one letter a leg, `wn` for left then up, so
-  that an app's own route is recognised. Each end has its box, the side, and where on that side,
-  from its left or top end: `point`, `fraction` (the simplest that is within 1/1024 unit of it) and
-  `at`, the same with four decimals. A lane needs nothing of its own: it is in `points`.
+  bend, at most half of either leg beside it, as far as the line is drawn. `legs` is one letter a
+  leg, `wn` for left then up, so that an app's own route is recognised. Each end has its box, the
+  side, and where on that side, from its left or top end: `point`, `fraction` (the simplest that is
+  within 1/1024 unit of it) and `at`, the same with four decimals. A lane needs nothing of its own:
+  it is in `points`.
 - **Heads.** The twelve kinds by name, with the box the head lies in, its outline as path data on
   the canvas, and `line_to`, where the line stops so that it does not show through. `null` for none.
 - **Dashes.** `dash` is `[on, off]`, or `null`. Tympan fits the gaps so that ends and bends are solid.
@@ -148,11 +151,32 @@ updated in an app should be given an `id`.
   painted in another colour, `until` and `color`. Each line still has all its points, so an app may
   draw them over each other.
 - **End labels** are texts of the line with the `role` `from_label` or `to_label`.
-- **On a line**, a text has `on`: the leg, counted from 1; the point of the line nearest the middle
-  of its room; that point's share of the whole length; and the offset from it to the middle.
+- **On a line**, a text has `on`: the leg its room is nearest to, counted from 1; the point of that leg
+  nearest the middle of the room; that point's share of the whole length; and the offset from it to
+  the middle.
 - **Exceptions.** `checked.allowed` lists each `[[allow]]`: `rule`, `ids`, `reason`. The promises
   below do not hold for that pair and that rule. `checked.crossings` lists the lines that cross
   and where, so that a crossing in the app is known to be planned.
+
+### How long a plan is
+
+Its reader is an agent, which pays for every byte. The report stays indented; **the plan in it is
+printed without white space, one step to a line**. A reader who wants it indented has a JSON tool.
+Bytes as printed, of figures in the gallery:
+
+| Figure | Steps | Source | Report | Its `--geometry` | Its `--plan` | The plan, indented |
+|---|---|---|---|---|---|---|
+| `03-museum-ticket`, the smallest | 10 | 740 | 417 | 11,254 | 8,867 | 20,400 |
+| `05-school-timetable`, a middle one | 17 | 1,185 | 421 | 15,358 | 13,814 | 32,616 |
+| `11-kayak-out`, nine shapes | 18 | 1,385 | 413 | 12,836 | 18,041 | 36,297 |
+| `10-ferry-terminal`, the largest | 37 | 2,409 | 2,794 | 41,307 | 30,763 | 74,075 |
+
+- **`null` keys are 7 to 9%** of a gallery plan, which is what "every key is always there" costs. It stays:
+  a reader never has to ask whether a key is missing or unknown.
+- **Artwork is under a quarter**: 24% of `11-kayak-out`, 0 to 7% of the other gallery figures. It
+  stays with its step. The figure of every built-in symbol, `examples/symbols.toml`, is the worst at
+  46%. Artwork named once in a table would have to give up canvas coordinates; that is the change to
+  make in the draft if real figures come to be mostly artwork.
 
 ### A reader that meets something unknown
 
@@ -195,6 +219,30 @@ shape that is no rectangle, is clear of its own box's text (Tympan places them s
 anything of a route or a place that an app chose. The plan has no key `ok`, so that no part of it
 can be quoted as one.
 
+### Scale
+
+An app's sizes are seldom Tympan's. **Multiply every length by one factor, type sizes and line
+widths among them, and add one offset to every place, and the claims hold, with `clearance` and
+`line_gap` multiplied alike.** They do not hold with two factors, one across and one down, nor with
+text left at its size while the boxes change.
+
+Rounding to an app's whole units is the agent's own change, and the claims are not made for it. How
+much there is to spare follows from the plan. Moving every side by up to `e` brings two things
+nearer by up to `2e`: boxes keep apart while `2e` is under the scaled `clearance`, 12 units in the
+built-in kit; a line keeps off a text while `2e` is under the scaled `line_gap`, 1 unit; two texts
+may have less than that between them, and a text has what lies between its `ink` and its `room`.
+So whole units at a factor of 1 are safe for boxes and just not for a line beside a text; at a
+factor of 2 they are safe for both.
+
+### In the app's own font
+
+A plan is of the fonts of its kit, and an app sets text in its own. An author who has that font's
+file can ask before drawing whether the text will fit: **a kit of one's own that names the file, and
+`tympan check FIGURE --kit DIR --plan`**. It works today and needs nothing new: Tympan sets the
+figure in that font, gives each box the width it needs, and says so if a fixed size is too small.
+What is left between the app and the plan is the difference between two renderers of one font.
+`tympan guide plan` has it as a recipe that is run by a test.
+
 ### A draft
 
 The shape is `tympan.plan/v1-draft` until it has been tried on real apps, and **may change in any
@@ -203,9 +251,9 @@ release until then**: keys, words and the split into steps. The changelog names 
 option, `null` without `ok`, refusal by name, the direction of rounding and the rule to stop.
 
 It freezes as `tympan.plan/v1`, by a later decision recorded here, once agents have drawn from it
-through the tools of at least two apps, the way back has an accepted RFC (it reads by these ids),
-and sequences and tables have their steps or a decision to stay refused. A reader of the draft must
-stop at `tympan.plan/v1`, which it does not know.
+through the tools of at least two apps, the owner has seen one drawn on a real board, the way back
+has an accepted RFC (it reads by these ids), and sequences and tables have their steps or a decision
+to stay refused. A reader of the draft must stop at `tympan.plan/v1`, which it does not know.
 
 `tympan.report/v1` is frozen and only gains the key `plan`: `null`, or an object with a `schema`.
 What is inside is the plan's own contract.
@@ -231,8 +279,9 @@ The rebuilt picture is the strongest of these: a key missing from the plan is a 
   nothing. A run asks for it as it asks for an SVG (`Want::Plan`).
 - `tympan-export`: writes one entry of a drawing as a small SVG, with the writer of the large one.
 - `tympan-text`: a font's family name. `tympan-kit`: a font's digest.
-- `schema/plan-v1-draft.json`, printed by `tympan schema plan`; a persisted shape of its own under
-  tauten, so that no change of the draft goes unrecorded.
+- `schema/plan-v1-draft.json`, printed by `tympan schema plan`, and committed plans of five gallery
+  figures: a change of the draft shows in them. An entry of its own among tauten's persisted shapes
+  comes with the freeze, since it changes the root manifest, which is part of the proof record.
 - A new kind of figure or thing decides, in its own RFC, what its step is or that it is refused.
 
 ## The way back
@@ -273,15 +322,7 @@ A plan holds figure text, as an SVG does.
 
 ## Unresolved questions
 
-None blocks the work. Each has the answer the implementation starts with.
-
-1. **Is a chart's refusal an error?** Yes, X004 and exit 1: asked for, and cannot be had. The other
-   way is `ok` with `plan` `null` and a warning.
-2. **Artwork as whole SVG files**, for outlines, symbols and formulas. It makes such figures larger
-   (a formula is a few kilobytes). The other way is a second option that adds artwork.
-3. **What stands level with what** was in the study's format. It is left out: it follows from the
-   rectangles, and its use is in the comparison of `--drawn`.
-4. **The conditions to freeze**: two apps, and `--drawn` accepted. More, or less?
+None. The four of the draft are answered in the decision log.
 
 ## Decision log
 
@@ -290,3 +331,9 @@ None blocks the work. Each has the answer the implementation starts with.
   back as the second step. Changed from the study's format as it asked: a symbol is a step with its
   artwork, a place on a side is a fraction too, positional ids are marked, and the promises are
   fixed words here.
+- 2026-12-24: Accepted as a draft format, under the owner's delegation, with these answers. A chart's
+  refusal is an error, X004, whose message begins with the figure having passed. Artwork is in the
+  plan as whole SVG files, with no second option. What stands level with what is left out until
+  `--drawn`: it follows from the rectangles. The conditions to freeze are as drafted, and the owner
+  has seen a plan drawn on a real board. Added on request: scale, the length of a plan, and the
+  app's own font.
