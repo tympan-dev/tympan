@@ -1,7 +1,7 @@
 ---
 rfc: "2026-12-24-tables-and-classes"
 title: "Tables and classes: rows in a box, and lines that end at a row"
-status: draft
+status: accepted
 implementation: not-started
 authors:
   - claude
@@ -29,7 +29,9 @@ routing, lanes, labels, heads, themes and the kernel are those of every figure.
 
 Out of scope: indexes and constraints beyond the three key words below, generics and
 stereotypes in classes, a row that is itself a box, ends on the top or bottom of a row, and
-sorting or reordering rows.
+sorting or reordering rows. So is **a reference of several columns (a composite key) as one
+line**: it is two rows, each with its own `->`, and two lines. `unique` is likewise said of one
+row, not of several together.
 
 ## Observable behaviour
 
@@ -78,9 +80,12 @@ name: type [PK] [unique] [-> box.row]
   that size and place a box mean what they mean. `note`, `symbol`, `shape` and `areas` are
   refused beside `rows`.
 - **`-> box.row` draws the line.** It is the only place the reference is written, so the `FK`
-  mark and the line cannot disagree. The key column shows `PK`, `FK` or both.
+  mark and the line cannot disagree.
+- **The key column says what the row states:** `PK`, `FK` (the row has `->`) and `UQ` (it is
+  `unique`), in that order where a row has several. Nothing that is read goes undrawn.
 - **The crow's feet follow from the row.** At the referring end, many (`cf-many`); one
-  (`cf-one`) where the row is `unique` or is its table's only `PK`. At the referred end,
+  (`cf-one`) where the row is `unique` or is its table's only `PK`. A row that is one of
+  several `PK` rows is many, as are both rows of a composite reference. At the referred end,
   exactly one (`cf-one-required`); zero or one (`cf-one`) where the type ends in `?`, as in
   `integer?`.
 - The line has the colour of the box referred to.
@@ -129,7 +134,14 @@ to_label = "1..*"
 
 A member is `[+|-|#] name[(arguments)][: type]`. The mark is drawn as written (`-` as a minus
 sign). Fields stand above a rule, methods below it; either string may be left out. A class is
-headed by its `label`, or its id. `rows` with `fields` or `methods` is refused. Inheritance and
+headed by its `label`, or its id. `rows` with `fields` or `methods` is refused.
+
+**`fields` and `methods` have no comments.** In `rows` a line starting `#` is a comment; here
+`#` is the mark of a protected member. A comment written here is refused (S027) with that
+explanation where it does not read as a member. One of a single word does read as one, and is
+drawn, where its author will see it.
+
+Inheritance and
 composition need no new key: the heads exist.
 
 ### Lines at a row
@@ -255,13 +267,21 @@ In a line, every finding names the file, line and column inside the string.
 as a `Label` item inside it with its cell of the column as its slot, the rule of a class as a
 stroke, and each line as any edge.
 
+The statements are those of [`docs/spec/kernel.md`](../spec/kernel.md); each holds where
+nothing is reported.
+
 | Claim | Standing |
 |---|---|
-| Every word is inside its cell, and no two cells meet | **Proved**: `check_sound_labels` |
-| Words are clear of a class's rule | **Proved**: `check_sound_strokes` |
-| Tables are apart and on the canvas | **Proved**: `check_sound_boxes` |
-| A line runs from its box's border to the other's, clear of boxes and words | **Proved**: the parts of T3 |
-| A row end is on the left or right side, at the middle of its row | Tested: a property test over placed figures, on the snapped grid too (`snap` is proved, T5) |
+| A word's ink is inside its cell (its slot) | **Proved**: `check_sound_slot` |
+| A word and its cell are inside the border of its table | **Proved**: `check_sound_parent` |
+| The smallest rectangles around two words' ink and cell share no point | **Proved**: `check_sound_labels` |
+| Two tables have at least `clearance` between them on some axis | **Proved**: `check_sound_boxes` |
+| Tables and cells are inside the canvas | **Proved**: `check_sound_canvas` |
+| A class's rule keeps a unit from a word's ink and cell | **Proved**: `check_sound_strokes`; that the rule is handed to the kernel as a stroke is tested |
+| A line's segments join, its first reaches the box it comes from and its last the box it goes to | **Proved**: `check_sound_joined`, `check_sound_start`, `check_sound_end` |
+| A line is parted from every box that holds neither of its ends, and from the rectangle around every word's ink and cell | **Proved**: `check_sound_through_box`, `check_sound_over_label` |
+| Two lines are parted unless they cross, or share a trunk and an end | **Proved**: `check_sound_edges` |
+| A row end is on the left or right side, at the middle of its row | Tested: a property test over placed figures, on the snapped grid too (`snap` keeps order and equality, `snap_monotone`) |
 | A level pair is level | Tested |
 | The ink of rows, heads and lines stays where the items say | Tested: the pixel audit |
 
@@ -324,6 +344,9 @@ Each pull request is useful by itself:
    is joined box to box with `[[edge]]` and `to_head = "cf-many"`; `->` and `box.row` are
    refused as not there yet.
 2. **Ports by row:** `box.row` ends, `->`, crow's feet from the row, levelling, the C, S028.
+   It reports, over fixtures with five and more row lines in one gap going both ways, the
+   crossings drawn against the fewest that any order of the lanes gives (found by trying them
+   all). It does not land drawing more: D2's routing is the bar, so the order is mended first.
 3. **Joins at a shared row**, after #268 is on `main`.
 4. **Classes:** `fields`, `methods`.
 5. **Guide and gallery:** `tympan guide tables`, the two figures beside D2 and Typst, the
@@ -339,3 +362,8 @@ None blocking.
   one trunk) and DM Sans with no new font were accepted by the coordinating agent under the
   owner's delegation, which asked for the points on levelling, joins, the C, errors, long tables
   and the order of the pull requests.
+- 2026-12-24: **Accepted** under the owner's delegation, with the row on which a reference is
+  written, a grid row that grows for level rows, tables keeping their own height, S027, S028
+  and the order of the pull requests. Added at acceptance: `UQ`, no comments in `fields` and
+  `methods`, composite keys out of scope as one line, the proof table held to the record, and
+  the measure of crossings for the second pull request.
