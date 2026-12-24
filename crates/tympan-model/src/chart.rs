@@ -14,6 +14,8 @@ use crate::span::{Located, Span};
 pub const MAX_VALUES: usize = 65_536;
 /// The most series of one chart.
 pub const MAX_SERIES: usize = 8;
+/// With a panel a series, a chart takes more.
+pub const MAX_PANELS: usize = 16;
 /// The most bytes of one data file.
 pub const MAX_DATA_BYTES: usize = 8 << 20;
 /// The most significant digits of a number.
@@ -455,6 +457,10 @@ pub struct Chart {
     pub spans: Vec<Stretch>,
     /// Marked points, in source order.
     pub marks: Vec<Mark>,
+    /// Each series in its own plot, on shared scales: small multiples.
+    pub panels: bool,
+    /// The columns of panels; chosen from their number when absent.
+    pub columns: Option<Located<usize>>,
     /// Width and height of the chart box in sub-units; the default when absent.
     pub size: Option<Located<(i32, i32)>>,
 }
@@ -472,6 +478,9 @@ impl Chart {
             | ChartPart::XTitle
             | ChartPart::XTick(_)
             | ChartPart::XPeriod(_)
+            | ChartPart::PanelXTick(..)
+            | ChartPart::PanelXPeriod(..)
+            | ChartPart::PanelYTick(..)
             | ChartPart::YTick(_)
             | ChartPart::SeriesName(_)
             | ChartPart::SeriesValue(_)

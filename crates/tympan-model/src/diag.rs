@@ -816,6 +816,8 @@ pub struct SeriesSummary {
     pub drawn: usize,
     /// The values the data does not have.
     pub missing: usize,
+    /// Those of them after its last value: the series ends this many rows early.
+    pub missing_at_end: usize,
 }
 
 /// What a source change does to a value ([diagnostics RFC, "What changed since an earlier

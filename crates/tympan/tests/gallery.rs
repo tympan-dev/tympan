@@ -40,7 +40,7 @@ const fn figure(
     }
 }
 
-const FIGURES: [Figure; 10] = [
+const FIGURES: [Figure; 11] = [
     figure(
         "01-bakery-bread",
         ["orders", "edge[0].label"],
@@ -100,6 +100,12 @@ const FIGURES: [Figure; 10] = [
         ["web", "edge[0].label"],
         [(18, 48), (173, 52)],
         [(18, 57), (136, 64)],
+    ),
+    figure(
+        "11-kayak-out",
+        ["ask", "edge[1].label"],
+        [(293, 76), (545, 204)],
+        [(293, 76), (545, 197)],
     ),
 ];
 

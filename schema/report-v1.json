@@ -142,12 +142,17 @@
                 },
                 "missing": {
                   "type": "integer"
+                },
+                "missing_at_end": {
+                  "type": "integer",
+                  "description": "The missing values after the series' last: it ends this many rows early."
                 }
               },
               "required": [
                 "column",
                 "drawn",
-                "missing"
+                "missing",
+                "missing_at_end"
               ],
               "additionalProperties": false
             }

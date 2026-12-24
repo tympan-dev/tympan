@@ -260,7 +260,7 @@ fn an_edge_is_drawn_and_its_route_listed() {
     assert_eq!(x(1), rect("b", "x"));
 }
 
-/// The ten gallery figures draw completely, and no route steps by less than its bends can show.
+/// The gallery figures draw completely, and no route steps by less than its bends can show.
 #[test]
 fn every_gallery_figure_is_drawn_without_tiny_jogs() {
     let mut files: Vec<_> = fs::read_dir(root().join("gallery/tympan"))
@@ -268,7 +268,7 @@ fn every_gallery_figure_is_drawn_without_tiny_jogs() {
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
     files.sort();
-    assert_eq!(files.len(), 10);
+    assert_eq!(files.len(), 11);
     for file in files {
         let path = format!("gallery/tympan/{file}");
         let (status, out) = tympan(&root(), &["check", &path, "--geometry"]);
