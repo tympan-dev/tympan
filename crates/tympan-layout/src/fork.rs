@@ -10,6 +10,10 @@
 //! The stem says that one thing goes to several places, or that one of several ways is taken.
 //! Labelled edges in different colours are different things and stay apart, except from a
 //! diamond: a decision takes one of its ways.
+//!
+//! A box that stands beside all of its targets, tall or wide enough to reach each by a straight
+//! line, keeps those straight lines: a stem would only bend them. That is known once it is
+//! placed, so here such a fork is only marked.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -22,6 +26,9 @@ pub(crate) struct Fork {
     pub from: Name,
     /// The side they leave it by; each enters its target by the opposite one.
     pub side: Side,
+    /// Whether the box covers a row (or column) of every target, so that straight lines to
+    /// all of them may exist.
+    pub beside: bool,
     /// Their numbers in the file.
     pub edges: BTreeSet<usize>,
 }
@@ -45,6 +52,16 @@ fn side_of(a: &Area, b: &[&Area]) -> Option<Side> {
     } else {
         None
     }
+}
+
+/// Whether two boxes share a row, for a fork to the left or right, or a column for one above
+/// or below.
+fn level(a: &Area, b: &Area, side: Side) -> bool {
+    let (from, long, start, size) = match side {
+        Side::E | Side::W => (a.row, a.rows, b.row, b.rows),
+        Side::N | Side::S => (a.column, a.columns, b.column, b.columns),
+    };
+    from < start.saturating_add(size) && start < from.saturating_add(long)
 }
 
 /// The forks of a figure, by the name of the box they leave. `colour` is what an edge's line is
@@ -107,6 +124,7 @@ pub(crate) fn find<'a, C: PartialEq>(
             forks.push(Fork {
                 from: from.clone(),
                 side,
+                beside: found.iter().all(|t| level(a, t, side)),
                 edges: edges.iter().map(|&(number, _)| number).collect(),
             });
         }

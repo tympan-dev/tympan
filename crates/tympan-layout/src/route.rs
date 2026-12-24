@@ -3588,6 +3588,21 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
         |edge| edge_color(measured, edge).map(|c| c.line),
         |name| outline::shape_of(measured, name) == BoxShape::Diamond,
     );
+    // Where a box covers every target of its fork and straight lines reach them all without
+    // the stem, they stay as they are.
+    if forks.iter().any(|f| f.beside) {
+        let mut spent = *work;
+        let apart = choose(measured, &[], &mut spent);
+        if let Ok(apart) = &apart
+            && passes(apart)
+        {
+            forks.retain(|f| !(f.beside && straight(apart, &f.edges)));
+        }
+        if forks.is_empty() {
+            *work = spent;
+            return apart;
+        }
+    }
     // A fork shares its stem or does not: where the checker refuses the figure with all of
     // them, one is given up as a whole, and then all.
     for given_up in std::iter::once(None).chain((0..forks.len()).map(Some)) {
@@ -3607,6 +3622,18 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
         }
     }
     choose(measured, &[], work)
+}
+
+/// Whether each of these edges is one straight line.
+fn straight(placed: &Placed, edges: &BTreeSet<usize>) -> bool {
+    let lines = placed.scene().edges.iter().filter(|edge| {
+        edge.count == 1
+            && matches!(
+                placed.items().get(edge.first),
+                Some(ItemRef::Edge(number)) if edges.contains(number)
+            )
+    });
+    lines.count() == edges.len()
 }
 
 /// The layout of a figure with these forks.

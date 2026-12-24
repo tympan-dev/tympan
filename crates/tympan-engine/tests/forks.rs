@@ -82,5 +82,14 @@ fn labelled_lines_of_one_colour_fork() {
     let one = DECISION
         .replacen("shape = \"diamond\"\n", "", 1)
         .replace("color = \"pink\"", "color = \"jade\"");
-    assert_eq!(stems(&routes(&one)), ["-", "edge[1]", "edge[1]"]);
+    // As wide as both its targets, the box reaches each by a straight line and keeps them.
+    assert_eq!(stems(&routes(&one)), ["-", "-", "-"]);
+
+    let narrow = one.replacen(
+        "ask    ask\nshelf  shelf\nhand   wait\n",
+        "ask  ask    ask\n.    shelf  .\nhand .      wait\n",
+        1,
+    );
+    assert_ne!(narrow, one);
+    assert_eq!(stems(&routes(&narrow)), ["-", "edge[1]", "edge[1]"]);
 }

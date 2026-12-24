@@ -11,7 +11,8 @@ fork stand on the branches' drops. Branches of different colours share a grey st
 They also stay apart where a child is in another row or inside another container, where their
 styles or heads differ, and where the figure could not be drawn with the stem: a whole fork, never
 one branch. A `from_port`, `to_port`, `lane`, `via` or `trunk` takes its edge out, and the others
-still fork. `--geometry` names the `stem` each route shares.
+still fork. A box tall or wide enough to reach every child with a straight line
+keeps those lines. `--geometry` names the `stem` each route shares.
 
 ## A tree
 

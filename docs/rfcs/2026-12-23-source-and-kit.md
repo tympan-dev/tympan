@@ -171,6 +171,7 @@ breathe, and its label on the longest quiet stretch.
   that one thing goes to several places or that one of several ways is taken, so edges with
   labels and in different colours are not a fork, except from a diamond. Where
   the checker refuses the figure with a fork, that whole fork is given up, never one branch.
+  A box that stands beside all its targets and reaches each by a straight line keeps those.
   `--geometry` gives each route that shares a line the `stem` it shares.
 - A box with room in its row, placed by neither `offset` nor `align`, stands level with what it
   is joined to. A box that could not move is followed first, and a fork or a hub stays evenly
