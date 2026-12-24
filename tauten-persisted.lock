@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "3a0c792911a83f4a",
+        "item:crates/tympan-model/src/diag.rs": "3756609e5d6eaaba",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -296,6 +296,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "A new diagnostic code only (S027); no field or key of the report changed (#88)."
+        },
+        {
+          "disposition": "identical",
+          "to": "284230ddc6c23f62",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "S028 is one more code of the report"
         }
       ]
     }
