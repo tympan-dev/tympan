@@ -29,6 +29,7 @@ mod bar;
 mod panels;
 mod range;
 mod span;
+pub(crate) mod stack;
 
 pub use panels::default_size;
 
@@ -419,6 +420,8 @@ struct Need {
     /// The lines (`false`) and bands (`true`) whose names stand outside the plot, in the
     /// column of names at the right.
     outside: BTreeSet<(bool, usize)>,
+    /// The layers of a stack whose names stand there too.
+    layers: BTreeSet<usize>,
     /// Steps added above the data, where `to` is not stated.
     higher: u32,
 }
@@ -427,6 +430,7 @@ struct Need {
 #[derive(Default)]
 struct Short {
     outside: Vec<(bool, usize)>,
+    layers: Vec<usize>,
     higher: bool,
 }
 
@@ -436,6 +440,9 @@ impl Need {
         let mut more = false;
         for &name in &short.outside {
             more |= self.outside.insert(name);
+        }
+        for &layer in &short.layers {
+            more |= self.layers.insert(layer);
         }
         if short.higher && self.higher < 2 {
             self.higher = self.higher.saturating_add(1);
@@ -770,7 +777,12 @@ enum Side {
 /// Every value the y axis must hold, with what names it in a message: the data, the reference
 /// lines, both ends of each band and those of each range at every row.
 fn shown(chart: &Chart) -> impl Iterator<Item = (Number, Shown<'_>)> {
-    let data = chart.series.iter().flat_map(|s| {
+    // Of a stack the axis holds each row's sum, which no layer of it is above.
+    let stacked = stack::is(chart);
+    let sums = stack::totals(chart).enumerate();
+    let sums = sums.map(|(row, v)| (v, Shown::Stack(row)));
+    let sums = sums.filter(move |_| stacked);
+    let data = chart.series.iter().filter(move |_| !stacked).flat_map(|s| {
         let name = s.label.as_ref().unwrap_or(&s.column).value.as_str();
         let rows = s.values.iter().enumerate();
         rows.filter_map(move |(row, v)| Some(((*v)?, Shown::Row(name, row))))
@@ -789,12 +801,13 @@ fn shown(chart: &Chart) -> impl Iterator<Item = (Number, Shown<'_>)> {
                 [(low, Shown::Row(a, row)), (high, Shown::Row(b, row))]
             })
     });
-    data.chain(lines).chain(bands).chain(ranges)
+    data.chain(sums).chain(lines).chain(bands).chain(ranges)
 }
 
 #[derive(Clone, Copy)]
 enum Shown<'a> {
     Row(&'a str, usize),
+    Stack(usize),
     Line(usize),
     Band(usize),
 }
@@ -843,6 +856,7 @@ fn outside(figure: &Figure, chart: &Chart, side: Side) -> Option<Diagnostic> {
     };
     let what = match past.what {
         Shown::Row(name, row) => format!("{name}, row {}", row.saturating_add(1)),
+        Shown::Stack(row) => format!("the stack at row {}", row.saturating_add(1)),
         Shown::Line(n) => format!("lines[{n}]"),
         Shown::Band(n) => format!("bands[{n}]"),
     };
@@ -926,7 +940,7 @@ fn not_positive(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
         .find(|(v, _)| v.parts() <= 0)
         .map(|(value, what)| {
             let (path, span) = match what {
-                Shown::Row(..) => (chart.name.path.as_str(), chart.name.span),
+                Shown::Row(..) | Shown::Stack(_) => (chart.name.path.as_str(), chart.name.span),
                 Shown::Line(n) => chart.lines.get(n).map_or_else(
                     || (chart.name.path.as_str(), chart.name.span),
                     |l| (l.y.path.as_str(), l.y.span),
@@ -938,6 +952,7 @@ fn not_positive(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
             };
             let what = match what {
                 Shown::Row(name, row) => format!("{name} at {}", scale::moment(&chart.x, row)),
+                Shown::Stack(row) => format!("the stack at {}", scale::moment(&chart.x, row)),
                 Shown::Line(_) => format!("the reference line {path}"),
                 Shown::Band(_) => format!("an end of the band {path}"),
             };
@@ -1446,6 +1461,8 @@ struct Plot<'a> {
     bands: &'a [(i32, i32, ColorRole)],
     /// Where a span's tint starts or ends inside the plot.
     edges: &'a [i32],
+    /// The upper edge of a stack, over which a level's name stands; empty without one.
+    stack: &'a [Point],
     /// The width of the canvas, and of the chart's box.
     canvas: i32,
     across: i32,
@@ -1723,7 +1740,10 @@ fn level_place(
         x1,
         ..plot.inner
     };
-    let free = |place: &&(At, i32, i32)| sheet.free(lines, &[spot(place)], area, clearance);
+    let free = |place: &&(At, i32, i32)| {
+        sheet.free(lines, &[spot(place)], area, clearance)
+            && stack::above(plot.stack, spot(place).ink())
+    };
     // Wholly on one side of every band's edge, and then of every span's, where some free
     // place is.
     let level_with =
@@ -1882,8 +1902,9 @@ fn drawn(
     let hues = colors(figure, chart, kit).map_err(one)?;
     let mut names = Vec::new();
     let mut end_width = 0;
+    let stacked = stack::is(chart);
     for series in &chart.series {
-        if !series.end_label {
+        if !series.end_label || stacked {
             names.push(None);
             continue;
         }
@@ -1899,6 +1920,23 @@ fn drawn(
         let pair = name_set.width().saturating_add(6 * U);
         end_width = end_width.max(pair.saturating_add(value_set.width()));
         names.push(Some((name_set, value_set)));
+    }
+
+    // A stack is named in its layers; those with no room there, at the right.
+    let mut in_layers = Vec::new();
+    let mut beside_layers = Vec::new();
+    let layered = chart.series.iter().enumerate();
+    for (n, series) in layered.filter(|(_, s)| stacked && s.end_label) {
+        let shown = series_name(figure, series);
+        let set = sheet
+            .set(&shown.value, &strong, &shown.path, shown.span)
+            .map_err(one)?;
+        if need.layers.contains(&n) {
+            end_width = end_width.max(set.width());
+            beside_layers.push((n, set));
+        } else {
+            in_layers.push((n, set));
+        }
     }
 
     // The names of the lines and bands, and those of them that stand outside the plot.
@@ -1998,7 +2036,11 @@ fn drawn(
     // Gridlines are centred on the half unit, so that at 1x one fills one pixel.
     let after = frame.x0.saturating_add(y_width).saturating_add(11 * U - 1);
     let x0 = down(after).saturating_add(U >> 1);
-    let entries = chart.series.iter().filter(|s| s.end_label).count();
+    let entries = if stacked {
+        beside_layers.len()
+    } else {
+        chart.series.iter().filter(|s| s.end_label).count()
+    };
     let gap = if entries.saturating_add(outside_sets.len()) > 1 {
         GAP_FAN
     } else {
@@ -2138,8 +2180,19 @@ fn drawn(
         ranges.push((runs, group));
     }
 
-    // An area lies under the gridlines, so that its values can be read off them.
-    if chart.kind == Kind::Area {
+    // An area lies under the gridlines, so that its values can be read off them. A stack is
+    // solid, and they stop at it.
+    let layers = if stacked {
+        stack::layers(&points, chart, place_x, place_y)
+    } else {
+        Vec::new()
+    };
+    for ((n, layer), hue) in layers.iter().enumerate().zip(&hues) {
+        sheet
+            .ops
+            .push(layer.op(hue.solid, hue.line, series_group(n)));
+    }
+    if chart.kind == Kind::Area && !stacked {
         for ((n, series), hue) in chart.series.iter().enumerate().zip(&hues) {
             let fill = area::tint(kit, hue);
             for run in runs(&points, series, place_x, place_y) {
@@ -2166,7 +2219,14 @@ fn drawn(
             at = down(at).saturating_add(U >> 1);
         }
         let color = if at == foot { base } else { grid };
-        sheet.rule((x0, at), (x1, at), color);
+        match layers.last() {
+            Some(top) if at != foot => {
+                for (from, to) in stack::open(&top.upper, at, (x0, x1)) {
+                    sheet.rule((from, at), (to, at), color);
+                }
+            }
+            _ => sheet.rule((x0, at), (x1, at), color),
+        }
         let what = ItemRef::Chart(name.clone(), ChartPart::YTick(n));
         let y = at.saturating_add(set.line.unfitted.y0.saturating_abs() >> 1);
         let right = x0.saturating_sub(10 * U);
@@ -2208,11 +2268,14 @@ fn drawn(
         }
     }
 
+    let layer_hues = hues.clone();
     let traces: Vec<Trace> = chart
         .series
         .iter()
         .zip(hues)
         .zip(names)
+        // A layer of a stack is its fill alone.
+        .filter(|_| !stacked)
         .map(|((series, color), end)| {
             let runs = runs(&points, series, place_x, place_y);
             Trace { runs, color, end }
@@ -2223,6 +2286,17 @@ fn drawn(
     for (n, level) in chart.lines.iter().enumerate() {
         let color = role(figure, chart, kit, level.color.as_ref()).map_err(one)?;
         let y = place_y(level.y.value.parts());
+        if stacked {
+            // Any hue may be under it: paper on both sides keeps it apart from all of them.
+            sheet.draw(OpKind::Rule {
+                from: Point { x: x0, y },
+                to: Point { x: x1, y },
+                width: 2 * LEVEL,
+                color: kit.paper,
+                group: level_group(chart, n),
+                dash: None,
+            });
+        }
         sheet.draw(OpKind::Rule {
             from: Point { x: x0, y },
             to: Point { x: x1, y },
@@ -2364,6 +2438,19 @@ fn drawn(
             value: Some((value, kit.muted, what(ChartPart::SeriesValue(n)))),
         });
     }
+    for (n, set) in beside_layers {
+        let (Some(layer), Some(hue)) = (layers.get(n), layer_hues.get(n)) else {
+            continue;
+        };
+        let part = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
+        entries.push(Entry {
+            end: layer.end().unwrap_or_default(),
+            line: hue.solid,
+            group: series_group(n),
+            name: (set, hue.text, part),
+            value: None,
+        });
+    }
     for (level, set) in outside_sets {
         let (band, n) = level.key;
         let past = n.checked_sub(first_range).filter(|_| band);
@@ -2465,6 +2552,7 @@ fn drawn(
         inner,
         bands: &bands,
         edges: &edges,
+        stack: layers.last().map_or(&[], |l| l.upper.as_slice()),
         canvas: canvas.x1,
         across: across_chart,
     };
@@ -2486,6 +2574,25 @@ fn drawn(
         if crowded && chart.y.to.is_none() && at.y < y0.saturating_add(60 * U) {
             short.higher = true;
         }
+    }
+
+    // The names of a stack's layers, in the paper's colour, which the solid tones are made for.
+    let lines = Obstacles::of(&sheet.ops, canvas.x1);
+    for (n, set) in in_layers {
+        let Some(layer) = layers.get(n) else { continue };
+        let whole = Rect {
+            x0,
+            x1,
+            y0,
+            y1: bottom,
+        };
+        let found = stack::name_place(&sheet, &lines, &set, layer, whole, clearance);
+        let Some((x, y)) = found else {
+            short.layers.push(n);
+            continue;
+        };
+        let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
+        sheet.label(set, At::Left, x, y, kit.paper, Some(0), what);
     }
 
     // A level's name is along its line, a band's at an edge of its tint: first at the usual
@@ -2546,7 +2653,11 @@ fn drawn(
             x1,
             ..plot.inner
         };
-        let found = range::name_place(&sheet, &lines, &set, runs, area, clearance);
+        let early = |r: &range::Run| r.end().is_some_and(|e| x1.saturating_sub(e.x) > SHORT);
+        let found = range::name_place(&sheet, &lines, &set, runs, area, clearance).or_else(|| {
+            runs.last().filter(|r| early(r))?;
+            range::beside(&sheet, &lines, &set, runs, area, clearance)
+        });
         let Some((x, y)) = found else {
             short.outside.push(level.key);
             continue;
