@@ -1,0 +1,28 @@
+[figure]
+areas = """
+a b
+"""
+[box.a]
+label = "Primary server"
+min_height=80
+[box.b]
+label = "Replica server"
+min_height=80
+[[edge]]
+from="b"
+to="a"
+from_port="w:-26"
+to_port="e:-26"
+from_label="ack"
+[[edge]]
+from="a"
+to="b"
+from_port="e:+4"
+to_port="w:+12"
+from_label="-"
+[[edge]]
+from="b"
+to="a"
+from_port="w:+32"
+to_port="e:+32"
+from_label="0..*"

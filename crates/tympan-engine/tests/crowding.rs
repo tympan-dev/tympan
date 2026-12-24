@@ -63,3 +63,11 @@ fn a_label_as_near_to_another_line_is_brought_to_its_own() {
     assert_eq!(check(&source.replace("-6]", "-4]")).len(), 1);
     assert_eq!(check(&source.replace("-6]", "-3]")), []);
 }
+
+/// The placer of the labels of the ends keeps off other lines where it can; where it cannot,
+/// the other line is what there is to move.
+#[test]
+fn a_label_of_an_end_that_cannot_be_helped_is_said() {
+    let source = include_str!("fixtures/w018-end.toml");
+    warned_and_mended(source, "move that line 5 units up, as a label of an end has no offset");
+}
