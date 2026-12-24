@@ -25,6 +25,8 @@ struct Open {
     /// The step the bar starts at; a later branch moves it to the branch's top.
     from: usize,
     marked: bool,
+    /// Some branch of an `alt` has closed it, and another left it open.
+    answered: bool,
 }
 
 /// A group not yet ended.
@@ -76,7 +78,7 @@ impl Resolver<'_> {
             What::Message(arrow) => self.message(lines, at, line, arrow),
             What::Open(group, _) => self.enter(at, line, Some(*group)),
             What::Unknown => self.enter(at, line, None),
-            What::Else(_) => self.otherwise(at, line),
+            What::Else(_) => self.otherwise(lines, at, line),
             What::End => self.end(lines, at, line),
             What::Note(..) | What::Gap(_) => {}
         }
@@ -112,8 +114,29 @@ impl Resolver<'_> {
         });
     }
 
-    fn otherwise(&mut self, at: usize, line: &Line) {
-        let left: Vec<usize> = self.open.iter().map(|o| o.key).collect();
+    /// The end of a branch or of a group, at the line `at`: a bar marked open in it closes in it,
+    /// or is reported and dropped.
+    fn close_scope(&mut self, lines: &[Line], at: usize, place: &str) {
+        let Some(frame) = self.frames.last() else {
+            return;
+        };
+        let outside: Vec<usize> = frame.before.iter().map(|o| o.key).collect();
+        let inside: Vec<Open> = self
+            .open
+            .iter()
+            .filter(|o| o.marked && !outside.contains(&o.key))
+            .copied()
+            .collect();
+        for open in inside {
+            // One that a branch of an `alt` further in has closed has its bar.
+            if !open.answered {
+                self.never_closed(lines, open, at, place);
+            }
+            self.open.retain(|o| o.key != open.key);
+        }
+    }
+
+    fn otherwise(&mut self, lines: &[Line], at: usize, line: &Line) {
         let in_alt = self
             .frames
             .last()
@@ -123,6 +146,8 @@ impl Resolver<'_> {
             self.error(line.number, line.span, message, None);
             return;
         }
+        self.close_scope(lines, at, "in its branch");
+        let left: Vec<usize> = self.open.iter().map(|o| o.key).collect();
         let Some(frame) = self.frames.last_mut() else {
             return;
         };
@@ -136,6 +161,7 @@ impl Resolver<'_> {
     }
 
     fn end(&mut self, lines: &[Line], at: usize, line: &Line) {
+        self.close_scope(lines, at, "inside its group");
         let Some(mut frame) = self.frames.pop() else {
             let message = "`end` with no group to end.".to_owned();
             let edit = (line.span, String::new());
@@ -143,18 +169,6 @@ impl Resolver<'_> {
             self.error(line.number, line.span, message, repair);
             return;
         };
-        // A bar marked open inside a group closes inside it.
-        let outside: Vec<usize> = frame.before.iter().map(|o| o.key).collect();
-        let inside: Vec<Open> = self
-            .open
-            .iter()
-            .filter(|o| o.marked && !outside.contains(&o.key))
-            .copied()
-            .collect();
-        for open in inside {
-            self.never_closed(lines, open, "inside its group");
-            self.open.retain(|o| o.key != open.key);
-        }
         if frame.group != Some(Group::Alt) {
             return;
         }
@@ -195,7 +209,11 @@ impl Resolver<'_> {
                     });
                 }
             }
-            open.push(Open { from: at, ..*entry });
+            open.push(Open {
+                from: at,
+                answered: true,
+                ..*entry
+            });
         }
         // What was opened inside a branch and not answered there is dropped.
         self.open = open;
@@ -231,6 +249,7 @@ impl Resolver<'_> {
                 caller: arrow.from,
                 from: at,
                 marked: true,
+                answered: false,
             });
         }
         if arrow.opens || arrow.closes || arrow.from == arrow.to {
@@ -251,6 +270,7 @@ impl Resolver<'_> {
                 caller: arrow.from,
                 from: at,
                 marked: false,
+                answered: false,
             });
         }
     }
@@ -278,12 +298,13 @@ impl Resolver<'_> {
     }
 
     /// A `+` with no `-`: the fix closes it on the reply that answers it, or takes it out.
-    fn never_closed(&mut self, lines: &[Line], open: Open, place: &str) {
+    fn never_closed(&mut self, lines: &[Line], open: Open, until: usize, place: &str) {
         let Some(line) = lines.get(open.key) else {
             return;
         };
         let reply = lines
             .iter()
+            .take(until)
             .skip(open.key.saturating_add(1))
             .find_map(|l| match &l.what {
                 What::Message(a)
@@ -316,9 +337,10 @@ impl Resolver<'_> {
                 | What::Gap(_),
             ) => None,
         };
+        let space = if place.is_empty() { "" } else { " " };
         let message = format!(
-            "`+` opens a bar that no `-` closes {place}: write `-` on the arrow that ends it, or \
-             take the `+` out."
+            "`+` opens a bar that no `-` closes{space}{place}: write `-` on the arrow that ends \
+             it, or take the `+` out."
         );
         self.error(line.number, line.span, message, repair);
     }
@@ -338,9 +360,15 @@ impl Resolver<'_> {
             let message = "This group is never ended: write `end` after its last step.".to_owned();
             self.error(frame.number, frame.line, message, repair);
         }
-        let marked: Vec<Open> = self.open.iter().filter(|o| o.marked).copied().collect();
+        // One closed in some branch of an `alt` and left open by the others is not never closed.
+        let marked: Vec<Open> = self
+            .open
+            .iter()
+            .filter(|o| o.marked && !o.answered)
+            .copied()
+            .collect();
         for open in marked {
-            self.never_closed(lines, open, "");
+            self.never_closed(lines, open, lines.len(), "");
         }
     }
 }
