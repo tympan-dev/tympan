@@ -29,6 +29,7 @@ pub mod mdreport;
 mod meets;
 pub mod outlines;
 mod pipeline;
+mod plan;
 mod raster;
 pub mod report;
 pub mod stamp;
