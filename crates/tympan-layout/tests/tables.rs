@@ -13,7 +13,8 @@ use tympan_model::diag::Code;
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::BoxDecl;
 use tympan_model::id::{ItemRef, RowPart};
-use tympan_model::kit::{BoxShape, Kit, TableStyle};
+use tympan_model::kit::{Kit, TableStyle};
+use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
 use tympan_model::table::{Row, Table, TableLine};
 
