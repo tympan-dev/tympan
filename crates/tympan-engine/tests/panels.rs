@@ -193,7 +193,7 @@ fn what_long_form_and_panels_refuse_is_said() {
     let spaced = source(PANELS, "").replacen("\"east\"", "\"east \"", 1);
     for (source, said) in [
         (twice, "Rows 1 and 2"),
-        (two, "series is one entry"),
+        (two, "one entry of series names"),
         (span, "a span of x is not drawn in panels yet"),
         (columns, "is for a chart with panels = true"),
         (spaced, "has a space before or after it"),
@@ -288,4 +288,51 @@ fn ends_early(source: &str) -> String {
     all[16] = "nan";
     all[17] = "nan";
     format!("{before}mm = [{}]{after}", all.join(", "))
+}
+
+#[test]
+fn one_series_of_long_form_data_is_labelled_and_coloured_by_its_value() {
+    let with = |entry: &str| {
+        source(PANELS, "").replacen(
+            "series = [{ column = \"mm\" }]",
+            &format!("series = [{{ column = \"mm\" }}, {entry}]"),
+            1,
+        )
+    };
+    let (ok, plain) = checked(&source(PANELS, ""));
+    assert!(ok, "{plain}");
+    let (ok, report) = checked(&with(
+        "{ value = \"east\", label = \"The eastern fell\", color = \"red\" }",
+    ));
+    assert!(ok, "{report}");
+    let width = |report: &serde_json::Value, n: usize| {
+        item(report, &format!("c.series[{n}].label"))
+            .expect("a heading")
+            .2
+    };
+    assert!(width(&report, 1) > width(&plain, 1) * 2.0, "{report}");
+    assert!((width(&report, 0) - width(&plain, 0)).abs() < f64::EPSILON);
+    for (entry, said) in [
+        ("{ value = \"eest\" }", "did you mean `east`?"),
+        (
+            "{ value = \"east\" }, { value = \"east\" }",
+            "already has an entry",
+        ),
+        ("{ value = \"east\", column = \"mm\" }", "not both"),
+        ("{ column = \"mm\" }", "one entry of series names"),
+    ] {
+        let (ok, report) = checked(&with(entry));
+        let text = report.to_string();
+        assert!(!ok && text.contains(said), "{said}: {text}");
+    }
+    let without = source("", "")
+        .replacen("by = \"station\"\n", "", 1)
+        .replacen(
+            "series = [{ column = \"mm\" }]",
+            "series = [{ value = \"east\" }]",
+            1,
+        );
+    let (ok, report) = checked(&without);
+    let text = report.to_string();
+    assert!(!ok && text.contains("data with `by`"), "{text}");
 }
