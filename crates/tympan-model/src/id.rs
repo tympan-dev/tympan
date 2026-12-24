@@ -39,7 +39,8 @@ impl fmt::Display for Name {
 /// Edges are numbered from 0 in source order. `Display` gives the form used in reports and in
 /// `[[allow]]`: `badge`, `badge.label`, `badge.note`, `edge[3]`, `edge[3].label`,
 /// `edge[3].mark`, `figure.title`, and of a table `loan.due`, `loan.due.type`, `loan.due.keys`. An
-/// edge with an id is reported by its id instead.
+/// edge with an id is reported by its id instead, and the line of a row that refers to another as
+/// `loan.member_id.line`.
 ///
 /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
 /// [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
@@ -81,7 +82,7 @@ pub enum RowPart {
 
 /// How a report names a row after its box: the row's name; in quotation marks where it is the
 /// words of a line without one, or would read as the box's own label or note.
-fn row_id(row: &str) -> String {
+pub(crate) fn row_id(row: &str) -> String {
     if row.starts_with("...") || matches!(row, "label" | "note") {
         format!("\"{row}\"")
     } else {

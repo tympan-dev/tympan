@@ -183,6 +183,49 @@ impl SidePorts {
         }
     }
 
+    /// Puts the ends at `rows` in among the ports, which are those of the ends without a row in
+    /// their order. An end at a row never moves; the others give way to it by `pitch`, that of a
+    /// lane, to the nearest place that is free. Returns where each end now is.
+    pub(crate) fn with_rows(&mut self, rows: &[Option<i64>], pitch: i64) -> Vec<usize> {
+        self.apart = self.apart.max(pitch);
+        let far = |a: i64, b: i64, least: i64| sub(a, b).saturating_abs() >= least;
+        let mut held: Vec<i64> = rows.iter().copied().flatten().collect();
+        let mut free = std::mem::take(&mut self.ports).into_iter();
+        let mut placed: Vec<(usize, Port)> = Vec::with_capacity(rows.len());
+        for (i, row) in rows.iter().enumerate() {
+            if let Some(at) = *row {
+                placed.push((i, Port { at, fixed: true }));
+                continue;
+            }
+            let Some(mut port) = free.next() else {
+                continue;
+            };
+            if !port.fixed {
+                let (low, high) = self.usable;
+                let beside = held
+                    .iter()
+                    .flat_map(|&at| [sub(at, self.apart), add(at, self.apart)]);
+                let place = std::iter::once(port.at)
+                    .chain(beside)
+                    .filter(|&at| low <= at && at <= high)
+                    .filter(|&at| held.iter().all(|&other| far(at, other, self.apart)))
+                    .min_by_key(|&at| sub(at, port.at).saturating_abs());
+                port.at = place.map_or(port.at, floor_whole);
+            }
+            held.push(port.at);
+            placed.push((i, port));
+        }
+        placed.sort_by_key(|(i, port)| (port.at, *i));
+        let mut places = vec![0; rows.len()];
+        for (to, (i, _)) in placed.iter().enumerate() {
+            if let Some(place) = places.get_mut(*i) {
+                *place = to;
+            }
+        }
+        self.ports = placed.into_iter().map(|(_, port)| port).collect();
+        places
+    }
+
     /// The part of the side a line that is made straight may use: as far again from the
     /// corners as a port must be, so that it is seen to leave the side and not the corner.
     pub(crate) fn clear(&self) -> (i64, i64) {

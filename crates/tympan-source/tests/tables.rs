@@ -161,17 +161,17 @@ fn a_line_that_has_no_answer_says_what_is_missing() {
     let cases = [
         ("...", "does not say what is left out"),
         ("...  ", "does not say what is left out"),
-        ("member_id: integer -> member.id", "[[edge]] to `member`"),
-        ("member_id: integer -> member.id", "is not drawn yet"),
-        ("member_id: integer FK", "[[edge]] to the other box"),
-        ("int member_id FK", "[[edge]] to the other box"),
+        (
+            "member_id: integer -> member",
+            "`member_id: integer -> box.row`",
+        ),
+        ("member_id: integer ->", "`member_id: integer -> box.row`"),
+        ("member_id: integer -> member.id.x", "`->` is followed by"),
+        ("member_id: integer FK", "`member_id: integer -> box.row`"),
+        ("int member_id FK", "`member_id: int -> box.row`"),
         (
             "member_id: int {constraint: foreign_key}",
-            "[[edge]] to the other box",
-        ),
-        (
-            "member_id: integer REFERENCES member(id)",
-            "is not drawn yet",
+            "`member_id: int -> box.row`",
         ),
         ("due", "`due` has no type"),
         ("due:", "`due` has no type"),
@@ -273,17 +273,6 @@ fn the_head_is_one_line() {
 fn rows_written_under_the_wrong_key_are_told_the_right_one() {
     let found = errors(&keyed("label = \"Loan\"\nrows = '''\nid: integer\n'''"));
     assert!(found[0].message.contains("box.loan.table"), "{found:?}");
-}
-
-#[test]
-fn a_line_that_ends_at_a_row_is_not_there_yet() {
-    let source = "[figure]\nareas = \"loan member\"\n\n[box.loan]\ntable = 'due: date'\n\n\
-                  [box.member]\ntable = 'id: integer'\n\n[[edge]]\nfrom = \"loan.due\"\n\
-                  to = \"member\"\n";
-    let found = errors(source);
-    assert_eq!(places(&found), ["S005 11:8"], "{found:?}");
-    let message = &found[0].message;
-    assert!(message.contains("not drawn yet") && message.contains("`loan`"));
 }
 
 /// No two words of a figure of tables have one id, whatever the rows are called.

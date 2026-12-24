@@ -11,6 +11,9 @@
 //! Labelled edges in different colours are different things and stay apart, except from a
 //! diamond: a decision takes one of its ways.
 //!
+//! Edges from different rows of a table are different lines and stay apart; those from one row
+//! are a fork by the same rule, to the left or right, where a row takes lines.
+//!
 //! A box that stands beside all of its targets, tall or wide enough to reach each by a straight
 //! line, keeps those straight lines: a stem would only bend them. That is known once it is
 //! placed, so here such a fork is only marked.
@@ -24,6 +27,8 @@ use tympan_model::id::Name;
 pub(crate) struct Fork {
     /// The box they leave.
     pub from: Name,
+    /// The row they leave, if they leave one.
+    pub row: Option<String>,
     /// The side they leave it by; each enters its target by the opposite one.
     pub side: Side,
     /// Whether the box covers a row (or column) of every target, so that straight lines to
@@ -32,6 +37,9 @@ pub(crate) struct Fork {
     /// Their numbers in the file.
     pub edges: BTreeSet<usize>,
 }
+
+/// What edges leave: a box, or one row of it.
+type Source<'a> = (&'a Name, Option<&'a str>);
 
 /// The side of `a` that the boxes `b` all stand beyond, starting level with one another.
 fn side_of(a: &Area, b: &[&Area]) -> Option<Side> {
@@ -72,7 +80,7 @@ pub(crate) fn find<'a, C: PartialEq>(
     colour: impl Fn(&EdgeDecl) -> C,
     decides: impl Fn(&Name) -> bool,
 ) -> Vec<Fork> {
-    let mut leaving: BTreeMap<&Name, Vec<(usize, &EdgeDecl)>> = BTreeMap::new();
+    let mut leaving: BTreeMap<Source<'_>, Vec<(usize, &EdgeDecl)>> = BTreeMap::new();
     for (number, edge) in figure.edges.iter().enumerate() {
         let told = edge.from_port.is_some()
             || edge.to_port.is_some()
@@ -81,7 +89,7 @@ pub(crate) fn find<'a, C: PartialEq>(
             || edge.trunk.is_some();
         if !told && edge.from.value != edge.to.value {
             leaving
-                .entry(&edge.from.value)
+                .entry((&edge.from.value, edge.row(false)))
                 .or_default()
                 .push((number, edge));
         }
@@ -94,7 +102,7 @@ pub(crate) fn find<'a, C: PartialEq>(
         )
     };
     let mut forks = Vec::new();
-    for (from, edges) in leaving {
+    for ((from, row), edges) in leaving {
         let Some(&(_, first)) = edges.first() else {
             continue;
         };
@@ -120,9 +128,12 @@ pub(crate) fn find<'a, C: PartialEq>(
         if labelled && !decides(from) && edges.iter().any(|(_, e)| colour(e) != colour(first)) {
             continue;
         }
-        if let Some(side) = side_of(a, &found) {
+        let at_rows = row.is_some() || edges.iter().any(|(_, e)| e.row(true).is_some());
+        let beyond = side_of(a, &found);
+        if let Some(side) = beyond.filter(|side| !at_rows || matches!(side, Side::E | Side::W)) {
             forks.push(Fork {
                 from: from.clone(),
+                row: row.map(str::to_owned),
                 side,
                 beside: found.iter().all(|t| level(a, t, side)),
                 edges: edges.iter().map(|&(number, _)| number).collect(),

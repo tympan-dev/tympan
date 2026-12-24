@@ -57,7 +57,7 @@ description = "A declared box is named in no areas block. Place it or remove it.
 [S011]
 slug = "box-placed-twice"
 severity = "error"
-description = "A box is named in two areas blocks. Keep it in one. Of a sequence: a name twice in lifelines. Of a table: two rows of one name; the fix takes out the second."
+description = "A box is named in two areas blocks. Keep it in one. Of a sequence: a name twice in lifelines. Of a table: two rows of one name, or a reference stated by -> and again by an edge; the fix takes out the second."
 
 [S012]
 slug = "unknown-endpoint"
@@ -137,7 +137,12 @@ description = "A group or an activation bar of a sequence does not balance: an e
 [S027]
 slug = "bad-row"
 severity = "error"
-description = "A line of the table of a box cannot be read, or is written as Mermaid, D2 or SQL writes it. A row is name: type, then PK and unique where they hold; a line that starts ... says in words which rows are left out. The message gives the line to write. One finding stands for every line with the same spelling, and its fix rewrites them all."
+description = "A line of the table of a box cannot be read, or is written as Mermaid, D2 or SQL writes it. A row is name: type, then PK, unique and -> box.row where they hold; a line that starts ... says in words which rows are left out. The message gives the line to write. One finding stands for every line with the same spelling, and its fix rewrites them all."
+
+[S028]
+slug = "unknown-row"
+severity = "error"
+description = "An edge, or a row after ->, names a row that its box does not have, or a box without rows. Name one of the rows the message lists; a close name is offered as a fix. Of a box without rows, name the box alone."
 
 [K001]
 slug = "missing-file"

@@ -203,6 +203,14 @@ impl SetTable {
         })
     }
 
+    /// How far below the top of the box the middle of a row is.
+    pub(crate) fn middle_of(&self, kit: &Kit, row: &str) -> Option<i64> {
+        let n = self.lines.iter().position(|l| !l.rest && l.name == row)?;
+        let at = Lengths::of(kit);
+        let above = at.row.saturating_mul(i64::try_from(n).ok()?);
+        Some(add(add(add(at.head, at.inset), above), half(at.row)))
+    }
+
     /// The box, its head and its words, each word an item with its cell of the column for its
     /// room.
     pub(crate) fn draw(
