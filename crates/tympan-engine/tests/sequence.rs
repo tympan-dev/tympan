@@ -113,6 +113,19 @@ fn a_picture_of_any_width_is_checked_on_its_pixels() {
 }
 
 #[test]
+fn a_sequence_has_no_drawing_plan_yet() {
+    let source = format!("{HEAD}steps = '''\na -> b: x\n'''\n");
+    let options = Options {
+        theme: "light",
+        want: Want::Plan,
+        geometry: false,
+    };
+    let outcome = run("f.toml", source.as_bytes(), None, &options);
+    let said = said(&outcome);
+    assert!(said.len() == 1 && said[0].starts_with("X004 "), "{said:?}");
+}
+
+#[test]
 fn what_is_not_drawn_yet_is_never_ok_and_gives_no_picture() {
     for (source, step) in [
         ("a -> b: x\nb --> a: y", "a>b.x"),
