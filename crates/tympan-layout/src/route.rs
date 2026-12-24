@@ -757,6 +757,7 @@ fn plans<'a>(
     measured: &Measured<'a>,
     plain: bool,
     forks: &[Fork],
+    apart: &BTreeSet<usize>,
 ) -> Result<Vec<Plan<'a>>, Vec<Diagnostic>> {
     let kit = measured.kit;
     let edges = &measured.figure.edges;
@@ -948,6 +949,7 @@ fn plans<'a>(
             number,
             decl,
             trunk: match (&decl.trunk, fork_of) {
+                (Some(_), _) if apart.contains(&number) => None,
                 (Some(t), _) => Some((false, t.value.clone())),
                 (None, Some(fork)) => Some((true, fork.from.clone())),
                 (None, None) => None,
@@ -1537,18 +1539,19 @@ fn sides(
         } else {
             apart
         };
-        // Edges of one trunk share a port.
-        let mut shared: BTreeMap<&(bool, Name), usize> = BTreeMap::new();
+        // Edges of one trunk share a port: those that leave by it one, those that arrive
+        // another. A head on the port a line leaves by would read as that line's own.
+        let mut shared: BTreeMap<(&(bool, Name), bool), usize> = BTreeMap::new();
         let mut at = Vec::with_capacity(ends.len());
         let mut single = Vec::with_capacity(ends.len());
         for end in &ends {
             let trunk = plans.get(end.plan).and_then(|p| p.trunk.as_ref());
-            let known = trunk.and_then(|t| shared.get(t).copied());
+            let known = trunk.and_then(|t| shared.get(&(t, end.target)).copied());
             let i = known.unwrap_or(single.len());
             if known.is_none() {
                 single.push(*end);
                 if let Some(t) = trunk {
-                    shared.insert(t, i);
+                    shared.insert((t, end.target), i);
                 }
             }
             at.push(i);
@@ -2810,6 +2813,7 @@ fn draw(
     stem: Rgb8,
 ) -> Vec<Edge> {
     let mut edges = Vec::new();
+    let mut ported = Vec::new();
     let mut branches = Vec::new();
     for (plan, points) in plans.iter().zip(&geometry.points) {
         let (Some(points), Some(way)) = (points, plan.way()) else {
@@ -2948,21 +2952,64 @@ fn draw(
                 },
             });
         }
+        if let Some(trunk) = &plan.trunk {
+            ported.push(Ported {
+                edge: edges.len(),
+                trunk,
+                ends: [&plan.decl.from.value, &plan.decl.to.value],
+                ports: [points.first().copied(), points.last().copied()],
+            });
+        }
         edges.push(Edge {
             from,
             to,
             first,
             count: legs,
-            trunk: plan.trunk.as_ref().and_then(|t| {
-                let named: BTreeSet<&(bool, Name)> =
-                    plans.iter().filter_map(|p| p.trunk.as_ref()).collect();
-                let at = named.iter().position(|&n| n == t)?;
-                u32::try_from(at).ok()
-            }),
+            trunk: None,
         });
+    }
+    for (edge, trunk) in one_line(&ported) {
+        if let Some(edge) = edges.get_mut(edge) {
+            edge.trunk = Some(trunk);
+        }
     }
     paint_stems(&mut out.ops, &branches, stem);
     edges
+}
+
+/// Where an edge of a trunk begins and ends.
+struct Ported<'a> {
+    edge: usize,
+    trunk: &'a (bool, Name),
+    /// The boxes it leaves and enters.
+    ends: [&'a Name; 2],
+    ports: [Option<(i64, i64)>; 2],
+}
+
+/// The trunk each edge is checked as part of. The lines of a trunk that do leave by one port, or
+/// arrive by one, are one line, directly or through others; lines that only carry the same name
+/// are not, and are judged like any two.
+fn one_line(ported: &[Ported<'_>]) -> Vec<(usize, u32)> {
+    let joined = |a: &Ported<'_>, b: &Ported<'_>| {
+        a.trunk == b.trunk
+            && [0, 1].iter().any(|&end| {
+                a.ends.get(end) == b.ends.get(end) && a.ports.get(end) == b.ports.get(end)
+            })
+    };
+    let mut lines: Vec<Vec<&Ported<'_>>> = Vec::new();
+    for one in ported {
+        let (with, apart): (Vec<_>, Vec<_>) = lines
+            .into_iter()
+            .partition(|line| line.iter().any(|other| joined(one, other)));
+        let mut line: Vec<_> = with.into_iter().flatten().collect();
+        line.push(one);
+        lines = apart;
+        lines.push(line);
+    }
+    (0u32..)
+        .zip(lines)
+        .flat_map(|(n, line)| line.into_iter().map(move |p| (p.edge, n)))
+        .collect()
 }
 
 /// A route of a trunk, as drawn.
@@ -3577,6 +3624,113 @@ fn label(
 /// figure is placed without. Then boxes with room in their rows are moved level with what
 /// they are joined to, when that costs no crossing and no bend.
 pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, Vec<Diagnostic>> {
+    let placed = with_stems(measured, &BTreeSet::new(), work);
+    // The checker lets the lines of a stem meet anywhere. Where they part and meet again, they
+    // are drawn apart instead, if that draws clean.
+    let apart = placed
+        .as_ref()
+        .map(|p| meeting_again(p))
+        .unwrap_or_default();
+    if apart.is_empty() || *work > ROUTING_LIMIT {
+        return placed;
+    }
+    let mut spent = *work;
+    match with_stems(measured, &apart, &mut spent) {
+        Ok(other) if passes(&other) && meeting_again(&other).is_empty() => {
+            *work = spent;
+            Ok(other)
+        }
+        _ => placed,
+    }
+}
+
+/// The edges of stems whose lines, having left each other, meet again.
+fn meeting_again(placed: &Placed) -> BTreeSet<usize> {
+    let mut lines: Vec<(u32, usize, &[Point])> = Vec::new();
+    for edge in &placed.scene().edges {
+        let Some(trunk) = edge.trunk else { continue };
+        let Some(&ItemRef::Edge(number)) = placed.items().get(edge.first) else {
+            continue;
+        };
+        let route = placed.drawing().ops.iter().find_map(|op| match &op.kind {
+            OpKind::Route { points, .. } if op.item == edge.first => Some(points.as_slice()),
+            _ => None,
+        });
+        if let Some(points) = route {
+            lines.push((trunk, number, points));
+        }
+    }
+    let mut found = BTreeSet::new();
+    for (i, &(trunk, number, points)) in lines.iter().enumerate() {
+        for &(of, other, others) in lines.iter().skip(i.saturating_add(1)) {
+            if of == trunk && cross_after_parting(points, others) {
+                found.extend([number, other]);
+            }
+        }
+    }
+    found
+}
+
+/// Whether two routes that may start or end together touch again after they part.
+fn cross_after_parting(one: &[Point], other: &[Point]) -> bool {
+    let whole = |p: &[Point]| -> Vec<(i64, i64)> {
+        p.iter().map(|p| (i64::from(p.x), i64::from(p.y))).collect()
+    };
+    let (mut a, mut b) = (whole(one), whole(other));
+    // Where they part, from the start they share or from the end.
+    let mut partings = Vec::new();
+    for _ in 0..2 {
+        if a.first() == b.first() {
+            part(&mut a, &mut b);
+            partings.extend(a.first().filter(|&p| Some(p) == b.first()).copied());
+        }
+        a.reverse();
+        b.reverse();
+    }
+    let legs = |p: &[(i64, i64)]| -> Vec<((i64, i64), (i64, i64))> {
+        p.iter().copied().zip(p.iter().copied().skip(1)).collect()
+    };
+    let over = |(a, b): ((i64, i64), (i64, i64)), (c, d): ((i64, i64), (i64, i64))| {
+        a.0.min(b.0) <= c.0.max(d.0)
+            && c.0.min(d.0) <= a.0.max(b.0)
+            && a.1.min(b.1) <= c.1.max(d.1)
+            && c.1.min(d.1) <= a.1.max(b.1)
+    };
+    // Where they part they still touch: a shared corner is no meeting.
+    let ends = |(from, to): ((i64, i64), (i64, i64)), p| from == p || to == p;
+    legs(&a).into_iter().any(|x| {
+        legs(&b)
+            .into_iter()
+            .any(|y| over(x, y) && !partings.iter().any(|&p| ends(x, p) && ends(y, p)))
+    })
+}
+
+/// Takes off two routes that start together what they run together, leaving each to start
+/// where they part.
+fn part(a: &mut Vec<(i64, i64)>, b: &mut Vec<(i64, i64)>) {
+    while let (Some(&from), Some(&x), Some(&y)) = (a.first(), a.get(1), b.get(1)) {
+        let way = |to: (i64, i64)| (sub(to.0, from.0).signum(), sub(to.1, from.1).signum());
+        if way(x) != way(y) {
+            break;
+        }
+        let far = |to: (i64, i64)| add(sub(to.0, from.0).abs(), sub(to.1, from.1).abs());
+        let near = if far(x) <= far(y) { x } else { y };
+        for (route, end) in [(&mut *a, x), (&mut *b, y)] {
+            if end == near {
+                route.remove(0);
+            } else if let Some(first) = route.first_mut() {
+                *first = near;
+            }
+        }
+    }
+}
+
+/// The layout, with the edges of `apart` in no stem.
+fn with_stems(
+    measured: &Measured<'_>,
+    apart: &BTreeSet<usize>,
+    work: &mut u64,
+) -> Result<Placed, Vec<Diagnostic>> {
     let grids: Vec<_> = measured
         .grids
         .iter()
@@ -3588,11 +3742,12 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
         |edge| edge_color(measured, edge).map(|c| c.line),
         |name| outline::shape_of(measured, name) == BoxShape::Diamond,
     );
+    forks.retain(|fork| fork.edges.is_disjoint(apart));
     // Where a box covers every target of its fork and straight lines reach them all without
     // the stem, they stay as they are.
     if forks.iter().any(|f| f.beside) {
         let mut spent = *work;
-        let apart = choose(measured, &[], &mut spent);
+        let apart = choose(measured, &[], apart, &mut spent);
         if let Ok(apart) = &apart
             && passes(apart)
         {
@@ -3612,7 +3767,7 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
         let out = given_up.map(|i| forks.remove(i));
         // What a refused attempt took is not held against the next.
         let mut spent = *work;
-        let placed = choose(measured, &forks, &mut spent);
+        let placed = choose(measured, &forks, apart, &mut spent);
         if let (Some(i), Some(out)) = (given_up, out) {
             forks.insert(i, out);
         }
@@ -3621,7 +3776,7 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
             return placed;
         }
     }
-    choose(measured, &[], work)
+    choose(measured, &[], apart, work)
 }
 
 /// Whether each of these edges is one straight line.
@@ -3640,13 +3795,14 @@ fn straight(placed: &Placed, edges: &BTreeSet<usize>) -> bool {
 fn choose(
     measured: &Measured<'_>,
     forks: &[Fork],
+    apart: &BTreeSet<usize>,
     work: &mut u64,
 ) -> Result<Placed, Vec<Diagnostic>> {
     // Each way of choosing is tried with room and care for labels (air beside upright ones, the
     // padding kept, one side for the three of a line) and, where the checker refuses that,
     // without: none of these refuses a figure.
     let mut kind = Kind::default();
-    let mut placed = place_as(measured, forks, kind, None, work);
+    let mut placed = place_as(measured, forks, apart, kind, None, work);
     let labelled = measured
         .figure
         .edges
@@ -3661,7 +3817,7 @@ fn choose(
             if other == Kind::default() || (tight && !labelled) {
                 continue;
             }
-            match place_as(measured, forks, other, None, work) {
+            match place_as(measured, forks, apart, other, None, work) {
                 Ok(found) if passes(&found) => (placed, kind) = (Ok(found), other),
                 _ => {}
             }
@@ -3674,7 +3830,7 @@ fn choose(
     // it is tried whether or not the other passes.
     let first = placed.as_ref().ok().filter(|p| passes(p));
     let mut moved = false;
-    match place_as(measured, forks, kind, Some(&mut moved), work) {
+    match place_as(measured, forks, apart, kind, Some(&mut moved), work) {
         Ok(level) if moved && passes(&level) && first.is_none_or(|f| no_worse(&level, f)) => {
             Ok(level)
         }
@@ -3763,11 +3919,12 @@ fn passes(placed: &Placed) -> bool {
 fn place_as(
     measured: &Measured<'_>,
     forks: &[Fork],
+    apart: &BTreeSet<usize>,
     Kind { plain, hugs, tight }: Kind,
     level: Option<&mut bool>,
     work: &mut u64,
 ) -> Result<Placed, Vec<Diagnostic>> {
-    let mut plans = plans(measured, plain, forks)?;
+    let mut plans = plans(measured, plain, forks, apart)?;
     for plan in &mut plans {
         plan.hugs = hugs;
         plan.tight = tight;
@@ -4200,27 +4357,29 @@ fn steer(
 }
 
 /// Two plans that end on a side that takes one line, the earlier first; lines of one trunk are
-/// one line.
+/// one line where both leave by it or both arrive.
 fn crowded<'a>(
     measured: &Measured<'_>,
     plans: &[Plan<'a>],
 ) -> Option<(usize, usize, &'a Name, Side)> {
-    let mut taken: BTreeMap<(&Name, u8), usize> = BTreeMap::new();
+    let mut taken: BTreeMap<(&Name, u8), (usize, bool)> = BTreeMap::new();
     for (p, plan) in plans.iter().enumerate() {
         let Some(way) = plan.way().filter(|w| w.shape != Shape::Via) else {
             continue;
         };
-        for (name, side) in [
-            (&plan.decl.from.value, way.leave),
-            (&plan.decl.to.value, way.enter),
+        for (name, side, arrives) in [
+            (&plan.decl.from.value, way.leave, false),
+            (&plan.decl.to.value, way.enter, true),
         ] {
             if !outline::single(measured, name, side) {
                 continue;
             }
-            let first = *taken.entry((name, side_key(side))).or_insert(p);
+            let (first, first_arrives) =
+                *taken.entry((name, side_key(side))).or_insert((p, arrives));
             let trunk = |q: usize| plans.get(q).and_then(|plan| plan.trunk.as_ref());
             let shared = matches!((trunk(first), trunk(p)), (Some(a), Some(b)) if a == b);
-            if first != p && !shared {
+            // One end of one edge is no second line; both ends of a self-loop are.
+            if (first, first_arrives) != (p, arrives) && !(shared && first_arrives == arrives) {
                 return Some((first, p, name, side));
             }
         }

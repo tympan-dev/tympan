@@ -125,6 +125,10 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- Edges of one `trunk` no longer put one's head on the port another leaves by, run over one
+  another without sharing a port, or meet again after parting: a port is shared only between
+  lines that leave by it or lines that arrive, only lines that share one are checked as one, and
+  lines that would cross again are drawn apart ([#278](https://github.com/tympan-dev/tympan/issues/278)).
 - A box of a pointed shape keeps its border inside its box at every proportion: a diamond flatter
   than twice as wide as high drew its left and right points past it. Outline joins are round
   ([#92](https://github.com/tympan-dev/tympan/issues/92)).

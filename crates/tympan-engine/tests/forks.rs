@@ -93,3 +93,22 @@ fn labelled_lines_of_one_colour_fork() {
     assert_ne!(narrow, one);
     assert_eq!(stems(&routes(&narrow)), ["-", "edge[1]", "edge[1]"]);
 }
+
+/// Edges of one trunk, one arriving at a box and one leaving it: each has its own port, or the
+/// head would read as the leaving line's own (#278).
+#[test]
+fn a_trunk_keeps_arriving_and_leaving_ends_apart() {
+    let found = routes(include_str!("fixtures/trunk-loop.toml"));
+    let arrives = found[0].1.as_array().and_then(|p| p.last());
+    let leaves = found[1].1.as_array().and_then(|p| p.first());
+    assert!(arrives.is_some() && leaves.is_some());
+    assert_ne!(arrives, leaves);
+}
+
+/// Lines of one trunk that would part and meet again are drawn apart (#278).
+#[test]
+fn a_trunk_whose_lines_would_meet_again_is_drawn_apart() {
+    let found = routes(include_str!("fixtures/trunk-crossing.toml"));
+    assert_eq!(stems(&found)[3], "-");
+    assert_eq!(stems(&found)[5], "-");
+}

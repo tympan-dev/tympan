@@ -21,6 +21,7 @@ use tympan_export::{size, snapped};
 use tympan_kit::Builtin;
 use tympan_model::figure::{EdgeDecl, Figure};
 use tympan_model::id::{ItemRef, ItemTable, Name};
+use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 
 use crate::support::svg::{self, B, Picture, Piece, Shape};
@@ -32,6 +33,8 @@ const TOUCH: f64 = 0.001;
 pub struct Subject {
     pub figure: Figure,
     pub placed: Placed,
+    /// For what a colour's name is drawn as.
+    pub kit: Kit,
 }
 
 impl Subject {
@@ -53,7 +56,11 @@ impl Subject {
             None => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
         };
         let placed = tympan_engine::outlines::dressed(&figure, &kit, placed);
-        Some(Subject { figure, placed })
+        Some(Subject {
+            figure,
+            placed,
+            kit,
+        })
     }
 
     fn items(&self) -> &ItemTable {
@@ -401,6 +408,7 @@ pub fn detect_snapped_in(source: &[u8], width: u32, files: &dyn KitFiles) -> Opt
     let subject = Subject {
         figure: subject.figure,
         placed: Placed::new(scene, items, on_grid).expect("the same items"),
+        kit: subject.kit,
     };
     let found = detect(&subject, &file);
     Some(
@@ -799,7 +807,7 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
         }
 
         for other in &parts.ways[i + 1..] {
-            let shared = shared_runs(subject, &parts, way, other);
+            let shared = shared_runs(subject, parts, way, other);
             // Where two that may run together still do.
             let excused = |a: B, b: B| {
                 let both = B {
@@ -845,7 +853,8 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
                     // One head drawn twice, where two lines end as one.
                     let one = head_bounds(head);
                     let twice = head_bounds(second);
-                    if excused(one, twice) && one.holds(twice, TOUCH) && twice.holds(one, TOUCH) {
+                    let drawn_twice = one.holds(twice, TOUCH) && twice.holds(one, TOUCH);
+                    if drawn_twice && shared.iter().any(|run| meet(*run, one)) {
                         continue;
                     }
                     meets |= head_meets(head, head_bounds(second));
@@ -902,12 +911,12 @@ fn may_fork(subject: &Subject, parts: &Parts, a: &EdgeDecl, b: &EdgeDecl) -> boo
         )
     };
     let decl = |name: &Name| subject.figure.boxes.iter().find(|d| &d.name.value == name);
+    // The kit's colour for the name a line states, else the name its target states, else the
+    // neutral one: two names of one colour are one colour.
     let colour = |e: &EdgeDecl| {
-        let stated = e.color.as_ref().map(|c| c.value.clone());
-        stated.or_else(|| {
-            let target = decl(&e.to.value)?;
-            target.color.as_ref().map(|c| c.value.clone())
-        })
+        let stated = e.color.as_ref().or_else(|| decl(&e.to.value)?.color.as_ref());
+        let role = stated.and_then(|c| subject.kit.colors.get(&c.value));
+        role.unwrap_or(&subject.kit.neutral).line
     };
     let rect = |name: &Name| parts.boxes.iter().find(|p| p.name == name).map(|p| p.rect);
     let (Some(from), Some(one), Some(two)) =
