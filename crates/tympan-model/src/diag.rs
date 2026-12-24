@@ -13,6 +13,7 @@ use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Serialize, Serializer};
 use tympan_kernel::{Rect, Rule, SUBUNITS_PER_UNIT};
 
+use crate::plan::Plan;
 use crate::span::{LineIndex, Span};
 
 /// The schema name of the report ([diagnostics RFC, "The report"]).
@@ -230,6 +231,7 @@ codes! {
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
+    X004 = Export 4 "A figure that has no drawing plan.";
     M001 = Markdown 1 "A Markdown marker that cannot be used.";
     M002 = Markdown 2 "A figure path that cannot be used.";
     M003 = Markdown 3 "Writing would overwrite what Tympan did not write.";
@@ -1133,6 +1135,8 @@ pub struct Report {
     colors: Vec<ColorMove>,
     #[serde(skip_serializing_if = "Comparison::not_asked")]
     changes: Comparison,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plan: Option<Option<Box<Plan>>>,
 }
 
 /// A colour of `[colors]` whose line is drawn other than written, because it would not be seen
@@ -1216,6 +1220,7 @@ impl Report {
             charts: None,
             colors: Vec::new(),
             changes: Comparison::NotAsked,
+            plan: None,
         }
     }
 
@@ -1333,6 +1338,20 @@ impl Report {
     /// counts and the diagnostics stay as they are.
     pub fn set_changes(&mut self, changes: Comparison) {
         self.changes = changes;
+    }
+
+    /// The drawing plan: `None` when none was asked for, `Some(None)` when there is none.
+    #[must_use]
+    pub fn plan(&self) -> Option<Option<&Plan>> {
+        self.plan.as_ref().map(Option::as_deref)
+    }
+
+    /// Records the drawing plan that was asked for ([plan RFC]). A report that is not `ok`
+    /// takes none and says `null`.
+    ///
+    /// [plan RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-drawing-plan.md
+    pub fn set_plan(&mut self, plan: Option<Plan>) {
+        self.plan = Some(plan.filter(|_| self.ok).map(Box::new));
     }
 
     /// Adds the geometry an author asked for.

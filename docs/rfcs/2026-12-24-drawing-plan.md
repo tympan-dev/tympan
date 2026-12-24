@@ -2,7 +2,7 @@
 rfc: "2026-12-24-drawing-plan"
 title: "The drawing plan: how to draw a checked figure in another app"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - claude
 created: 2026-12-24

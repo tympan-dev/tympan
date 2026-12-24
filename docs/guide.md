@@ -240,19 +240,19 @@ diagnostic with `cause` follows from another: fix that one. See `tympan explain 
 Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004, G005, a wider box or gap,
 `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or neighbouring cells; G010, a larger size or `"fit"`.
 
-If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code`
-(G001 to G009), `items` (one or two ids, such as `["badge", "shelf"]`) and `reason`. One that
-matches nothing is an error (A001), so never add one ahead of time.
+If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code` (G001 to G009), `items` (one or two
+ids, such as `["badge", "shelf"]`) and `reason`. One that matches nothing is an error (A001), so never add one ahead of time.
 
 ## Charts and other topics
 
-A figure may be a chart instead of boxes: **line, bar and area charts**, from data written in the source or in a `.csv` or `.json`
-file, with series, reference lines, bands and marks. Scatter charts are not here yet. Read the topic before you write one.
+A figure may be a chart instead of boxes: **line, bar and area charts**, from data in the source or in a `.csv`
+or `.json` file, with series, lines, bands and marks; no scatter charts yet. Read the topic first.
 
 | Topic | Read it with |
 |---|---|
 | Charts | `tympan guide charts` |
 | Math | `tympan guide math` |
+| Drawing it in another app (`check --plan`) | `tympan guide plan` |
 | Trees and decisions | `tympan guide trees` |
 
 ## In Markdown

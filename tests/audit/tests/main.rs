@@ -5,6 +5,7 @@ mod hostile;
 mod kits;
 mod look;
 mod pixels;
+mod plan;
 mod soundness;
 mod standing;
 mod support;

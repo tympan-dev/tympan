@@ -88,6 +88,15 @@ impl HeadKind {
         NAMES.iter().find(|(n, _)| *n == name).map(|&(_, k)| k)
     }
 
+    /// Its name.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        NAMES
+            .iter()
+            .find(|(_, k)| *k == self)
+            .map_or("triangle", |&(n, _)| n)
+    }
+
     /// Every name, for a message.
     pub fn names() -> impl Iterator<Item = &'static str> {
         NAMES.iter().map(|&(n, _)| n)

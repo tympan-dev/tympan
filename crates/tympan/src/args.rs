@@ -41,6 +41,8 @@ pub struct Job {
     pub themes: Vec<String>,
     pub format: Format,
     pub geometry: bool,
+    /// Whether the report says how to draw the figure in another app.
+    pub plan: bool,
     pub deny_warnings: bool,
     /// The earlier version of `--before`; `-` is standard input.
     pub before: Option<PathBuf>,
@@ -158,6 +160,7 @@ pub struct Settings {
     scale: Option<u32>,
     snap_width: Option<u32>,
     geometry: bool,
+    plan: bool,
     pub deny_warnings: bool,
 }
 
@@ -184,6 +187,7 @@ impl Settings {
                 Flag::Scale => once(name, &mut all.scale, count(name, &value)?)?,
                 Flag::SnapWidth => once(name, &mut all.snap_width, count(name, &value)?)?,
                 Flag::Geometry => all.geometry = true,
+                Flag::Plan => all.plan = true,
                 Flag::DenyWarnings => all.deny_warnings = true,
             }
         }
@@ -255,6 +259,9 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
     if settings.geometry && format == Format::Text {
         return Err("'--geometry' is part of the JSON report only.".to_owned());
     }
+    if settings.plan && format == Format::Text {
+        return Err("'--plan' is part of the JSON report only.".to_owned());
+    }
     if settings.themes.is_some() && settings.theme.is_some() {
         return Err("Give '--theme' or '--themes', not both.".to_owned());
     }
@@ -267,6 +274,7 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
         themes: settings.themes.unwrap_or_default(),
         format,
         geometry: settings.geometry,
+        plan: settings.plan,
         deny_warnings: settings.deny_warnings,
         before: settings.before,
     }))
@@ -418,6 +426,8 @@ mod tests {
             "check a.toml --theme",
             "check a.toml --format xml",
             "check a.toml --geometry --format text",
+            "check a.toml --plan --format text",
+            "render a.toml -o a.svg --plan",
             "check a.toml --width 800",
             "check a.toml --before",
             "render a.toml -o b.svg --before c.toml",

@@ -5,12 +5,22 @@ use harfrust::{Font, Tag};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::metrics::Metrics;
 use skrifa::outline::DrawSettings;
+use skrifa::string::StringId;
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 use tympan_model::kit::FontId;
 use tympan_model::text::{FontInstance, Lines, Outline};
 
 use crate::heights;
 use crate::outline::{self, Bounds, Recorder};
+
+/// The font's typographic family, else its plain one, in English where it says so.
+pub(crate) fn family(bytes: &[u8]) -> Option<String> {
+    let font = FontRef::new(bytes).ok()?;
+    [StringId::TYPOGRAPHIC_FAMILY_NAME, StringId::FAMILY_NAME]
+        .into_iter()
+        .find_map(|id| font.localized_strings(id).english_or_first())
+        .map(|name| name.chars().collect())
+}
 
 /// A font file that has outlines and can be shaped with.
 #[derive(Clone)]
