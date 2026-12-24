@@ -171,6 +171,8 @@ codes! {
     S022 = Source 22 "A column that the data does not have.";
     S023 = Source 23 "An earlier version that cannot be compared with.";
     S024 = Source 24 "A colour name the kit already has.";
+    S025 = Source 25 "A line of a sequence's steps that cannot be read.";
+    S026 = Source 26 "Groups or bars of a sequence that do not balance.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";

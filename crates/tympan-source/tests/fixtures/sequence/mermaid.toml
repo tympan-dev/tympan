@@ -1,0 +1,20 @@
+[figure]
+title = "Habits"
+alt = "Mermaid habits."
+
+[sequence]
+lifelines = ["a", "b"]
+steps = '''
+sequenceDiagram
+participant a as Alice
+actor b
+%% a comment
+a->>b: one<br/>two
+activate b
+b-->>a: back
+deactivate b
+a ->> b: again
+Note over a,b: together
+note right of b: beside
+b -) a: later
+'''

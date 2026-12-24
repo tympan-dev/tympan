@@ -14,6 +14,7 @@ use tympan_model::span::{LineIndex, Located, Span};
 use crate::areas::{self, Picture};
 use crate::boxes::{self, Grids};
 use crate::read::{Node, Table, bad_name, entries, kind, span_of};
+use crate::sequence::{self, Repair};
 use crate::sink::{Sink, list, meant, quote};
 use crate::{MAX_DEPTH, MAX_ITEMS, edges};
 
@@ -110,31 +111,18 @@ pub(crate) fn figure(
     file: &str,
     data: &dyn DataFiles,
 ) -> Result<Figure, Vec<Diagnostic>> {
-    // The figure's grid until its own has been read.
-    let Some(blank) = areas::nothing(Span::default(), "figure.areas".to_owned()) else {
+    let Some(mut parts) = blank(source, file) else {
         sink.whole_file(
             Code::I001,
             "A grid of one cell was refused; this is a bug.".to_owned(),
         );
         return Err(sink.finish());
     };
-    let mut parts = FigureParts {
-        file: file.to_owned(),
-        lines: LineIndex::new(source),
-        title: None,
-        alt: None,
-        kit: None,
-        theme: None,
-        grid: Grid::new(blank.areas),
-        boxes: Vec::new(),
-        edges: Vec::new(),
-        allows: Vec::new(),
-        target: None,
-        math: false,
-        colors: Vec::new(),
-    };
     let top = entries(root.get_ref());
     let section = |key: &str| top.iter().find(|(k, _, _)| *k == key).map(|(_, _, n)| *n);
+    if let Some(node) = section("sequence") {
+        return sequence::figure(sink, parts, source, root, node);
+    }
     if let Some(node) = section("chart") {
         return chart_figure(sink, parts, root, node, data);
     }
@@ -340,7 +328,7 @@ pub(crate) fn figure(
 const MAX_COLORS: usize = 64;
 
 /// `[colors]`: names and the values they stand for. The values are the kit's to read.
-fn colors(sink: &mut Sink, section: Option<Node<'_, '_>>) -> Vec<StatedColor> {
+pub(crate) fn colors(sink: &mut Sink, section: Option<Node<'_, '_>>) -> Vec<StatedColor> {
     let mut out = Vec::new();
     let Some(node) = section else {
         return out;
@@ -417,6 +405,82 @@ pub fn stated_colors(source: &str) -> Option<Written> {
         entries: pairs,
         after: Some(after),
     })
+}
+
+/// The parts of a figure before its tables are read: the file, and an empty grid.
+fn blank(source: &str, file: &str) -> Option<FigureParts> {
+    // The figure's grid until its own has been read.
+    let blank = areas::nothing(Span::default(), "figure.areas".to_owned())?;
+    Some(FigureParts {
+        file: file.to_owned(),
+        lines: LineIndex::new(source),
+        title: None,
+        alt: None,
+        kit: None,
+        theme: None,
+        grid: Grid::new(blank.areas),
+        boxes: Vec::new(),
+        edges: Vec::new(),
+        allows: Vec::new(),
+        target: None,
+        math: false,
+        colors: Vec::new(),
+    })
+}
+
+/// The rewrites a sequence's `steps` might take.
+pub(crate) fn repairs(
+    sink: Sink,
+    source: &str,
+    root: &Spanned<DeTable<'_>>,
+    file: &str,
+) -> Vec<Repair> {
+    let top = entries(root.get_ref());
+    let node = top.iter().find(|(k, _, _)| *k == "sequence");
+    match (node, blank(source, file)) {
+        (Some((_, _, node)), Some(parts)) => {
+            sequence::read(sink, parts, source, root, *node).0.repairs
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The `[figure]` of a chart or a sequence, which has no grid.
+pub(crate) fn plain_figure(sink: &mut Sink, parts: &mut FigureParts, node: Option<Node<'_, '_>>) {
+    let Some(figure) = node else {
+        sink.error(Code::S004, None, Some("figure"), Span::default(), || {
+            "The file needs a [figure] table with a `title`.".to_owned()
+        });
+        return;
+    };
+    let Some(table) = figure.value.as_table() else {
+        sink.error(Code::S004, None, Some("figure"), figure.span, || {
+            format!(
+                "figure must be a table [figure], not {}.",
+                kind(figure.value)
+            )
+        });
+        return;
+    };
+    let table = Table::new(table, "figure".to_owned(), None, figure.span);
+    let keys = ["title", "alt", "kit", "theme", "math", "target"];
+    table.known_keys(sink, &keys, |key, _| {
+        (key == "areas").then(|| ": this figure has no grid; take `areas` out.".to_owned())
+    });
+    parts.title = table.string(sink, "title");
+    parts.alt = table.string(sink, "alt");
+    parts.kit = table.string(sink, "kit");
+    parts.theme = table.string(sink, "theme");
+    parts.math = crate::chart::flag(sink, &table, "math").unwrap_or(false);
+    if let Some(field) = table.get("target") {
+        match field.node.value.as_table() {
+            Some(inner) => {
+                let inner = Table::new(inner, field.path.clone(), None, field.node.span);
+                parts.target = boxes::target(sink, &inner);
+            }
+            None => table.wrong_type(sink, &field, "a table [figure.target]"),
+        }
+    }
 }
 
 /// A figure that is one chart: a `[figure]` without a grid, and one `[chart.<id>]`.

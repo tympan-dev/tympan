@@ -7,6 +7,10 @@ on Linux x86_64 only.
 
 ### Added
 
+- `[sequence]` is read: participants in `lifelines`, one step to a line of `steps`, with the
+  bars a reply closes. Its lines are checked (S025, S026), Mermaid's spellings are answered
+  with the line to write, and each fix is tried. A sequence is not drawn yet, so it is never
+  `ok` ([#40](https://github.com/tympan-dev/tympan/issues/40)).
 - `tympan COMMAND --help` and `-h` print what a command does, its options and their defaults,
   one example and the exit statuses; an option a command does not take is refused naming the
   command that has it ([#236](https://github.com/tympan-dev/tympan/issues/236)).
