@@ -32,14 +32,14 @@ its SHA-256:
 curl -fsSL https://tympan-dev.github.io/install.sh | sh
 ```
 
-For a stated version add `-s -- --version 0.1.0` after `sh`; to remove Tympan, delete the file.
+For a stated version add `-s -- --version 0.2.0` after `sh`; to remove Tympan, delete the file.
 While the releases page is empty, or to build it yourself (Rust 1.98.0):
 `cargo build --release -p tympan`, which leaves `target/release/tympan`.
 
 ## Status
 
-**Diagrams draw end to end.** What version 0.1.0 does and does not do is in its
-[notes](docs/releases/0.1.0.md). `tympan render figure.toml -o
+**Diagrams draw end to end.** What version 0.2.0 does and does not do is in its
+[notes](docs/releases/0.2.0.md). `tympan render figure.toml -o
 figure.svg` lays out a grid of boxes and containers with the built-in kit's fonts, routes the
 edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
 `tympan check figure.toml` prints the JSON report alone. `-o figure.png --width 830` writes a PNG

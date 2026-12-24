@@ -5,6 +5,11 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.2.0]
+
+Charts that hold more, tables joined row to row, math in labels, trees, and a plan for drawing a figure in
+another app. What it does and does not do is in the [release notes](docs/releases/0.2.0.md).
+
 ### Added
 
 - The checker's kernel is proved to miss no fault and to report no false one for G001 to G009,
