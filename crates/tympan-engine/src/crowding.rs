@@ -325,6 +325,10 @@ fn port(
     by: Move,
 ) -> Option<(String, Edit)> {
     let edge = figure.edges.get(n)?;
+    // An end at a row never moves.
+    if edge.row(at_to).is_some() {
+        return None;
+    }
     let (name, stated, key) = if at_to {
         (&edge.to.value, edge.to_port.as_ref(), "to_port")
     } else {
@@ -518,7 +522,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
         ));
         if let Some(edge) = figure.edges.get(crowd.edge) {
             let item = ItemRef::Edge(crowd.edge);
-            let path = format!("edge[{}]", crowd.edge);
+            let path = figure.edge_path(crowd.edge);
             diagnostic
                 .subjects
                 .push(figure.subject(Some(&item), &path, edge.span));

@@ -114,6 +114,7 @@ color = "orange"
 table = '''
 # a comment
 id: integer PK
+member_id: integer -> member.id
 code: text unique
 taken: timestamp with time zone
 ... 3 more columns
@@ -121,14 +122,19 @@ taken: timestamp with time zone
 ```
 
 ```ebnf
-row  = name, ":", type, [ "PK" ], [ "unique" ] ;
+row  = name, ":", type, [ "PK" ], [ "unique" ], [ "->", box, ".", name ] ;
 rest = "...", words ;
 ```
 
 - The first colon ends the name, which is one word without a dot, quotation mark or space. The
   type is the words after it. Indentation and blank lines mean nothing; a line that starts with
   `#` is a comment.
-- `PK` is drawn as PK and `unique` as UQ, in a column of their own.
+- `PK` is drawn as PK, `->` as FK and `unique` as UQ, in a column of their own.
+- `-> box.row` says which row this one refers to, and draws the line, so no `[[edge]]` does (S011).
+  The line has the colour of the box referred to. This end is `cf-many`, or `cf-one` where the
+  row is `unique` or its table's only `PK`; the other is `cf-one-required`, or `cf-one` where the
+  type ends in `?`. Lines to one row with one head there run as one. For anything else, a label or
+  a lane, leave `->` out and write an `[[edge]]`.
 - A line that starts with `...` is drawn quietly, as written, and says what is left out. A bare
   `...` is refused.
 - The head is the `label`, which is one line, or else the id. `color` and the keys that size and
@@ -139,11 +145,16 @@ rest = "...", words ;
   most 60 lines, comments not counted (S016).
 - A line that cannot be read is S027 with the line to write: SQL's `PRIMARY KEY` and `NOT NULL`,
   Mermaid's `int id PK`, D2's `{constraint: primary_key}`. A row named twice is S011.
-- Edges join whole boxes. A reference from a row (`-> box.row`) and an edge end `box.row` are not
-  drawn yet and are refused, saying so; join the boxes with `from_head = "cf-many"` and
-  `to_head = "cf-one-required"`.
+- A line at a row ends at the left or the right side of the box, at the middle of the row, and
+  never elsewhere: a port or a waypoint that asks for more is refused (S014, S017). Between boxes
+  of one column, and within one box, it leaves and enters by the same side.
+- A box moves up or down within its cell so that a row stands level with the one it is joined to,
+  where no box is in the way; the first line written decides. A box with `align` or `offset`
+  stays.
+- A row that is not there is S028, with the rows there are.
 - The report names the words of a row `loan.due`, `loan.due.type` and `loan.due.keys`. A row
-  called `label` or `note`, and a line `...`, stand between quotation marks: `loan."label"`.
+  called `label` or `note`, and a line `...`, stand between quotation marks: `loan."label"`. The
+  line that a row states is `loan.member_id.line`.
 
 ## `[[edge]]`
 
@@ -151,7 +162,7 @@ Edges are numbered from 0 in the order written.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `from`, `to` | box id | required | The ends; equal for a loop |
+| `from`, `to` | box id, or `box.row` | required | The ends; equal for a loop. `loan.due` is a row of a [table](#table) |
 | `id` | name | `edge[n]` | A name of its own, not a box's (S010) |
 | `label` | string | none | Beside the line |
 | `from_label`, `to_label` | string | none | Small text next to an end |

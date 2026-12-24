@@ -1480,7 +1480,7 @@ fn additions(trial: &Trial<'_>, figure: &Figure, group: &[&Diagnostic]) -> Vec<V
             if !seen.insert(n) {
                 continue;
             }
-            let Some(edge) = figure.edges.get(n) else {
+            let Some(edge) = figure.edges.get(n).filter(|edge| !edge.by_row) else {
                 continue;
             };
             let spans = [

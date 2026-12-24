@@ -2043,6 +2043,19 @@ fn around(
         if members.iter().all(|m| returns(m.plan).is_some()) {
             members.sort_by_key(|m| returns(m.plan));
         }
+        // What refers to one row has the track of the furthest of them.
+        let join = |p: usize| {
+            let plan = plans.get(p)?;
+            let trunk = plan.trunk.filter(|t| matches!(t, Trunk::Row(..)))?;
+            returns(p).map(|_| trunk)
+        };
+        let last: BTreeMap<Trunk<'_>, usize> = members
+            .iter()
+            .filter_map(|m| Some((join(m.plan)?, m.plan)))
+            .collect();
+        let after = |p: usize| join(p).and_then(|t| last.get(&t).copied()).unwrap_or(p);
+        let all: Vec<usize> = members.iter().map(|m| m.plan).collect();
+        members.retain(|m| after(m.plan) == m.plan);
         // How far the self-loops on the boxes along that edge of the grid reach out of it.
         let loops = plans
             .iter()
@@ -2068,8 +2081,14 @@ fn around(
             .map(|plan| loop_reach(measured, plan, lanes::level(lane)))
             .max()
             .unwrap_or(0);
-        for (p, at) in lanes::tracks(arrangement, need, grid, lane, (&members, loops)) {
-            lines.insert(p, (lanes::level(lane), at));
+        let tracks: BTreeMap<usize, i64> =
+            lanes::tracks(arrangement, need, grid, lane, (&members, loops))
+                .into_iter()
+                .collect();
+        for p in all {
+            if let Some(&at) = tracks.get(&after(p)) {
+                lines.insert(p, (lanes::level(lane), at));
+            }
         }
     }
 
@@ -2118,6 +2137,21 @@ fn around(
             loops_apart(measured, plans, p, need);
             if let Some(slot) = points.get_mut(p) {
                 *slot = long_enough(pen, way, corners);
+            }
+            if measured.labels.contains_key(&plan.number) {
+                homes.insert(p, (1, None));
+            }
+            continue;
+        }
+        // A C at rows in a margin has nothing in its way but what the checker finds.
+        if matches!(way.shape, Shape::Lane(Lane::Left | Lane::Right))
+            && way.leave == way.enter
+            && plan.at_rows()
+            && let Some(&(_, x)) = lines.get(&p)
+        {
+            let (a, b) = (on(from, way.leave, a), on(to, way.enter, b));
+            if let Some(slot) = points.get_mut(p) {
+                *slot = long_enough(pen, way, vec![a, (x, a.1), (x, b.1), b]);
             }
             if measured.labels.contains_key(&plan.number) {
                 homes.insert(p, (1, None));

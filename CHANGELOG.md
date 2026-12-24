@@ -10,8 +10,13 @@ on Linux x86_64 only.
 - A box holds a table: `table`, one string with a row to a line, `id: integer PK`, drawn under a
   head in the box's colour with the names, types and keys (PK, UQ) in columns. `... 12 more
   columns` says openly what is left out. Lines written as in SQL, Mermaid or D2 are refused with
-  the line to write, as a tried fix where one is certain (S027). Tables are joined as whole boxes
-  by `[[edge]]`; lines from row to row come later. A kit may size them under `[table]`
+  the line to write, as a tried fix where one is certain (S027). A kit may size them under
+  `[table]`
+  ([#88](https://github.com/tympan-dev/tympan/issues/88)).
+- Lines go from row to row: `member_id: integer -> member.id` in a table marks the row FK and
+  draws the line, with the crow's feet that the keys and a `?` after the type say; an `[[edge]]`
+  may end at `loan.due`. Tables move within their cells until joined rows stand level, lines
+  within a column run beside it, and a row that is not there is S028
   ([#88](https://github.com/tympan-dev/tympan/issues/88)).
 - `[sequence]` is read: participants in `lifelines`, one step to a line of `steps`, with the
   bars a reply closes. Its lines are checked (S025, S026), Mermaid's spellings are answered
