@@ -112,7 +112,7 @@ one of them has no area or at least `c` lies between them on some axis; a segmen
 | `check_sound_through_box` | a painted item is parted from every box that holds neither end of its edge; the first segment, the last and a mark need only not overlap the box they join |
 | `check_sound_along_border` | a segment is parted from each side of the border of a box that holds an end of its edge, for the sides that run the way it does |
 | `check_sound_over_label` | a painted item is parted from the smallest rectangle around every label's ink and slot |
-| `check_sound_edges` | painted items of different edges are parted, unless they are two segments that cross (`Crossing`) or their edges share a trunk and an end (`SharedTrunk`) |
+| `check_sound_edges` | painted items of different edges are parted, unless they are two segments that cross (`Crossing`) or they are where two edges of one trunk run as one line (`SharedTrunk`, below) |
 
 The words these use (`Joins`, `StartsAt`, `EndsAt`, `RunningSide`, `Crossing`, `SharedTrunk`) are
 defined at the top of [`Route.lean`](../../proofs/Proofs/Route.lean) over items and edges,

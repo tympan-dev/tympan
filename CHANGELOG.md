@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Fixed
+
+- A `trunk` excuses only what its edges run together from a port they share. Routes that part
+  and meet again, or an arrowhead on a trunk mate that does not arrive with it, are now G007,
+  also for routes given by `via` ([#278](https://github.com/tympan-dev/tympan/issues/278)).
+
 ### Added
 
 - The checker's kernel is proved to miss no fault and to report no false one for G001 to G009,

@@ -112,3 +112,23 @@ fn a_trunk_whose_lines_would_meet_again_is_drawn_apart() {
     assert_eq!(stems(&found)[3], "-");
     assert_eq!(stems(&found)[5], "-");
 }
+
+/// Routes placed by hand: the second leaves its trunk mate, comes back and runs under its
+/// arrowhead. The trunk excuses only what they run together before they part (#278).
+#[test]
+fn a_hand_placed_route_back_onto_its_trunk_mate_is_refused() {
+    let source = include_str!("fixtures/trunk-returns.toml");
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let report = run("figure.toml", source.as_bytes(), None, &options).report;
+    let json = serde_json::to_value(&report).unwrap_or_default();
+    let codes: Vec<&str> = json["diagnostics"]
+        .as_array()
+        .map(|all| all.iter().filter_map(|d| d["code"].as_str()).collect())
+        .unwrap_or_default();
+    assert!(!codes.is_empty());
+    assert!(codes.iter().all(|&code| code == "G007"), "{codes:?}");
+}
