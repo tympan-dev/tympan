@@ -143,5 +143,8 @@ data = { month = ["2026-01", "2026-02", "2026-03"], depth = [86, 131, 113] }
 or two categories, both included. Its name stands over it (beside it for lying bars). Spans with the same label
 are named once. Two spans may not cross.
 
+`bands = [{ y = ["low", "high"], label = "8 in 10" }]` names two columns and draws the range between them, as of a
+forecast, in a line chart. Give it its line's `color`. A row without both is a gap; ranges may not overlap.
+
 In a figure with `math = true` the title, subtitle, axis title and unit, series names and the labels and notes of
 lines, bands and marks take math between `$`; data does not.

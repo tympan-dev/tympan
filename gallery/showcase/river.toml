@@ -1,0 +1,12 @@
+[figure]
+title = "Will the river reach the footpath?"
+alt = "Six-day forecast of river level: about 2.1 m expected on 7 March, below the footpath at 2.4 m, but the likely range passes it."
+
+[chart.river]
+subtitle = "Level at Mill Bridge, forecast from 4 March"
+data = "river.csv"
+x = "time"
+y = { from = 0, unit = "m" }
+series = [{ column = "expected", label = "Expected", color = "blue" }]
+bands = [{ y = ["low", "high"], label = "8 forecasts in 10", color = "blue" }]
+lines = [{ y = 2.4, label = "Footpath, {y}", color = "red" }]

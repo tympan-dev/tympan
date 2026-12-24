@@ -583,13 +583,39 @@ mod tests {
         exports(&CHARTS.map(|source| (source, "")), from, past);
     }
 
+    /// Two ranges on a log scale, whose light lines give way to the names in them.
+    const RANGES: &str = r#"[figure]
+title = "Moths at the lamp"
+alt = "Moths."
+[chart.moths]
+x = "night"
+y = { scale = "log" }
+series = [{ column = "count" }]
+bands = [
+  { y = ["low", "high"], label = "Usual" },
+  { y = ["least", "most"], label = "In rain" },
+]
+[chart.moths.data]
+night = [1, 2, 3, 4, 5]
+count = [30, 40, 40, 50, 600]
+low = [10, 20, 30, 40, 100]
+high = [100, 200, 300, 400, 1000]
+least = [1, 1, 1, 2, 2]
+most = [10, 20, 20, 20, 20]
+"#;
+
     /// Charts with marks: a mark's label is tied to its point, so it stands the nearest to
     /// lines of anything a chart writes.
-    const MARKED: [(&str, &str); 8] = [
+    const MARKED: [(&str, &str); 10] = [
+        (RANGES, ""),
         (include_str!("../../../examples/area.toml"), ""),
         (
             include_str!("../../../gallery/showcase/snow.toml"),
             include_str!("../../../gallery/showcase/snow.csv"),
+        ),
+        (
+            include_str!("../../../gallery/showcase/river.toml"),
+            include_str!("../../../gallery/showcase/river.csv"),
         ),
         (include_str!("../../../examples/math/decay.toml"), ""),
         (include_str!("../../../examples/math/fall.toml"), ""),
