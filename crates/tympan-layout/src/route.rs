@@ -143,8 +143,9 @@ impl Pen {
         } else {
             (None, None)
         };
-        let head_length = head.map_or(0, |_| size.0);
-        let tail_length = tail.map_or(0, |_| size.0);
+        let length = |kind: HeadKind| i64::from(kind.length(to_i32(size.0)));
+        let head_length = head.map_or(0, length);
+        let tail_length = tail.map_or(0, length);
         let head_width = head.or(tail).map_or(0, |_| size.1);
         let apart = up_whole(add(head_width.max(add(width, width)), 4 * UNIT));
         let pitch = i64::from(lane_pitch)
@@ -3114,8 +3115,8 @@ fn draw(
         }
         // The line stops short of each head; its segment runs on to the border.
         let mut drawn: Vec<Point> = points.iter().map(|&p| point(p)).collect();
-        let size = HeadSize {
-            length: to_i32(pen.size.0),
+        let size = |kind: HeadKind| HeadSize {
+            length: kind.length(to_i32(pen.size.0)),
             width: to_i32(pen.size.1),
             stroke: to_i32(pen.width),
         };
@@ -3134,7 +3135,7 @@ fn draw(
             let (Some(kind), Some(tip)) = (kind, tip) else {
                 continue;
             };
-            let inset = i64::from(kind.inset(size));
+            let inset = i64::from(kind.inset(size(kind)));
             let stop = (
                 sub(tip.0, inset.saturating_mul(i64::from(dx))),
                 sub(tip.1, inset.saturating_mul(i64::from(dy))),
@@ -3179,7 +3180,7 @@ fn draw(
                 continue;
             };
             // The mark is the head's box, whatever the head.
-            let (length, reach) = (pen.size.0, half(pen.size.1));
+            let (length, reach) = (i64::from(size(kind).length), half(pen.size.1));
             let back = (
                 sub(tip.0, length.saturating_mul(i64::from(dx))),
                 sub(tip.1, length.saturating_mul(i64::from(dy))),
@@ -3216,7 +3217,7 @@ fn draw(
                         kind,
                         tip: point(tip),
                         direction: (dx, dy),
-                        size,
+                        size: size(kind),
                         color: plan.color.line,
                     }
                 },

@@ -372,7 +372,8 @@ pub fn figure(seed: u64, style: Style) -> String {
     out
 }
 
-/// The figure with some rows that refer to others, and some edges that end at rows.
+/// The figure with some rows that refer to others, and some edges that end at rows or in heads
+/// of every kind.
 fn at_rows(rng: &mut Rng, source: &str) -> String {
     let mut all: Vec<(String, String)> = Vec::new();
     let (mut table, mut inside) = (String::new(), false);
@@ -407,9 +408,34 @@ fn at_rows(rng: &mut Rng, source: &str) -> String {
             }
         }
         out.push('\n');
+        if line.starts_with("to = ") {
+            for key in ["from_head", "to_head"] {
+                if rng.chance(30) {
+                    let _ = writeln!(out, "{key} = \"{}\"", rng.pick(&HEADS));
+                }
+            }
+        }
     }
     out
 }
+
+/// The heads of [the vocabulary], but the default.
+///
+/// [the vocabulary]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-vocabulary.md
+const HEADS: [&str; 12] = [
+    "none",
+    "open",
+    "hollow-triangle",
+    "diamond",
+    "hollow-diamond",
+    "circle",
+    "hollow-circle",
+    "cross",
+    "cf-one",
+    "cf-many",
+    "cf-one-required",
+    "cf-many-required",
+];
 
 /// Writes the figure of a seed and a number: [`numbered`] or [`tabled`].
 pub type Figures = fn(u64, u64) -> String;

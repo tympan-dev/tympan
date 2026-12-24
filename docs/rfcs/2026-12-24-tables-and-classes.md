@@ -83,8 +83,8 @@ name: type [PK] [unique] [-> box.row]
   mark and the line cannot disagree.
 - **The key column says what the row states:** `PK`, `FK` (the row has `->`) and `UQ` (it is
   `unique`), in that order where a row has several. Nothing that is read goes undrawn.
-- **The crow's feet follow from the row.** At the referring end, many (`cf-many`); one
-  (`cf-one`) where the row is `unique` or is its table's only `PK`. A row that is one of
+- **The crow's feet follow from the row.** At the referring end, zero or many (`cf-many`);
+  zero or one (`cf-one`) where the row is `unique` or is its table's only `PK`. A row that is one of
   several `PK` rows is many, as are both rows of a composite reference. At the referred end,
   exactly one (`cf-one-required`); zero or one (`cf-one`) where the type ends in `?`, as in
   `integer?`.
@@ -377,3 +377,5 @@ None blocking.
   the second pull request on: a side of a row takes one line, so without it the example of this
   RFC could not be drawn. Joins of `[[edge]]`s, and of lines that come by different ways, stay
   with the third.
+- 2026-12-24: `cf-one` and `cf-many` are drawn with a ring, as the notation has it: without one a
+  bar says "one" and `integer?` read as required. D2 draws the same for these names.

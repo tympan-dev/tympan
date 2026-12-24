@@ -27,13 +27,13 @@ pub enum HeadKind {
     HollowCircle,
     /// An X across the line.
     Cross,
-    /// Crow's foot: one.
+    /// Crow's foot: zero or one, a bar and a ring.
     One,
-    /// Crow's foot: many.
+    /// Crow's foot: zero or many, a foot and a ring.
     Many,
-    /// Crow's foot: exactly one.
+    /// Crow's foot: exactly one, two bars.
     OneRequired,
-    /// Crow's foot: at least one.
+    /// Crow's foot: one or many, a foot and a bar.
     ManyRequired,
 }
 
@@ -64,6 +64,10 @@ pub struct HeadSize {
     /// The width of the line.
     pub stroke: i32,
 }
+
+/// The length of a head with a ring, in twelfths of the kit's: the bars and the foot stand where
+/// they do in the heads without one, in the first eight, and the ring is nine across.
+const RINGED: i64 = 17;
 
 /// A head's own frame: `x` back from the tip, `y` across the line.
 type Local = (i64, i64);
@@ -98,6 +102,27 @@ impl HeadKind {
         NAMES.iter().map(|&(n, _)| n)
     }
 
+    /// How long the head is where the kit's heads are `length` long. A ring stands behind the bar
+    /// or the foot and not over it, so a head with one is longer.
+    #[must_use]
+    pub fn length(self, length: i32) -> i32 {
+        match self {
+            HeadKind::One | HeadKind::Many => {
+                narrow(part(i64::from(length), RINGED, 12)).max(length)
+            }
+            HeadKind::Triangle
+            | HeadKind::Open
+            | HeadKind::HollowTriangle
+            | HeadKind::Diamond
+            | HeadKind::HollowDiamond
+            | HeadKind::Circle
+            | HeadKind::HollowCircle
+            | HeadKind::Cross
+            | HeadKind::OneRequired
+            | HeadKind::ManyRequired => length,
+        }
+    }
+
     /// How far short of the tip the line stops, so that it does not show through or past the
     /// head.
     #[must_use]
@@ -115,11 +140,9 @@ impl HeadKind {
             HeadKind::Open => part(part(length, 5, 4), stroke, part(width, 1, 2)).min(length),
             HeadKind::Circle => part(length.min(width), 1, 2),
             HeadKind::HollowCircle => length.min(width).saturating_sub(part(stroke, 1, 2)).max(0),
-            HeadKind::Cross
-            | HeadKind::One
-            | HeadKind::Many
-            | HeadKind::OneRequired
-            | HeadKind::ManyRequired => 0,
+            // The ring is open: the line ends in its far side, and the head has the rest.
+            HeadKind::One | HeadKind::Many => length.saturating_sub(part(stroke, 1, 2)).max(0),
+            HeadKind::Cross | HeadKind::OneRequired | HeadKind::ManyRequired => 0,
         };
         narrow(inset)
     }
@@ -198,6 +221,23 @@ impl HeadKind {
             [
                 diagonal((0, toe), (apex, 0), t),
                 diagonal((0, toe.saturating_neg()), (apex, 0), t),
+            ]
+        };
+        // An open ring at the far end, and the line from it to the box.
+        let ringed = || {
+            let r = part(part(l, 9, RINGED).min(i64::from(size.width)), 1, 2);
+            let half = part(s, 1, 2).min(h);
+            let near = l.saturating_sub(r.saturating_mul(2));
+            let on = near.saturating_add(part(t, 1, 2)).min(l);
+            [
+                Part::Disc((l.saturating_sub(r), 0), r, false),
+                Part::Disc((l.saturating_sub(r), 0), r.saturating_sub(t).max(0), true),
+                Part::Polygon(vec![
+                    (0, half.saturating_neg()),
+                    (on, half.saturating_neg()),
+                    (on, half),
+                    (0, half),
+                ]),
             ]
         };
         let half_length = part(l, 1, 2);
@@ -279,9 +319,17 @@ impl HeadKind {
                     diagonal((near, reach), (far, reach.saturating_neg()), t),
                 ]
             }
-            HeadKind::One => vec![bar(half_length)],
+            HeadKind::One => {
+                let mut parts: Vec<Part> = ringed().into();
+                parts.push(bar(part(l, 4, RINGED)));
+                parts
+            }
             HeadKind::OneRequired => vec![bar(part(l, 1, 3)), bar(part(l, 2, 3))],
-            HeadKind::Many => foot(l).into(),
+            HeadKind::Many => {
+                let mut parts: Vec<Part> = ringed().into();
+                parts.extend(foot(part(l, 8, RINGED)));
+                parts
+            }
             HeadKind::ManyRequired => {
                 let mut parts: Vec<Part> = foot(part(l, 2, 3)).into();
                 parts.push(bar(l.saturating_sub(t)));
@@ -365,6 +413,53 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    /// Zero or one, and zero or many, have a ring behind what they share with the heads that
+    /// allow no zero. It is open, and the line stops at it.
+    #[test]
+    fn heads_that_allow_none_have_an_open_ring() {
+        let kit = 12288;
+        for (name, ringed) in [
+            ("cf-one", true),
+            ("cf-many", true),
+            ("cf-one-required", false),
+            ("cf-many-required", false),
+        ] {
+            let kind = HeadKind::from_name(name).expect(name);
+            let length = kind.length(kit);
+            let size = HeadSize {
+                length,
+                width: 10240,
+                stroke: 2048,
+            };
+            assert_eq!(length > kit, ringed, "{name}");
+            // The furthest reach of the discs, outside and inside: a ring if both are there.
+            let parts = kind.parts(size);
+            let discs: Vec<_> = parts
+                .iter()
+                .filter_map(|part| match part {
+                    super::Part::Disc((x, _), r, hole) => Some((*x, *r, *hole)),
+                    super::Part::Polygon(_) => None,
+                })
+                .collect();
+            if !ringed {
+                assert!(discs.is_empty() && kind.inset(size) == 0, "{name}");
+                continue;
+            }
+            let [(x, outer, false), (y, inner, true)] = discs[..] else {
+                panic!("{name}: {discs:?}");
+            };
+            assert_eq!((x, x + outer), (y, i64::from(length)), "{name}");
+            // Clear of the line and wide enough to see through: more than one unit each way.
+            assert!(inner > 2048, "{name}");
+            assert!(i64::from(kind.inset(size)) >= x + inner, "{name}");
+            let polygons = parts.iter().filter_map(|part| match part {
+                super::Part::Polygon(points) => points.iter().map(|p| p.0).max(),
+                super::Part::Disc(..) => None,
+            });
+            assert!(polygons.max() <= Some(x - inner), "{name}");
         }
     }
 }
