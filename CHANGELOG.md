@@ -160,6 +160,9 @@ on Linux x86_64 only.
   label could stand so near a line, its leader's among them, that rounding to whole pixels
   brought the two together and the export was refused (X002)
   ([#246](https://github.com/tympan-dev/tympan/issues/246)).
+- `from_label` and `to_label` are placed where they do not read as another line's: where one of
+  the places beside their own line stands farther from every other line and head than from
+  their own, it is taken ([#274](https://github.com/tympan-dev/tympan/issues/274)).
 - A box of a pointed shape keeps its border inside its box at every proportion: a diamond flatter
   than twice as wide as high drew its left and right points past it. Outline joins are round
   ([#92](https://github.com/tympan-dev/tympan/issues/92)).
