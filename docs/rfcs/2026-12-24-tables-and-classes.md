@@ -49,7 +49,7 @@ tool_tag  tag     .
 
 [box.loan]
 color = "orange"
-rows = '''
+table = '''
 id: integer PK
 member_id: integer -> member.id
 tool_id: integer -> tool.id
@@ -59,7 +59,7 @@ due: date
 
 [box.member]
 color = "iris"
-rows = '''
+table = '''
 id: integer PK
 name: text
 joined: date
@@ -67,7 +67,7 @@ branch_id: integer -> branch.id
 '''
 ```
 
-`rows` is one string, one row to a line, written between `'''` as `steps` of a sequence is.
+`table` is one string, one row to a line, written between `'''` as `steps` of a sequence is.
 Indentation and blank lines mean nothing; a line starting `#` is a comment.
 
 ```text
@@ -78,7 +78,7 @@ name: type [PK] [unique] [-> box.row]
   key word or arrow, so `timestamp with time zone` is a type.
 - A box with rows needs no `label`: it is headed by its id. `color`, `label` and the box keys
   that size and place a box mean what they mean. `note`, `symbol`, `shape` and `areas` are
-  refused beside `rows`.
+  refused beside `table`. (`rows` stays what it is: the row sizes of a container.)
 - **`-> box.row` draws the line.** It is the only place the reference is written, so the `FK`
   mark and the line cannot disagree.
 - **The key column says what the row states:** `PK`, `FK` (the row has `->`) and `UQ` (it is
@@ -134,9 +134,9 @@ to_label = "1..*"
 
 A member is `[+|-|#] name[(arguments)][: type]`. The mark is drawn as written (`-` as a minus
 sign). Fields stand above a rule, methods below it; either string may be left out. A class is
-headed by its `label`, or its id. `rows` with `fields` or `methods` is refused.
+headed by its `label`, or its id. `table` with `fields` or `methods` is refused.
 
-**`fields` and `methods` have no comments.** In `rows` a line starting `#` is a comment; here
+**`fields` and `methods` have no comments.** In `table` a line starting `#` is a comment; here
 `#` is the mark of a protected member. A comment written here is refused (S027) with that
 explanation where it does not read as a member. One of a single word does read as one, and is
 drawn, where its author will see it.
@@ -215,7 +215,7 @@ Sequences hold S025 and S026.
 
 | Code | When | The fix offered |
 |---|---|---|
-| S027 (new) | A line of `rows`, `fields` or `methods` cannot be read | The line to write |
+| S027 (new) | A line of `table`, `fields` or `methods` cannot be read | The line to write |
 | S028 (new) | A row is named that is not there, or the box has no rows. The message lists the rows there are | The nearest row, tried as a whole like any fix; for a box with no rows, the box alone |
 | S011, widened | A row named twice in one box, or a reference stated by `->` and again by an edge | Remove the second |
 | S016 | More than 60 lines in a box | |
@@ -253,7 +253,7 @@ In a line, every finding names the file, line and column inside the string.
 
 | | Tympan | D2 0.12 | Mermaid |
 |---|---|---|---|
-| A table | `rows`, `name: type` | `shape: sql_table` | `erDiagram`, `type name PK` |
+| A table | `table`, `name: type` | `shape: sql_table` | `erDiagram`, `type name PK` |
 | A reference | `->` on the row | `a.x -> b.id` | between tables, not rows |
 | Mark and line can disagree | no | yes | yes |
 | Crow's feet | from the row | two arrowhead keys an edge | written in the arrow |
@@ -330,6 +330,8 @@ row grammar is the part that is costly to undo once figures use it.
   which and matches D2 and sequences.
 - **A table as a container of row boxes.** Routing would work at once, but every row would be a
   bordered box, the look this avoids.
+- **`rows` for the string.** A container has `rows` already, its row sizes; one word would mean
+  two things by the type of its value.
 - **A mono face.** Above.
 
 ## Evidence and rollout
@@ -340,7 +342,7 @@ D2 0.12 come out 943 and 934 units wide against 830.
 
 Each pull request is useful by itself:
 
-1. **Tables with whole-box edges:** `rows`, keys, measure, drawing, `...` lines, S027. A table
+1. **Tables with whole-box edges:** `table`, keys, measure, drawing, `...` lines, S027. A table
    is joined box to box with `[[edge]]` and `to_head = "cf-many"`; `->` and `box.row` are
    refused as not there yet.
 2. **Ports by row:** `box.row` ends, `->`, crow's feet from the row, levelling, the C, S028.
@@ -367,3 +369,4 @@ None blocking.
   and the order of the pull requests. Added at acceptance: `UQ`, no comments in `fields` and
   `methods`, composite keys out of scope as one line, the proof table held to the record, and
   the measure of crossings for the second pull request.
+- 2026-12-24: The key is `table`, not `rows`, which a container already has.
