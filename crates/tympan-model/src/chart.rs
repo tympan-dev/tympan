@@ -401,6 +401,8 @@ pub enum Kind {
     Line,
     /// A bar for each value, from zero.
     Bar,
+    /// One series, filled down or up to zero.
+    Area,
 }
 
 /// How a bar chart is laid out.

@@ -24,6 +24,7 @@ use crate::leaders;
 use crate::scale::{self, Tick};
 use crate::stroke::{self, Stroke};
 
+mod area;
 mod bar;
 mod panels;
 mod span;
@@ -526,6 +527,7 @@ impl<'a> Surroundings<'a> {
                 | OpKind::Route { .. }
                 | OpKind::Head { .. }
                 | OpKind::Polygon { .. }
+                | OpKind::Area { .. }
                 | OpKind::Glyphs { .. }
                 | OpKind::Outline { .. }
                 | OpKind::Rule { .. }
@@ -977,27 +979,34 @@ fn log_range(chart: &Chart, need: &Need) -> Range {
     }
 }
 
-/// G015 for bars that would not start at zero: a stated end on the wrong side of it, or a
-/// log scale, which has no zero.
+/// G015 for bars or an area that would not start at zero: a stated end on the wrong side of it,
+/// or a log scale, which has no zero.
 fn not_zero(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
     let from = chart.y.from.as_ref().filter(|n| n.value.parts() > 0);
     let to = chart.y.to.as_ref().filter(|n| n.value.parts() < 0);
+    let area = chart.kind == Kind::Area;
     let (message, path, span) = match from.or(to) {
         Some(end) => (
             format!(
-                "{} = {} leaves zero out: a bar's length is its value, so bars start at zero. \
-                 Remove it.",
+                "{} = {} leaves zero out: {}",
                 end.path,
-                end.value.written(end.value.places())
+                end.value.written(end.value.places()),
+                if area {
+                    "an area's height is its value, so an area starts at zero. Remove it, or \
+                     take `kind` out to draw a line."
+                } else {
+                    "a bar's length is its value, so bars start at zero. Remove it."
+                }
             ),
             &end.path,
             end.span,
         ),
         None if chart.y.log => (
             format!(
-                "chart.{}.y: bars start at zero and a log scale has none. Use a linear scale, \
-                 or a line chart.",
-                chart.name.value
+                "chart.{}.y: {} at zero and a log scale has none. Use a linear scale, or a line \
+                 chart.",
+                chart.name.value,
+                if area { "an area starts" } else { "bars start" }
             ),
             &chart.name.path,
             chart.name.span,
@@ -1030,7 +1039,12 @@ fn range(
         return Err(vec![found]);
     }
     let (mut low, mut high) = (values().min().unwrap_or(0), values().max().unwrap_or(0));
-    if low == high {
+    if chart.kind == Kind::Area {
+        (low, high) = (low.min(0), high.max(0));
+    }
+    if chart.kind == Kind::Area && low == high {
+        high = Number::ONE.parts();
+    } else if low == high {
         let one = Number::ONE.parts();
         (low, high) = (low.saturating_sub(one), high.saturating_add(one));
     }
@@ -1256,6 +1270,32 @@ impl Trace {
     }
 }
 
+/// The unbroken runs of a series' points.
+fn runs(
+    points: &[i128],
+    series: &Series,
+    place_x: impl Fn(i128) -> i32,
+    place_y: impl Fn(i128) -> i32,
+) -> Vec<Vec<Point>> {
+    let mut runs: Vec<Vec<Point>> = vec![Vec::new()];
+    for (at, v) in points.iter().zip(&series.values) {
+        match v {
+            Some(v) => {
+                let point = Point {
+                    x: place_x(*at),
+                    y: place_y(v.parts()),
+                };
+                if let Some(run) = runs.last_mut() {
+                    run.push(point);
+                }
+            }
+            None => runs.push(Vec::new()),
+        }
+    }
+    runs.retain(|r| !r.is_empty());
+    runs
+}
+
 /// Where the names at line ends stand, `NAME_PITCH` apart and within `[low, high]`, in the
 /// order of their lines: names that would collide form a group centred on the ends it names,
 /// so that no leader leans further than it must and no two cross.
@@ -1365,6 +1405,11 @@ pub fn place(
 ) -> Result<Placed, Vec<Diagnostic>> {
     match chart.kind {
         Kind::Bar => return bar::place(figure, chart, kit, measure),
+        Kind::Area => {
+            if let Some(found) = not_zero(figure, chart) {
+                return Err(vec![found]);
+            }
+        }
         Kind::Line => {}
     }
     if chart.panels {
@@ -2054,6 +2099,24 @@ fn drawn(
         bands.push((top, foot, color));
     }
 
+    // An area lies under the gridlines, so that its values can be read off them.
+    if chart.kind == Kind::Area {
+        for ((n, series), hue) in chart.series.iter().enumerate().zip(&hues) {
+            let fill = area::tint(kit, hue);
+            for run in runs(&points, series, place_x, place_y) {
+                sheet
+                    .ops
+                    .extend(area::under(&run, place_y(0), fill, series_group(n)));
+            }
+        }
+    }
+    // The dark line is the foot of an area, zero, and of any other chart the lowest.
+    let foot = if chart.kind == Kind::Area {
+        place_y(0)
+    } else {
+        bottom
+    };
+
     if y.log && !y.ticks.contains(&y.low) {
         sheet.rule((x0, bottom), (x1, bottom), base);
     }
@@ -2063,7 +2126,7 @@ fn drawn(
         if y.log && at != bottom {
             at = down(at).saturating_add(U >> 1);
         }
-        let color = if at == bottom { base } else { grid };
+        let color = if at == foot { base } else { grid };
         sheet.rule((x0, at), (x1, at), color);
         let what = ItemRef::Chart(name.clone(), ChartPart::YTick(n));
         let y = at.saturating_add(set.line.unfitted.y0.saturating_abs() >> 1);
@@ -2112,22 +2175,7 @@ fn drawn(
         .zip(hues)
         .zip(names)
         .map(|((series, color), end)| {
-            let mut runs: Vec<Vec<Point>> = vec![Vec::new()];
-            for (at, v) in points.iter().zip(&series.values) {
-                match v {
-                    Some(v) => {
-                        let point = Point {
-                            x: place_x(*at),
-                            y: place_y(v.parts()),
-                        };
-                        if let Some(run) = runs.last_mut() {
-                            run.push(point);
-                        }
-                    }
-                    None => runs.push(Vec::new()),
-                }
-            }
-            runs.retain(|r| !r.is_empty());
+            let runs = runs(&points, series, place_x, place_y);
             Trace { runs, color, end }
         })
         .collect();

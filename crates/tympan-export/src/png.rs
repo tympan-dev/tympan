@@ -23,7 +23,7 @@
 //! [type RFC, "Light text"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#light-text
 
 use tympan_kernel::fit;
-use tympan_model::drawing::{Bend, Drawing, OpKind, Stretch, bends, dashes, parted};
+use tympan_model::drawing::{Bend, Drawing, OpKind, Stretch, area_outline, bends, dashes, parted};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stop};
 use tympan_model::text::{Line, Outlines, Part, Run};
@@ -358,6 +358,12 @@ impl Canvas {
             }
             OpKind::Polygon { points, fill } => {
                 self.fill(&polygon(points), Fill::NonZero, *fill);
+            }
+            OpKind::Area {
+                upper, lower, fill, ..
+            } => {
+                let outline = area_outline(upper, lower);
+                self.fill(&polygon(&outline), Fill::NonZero, *fill);
             }
             OpKind::Glyphs {
                 line,
