@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "17ee96bb6ca645dd",
+        "item:crates/tympan-model/src/diag.rs": "bb3cf03d9b636b6f",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -280,6 +280,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Two source codes, S025 and S026, are named among the constants; nothing of the report's serialised shape changes (#40)."
+        },
+        {
+          "disposition": "identical",
+          "to": "e389f94ca4bea1b1",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "The report gains the key plan, absent unless --plan asks for it; every other report encodes to the same bytes"
         }
       ]
     }

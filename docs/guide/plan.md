@@ -86,8 +86,26 @@ compare with the plan, by `id`.
 If all of it agrees and the picture is still not good, the figure is not good: change the figure,
 not the board, and plan again.
 
-`ok` is said of the figure as Tympan draws it, with the kit and fonts named. It is never said of a
-board, a file or a picture made from the plan. Say what you compared, not that the board is checked.
+## What the plan claims
+
+> **`ok` is said of the figure as Tympan draws it, with the kit and fonts named. It is never said
+> of a board, a file or a picture made from the plan.**
+>
+> The checker passed these places. **If** in a drawing every box and symbol keeps within its `rect`,
+> every line within half its `width` of its `points` with its bends no wider than `corner` and its
+> heads within their `box`, and every text within its `room`, **then**, but for the pairs in
+> `checked.allowed`:
+>
+> 1. everything is on the canvas, and a box, and a text of a box, inside its parent's border;
+> 2. two boxes are at least `clearance` apart on some axis, unless one holds the other;
+> 3. no text meets another text, or a box it is not in;
+> 4. no line comes within `line_gap` of a text, or of a box, but for the boxes it joins and those
+>    that hold an end of it;
+> 5. two lines come within `line_gap` of each other only where they cross or are `shared`;
+> 6. a line meets the box it joins at `point`, on the side named.
+
+Say what you compared, not that the board is checked. With one scale for everything the claims hold,
+`clearance` and `line_gap` scaled alike; each place you round takes its rounding off them.
 
 ## Will the text fit in the app's font?
 

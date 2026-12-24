@@ -283,3 +283,16 @@ fn the_binary_prints_each_part_and_the_main_guide_names_the_topics() {
         "{printed}"
     );
 }
+
+/// What a plan claims is said in the same words wherever it is said.
+#[test]
+fn the_topic_on_plans_repeats_the_claims_of_the_rfc() {
+    let rfc = include_str!("../../../docs/rfcs/2026-12-24-drawing-plan.md");
+    let guide = include_str!("../../../docs/guide/plan.md");
+    let quoted = |text: &str| -> Vec<String> {
+        let lines = text.lines().filter(|l| l.starts_with('>'));
+        lines.map(str::to_owned).collect()
+    };
+    let claims = quoted(rfc);
+    assert!(claims.len() > 10 && claims == quoted(guide));
+}

@@ -4,7 +4,9 @@
 //!
 //! [plan RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-drawing-plan.md
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use crate::support::{generate, parallel, passing, root};
 use serde_json::Value;
@@ -156,6 +158,10 @@ struct Painter<'a> {
     plan: &'a Value,
     kit: &'a Kit,
     fonts: Fonts,
+    /// Whether it makes a file to look at, whose references are left as they are.
+    file: bool,
+    /// The files written so far, so that their ids differ.
+    written: Cell<usize>,
 }
 
 impl Painter<'_> {
@@ -168,15 +174,45 @@ impl Painter<'_> {
             background: color(&canvas["paper"])?,
             ops: vec![Op { item: 0, kind }],
         };
+        self.written.set(self.written.get() + 1);
         let options = SvgOptions {
             title: "",
             desc: "",
-            id_prefix: "p",
+            id_prefix: &format!("p{}", self.written.get()),
         };
         let file = svg(&drawing, &self.fonts, &options).map_err(|e| e.to_string())?;
-        let mut all = elements(&String::from_utf8(file).map_err(|e| e.to_string())?);
-        all.remove(0);
+        let mut all = self.parts(&String::from_utf8(file).map_err(|e| e.to_string())?);
+        if !self.file {
+            // The paper.
+            all.remove(0);
+        }
         Ok(all)
+    }
+
+    /// The elements of a small file, or for a file to look at all that is in it.
+    fn parts(&self, file: &str) -> Vec<String> {
+        if !self.file {
+            return elements(file);
+        }
+        let inside = file.split_once('>').map_or("", |(_, rest)| rest);
+        let inside = inside.strip_suffix('\n').unwrap_or(inside);
+        let inside = inside.strip_suffix("</svg>").unwrap_or(inside);
+        // What Tympan's writer puts before the one entry.
+        let own = inside
+            .replace("<title></title>\n<desc></desc>\n", "")
+            .lines()
+            .filter(|l| !l.starts_with("<rect width="))
+            .collect();
+        vec![own]
+    }
+
+    /// A colour in an element: the comparison has taken the `#` off.
+    fn plain(&self, element: String) -> String {
+        if self.file {
+            element
+        } else {
+            element.replace('#', "")
+        }
     }
 
     fn style(&self, name: &str) -> Built<TextStyle> {
@@ -199,8 +235,12 @@ impl Painter<'_> {
             tracking: sub(&entry["tracking"])?,
             features: features
                 .iter()
-                .filter_map(|(tag, value)| Feature::new(tag, u32::try_from(value.as_u64()?).ok()?))
-                .collect(),
+                .map(|(tag, value)| {
+                    let value = value.as_u64().and_then(|v| u32::try_from(v).ok());
+                    value.and_then(|v| Feature::new(tag, v))
+                })
+                .collect::<Option<_>>()
+                .ok_or("a feature without a value")?,
             line_height: sub(&entry["line_height"])?,
             // The plan's text is in capitals already.
             uppercase: false,
@@ -209,7 +249,7 @@ impl Painter<'_> {
 
     fn text(&self, text: &Value) -> Built<Vec<String>> {
         if let Some(svg) = text["svg"].as_str() {
-            return Ok(elements(svg));
+            return Ok(self.parts(svg));
         }
         let style = self.style(word(&text["type"])?)?;
         let mut all = Vec::new();
@@ -261,7 +301,7 @@ impl Painter<'_> {
                 need(svg.contains(word(&border["color"])?), "the border", step)?;
                 need(svg.contains(&width), "the width of the border", step)?;
             }
-            return Ok(elements(svg));
+            return Ok(self.parts(svg));
         }
         self.write(OpKind::Rect {
             rect: rect(&step["rect"])?,
@@ -329,7 +369,7 @@ impl Painter<'_> {
             if !head.is_null() {
                 head_agrees(step, head)?;
                 let (path, fill) = (word(&head["path"])?, word(&head["color"])?);
-                all.push(format!("<path d=\"{path}\" fill=\"{fill}\"/>").replace('#', ""));
+                all.push(self.plain(format!("<path d=\"{path}\" fill=\"{fill}\"/>")));
             }
         }
         Ok(all)
@@ -339,20 +379,17 @@ impl Painter<'_> {
     /// those of texts, which the plan gives with their box or line.
     fn picture(&self) -> Built<(Vec<String>, Vec<String>)> {
         let canvas = &self.plan["canvas"];
-        let mut things = vec![
-            format!(
-                "<rect width=\"{}\" height=\"{}\" fill=\"{}\"/>",
-                canvas["width"],
-                canvas["height"],
-                word(&canvas["paper"])?
-            )
-            .replace('#', ""),
-        ];
+        let mut things = vec![self.plain(format!(
+            "<rect width=\"{}\" height=\"{}\" fill=\"{}\"/>",
+            canvas["width"],
+            canvas["height"],
+            word(&canvas["paper"])?
+        ))];
         let mut words = Vec::new();
         for step in list(&self.plan["steps"]) {
             things.extend(match word(&step["draw"])? {
                 "container" | "box" => self.frame(step)?,
-                "symbol" => elements(word(&step["svg"])?),
+                "symbol" => self.parts(word(&step["svg"])?),
                 "line" => self.line(step)?,
                 "text" => Vec::new(),
                 other => return Err(format!("an unknown step {other}")),
@@ -372,6 +409,8 @@ fn differs(plan: &Value, file: &str, kit: &Kit) -> Built<()> {
         plan,
         kit,
         fonts: Fonts::new(&kit.fonts),
+        file: false,
+        written: Cell::new(0),
     };
     let (things, words) = painter.picture()?;
     let mut drawn = elements(file);
@@ -587,6 +626,24 @@ fn line_agrees(step: &Value, boxes: &BTreeMap<&str, Rect>) -> Built<()> {
     Ok(())
 }
 
+/// The rebuilt picture as a file, to look at.
+fn as_file(plan: &Value, kit: &Kit) -> Built<String> {
+    let painter = Painter {
+        plan,
+        kit,
+        fonts: Fonts::new(&kit.fonts),
+        file: true,
+        written: Cell::new(0),
+    };
+    let (things, words) = painter.picture()?;
+    let (w, h) = (&plan["canvas"]["width"], &plan["canvas"]["height"]);
+    Ok(format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {w} {h}\">{}{}</svg>\n",
+        things.concat(),
+        words.concat()
+    ))
+}
+
 /// One figure in one theme: `None` when it does not pass, or is a chart and has no plan.
 fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
     let file = outcome(source, theme, Want::Svg).artifact?;
@@ -638,8 +695,8 @@ fn a_picture_built_from_the_plan_alone_is_the_picture() {
 
 /// What the comparison cannot see: words for a reader, and what guides an app without having
 /// been painted. `crates/tympan-engine/tests/plan.rs` holds the rooms and the clearance to the
-/// scene that was checked. The box of a head is here for the circle, which does not fill it, the
-/// `svg` for a letter after its end, and the features for letters this figure does not have.
+/// scene that was checked. The box of a head is here for the circle, which does not fill it, and
+/// the features for letters this figure does not have.
 const UNSEEN: &[&str] = &[
     ".checked.clearance",
     ".checked.line_gap",
@@ -654,7 +711,6 @@ const UNSEEN: &[&str] = &[
     ".steps.heading",
     ".steps.id",
     ".steps.name",
-    ".steps.svg",
     ".steps.text.align",
     ".steps.text.room.height",
     ".steps.text.room.width",
@@ -668,6 +724,24 @@ const UNSEEN: &[&str] = &[
     ".type.line_height",
     ".type.uppercase",
 ];
+
+/// Writes the rebuilt pictures of the gallery to the directory `PLAN_PICTURES` names, for the
+/// eye: `PLAN_PICTURES=DIR cargo test --test audit plan::pictures`.
+#[test]
+fn pictures_to_look_at() {
+    let Some(to) = std::env::var_os("PLAN_PICTURES") else {
+        return;
+    };
+    let kit = tympan_kit::builtin("light").expect("the kit");
+    for (name, source) in committed() {
+        let plan = plan_of(&source, "light");
+        if let (false, Some(file)) = (plan.is_null(), name.strip_prefix("gallery/tympan/")) {
+            let picture = as_file(&plan, &kit).expect("a picture");
+            let file = Path::new(&to).join(file).with_extension("svg");
+            std::fs::write(file, picture).expect("written");
+        }
+    }
+}
 
 /// Every value in `at`, by its path, with the list positions left out of the name.
 fn leaves(at: &Value, path: String, name: String, out: &mut Vec<(String, String)>) {
@@ -687,7 +761,7 @@ fn leaves(at: &Value, path: String, name: String, out: &mut Vec<(String, String)
 }
 
 /// The comparison above is worth what it notices. Each value of a plan with one of everything
-/// is made another; what goes unnoticed is listed here, and is no part of the picture.
+/// is made another, and then dropped; what goes unnoticed is listed here, and is no part of the picture.
 #[test]
 fn a_wrong_value_in_a_plan_is_a_difference() {
     let source = br#"[figure]
@@ -734,12 +808,18 @@ style = "dashed"
         *value = match value {
             Value::Number(_) if name.contains(".features.") => Value::from(0),
             Value::Number(n) => Value::from(n.as_f64().expect("a number") + 3.0),
+            Value::String(s) if s.starts_with("<svg") => {
+                Value::from(s.replacen("d=\"M", "d=\"M1", 1))
+            }
             Value::String(s) if s.starts_with('#') => Value::from("#123456"),
             Value::String(s) => Value::from(format!("{s}x")),
             Value::Bool(b) => Value::from(!*b),
             Value::Null | Value::Array(_) | Value::Object(_) => continue,
         };
-        if differs(&wrong, &file, &kit).is_ok() {
+        let mut without = plan.clone();
+        *without.pointer_mut(&path).expect("a value") = Value::Null;
+        let all_seen = [&wrong, &without].map(|p| differs(p, &file, &kit).is_err());
+        if all_seen != [true, true] {
             let name = match name.strip_prefix(".type.") {
                 Some(entry) => entry.split_once('.').map(|(_, key)| format!(".type.{key}")),
                 None => Some(name),

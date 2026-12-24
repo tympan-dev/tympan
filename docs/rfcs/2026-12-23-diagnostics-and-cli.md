@@ -101,7 +101,7 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
   | `G` | Geometry: the checker's rules G001 to G009, track misfit G010, declared type size not met G011, no route without a lane G012 | error, exit 1 |
   | `A` | Exceptions: an `[[allow]]` that matches nothing (A001) | error, exit 1 |
   | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006, a straight line off the middle of a box W017, a line crowding words not its own W018 | warning |
-  | `X` | Export: output too large, snapping made a finding at this size, an embedded image out of date (X003) | error, exit 1 |
+  | `X` | Export: output too large, snapping made a finding at this size, an embedded image out of date (X003), a figure that has no drawing plan (X004) | error, exit 1 |
   | `M` | Markdown embedding: a marker, a path or a file that cannot be used (M001 to M003) | error, exit 2 |
   | `I` | Internal: Tympan could not finish. Never treat a missing report as clean | error, exit 2 |
 
@@ -158,11 +158,14 @@ it is set in: the scripts and fraction parts of math are not counted.
 - **Geometry on request.** `--geometry` adds every placed item's rectangle, route and label slot
   with its id, and every grid's column widths, row heights and gaps, so an agent can reason about
   positions without rendering. It is off by default to
-  keep reports small, and the one key that is absent unless asked for:
+  keep reports small, and is absent unless asked for:
   `"geometry": { "items": [ { "id", "role", "rect", "slot" } ], "routes": [ { "id", "points" } ], "grids": [ { "id", "columns", "column_gaps", "rows", "row_gaps" } ] }`,
   where a rectangle is `{ "x", "y", "width", "height" }`, a point `[x, y]`, `role` one of `box`,
   `label`, `segment`, `mark`, and `slot` is `null` for all but labels. A grid's `id` is its
   container's, or `null` for the figure's; its sizes are what the keys of the same kind fix.
+- **A drawing plan on request.** `check --plan` adds `plan`, how to draw the figure in another app:
+  absent unless asked for, `null` unless the report is `ok`, and otherwise an object with a
+  `schema` of its own ([plan RFC](2026-12-24-drawing-plan.md)).
 - Diagnostics are sorted by severity, then source position, then code, so reports diff cleanly.
   Those that follow from another come right after it.
 
@@ -388,3 +391,5 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
 - 2026-12-23: The report section says which measurements are moves and which are sizes, code by
   code, and `tympan explain` says the same. G005 stays a size: changing it would break readers of
   the report. Accepted under the owner's delegation.
+- 2026-12-24: `check --plan`, the report's `plan` and the code X004 (#280), by the
+  [plan RFC](2026-12-24-drawing-plan.md).

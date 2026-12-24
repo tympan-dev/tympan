@@ -46,6 +46,10 @@ pub(crate) fn build(
     fonts: &Fonts,
     version: &str,
 ) -> Result<Plan, Box<Diagnostic>> {
+    // A sequence is stopped before this until it is drawn; then its own kind of step is due.
+    if figure.sequence().is_some() {
+        return Err(Box::new(refusal("a sequence is")));
+    }
     if let Some(chart) = figure.chart() {
         let mut diagnostic = Diagnostic::new(
             Code::X004,
@@ -72,6 +76,17 @@ pub(crate) fn build(
         lines: BTreeMap::new(),
     };
     builder.whole(version)
+}
+
+/// X004 for something a plan has no step for.
+fn refusal(what: &str) -> Diagnostic {
+    Diagnostic::new(
+        Code::X004,
+        format!(
+            "The figure passed its checks, but it has no drawing plan: {what} of a kind a plan \
+             has no step for. Write a picture of it with tympan render."
+        ),
+    )
 }
 
 struct Builder<'a> {
@@ -127,15 +142,19 @@ impl Builder<'_> {
 
     /// An entry of the drawing that no step can hold.
     fn refused(&self, item: usize) -> Diagnostic {
-        let what = self.placed.items().get(item);
-        let name = what.map_or_else(String::new, |w| format!("'{}' ", self.figure.report_id(w)));
-        Diagnostic::new(
-            Code::X004,
-            format!(
-                "The figure passed its checks, but it has no drawing plan: {name}is of a kind \
-                 a plan has no step for. Write a picture of it with tympan render."
-            ),
-        )
+        let Some(what) = self.placed.items().get(item) else {
+            return refusal("something in it is");
+        };
+        let mut diagnostic = refusal(&format!("'{}' is", self.figure.report_id(what)));
+        if let ItemRef::Box(name) = what
+            && let Some(decl) = self.figure.box_named(name)
+        {
+            let at = &decl.name;
+            diagnostic
+                .subjects
+                .push(self.figure.subject(Some(what), &at.path, at.span));
+        }
+        diagnostic
     }
 
     /// Takes the entry `op`, the first of `rest`, and those that belong with it, and says how
