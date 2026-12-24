@@ -12,6 +12,8 @@ use crate::span::{Located, Span};
 
 /// The most values of one chart, all series together.
 pub const MAX_VALUES: usize = 65_536;
+/// The most points of a scatter chart: past them nearly all lie under others.
+pub const MAX_POINTS: usize = 20_000;
 /// The most series of one chart.
 pub const MAX_SERIES: usize = 8;
 /// With a panel a series, a chart takes more.
@@ -383,7 +385,7 @@ pub struct Mark {
     pub series: usize,
     /// Which row of the data: one at which the series has a value.
     pub row: usize,
-    /// Its name; `{x}` and `{y}` stand for the point's.
+    /// Its name; `{x}`, `{y}` and in a scatter chart `{name}` stand for the point's.
     pub label: Located<String>,
     /// A second, quieter line.
     pub note: Option<Located<String>>,
@@ -418,6 +420,8 @@ pub enum Kind {
     Bar,
     /// One series, filled down or up to zero.
     Area,
+    /// A point for each value, which no line joins.
+    Scatter,
 }
 
 /// How a bar chart is laid out.
@@ -455,8 +459,13 @@ pub struct Chart {
     /// How bars are laid out, read only for [`Kind::Bar`]; but `stack` is read for
     /// [`Kind::Area`] too.
     pub bars: Bars,
-    /// The x column: strictly increasing, or for bars the categories as written.
+    /// The x column: strictly increasing, or for bars the categories as written. The points of
+    /// [`Kind::Scatter`] are in any order.
     pub x: XColumn,
+    /// A logarithmic x axis, which only [`Kind::Scatter`] has.
+    pub x_log: bool,
+    /// What the rows of [`Kind::Scatter`] are called, from the column `names` says.
+    pub names: Option<Vec<Option<String>>>,
     /// The column of the data along x, as `x` names it.
     pub x_column: Located<String>,
     /// Set under the x axis.

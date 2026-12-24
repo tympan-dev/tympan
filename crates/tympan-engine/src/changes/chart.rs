@@ -20,7 +20,19 @@ enum At {
     Name(String),
 }
 
-fn rows(x: &XColumn) -> Vec<At> {
+/// Each row's x, and which of the rows with that x it is: a scatter chart may repeat one.
+fn rows(x: &XColumn) -> Vec<(At, usize)> {
+    let mut seen: BTreeMap<At, usize> = BTreeMap::new();
+    let mut all = Vec::with_capacity(x.len());
+    for at in places(x) {
+        let turn = seen.entry(at.clone()).or_default();
+        all.push((at, *turn));
+        *turn = turn.saturating_add(1);
+    }
+    all
+}
+
+fn places(x: &XColumn) -> Vec<At> {
     match x {
         XColumn::Numbers(all) => all.iter().copied().map(At::Number).collect(),
         XColumn::Times { at, .. } => at.iter().copied().map(At::Time).collect(),
@@ -36,7 +48,7 @@ fn written(value: Number) -> String {
 }
 
 /// The values a column has, by x: each with its row.
-fn values(column: &[Option<Number>], at: &[At]) -> BTreeMap<At, (usize, Number)> {
+fn values(column: &[Option<Number>], at: &[(At, usize)]) -> BTreeMap<(At, usize), (usize, Number)> {
     at.iter()
         .zip(column)
         .enumerate()
@@ -83,9 +95,14 @@ fn series_change(
 
 fn x_ends(x: &XColumn) -> AxisEnds {
     let count = x.len();
+    // The rows of a scatter chart are in any order.
+    let points = scale::points(x);
+    let rows = || points.iter().enumerate();
+    let least = rows().min_by_key(|(_, at)| **at).map_or(0, |(row, _)| row);
+    let most = rows().max_by_key(|(_, at)| **at).map_or(0, |(row, _)| row);
     AxisEnds {
-        from: scale::moment(x, 0),
-        to: scale::moment(x, count.saturating_sub(1)),
+        from: scale::moment(x, least),
+        to: scale::moment(x, most),
         count,
     }
 }
@@ -296,8 +313,8 @@ pub(super) fn compare(
     matched: &Matched,
 ) -> ChartChanges {
     let (before, after) = (rows(&was.x), rows(&is.x));
-    let had: BTreeSet<&At> = before.iter().collect();
-    let has: BTreeSet<&At> = after.iter().collect();
+    let had: BTreeSet<&(At, usize)> = before.iter().collect();
+    let has: BTreeSet<&(At, usize)> = after.iter().collect();
     let mut found = ChartChanges {
         rows_added: has.difference(&had).count(),
         rows_removed: had.difference(&has).count(),
