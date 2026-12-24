@@ -1,0 +1,36 @@
+#!/bin/sh
+# Runs the audit's generated figures and odd kits on seeds other than the gate's (28), and says
+# which failed and how to write their figures out. It files nothing. Not part of scripts/gate.
+#
+#   scripts/audit-seeds FIRST LAST
+#
+# Run it before a release is proposed, and after a change to layout, routing or the kernel's rules.
+set -eu
+[ "$#" -eq 2 ] || { echo "usage: scripts/audit-seeds FIRST LAST" >&2; exit 2; }
+cd "$(dirname "$0")/.."
+export CARGO_TARGET_DIR="$PWD/target/audit"
+out="$PWD/target/audit-seeds"
+audit() { cargo test --release --manifest-path tests/audit/Cargo.toml --locked "$@"; }
+audit --no-run -q
+mkdir -p "$out"
+failed=
+seed=$1
+while [ "$seed" -le "$2" ]; do
+    log="$out/$seed.log"
+    rm -rf "${out:?}/$seed"
+    if AUDIT_SEED=$seed AUDIT_KEEP="$out/$seed" audit -q -- generated_figures odd_kits >"$log" 2>&1; then
+        echo "seed $seed: ok"
+    else
+        echo "seed $seed: FAILED"
+        # The test, then each rule it found with one figure.
+        grep -a -A1 "panicked at\|findings, such as\|^soundness::.*FAILED\|^kits::.*FAILED" "$log" |
+            grep -av "^--\|panicked at\|^seed " || tail -n 20 "$log"
+        echo "  log: $log"
+        echo "  again, with the figures written out:"
+        echo "  AUDIT_SEED=$seed AUDIT_KEEP=$out/$seed cargo test --release --manifest-path tests/audit/Cargo.toml --locked -- generated_figures odd_kits"
+        failed="$failed $seed"
+    fi
+    seed=$((seed + 1))
+done
+[ -z "$failed" ] || { echo "failed seeds:$failed"; exit 1; }
+echo "all seeds ok"
