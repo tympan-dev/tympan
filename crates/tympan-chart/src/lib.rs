@@ -533,8 +533,8 @@ struct Drawn {
     width: i32,
 }
 
-/// The steps of series `n`. The drawing has a line for each unbroken run of two values or more, in
-/// order.
+/// The steps of series `n`, by their rows, rising. The drawing has a line for each unbroken run
+/// of two values or more, in order.
 fn steps(chart: &Chart, drawing: &Drawing, n: usize) -> Vec<Drawn> {
     let Some(series) = chart.series.get(n) else {
         return Vec::new();
@@ -600,10 +600,16 @@ fn hidden(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
                 .iter()
                 .enumerate()
                 .skip(n.saturating_add(1))
+                // A series has one step at most for a pair of rows: it is looked up, since every
+                // step of every later series is too much to read for each ([#241]).
+                //
+                // [#241]: https://github.com/tympan-dev/tympan/issues/241
                 .find(|(_, later)| {
                     later
-                        .iter()
-                        .any(|s| s.rows == rows && near(a, s.a) && near(b, s.b))
+                        .binary_search_by_key(&rows, |s| s.rows)
+                        .ok()
+                        .and_then(|i| later.get(i))
+                        .is_some_and(|s| near(a, s.a) && near(b, s.b))
                 });
             let Some((m, _)) = over else { continue };
             under = under.saturating_add(long);
