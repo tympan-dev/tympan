@@ -82,7 +82,7 @@ description = "An allow without a reason, or with a code that cannot be excused.
 [S016]
 slug = "input-too-large"
 severity = "error"
-description = "The source is over 1 MiB or declares more than 4096 items, or finding its routes takes more than the routing limit. Split the figure, or give long edges a lane or waypoints. A sequence takes at most 32 participants, 400 steps and groups 4 deep; a table at most 60 lines."
+description = "The source is over 1 MiB or declares more than 4096 items, or finding its routes takes more than the routing limit. Split the figure, or give long edges a lane or waypoints. A sequence takes at most 32 participants, 400 steps and groups 4 deep; a table at most 60 lines, a scatter chart at most 20000 points."
 
 [S017]
 slug = "bad-via"
@@ -387,7 +387,7 @@ description = "Two series are given the same colour, or two colours that look ne
 [W009]
 slug = "points-share-pixels"
 severity = "warning"
-description = "Neighbouring data points of a chart fall in one column of pixels at the width being drawn: all are drawn, but not all can be seen. Export wider, or give the data at coarser steps. This check is tested and not proved."
+description = "Neighbouring data points of a chart fall in one column of pixels at the width being drawn: all are drawn, but not all can be seen. Export wider, or give the data at coarser steps. In a scatter chart it counts the points that others hide at any width: less than a quarter of each shows. A larger size parts some of them. This check is tested and not proved."
 
 [W010]
 slug = "series-hidden"
