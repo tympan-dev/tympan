@@ -376,6 +376,7 @@ dependencies = [
  "tympan-kit",
  "tympan-layout",
  "tympan-model",
+ "tympan-sequence",
  "tympan-source",
  "tympan-text",
 ]
@@ -400,6 +401,7 @@ dependencies = [
  "tympan-kit",
  "tympan-layout",
  "tympan-model",
+ "tympan-sequence",
  "tympan-source",
  "tympan-text",
 ]
@@ -442,6 +444,14 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "tympan-kernel",
+]
+
+[[package]]
+name = "tympan-sequence"
+version = "0.1.0"
+dependencies = [
+ "tympan-kernel",
+ "tympan-model",
 ]
 
 [[package]]

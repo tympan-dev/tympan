@@ -10,6 +10,9 @@
 //! - two edges of one `trunk` that share a `from` or a `to` may run together;
 //! - whatever an `[[allow]]` names (figures with one are left out of the smoke test).
 //!
+//! In a sequence an arrow starts on its sender's lifeline, ends on its receiver's and may cross
+//! the lifelines between them; a lifeline hangs under the middle of its participant's box.
+//!
 //! Everything else must be apart: not overlapping and not touching.
 
 use tympan_engine::{DataFiles, KitFiles, Options, Outcome, Want, run_with};
@@ -18,6 +21,7 @@ use tympan_kit::Builtin;
 use tympan_model::figure::Figure;
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::placed::Placed;
+use tympan_model::sequence::StepKind;
 
 use crate::support::svg::{self, B, Picture, Piece, Shape};
 
@@ -44,9 +48,13 @@ impl Subject {
         let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::resolve(files, theme).ok()?;
         let fonts = tympan_text::Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
-        let placed = match figure.chart() {
-            Some(chart) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
-            None => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
+        let placed = match (figure.chart(), figure.sequence()) {
+            (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
+            (None, Some(sequence)) if tympan_sequence::undrawn(sequence).is_none() => {
+                tympan_sequence::place(&figure, sequence, &kit, &fonts).ok()?
+            }
+            (None, Some(_)) => return None,
+            (None, None) => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
         };
         let placed = tympan_engine::outlines::dressed(&figure, &kit, placed);
         Some(Subject { figure, placed })
@@ -248,6 +256,9 @@ struct Parts<'a> {
     words: Vec<Words>,
     symbols: Vec<(&'a Name, B)>,
     ways: Vec<Way>,
+    /// A sequence's lines: its lifelines, and its arrows in the order of their messages.
+    lifelines: Vec<B>,
+    arrows: Vec<Way>,
 }
 
 fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
@@ -256,7 +267,10 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
         words: Vec::new(),
         symbols: Vec::new(),
         ways: Vec::new(),
+        lifelines: Vec::new(),
+        arrows: Vec::new(),
     };
+    let sequence = subject.figure.sequence().is_some();
     for (op, shape) in subject.placed.drawing().ops.iter().zip(&picture.shapes) {
         // A route's first item is its first leg, which names its edge; so does a head's.
         let what = subject
@@ -264,6 +278,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
             .get(op.item)
             .expect("an item for every entry");
         match shape {
+            Shape::Data { ink } if sequence => parts.lifelines.extend(ink),
             // A chart's lines are checked against its labels in the pixel audit.
             Shape::Data { .. } => {}
             Shape::Frame {
@@ -321,6 +336,32 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                     parts.words[at].bounds.union(*glyph);
                 }
                 parts.words[at].lines.push(glyphs.clone());
+            }
+            Shape::Line {
+                pieces,
+                width,
+                start,
+                end,
+            } if sequence => {
+                // A message to oneself is two lines and one head.
+                match parts.arrows.last_mut().filter(|a| a.heads.is_empty()) {
+                    Some(arrow) => {
+                        arrow.pieces.extend_from_slice(pieces);
+                        arrow.end = Some(*end);
+                    }
+                    None => parts.arrows.push(Way {
+                        edge: parts.arrows.len(),
+                        pieces: pieces.clone(),
+                        width: *width,
+                        start: Some(*start),
+                        end: Some(*end),
+                        heads: Vec::new(),
+                    }),
+                }
+            }
+            Shape::Head { corners } if sequence => {
+                let arrow = parts.arrows.last_mut().expect("a line before its head");
+                arrow.heads.push(corners.clone());
             }
             Shape::Line {
                 pieces,
@@ -419,6 +460,7 @@ pub fn detect(subject: &Subject, file: &[u8]) -> Vec<String> {
     words(subject, &parts, &mut found);
     ways(subject, &parts, &mut found);
     outlines(&parts, &mut found);
+    sequence(subject, &parts, &mut found);
     found.sort();
     found.dedup();
     found
@@ -442,7 +484,10 @@ fn on_canvas(picture: &Picture, parts: &Parts, found: &mut Vec<String>) {
     for w in &parts.words {
         require(w.what.to_string(), w.bounds);
     }
-    for way in &parts.ways {
+    for &line in &parts.lifelines {
+        require("a lifeline".to_owned(), line);
+    }
+    for way in parts.ways.iter().chain(&parts.arrows) {
         for piece in &way.pieces {
             require(format!("edge[{}]", way.edge), piece.ink());
         }
@@ -839,6 +884,118 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
             if meets {
                 let kind = if covers { "edge-head" } else { "flush-head" };
                 found.push(format!("{kind}: {pair} meet at an arrowhead"));
+            }
+        }
+    }
+}
+
+/// A sequence's arrows and lifelines.
+fn sequence(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
+    let Some(sequence) = subject.figure.sequence() else {
+        return;
+    };
+    let messages: Vec<_> = sequence
+        .steps
+        .iter()
+        .filter_map(|step| match &step.kind {
+            StepKind::Message(message) => Some(message),
+            _ => None,
+        })
+        .collect();
+    let participants = sequence.participants.len();
+    if parts.arrows.len() != messages.len() || parts.lifelines.len() != participants {
+        found.push(format!(
+            "sequence: {} arrows for {} messages, {} lifelines for {participants} participants",
+            parts.arrows.len(),
+            messages.len(),
+            parts.lifelines.len()
+        ));
+        return;
+    }
+    for (declared, line) in sequence.participants.iter().zip(&parts.lifelines) {
+        let name = &declared.name.value;
+        let middle = (line.x0 + line.x1) / 2.0;
+        let under = parts
+            .boxes
+            .iter()
+            .any(|b| b.name == name && ((b.rect.x0 + b.rect.x1) / 2.0 - middle).abs() <= 1.0);
+        if !under {
+            found.push(format!(
+                "sequence: the lifeline of {} is not under its box",
+                name.as_str()
+            ));
+        }
+    }
+    // Half a pixel of a snapped line, and the point of an open head.
+    let on = |x: f64, line: B| x >= line.x0 - 1.0 && x <= line.x1 + 1.0;
+    for (arrow, message) in parts.arrows.iter().zip(&messages) {
+        let n = arrow.edge;
+        let starts = arrow
+            .start
+            .is_some_and(|p| on(p.0, parts.lifelines[message.from]));
+        let ink = arrow.heads.first().map(|h| head_bounds(h));
+        let tip = ink.map(|h| {
+            if message.to > message.from {
+                h.x1
+            } else {
+                h.x0
+            }
+        });
+        if !starts {
+            found.push(format!("ends: arrow {n} does not start on its sender"));
+        }
+        if !tip.is_some_and(|x| on(x, parts.lifelines[message.to])) {
+            found.push(format!("ends: arrow {n} does not arrive on its receiver"));
+        }
+    }
+    for w in &parts.words {
+        for glyphs in &w.lines {
+            let ink = line_bounds(glyphs);
+            if parts.lifelines.iter().any(|&line| meet(line, ink)) {
+                found.push(format!("edge-text: a lifeline runs through {}", w.what));
+            }
+            for arrow in &parts.arrows {
+                if arrow.pieces.iter().any(|p| meet(p.ink(), ink))
+                    || arrow.heads.iter().any(|h| head_meets(h, ink))
+                {
+                    found.push(format!("edge-text: arrow {} is on {}", arrow.edge, w.what));
+                }
+            }
+        }
+    }
+    for b in &parts.boxes {
+        let name = b.name.as_str();
+        // A lifeline starts on its box; the square end read for it reaches half its width in.
+        if parts
+            .lifelines
+            .iter()
+            .any(|line| overlap(line.grown((line.x0 - line.x1) / 2.0), b.rect))
+        {
+            found.push(format!("edge-box: a lifeline runs into {name}"));
+        }
+        for arrow in &parts.arrows {
+            if arrow.pieces.iter().any(|p| meet(p.ink(), b.rect))
+                || arrow.heads.iter().any(|h| head_meets(h, b.rect))
+            {
+                found.push(format!("edge-box: arrow {} meets {name}", arrow.edge));
+            }
+        }
+    }
+    for (i, one) in parts.arrows.iter().enumerate() {
+        for other in &parts.arrows[i + 1..] {
+            let lines = one
+                .pieces
+                .iter()
+                .any(|a| other.pieces.iter().any(|b| meet(a.ink(), b.ink())));
+            let heads = one.heads.iter().any(|h| {
+                other.pieces.iter().any(|p| head_meets(h, p.ink()))
+                    || other.heads.iter().any(|o| head_meets(h, head_bounds(o)))
+            });
+            if lines || heads {
+                found.push(format!(
+                    "edge-edge: arrows {} and {} meet",
+                    one.edge, other.edge
+                ));
             }
         }
     }

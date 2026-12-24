@@ -41,7 +41,8 @@ struct Sheet<'a> {
     ops: Vec<Op>,
 }
 
-/// Where a line of text starts.
+/// Where a line of text starts: at the left it is the ink that starts there, not the side
+/// bearing.
 #[derive(Clone, Copy)]
 enum At {
     Left(i32),
@@ -93,11 +94,11 @@ impl Sheet<'_> {
             let leading = sub(words.line_height, ascent);
             let baseline = add(add(y, half(sub(leading, descent))), add(ascent, line.over));
             let x = match at {
-                At::Left(x) => x,
-                At::Centre(x) => sub(x, half(line.advance)),
+                At::Left(x) => sub(x, line.unfitted.x0),
+                At::Centre(x) => near(sub(x, half(line.advance))),
             };
             let origin = Point {
-                x: near(x),
+                x,
                 y: whole(baseline),
             };
             y = add(y, tall);
