@@ -106,12 +106,12 @@ pub(crate) struct Block {
     above: i64,
     below: i64,
     /// How far the block reaches left and right of its anchor.
-    left: i64,
-    right: i64,
+    pub left: i64,
+    pub right: i64,
 }
 
 impl Block {
-    fn shape(
+    pub(crate) fn shape(
         text: &str,
         style: &TextStyle,
         flush: Flush,

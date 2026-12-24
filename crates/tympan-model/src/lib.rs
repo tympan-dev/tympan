@@ -42,4 +42,5 @@ pub mod placed;
 pub mod plan;
 pub mod sequence;
 pub mod span;
+pub mod table;
 pub mod text;

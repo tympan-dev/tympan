@@ -4,10 +4,12 @@ use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 
 use tympan_model::diag::Code;
-use tympan_model::figure::{AllowDecl, AllowedRule, EdgeDecl, Fraction, Lane, Port, PortAt, Side};
+use tympan_model::figure::{
+    AllowDecl, AllowedRule, BoxDecl, EdgeDecl, Fraction, Lane, Port, PortAt, Side,
+};
 use tympan_model::geom::Point;
 use tympan_model::head::HeadKind;
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{ItemRef, Name, RowPart};
 use tympan_model::span::{Located, Span};
 
 use crate::MAX_ITEMS;
@@ -175,6 +177,21 @@ pub(crate) fn edge(
         if field.node.value.as_str().is_some_and(|t| bad.contains(t)) {
             return None;
         }
+        // Read as its box, so that nothing follows from it.
+        if let Some((owner, row)) = field.node.value.as_str().and_then(|t| t.split_once('.'))
+            && let Some(owner) = Name::new(owner)
+        {
+            table.error(sink, Code::S005, &field, || {
+                format!(
+                    "{} names the row {} of {}: a line that ends at a row is not drawn yet; write \
+                     `{owner}`, the box.",
+                    field.path,
+                    quote(row),
+                    quote(owner.as_str()),
+                )
+            });
+            return Some(Located::new(owner, field.node.span, field.path));
+        }
         table.name(sink, &field)
     };
     let from = end("from", "the box the edge leaves");
@@ -263,7 +280,8 @@ pub(crate) fn edge(
     Some(decl)
 }
 
-const ITEM_FORMS: &str = "a box id (also <id>.label, <id>.note), an edge id or edge[<n>] (also \
+const ITEM_FORMS: &str = "a box id (also <id>.label, <id>.note, and of a table <id>.<row>, \
+                          <id>.<row>.type, <id>.<row>.keys), an edge id or edge[<n>] (also \
                           .label, .from_label, .to_label, .mark), or figure.title";
 
 /// The item an `[[allow]]` names. A name that matches nothing is left for the check (A001).
@@ -295,11 +313,25 @@ fn item(text: &str, ids: &BTreeMap<Name, usize>) -> Option<ItemRef> {
     }
 }
 
+/// A word of a table, as a report names it.
+fn word_of_a_table(text: &str, boxes: &[BoxDecl]) -> Option<ItemRef> {
+    let (owner, _) = text.split_once('.')?;
+    let decl = boxes.iter().find(|b| b.name.value.as_str() == owner)?;
+    let lines = &decl.table.as_ref()?.lines;
+    lines
+        .iter()
+        .flat_map(|line| {
+            [RowPart::Name, RowPart::Kind, RowPart::Keys]
+                .map(|part| ItemRef::Row(decl.name.value.clone(), line.name().value.clone(), part))
+        })
+        .find(|item| item.to_string() == text)
+}
+
 /// The things a figure's exceptions can name.
 #[derive(Clone, Copy)]
 pub(crate) enum Named<'a> {
-    /// A diagram's: edge ids and their numbers.
-    Diagram(&'a BTreeMap<Name, usize>),
+    /// A diagram's: edge ids and their numbers, and the boxes.
+    Diagram(&'a BTreeMap<Name, usize>, &'a [BoxDecl]),
     /// A chart figure's, by the chart's id.
     Chart(&'a Name),
 }
@@ -326,7 +358,9 @@ fn allowed_items(
         .map(|element: &Field<'_, '_>| {
             let text = table.text(sink, element)?;
             let found = match named {
-                Named::Diagram(ids) => item(text, ids),
+                Named::Diagram(ids, boxes) => {
+                    item(text, ids).or_else(|| word_of_a_table(text, boxes))
+                }
                 Named::Chart(chart) => named_in_a_chart(text, chart),
             };
             if found.is_none() {
@@ -336,7 +370,7 @@ fn allowed_items(
                         element.path,
                         quote(text),
                         match named {
-                            Named::Diagram(_) => ITEM_FORMS,
+                            Named::Diagram(..) => ITEM_FORMS,
                             Named::Chart(_) => CHART_FORMS,
                         }
                     )
@@ -361,7 +395,7 @@ const CHART_FORMS: &str = "a label as the report names it (`c.mark[0].label`, `c
 pub(crate) fn allow(sink: &mut Sink, table: &Table<'_, '_>, named: Named<'_>) -> Option<AllowDecl> {
     table.known_keys(sink, &["code", "items", "reason"], |_, _| None);
     let codes = match named {
-        Named::Diagram(_) => "one of the geometry codes G001 to G009",
+        Named::Diagram(..) => "one of the geometry codes G001 to G009",
         Named::Chart(_) => "one of the geometry codes G001, G002, G004, G005 and G013",
     };
     let missing = |sink: &mut Sink, key: &str, what: &str| {

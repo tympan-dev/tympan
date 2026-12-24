@@ -274,6 +274,19 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 let ItemRef::Box(name) = what else {
                     panic!("a frame for {what}")
                 };
+                // The head of a table and its border again are painted in the table's frame. The
+                // round corners at the top are the frame's, a square strip is lower, and the
+                // border again is a ring, read without its radius.
+                let table = subject.figure.box_named(name);
+                if table.is_some_and(|b| b.table.is_some())
+                    && let Some(first) = parts.boxes.iter().find(|b| b.name == name)
+                    && first.rect.holds(*rect, TOUCH)
+                    && (rect.y0 - first.rect.y0 >= first.radius - TOUCH
+                        || (*radius - first.radius).abs() <= TOUCH
+                        || *rect == first.rect)
+                {
+                    continue;
+                }
                 parts.boxes.push(Framed {
                     name,
                     rect: *rect,
@@ -566,7 +579,7 @@ fn of_container(subject: &Subject, name: &Name) -> &'static str {
 /// The box whose caption this is.
 fn owner(what: &ItemRef) -> Option<&Name> {
     match what {
-        ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => Some(name),
+        ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) | ItemRef::Row(name, ..) => Some(name),
         _ => None,
     }
 }

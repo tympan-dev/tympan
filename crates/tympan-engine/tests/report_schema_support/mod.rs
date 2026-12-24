@@ -95,6 +95,12 @@ fn against(root: &Value, schema: &Value, value: &Value, at: &str) -> Result<(), 
                     }
                 }
             }
+            "anyOf" => {
+                let any = want.as_array().ok_or("a bad anyOf")?;
+                if !any.iter().any(|sub| against(root, sub, value, at).is_ok()) {
+                    return fail("none of the forms");
+                }
+            }
             "properties" => {
                 for (key, inner) in value.as_object().into_iter().flatten() {
                     if let Some(sub) = want.get(key) {

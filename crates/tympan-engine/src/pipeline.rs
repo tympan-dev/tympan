@@ -659,6 +659,7 @@ fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
             | ItemRef::Figure
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
+            | ItemRef::Row(..)
             | ItemRef::Edge(_)
             | ItemRef::EdgeLabel(_)
             | ItemRef::EndLabel(..)
