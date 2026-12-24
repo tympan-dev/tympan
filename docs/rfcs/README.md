@@ -56,3 +56,4 @@ values and that each index row agrees with its file.
 | [Charts from data](2026-12-23-charts.md) | 2026-12-23 | accepted | partial | [#91](https://github.com/tympan-dev/tympan/issues/91) |
 | [Math in labels](2026-12-23-math.md) | 2026-12-23 | accepted | in-progress | [#95](https://github.com/tympan-dev/tympan/issues/95) |
 | [Type on the grid: whole baselines, capital centring, fitted heights and light text](2026-12-23-type-on-the-grid.md) | 2026-12-23 | accepted | complete | [#186](https://github.com/tympan-dev/tympan/issues/186) |
+| [Sequence diagrams](2026-12-23-sequence.md) | 2026-12-23 | draft | not-started | [#40](https://github.com/tympan-dev/tympan/issues/40) |
