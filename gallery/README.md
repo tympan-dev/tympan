@@ -83,7 +83,7 @@ A figure narrower than 830 px is scaled up to it (figure 3 is about 500 px natur
 
 Sources in `tympan/`, one per brief, with the kit built in. All eleven pass `tympan check`. The
 author chooses the arrangement (`areas`), which is not counted; an
-*override* is a key that corrects what Tympan would do by itself. Here that is `lane`, and in figure 11 a `width` and a `height`.
+*override* is a key that corrects what Tympan would do by itself. Here that is `lane`, and in figure 11 one `width`.
 D2 and Typst counts are the hand-set boxes (and waypoints) of the table above.
 
 | Figure | Tympan overrides | D2: placed | Typst: placed + bends |
@@ -98,7 +98,7 @@ D2 and Typst counts are the hand-set boxes (and waypoints) of the table above.
 | 08 bike scheme | 0 | 0 | 7 + 8 |
 | 09 seed library | 1 | 5 | 5 + 2 |
 | 10 ferry terminal | 0 | 16 | 16 + 22 |
-| 11 kayak | 2 | 9 | 9 + 0 |
+| 11 kayak | 1 | 9 | 9 + 0 |
 
 Edit turns were not recorded while these were written. The renders are compared on
 [the sheet](sheet/README.md).

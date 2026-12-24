@@ -1,0 +1,21 @@
+[figure]
+areas = """
+sky
+room
+"""
+
+[box.sky]
+label = "Sky"
+
+[box.room]
+label = "Data room"
+areas = "log"
+
+[box.log]
+label = "Every night is written here"
+
+[[edge]]
+from = "sky"
+to = "log"
+from_port = "s:-47"
+to_port = "n:-47"

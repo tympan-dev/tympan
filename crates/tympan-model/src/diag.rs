@@ -224,6 +224,7 @@ codes! {
     W015 = Taste 15 "A value of a bar chart left out.";
     W016 = Taste 16 "Numbers along x that look like Unix time.";
     W017 = Taste 17 "A straight line off the middle of a box.";
+    W018 = Taste 18 "A line crowds words that are not its own.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";

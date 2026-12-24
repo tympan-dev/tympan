@@ -57,3 +57,4 @@ values and that each index row agrees with its file.
 | [Math in labels](2026-12-23-math.md) | 2026-12-23 | accepted | in-progress | [#95](https://github.com/tympan-dev/tympan/issues/95) |
 | [Type on the grid: whole baselines, capital centring, fitted heights and light text](2026-12-23-type-on-the-grid.md) | 2026-12-23 | accepted | complete | [#186](https://github.com/tympan-dev/tympan/issues/186) |
 | [Sequence diagrams](2026-12-23-sequence.md) | 2026-12-23 | accepted | in-progress | [#40](https://github.com/tympan-dev/tympan/issues/40) |
+| [Tables and classes: rows in a box, and lines that end at a row](2026-12-24-tables-and-classes.md) | 2026-12-24 | accepted | not-started | [#88](https://github.com/tympan-dev/tympan/issues/88) |

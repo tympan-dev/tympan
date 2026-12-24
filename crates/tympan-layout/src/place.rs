@@ -275,9 +275,8 @@ impl<'a> Measured<'a> {
                         sizes.insert(&area.name, self.tabled(b, demand, natural, &mut found));
                         continue;
                     }
-                    let inset = Sides::new(b.style.padding, b.style.stroke);
                     // The least box whose outline holds the words and what is kept clear.
-                    let content = (add(width, inset.across()), add(height, inset.down()));
+                    let content = content(b);
                     let least = b.style.shape.size(content);
                     let natural = Size {
                         width: least.0,
@@ -289,6 +288,7 @@ impl<'a> Measured<'a> {
                 }
             }
             self.level_rows(grid, &mut sizes);
+            self.level_columns(grid, &mut sizes);
             let key = container.cloned();
             let of_grid = demand.grids.get(&key).unwrap_or(&none);
             let Some(done) = self.size_grid(container, grid, of_grid, &sizes, &mut found) else {
@@ -622,6 +622,76 @@ impl<'a> Measured<'a> {
             if let (Some(size), Some(&height)) = (sizes.get_mut(&area.name), tallest.get(&area.row))
             {
                 size.height = height;
+            }
+        }
+    }
+
+    /// Diamonds, and ovals, that stand alone in cells of one column take one height, as boxes
+    /// in a row do, each as wide as its words then ask. It is the lowest of theirs, unless one
+    /// of them would then be more than a quarter wider than the widest was: the height goes up
+    /// until none is. A height the author chose is kept, and the others take it where all of
+    /// them can within that width and no two chosen ones differ.
+    fn level_columns<'n>(&self, grid: &'n Grid, sizes: &mut BTreeMap<&'n Name, Size>)
+    where
+        'a: 'n,
+    {
+        let mut columns: BTreeMap<(usize, &str), Vec<&Name>> = BTreeMap::new();
+        for area in grid.areas.value.areas() {
+            let Some(b) = self.boxes.get(&area.name) else {
+                continue;
+            };
+            let shape = b.style.shape;
+            if matches!(shape, BoxShape::Diamond | BoxShape::Oval)
+                && (area.columns, area.rows) == (1, 1)
+                && b.decl.container.is_none()
+            {
+                let column = columns.entry((area.column, shape.name())).or_default();
+                column.push(&area.name);
+            }
+        }
+        for names in columns.values().filter(|names| names.len() > 1) {
+            let (chosen, members): (Vec<_>, Vec<_>) = names
+                .iter()
+                .filter_map(|&name| Some((name, self.boxes.get(name)?, *sizes.get(name)?)))
+                .partition(|m: &(&Name, &MeasuredBox<'_>, Size)| m.1.decl.height.is_some());
+            let widest = members.iter().map(|m| m.2.width).max().unwrap_or(0);
+            let cap = add(widest, widest >> 2);
+            let across = |b: &MeasuredBox<'_>, size: Size| match b.decl.width {
+                Some(_) => size.width,
+                None => cap,
+            };
+            let asked = |b: &MeasuredBox<'_>| {
+                even_up(b.decl.min_height.as_ref().map_or(0, |l| i64::from(l.value)))
+            };
+            // The one height chosen among them, if it does for all the others.
+            let stated = chosen
+                .first()
+                .map(|m| m.2.height)
+                .filter(|&tall| chosen.iter().all(|m| m.2.height == tall))
+                .filter(|&tall| {
+                    members.iter().all(|&(_, b, size)| {
+                        let room = (across(b, size), tall);
+                        asked(b) <= tall && b.style.shape.holds(room, content(b))
+                    })
+                });
+            let lowest = members.iter().map(|m| m.2.height).min().unwrap_or(0);
+            let mut height = stated.unwrap_or(lowest);
+            for &(_, b, size) in members.iter().filter(|_| stated.is_none()) {
+                let words = content(b);
+                let width = across(b, size);
+                let holds = |tall| b.style.shape.holds((width, tall), words);
+                // Its own height holds its words at its own width, and so at any wider.
+                let least = least_from(height, size.height, holds);
+                height = height.max(least).max(asked(b));
+            }
+            for (name, b, size) in members {
+                let words = content(b);
+                let holds = |wide| b.style.shape.holds((wide, height), words);
+                let width = match b.decl.width {
+                    Some(_) => size.width,
+                    None => least_from(size.width, cap.max(size.width), holds),
+                };
+                sizes.insert(name, Size { width, height });
             }
         }
     }
@@ -1116,6 +1186,31 @@ fn above_capitals(caption: &Caption) -> i64 {
     first.map_or(0, |(block, line)| {
         sub(add(caption.label_top, line.baseline), block.capitals)
     })
+}
+
+/// The words of a box and what is kept clear round them.
+fn content(b: &MeasuredBox<'_>) -> (i64, i64) {
+    let (width, height) = b.head();
+    let inset = Sides::new(b.style.padding, b.style.stroke);
+    (add(width, inset.across()), add(height, inset.down()))
+}
+
+/// The least even length from `low` that `holds`, given that `high` does and that whatever is
+/// longer than one that does holds too.
+fn least_from(low: i64, high: i64, holds: impl Fn(i64) -> bool) -> i64 {
+    if holds(low) {
+        return low;
+    }
+    let (mut short, mut enough) = (low, high.max(low));
+    while sub(enough, short) > even_up(1) {
+        let middle = even_up(half(add(short, enough)));
+        if holds(middle) {
+            enough = middle;
+        } else {
+            short = middle;
+        }
+    }
+    enough
 }
 
 /// The size of a box: its natural one raised to what the routes ask, then constrained.

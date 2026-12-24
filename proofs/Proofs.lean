@@ -9,6 +9,7 @@ import Proofs.Arith
 import Proofs.Exact
 import Proofs.ExactBox
 import Proofs.ExactRoute
+import Proofs.ExactStroke
 import Proofs.Fit
 import Proofs.Check
 import Proofs.Geom

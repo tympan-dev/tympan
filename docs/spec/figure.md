@@ -88,10 +88,17 @@ The id is a name (S005).
 | `shape` | `"circle"`, `"cloud"`, `"cylinder"`, `"diamond"`, `"document"`, `"hexagon"`, `"oval"`, `"person"`, `"pill"`, `"queue"`, `"rectangle"` | `"rectangle"` | The outline; not with `style` or on a container |
 | `style` | name of a kit box style | `plain` or `container` | How it is drawn |
 | `text` | name of a kit text role | `box` | The type of its label |
-| `width`, `height` | size above 0 | fit | A size, which may be too small (G004) |
+| `width`, `height` | size above 0 | fit | A size, which may be too small (G004); see below for diamonds and ovals |
 | `min_width`, `min_height` | size | none | At least this; not above `width`, `height` |
 | `align` | `"start"`, `"center"`, `"end"`, `"stretch"`, or `[x, y]` of them | fills the column, level in its row | Where it stands in its cells |
 | `offset` | `[x, y]` | `[0, 0]` | Moves the box, what it holds and the lines that end on it |
+
+Diamonds, and likewise ovals, that stand alone in cells of one column take **one height**, the
+lowest of theirs, each growing wider instead; where one would then be more than a quarter wider
+than the widest of them was, the height goes up until none is. A stated `height` is kept, and the
+others take it if each can hold its words at it within that quarter and no two stated heights
+differ; otherwise they go by the rule among themselves. A stated `width` is kept, and the one
+height goes up until that box holds its words at it.
 
 A box with `areas` is a **container**. It takes the grid keys of `[figure]` (`areas`, `columns`,
 `rows`, `gap`, `column_gap`, `row_gap`, `padding`) and `heading`: `"nw"`, `"n"`, `"ne"`,
