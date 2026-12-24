@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "25bf1ddfc40f4661",
+        "item:crates/tympan-model/src/diag.rs": "21f8f9e3862f5485",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -307,7 +307,15 @@
         },
         {
           "disposition": "identical",
-          "to": "f26a3229d4db34e0",
+          "to": "338992b13b503b06",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "The report gains the key plan, absent unless --plan asks for it; every other report encodes to the same bytes"
+        },
+        {
+          "disposition": "identical",
+          "to": "529621949c74dd32",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

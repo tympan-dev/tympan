@@ -1,0 +1,1158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/tympan-dev/tympan/main/schema/plan-v1-draft.json",
+  "title": "Tympan drawing plan, version 1, draft",
+  "description": "What tympan check --plan adds to the report as plan. A draft: keys and words may change in any release. Every key is always there. See docs/rfcs/2026-12-24-drawing-plan.md.",
+  "type": "object",
+  "required": [
+    "schema",
+    "tympan",
+    "figure",
+    "kit",
+    "title",
+    "alt",
+    "canvas",
+    "must_know",
+    "type",
+    "checked",
+    "steps"
+  ],
+  "properties": {
+    "schema": {
+      "const": "tympan.plan/v1-draft",
+      "description": "Another one: stop."
+    },
+    "tympan": {
+      "type": "string",
+      "description": "The version that wrote it."
+    },
+    "figure": {
+      "type": "string",
+      "description": "The figure's file."
+    },
+    "kit": {
+      "description": "The kit.",
+      "type": "object",
+      "required": [
+        "name",
+        "theme",
+        "digest"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Its name."
+        },
+        "theme": {
+          "type": "string",
+          "description": "The theme of this plan."
+        },
+        "digest": {
+          "type": "string",
+          "description": "The digest of its files."
+        }
+      }
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The figure's title."
+    },
+    "alt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "What it shows, in words."
+    },
+    "canvas": {
+      "description": "The canvas.",
+      "type": "object",
+      "required": [
+        "width",
+        "height",
+        "paper"
+      ],
+      "properties": {
+        "width": {
+          "type": "number",
+          "description": "Across."
+        },
+        "height": {
+          "type": "number",
+          "description": "Down."
+        },
+        "paper": {
+          "type": "string",
+          "description": "#rrggbb."
+        }
+      }
+    },
+    "must_know": {
+      "description": "Every word of these kinds the plan uses. One you do not know: draw nothing.",
+      "type": "object",
+      "required": [
+        "draw",
+        "shape",
+        "head"
+      ],
+      "properties": {
+        "draw": {
+          "type": "array",
+          "description": "Kinds of step.",
+          "items": {
+            "enum": [
+              "text",
+              "container",
+              "box",
+              "symbol",
+              "line"
+            ]
+          }
+        },
+        "shape": {
+          "type": "array",
+          "description": "Shapes.",
+          "items": {
+            "enum": [
+              "rectangle",
+              "cylinder",
+              "document",
+              "hexagon",
+              "queue",
+              "diamond",
+              "pill",
+              "oval",
+              "circle",
+              "person",
+              "cloud"
+            ]
+          }
+        },
+        "head": {
+          "type": "array",
+          "description": "Arrowheads.",
+          "items": {
+            "enum": [
+              "triangle",
+              "open",
+              "hollow-triangle",
+              "diamond",
+              "hollow-diamond",
+              "circle",
+              "hollow-circle",
+              "cross",
+              "cf-one",
+              "cf-many",
+              "cf-one-required",
+              "cf-many-required"
+            ]
+          }
+        }
+      }
+    },
+    "type": {
+      "type": "object",
+      "description": "The roles of text used, by name.",
+      "additionalProperties": {
+        "$ref": "#/$defs/type"
+      }
+    },
+    "checked": {
+      "description": "What the checker held the figure to.",
+      "type": "object",
+      "required": [
+        "clearance",
+        "line_gap",
+        "allowed",
+        "crossings"
+      ],
+      "properties": {
+        "clearance": {
+          "type": "number",
+          "description": "Between boxes."
+        },
+        "line_gap": {
+          "type": "number",
+          "description": "Between a line and what it does not join."
+        },
+        "allowed": {
+          "type": "array",
+          "description": "The author's exceptions.",
+          "items": {
+            "description": "One.",
+            "type": "object",
+            "required": [
+              "rule",
+              "ids",
+              "reason"
+            ],
+            "properties": {
+              "rule": {
+                "type": "string",
+                "description": "The code of the rule."
+              },
+              "ids": {
+                "type": "array",
+                "description": "What it is about.",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "maxItems": 2
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why."
+              }
+            }
+          }
+        },
+        "crossings": {
+          "type": "array",
+          "description": "Lines that cross.",
+          "items": {
+            "description": "Two.",
+            "type": "object",
+            "required": [
+              "ids",
+              "at"
+            ],
+            "properties": {
+              "ids": {
+                "type": "array",
+                "description": "The lines.",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "at": {
+                "type": "array",
+                "description": "Where.",
+                "items": {
+                  "$ref": "#/$defs/point"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "description": "What to draw, back to front.",
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/title"
+          },
+          {
+            "$ref": "#/$defs/container"
+          },
+          {
+            "$ref": "#/$defs/box"
+          },
+          {
+            "$ref": "#/$defs/symbol"
+          },
+          {
+            "$ref": "#/$defs/line"
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "description": "[x, y] on the canvas, y downwards.",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "rect": {
+      "description": "A corner and a size.",
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "From the left."
+        },
+        "y": {
+          "type": "number",
+          "description": "From the top."
+        },
+        "width": {
+          "type": "number",
+          "description": "Across."
+        },
+        "height": {
+          "type": "number",
+          "description": "Down."
+        }
+      }
+    },
+    "head": {
+      "description": "An arrowhead; null for none.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "kind",
+        "color",
+        "box",
+        "path",
+        "line_to"
+      ],
+      "properties": {
+        "kind": {
+          "description": "One you do not know: stop.",
+          "enum": [
+            "triangle",
+            "open",
+            "hollow-triangle",
+            "diamond",
+            "hollow-diamond",
+            "circle",
+            "hollow-circle",
+            "cross",
+            "cf-one",
+            "cf-many",
+            "cf-one-required",
+            "cf-many-required"
+          ]
+        },
+        "color": {
+          "type": "string",
+          "description": "#rrggbb."
+        },
+        "box": {
+          "$ref": "#/$defs/rect"
+        },
+        "path": {
+          "type": "string",
+          "description": "Its filled outline on the canvas, nonzero rule."
+        },
+        "line_to": {
+          "$ref": "#/$defs/point"
+        }
+      }
+    },
+    "end": {
+      "description": "One end of a line.",
+      "type": "object",
+      "required": [
+        "id",
+        "side",
+        "at",
+        "fraction",
+        "point",
+        "head"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The box."
+        },
+        "side": {
+          "description": "The side of the box.",
+          "enum": [
+            "n",
+            "e",
+            "s",
+            "w"
+          ]
+        },
+        "at": {
+          "type": "number",
+          "description": "The share of the side, from its left or top end, with four decimals."
+        },
+        "fraction": {
+          "type": "array",
+          "description": "The same as [n, d], the simplest within 1/1024 unit of point.",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "point": {
+          "$ref": "#/$defs/point"
+        },
+        "head": {
+          "$ref": "#/$defs/head"
+        }
+      }
+    },
+    "type": {
+      "description": "How a role of text is set.",
+      "type": "object",
+      "required": [
+        "family",
+        "font_sha256",
+        "size",
+        "weight",
+        "optical_size",
+        "line_height",
+        "tracking",
+        "uppercase",
+        "features"
+      ],
+      "properties": {
+        "family": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The font's family."
+        },
+        "font_sha256": {
+          "type": "string",
+          "description": "The digest of the font file."
+        },
+        "size": {
+          "type": "number",
+          "description": "The em size."
+        },
+        "weight": {
+          "type": "integer",
+          "description": "The weight."
+        },
+        "optical_size": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "null follows size."
+        },
+        "line_height": {
+          "type": "number",
+          "description": "Between baselines."
+        },
+        "tracking": {
+          "type": "number",
+          "description": "Added after every letter."
+        },
+        "uppercase": {
+          "type": "boolean",
+          "description": "Whether it was set in capitals; text already is."
+        },
+        "features": {
+          "type": "object",
+          "description": "OpenType features that are set."
+        }
+      }
+    },
+    "text": {
+      "description": "A text of one or more lines.",
+      "type": "object",
+      "required": [
+        "id",
+        "role",
+        "type",
+        "text",
+        "written",
+        "color",
+        "align",
+        "room",
+        "ink",
+        "lines",
+        "svg",
+        "on"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Its id."
+        },
+        "role": {
+          "description": "What it is.",
+          "enum": [
+            "title",
+            "heading",
+            "label",
+            "note",
+            "from_label",
+            "to_label"
+          ]
+        },
+        "type": {
+          "type": "string",
+          "description": "Its entry in type."
+        },
+        "text": {
+          "type": "string",
+          "description": "What is painted; the source where there is a formula."
+        },
+        "written": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The source, where it differs."
+        },
+        "color": {
+          "type": "string",
+          "description": "#rrggbb."
+        },
+        "align": {
+          "description": "Which side stays when the width differs.",
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ]
+        },
+        "room": {
+          "$ref": "#/$defs/rect"
+        },
+        "ink": {
+          "$ref": "#/$defs/rect"
+        },
+        "lines": {
+          "type": "array",
+          "description": "The lines that are not blank.",
+          "items": {
+            "description": "A line.",
+            "type": "object",
+            "required": [
+              "text",
+              "x",
+              "baseline"
+            ],
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "What it says."
+              },
+              "x": {
+                "type": "number",
+                "description": "Where it starts."
+              },
+              "baseline": {
+                "type": "number",
+                "description": "Its baseline."
+              }
+            }
+          }
+        },
+        "svg": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The text drawn, as an SVG file, where it has a formula."
+        },
+        "on": {
+          "description": "Where a text of a line is on it.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "leg",
+            "share",
+            "point",
+            "offset"
+          ],
+          "properties": {
+            "leg": {
+              "type": "integer",
+              "description": "From 1."
+            },
+            "share": {
+              "type": "number",
+              "description": "Of the line's length, up to point."
+            },
+            "point": {
+              "$ref": "#/$defs/point"
+            },
+            "offset": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        }
+      }
+    },
+    "title": {
+      "description": "Text on the canvas.",
+      "type": "object",
+      "required": [
+        "draw",
+        "step",
+        "id",
+        "text"
+      ],
+      "properties": {
+        "draw": {
+          "const": "text"
+        },
+        "step": {
+          "type": "integer",
+          "description": "Its place in the order, from 1."
+        },
+        "id": {
+          "type": "string",
+          "description": "Its id."
+        },
+        "text": {
+          "type": "array",
+          "description": "One text.",
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "minItems": 1,
+          "maxItems": 1
+        }
+      }
+    },
+    "container": {
+      "description": "A box that holds others.",
+      "type": "object",
+      "required": [
+        "draw",
+        "step",
+        "id",
+        "parent",
+        "shape",
+        "rect",
+        "center",
+        "in_parent",
+        "radius",
+        "color",
+        "fill",
+        "border",
+        "heading",
+        "svg",
+        "text"
+      ],
+      "properties": {
+        "draw": {
+          "const": "container"
+        },
+        "step": {
+          "type": "integer",
+          "description": "Its place in the order, from 1."
+        },
+        "id": {
+          "type": "string",
+          "description": "Its id."
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The container it is in."
+        },
+        "shape": {
+          "description": "The outline. One you do not know: stop.",
+          "enum": [
+            "rectangle",
+            "cylinder",
+            "document",
+            "hexagon",
+            "queue",
+            "diamond",
+            "pill",
+            "oval",
+            "circle",
+            "person",
+            "cloud"
+          ]
+        },
+        "rect": {
+          "$ref": "#/$defs/rect"
+        },
+        "center": {
+          "$ref": "#/$defs/point"
+        },
+        "in_parent": {
+          "description": "The place from the parent's top left corner; null on the canvas itself.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "x",
+            "y",
+            "center"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "description": "The corner."
+            },
+            "y": {
+              "type": "number",
+              "description": "The corner."
+            },
+            "center": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "radius": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Of a rectangle's corners; null for another shape."
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The kit's name of the colour."
+        },
+        "fill": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "#rrggbb."
+        },
+        "border": {
+          "description": "Painted inside rect.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "color",
+            "width"
+          ],
+          "properties": {
+            "color": {
+              "type": "string",
+              "description": "#rrggbb."
+            },
+            "width": {
+              "type": "number",
+              "description": "Its width."
+            }
+          }
+        },
+        "heading": {
+          "description": "Where a container's text sits; null for any other box.",
+          "enum": [
+            "nw",
+            "n",
+            "ne",
+            "sw",
+            "s",
+            "se",
+            null
+          ]
+        },
+        "svg": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The outline as an SVG file, where it is no rectangle."
+        },
+        "text": {
+          "type": "array",
+          "description": "Its label and its note.",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "box": {
+      "description": "Any other box.",
+      "type": "object",
+      "required": [
+        "draw",
+        "step",
+        "id",
+        "parent",
+        "shape",
+        "rect",
+        "center",
+        "in_parent",
+        "radius",
+        "color",
+        "fill",
+        "border",
+        "heading",
+        "svg",
+        "text"
+      ],
+      "properties": {
+        "draw": {
+          "const": "box"
+        },
+        "step": {
+          "type": "integer",
+          "description": "Its place in the order, from 1."
+        },
+        "id": {
+          "type": "string",
+          "description": "Its id."
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The container it is in."
+        },
+        "shape": {
+          "description": "The outline. One you do not know: stop.",
+          "enum": [
+            "rectangle",
+            "cylinder",
+            "document",
+            "hexagon",
+            "queue",
+            "diamond",
+            "pill",
+            "oval",
+            "circle",
+            "person",
+            "cloud"
+          ]
+        },
+        "rect": {
+          "$ref": "#/$defs/rect"
+        },
+        "center": {
+          "$ref": "#/$defs/point"
+        },
+        "in_parent": {
+          "description": "The place from the parent's top left corner; null on the canvas itself.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "x",
+            "y",
+            "center"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "description": "The corner."
+            },
+            "y": {
+              "type": "number",
+              "description": "The corner."
+            },
+            "center": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "radius": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Of a rectangle's corners; null for another shape."
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The kit's name of the colour."
+        },
+        "fill": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "#rrggbb."
+        },
+        "border": {
+          "description": "Painted inside rect.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "color",
+            "width"
+          ],
+          "properties": {
+            "color": {
+              "type": "string",
+              "description": "#rrggbb."
+            },
+            "width": {
+              "type": "number",
+              "description": "Its width."
+            }
+          }
+        },
+        "heading": {
+          "description": "Where a container's text sits; null for any other box.",
+          "enum": [
+            "nw",
+            "n",
+            "ne",
+            "sw",
+            "s",
+            "se",
+            null
+          ]
+        },
+        "svg": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The outline as an SVG file, where it is no rectangle."
+        },
+        "text": {
+          "type": "array",
+          "description": "Its label and its note.",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "symbol": {
+      "description": "A symbol on a box.",
+      "type": "object",
+      "required": [
+        "draw",
+        "step",
+        "id",
+        "parent",
+        "name",
+        "rect",
+        "center",
+        "in_parent",
+        "svg"
+      ],
+      "properties": {
+        "draw": {
+          "const": "symbol"
+        },
+        "step": {
+          "type": "integer",
+          "description": "Its place in the order, from 1."
+        },
+        "id": {
+          "type": "string",
+          "description": "Its id."
+        },
+        "parent": {
+          "type": "string",
+          "description": "Its box."
+        },
+        "name": {
+          "type": "string",
+          "description": "The kit's name for it."
+        },
+        "rect": {
+          "$ref": "#/$defs/rect"
+        },
+        "center": {
+          "$ref": "#/$defs/point"
+        },
+        "in_parent": {
+          "description": "The place from the parent's top left corner; null on the canvas itself.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "x",
+            "y",
+            "center"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "description": "The corner."
+            },
+            "y": {
+              "type": "number",
+              "description": "The corner."
+            },
+            "center": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "svg": {
+          "type": "string",
+          "description": "The artwork as an SVG file."
+        }
+      }
+    },
+    "line": {
+      "description": "An edge.",
+      "type": "object",
+      "required": [
+        "draw",
+        "step",
+        "id",
+        "positional",
+        "from",
+        "to",
+        "points",
+        "legs",
+        "corner",
+        "color",
+        "stroke",
+        "shared",
+        "text"
+      ],
+      "properties": {
+        "draw": {
+          "const": "line"
+        },
+        "step": {
+          "type": "integer",
+          "description": "Its place in the order, from 1."
+        },
+        "id": {
+          "type": "string",
+          "description": "Its id."
+        },
+        "positional": {
+          "type": "boolean",
+          "description": "Whether the id is its number, which another edge can change."
+        },
+        "from": {
+          "$ref": "#/$defs/end"
+        },
+        "to": {
+          "$ref": "#/$defs/end"
+        },
+        "points": {
+          "type": "array",
+          "description": "Its corners from border to border.",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 2
+        },
+        "legs": {
+          "type": "string",
+          "description": "One of n, e, s, w for each leg."
+        },
+        "corner": {
+          "type": "number",
+          "description": "The radius of a bend, at most half of either leg."
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The kit's name of the colour."
+        },
+        "stroke": {
+          "description": "How it is painted.",
+          "type": "object",
+          "required": [
+            "color",
+            "width",
+            "dash"
+          ],
+          "properties": {
+            "color": {
+              "type": "string",
+              "description": "#rrggbb."
+            },
+            "width": {
+              "type": "number",
+              "description": "Its width."
+            },
+            "dash": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "description": "[on, off]; null for solid.",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "shared": {
+          "type": "array",
+          "description": "Where it may run as one with others.",
+          "items": {
+            "description": "At one end.",
+            "type": "object",
+            "required": [
+              "end",
+              "with",
+              "until",
+              "color"
+            ],
+            "properties": {
+              "end": {
+                "description": "Which.",
+                "enum": [
+                  "from",
+                  "to"
+                ]
+              },
+              "with": {
+                "type": "array",
+                "description": "The others.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "until": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "description": "[x, y] on the canvas, y downwards.",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "color": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The colour up to there."
+              }
+            }
+          }
+        },
+        "text": {
+          "type": "array",
+          "description": "Its label and those of its ends.",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    }
+  }
+}

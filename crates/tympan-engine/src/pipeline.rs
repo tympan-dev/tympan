@@ -36,6 +36,7 @@ use crate::kits;
 use crate::legible;
 use crate::math;
 use crate::outlines;
+use crate::plan;
 use crate::raster;
 use crate::report::build;
 use crate::taste;
@@ -72,6 +73,18 @@ pub enum Want {
         /// The device pixels across.
         width: u32,
     },
+    /// The report, and in it, if the figure passes, how to draw it in another app
+    /// ([plan RFC]).
+    ///
+    /// [plan RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-drawing-plan.md
+    Plan,
+}
+
+impl Want {
+    /// Whether there is a file to write.
+    fn is_file(self) -> bool {
+        !matches!(self, Want::ReportOnly | Want::Plan)
+    }
 }
 
 /// How to run.
@@ -333,8 +346,12 @@ fn carried_out(
 ) -> Run {
     let unlaid = |info: RunInfo, mut found: Vec<Diagnostic>, also: Vec<Diagnostic>| {
         found.extend(also);
+        let mut outcome = failed(info, found);
+        if options.want == Want::Plan {
+            outcome.report.set_plan(None);
+        }
         Run {
-            outcome: failed(info, found),
+            outcome,
             laid: None,
         }
     };
@@ -495,7 +512,7 @@ fn carried_out(
                 width.unwrap_or(natural).saturating_mul(scale)
             }
             Want::SnappedSvg { width } => width,
-            Want::Svg | Want::ReportOnly => natural,
+            Want::Svg | Want::ReportOnly | Want::Plan => natural,
         };
         found.extend(tympan_chart::crowded(
             &figure,
@@ -506,7 +523,7 @@ fn carried_out(
     }
 
     let (mut artifact, mut size, mut shown) = (None, None, None);
-    if passed && options.want != Want::ReportOnly {
+    if passed && options.want.is_file() {
         match output(options.want, &figure, &kit, source, &placed, &fonts) {
             Ok((bytes, of, at)) => {
                 (artifact, size, shown) = (Some(bytes), Some(of), at);
@@ -521,8 +538,18 @@ fn carried_out(
             Err(more) => found.extend(more),
         }
     }
+    let mut drawn = None;
+    if passed && options.want == Want::Plan {
+        match plan::build(&figure, &kit, &placed, &fonts, VERSION) {
+            Ok(plan) => drawn = Some(plan),
+            Err(why) => found.push(*why),
+        }
+    }
     found.extend(also);
     let mut report = build(info, found);
+    if options.want == Want::Plan {
+        report.set_plan(drawn);
+    }
     if let Some(chart) = figure.chart() {
         report.set_charts(vec![tympan_chart::summary(chart, &placed)]);
     }
@@ -872,7 +899,7 @@ fn narrow(
     let asked = match want {
         Want::Png { width, .. } | Want::Gif { width, .. } => width?,
         Want::SnappedSvg { width } => width,
-        Want::Svg | Want::ReportOnly => return None,
+        Want::Svg | Want::ReportOnly | Want::Plan => return None,
     };
     if found.iter().any(|d| d.code() == Code::W014) {
         return None;
@@ -901,7 +928,9 @@ fn output(
     // A snapped file draws something else than the plain one, so its ids are its own.
     let ids = match want {
         Want::SnappedSvg { width } => format!("{}@{width}", kit.theme),
-        Want::Svg | Want::Png { .. } | Want::Gif { .. } | Want::ReportOnly => kit.theme.clone(),
+        Want::Svg | Want::Png { .. } | Want::Gif { .. } | Want::ReportOnly | Want::Plan => {
+            kit.theme.clone()
+        }
     };
     let svg = |drawing: &Drawing| {
         draw(figure, kit, source, &ids, drawing, fonts)
@@ -928,7 +957,7 @@ fn output(
                 shown(&snapped.drawing),
             ))
         }
-        Want::Svg | Want::ReportOnly => Ok((
+        Want::Svg | Want::ReportOnly | Want::Plan => Ok((
             svg(placed.drawing())?,
             Size {
                 width: Units(canvas.x1),
