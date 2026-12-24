@@ -239,7 +239,7 @@ the triangle's do, and the head is drawn from them.
 Existing figures keep their geometry; those in iris or blue change shade. Adding to the kit changes its digest, and with it the
 digest recorded in committed images and the prefix of the ids in SVG files, so `md check` asks
 for those to be rendered again. The new keys are optional. The names are part of the source
-format, which freezes at 0.1.0.
+format, which changes only as decision P18 allows and freezes at 1.0.
 
 ## Alternatives
 
