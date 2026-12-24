@@ -751,6 +751,7 @@ fn drawn(
             high.max(low.saturating_add(1)),
             from.is_some(),
             to.is_some(),
+            6,
             super::steps_that_fit(chart),
         );
         low_end = from.unwrap_or_else(|| low.div_euclid(step.max(1)).saturating_mul(step));

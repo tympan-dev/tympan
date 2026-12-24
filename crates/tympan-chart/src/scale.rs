@@ -64,13 +64,20 @@ pub fn up(n: i128, d: i128) -> i128 {
         .saturating_neg()
 }
 
-/// The step of a linear value axis: [`step`] into six, unless a stated end is no multiple of that.
+/// The step of a linear value axis: [`step`] into `most`, unless a stated end is no multiple of that.
 /// Then the largest smaller one of 1, 2, 2.5 and 5 times a power of ten that both stated ends are
 /// multiples of, in no more steps than `fit`, so that the last label is at the plot's edge. Where
 /// there is none, the usual step stands, and the plot runs on past its last label.
 #[must_use]
-pub fn axis_step(low: i128, high: i128, stated_low: bool, stated_high: bool, fit: i128) -> i128 {
-    let usual = step(low, high, !stated_low, !stated_high, 6);
+pub fn axis_step(
+    low: i128,
+    high: i128,
+    stated_low: bool,
+    stated_high: bool,
+    most: i128,
+    fit: i128,
+) -> i128 {
+    let usual = step(low, high, !stated_low, !stated_high, most);
     let holds = |step: i128| {
         let on = |stated: bool, end: i128| !stated || end.checked_rem(step) == Some(0);
         on(stated_low, low) && on(stated_high, high)
@@ -264,6 +271,10 @@ pub fn moment(x: &XColumn, row: usize) -> String {
     let per_day = match form {
         TimeForm::Year => return point.to_string(),
         TimeForm::Month => {
+            // Januaries alone say no more than their years.
+            if at.iter().all(|&p| p.rem_euclid(12) == 0) {
+                return point.div_euclid(12).to_string();
+            }
             let month = point.rem_euclid(12).saturating_add(1);
             return format!("{} {}", month_name(month), point.div_euclid(12));
         }
@@ -272,12 +283,22 @@ pub fn moment(x: &XColumn, row: usize) -> String {
     };
     let day_of = |p: i64| civil_from_days(p.checked_div_euclid(per_day).unwrap_or(0));
     let (year, month, day) = day_of(point);
+    // A date is written as finely as the chart's dates need: where every one is a midnight
+    // without its time, and where every one begins a month, or a year, as that.
+    let midnights = form == TimeForm::Day || at.iter().all(|&p| p.rem_euclid(DAY) == 0);
+    if midnights && at.iter().all(|&p| day_of(p).2 == 1) {
+        return if at.iter().all(|&p| day_of(p).1 == 1) {
+            year.to_string()
+        } else {
+            format!("{} {year}", month_name(month))
+        };
+    }
     let mut text = format!("{day} {}", month_name(month));
     let ends = at.first().zip(at.last());
     if ends.is_none_or(|(&a, &b)| day_of(a).0 != day_of(b).0) {
         text = format!("{text} {year}");
     }
-    if form == TimeForm::Clock {
+    if !midnights {
         // Every row is written as finely as the finest of them needs.
         let finest = at.iter().map(|&p| places_of(p)).max().unwrap_or(None);
         text = format!("{text}, {}", clock(point.rem_euclid(per_day), finest));
@@ -658,12 +679,36 @@ mod tests {
     #[test]
     fn a_stated_end_takes_a_finer_step_where_one_fits() {
         use super::axis_step;
-        assert_eq!(axis_step(0, 35, true, true, 8), 5);
+        assert_eq!(axis_step(0, 35, true, true, 6, 8), 5);
         // Already a multiple.
-        assert_eq!(axis_step(0, 40, true, true, 8), 10);
+        assert_eq!(axis_step(0, 40, true, true, 6, 8), 10);
         // No room for seven steps, or no step that holds the end.
-        assert_eq!(axis_step(0, 35, true, true, 6), 10);
-        assert_eq!(axis_step(0, 37, true, true, 8), 10);
+        assert_eq!(axis_step(0, 35, true, true, 6, 6), 10);
+        assert_eq!(axis_step(0, 37, true, true, 6, 8), 10);
+    }
+
+    #[test]
+    fn a_date_is_written_as_finely_as_every_x_of_the_chart_needs() {
+        use tympan_model::chart::{TimeForm, XColumn, days_from_civil};
+        let at = |form, at: Vec<i64>| XColumn::Times {
+            form,
+            offset: None,
+            at,
+        };
+        let day = |y, m, d| days_from_civil(y, m, d);
+        let clock = |y, m, d| day(y, m, d) * super::DAY;
+        let said = |x: &XColumn| super::moment(x, 1);
+        let months = vec![clock(2025, 5, 1), clock(2025, 6, 1)];
+        assert_eq!(said(&at(TimeForm::Clock, months)), "Jun 2025");
+        let years = vec![clock(2024, 1, 1), clock(2025, 1, 1)];
+        assert_eq!(said(&at(TimeForm::Clock, years)), "2025");
+        let days = vec![clock(2025, 6, 1), clock(2025, 6, 2)];
+        assert_eq!(said(&at(TimeForm::Clock, days)), "2 Jun");
+        // One time of day anywhere keeps the times.
+        let hours = vec![clock(2025, 6, 1), clock(2025, 7, 1) + super::DAY / 2];
+        assert_eq!(said(&at(TimeForm::Clock, hours)), "1 Jul, 12:00");
+        let dates = vec![day(2025, 5, 1), day(2025, 6, 1)];
+        assert_eq!(said(&at(TimeForm::Day, dates)), "Jun 2025");
     }
 
     #[test]

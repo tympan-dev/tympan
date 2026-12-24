@@ -24,7 +24,7 @@ use tympan_model::id::{ChartPart, Drawn as Lines, ItemRef, ItemTable};
 use tympan_model::kit::Rgb8;
 use tympan_model::span::Span;
 
-pub use place::{Widening, place, widenings};
+pub use place::{Widening, default_size, place, widenings};
 
 /// A scene unit; a data line is wider.
 const UNIT: i32 = 1024;
@@ -392,6 +392,11 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
             | OpKind::Symbol { .. } => {}
         }
     }
+    // Panels repeat every line: the first panel's say how they lie to one another.
+    if chart.panels {
+        lines.sort_unstable_by_key(|&(y, _, n)| (n, y));
+        lines.dedup_by_key(|&mut (_, _, n)| n);
+    }
     lines.sort_unstable();
     let near = |a: i32, b: i32, ink: i32| {
         a.abs_diff(b) < ink.saturating_add(stroke::INK_GAP).unsigned_abs()
@@ -454,6 +459,10 @@ pub fn alike_to_the_eye(a: Rgb8, b: Rgb8) -> bool {
 /// W008: two series whose colours the author stated, and which are the same or look nearly so.
 /// The colours Tympan gives never warn.
 fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
+    // Panels share a hue on purpose: each has its heading.
+    if chart.panels {
+        return Vec::new();
+    }
     let drawn = |n: usize| {
         drawing.ops.iter().find_map(|op| match &op.kind {
             OpKind::Line {
