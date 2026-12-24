@@ -25,6 +25,24 @@ const MOST_FINDINGS: usize = 100;
 /// one snapped to it.
 const FIXED: &[(u32, Option<u32>, &str)] = &[
     (
+        287,
+        None,
+        r#"[figure]
+areas = "a b"
+
+[box.a]
+label = "a"
+
+[box.b]
+label = "b"
+
+[[edge]]
+from = "a"
+to = "b"
+label = "/\nǺ́"
+"#,
+    ),
+    (
         278,
         None,
         r#"[figure]
