@@ -14,8 +14,8 @@ use tympan_model::span::{LineIndex, Located, Span};
 use crate::areas::{self, Picture};
 use crate::boxes::{self, Grids};
 use crate::inside::Repair;
-use crate::refs::{self, Tables};
 use crate::read::{Node, Table, bad_name, entries, kind, span_of};
+use crate::refs::{self, Tables};
 use crate::sequence;
 use crate::sink::{Sink, list, meant, quote};
 use crate::{MAX_DEPTH, MAX_ITEMS, edges};
@@ -294,7 +294,6 @@ pub(crate) fn figure(
     let mut numbers = Vec::new();
     let mut ids = BTreeMap::new();
     let mut via_budget = MAX_ITEMS;
-    // Every readable table with its number; rows state the edges after them.
     for (n, table, span) in section("edge")
         .map(|node| tables(&mut sink, "edge", node))
         .unwrap_or_default()
@@ -315,7 +314,7 @@ pub(crate) fn figure(
             parts.edges.push(edge);
         }
     }
-    let tables: Tables<'_> = parts
+    let rows: Tables<'_> = parts
         .boxes
         .iter()
         .map(|b| (&b.name.value, b.table.as_ref()))
@@ -341,7 +340,7 @@ pub(crate) fn figure(
     numbers.extend(next..next.saturating_add(stated.len()));
     parts.edges.append(&mut stated);
     let numbered: Vec<(usize, &EdgeDecl)> = numbers.iter().copied().zip(&parts.edges).collect();
-    refs::check(&mut sink, &mut Vec::new(), source, &tables, &numbered);
+    refs::check(&mut sink, &mut Vec::new(), source, &rows, &numbered);
     for (n, table, span) in section("allow")
         .map(|node| tables(&mut sink, "allow", node))
         .unwrap_or_default()

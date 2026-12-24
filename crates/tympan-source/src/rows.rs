@@ -169,8 +169,16 @@ fn reference(text: &Text, at: &At<'_>, (to, row): (&str, &str), path: &str) -> O
     let of = |n: usize| at.from.saturating_add(n);
     let end = after.saturating_add(row.len());
     Some(Reference {
-        to: Located::new(Name::new(to)?, text.span(of(start), of(dot)), path.to_owned()),
-        row: Located::new(row.to_owned(), text.span(of(after), of(end)), path.to_owned()),
+        to: Located::new(
+            Name::new(to)?,
+            text.span(of(start), of(dot)),
+            path.to_owned(),
+        ),
+        row: Located::new(
+            row.to_owned(),
+            text.span(of(after), of(end)),
+            path.to_owned(),
+        ),
     })
 }
 
@@ -487,9 +495,7 @@ fn colon_line<'a>(line: &'a str, name: &'a str, after: &'a str) -> Result<Read<'
         ("constraint", advice, "Write PK and unique after the type")
     } else if words.refers {
         let advice = |to: &str| {
-            format!(
-                "A row says what it refers to by `->`, and `FK` is drawn for it: write `{to}`."
-            )
+            format!("A row says what it refers to by `->`, and `FK` is drawn for it: write `{to}`.")
         };
         ("foreign", advice, "Write -> for the references")
     } else if words.foreign || words.not_null {
@@ -504,8 +510,9 @@ fn colon_line<'a>(line: &'a str, name: &'a str, after: &'a str) -> Result<Read<'
         let advice = |to: &str| format!("Nothing ends a line of a table: write `{to}`.");
         ("stop", advice, "Take out the ends of the lines")
     } else if words.comment || !ends_with_keys(after, &row) {
-        let advice =
-            |to: &str| format!("After the type come only `PK`, `unique` and `-> box.row`: write `{to}`.");
+        let advice = |to: &str| {
+            format!("After the type come only `PK`, `unique` and `-> box.row`: write `{to}`.")
+        };
         ("order", advice, "Write PK, unique and -> after the type")
     } else {
         return Ok(Read::Row(row));

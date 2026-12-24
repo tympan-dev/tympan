@@ -123,10 +123,18 @@ fn unknown(
     table: Option<&Table>,
 ) {
     let owner = end.value.as_str();
-    let names = || table.into_iter().flat_map(Table::rows).map(|r| r.name.value.as_str());
+    let names = || {
+        table
+            .into_iter()
+            .flat_map(Table::rows)
+            .map(|r| r.name.value.as_str())
+    };
     let near = closest(&row.value, names());
     let from = if edge.by_row {
-        format!("The row {} refers to", quote(edge.row(false).unwrap_or_default()))
+        format!(
+            "The row {} refers to",
+            quote(edge.row(false).unwrap_or_default())
+        )
     } else {
         format!("{} names", row.path)
     };
@@ -213,6 +221,8 @@ fn whole(source: &str, span: Span) -> Span {
         .and_then(|before| before.rfind('\n'))
         .map_or(0, |at| at.saturating_add(1));
     let rest = source.get(span.start()..).unwrap_or_default();
-    let next = rest.find("\n[").map_or(rest.len(), |at| at.saturating_add(1));
+    let next = rest
+        .find("\n[")
+        .map_or(rest.len(), |at| at.saturating_add(1));
     Span::new(start, span.start().saturating_add(next))
 }

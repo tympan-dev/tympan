@@ -71,7 +71,9 @@ impl Sink {
     /// Whether something at `path` is refused.
     pub(crate) fn has(&self, path: &str) -> bool {
         let subjects = self.found.iter().flat_map(|(_, d)| &d.subjects);
-        subjects.into_iter().any(|s| s.path.as_deref() == Some(path))
+        subjects
+            .into_iter()
+            .any(|s| s.path.as_deref() == Some(path))
     }
 
     pub(crate) fn is_empty(&self) -> bool {

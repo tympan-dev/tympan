@@ -208,14 +208,14 @@ pub(crate) fn edge(
                 return None;
             }
             let row = Located::new(row.to_owned(), field.node.span, field.path.clone());
-            return Some((
-                Located::new(owner, field.node.span, field.path),
-                Some(row),
-            ));
+            return Some((Located::new(owner, field.node.span, field.path), Some(row)));
         }
         table.name(sink, &field).map(|name| (name, None))
     };
-    let from = end("from", "the box the edge leaves, or a row of it as `box.row`");
+    let from = end(
+        "from",
+        "the box the edge leaves, or a row of it as `box.row`",
+    );
     let to = end("to", "the box the edge enters, or a row of it as `box.row`");
     let id = table.optional_name(sink, "id");
     let label = table.string(sink, "label");
