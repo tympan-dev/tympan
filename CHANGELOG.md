@@ -7,6 +7,9 @@ on Linux x86_64 only.
 
 ### Added
 
+- A kit in Arimo, `kits/arimo`, for a figure drawn again in another app from its plan: Arimo has the
+  widths of Arial and Liberation Sans, so words take the same room there. It is in the repository,
+  not in the binary ([#295](https://github.com/tympan-dev/tympan/issues/295)).
 - `tympan render --transparent` leaves the theme's paper out of an SVG or a PNG, for a picture on a
   slide or a page of its own colour. The figure is drawn, checked and coloured for its theme as
   before, and the report's entry for the file says `"paper": "none"` with the `theme_paper` its

@@ -42,7 +42,7 @@ fn paths(report: &Value) -> Vec<&str> {
 #[test]
 fn the_kits_of_the_repository_pass_without_a_warning() {
     let kits = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kits");
-    for name in ["tympan", "drafting"] {
+    for name in ["tympan", "drafting", "arimo"] {
         let kit = kits.join(name);
         let dir = scratch(&format!("kit-check-{name}"));
         let arguments = [
@@ -62,6 +62,35 @@ fn the_kits_of_the_repository_pass_without_a_warning() {
         let kit = kit.to_str().unwrap();
         let (again, status) = run(&dir, &["check", "s.toml", "--kit", kit]);
         assert_eq!(status, 0, "{again}");
+    }
+}
+
+/// The kit for figures drawn again from a plan sets gallery figures, with a plan, in both themes.
+#[test]
+fn gallery_figures_have_a_plan_under_the_arimo_kit() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let kit = root.join("kits/arimo");
+    for name in [
+        "01-bakery-bread",
+        "05-school-timetable",
+        "10-ferry-terminal",
+    ] {
+        let figure = root.join(format!("gallery/tympan/{name}.toml"));
+        for theme in ["light", "dark"] {
+            let dir = scratch(&format!("arimo-{name}-{theme}"));
+            let arguments = [
+                "check",
+                figure.to_str().unwrap(),
+                "--kit",
+                kit.to_str().unwrap(),
+                "--theme",
+                theme,
+                "--plan",
+            ];
+            let (report, status) = run(&dir, &arguments);
+            assert_eq!(status, 0, "{report}");
+            assert!(report["plan"].is_object(), "{name} {theme}: {report}");
+        }
     }
 }
 
