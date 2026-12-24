@@ -429,6 +429,81 @@ fn generated_figures_that_pass_have_no_overlap() {
     );
 }
 
+/// A desk with two places to its right, each line labelled.
+const FORK: &str = r#"[figure]
+title = "t"
+alt = "t"
+areas = """
+a b
+. c
+"""
+[box.a]
+label = "Desk"
+[box.b]
+label = "Shelf"
+[box.c]
+label = "Bin"
+[[edge]]
+from = "a"
+to = "b"
+label = "one"
+[[edge]]
+from = "a"
+to = "c"
+label = "two"
+"#;
+
+/// The detector's findings of two edges that meet.
+fn meeting(subject: &Subject, file: &[u8]) -> Vec<String> {
+    let mut found = detect(subject, file);
+    found.retain(|f| matches!(kind(f), "edge-edge" | "flush-edge" | "flush-crossing"));
+    found
+}
+
+#[test]
+fn a_fork_is_excused_only_until_it_parts() {
+    let subject = Subject::new(FORK.as_bytes()).expect("an ok figure");
+    let file = render(FORK.as_bytes(), Want::Svg).artifact.expect("a file");
+    assert_eq!(meeting(&subject, &file), Vec::<String>::new());
+
+    // The second branch turns off the first and comes back onto it.
+    let text = String::from_utf8(file).expect("text");
+    let line = text
+        .split("<path d=\"")
+        .filter(|part| part.contains("stroke-width"))
+        .nth(1)
+        .and_then(|part| part.split('"').next())
+        .expect("a second line");
+    let numbers: Vec<&str> = line.split(['M', 'L', 'A', ' ']).collect();
+    let (x, y) = (
+        numbers[1].parse::<f64>().expect("x"),
+        numbers[2].parse::<f64>().expect("y"),
+    );
+    let again = format!(
+        "M{x} {y}L{} {y}L{} {}L{} {}L{} {y}L{} {y}",
+        x + 10.0,
+        x + 10.0,
+        y + 30.0,
+        x + 30.0,
+        y + 30.0,
+        x + 30.0,
+        x + 40.0,
+    );
+    let bent = text.replacen(line, &again, 1);
+    let found = meeting(&subject, bent.as_bytes());
+    assert!(!found.is_empty(), "{again}");
+}
+
+#[test]
+fn lines_of_two_colours_with_labels_may_not_start_as_one() {
+    let file = render(FORK.as_bytes(), Want::Svg).artifact.expect("a file");
+    let mut subject = Subject::new(FORK.as_bytes()).expect("an ok figure");
+    // The same drawing, of a source that says the two carry different things.
+    let other = FORK.replacen("to = \"c\"\n", "to = \"c\"\ncolor = \"pink\"\n", 1);
+    subject.figure = Subject::new(other.as_bytes()).expect("an ok figure").figure;
+    assert!(!meeting(&subject, &file).is_empty());
+}
+
 #[test]
 fn the_known_bugs_still_show() {
     for known in KNOWN {
