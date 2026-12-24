@@ -758,6 +758,10 @@ pub struct PlacedRoute {
     pub id: String,
     /// Its corners, ends included, as `[x, y]`.
     pub points: Vec<[Units; 2]>,
+    /// Where it leaves or arrives as one line with other edges (a trunk, or a fork), the id of
+    /// the first of them; absent where it runs by itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stem: Option<String>,
 }
 
 /// One grid's sizes ([diagnostics RFC, "Observable behaviour"], `--geometry`): what `columns`,

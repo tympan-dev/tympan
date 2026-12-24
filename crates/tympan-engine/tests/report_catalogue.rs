@@ -149,6 +149,7 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
         routes: vec![PlacedRoute {
             id: "edge[0]".into(),
             points: vec![[Units(0), Units(1)]],
+            stem: Some("edge[0]".into()),
         }],
         grids: vec![PlacedGrid {
             id: None,
