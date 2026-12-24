@@ -2,13 +2,13 @@
 rfc: "2026-12-23-source-and-kit"
 title: "The source format and the kit format"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - claude
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 issue: https://github.com/tympan-dev/tympan/issues/3
-milestone: "0.4.0"
+milestone: "0.2.0"
 supersedes: []
 superseded_by: []
 blocked_on: []
@@ -386,3 +386,6 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
   (#175, #39, #178).
 - 2026-12-23: Forks: bare edges from one box to a row of boxes share a stem, as under a `trunk`
   nobody wrote. Accepted under the owner's delegation (#174).
+- 2026-12-24: Implementation complete: `[figure.target]` (#35) and a figure's own kit (#39) were
+  the last parts. What the format gains from here is decided in the RFCs of the kinds that add to
+  it (charts, sequences, tables).
