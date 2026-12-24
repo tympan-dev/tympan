@@ -5,10 +5,11 @@ areas = "till kitchen"
 
 [box.till]
 label = "Till"
+offset = [0, 4]
 
 [box.kitchen]
 label = "Kitchen"
-offset = [-40, 0]
+offset = [-40, 4]
 [[edge]]
 from = "till"
 to = "kitchen"

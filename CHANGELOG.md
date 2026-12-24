@@ -12,6 +12,10 @@ on Linux x86_64 only.
   its name and last value, up to 16. A mark's note that leaves it no place is offered to be
   taken out
   ([#229](https://github.com/tympan-dev/tympan/issues/229)).
+- A new warning, W018, for a line that crowds words which are not its own: a leg or head nearer
+  to the title or a container's heading than the kit's clearance, or as near to an edge's label
+  as the label's own line. The message gives the distances and how far to move which way
+  ([#261](https://github.com/tympan-dev/tympan/issues/261)).
 - `tympan COMMAND --help` and `-h` print what a command does, its options and their defaults,
   one example and the exit statuses; an option a command does not take is refused naming the
   command that has it ([#236](https://github.com/tympan-dev/tympan/issues/236)).

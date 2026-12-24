@@ -14,6 +14,7 @@ mod colors;
 mod contrast;
 mod corners;
 mod crossing;
+mod crowding;
 mod detour;
 pub mod embed;
 pub mod findings;
