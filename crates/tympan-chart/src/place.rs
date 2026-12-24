@@ -670,8 +670,8 @@ fn overlap(a: Rect, b: Rect) -> bool {
     a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
 }
 
-/// How far a mark's label should keep from a line, and its leader stop short of it, on a canvas `width` wide. A mark is tied to
-/// its point, so its label is often as near a line as it may be, and an export narrower than the
+/// How far a mark's label should keep from a line, and its leader stop short of it, on a canvas
+/// `width` wide. A mark is tied to its point, so its label is often as near a line as it may be, and an export narrower than the
 /// canvas must not bring the two together: rounding takes up to a pixel of the line's place and
 /// of the label's, 2.1 units each drawn 400 wide.
 fn mark_air(width: i32) -> i32 {
