@@ -185,16 +185,11 @@ fn what_long_form_and_panels_refuse_is_said() {
         "series = [{ column = \"mm\" }]",
         "series = [{ column = \"mm\" }, { column = \"t\" }]",
     );
-    let span = source(
-        "panels = true\nbands = [{ x = [\"2025-02-01\", \"2025-04-01\"], label = \"S\" }]",
-        "",
-    );
     let columns = source("columns = 2", "");
     let spaced = source(PANELS, "").replacen("\"east\"", "\"east \"", 1);
     for (source, said) in [
         (twice, "Rows 1 and 2"),
         (two, "series is one entry"),
-        (span, "a span of x is not drawn in panels yet"),
         (columns, "is for a chart with panels = true"),
         (spaced, "has a space before or after it"),
     ] {
@@ -288,4 +283,21 @@ fn ends_early(source: &str) -> String {
     all[16] = "nan";
     all[17] = "nan";
     format!("{before}mm = [{}]{after}", all.join(", "))
+}
+
+#[test]
+fn a_span_is_tinted_in_every_plot_and_named_once_within_it() {
+    let spanned = "panels = true\nbands = [{ x = [\"2025-07-01\", \"2026-02-01\"], label = \"Wet\" }, \
+                   { y = [150, 180], label = \"Flood\" }]";
+    let (ok, report) = checked(&source(spanned, ""));
+    assert!(ok, "{report}");
+    let items = report["geometry"]["items"].as_array().expect("items");
+    let named = items
+        .iter()
+        .filter(|i| i["id"] == "c.band[1].label")
+        .count();
+    assert_eq!(named, 1, "{report}");
+    // The frame is the plain chart's: a span takes no room of its own.
+    let (_, plain) = checked(&source(PANELS, ""));
+    assert_eq!(frame(&plain), frame(&report));
 }
