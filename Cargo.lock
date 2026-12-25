@@ -461,6 +461,7 @@ dependencies = [
  "tympan-kit",
  "tympan-layout",
  "tympan-model",
+ "tympan-sequence",
  "tympan-source",
  "tympan-text",
 ]
@@ -505,6 +506,14 @@ dependencies = [
  "serde",
  "serde_json",
  "tympan-kernel",
+]
+
+[[package]]
+name = "tympan-sequence"
+version = "0.2.0"
+dependencies = [
+ "tympan-kernel",
+ "tympan-model",
 ]
 
 [[package]]

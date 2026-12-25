@@ -182,7 +182,7 @@ fn every_figure_has_a_plan_or_is_refused_by_name() {
                 .collect();
             assert_eq!(refused.len(), usize::from(plain.ok()), "{name}");
             if let Some(refused) = refused.first() {
-                let known = ["is a chart", "is a table"];
+                let known = ["is a chart", "is a table", "a sequence is"];
                 let of = known.iter().position(|k| refused.message.contains(k));
                 assert!(of.is_some(), "{name}: {}", refused.message);
                 charts += usize::from(of == Some(0));

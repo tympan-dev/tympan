@@ -1,0 +1,36 @@
+[figure]
+title = "Boarding the night ferry"
+alt = "A passenger checks in at the kiosk, the kiosk asks the manifest for a berth and the gate prints a pass."
+
+[sequence]
+lifelines = ["passenger", "kiosk", "manifest", "gate"]
+steps = '''
+passenger -> kiosk: two adults and one bicycle
+kiosk -> manifest: find a cabin near the stern
+kiosk -> kiosk: price the crossing
+kiosk -> passenger: cabin 14, lower deck
+passenger -> kiosk: take it
+kiosk -> gate: print the passes\nand the bicycle tag
+gate --> passenger: passes and tag
+manifest --> gate: list closed
+gate -> gate:
+gate -> manifest: 212 aboard
+'''
+
+[box.passenger]
+label = "Passenger"
+shape = "person"
+
+[box.kiosk]
+label = "Check-in kiosk"
+color = "blue"
+
+[box.manifest]
+label = "Manifest"
+note = "berths and names"
+color = "jade"
+shape = "cylinder"
+
+[box.gate]
+label = "Boarding gate"
+color = "orange"

@@ -279,9 +279,11 @@ Or a file beside the figure, named by a relative path without `..` (S020), at mo
 
 ## `[sequence]`
 
-One sequence is the whole figure. It is read and its lines are checked; it is not drawn yet, so
-it is never `ok` ([#40](https://github.com/tympan-dev/tympan/issues/40)). The whole of the
-format is in [the sequence RFC](../rfcs/2026-12-23-sequence.md).
+One sequence is the whole figure. Messages, replies and messages to oneself are drawn. A
+sequence with an activation bar (which a reply closes), a group, a note or a gap is read and its
+lines are checked, but it is not drawn yet, so it is never `ok`
+([#40](https://github.com/tympan-dev/tympan/issues/40)). The whole of the format is in
+[the sequence RFC](../rfcs/2026-12-23-sequence.md).
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|

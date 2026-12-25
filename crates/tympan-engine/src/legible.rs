@@ -38,14 +38,17 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
             Some(ItemRef::BoxNote(_) | ItemRef::Row(_, _, RowPart::Kind)) => TypeKind::Note,
             // Small capitals, as those of a container's heading.
             Some(ItemRef::Row(_, _, RowPart::Keys)) => TypeKind::Heading,
-            Some(ItemRef::EdgeLabel(_) | ItemRef::EndLabel(..)) => TypeKind::Edge,
+            Some(ItemRef::EdgeLabel(_) | ItemRef::EndLabel(..) | ItemRef::Step(_)) => {
+                TypeKind::Edge
+            }
             Some(
                 ItemRef::Box(_)
                 | ItemRef::BoxLabel(_)
                 | ItemRef::Row(_, _, RowPart::Name)
                 | ItemRef::Edge(_)
                 | ItemRef::EdgeMark(_)
-                | ItemRef::Chart(..),
+                | ItemRef::Chart(..)
+                | ItemRef::Sequence,
             )
             | None => TypeKind::Label,
         };

@@ -67,6 +67,10 @@ pub enum ItemRef {
     EdgeMark(usize),
     /// A label of a chart; the chart's box is [`ItemRef::Box`].
     Chart(Name, ChartPart),
+    /// The words of a step of a sequence, by its place in the steps.
+    Step(usize),
+    /// The area of a sequence: its lifelines and everything on them. It is not drawn.
+    Sequence,
 }
 
 /// Which word of a row of a table.
@@ -150,6 +154,8 @@ impl fmt::Display for ItemRef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ItemRef::Figure => f.write_str("figure.title"),
+            ItemRef::Step(n) => write!(f, "step[{n}]"),
+            ItemRef::Sequence => f.write_str("sequence"),
             ItemRef::Box(name) => write!(f, "{name}"),
             ItemRef::BoxLabel(name) => write!(f, "{name}.label"),
             ItemRef::BoxNote(name) => write!(f, "{name}.note"),

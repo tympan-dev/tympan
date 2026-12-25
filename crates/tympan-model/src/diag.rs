@@ -819,6 +819,19 @@ pub struct ChartSummary {
     pub tested_only: Vec<Code>,
 }
 
+/// What a report says of a sequence ([sequence RFC, "Report, codes and ids"]).
+///
+/// [sequence RFC, "Report, codes and ids"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-sequence.md#report-codes-and-ids
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct SequenceSummary {
+    /// Its lifelines.
+    pub participants: usize,
+    /// Its lines of `steps`.
+    pub steps: usize,
+    /// The codes of a sequence that no theorem stands behind.
+    pub tested_only: Vec<Code>,
+}
+
 /// The values of one series.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct SeriesSummary {
@@ -1131,6 +1144,8 @@ pub struct Report {
     geometry: Option<Geometry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     charts: Option<Vec<ChartSummary>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sequence: Option<SequenceSummary>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     colors: Vec<ColorMove>,
     #[serde(skip_serializing_if = "Comparison::not_asked")]
@@ -1218,6 +1233,7 @@ impl Report {
             artifacts: Vec::new(),
             geometry: None,
             charts: None,
+            sequence: None,
             colors: Vec::new(),
             changes: Comparison::NotAsked,
             plan: None,
@@ -1285,6 +1301,11 @@ impl Report {
     /// Says what the figure's charts hold.
     pub fn set_charts(&mut self, charts: Vec<ChartSummary>) {
         self.charts = Some(charts);
+    }
+
+    /// Says what the figure's sequence holds.
+    pub fn set_sequence(&mut self, sequence: SequenceSummary) {
+        self.sequence = Some(sequence);
     }
 
     /// Drops the warnings that `keep` does not; errors stay.

@@ -5,6 +5,14 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- Sequence diagrams are drawn: participants, messages, replies and messages to oneself are
+  placed, checked and written in every output; the report says what a sequence holds and a kit
+  spaces it in `[sequence]`. One with activation bars (which a reply closes), groups, notes or
+  gaps is read and checked but not drawn yet, so it is never `ok`
+  ([#40](https://github.com/tympan-dev/tympan/issues/40)).
+
 ### Fixed
 
 - A `trunk` excuses only what its edges run together from a port they share. Routes that part

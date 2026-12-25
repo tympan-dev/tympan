@@ -370,6 +370,79 @@ pub struct Ports {
     pub w: Point,
 }
 
+/// How a sequence diagram is spaced ([sequence RFC, "Design and boundaries"]). A kit states it
+/// in `[sequence]`; what it does not state is as [`Default`] has it.
+///
+/// [sequence RFC, "Design and boundaries"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-sequence.md#design-and-boundaries
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct SequenceStyle {
+    /// The least distance between two lifelines.
+    pub gap: i32,
+    /// The least distance between two participants' boxes.
+    pub box_gap: i32,
+    /// Between words and the lifelines on either side of them, and under the last step.
+    pub margin: i32,
+    /// How far a message to oneself goes out.
+    pub loop_width: i32,
+    /// How far it goes down.
+    pub loop_height: i32,
+    /// How much of its participant's line colour a lifeline has, in percent; the rest is paper.
+    pub lifeline: i32,
+}
+
+impl Default for SequenceStyle {
+    fn default() -> SequenceStyle {
+        SequenceStyle {
+            gap: 112 * 1024,
+            box_gap: 28 * 1024,
+            margin: 14 * 1024,
+            loop_width: 30 * 1024,
+            loop_height: 20 * 1024,
+            lifeline: 50,
+        }
+    }
+}
+
+impl Symbol {
+    /// The symbol's shapes in the colours of the box it is on, on a canvas of `paper` and `ink`.
+    #[must_use]
+    pub fn painted(&self, color: ColorRole, paper: Rgb8, ink: Rgb8) -> Vec<Shape<Rgb8>> {
+        let tone = |tone: &Tone| match *tone {
+            Tone::Fill => color.fill,
+            Tone::Line => color.line,
+            Tone::Text => color.text,
+            Tone::Paper => paper,
+            Tone::Ink => ink,
+            Tone::Fixed(fixed) => fixed,
+        };
+        let paint = |paint: &Paint<Tone>| match paint {
+            Paint::Solid(t) => Paint::Solid(tone(t)),
+            Paint::Linear { from, to, stops } => Paint::Linear {
+                from: *from,
+                to: *to,
+                stops: stops
+                    .iter()
+                    .map(|stop| Stop {
+                        at: stop.at,
+                        color: tone(&stop.color),
+                    })
+                    .collect(),
+            },
+        };
+        self.shapes
+            .iter()
+            .map(|shape| Shape {
+                path: shape.path.clone(),
+                fill: shape.fill.as_ref().map(paint),
+                stroke: shape.stroke.map(|s| Stroke {
+                    color: tone(&s.color),
+                    width: s.width,
+                }),
+            })
+            .collect()
+    }
+}
+
 /// A symbol: kit data with declared bounds and ports ([source and kit RFC, "A kit"]).
 ///
 /// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
@@ -436,6 +509,8 @@ pub struct KitParts {
     pub symbols: BTreeMap<Name, Symbol>,
     /// Gaps, clearance, lane pitch and margins.
     pub spacing: Spacing,
+    /// How a sequence is spaced.
+    pub sequence: SequenceStyle,
     /// The smallest type that reads where a figure is shown, in pixels, 1024 to one (W014).
     pub min_px: i32,
     /// What sets the math of a figure that has it; a kit without one refuses math.
