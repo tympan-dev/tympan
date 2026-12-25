@@ -73,6 +73,8 @@ pub struct MdCounts {
     pub error: usize,
     /// Warnings.
     pub warning: usize,
+    /// Findings of figures that their `[[allow]]` excuse.
+    pub excused: usize,
 }
 
 /// The report.
@@ -110,6 +112,12 @@ impl MdReport {
                 .iter()
                 .filter_map(|figure| figure.report.as_ref())
                 .flat_map(Report::diagnostics);
+            let excused = file
+                .figures
+                .iter()
+                .filter_map(|figure| figure.report.as_ref())
+                .map(|report| report.excused().len());
+            counts.excused = excused.fold(counts.excused, usize::saturating_add);
             for diagnostic in file.diagnostics.iter().chain(figures) {
                 match diagnostic.severity() {
                     Severity::Error => counts.error = counts.error.saturating_add(1),

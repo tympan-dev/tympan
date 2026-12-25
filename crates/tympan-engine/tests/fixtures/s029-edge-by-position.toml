@@ -1,0 +1,30 @@
+[figure]
+alt = "A book goes from the desk to the shelf, or to repair and then to the shelf."
+areas = "desk repair shelf"
+
+[box.desk]
+label = "Returns desk"
+
+[box.repair]
+label = "Repair"
+
+[box.shelf]
+label = "Shelf"
+
+[[edge]]
+from = "desk"
+to = "repair"
+
+[[edge]]
+from = "repair"
+to = "shelf"
+
+[[edge]]
+from = "desk"
+to = "shelf"
+via = [[196, 36], [350, 36]]
+
+[[allow]]
+code = "G006"
+items = ["edge[2]", "repair"]
+reason = "An example of naming by place."

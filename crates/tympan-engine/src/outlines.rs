@@ -5,8 +5,9 @@
 //! [vocabulary RFC, "Shapes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-vocabulary.md#shapes
 
 use tympan_kernel::Rect;
+use tympan_model::border::join;
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::drawing::{Drawing, OpKind};
+use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::figure::{BoxDecl, Figure};
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, Name};
@@ -31,11 +32,12 @@ fn named(figure: &Figure, kit: &Kit, name: &Name) -> BoxShape {
         .map_or(BoxShape::Rectangle, |decl| shape_of(kit, decl))
 }
 
-/// The placed figure with every shaped box drawn as its outline: what is judged and written.
+/// The placed figure with every shaped box drawn as its outline, and with no gap of a dashed
+/// border where a line ends: what is judged and written.
 #[must_use]
 pub fn dressed(figure: &Figure, kit: &Kit, placed: Placed) -> Placed {
     let drawing = placed.drawing();
-    let ops = drawing
+    let mut ops: Vec<Op> = drawing
         .ops
         .iter()
         .map(|op| {
@@ -44,6 +46,7 @@ pub fn dressed(figure: &Figure, kit: &Kit, placed: Placed) -> Placed {
                 rect,
                 fill: Some(fill),
                 stroke,
+                ref dash,
                 ..
             } = op.kind
                 && let Some(ItemRef::Box(name)) = placed.items().get(op.item)
@@ -56,12 +59,14 @@ pub fn dressed(figure: &Figure, kit: &Kit, placed: Placed) -> Placed {
                         unit: UNIT,
                         fill,
                         stroke,
+                        dash: dash.clone(),
                     };
                 }
             }
             op
         })
         .collect();
+    join(&mut ops);
     let drawing = Drawing {
         ops,
         ..drawing.clone()
@@ -184,7 +189,8 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
             let mut diagnostic = Diagnostic::new(
                 Code::G017,
                 format!(
-                    "edge[{n}] ends on the {} '{}' where its outline is not. {}",
+                    "edge '{}' ends on the {} '{}' where its outline is not. {}",
+                    figure.report_id(&ItemRef::Edge(n)),
                     shape.name(),
                     name.value.as_str(),
                     advice(shape, edge, port),

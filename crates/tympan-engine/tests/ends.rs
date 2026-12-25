@@ -80,7 +80,7 @@ fn end_labels_find_clear_places() {
 #[test]
 fn an_allow_can_name_an_end_label() {
     let allow =
-        "[[allow]]\ncode = \"G005\"\nitems = [\"edge[0].to_label\", \"a\"]\nreason = \"test\"\n";
+        "[[allow]]\ncode = \"G005\"\nitems = [\"a>b.to_label\", \"a\"]\nreason = \"test\"\n";
     assert_eq!(codes(&format!("{PORTS}\n{allow}")), ["A001"]);
 }
 
@@ -104,7 +104,7 @@ fn labels(source: &str) -> Vec<(String, f64, f64)> {
             let id = item["id"].as_str()?;
             let x = item["rect"]["x"].as_f64()?;
             let width = item["rect"]["width"].as_f64()?;
-            (id.starts_with("edge[") && id.ends_with("label")).then(|| (id.to_owned(), x, width))
+            (id.contains('>') && id.ends_with("label")).then(|| (id.to_owned(), x, width))
         })
         .collect()
 }

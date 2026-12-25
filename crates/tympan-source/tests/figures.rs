@@ -149,7 +149,7 @@ to = "a"
 
 [[allow]]
 code = "G008"
-items = ["back.label", "edge[1].mark"]
+items = ["back.label", "a>a.mark"]
 reason = "meant"
 
 [[allow]]

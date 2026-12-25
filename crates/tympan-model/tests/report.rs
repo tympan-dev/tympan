@@ -23,7 +23,8 @@ const GOLDEN: &str = r#"{
   },
   "counts": {
     "error": 1,
-    "warning": 0
+    "warning": 0,
+    "excused": 0
   },
   "diagnostics": [
     {
@@ -81,6 +82,7 @@ const GOLDEN: &str = r#"{
       ]
     }
   ],
+  "excused": [],
   "artifacts": []
 }"#;
 
@@ -272,6 +274,7 @@ fn absent_values_are_null_and_geometry_is_left_out() {
             role: "box",
             rect: Rect::new(1024, 0, 3072, 512).unwrap().into(),
             slot: None,
+            border: None,
         }],
         routes: Vec::new(),
         grids: Vec::new(),

@@ -244,13 +244,13 @@ fn an_edge_is_drawn_and_its_route_listed() {
     // its head.
     let routes = geometry["routes"].as_array().unwrap();
     assert_eq!(routes.len(), 1);
-    assert_eq!(routes[0]["id"], "edge[0]");
+    assert_eq!(routes[0]["id"], "a>b");
     let points = routes[0]["points"].as_array().unwrap();
     assert_eq!(points.len(), 2);
     assert_eq!(points[0][1], points[1][1]);
     let items = geometry["items"].as_array().unwrap();
     let of = |id: &str| items.iter().filter(|i| i["id"] == id).count();
-    assert_eq!((of("edge[0]"), of("edge[0].mark")), (1, 1));
+    assert_eq!((of("a>b"), of("a>b.mark")), (1, 1));
     let rect = |id: &str, field: &str| {
         let item = items.iter().find(|i| i["id"] == id).unwrap();
         item["rect"][field].as_f64().unwrap()
@@ -557,4 +557,65 @@ fn a_command_prints_its_help_and_succeeds() {
     assert_eq!(status, 2);
     let message = report["diagnostics"][0]["message"].as_str().unwrap();
     assert!(message.contains("an option of render"), "{message}");
+}
+
+/// What an exception excuses is in the text report: in its first line and in its body.
+#[test]
+fn the_text_report_says_what_was_excused() {
+    let arguments = ["check", "examples/overrides/allow.toml", "--format", "text"];
+    let said = text(&root(), &arguments);
+    let first = "examples/overrides/allow.toml: ok, 0 error(s), 0 warning(s), 1 excused, canvas";
+    assert!(said.starts_with(first), "{said}");
+    let entry = "\nexcused G003 box-overlap at examples/overrides/allow.toml:8:10\n  Box 'till'";
+    assert!(said.contains(entry), "{said}");
+    assert!(
+        said.ends_with("\n  reason: The two counters stand close on purpose.\n"),
+        "{said}"
+    );
+
+    let dir = scratch("excused-md");
+    let figure = fs::read_to_string(root().join("examples/overrides/allow.toml")).unwrap();
+    fs::write(dir.join("close.toml"), figure).unwrap();
+    fs::write(dir.join("page.md"), "<!-- tympan: close.toml -->\n").unwrap();
+    text(&dir, &["md", "render", "page.md"]);
+    let said = text(&dir, &["md", "check", "page.md", "--format", "text"]);
+    assert!(
+        said.starts_with("ok, 0 error(s), 0 warning(s), 1 excused\n"),
+        "{said}"
+    );
+    assert!(said.contains("\nexcused G003 box-overlap at "), "{said}");
+    assert!(
+        said.contains("reason: The two counters stand close on purpose."),
+        "{said}"
+    );
+}
+
+/// A figure with a meant crossing passes `--deny-warnings`, says so, and fails again when the
+/// crossing goes away.
+#[test]
+fn an_accepted_warning_passes_deny_warnings_until_it_goes_away() {
+    let dir = scratch("accepted");
+    let source = include_str!("../../tympan-engine/tests/fixtures/accept/w001.toml");
+    let (without, _) = source.split_once("[[allow]]").unwrap();
+    let parted = source.replace("oven   mixer", "mixer  oven");
+    let arguments = ["check", "f.toml", "--deny-warnings", "--format", "text"];
+    for (figure, status, first) in [
+        (
+            source,
+            0,
+            "f.toml: ok, 0 error(s), 0 warning(s), 1 excused, ",
+        ),
+        (without, 1, "f.toml: ok, 0 error(s), 1 warning(s), "),
+        (
+            parted.as_str(),
+            1,
+            "f.toml: failed, 1 error(s), 0 warning(s), ",
+        ),
+    ] {
+        fs::write(dir.join("f.toml"), figure).unwrap();
+        let (had, out) = tympan(&dir, &arguments);
+        let out = String::from_utf8(out).unwrap();
+        assert_eq!(had, status, "{out}");
+        assert!(out.starts_with(first), "{out}");
+    }
 }

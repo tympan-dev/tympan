@@ -249,6 +249,9 @@ pub(crate) struct Around<'m> {
     ys: Vec<i64>,
     /// The strip of the figure's title, which no route enters.
     title: Option<(i64, i64, i64, i64)>,
+    /// Where the route's own heads lie, if they are wider than it keeps from its boxes: only
+    /// its ends run there.
+    pub heads: Vec<(i64, i64, i64, i64)>,
     /// Where the figure's columns and rows start and end, for [`Around::measure`].
     columns: Vec<i64>,
     rows: Vec<i64>,
@@ -286,6 +289,7 @@ impl<'m> Around<'m> {
             xs: Vec::new(),
             ys: Vec::new(),
             title: None,
+            heads: Vec::new(),
             columns: Vec::new(),
             rows: Vec::new(),
             clear,
@@ -401,6 +405,7 @@ impl<'m> Around<'m> {
                 .map(|r| grown(r, self.clear))
                 .chain(self.headings.iter().map(|&h| grown(sides_of(h), 4 * 1024)))
                 .chain(self.title)
+                .chain(self.heads.iter().copied())
                 .collect(),
             walls: self.walls.clone(),
             routes: routes.to_vec(),

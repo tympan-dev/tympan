@@ -5,11 +5,11 @@ use std::num::NonZeroUsize;
 
 use tympan_model::diag::Code;
 use tympan_model::figure::{
-    AllowDecl, AllowedRule, BoxDecl, EdgeDecl, Fraction, Lane, Port, PortAt, Side,
+    AllowDecl, AllowedRule, BoxDecl, EdgeDecl, Fraction, Lane, Port, PortAt, Side, WarningAllow,
 };
 use tympan_model::geom::Point;
 use tympan_model::head::HeadKind;
-use tympan_model::id::{ItemRef, Name, RowPart};
+use tympan_model::id::{EdgeId, ItemRef, Name, RowPart};
 use tympan_model::span::{Located, Span};
 
 use crate::MAX_ITEMS;
@@ -17,7 +17,6 @@ use crate::boxes::{located_point, point};
 use crate::chart::named_in_a_chart;
 use crate::number;
 use crate::read::{Field, Table};
-use crate::refs;
 use crate::sink::{Sink, quote};
 
 const EDGE_KEYS: [&str; 18] = [
@@ -328,51 +327,53 @@ pub(crate) fn edge(
 }
 
 const ITEM_FORMS: &str = "a box id (also <id>.label, <id>.note, and of a table <id>.<row>, \
-                          <id>.<row>.type, <id>.<row>.keys, <id>.<row>.line), an edge id or edge[<n>] (also \
-                          .label, .from_label, .to_label, .mark), or figure.title";
+                          <id>.<row>.type, <id>.<row>.keys, <id>.<row>.line), an edge by its id \
+                          or its ends, as `desk>shelf` (also .label, .from_label, .to_label, \
+                          .mark), or figure.title";
 
-/// The item an `[[allow]]` names. A name that matches nothing is left for the check (A001).
-fn item(text: &str, ids: &BTreeMap<Name, usize>) -> Option<ItemRef> {
+/// The parts of an edge an exception may name after its id.
+const EDGE_PARTS: [&str; 4] = [".label", ".from_label", ".to_label", ".mark"];
+
+/// The item an `[[allow]]` names. A box that is not there is left for the check (A001).
+fn item(text: &str, edges: &BTreeMap<String, usize>) -> Option<ItemRef> {
     if text == "figure.title" {
         return Some(ItemRef::Figure);
+    }
+    if let Some(&n) = edges.get(text) {
+        return Some(ItemRef::Edge(n));
+    }
+    let of_an_edge = EDGE_PARTS.iter().find_map(|&part| {
+        let &n = edges.get(text.strip_suffix(part)?)?;
+        Some(match part {
+            ".label" => ItemRef::EdgeLabel(n),
+            ".from_label" => ItemRef::EndLabel(n, false),
+            ".to_label" => ItemRef::EndLabel(n, true),
+            _ => ItemRef::EdgeMark(n),
+        })
+    });
+    if of_an_edge.is_some() {
+        return of_an_edge;
     }
     let (base, part) = match text.split_once('.') {
         Some((base, part)) => (base, Some(part)),
         None => (text, None),
     };
-    let number = base
-        .strip_prefix("edge[")
-        .and_then(|rest| rest.strip_suffix(']'))
-        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-        .and_then(|n| n.parse::<usize>().ok());
-    let name = Name::new(base);
-    let edge = number.or_else(|| name.as_ref().and_then(|n| ids.get(n).copied()));
-    match (edge, part) {
-        (Some(n), None) => Some(ItemRef::Edge(n)),
-        (Some(n), Some("label")) => Some(ItemRef::EdgeLabel(n)),
-        (Some(n), Some("from_label")) => Some(ItemRef::EndLabel(n, false)),
-        (Some(n), Some("to_label")) => Some(ItemRef::EndLabel(n, true)),
-        (Some(n), Some("mark")) => Some(ItemRef::EdgeMark(n)),
-        (None, None) => name.map(ItemRef::Box),
-        (None, Some("label")) => name.map(ItemRef::BoxLabel),
-        (None, Some("note")) => name.map(ItemRef::BoxNote),
-        (Some(_) | None, Some(_)) => None,
+    let name = Name::new(base)?;
+    match part {
+        None => Some(ItemRef::Box(name)),
+        Some("label") => Some(ItemRef::BoxLabel(name)),
+        Some("note") => Some(ItemRef::BoxNote(name)),
+        Some(_) => None,
     }
 }
 
-/// The line of a row that refers to another, or its head, as a report names it.
-fn line_of_a_row(text: &str, edges: &[EdgeDecl]) -> Option<ItemRef> {
-    let (line, mark) = match text.strip_suffix(".mark") {
-        Some(line) => (line, true),
-        None => (text, false),
-    };
-    let mut all = edges.iter().enumerate().filter(|(_, edge)| edge.by_row);
-    let (n, _) = all.find(|&(n, edge)| refs::name_of(n, edge) == line)?;
-    Some(if mark {
-        ItemRef::EdgeMark(n)
-    } else {
-        ItemRef::Edge(n)
-    })
+/// `edge[3]` or `edge[3].label`, which names an edge by its place in the file: the place, and the
+/// part after it.
+pub(crate) fn by_position(text: &str) -> Option<(usize, &str)> {
+    let (number, part) = text.strip_prefix("edge[")?.split_once(']')?;
+    let digits = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    let part_of_an_edge = part.is_empty() || EDGE_PARTS.contains(&part);
+    (digits && part_of_an_edge).then(|| (number.parse().unwrap_or(usize::MAX), part))
 }
 
 /// A word of a table, as a report names it.
@@ -389,12 +390,36 @@ fn word_of_a_table(text: &str, boxes: &[BoxDecl]) -> Option<ItemRef> {
         .find(|item| item.to_string() == text)
 }
 
+/// The `[[edge]]` tables by their number in the file, each with its id where that is certain: the
+/// table was read, and either states an id or had every table above it read, since a table that was
+/// not read may be a twin of it. `numbers` are those of `edges`, the ones read, and `ids` theirs.
+pub(crate) fn by_number(
+    tables: usize,
+    numbers: &[usize],
+    edges: &[&EdgeDecl],
+    ids: &[EdgeId],
+) -> Vec<Option<String>> {
+    let mut known = vec![None; tables];
+    for (at, ((&n, edge), id)) in numbers.iter().zip(edges).zip(ids).enumerate() {
+        if let Some(slot) = known.get_mut(n)
+            && (at == n || edge.id.is_some())
+        {
+            *slot = Some(id.text.clone());
+        }
+    }
+    known
+}
+
 /// The things a figure's exceptions can name.
 #[derive(Clone, Copy)]
 pub(crate) enum Named<'a> {
-    /// A diagram's: edge ids and their numbers, the boxes, and the edges with those that rows
-    /// state.
-    Diagram(&'a BTreeMap<Name, usize>, &'a [BoxDecl], &'a [EdgeDecl]),
+    /// A diagram's: its `[[edge]]` tables, as [`by_number`] gives them; the ids of its edges,
+    /// with those that rows state, with their places; and the boxes.
+    Diagram(
+        &'a [Option<String>],
+        &'a BTreeMap<String, usize>,
+        &'a [BoxDecl],
+    ),
     /// A chart figure's, by the chart's id.
     Chart(&'a Name),
 }
@@ -420,10 +445,13 @@ fn allowed_items(
         .iter()
         .map(|element: &Field<'_, '_>| {
             let text = table.text(sink, element)?;
+            if by_its_place(sink, element, named, text) {
+                return None;
+            }
             let found = match named {
-                Named::Diagram(ids, boxes, edges) => item(text, ids)
-                    .or_else(|| word_of_a_table(text, boxes))
-                    .or_else(|| line_of_a_row(text, edges)),
+                Named::Diagram(_, edges, boxes) => {
+                    item(text, edges).or_else(|| word_of_a_table(text, boxes))
+                }
                 Named::Chart(chart) => named_in_a_chart(text, chart),
             };
             if found.is_none() {
@@ -449,18 +477,71 @@ fn allowed_items(
     items.into_iter().collect()
 }
 
+/// S029 for an item that names an edge of a diagram by its place.
+fn by_its_place(sink: &mut Sink, element: &Field<'_, '_>, named: Named<'_>, text: &str) -> bool {
+    let Named::Diagram(tables, ..) = named else {
+        return false;
+    };
+    let Some((n, part)) = by_position(text) else {
+        return false;
+    };
+    let id = tables.get(n).and_then(|id| id.as_deref());
+    let id = id.map(|id| format!("{id}{part}"));
+    let is = match (&id, tables.get(n)) {
+        (Some(id), _) => format!("; this edge is '{id}'"),
+        (None, Some(_)) => ": name it by its id, or by its ends as `from>to`".to_owned(),
+        (None, None) => "; there is no edge in that place".to_owned(),
+    };
+    let id = id.as_deref();
+    sink.error(
+        Code::S029,
+        id,
+        Some(&element.path),
+        element.node.span,
+        || {
+            format!(
+                "{} names an edge by its place in the file{is}.",
+                quote(text)
+            )
+        },
+    );
+    true
+}
+
 /// How a chart figure's things are written in an exception.
 const CHART_FORMS: &str = "a label as the report names it (`c.mark[0].label`, `c.y[2]`), a line \
                            (`c.series[0]`, `c.line[0]`, `c.band[0]`, `c.mark[0]`, or `c.y` for \
                            the gridlines), the chart's id or `figure.title`";
 
-/// One `[[allow]]`.
-pub(crate) fn allow(sink: &mut Sink, table: &Table<'_, '_>, named: Named<'_>) -> Option<AllowDecl> {
+/// One `[[allow]]` as read: of a geometry finding, which names things, or of a warning, which
+/// names the warning's subjects.
+pub(crate) enum Allowed {
+    Geometry(AllowDecl),
+    Warning(WarningAllow),
+}
+
+/// The `code` of an exception.
+#[derive(Clone, Copy)]
+enum Excusable {
+    Rule(AllowedRule),
+    Warning(Code),
+}
+
+/// `[[allow]]` number `n`. `cannot` says why a warning of a code cannot be accepted in this
+/// figure, when it cannot.
+pub(crate) fn allow(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    n: usize,
+    named: Named<'_>,
+    cannot: &dyn Fn(Code) -> Option<&'static str>,
+) -> Option<Allowed> {
     table.known_keys(sink, &["code", "items", "reason"], |_, _| None);
-    let codes = match named {
+    let geometry = match named {
         Named::Diagram(..) => "one of the geometry codes G001 to G009",
         Named::Chart(_) => "one of the geometry codes G001, G002, G004, G005 and G013",
     };
+    let codes = format!("{geometry}, or the code of a warning");
     let missing = |sink: &mut Sink, key: &str, what: &str| {
         let path = table.path_of(key);
         let span: Span = table.span;
@@ -468,23 +549,36 @@ pub(crate) fn allow(sink: &mut Sink, table: &Table<'_, '_>, named: Named<'_>) ->
             format!("{} needs `{key}`: {what}.", table.path)
         });
     };
-    let rule = match table.get("code") {
+    // The items of a warning that is refused are a warning's all the same, and are not read as a
+    // geometry exception's.
+    let mut refused_warning = false;
+    let code = match table.get("code") {
         None => {
-            missing(sink, "code", codes);
+            missing(sink, "code", &codes);
             None
         }
         Some(field) => table.text(sink, &field).and_then(|text| {
-            let rule = Code::parse(text).and_then(AllowedRule::from_code);
-            if rule.is_none() {
+            let warning = Code::parse(text).filter(|c| c.warning_items().is_some());
+            let excusable = match warning {
+                Some(code) => Some(Excusable::Warning(code)),
+                None => Code::parse(text)
+                    .and_then(AllowedRule::from_code)
+                    .map(Excusable::Rule),
+            };
+            let why = warning.and_then(cannot);
+            refused_warning = why.is_some();
+            if excusable.is_none() || why.is_some() {
                 table.error(sink, Code::S015, &field, || {
+                    let must = why.map_or_else(|| format!("it must be {codes}"), str::to_owned);
                     format!(
-                        "{} = {} cannot be excused; it must be {codes}.",
+                        "{} = {} cannot be excused; {must}.",
                         field.path,
                         quote(text)
                     )
                 });
+                return None;
             }
-            Some(Located::new(rule?, field.node.span, field.path))
+            Some(Located::new(excusable?, field.node.span, field.path))
         }),
     };
     let why = "why the exception is right";
@@ -500,12 +594,79 @@ pub(crate) fn allow(sink: &mut Sink, table: &Table<'_, '_>, named: Named<'_>) ->
             format!("{} is empty; say {why}.", field.path)
         });
     }
+    if refused_warning {
+        return None;
+    }
+    if let Some(Located {
+        value: Excusable::Warning(warning),
+        span,
+        path,
+    }) = code
+    {
+        let items = warning_subjects(sink, table, named, warning);
+        return Some(Allowed::Warning(WarningAllow {
+            index: n,
+            span: table.span,
+            code: Located::new(warning, span, path),
+            items: items?,
+            reason: reason?,
+        }));
+    }
     let mut items = allowed_items(sink, table, named)?.into_iter();
-    Some(AllowDecl {
+    let rule = code.and_then(|c| match c.value {
+        Excusable::Rule(rule) => Some(Located::new(rule, c.span, c.path)),
+        Excusable::Warning(_) => None,
+    });
+    Some(Allowed::Geometry(AllowDecl {
+        index: n,
         span: table.span,
         rule: rule?,
         first: items.next()?,
         second: items.next(),
         reason: reason?,
-    })
+    }))
+}
+
+/// The `items` of an exception for a warning: all of the warning's subjects, as many as its code
+/// has, each by the id or the path the report gives it.
+fn warning_subjects(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    named: Named<'_>,
+    code: Code,
+) -> Option<Vec<Located<String>>> {
+    let (count, what) = code.warning_items()?;
+    let takes = match count {
+        1 => "one",
+        2 => "two",
+        _ => "three",
+    };
+    let field = table.require(sink, "items", what)?;
+    let elements = table.array(sink, &field, "an array of strings")?;
+    if elements.len() != count {
+        table.error(sink, Code::S015, &field, || {
+            let had = elements.len();
+            let entries = if had == 1 { "entry" } else { "entries" };
+            format!(
+                "{} has {had} {entries}; {code} takes {takes}: {what}.",
+                field.path
+            )
+        });
+        return None;
+    }
+    let items: Vec<_> = elements
+        .iter()
+        .map(|element: &Field<'_, '_>| {
+            let text = table.text(sink, element)?;
+            if by_its_place(sink, element, named, text) {
+                return None;
+            }
+            Some(Located::new(
+                text.to_owned(),
+                element.node.span,
+                element.path.clone(),
+            ))
+        })
+        .collect();
+    items.into_iter().collect()
 }

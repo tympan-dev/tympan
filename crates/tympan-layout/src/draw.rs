@@ -1,6 +1,7 @@
 //! The drawing entries, with kit roles resolved to colours.
 
 use tympan_kernel::Rect;
+use tympan_model::border::Broken;
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::geom::Point;
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Rgb8, Stroke, Symbol};
@@ -20,6 +21,7 @@ pub(crate) fn frame(item: usize, rect: Rect, style: &BoxStyle, color: ColorRole)
                 color: color.line,
                 width: style.stroke,
             }),
+            dash: Broken::of(style.dash),
         },
     }
 }

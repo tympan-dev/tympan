@@ -11,8 +11,9 @@ use tympan_model::diag::{Code, Diagnostic, Location, Subject};
 use tympan_model::geom::{Insets, Point, Rect};
 use tympan_model::id::Name;
 use tympan_model::kit::{
-    ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, MathFace,
-    Moved, Ports, Rgb8, SequenceStyle, Spacing, Symbol, TableStyle, TextRoles, TextStyle,
+    ArrowHead, BorderStyle, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit,
+    KitParts, MathFace, Moved, Ports, Rgb8, SequenceStyle, Spacing, Symbol, TableStyle, TextRoles,
+    TextStyle,
 };
 use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
@@ -719,6 +720,7 @@ fn box_style(faults: &mut Faults, node: Node<'_>) -> Option<BoxSpec> {
         style: BoxStyle {
             radius: radius?,
             stroke: stroke?,
+            dash: None,
             padding: padding?,
             color: None,
             heading_gap: heading_gap?,
@@ -790,6 +792,20 @@ fn dash(faults: &mut Faults, node: Node<'_>) -> Option<Option<(i32, i32)>> {
     let on = length_of(faults, &path, "dash", on, 1);
     let off = length_of(faults, &path, "dash", off, 1);
     Some(Some((on?, off?)))
+}
+
+/// `[border.<name>]`: what a box's `border` makes of the border of its style.
+fn border_style(faults: &mut Faults, node: Node<'_>) -> Option<BorderStyle> {
+    node.only(faults, &["stroke", "dash"]);
+    let dash = dash(faults, node);
+    let stroke = match node.table.get("stroke") {
+        Some(_) => node.length(faults, "stroke", 1).map(Some),
+        None => Some(None),
+    };
+    Some(BorderStyle {
+        stroke: stroke?,
+        dash: dash?,
+    })
 }
 
 fn edge_style(faults: &mut Faults, node: Node<'_>) -> Option<EdgeStyle> {
@@ -1690,6 +1706,7 @@ fn parts(
             "text",
             "box",
             "edge",
+            "border",
             "spacing",
             "sequence",
             "table",
@@ -1714,6 +1731,7 @@ fn parts(
         text_style(faults, node, &fonts)
     });
     let boxes = styles(faults, root, "box", &["plain", "container"], box_style);
+    let borders = styles(faults, root, "border", &[], border_style);
     let edges = styles(faults, root, "edge", &["default"], edge_style);
     let spacing = root.child(faults, "spacing").and_then(|table| {
         spacing(
@@ -1845,6 +1863,7 @@ fn parts(
         plain,
         container,
         box_styles: named(boxes),
+        borders: named(borders?),
         edge,
         edge_styles: named(edges),
         symbols: symbols?,

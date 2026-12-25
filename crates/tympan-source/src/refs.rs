@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use tympan_model::diag::Code;
 use tympan_model::figure::EdgeDecl;
 use tympan_model::head::HeadKind;
-use tympan_model::id::{ItemRef, Name, RowPart};
+use tympan_model::id::{Name, edge_ids};
 use tympan_model::near::closest;
 use tympan_model::span::{Located, Span};
 use tympan_model::table::{Row, Table};
@@ -52,19 +52,6 @@ pub(crate) fn stated(id: &Name, table: &Table) -> Vec<EdgeDecl> {
     table.rows().filter_map(edge).collect()
 }
 
-/// What a report calls an edge before there is a figure to ask: `edge[3]`, its own id, or
-/// `loan.member_id.line`.
-pub(crate) fn name_of(number: usize, edge: &EdgeDecl) -> String {
-    match (&edge.id, &edge.from_row) {
-        (Some(id), _) => id.value.to_string(),
-        (None, Some(row)) if edge.by_row => {
-            let row = ItemRef::Row(edge.from.value.clone(), row.value.clone(), RowPart::Name);
-            format!("{row}.line")
-        }
-        (None, _) => format!("edge[{number}]"),
-    }
-}
-
 /// Whether an end names a row of a box that is there. A box that is not there is reported
 /// itself, and of a table that is refused nothing is known.
 fn missing<'a>(
@@ -80,7 +67,7 @@ fn missing<'a>(
 
 /// Reports what only the whole figure shows of its rows: an end at a row that is not there
 /// (S028), a reference stated by `->` and again by an edge (S011), and a row joined to itself.
-/// `edges` come with the numbers their messages give.
+/// `edges` come with the numbers of their tables.
 pub(crate) fn check(
     sink: &mut Sink,
     repairs: &mut Vec<Repair>,
@@ -88,8 +75,9 @@ pub(crate) fn check(
     tables: &Tables<'_>,
     edges: &[(usize, &EdgeDecl)],
 ) {
-    for &(number, edge) in edges {
-        let id = name_of(number, edge);
+    let ids = edge_ids(edges.iter().map(|&(_, edge)| edge));
+    for (&(_, edge), id) in edges.iter().zip(ids) {
+        let id = id.text;
         for (end, row) in [(&edge.from, &edge.from_row), (&edge.to, &edge.to_row)] {
             if let Some(row) = row
                 && let Some(table) = missing(sink, tables, end, &row.value)

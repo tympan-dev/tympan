@@ -1,0 +1,52 @@
+# The built-in kit in one typeface that drawing apps have, for a figure drawn again from its plan
+# (`tympan check FIGURE --plan`). Arimo has the widths of Arial and of Liberation Sans, so words
+# take the room in an app set in any of the three that Tympan gave them here.
+#
+# Two weights, 400 and 700: Arial has no others, and at a weight between them the widths differ.
+#
+# No kerning: not every app kerns, and words set without it are nearly always the wider.
+#
+# Sizes. A browser on Linux may round the width of each letter to a whole pixel. At 14 and 24
+# most letters round up, and a line of words grows by up to 4 pixels; at 15, 17 and 26 they do
+# not. No size of the headings rounds as well; 12 is the built-in kit's.
+kit = 1
+name = "arimo"
+extends = "tympan"
+
+[font.arimo]
+file = "fonts/Arimo-Variable.ttf"
+sha256 = "e43898b143ec826ac8cb4034816458a7047fbe0836558de2a1f8c6223ae3e0ca"
+
+[text.title]
+font = "arimo"
+size = 26
+weight = 700
+tracking = 0
+features = ["kern=0"]
+
+[text.box]
+font = "arimo"
+size = 17
+weight = 700
+features = ["kern=0"]
+
+[text.note]
+font = "arimo"
+size = 15
+weight = 400
+tracking = 0
+features = ["kern=0"]
+
+[text.edge]
+font = "arimo"
+size = 15
+weight = 400
+tracking = 0
+features = ["kern=0"]
+
+[text.group]
+font = "arimo"
+size = 12
+weight = 700
+tracking = 0
+features = ["kern=0"]

@@ -1,0 +1,30 @@
+[figure]
+areas = """
+rain  care
+.     care
+"""
+
+[box.rain]
+label = "Rain butt"
+align = ["center", "start"]
+
+[box.care]
+label = "Care"
+areas = """
+water
+weed
+"""
+[box.water]
+label = "Watering"
+[box.weed]
+label = "Weeding"
+
+[[edge]]
+from = "rain"
+to = "water"
+label = "feeds"
+
+[[allow]]
+code = "W006"
+items = ["rain>water"]
+reason = "Meant, for this test."

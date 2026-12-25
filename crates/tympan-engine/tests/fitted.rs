@@ -17,7 +17,7 @@ const FERRY: &str = include_str!("../../../gallery/tympan/10-ferry-terminal.toml
 
 /// Labels without a descender, with the height of their lowercase in units: an edge label of 14
 /// units, whose cut for small sizes has it at 0.513 of the em, and a box label of 17 at 0.501.
-const LABELS: [(&str, f64); 2] = [("edge[7].label", 7.18), ("kiosk.label", 8.52)];
+const LABELS: [(&str, f64); 2] = [("bookings>deck.label", 7.18), ("kiosk.label", 8.52)];
 
 /// The ink of each row of pixels of a label, from the first that has any to the last.
 fn rows(image: &Image, (x0, y0, x1, y1): (usize, usize, usize, usize)) -> Vec<f64> {
@@ -59,7 +59,7 @@ fn flat_letters_fill_their_top_row_at_every_size() {
         for width in widths {
             let outcome = made(FLAT, theme, Some(width), 1);
             let image = Image::of(&outcome);
-            for id in ["figure.title", "a.label", "b.label", "edge[0].label"] {
+            for id in ["figure.title", "a.label", "b.label", "a>b.label"] {
                 let rows = rows(&image, region(&outcome, &image, id));
                 assert!(
                     rows[0] >= 0.95 * rows[1],

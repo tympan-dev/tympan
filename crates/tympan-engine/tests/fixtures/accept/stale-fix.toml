@@ -1,0 +1,25 @@
+[figure]
+alt = "Orders go from the till to the kitchen."
+areas = "till kitchen bar"
+column_gap = 16
+
+[box.till]
+label = "Till"
+
+[box.kitchen]
+label = "Kitchen"
+offset = [-8, 0]
+
+[box.bar]
+label = "Bar"
+offset = [-16, 0]
+
+[[edge]]
+from = "till"
+to = "kitchen"
+label = "order"
+
+[[allow]]
+code = "G003"
+items = ["till", "kitchen"]
+reason = "meant"
