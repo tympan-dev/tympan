@@ -26,7 +26,7 @@
         "type": "object",
         "properties": {
           "code": {
-            "description": "G001 to G009, in a figure with a chart G001, G002, G004, G005 or G013; or a warning, W001 to W020",
+            "description": "G001 to G009, in a figure with a chart G001, G002, G004, G005 or G013, in a timeline none; or a warning, W001 to W021",
             "type": "string"
           },
           "items": {

@@ -424,6 +424,8 @@ pub(crate) enum Named<'a> {
     ),
     /// A chart figure's, by the chart's id.
     Chart(&'a Name),
+    /// A timeline's: only its warnings are accepted, and those name their subjects.
+    Timeline,
 }
 
 fn allowed_items(
@@ -455,6 +457,7 @@ fn allowed_items(
                     item(text, edges).or_else(|| word_of_a_table(text, boxes))
                 }
                 Named::Chart(chart) => named_in_a_chart(text, chart),
+                Named::Timeline => None,
             };
             if found.is_none() {
                 table.error(sink, Code::S013, element, || {
@@ -465,6 +468,7 @@ fn allowed_items(
                         match named {
                             Named::Diagram(..) => ITEM_FORMS,
                             Named::Chart(_) => CHART_FORMS,
+                            Named::Timeline => "the subjects of a warning",
                         }
                     )
                 });
@@ -539,11 +543,13 @@ pub(crate) fn allow(
     cannot: &dyn Fn(Code) -> Option<&'static str>,
 ) -> Option<Allowed> {
     table.known_keys(sink, &["code", "items", "reason"], |_, _| None);
-    let geometry = match named {
-        Named::Diagram(..) => "one of the geometry codes G001 to G009",
-        Named::Chart(_) => "one of the geometry codes G001, G002, G004, G005 and G013",
+    let codes = match named {
+        Named::Diagram(..) => "one of the geometry codes G001 to G009, or the code of a warning",
+        Named::Chart(_) => {
+            "one of the geometry codes G001, G002, G004, G005 and G013, or the code of a warning"
+        }
+        Named::Timeline => "the code of a warning, since an error of a timeline is not excused",
     };
-    let codes = format!("{geometry}, or the code of a warning");
     let missing = |sink: &mut Sink, key: &str, what: &str| {
         let path = table.path_of(key);
         let span: Span = table.span;
@@ -556,13 +562,14 @@ pub(crate) fn allow(
     let mut refused_warning = false;
     let code = match table.get("code") {
         None => {
-            missing(sink, "code", &codes);
+            missing(sink, "code", codes);
             None
         }
         Some(field) => table.text(sink, &field).and_then(|text| {
             let warning = Code::parse(text).filter(|c| c.warning_items().is_some());
             let excusable = match warning {
                 Some(code) => Some(Excusable::Warning(code)),
+                None if matches!(named, Named::Timeline) => None,
                 None => Code::parse(text)
                     .and_then(AllowedRule::from_code)
                     .map(Excusable::Rule),
@@ -613,6 +620,11 @@ pub(crate) fn allow(
             items: items?,
             reason: reason?,
         }));
+    }
+    // Which items a warning has is known by its code, and here there is none.
+    if matches!(named, Named::Timeline) {
+        table.require(sink, "items", "the subjects of the warning")?;
+        return None;
     }
     let mut items = allowed_items(sink, table, named)?.into_iter();
     let rule = code.and_then(|c| match c.value {
