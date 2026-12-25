@@ -16,8 +16,9 @@ use crate::support::{generate, parallel, passing, setting};
 use tympan_engine::{KitFiles, Want};
 use tympan_export::{per_metre, png, png_at, size, snapped, snapped_scene};
 use tympan_kernel::{Role, Scene};
+use tympan_model::border::Broken;
 use tympan_model::chart::Kind;
-use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::drawing::{Dash, Drawing, Op, OpKind};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape};
 use tympan_model::text::{Outlines, Part, Run};
@@ -145,6 +146,25 @@ fn moved(command: PathCommand, place: impl Fn(Point) -> Point) -> PathCommand {
     }
 }
 
+/// The pattern of a border `ZOOM` times as large, its lines' ends moved as the entry is.
+fn broken(border: &Broken, from: (i32, i32)) -> Broken {
+    let rect = |r: &Rect| Rect {
+        x0: r.x0 * ZOOM - from.0,
+        y0: r.y0 * ZOOM - from.1,
+        x1: r.x1 * ZOOM - from.0,
+        y1: r.y1 * ZOOM - from.1,
+    };
+    Broken {
+        dash: Dash {
+            on: border.dash.on * ZOOM,
+            off: border.dash.off * ZOOM,
+            grid: border.dash.grid * ZOOM,
+        },
+        ends: border.ends.iter().map(rect).collect(),
+        solid_to: border.solid_to.map(|y| y * ZOOM - from.1),
+    }
+}
+
 /// An entry `ZOOM` times as large, moved so that `from` is the origin.
 fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
     let at = |p: Point| Point {
@@ -161,6 +181,7 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
             radius,
             fill,
             stroke,
+            dash,
         } => OpKind::Rect {
             rect: Rect {
                 x0: rect.x0 * ZOOM - from.0,
@@ -174,6 +195,7 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
                 s.width *= ZOOM;
                 s
             }),
+            dash: dash.as_ref().map(|b| broken(b, from)),
         },
         OpKind::Route {
             points,
@@ -203,6 +225,7 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
             unit,
             fill,
             stroke,
+            dash,
         } => OpKind::Outline {
             rect: Rect {
                 x0: rect.x0 * ZOOM - from.0,
@@ -217,6 +240,7 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
                 s.width *= ZOOM;
                 s
             }),
+            dash: dash.as_ref().map(|b| broken(b, from)),
         },
         OpKind::Head {
             kind,
@@ -290,7 +314,7 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
             width: width * ZOOM,
             color: *color,
             group: *group,
-            dash: dash.map(|d| tympan_model::drawing::Dash {
+            dash: dash.map(|d| Dash {
                 on: d.on * ZOOM,
                 off: d.off * ZOOM,
                 grid: d.grid * ZOOM,

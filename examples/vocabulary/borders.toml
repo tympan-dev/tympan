@@ -1,0 +1,200 @@
+# Dashed, dotted and thick borders on every kind of box, with lines ending on them (#321).
+[figure]
+title = "Three borders"
+alt = "For each border, a plain box leads to a store, a question, a yard of two beds and a table."
+areas = """
+dashed_plain dashed_store dashed_ask dashed_yard dashed_list
+dotted_plain dotted_store dotted_ask dotted_yard dotted_list
+thick_plain thick_store thick_ask thick_yard thick_list
+"""
+
+[box.dashed_plain]
+label = "Dashed"
+border = "dashed"
+color = "orange"
+[box.dashed_store]
+label = "Seeds"
+shape = "cylinder"
+border = "dashed"
+color = "orange"
+[box.dashed_ask]
+label = "Frost?"
+shape = "diamond"
+border = "dashed"
+color = "orange"
+[box.dashed_yard]
+label = "Yard"
+border = "dashed"
+color = "orange"
+areas = "dashed_bed"
+[box.dashed_bed]
+label = "Bed"
+border = "dashed"
+[box.dashed_list]
+label = "sowings"
+border = "dashed"
+color = "orange"
+table = '''
+id: integer PK
+bed: text
+'''
+
+[box.dotted_plain]
+label = "Dotted"
+border = "dotted"
+color = "iris"
+[box.dotted_store]
+label = "Seeds"
+shape = "cylinder"
+border = "dotted"
+color = "iris"
+[box.dotted_ask]
+label = "Frost?"
+shape = "diamond"
+border = "dotted"
+color = "iris"
+[box.dotted_yard]
+label = "Yard"
+border = "dotted"
+color = "iris"
+areas = "dotted_bed"
+[box.dotted_bed]
+label = "Bed"
+border = "dotted"
+[box.dotted_list]
+label = "sowings"
+border = "dotted"
+color = "iris"
+table = '''
+id: integer PK
+bed: text
+'''
+
+[box.thick_plain]
+label = "Thick"
+border = "thick"
+color = "jade"
+[box.thick_store]
+label = "Seeds"
+shape = "cylinder"
+border = "thick"
+color = "jade"
+[box.thick_ask]
+label = "Frost?"
+shape = "diamond"
+border = "thick"
+color = "jade"
+[box.thick_yard]
+label = "Yard"
+border = "thick"
+color = "jade"
+areas = "thick_bed"
+[box.thick_bed]
+label = "Bed"
+border = "thick"
+[box.thick_list]
+label = "sowings"
+border = "thick"
+color = "jade"
+table = '''
+id: integer PK
+bed: text
+'''
+
+[[edge]]
+from = "dashed_plain"
+to = "dashed_store"
+
+[[edge]]
+from = "dashed_store"
+to = "dashed_ask"
+
+[[edge]]
+from = "dashed_ask"
+to = "dashed_yard"
+
+[[edge]]
+from = "dashed_yard"
+to = "dashed_list.bed"
+
+[[edge]]
+from = "dotted_plain"
+to = "dotted_store"
+
+[[edge]]
+from = "dotted_store"
+to = "dotted_ask"
+
+[[edge]]
+from = "dotted_ask"
+to = "dotted_yard"
+
+[[edge]]
+from = "dotted_yard"
+to = "dotted_list.bed"
+
+[[edge]]
+from = "thick_plain"
+to = "thick_store"
+
+[[edge]]
+from = "thick_store"
+to = "thick_ask"
+
+[[edge]]
+from = "thick_ask"
+to = "thick_yard"
+
+[[edge]]
+from = "thick_yard"
+to = "thick_list.bed"
+
+[[edge]]
+from = "dashed_plain"
+to = "dotted_plain"
+from_head = "none"
+
+[[edge]]
+from = "dashed_store"
+to = "dotted_store"
+from_head = "open"
+
+[[edge]]
+from = "dashed_ask"
+to = "dotted_ask"
+from_head = "none"
+
+[[edge]]
+from = "dashed_yard"
+to = "dotted_yard"
+from_head = "open"
+
+[[edge]]
+from = "dashed_list"
+to = "dotted_list"
+from_head = "none"
+
+[[edge]]
+from = "dotted_plain"
+to = "thick_plain"
+from_head = "none"
+
+[[edge]]
+from = "dotted_store"
+to = "thick_store"
+from_head = "open"
+
+[[edge]]
+from = "dotted_ask"
+to = "thick_ask"
+from_head = "none"
+
+[[edge]]
+from = "dotted_yard"
+to = "thick_yard"
+from_head = "open"
+
+[[edge]]
+from = "dotted_list"
+to = "thick_list"
+from_head = "none"

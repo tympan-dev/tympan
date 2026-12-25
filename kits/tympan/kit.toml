@@ -179,6 +179,16 @@ radius = 0
 stroke = 1
 padding = [6, 8, 6, 8]
 
+# A border of any box, by `border = "..."`. Absent, `stroke` is the box style's own.
+[border.dashed]
+dash = [6, 4]
+
+[border.dotted]
+dash = [2, 3]
+
+[border.thick]
+stroke = 2.5
+
 [edge.default]
 stroke = 2
 corner = 8

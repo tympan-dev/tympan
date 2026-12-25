@@ -106,6 +106,7 @@ fn a_border_is_solid_pixels_of_one_colour_with_nothing_beside_it() {
                 color: INK,
                 width: 2 * PX,
             }),
+            dash: None,
         }],
     ));
     let column: Vec<Rgb8> = (2..8).map(|y| image.at(20, y)).collect();
@@ -310,6 +311,7 @@ fn equal_strokes_stay_equal() {
             color: INK,
             width: 1536,
         }),
+        dash: None,
     };
     let source = drawing(
         200_000,
@@ -516,6 +518,7 @@ fn what_parts_is_cut_out_and_not_painted() {
         radius: 0,
         fill: Some(FILL),
         stroke: None,
+        dash: None,
     };
     let mut parted = drawing(20 * PX, 20 * PX, vec![ground, dot(8, PAPER), dot(4, INK)]);
     let at = |(wide, all): &(usize, Vec<[u8; 4]>), x: usize| all[10 * wide + x];

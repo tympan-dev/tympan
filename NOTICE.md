@@ -11,6 +11,7 @@ that adds the material.
 | Noto Sans Math, a subset made with fontTools' `pyftsubset`; compiled into the binary | `kits/tympan/fonts/NotoSansMath-subset.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/NotoSansMath-OFL.txt` |
 | DM Sans, variable font file (`DMSans[opsz,wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/DMSans-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/DMSans-OFL.txt` |
 | Space Grotesk, variable font file (`SpaceGrotesk[wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/SpaceGrotesk-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/SpaceGrotesk-OFL.txt` |
+| Arimo, variable font file (`Arimo[wght].ttf`), unmodified, from google/fonts at `d7b3b07`; in the repository only, not in the binary | `kits/arimo/fonts/Arimo-Variable.ttf` | SIL Open Font License 1.1, `kits/arimo/fonts/Arimo-OFL.txt` |
 | musl's copyright notice; musl is linked into the released static binary | `licenses/musl-COPYRIGHT` | MIT, `licenses/musl-COPYRIGHT` |
 | `dlmalloc`, the Rust port of Doug Lea's public-domain allocator; linked into the released static binary | `licenses/dlmalloc-LICENSE-MIT` | MIT or Apache-2.0, taken under MIT, `licenses/dlmalloc-LICENSE-MIT` |
 

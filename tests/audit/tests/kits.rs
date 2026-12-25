@@ -292,6 +292,14 @@ const FIXED: &[(u32, &str, &str)] = &[
         "[text.box]\nsize = 4.375\nline_height = 3.5\n",
         "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"f\u{30c}\\nOrchard\\nJar\"\n",
     ),
+    // A head wider than its box covered the run that led round to it.
+    (
+        305,
+        "[edge.default]\nstroke = 7\ncorner = 0\nhead_width = 12\n",
+        "[figure]\nareas = \"\"\"\nb0 b1\n. .\n. .\n\"\"\"\n[box.b0]\nlabel = \"a\"\n\
+         [box.b1]\nlabel = \"Internationalisation\"\n[[edge]]\nfrom = \"b1\"\nto = \"b0\"\n\
+         lane = \"left\"\nfrom_port = \"s:3/4\"\n",
+    ),
 ];
 
 #[test]

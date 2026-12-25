@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use tympan_kit::{Builtin, KIT_FILE, KitFiles, builtin, resolve};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::id::Name;
-use tympan_model::kit::{ArrowHead, ColorRole, FontId, Kit, Rgb8, TextStyle};
+use tympan_model::kit::{ArrowHead, BorderStyle, ColorRole, FontId, Kit, Rgb8, TextStyle};
 
 /// One scene unit in sub-units.
 const U: i32 = 1024;
@@ -872,4 +872,57 @@ fn k005_a_table_that_would_leave_the_grid() {
         let found: Vec<_> = faults.iter().map(summary).collect();
         assert_eq!(found, [at(Code::K005, &format!("table.{key}"))], "{line}");
     }
+}
+
+// ---------------------------------------------------------------- [border.<name>]
+
+#[test]
+fn a_kit_restates_a_border_and_adds_its_own() {
+    let own = BorderStyle {
+        stroke: Some(U / 2),
+        dash: Some((8 * U, 2 * U)),
+    };
+    let kit = written("[border.fine]\nstroke = 0.5\ndash = [8, 2]\n[border.dashed]\nstroke = 2\n")
+        .expect("a kit");
+    assert_eq!(kit.border("fine"), Some(own));
+    // The key the kit leaves out is the built-in one's.
+    let dashed = kit.border("dashed").expect("dashed");
+    assert_eq!(
+        (dashed.stroke, dashed.dash),
+        (Some(2 * U), Some((6 * U, 4 * U)))
+    );
+    assert_eq!(kit.border("thick").and_then(|b| b.stroke), Some(5 * U / 2));
+    let names: Vec<&str> = kit.border_names().collect();
+    assert_eq!(names, ["dashed", "dotted", "fine", "thick"]);
+    let on = own.on(&kit.plain);
+    assert_eq!(
+        (on.stroke, on.dash, on.radius),
+        (U / 2, own.dash, kit.plain.radius)
+    );
+}
+
+#[test]
+fn k005_a_border_that_is_none() {
+    for (line, key) in [
+        ("stroke = 0", "stroke"),
+        ("dash = [6, 0]", "dash"),
+        ("dash = [6]", "dash"),
+        ("color = \"red\"", "color"),
+    ] {
+        let found = written(&format!("[border.odd]\n{line}\n")).expect_err(line);
+        let summary: Vec<_> = found.iter().map(summary).collect();
+        assert_eq!(
+            summary,
+            [at(Code::K005, &format!("border.odd.{key}"))],
+            "{line}"
+        );
+    }
+}
+
+/// The built-in `thick` is thinner than this style's own border, and round enough inside to reach
+/// into its padding. The kit was good before it had borders, and still is: a figure is judged.
+#[test]
+fn a_border_a_style_would_be_too_round_under_does_not_refuse_the_kit() {
+    let bold = "[box.bold]\nradius = 40\nstroke = 10\npadding = [9, 9]\n";
+    assert!(written(bold).is_ok());
 }
