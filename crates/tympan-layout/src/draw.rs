@@ -3,7 +3,7 @@
 use tympan_kernel::Rect;
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::geom::Point;
-use tympan_model::kit::{BoxStyle, ColorRole, Kit, Paint, Rgb8, Shape, Stop, Stroke, Symbol, Tone};
+use tympan_model::kit::{BoxStyle, ColorRole, Kit, Rgb8, Stroke, Symbol};
 use tympan_model::text::Line;
 
 use crate::block::to_i32;
@@ -45,40 +45,7 @@ pub(crate) fn symbol(
     color: ColorRole,
     kit: &Kit,
 ) -> Op {
-    let tone = |tone: &Tone| match *tone {
-        Tone::Fill => color.fill,
-        Tone::Line => color.line,
-        Tone::Text => color.text,
-        Tone::Paper => kit.paper,
-        Tone::Ink => kit.ink,
-        Tone::Fixed(fixed) => fixed,
-    };
-    let paint = |paint: &Paint<Tone>| match paint {
-        Paint::Solid(t) => Paint::Solid(tone(t)),
-        Paint::Linear { from, to, stops } => Paint::Linear {
-            from: *from,
-            to: *to,
-            stops: stops
-                .iter()
-                .map(|stop| Stop {
-                    at: stop.at,
-                    color: tone(&stop.color),
-                })
-                .collect(),
-        },
-    };
-    let shapes = symbol
-        .shapes
-        .iter()
-        .map(|shape| Shape {
-            path: shape.path.clone(),
-            fill: shape.fill.as_ref().map(paint),
-            stroke: shape.stroke.map(|s| Stroke {
-                color: tone(&s.color),
-                width: s.width,
-            }),
-        })
-        .collect();
+    let shapes = symbol.painted(color, kit.paper, kit.ink);
     Op {
         item,
         kind: OpKind::Symbol {

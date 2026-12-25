@@ -1,7 +1,8 @@
 //! W018: a line that crowds words which are not its own. Words that belong to no line, the
 //! figure's title and a container's heading, keep the kit's clearance from every line. An edge's
 //! labels keep any other line farther than their own, since a reader gives words to the nearest
-//! line. Words inside a box stand behind its border, and a chart's words are not looked at.
+//! line. Words inside a box stand behind its border, and the words of a chart or of a sequence's
+//! steps are not looked at.
 
 use tympan_kernel::{Rect, Role};
 use tympan_layout::near::{distance, near, squared};
@@ -64,7 +65,12 @@ fn words(figure: &Figure, item: &ItemRef) -> Option<ItemRef> {
     match item {
         ItemRef::Figure | ItemRef::EdgeLabel(_) | ItemRef::EndLabel(..) => Some(item.clone()),
         ItemRef::Box(name) | ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) => heading(name),
-        ItemRef::Row(..) | ItemRef::Edge(_) | ItemRef::EdgeMark(_) | ItemRef::Chart(..) => None,
+        ItemRef::Row(..)
+        | ItemRef::Edge(_)
+        | ItemRef::EdgeMark(_)
+        | ItemRef::Chart(..)
+        | ItemRef::Step(_)
+        | ItemRef::Sequence => None,
     }
 }
 
@@ -100,7 +106,9 @@ fn crowded(figure: &Figure, placed: &Placed) -> Vec<Crowd> {
                 | ItemRef::Row(..)
                 | ItemRef::EdgeLabel(_)
                 | ItemRef::EndLabel(..)
-                | ItemRef::Chart(..),
+                | ItemRef::Chart(..)
+                | ItemRef::Step(_)
+                | ItemRef::Sequence,
             )
             | None => continue,
         };
@@ -400,7 +408,9 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
             | ItemRef::Row(..)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)
-            | ItemRef::Chart(..) => (
+            | ItemRef::Chart(..)
+            | ItemRef::Step(_)
+            | ItemRef::Sequence => (
                 "The title".to_owned(),
                 "figure.title".to_owned(),
                 figure.title.as_ref().map(|t| t.span),

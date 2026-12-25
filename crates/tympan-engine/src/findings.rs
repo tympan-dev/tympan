@@ -289,7 +289,9 @@ fn own_label(item: &ItemRef) -> ItemRef {
         | ItemRef::BoxLabel(_)
         | ItemRef::BoxNote(_)
         | ItemRef::Row(..)
-        | ItemRef::Chart(..) => item.clone(),
+        | ItemRef::Chart(..)
+        | ItemRef::Step(_)
+        | ItemRef::Sequence => item.clone(),
     }
 }
 
@@ -484,6 +486,16 @@ impl Run<'_> {
                 let name = format!("the title {}", quoted(&title.value));
                 Some(new(name, &title.path, title.span))
             }
+            ItemRef::Step(n) => {
+                let step = self.figure.sequence()?.steps.get(*n)?;
+                let name = format!("the words of {}", step.id);
+                Some(new(name, "sequence.steps", step.span))
+            }
+            ItemRef::Sequence => Some(new(
+                "the sequence".to_owned(),
+                "sequence.steps",
+                Span::default(),
+            )),
             ItemRef::Chart(..) => {
                 let chart = self.figure.chart()?;
                 let name = format!("the label {}", self.figure.report_id(item));
@@ -660,6 +672,15 @@ impl Run<'_> {
             Rule::RouteBroken => self.route_broken(finding),
             // Strokes are a chart's, and the chart stage words what they break.
             Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent | Rule::LabelOnStroke => {
+                if let Some(sequence) = self.figure.sequence() {
+                    return tympan_sequence::stroke_finding(
+                        self.figure,
+                        sequence,
+                        self.scene,
+                        self.items,
+                        finding,
+                    );
+                }
                 self.figure.chart().and_then(|chart| {
                     tympan_chart::stroke_finding(
                         self.figure,

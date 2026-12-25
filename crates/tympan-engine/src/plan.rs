@@ -46,7 +46,7 @@ pub(crate) fn build(
     fonts: &Fonts,
     version: &str,
 ) -> Result<Plan, Box<Diagnostic>> {
-    // A sequence is stopped before this until it is drawn; then its own kind of step is due.
+    // A sequence is drawn, and a plan has no kind of step for it yet.
     if figure.sequence().is_some() {
         return Err(Box::new(refusal("a sequence is")));
     }
@@ -584,7 +584,9 @@ impl Builder<'_> {
             | ItemRef::Row(..)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)
-            | ItemRef::Chart(..) => None,
+            | ItemRef::Chart(..)
+            | ItemRef::Step(_)
+            | ItemRef::Sequence => None,
         }
     }
 
@@ -630,7 +632,9 @@ impl Builder<'_> {
             | ItemRef::Row(..)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)
-            | ItemRef::Chart(..) => None,
+            | ItemRef::Chart(..)
+            | ItemRef::Step(_)
+            | ItemRef::Sequence => None,
         }
     }
 

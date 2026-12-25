@@ -145,7 +145,11 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
         | ItemRef::EdgeLabel(n)
         | ItemRef::EdgeMark(n)
         | ItemRef::EndLabel(n, _) => figure.edges.get(*n).map(|e| e.span),
-        ItemRef::Figure | ItemRef::Chart(..) => None,
+        ItemRef::Step(n) => figure
+            .sequence()
+            .and_then(|s| s.steps.get(*n))
+            .map(|step| step.span),
+        ItemRef::Figure | ItemRef::Chart(..) | ItemRef::Sequence => None,
     };
     span.unwrap_or_else(|| Span::new(0, 0))
 }
