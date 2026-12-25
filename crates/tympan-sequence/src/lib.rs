@@ -41,7 +41,7 @@ pub fn place(
 ) -> Result<Placed, Vec<Diagnostic>> {
     let measured = measure::measure(figure, sequence, kit, measure)?;
     let spaced = space::space(&measured, sequence, kit);
-    paint::paint(figure, sequence, kit, measured, &spaced)
+    paint::paint(figure, sequence, kit, measured, spaced)
 }
 
 /// A fault of this stage, not of the figure.

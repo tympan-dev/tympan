@@ -14,16 +14,20 @@ use tympan_model::text::whole;
 
 use crate::bars::{self, At as Bars};
 use crate::measure::{Head, Measured, Words};
-use crate::rows::{HEADER_GAP, Laid, clear, gap_centre, lay};
+use crate::rows::{BREAK, HEADER_GAP, Laid, clear, crowded, gap_centre, lay};
 use crate::space::{LOOP_WORDS, Spaced};
 use crate::stroke::strokes;
-use crate::{add, half, internal, near, sub};
+use crate::{add, even_up, half, internal, near, sub};
 
 /// A head of a kit whose edges have none.
 const PLAIN_HEAD: (i32, i32) = (9 * 1024, 10 * 1024);
 /// The dash of a reply in a kit that states none.
 const PLAIN_DASH: (i32, i32) = (5 * 1024, 4 * 1024);
 
+/// How often the gaps are widened for the sides of frames and notes.
+const ROUNDS: usize = 16;
+/// How far a bar is drawn past where it is cut: its end line and round corners.
+const OPEN: i32 = 3 * 1024;
 /// How far about a bar the paper breaks an arrow that passes it.
 const PASS: i32 = 3 * 1024;
 /// How much of the muted colour a frame's line has, in percent.
@@ -504,7 +508,13 @@ impl Sheet<'_> {
             grid: 1,
         };
         for (from, to, dotted) in stretches {
-            for (from, to) in clear(&laid.blockers, (x, x), from, to) {
+            let breaks: Vec<Rect> = laid
+                .blockers
+                .iter()
+                .chain(laid.notes.iter().flatten())
+                .copied()
+                .collect();
+            for (from, to) in clear(&breaks, (x, x), from, to, BREAK) {
                 let point = |y| Point { x, y };
                 let dash = dotted.then_some(dots);
                 self.rule(AREA, point(from), point(to), color, group, dash);
@@ -542,23 +552,47 @@ impl Sheet<'_> {
                     self.rect(item, rect, 0, Some(self.kit.paper), None);
                 }
             }
-            for (top, bottom) in clear(&laid.blockers, (x0, x1), run.top, run.bottom) {
-                if sub(bottom, top) < width {
-                    continue;
+            // A bar runs on behind a note, and stops short of a frame's words. Where it is cut it
+            // is drawn a little further, under the note or under paper, so that its end is open:
+            // only where it begins and ends is there a line across it.
+            let notes: Vec<Rect> = laid.notes.iter().flatten().copied().collect();
+            let paper: Vec<(i32, i32)> =
+                clear(&laid.blockers, (x0, x1), run.top, run.bottom, BREAK);
+            for (above, below) in paper {
+                for (top, bottom) in clear(&notes, (x0, x1), above, below, 0) {
+                    if sub(bottom, top) < OPEN {
+                        continue;
+                    }
+                    let open_top = top != run.top;
+                    let open_bottom = bottom != run.bottom;
+                    let rect = Rect {
+                        x0,
+                        y0: if open_top { sub(top, OPEN) } else { top },
+                        x1,
+                        y1: if open_bottom {
+                            add(bottom, OPEN)
+                        } else {
+                            bottom
+                        },
+                    };
+                    let fill = color_of(&lanes.fills, run.who, self.kit.paper);
+                    let line = color_of(&lanes.lines, run.who, self.kit.ink);
+                    let stroke = Stroke {
+                        color: line,
+                        width: 1024,
+                    };
+                    self.rect(item, rect, 2048, Some(fill), Some(stroke));
+                    // At words there is no note to go under.
+                    let paper = |y0, y1| Rect { x0, y0, x1, y1 };
+                    if open_top && top == above {
+                        let over = paper(rect.y0, top);
+                        self.rect(item, over, 0, Some(self.kit.paper), None);
+                    }
+                    if open_bottom && bottom == below {
+                        let over = paper(bottom, rect.y1);
+                        self.rect(item, over, 0, Some(self.kit.paper), None);
+                    }
                 }
-                let rect = Rect {
-                    x0,
-                    y0: top,
-                    x1,
-                    y1: bottom,
-                };
-                let fill = color_of(&lanes.fills, run.who, self.kit.paper);
-                let line = color_of(&lanes.lines, run.who, self.kit.ink);
-                let stroke = Stroke {
-                    color: line,
-                    width: 1024,
-                };
-                self.rect(item, rect, 2048, Some(fill), Some(stroke));
             }
         }
     }
@@ -626,7 +660,7 @@ pub(crate) fn paint(
     sequence: &Sequence,
     kit: &Kit,
     mut measured: Measured<'_>,
-    spaced: &Spaced,
+    mut spaced: Spaced,
 ) -> Result<Placed, Vec<Diagnostic>> {
     let margin = kit.spacing.margin;
     let mut sheet = Sheet {
@@ -662,7 +696,18 @@ pub(crate) fn paint(
     }
     let tallest = measured.heads.iter().map(|h| h.height).max().unwrap_or(0);
     let below = near(add(top, tallest));
-    let mut laid = lay(sequence, &measured, kit, spaced, below);
+    let mut laid = lay(sequence, &measured, kit, &spaced, below);
+    // Widening a gap moves everything right of it, so this settles in a few rounds.
+    for _ in 0..ROUNDS {
+        let more = crowded(&laid, sequence, kit);
+        if more.iter().all(|&by| by <= 0) {
+            break;
+        }
+        for (gap, by) in spaced.gaps.iter_mut().zip(more) {
+            *gap = even_up(add(*gap, by.max(0)));
+        }
+        laid = lay(sequence, &measured, kit, &spaced, below);
+    }
     let across = near(sub(margin.left, laid.left));
     shift(&mut laid, across);
     let far = laid.right.max(titled);
@@ -787,7 +832,7 @@ pub(crate) fn paint(
             }
             StepKind::Gap { .. } => {
                 if let Some(words) = words {
-                    let centre = At::Centre(gap_centre(&laid, spaced, at));
+                    let centre = At::Centre(gap_centre(&laid, &spaced, at));
                     let tall = sub(row.bottom, row.top);
                     let up = add(row.top, half(sub(tall, words.height)));
                     let what = ItemRef::Step(at);

@@ -34,8 +34,8 @@ const FRAME_END: i32 = 6 * 1024;
 const NOTE_PAD_Y: i32 = 8 * 1024;
 /// The least height of the row of a `gap`.
 const GAP_ROW: i32 = 44 * 1024;
-/// How far a lifeline or a bar stops from words that sit on it.
-const BREAK: i32 = 4 * 1024;
+/// How far a lifeline or a bar stops from what sits on it.
+pub(crate) const BREAK: i32 = 4 * 1024;
 
 /// Where a step stands.
 #[derive(Clone, Copy, Default)]
@@ -85,7 +85,7 @@ pub(crate) struct Laid {
     pub bottom: i32,
     /// The rows of `gap`s, where the lifelines are dotted.
     pub dotted: Vec<(i32, i32)>,
-    /// What the lifelines and bars are broken for.
+    /// The words at the top of frames and branches: lifelines and bars are broken for them.
     pub blockers: Vec<Rect>,
     /// The leftmost and rightmost of everything under the title.
     pub left: i32,
@@ -325,8 +325,12 @@ pub(crate) fn lay(
                     high = add(high, NOTE_OVER);
                 }
                 let short = sub(need, sub(high, low)).max(0);
-                let low = near(sub(low, half(short)));
-                let high = near(add(high, sub(short, half(short))));
+                let sides = (
+                    near(sub(low, half(short))),
+                    near(add(high, sub(short, half(short)))),
+                );
+                let lanes_at = columns(&laid, sequence, style.bar_width, (step, step));
+                let (low, high) = grown(&lanes_at, sides, style.margin);
                 if let Some(note) = laid.notes.get_mut(step) {
                     *note = Some(Rect {
                         x0: low,
@@ -335,12 +339,6 @@ pub(crate) fn lay(
                         y1: row.bottom,
                     });
                 }
-                laid.blockers.push(Rect {
-                    x0: low,
-                    y0: row.top,
-                    x1: high,
-                    y1: row.bottom,
-                });
                 across.add(low, high);
             }
             StepKind::Gap { .. } => {
@@ -417,6 +415,9 @@ pub(crate) fn lay(
                 }
                 x1 = x1.max(add(add(x, width), HEADER_GAP));
             }
+            let steps = (laid.frames.get(opened.frame).map_or(step, |f| f.open), step);
+            let lanes_at = columns(&laid, sequence, style.bar_width, steps);
+            let (x0, x1) = grown(&lanes_at, (x0, x1), style.margin);
             let x1 = even_up(x1);
             if let Some(frame) = laid.frames.get_mut(opened.frame) {
                 frame.end = step;
@@ -443,6 +444,76 @@ pub(crate) fn gap_centre(laid: &Laid, spaced: &Spaced, step: usize) -> i32 {
         Some(&next) => half(add(laid.x(gap), next)),
         None => laid.x(gap),
     }
+}
+
+/// A lifeline and the bars on it, across.
+struct Column {
+    x: i32,
+    low: i32,
+    high: i32,
+}
+
+/// Every lifeline with its bars over `steps`.
+fn columns(laid: &Laid, sequence: &Sequence, bar: i32, (from, to): (usize, usize)) -> Vec<Column> {
+    laid.at
+        .iter()
+        .enumerate()
+        .map(|(lane, &x)| {
+            let (left, right) = (from..=to).fold((0, 0), |(left, right), step| {
+                let reach = bars::at(&sequence.bars, lane, step, At::All, bar);
+                (left.max(reach.0), right.max(reach.1))
+            });
+            Column {
+                x,
+                low: sub(x, left),
+                high: add(x, right),
+            }
+        })
+        .collect()
+}
+
+/// The sides of a frame or a note, moved out until they stand `margin` from every lifeline they
+/// hold.
+fn grown(columns: &[Column], (mut x0, mut x1): (i32, i32), margin: i32) -> (i32, i32) {
+    for column in columns {
+        if column.x > x0 && column.x < x1 {
+            x0 = x0.min(near(sub(column.low, margin)));
+            x1 = x1.max(near(add(column.high, margin)));
+        }
+    }
+    (x0, x1)
+}
+
+/// For each gap between lifelines, how much wider it must be for every side of every frame and
+/// note to stand `margin` from the lifelines it does not hold: a side on a lifeline reads as one
+/// line with it.
+pub(crate) fn crowded(laid: &Laid, sequence: &Sequence, kit: &Kit) -> Vec<i32> {
+    let style = kit.sequence;
+    let mut more = vec![0; laid.at.len().saturating_sub(1)];
+    let frames = laid.frames.iter().map(|f| (f.rect, (f.open, f.end)));
+    let notes = laid
+        .notes
+        .iter()
+        .enumerate()
+        .filter_map(|(step, note)| note.map(|rect| (rect, (step, step))));
+    for (rect, steps) in frames.chain(notes) {
+        let lanes = columns(laid, sequence, style.bar_width, steps);
+        for (lane, column) in lanes.iter().enumerate() {
+            let (gap, short) = if column.x >= rect.x1 {
+                let have = sub(column.low, rect.x1);
+                (lane.checked_sub(1), sub(style.margin, have))
+            } else if column.x <= rect.x0 {
+                let have = sub(rect.x0, column.high);
+                (Some(lane), sub(style.margin, have))
+            } else {
+                continue;
+            };
+            if let Some(slot) = gap.and_then(|g| more.get_mut(g)) {
+                *slot = (*slot).max(short);
+            }
+        }
+    }
+    more
 }
 
 /// Where the words at the top of a frame or a branch begin: at its left side, or right of a
@@ -519,17 +590,19 @@ fn words_of_frames(laid: &mut Laid, sequence: &Sequence, measured: &Measured<'_>
     laid.blockers.extend(found);
 }
 
-/// The stretches of `top..bottom` at `x0..x1` that nothing of `blockers` sits on.
+/// The stretches of `top..bottom` at `x0..x1` that nothing of `blockers` sits on: up to `room`
+/// from each.
 pub(crate) fn clear(
     blockers: &[Rect],
     (x0, x1): (i32, i32),
     top: i32,
     bottom: i32,
+    room: i32,
 ) -> Vec<(i32, i32)> {
     let mut cuts: Vec<(i32, i32)> = blockers
         .iter()
-        .filter(|r| sub(r.x0, BREAK) < x1 && add(r.x1, BREAK) > x0)
-        .map(|r| (near(sub(r.y0, BREAK)), near(add(r.y1, BREAK))))
+        .filter(|r| sub(r.x0, room) < x1 && add(r.x1, room) > x0)
+        .map(|r| (near(sub(r.y0, room)), near(add(r.y1, room))))
         .collect();
     cuts.sort_unstable();
     let mut stretches = Vec::new();
