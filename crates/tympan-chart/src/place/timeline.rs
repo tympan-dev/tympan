@@ -42,6 +42,8 @@ const LEAST_BAR: i32 = 8 * U;
 const ARROW_ROOM: i32 = 10 * U;
 /// How many times a lane may be given more room for its arrows.
 const MOST_ROOM: u8 = 2;
+/// How many items' words are tried on their other side.
+const MOST_TURNED: usize = 8;
 /// The colours of lanes that state none, in order. Red says late or wrong in a plan, so it is the
 /// last.
 const HUES: [&str; 8] = [
@@ -98,9 +100,41 @@ pub fn place(
     if !left_out.is_empty() {
         return Err(left_out);
     }
+    let (mut best, mut looks) = roomy(figure, timeline, kit, measure, &[])?;
+    // Words an arrow goes round try their other side, one item after another, and stay there
+    // only if the plan's arrows then turn fewer corners in all.
+    let mut turned: Vec<usize> = Vec::new();
+    let mut tried: Vec<usize> = Vec::new();
+    while tried.len() < MOST_TURNED {
+        let Some(&item) = looks.in_the_way.iter().find(|n| !tried.contains(n)) else {
+            break;
+        };
+        tried.push(item);
+        turned.push(item);
+        match roomy(figure, timeline, kit, measure, &turned) {
+            Ok((placed, again)) if again.corners < looks.corners => {
+                (best, looks) = (placed, again);
+            }
+            _ => {
+                turned.pop();
+            }
+        }
+    }
+    Ok(best)
+}
+
+/// The plan placed with as much room in each lane as its arrows need, the words of the items in
+/// `turned` on the left where they fit there.
+fn roomy(
+    figure: &Figure,
+    timeline: &Timeline,
+    kit: &Kit,
+    measure: &dyn Measure,
+    turned: &[usize],
+) -> Result<(Placed, Looks), Vec<Diagnostic>> {
     let mut room = vec![0_u8; timeline.lanes.len()];
     loop {
-        let failed = match placed(figure, timeline, kit, measure, &room) {
+        let failed = match placed(figure, timeline, kit, measure, (&room, turned)) {
             Ok(placed) => return Ok(placed),
             Err(failed) => failed,
         };
@@ -117,6 +151,14 @@ pub fn place(
             return Err(failed.why);
         }
     }
+}
+
+/// What is looked at again in a plan that is placed.
+struct Looks {
+    /// The corners of all its arrows.
+    corners: usize,
+    /// The items whose words stand where an arrow of many corners would have gone.
+    in_the_way: Vec<usize>,
 }
 
 /// Why a plan was not placed, and the lanes between which its arrows found no way.
@@ -140,8 +182,8 @@ fn placed(
     timeline: &Timeline,
     kit: &Kit,
     measure: &dyn Measure,
-    room: &[u8],
-) -> Result<Placed, Failed> {
+    (room, turned): (&[u8], &[usize]),
+) -> Result<(Placed, Looks), Failed> {
     let one = |d: Diagnostic| Failed::from(vec![d]);
     let mut sheet = Sheet {
         figure,
@@ -315,6 +357,9 @@ fn placed(
         }
         if before.saturating_sub(wide) >= start {
             sides.push((Side::Left, (before.saturating_sub(wide), x1)));
+        }
+        if turned.contains(&n) {
+            sides.sort_by_key(|&(side, _)| side == Side::Right);
         }
         let Some(lane) = lanes.get_mut(item.lane) else {
             continue;
@@ -650,8 +695,8 @@ fn placed(
     let mut rules: Vec<i32> = vec![down(top).saturating_add(U >> 1), bottom];
     let between = lanes.iter().skip(1);
     rules.extend(between.map(|lane| down(lane.top).saturating_add(U >> 1)));
-    let edges =
-        arrows::draw(&mut sheet, figure, timeline, kit, (&ends, plot, &rules)).map_err(|lost| {
+    let (edges, looks) = arrows::draw(&mut sheet, figure, timeline, kit, (&ends, plot, &rules))
+        .map_err(|lost| {
             let lane = |n: usize| timeline.items.get(n).map_or(0, |i| i.lane);
             let between = |l: &arrows::Lost| {
                 let (a, b) = (lane(l.from), lane(l.to));
@@ -732,8 +777,9 @@ fn placed(
         allows: Vec::new(),
         strokes: stroke::of_scene(&drawing),
     };
+    let axis = scale.ticks.iter().map(|t| t.label.clone()).collect();
     Placed::new(scene, sheet.table, drawing)
-        .map(|placed| placed.with_axis(scale.ticks.iter().map(|t| t.label.clone()).collect()))
+        .map(|placed| (placed.with_axis(axis), looks))
         .map_err(|why| {
             let mut found = Diagnostic::new(
                 Code::I001,

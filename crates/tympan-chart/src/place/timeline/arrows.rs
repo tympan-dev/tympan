@@ -14,7 +14,7 @@ use tympan_model::kit::{Kit, Rgb8};
 use tympan_model::timeline::Timeline;
 
 use super::super::{Sheet, U, mix, up};
-use super::search;
+use super::{Looks, search};
 
 /// The paper an arrow keeps from a bar or words it passes.
 const AIR: i32 = 3 * U;
@@ -35,6 +35,8 @@ const ROUNDS: u32 = 4;
 const CLOSE: i32 = 2 * U;
 /// What a line needs against the paper, in hundredths of a ratio to 1.
 const LINE_CONTRAST: u64 = 300;
+/// The most corners an arrow turns and is still followed at a glance.
+const MANY: usize = 4;
 /// The head of an edge that states none.
 const HEAD: (i32, i32) = (6 * U, 6 * U);
 
@@ -181,7 +183,7 @@ pub(super) fn draw(
     timeline: &Timeline,
     kit: &Kit,
     (ends, plot, rules): (&[Option<End>], Rect, &[i32]),
-) -> Result<Vec<Edge>, Vec<Lost>> {
+) -> Result<(Vec<Edge>, Looks), Vec<Lost>> {
     let width = kit.timeline.arrow;
     // Four fifths of a diagram's head, its width an even number of units so that the tip is
     // on the line's middle.
@@ -239,6 +241,33 @@ pub(super) fn draw(
         first = next;
     };
     ways.sort_by_key(|way| way.n);
+    let corners = |way: &Way| way.points.len().saturating_sub(2);
+    let in_the_way = ways
+        .iter()
+        .filter(|way| corners(way) > MANY)
+        .filter_map(|way| {
+            let wanted = all.iter().find(|w| w.n == way.n)?;
+            let direct = paths(wanted.a, wanted.b).into_iter().next()?;
+            let ways: &[Way] = &[];
+            let (at, _) = obstacle(
+                sheet,
+                ways,
+                (way.from, way.to),
+                (wanted.a, wanted.b),
+                &direct,
+                (shape, true),
+            )?;
+            sheet.items.get(at)?;
+            match sheet.table.get(at)? {
+                ItemRef::Chart(_, ChartPart::ItemLabel(n)) => Some(*n),
+                _ => None,
+            }
+        })
+        .collect();
+    let looks = Looks {
+        corners: ways.iter().map(corners).sum(),
+        in_the_way,
+    };
 
     let trunks = shared(&ways);
     // Lighter than a line of a diagram: the bars are what is read, the arrows their order.
@@ -321,7 +350,7 @@ pub(super) fn draw(
             trunk: trunks.get(n).copied().flatten(),
         });
     }
-    Ok(edges)
+    Ok((edges, looks))
 }
 
 /// The line of an arrow along `path`: it stops at the base of its head.
