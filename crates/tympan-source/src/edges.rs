@@ -645,10 +645,11 @@ fn warning_subjects(
     let elements = table.array(sink, &field, "an array of strings")?;
     if elements.len() != count {
         table.error(sink, Code::S015, &field, || {
+            let had = elements.len();
+            let entries = if had == 1 { "entry" } else { "entries" };
             format!(
-                "{} has {} entries; {code} takes {takes}: {what}.",
-                field.path,
-                elements.len()
+                "{} has {had} {entries}; {code} takes {takes}: {what}.",
+                field.path
             )
         });
         return None;
