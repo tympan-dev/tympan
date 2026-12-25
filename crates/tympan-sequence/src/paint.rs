@@ -24,6 +24,8 @@ const PLAIN_HEAD: (i32, i32) = (9 * 1024, 10 * 1024);
 /// The dash of a reply in a kit that states none.
 const PLAIN_DASH: (i32, i32) = (5 * 1024, 4 * 1024);
 
+/// How much wider the area of the sequence is than what it holds, on each side.
+const SLACK: i32 = 2 * 1024;
 /// How often the gaps are widened for the sides of frames and notes.
 const ROUNDS: usize = 16;
 /// How far a bar is drawn past where it is cut: its end line and round corners.
@@ -536,10 +538,10 @@ impl Sheet<'_> {
             .collect();
         for run in &laid.runs {
             let x = laid.x(run.who);
-            let (left, right) = bars::reach(Some(run.level), width);
+            let right = bars::reach(run.level, width).1;
             // A bar further in stands on the right of the one under it, its own width wide.
             let x1 = add(x, right);
-            let x0 = sub(x1, left.saturating_mul(2));
+            let x0 = sub(x1, width);
             let item = heads.get(run.who).copied().unwrap_or(AREA);
             for &(low, high, y) in &passing {
                 if low < run.who && run.who < high && run.top <= y && y <= run.bottom {
@@ -852,10 +854,11 @@ pub(crate) fn paint(
         sheet.text(words, centre, up, color.text, Some(item), None, what);
     }
 
+    // A little wider than what is in it, so that words at its side stay in it on whole pixels.
     let area = Rect {
-        x0: margin.left,
+        x0: sub(margin.left, SLACK).max(0),
         y0: top,
-        x1: laid.right,
+        x1: add(laid.right, SLACK),
         // A line's ink reaches half its width past its end.
         y1: add(laid.bottom, 1024),
     };

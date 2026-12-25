@@ -459,6 +459,7 @@ fn columns(laid: &Laid, sequence: &Sequence, bar: i32, (from, to): (usize, usize
         .iter()
         .enumerate()
         .map(|(lane, &x)| {
+            // The lifeline itself, and every bar that runs on it.
             let (left, right) = (from..=to).fold((0, 0), |(left, right), step| {
                 let reach = bars::at(&sequence.bars, lane, step, At::All, bar);
                 (left.max(reach.0), right.max(reach.1))
@@ -539,6 +540,7 @@ fn header_place(
             } else {
                 1
             };
+            let left = left.max(0);
             (sub(sub(x, left), BREAK), add(add(x, right), BREAK), cost)
         })
         .collect();
