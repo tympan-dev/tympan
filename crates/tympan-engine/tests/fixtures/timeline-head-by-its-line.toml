@@ -1,0 +1,18 @@
+[figure]
+title = "Plan"
+alt = "A plan whose arrow once stood too near its own line to be snapped."
+[chart.c]
+kind = "timeline"
+lanes = ["lane 0", "lane 1", "lane 2"]
+x = { from = "2027-01-01", to = "2027-05-24", title = "when" }
+spans = [
+  { id = "i0", lane = "lane 2", label = "ok", from = "2027-02-04", to = "2027-02-18" },
+  { id = "i1", lane = "lane 0", label = "Opening", color = "red", from = "2027-01-23", to = "2027-02-24" },
+  { id = "i3", lane = "lane 0", label = "Opening", from = "2027-02-19", to = "2027-03-08" },
+  { id = "i5", lane = "lane 0", label = "Tell the regular guests of the new date", from = "2027-03-26", to = "2027-04-19" },
+  { id = "i6", lane = "lane 1", label = "Dry", from = "2027-01-12", to = "2027-01-21" },
+  { id = "i8", lane = "lane 0", label = "Ask the town for a licence", after = ["i0"], from = "2027-03-16", to = "2027-03-21" },
+  { id = "i9", lane = "lane 0", label = "Fit the oven", after = ["i6"], from = "2027-03-23", to = "2027-03-24" },
+  { id = "i10", lane = "lane 1", label = "Move stock", color = "jade", after = ["i0"], from = "2027-02-26", to = "2027-03-26" },
+]
+

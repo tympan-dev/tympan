@@ -1,0 +1,15 @@
+[figure]
+title = "Opening the stall"
+target = { width_px = 400 }
+alt = "The recipes take the spring and summer of the first year."
+
+[chart.stall]
+kind = "timeline"
+lanes = ["Bakers"]
+x = { from = "2027", to = "2029" }
+spans = [{ lane = "Bakers", label = "Recipes", from = "2027-02", to = "2027-08" }]
+
+[[allow]]
+code = "W014"
+items = ["figure.target.width_px"]
+reason = "Meant, for this test."

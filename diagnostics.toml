@@ -77,7 +77,7 @@ description = "A port or lane is not one of the forms of the format, such as e, 
 [S015]
 slug = "bad-allow"
 severity = "error"
-description = "An allow without a reason, with a code that cannot be excused, or with another number of items than its warning has subjects. Give a reason and a code from G001 to G009 or a warning's, and as items the ids of all the finding's subjects. A warning that depends on a size given on the command line cannot be excused."
+description = "An allow without a reason, with a code that cannot be excused, or with another number of items than its warning has subjects. Give a reason and a code from G001 to G009 or a warning's, in a timeline only a warning's, and as items the ids of all the finding's subjects. A warning that depends on a size given on the command line cannot be excused."
 
 [S016]
 slug = "input-too-large"

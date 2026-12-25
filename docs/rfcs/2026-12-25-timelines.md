@@ -167,6 +167,9 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   it what it keeps from a bar, and crossing is fine. Arrows are 1.5 units wide (the kit's
   `[timeline] arrow`), with four fifths of a diagram's head, in the lightest mix of the neutral
   line and the paper, from seven tenths up, that keeps 3:1 against the paper, and else the line.
+- **Snapped.** A plan that is `ok` draws as a picture of pixels at its own size and larger, so a
+  head keeps more than 2 units from every leg and bend of its own line but the last: each side of
+  either moves by at most a pixel there. A way that does not is no way, as one through a bar.
 - **Order, and ties.** Arrows are placed in the order their later items are written, and each
   item's `after` as written; all the fixed forms are tried before any search. An arrow that found
   no way is placed before the others and the whole is laid again, at most four times. Among equal
@@ -224,8 +227,9 @@ its number of rows, and `"labels_outside"`, the items whose words did not fit th
 `--before` matches items by id and says what moved in time (`second: to 2027-03-12 ->
 2027-03-19`), then what followed on the page, as it does for a chart's values.
 
-`[[allow]]` names an item by its id (`move.second`), its label (`move.second.label`) and an
-arrow by both ends (`move.first>move.second`).
+`[[allow]]` accepts a warning, with the subjects the report gives it: an arrow by both ends
+(`move.first>move.second`), a line or an end of a band by its key (`chart.move.lines[0].x`,
+`chart.move.bands[0].x[1]`). An error is not accepted (S015).
 
 New codes: the S code, the G code and W021 above. S016 past 24 lanes, 400 items or 400 arrows, which keeps a scene
 inside the kernel's 4,096 items. Warnings: the size warnings W005 and W014 as for any figure;
@@ -384,3 +388,6 @@ None.
   6 s and of 159 about 3 s on a busy 32-thread machine. A figure drawn smaller than its own
   size may be refused (X002, which names the width it needs): 5 of 187 medium plans at four
   fifths. A hook just before a head is taken only where there is no other way.
+- 2026-12-25: `[[allow]]` in a timeline accepts warnings, of every code by the subjects the report
+  names, and no error: a bar, its words or an arrow in another's way is a plan that cannot be read,
+  and the search has already tried the other places. The draft let it name items and labels too.

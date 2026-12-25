@@ -33,6 +33,12 @@ const ROUNDS: u32 = 4;
 /// The paper between an arrow's corners or head and what they pass: a unit, as the check asks,
 /// and one more for what snapping to pixels moves.
 const CLOSE: i32 = 2 * U;
+/// What a head keeps from the rest of its own line, and one sub-unit more. A picture at its own
+/// size or larger moves a side of a head by at most a pixel (its place and its width are each
+/// rounded by half), and a side of a leg or of a bend by at most another, a pixel being at most
+/// a unit there: more than two units apart stays apart. Along the last leg the head and the
+/// last corner are rounded together and need less.
+const OWN: i32 = 2 * U + 1;
 /// What a line needs against the paper, in hundredths of a ratio to 1.
 const LINE_CONTRAST: u64 = 300;
 /// The most corners an arrow turns and is still followed at a glance.
@@ -585,6 +591,27 @@ fn off_end(
     })
 }
 
+/// Where the head of an arrow stands so near a leg or a bend of its own line, other than the
+/// ones it stands on, that a picture snapped to pixels could put the one onto the other (X002).
+fn crowded_head(path: &[Point], shape: Shape) -> Option<Rect> {
+    let head = head(path, shape.length, shape.across)?;
+    let drawn = line(path, shape.length);
+    let radius = radius(&drawn, shape.corner);
+    let legs = drawn
+        .windows(2)
+        .zip(0_usize..)
+        .filter_map(|(leg, i)| match leg {
+            [p, q] if i.saturating_add(2) < drawn.len() => {
+                Some(strip(*p, *q, shape.width, (i > 0, true)))
+            }
+            _ => None,
+        });
+    let turns = bends(&drawn, radius, shape.width);
+    let before_last = turns.len().saturating_sub(1);
+    let turns = turns.into_iter().take(before_last).flatten().map(|b| b.ink);
+    legs.chain(turns).find(|&part| meets(part, head, OWN))
+}
+
 /// Where a line turns back on itself just before its head, within less than two of its corners'
 /// radii: a hook, which reads as a fault in the line, and whose bend the head lands on where
 /// the picture is snapped to pixels.
@@ -884,6 +911,9 @@ fn obstacle(
                 }
             }
         }
+    }
+    if let Some(spot) = crowded_head(path, shape) {
+        return Some((usize::MAX, spot));
     }
     // Last, so that what is named here is a line with no other fault.
     hook(path, shape.corner).map(|spot| (usize::MAX, spot))
