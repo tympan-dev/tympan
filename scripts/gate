@@ -18,6 +18,13 @@ audit_failed() {
     cat "$audit_log"; printf '\nthe audit failed\n'; exit 1
 }
 
+# The tests draw figures, which unoptimised is some ten times slower, so every build here is
+# optimised as tests/audit's manifest already has it. Debug assertions and overflow checks stay on,
+# and panics still name file and line; variables are left out of the debug info, which keeps the
+# build and `target/` small. A plain `cargo test` in the same worktree builds again, without this.
+export CARGO_PROFILE_DEV_OPT_LEVEL=2
+export CARGO_PROFILE_DEV_DEBUG=line-tables-only
+
 # tests/audit is a workspace of its own, so that the root Cargo.toml, part of the proof record,
 # does not change. After a change to the root Cargo.lock, refresh tests/audit/Cargo.lock too
 # (copy the root's over it and run `cargo metadata --offline --manifest-path tests/audit/Cargo.toml`).
@@ -36,9 +43,6 @@ audit_log=$(mktemp)
     cd tests/audit && cargo tauten check
 ) >"$audit_log" 2>&1 &
 audit=$!
-# A figure is some ten times slower to draw unoptimised. Debug assertions and overflow checks stay
-# on. Set after the audit starts: tests/audit has its own level in its manifest.
-export CARGO_PROFILE_DEV_OPT_LEVEL=1
 half_log=$(mktemp); half=
 trap '[ -z "$half" ] || { pkill -P "$half" 2>/dev/null || true; kill "$half" 2>/dev/null || true; }; rm -f "$half_log"; pkill -P "$audit" 2>/dev/null || true; kill "$audit" 2>/dev/null || true; rm -f "$audit_log" "$audit_log.linted" "$audit_log.failed"' EXIT
 
