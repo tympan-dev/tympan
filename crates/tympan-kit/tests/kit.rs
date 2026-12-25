@@ -6,6 +6,7 @@ use tympan_kit::{Builtin, KIT_FILE, KitFiles, builtin, resolve};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::id::Name;
 use tympan_model::kit::{ArrowHead, BorderStyle, ColorRole, FontId, Kit, Rgb8, TextStyle};
+use tympan_model::outline::BoxShape;
 
 /// One scene unit in sub-units.
 const U: i32 = 1024;
@@ -925,4 +926,39 @@ fn k005_a_border_that_is_none() {
 fn a_border_a_style_would_be_too_round_under_does_not_refuse_the_kit() {
     let bold = "[box.bold]\nradius = 40\nstroke = 10\npadding = [9, 9]\n";
     assert!(written(bold).is_ok());
+}
+
+// ---------------------------------------------------------------- [box.text]
+
+/// A kit that had a style `text` before the built-in one did says what it is.
+#[test]
+fn k010_a_text_style_without_a_shape_over_the_builtin_one() {
+    let own = |shape: &str| {
+        written(&format!(
+            "[box.text]\n{shape}radius = 6\nstroke = 1\npadding = [8, 12]\n"
+        ))
+    };
+    let faults: Vec<_> = own("").expect_err("K010").iter().map(summary).collect();
+    assert_eq!(faults, [at(Code::K010, "box.text.shape")]);
+    let kept = own("shape = \"rectangle\"\n").expect("a box, as it was");
+    let style = kept.box_style("text").expect("its style");
+    assert_eq!((style.shape, style.stroke), (BoxShape::Rectangle, 1024));
+    // Words have no border.
+    let faults: Vec<_> = own("shape = \"text\"\n")
+        .expect_err("K005")
+        .iter()
+        .map(summary)
+        .collect();
+    assert_eq!(faults, [at(Code::K005, "box.text.stroke")]);
+    let wider = written("[box.text]\nshape = \"text\"\npadding = [4, 8]\n").expect("a kit");
+    assert_eq!(
+        wider.box_style("text").expect("a style").padding.left,
+        8 * 1024
+    );
+    // A box that asks for an outline gets one.
+    for name in ["plain", "cloud"] {
+        let kit = written(&format!("[box.{name}]\nshape = \"text\"\nstroke = 0\n"));
+        let faults: Vec<_> = kit.expect_err("K005").iter().map(summary).collect();
+        assert_eq!(faults, [at(Code::K005, &format!("box.{name}.shape"))]);
+    }
 }

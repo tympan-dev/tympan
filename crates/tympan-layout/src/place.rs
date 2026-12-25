@@ -100,6 +100,18 @@ pub(crate) struct MeasuredBox<'a> {
 }
 
 impl MeasuredBox<'_> {
+    /// How far words without a box hang out of their cell at the side they are flush with, left
+    /// and right: their side padding, so that the words and not the air round them line up with
+    /// the boxes of the column. That air is still theirs: the checker judges the whole frame.
+    fn hang(&self) -> (i64, i64) {
+        if self.style.shape == BoxShape::Text {
+            let padding = self.style.padding;
+            (i64::from(padding.left), i64::from(padding.right))
+        } else {
+            (0, 0)
+        }
+    }
+
     /// The symbol and caption side by side, or a whole table.
     fn head(&self) -> (i64, i64) {
         if let Some(table) = &self.table {
@@ -583,9 +595,9 @@ impl<'a> Measured<'a> {
         }
     }
 
-    /// Boxes that stand in one row of a grid are as tall as the tallest of them. A container
-    /// or a table neither takes that height nor gives it, a box over several rows keeps its own,
-    /// and so does one whose height the author chose.
+    /// Boxes that stand in one row of a grid are as tall as the tallest of them. A container,
+    /// a table or words alone neither takes that height nor gives it, a box over several rows
+    /// keeps its own, and so does one whose height the author chose.
     fn level_rows<'n>(&self, grid: &'n Grid, sizes: &mut BTreeMap<&'n Name, Size>)
     where
         'a: 'n,
@@ -593,7 +605,10 @@ impl<'a> Measured<'a> {
         let plain = |area: &Area| {
             area.rows == 1
                 && self.boxes.get(&area.name).is_some_and(|b| {
-                    b.decl.container.is_none() && b.table.is_none() && b.decl.height.is_none()
+                    b.decl.container.is_none()
+                        && b.table.is_none()
+                        && b.style.shape != BoxShape::Text
+                        && b.decl.height.is_none()
                 })
         };
         // In a row with a shape much taller than its words, the others are not made as tall.
@@ -1020,9 +1035,10 @@ impl<'a> Measured<'a> {
                 } else {
                     size.height
                 };
+                let (before, after) = b.hang();
                 let x = match across {
-                    Some(Align::Start) => left,
-                    Some(Align::End) => sub(right, w),
+                    Some(Align::Start) => sub(left, before),
+                    Some(Align::End) => add(sub(right, w), after),
                     Some(Align::Center | Align::Stretch) | None => {
                         add(left, floor_whole(half(sub(sub(right, left), w))))
                     }
@@ -1349,18 +1365,63 @@ fn measured_box<'a>(
         None => Some(None),
     };
     let (style, border, color, text, symbol) = (style?, border?, color?, text?, symbol?);
+    let words = style.shape == BoxShape::Text;
+    if let Some(name) = &decl.style
+        && decl.asks_words()
+        && !words
+    {
+        unknown(
+            "text shape",
+            name,
+            format!(
+                ": its box style '{}' is a {}.",
+                name.value,
+                style.shape.name()
+            ),
+        );
+        return None;
+    }
+    // A style may be named by `style` too, where the source cannot tell what it is.
+    let taken = [
+        ("border", decl.border.as_ref().map(|b| (&b.path, b.span))),
+        (
+            "areas",
+            decl.container
+                .as_ref()
+                .map(|c| (&c.grid.areas.path, c.grid.areas.span)),
+        ),
+    ];
+    if words && let Some((key, (path, span))) = taken.into_iter().find_map(|(k, at)| Some((k, at?)))
+    {
+        let mut diagnostic = Diagnostic::new(
+            Code::S013,
+            format!("`{key}` does not go with a box style that is only words."),
+        );
+        diagnostic
+            .subjects
+            .push(figure.subject(Some(&item), path, span));
+        found.push(diagnostic);
+        return None;
+    }
     let style = border.map_or_else(|| style.clone(), |border| border.on(style));
 
     let flush = match decl.container.as_ref().and_then(|c| c.heading.as_ref()) {
         // Beside a symbol, two texts centred on each other would leave it a ragged edge.
         _ if !container
             && decl.symbol.is_some()
+            && !(words && overrides::alignment(decl).0 == Some(Align::End))
             && !decl.label.value.is_empty()
             && decl.note.as_ref().is_some_and(|n| !n.value.is_empty()) =>
         {
             Flush::Left
         }
         _ if decl.table.is_some() => Flush::Left,
+        // Words alone are flush with the side they are placed at.
+        _ if words => match overrides::alignment(decl).0 {
+            Some(Align::Start) => Flush::Left,
+            Some(Align::End) => Flush::Right,
+            Some(Align::Center | Align::Stretch) | None => Flush::Center,
+        },
         _ if !container => Flush::Center,
         Some(Located {
             value: Heading::N | Heading::S,
