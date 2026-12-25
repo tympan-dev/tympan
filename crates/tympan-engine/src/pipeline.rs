@@ -610,8 +610,7 @@ fn evaluated(
         fixes::offer_left_out(text, &pipeline, chart, &mut found);
         fixes::offer_unix_time(text, &pipeline, chart, &mut found);
     }
-    if passed
-        && let Some(timeline) = figure.timeline()
+    if let Some(timeline) = figure.timeline()
         && let Ok(text) = std::str::from_utf8(source)
     {
         let pipeline = |text: &[u8]| match parse(text) {

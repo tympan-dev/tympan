@@ -1876,7 +1876,9 @@ pub fn offer_timeline(
         }
     };
     let target: Vec<Key> = found.iter().filter(|d| crowded(d)).map(key).collect();
-    if target.is_empty() || timeline.items.len() > MOST_TRIED_ITEMS {
+    // A label broken into lines, where that cures, is offered before this is tried.
+    let offered = found.iter().any(|d| crowded(d) && !d.fixes.is_empty());
+    if target.is_empty() || offered || timeline.items.len() > MOST_TRIED_ITEMS {
         return;
     }
     let mut trial = Trial {
@@ -1981,10 +1983,6 @@ pub(crate) fn offer(
         labels,
     } = *first;
     suggestions(source, None, pipeline, stopped, found);
-    if let Some(timeline) = figure.timeline() {
-        offer_timeline(source, pipeline, timeline, found);
-        return;
-    }
     if let Some(chart) = figure.chart() {
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
         from_zero(source, pipeline, chart, found);
