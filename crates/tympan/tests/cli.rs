@@ -244,13 +244,13 @@ fn an_edge_is_drawn_and_its_route_listed() {
     // its head.
     let routes = geometry["routes"].as_array().unwrap();
     assert_eq!(routes.len(), 1);
-    assert_eq!(routes[0]["id"], "edge[0]");
+    assert_eq!(routes[0]["id"], "a>b");
     let points = routes[0]["points"].as_array().unwrap();
     assert_eq!(points.len(), 2);
     assert_eq!(points[0][1], points[1][1]);
     let items = geometry["items"].as_array().unwrap();
     let of = |id: &str| items.iter().filter(|i| i["id"] == id).count();
-    assert_eq!((of("edge[0]"), of("edge[0].mark")), (1, 1));
+    assert_eq!((of("a>b"), of("a>b.mark")), (1, 1));
     let rect = |id: &str, field: &str| {
         let item = items.iter().find(|i| i["id"] == id).unwrap();
         item["rect"][field].as_f64().unwrap()

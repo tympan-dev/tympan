@@ -37,7 +37,9 @@ day     = month, "-", 2 digits ;
 minute  = day, ( "T" | " " ), 2 digits, ":", 2 digits, [ ":00" ] ;
 item    = "figure.title" | name, [ ".label" | ".note" ]
         | edge, [ ".label" | ".from_label" | ".to_label" | ".mark" ] ;
-edge    = name | "edge[", digits, "]" ;     (* the edge's id, or its number from 0 *)
+edge    = name | made ;                     (* the edge's id, or what its ends make *)
+made    = end, ">", end, [ "~", digits ] ;  (* ~2 and on: the next with the same ends *)
+end     = name, [ ".", row ] ;              (* a box, or a row of its table *)
 digit   = "0" ... "9" ;   lower = "a" ... "z" ;   digits = digit, { digit } ;
 count   = digits ;                          (* at least 1 *)
 ```
@@ -158,12 +160,16 @@ rest = "...", words ;
 
 ## `[[edge]]`
 
-Edges are numbered from 0 in the order written.
+An edge without an `id` is named by its ends as written: `desk>shelf`, a loop `press>press`, at
+rows `loan.member_id>member.id`. A second and third edge from `desk` to `shelf` are `desk>shelf~2`
+and `desk>shelf~3`, in the order written; `shelf>desk` is another. The line a row states is
+`loan.member_id.line`. An edge written above renames none, except such a twin. `edge[n]`, its place
+from 0, is in a finding's `path`; in an `[[allow]]` it is S029, with a fix that writes the id.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `from`, `to` | box id, or `box.row` | required | The ends; equal for a loop. `loan.due` is a row of a [table](#table) |
-| `id` | name | `edge[n]` | A name of its own, not a box's (S010) |
+| `id` | name | `from>to` | A name of its own, not a box's (S010) |
 | `label` | string | none | Beside the line |
 | `from_label`, `to_label` | string | none | Small text next to an end |
 | `color` | colour name | that of the box it enters, else grey | The line and its label |

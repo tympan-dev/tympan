@@ -113,14 +113,14 @@ fn assert_under(points: &[(f64, f64)]) {
 
 #[test]
 fn a_lane_below_takes_the_gap_under_the_ends() {
-    let (points, report) = route(SHOP, "edge[4]");
+    let (points, report) = route(SHOP, "proof>intake");
     assert_under(&points);
     assert!(points[1].1 < top(&report, "paper"), "{points:?}");
 }
 
 #[test]
 fn a_way_back_with_no_lane_goes_under_with_or_without_a_title() {
-    assert_under(&route(CAFE, "edge[2]").0);
+    assert_under(&route(CAFE, "test>queue").0);
     let bare = CAFE.replace("title = \"A repair cafe\"\n", "");
-    assert_under(&route(&bare, "edge[2]").0);
+    assert_under(&route(&bare, "test>queue").0);
 }

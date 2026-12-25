@@ -9,7 +9,7 @@ use tympan_model::figure::{
 };
 use tympan_model::geom::Point;
 use tympan_model::head::HeadKind;
-use tympan_model::id::{ItemRef, Name, RowPart};
+use tympan_model::id::{EdgeId, ItemRef, Name, RowPart};
 use tympan_model::span::{Located, Span};
 
 use crate::MAX_ITEMS;
@@ -17,7 +17,6 @@ use crate::boxes::{located_point, point};
 use crate::chart::named_in_a_chart;
 use crate::number;
 use crate::read::{Field, Table};
-use crate::refs;
 use crate::sink::{Sink, quote};
 
 const EDGE_KEYS: [&str; 18] = [
@@ -328,51 +327,53 @@ pub(crate) fn edge(
 }
 
 const ITEM_FORMS: &str = "a box id (also <id>.label, <id>.note, and of a table <id>.<row>, \
-                          <id>.<row>.type, <id>.<row>.keys, <id>.<row>.line), an edge id or edge[<n>] (also \
-                          .label, .from_label, .to_label, .mark), or figure.title";
+                          <id>.<row>.type, <id>.<row>.keys, <id>.<row>.line), an edge by its id \
+                          or its ends, as `desk>shelf` (also .label, .from_label, .to_label, \
+                          .mark), or figure.title";
 
-/// The item an `[[allow]]` names. A name that matches nothing is left for the check (A001).
-fn item(text: &str, ids: &BTreeMap<Name, usize>) -> Option<ItemRef> {
+/// The parts of an edge an exception may name after its id.
+const EDGE_PARTS: [&str; 4] = [".label", ".from_label", ".to_label", ".mark"];
+
+/// The item an `[[allow]]` names. A box that is not there is left for the check (A001).
+fn item(text: &str, edges: &BTreeMap<String, usize>) -> Option<ItemRef> {
     if text == "figure.title" {
         return Some(ItemRef::Figure);
+    }
+    if let Some(&n) = edges.get(text) {
+        return Some(ItemRef::Edge(n));
+    }
+    let of_an_edge = EDGE_PARTS.iter().find_map(|&part| {
+        let &n = edges.get(text.strip_suffix(part)?)?;
+        Some(match part {
+            ".label" => ItemRef::EdgeLabel(n),
+            ".from_label" => ItemRef::EndLabel(n, false),
+            ".to_label" => ItemRef::EndLabel(n, true),
+            _ => ItemRef::EdgeMark(n),
+        })
+    });
+    if of_an_edge.is_some() {
+        return of_an_edge;
     }
     let (base, part) = match text.split_once('.') {
         Some((base, part)) => (base, Some(part)),
         None => (text, None),
     };
-    let number = base
-        .strip_prefix("edge[")
-        .and_then(|rest| rest.strip_suffix(']'))
-        .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-        .and_then(|n| n.parse::<usize>().ok());
-    let name = Name::new(base);
-    let edge = number.or_else(|| name.as_ref().and_then(|n| ids.get(n).copied()));
-    match (edge, part) {
-        (Some(n), None) => Some(ItemRef::Edge(n)),
-        (Some(n), Some("label")) => Some(ItemRef::EdgeLabel(n)),
-        (Some(n), Some("from_label")) => Some(ItemRef::EndLabel(n, false)),
-        (Some(n), Some("to_label")) => Some(ItemRef::EndLabel(n, true)),
-        (Some(n), Some("mark")) => Some(ItemRef::EdgeMark(n)),
-        (None, None) => name.map(ItemRef::Box),
-        (None, Some("label")) => name.map(ItemRef::BoxLabel),
-        (None, Some("note")) => name.map(ItemRef::BoxNote),
-        (Some(_) | None, Some(_)) => None,
+    let name = Name::new(base)?;
+    match part {
+        None => Some(ItemRef::Box(name)),
+        Some("label") => Some(ItemRef::BoxLabel(name)),
+        Some("note") => Some(ItemRef::BoxNote(name)),
+        Some(_) => None,
     }
 }
 
-/// The line of a row that refers to another, or its head, as a report names it.
-fn line_of_a_row(text: &str, edges: &[EdgeDecl]) -> Option<ItemRef> {
-    let (line, mark) = match text.strip_suffix(".mark") {
-        Some(line) => (line, true),
-        None => (text, false),
-    };
-    let mut all = edges.iter().enumerate().filter(|(_, edge)| edge.by_row);
-    let (n, _) = all.find(|&(n, edge)| refs::name_of(n, edge) == line)?;
-    Some(if mark {
-        ItemRef::EdgeMark(n)
-    } else {
-        ItemRef::Edge(n)
-    })
+/// `edge[3]` or `edge[3].label`, which names an edge by its place in the file: the place, and the
+/// part after it.
+pub(crate) fn by_position(text: &str) -> Option<(usize, &str)> {
+    let (number, part) = text.strip_prefix("edge[")?.split_once(']')?;
+    let digits = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    let part_of_an_edge = part.is_empty() || EDGE_PARTS.contains(&part);
+    (digits && part_of_an_edge).then(|| (number.parse().unwrap_or(usize::MAX), part))
 }
 
 /// A word of a table, as a report names it.
@@ -392,9 +393,9 @@ fn word_of_a_table(text: &str, boxes: &[BoxDecl]) -> Option<ItemRef> {
 /// The things a figure's exceptions can name.
 #[derive(Clone, Copy)]
 pub(crate) enum Named<'a> {
-    /// A diagram's: edge ids and their numbers, the boxes, and the edges with those that rows
-    /// state.
-    Diagram(&'a BTreeMap<Name, usize>, &'a [BoxDecl], &'a [EdgeDecl]),
+    /// A diagram's: the ids of its edges, with those that rows state, in their order; the same
+    /// ids with their places; and the boxes.
+    Diagram(&'a [EdgeId], &'a BTreeMap<String, usize>, &'a [BoxDecl]),
     /// A chart figure's, by the chart's id.
     Chart(&'a Name),
 }
@@ -420,10 +421,33 @@ fn allowed_items(
         .iter()
         .map(|element: &Field<'_, '_>| {
             let text = table.text(sink, element)?;
+            if let Named::Diagram(ids, ..) = named
+                && let Some((n, part)) = by_position(text)
+            {
+                let is = ids.get(n).map_or_else(
+                    || "there is no edge in that place".to_owned(),
+                    |id| format!("this edge is '{}{part}'", id.text),
+                );
+                let id = ids.get(n).map(|id| format!("{}{part}", id.text));
+                let id = id.as_deref();
+                sink.error(
+                    Code::S029,
+                    id,
+                    Some(&element.path),
+                    element.node.span,
+                    || {
+                        format!(
+                            "{} names an edge by its place in the file; {is}.",
+                            quote(text)
+                        )
+                    },
+                );
+                return None;
+            }
             let found = match named {
-                Named::Diagram(ids, boxes, edges) => item(text, ids)
-                    .or_else(|| word_of_a_table(text, boxes))
-                    .or_else(|| line_of_a_row(text, edges)),
+                Named::Diagram(_, edges, boxes) => {
+                    item(text, edges).or_else(|| word_of_a_table(text, boxes))
+                }
                 Named::Chart(chart) => named_in_a_chart(text, chart),
             };
             if found.is_none() {

@@ -1034,7 +1034,7 @@
         },
         "positional": {
           "type": "boolean",
-          "description": "Whether the id is its number, which another edge can change."
+          "description": "Whether another edge with the same ends could change the id."
         },
         "from": {
           "$ref": "#/$defs/end"

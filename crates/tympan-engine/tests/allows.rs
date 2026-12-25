@@ -1,7 +1,8 @@
 //! `[[allow]]` on a hand-built scene: one exception named by the author covers every item of
 //! the thing it names, and is unused only when it names no violation at all.
 
-use tympan_engine::{Diagnostic, judge};
+use tympan_engine::fixes::apply;
+use tympan_engine::{Diagnostic, Options, Want, judge, run};
 use tympan_kernel::{Edge, Item, Rect, Role, Scene};
 use tympan_model::diag::Severity;
 use tympan_model::figure::Figure;
@@ -95,8 +96,8 @@ fn without_an_exception_every_leg_and_bend_is_found() {
 }
 
 #[test]
-fn one_exception_covers_a_whole_route_by_id_or_number_in_either_order() {
-    for items in [r#""wire", "b""#, r#""edge[0]", "b""#, r#""b", "wire""#] {
+fn one_exception_covers_a_whole_route_by_id_in_either_order() {
+    for items in [r#""wire", "b""#, r#""b", "wire""#] {
         assert_eq!(judged(&[("G006", items)]), [], "{items}");
     }
     // Declared twice, both are used.
@@ -220,4 +221,48 @@ fn more_exceptions_than_the_kernel_admits_leave_every_violation_standing() {
     let found = piled_routes(257, 256);
     assert!(crossed(&found));
     assert!(found.iter().any(|d| d.severity() == Severity::Error));
+}
+
+/// S029: an exception that names an edge by its place is refused, and the fix that writes the id
+/// was tried.
+#[test]
+fn an_edge_named_by_its_place_is_refused_with_its_id() {
+    let source = include_str!("fixtures/s029-edge-by-position.toml");
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let check = |source: &str| run("f.toml", source.as_bytes(), None, &options).report;
+    let report = check(source);
+    let first = &report.diagnostics()[0];
+    assert_eq!(first.code().to_string(), "S029", "{report:?}");
+    assert!(first.message.contains("'desk>shelf'"), "{}", first.message);
+    let [fix] = first.fixes.as_slice() else {
+        panic!("one fix: {first:?}");
+    };
+    let fixed = apply(source, fix.edits()).expect("applied");
+    assert!(fixed.contains(r#"items = ["desk>shelf", "repair"]"#));
+    assert!(check(&fixed).ok(), "{:?}", check(&fixed));
+}
+
+/// Reports name an edge without an `id` by its ends, and a second with the same ends by its
+/// order; an edge written above renames neither.
+#[test]
+fn an_edge_is_named_by_its_ends() {
+    let source = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n\
+                  [[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n";
+    let figure = |source: &str| tympan_source::parse("f.toml", source.as_bytes()).expect("read");
+    let ids = |f: &Figure| {
+        (0..f.edges.len())
+            .map(|n| f.report_id(&ItemRef::Edge(n)))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&figure(source)), ["a>b", "a>b~2"]);
+    let above = source.replacen(
+        "[[edge]]",
+        "[[edge]]\nfrom = \"b\"\nto = \"a\"\n[[edge]]",
+        1,
+    );
+    assert_eq!(ids(&figure(&above)), ["b>a", "a>b", "a>b~2"]);
 }

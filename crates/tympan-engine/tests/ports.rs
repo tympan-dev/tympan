@@ -139,7 +139,7 @@ fn a_refusal_names_the_side_and_who_has_it() {
                [[edge]]\nfrom = \"b\"\nto = \"s\"\nto_port = \"w\"\n";
     let found = said(two);
     assert!(
-        found.contains("its left (`w`) side takes one line, edge[0] has it"),
+        found.contains("its left (`w`) side takes one line, a>s has it"),
         "{found}"
     );
     let foot = "[figure]\nareas = \"\"\"\nd\nb\n\"\"\"\n[box.d]\nlabel = \"Slip\"\n\

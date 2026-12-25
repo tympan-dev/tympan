@@ -184,7 +184,8 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
             let mut diagnostic = Diagnostic::new(
                 Code::G017,
                 format!(
-                    "edge[{n}] ends on the {} '{}' where its outline is not. {}",
+                    "edge '{}' ends on the {} '{}' where its outline is not. {}",
+                    figure.report_id(&ItemRef::Edge(n)),
                     shape.name(),
                     name.value.as_str(),
                     advice(shape, edge, port),

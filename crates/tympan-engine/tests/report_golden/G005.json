@@ -21,10 +21,10 @@
       "code": "G005",
       "slug": "label-collision",
       "severity": "error",
-      "message": "The label \"readings\" of edge[0] ('stations' to 'ingest') overlaps box 'ingest' (below and to the right of the label) in a 10 x 4 unit area, and to clear it the label would have to move 10 units to the left or 4 units upwards.",
+      "message": "The label \"readings\" of edge 'stations>ingest' overlaps box 'ingest' (below and to the right of the label) in a 10 x 4 unit area, and to clear it the label would have to move 10 units to the left or 4 units upwards.",
       "subjects": [
         {
-          "id": "edge[0].label",
+          "id": "stations>ingest.label",
           "path": "edge[0].label",
           "file": "readings.toml",
           "line": 36,
