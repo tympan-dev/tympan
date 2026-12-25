@@ -413,6 +413,8 @@ pub struct TimelineStyle {
     pub radius: i32,
     /// Between a bar's ends and the words in it.
     pub padding: i32,
+    /// The width of the line of an arrow; its head is four fifths of a diagram's.
+    pub arrow: i32,
 }
 
 impl Default for TimelineStyle {
@@ -424,6 +426,7 @@ impl Default for TimelineStyle {
             diamond: 12 * 1024,
             radius: 4 * 1024,
             padding: 6 * 1024,
+            arrow: 1536,
         }
     }
 }

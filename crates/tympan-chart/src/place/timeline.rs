@@ -7,6 +7,7 @@
 //!
 //! [timelines RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-timelines.md#what-tympan-places
 
+mod arrows;
 mod axis;
 
 use tympan_kernel::{Item, Role, Scene};
@@ -557,6 +558,19 @@ pub fn place(
         sheet.label(set, At::Centre, middle, y, kit.muted, Some(0), what);
     }
 
+    // The arrows, round everything that is placed.
+    let mut ends: Vec<Option<arrows::End>> = vec![None; timeline.items.len()];
+    for &(n, index, rect, ..) in &bars {
+        let point = timeline
+            .items
+            .get(n)
+            .is_some_and(|i| matches!(i.extent, Extent::Point { .. }));
+        if let Some(slot) = ends.get_mut(n) {
+            *slot = Some(arrows::End { index, rect, point });
+        }
+    }
+    let edges = arrows::draw(&mut sheet, figure, timeline, kit, &ends)?;
+
     // Gridlines run behind the bars and break only for words that stand on them. A bar with
     // words in it takes a line up to its edge and hides it: what is under it is not drawn, so
     // that the check finds no line under the words.
@@ -622,7 +636,7 @@ pub fn place(
         canvas,
         clearance: look.gap,
         items: sheet.items,
-        edges: Vec::new(),
+        edges,
         allows: Vec::new(),
         strokes: stroke::of_scene(&drawing),
     };
@@ -644,15 +658,11 @@ pub fn place(
 /// source, so no picture is made.
 fn not_drawn(figure: &Figure, timeline: &Timeline) -> Vec<Diagnostic> {
     let name = &timeline.name.value;
-    let after = timeline.items.iter().find_map(|i| {
-        let &(_, span) = i.after.first()?;
-        Some((format!("chart.{name}.{}.after", i.id), span))
-    });
     let lines = timeline.lines.first();
     let lines = lines.map(|l| (format!("chart.{name}.lines"), l.x.written.span));
     let bands = timeline.bands.first();
     let bands = bands.map(|b| (format!("chart.{name}.bands"), b.from.written.span));
-    [("after", after), ("lines", lines), ("bands", bands)]
+    [("lines", lines), ("bands", bands)]
         .into_iter()
         .filter_map(|(key, found)| {
             let (path, span) = found?;

@@ -994,7 +994,20 @@ impl Figure {
                 |found| format!("{name}.{}{suffix}", found.id),
             )
         };
+        let arrow = |n: usize, suffix: &str| {
+            let timeline = self.timeline.as_ref()?;
+            let (from, to) = *timeline.arrows().get(n)?;
+            let (from, to) = (timeline.items.get(from)?, timeline.items.get(to)?);
+            let name = &timeline.name.value;
+            Some(format!("{name}.{}>{name}.{}{suffix}", from.id, to.id))
+        };
         match item {
+            ItemRef::Edge(n) if self.timeline.is_some() => {
+                arrow(*n, "").unwrap_or_else(|| item.to_string())
+            }
+            ItemRef::EdgeMark(n) if self.timeline.is_some() => {
+                arrow(*n, ".mark").unwrap_or_else(|| item.to_string())
+            }
             ItemRef::Chart(name, ChartPart::Item(n)) => timed(name, n, ""),
             ItemRef::Chart(name, ChartPart::ItemLabel(n)) => timed(name, n, ".label"),
             ItemRef::Edge(n) => named(n, ""),
