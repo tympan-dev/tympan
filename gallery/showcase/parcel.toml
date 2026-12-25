@@ -1,0 +1,43 @@
+[figure]
+title = "A parcel waits in a locker"
+alt = "A courier puts a parcel in a locker. The locker tells the post office, which sends a code. The reader collects the parcel; if a week passes without that, the courier takes it back."
+
+[sequence]
+lifelines = ["courier", "locker", "office", "reader"]
+steps = '''
+courier -> locker: a parcel for Ada
+locker -> locker: pick a door that fits
+locker --> courier: door 6 is open
+courier -> locker: placed, door shut
+locker -> office: it is in
+office -> reader: your code is 4471
+note over office, reader: The code works for seven days
+opt the reader asks where
+  reader -> office: which locker?
+  office --> reader: by the library steps
+end
+gap: two days later
+reader -> locker: 4471
+locker -> locker: check the code
+locker --> reader: door 6 opens
+loop until the door is shut
+  locker -> reader: please close it
+end
+locker -> office: collected
+'''
+
+[box.courier]
+label = "Courier"
+color = "orange"
+
+[box.locker]
+label = "Locker"
+color = "blue"
+
+[box.office]
+label = "Post office"
+color = "jade"
+
+[box.reader]
+label = "Reader"
+color = "iris"

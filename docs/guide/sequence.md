@@ -49,7 +49,7 @@ color = "orange"
 
 ```console
 $ tympan check flow.toml --format text
-flow.toml: ok, 0 error(s), 0 warning(s), canvas 628 x 806
+flow.toml: ok, 0 error(s), 0 warning(s), canvas 628 x 770
 $ tympan render flow.toml -o flow.png
 ```
 

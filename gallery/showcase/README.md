@@ -3,6 +3,18 @@
 Larger invented figures, with their committed renders in `renders/`. `./render.sh` draws them and
 `cargo test` fails when one is out of date. A chart's numbers are in the `.csv` file beside it.
 
+## Sequences
+
+| Figure | Shows |
+|---|---|
+| [A cello from the music library](renders/lending.light.png), [source](lending.toml) | six participants over two days: activation bars, a loop, two branches, a note and a gap |
+| [A seat on the morning ferry](renders/ferry-seat.light.png), [source](ferry-seat.toml) | numbered requests, a bar opened and closed by hand, two branches |
+| [A parcel waits in a locker](renders/parcel.light.png), [source](parcel.toml) | messages to oneself, an option, a repeat and two days passing |
+
+The first is also written for D2 ([picture](d2/lending.png), [source](d2/lending.d2), drawn by
+`d2/render.sh`) and for Typst with chronos ([picture](typst/lending.png),
+[source](typst/lending.typ), drawn by `typst/render.sh lending`).
+
 ## Charts
 
 | Figure | Shows | The same in Typst with Lilaq |
