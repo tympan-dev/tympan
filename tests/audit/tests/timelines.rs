@@ -24,14 +24,44 @@ fn found(name: &str, source: &str) -> Vec<String> {
     all
 }
 
+/// What a plan calls its work: one to four words.
 const WORDS: &[&str] = &[
     "ok",
-    "fit the oven",
-    "Sell off the old stock",
-    "two lines\\nof words",
-    "a long enough name that it must stand beside its bar",
+    "Dry",
+    "Paint",
+    "Survey",
+    "Licence",
+    "Opening",
     "gypsy jog",
+    "Clean up",
+    "Sign off",
+    "Order parts",
+    "Move stock",
+    "Invite guests",
+    "Fit the oven",
+    "Hire two bakers",
+    "Print the menus",
+    "two lines\\nof words",
+    "Pave the market square",
+    "Taste all the recipes",
 ];
+
+/// Five to eight words, which some items have.
+const MORE_WORDS: &[&str] = &[
+    "Sell off the old stock",
+    "Ask the town for a licence",
+    "Try the new oven with two loaves",
+    "Tell the regular guests of the new date",
+];
+
+/// Longer than nearly every bar, in about one plan of thirty.
+const LONGEST: &str = "a long enough name that it must stand beside its bar";
+
+/// The words of an item, a line or a band.
+fn words(rng: &mut Rng) -> &'static str {
+    let from = if rng.chance(10) { MORE_WORDS } else { WORDS };
+    rng.pick(from)
+}
 
 /// A plan that reads: lanes, spans and milestones over some hours, weeks or years, or over
 /// plain numbers; some with lines and bands, and with their axis, size and colours stated.
@@ -47,24 +77,34 @@ fn written(seed: u64, index: u64) -> String {
         _ => format!("\"2027-{:02}-{:02}\"", 1 + n / 28, 1 + n % 28),
     };
     let colors = ["blue", "red", "jade", "slate", "iris"];
+    // In half of the plans about a third of the items come after another, in the rest most do.
+    let follows = if rng.chance(50) { 45 } else { 90 };
+    let count = 1 + rng.below(16);
+    let longest = rng.chance(3).then(|| rng.below(count));
     // Where each item so far ends, for an `after` that the dates agree with.
     let mut ends: Vec<usize> = Vec::new();
     let (mut spans, mut points) = (String::new(), String::new());
-    for n in 0..1 + rng.below(16) {
+    for n in 0..count {
         let lane = rng.below(lanes);
-        let words = rng.pick(WORDS);
+        let words = if longest == Some(n) {
+            LONGEST
+        } else {
+            words(&mut rng)
+        };
         let from = rng.below(reach);
         let mut at = format!("id = \"i{n}\", lane = \"lane {lane}\", label = \"{words}\"");
         if rng.chance(15) {
             at.push_str(&format!(", color = \"{}\"", rng.pick(&colors)));
         }
-        let before: Vec<String> = (0..ends.len())
-            .filter(|&e| ends[e] <= from && rng.chance(10))
-            .take(2)
-            .map(|e| format!("\"i{e}\""))
-            .collect();
-        if !before.is_empty() {
-            at.push_str(&format!(", after = [{}]", before.join(", ")));
+        let over: Vec<usize> = (0..ends.len()).filter(|&e| ends[e] <= from).collect();
+        if !over.is_empty() && rng.chance(follows) {
+            let (one, two) = (*rng.pick(&over), *rng.pick(&over));
+            let two = if one != two && rng.chance(25) {
+                format!(", \"i{two}\"")
+            } else {
+                String::new()
+            };
+            at.push_str(&format!(", after = [\"i{one}\"{two}]"));
         }
         if rng.chance(25) {
             points.push_str(&format!("  {{ {at}, at = {} }},\n", when(from)));
@@ -114,7 +154,7 @@ fn written(seed: u64, index: u64) -> String {
             };
             all.push_str(&format!("  {{ x = {x}"));
             if rng.chance(80) {
-                all.push_str(&format!(", label = \"{}\"", rng.pick(WORDS)));
+                all.push_str(&format!(", label = \"{}\"", words(&mut rng)));
             }
             if rng.chance(40) {
                 all.push_str(&format!(", color = \"{}\"", rng.pick(&colors)));
@@ -166,5 +206,8 @@ fn nothing_is_found_in_timelines_written_at_random() {
         println!("{}", written(seed, *i as u64));
     }
     assert!(wrong.is_empty(), "{:#?}", &wrong[..wrong.len().min(5)]);
-    assert!(drawn * 10 > count * 4, "only {drawn} of {count} are drawn");
+    assert!(
+        drawn * 100 > count * 85,
+        "only {drawn} of {count} are drawn"
+    );
 }
