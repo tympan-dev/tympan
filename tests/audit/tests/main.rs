@@ -1,5 +1,6 @@
 //! The audits of #28. `scripts/gate` runs them; see the modules.
 
+mod bare;
 mod determinism;
 mod hostile;
 mod kits;

@@ -7,6 +7,11 @@ on Linux x86_64 only.
 
 ### Added
 
+- `tympan render --transparent` leaves the theme's paper out of an SVG or a PNG, for a picture on a
+  slide or a page of its own colour. The figure is drawn, checked and coloured for its theme as
+  before, and the report's entry for the file says `"paper": "none"` with the `theme_paper` its
+  contrast was measured on. A GIF is refused (S019)
+  ([#320](https://github.com/tympan-dev/tympan/issues/320)).
 - Sequence diagrams are drawn: participants, messages, replies, messages to oneself, activation
   bars, `loop`, `opt` and `alt` frames, notes and gaps are placed, checked and written in every
   output; a GIF draws one message at a time and `--before` compares step by step; `tympan guide

@@ -670,6 +670,7 @@ pub fn snapped(drawing: &Drawing, canvas_width: i32, pixels: i32) -> Result<Draw
         .enumerate()
         .map(|(n, op)| Op {
             item: op.item,
+            parts: op.parts,
             kind: snapped_op(n, op, &plan, (&shifts, &baselines), &scale),
         })
         .collect();

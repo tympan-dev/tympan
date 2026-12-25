@@ -5,8 +5,8 @@ use std::ffi::OsString;
 use std::panic::{UnwindSafe, catch_unwind};
 
 use tympan_engine::{
-    Artifact, Before, Code, Format as ArtifactFormat, KitFiles, Options, Report, Severity, VERSION,
-    Want, catalogue, failure, report, run_against_with, run_with,
+    Artifact, Bare, Before, Code, Format as ArtifactFormat, KitFiles, Options, Report, Severity,
+    VERSION, Want, catalogue, failure, report, run_against_with, run_with,
 };
 
 use crate::args::{self, Command, Format, Job, Output};
@@ -155,10 +155,16 @@ pub fn printed(report: &Report, format: Format, deny_warnings: bool) -> Printed 
     }
 }
 
-/// What the pipeline is asked to produce for an output.
-pub fn wanted(output: Option<Output>) -> Want {
+/// What the pipeline is asked to produce for an output, without its paper when `bare`. The
+/// arguments of a GIF that asks for that were refused.
+pub fn wanted(output: Option<Output>, bare: bool) -> Want {
     match output {
         None => Want::ReportOnly,
+        Some(Output::Svg { snap_width: None }) if bare => Want::Bare(Bare::Svg),
+        Some(Output::Svg {
+            snap_width: Some(width),
+        }) if bare => Want::Bare(Bare::SnappedSvg { width }),
+        Some(Output::Png { width, scale }) if bare => Want::Bare(Bare::Png { width, scale }),
         Some(Output::Svg { snap_width: None }) => Want::Svg,
         Some(Output::Svg {
             snap_width: Some(width),
@@ -212,7 +218,7 @@ fn carry_out(job: &Job) -> Printed {
         want: if job.plan {
             Want::Plan
         } else {
-            wanted(job.output)
+            wanted(job.output, job.transparent)
         },
         geometry: job.geometry,
     };
@@ -265,6 +271,7 @@ fn carry_out(job: &Job) -> Printed {
                 width: size.width,
                 height: size.height,
                 shown: outcome.shown.clone(),
+                left_out: outcome.left_out.clone(),
             });
             debug_assert!(recorded);
         }

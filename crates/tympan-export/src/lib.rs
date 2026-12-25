@@ -4,6 +4,7 @@
 //!
 //! [export RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md
 
+mod cut;
 mod decimal;
 mod gif;
 mod png;
@@ -12,7 +13,7 @@ mod svg;
 
 pub use decimal::decimal;
 pub use gif::{GIF_PIXEL_LIMIT, Step, gif};
-pub use png::{png, png_at};
+pub use png::{png, png_at, png_bare};
 pub use snapdraw::{
     AREA_LIMIT, ExportError, SIDE_LIMIT, glyph_ink, size, snapped, snapped_scene, symbol_ink,
 };

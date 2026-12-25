@@ -15,7 +15,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Exceptions stated in the source with a reason, and refused when stale | no | no | geometry findings **yes**; warnings wanted (#319) |
 | Checker proved for boxes and labels | no | no | **yes** |
 | Light and dark | yes | by hand | **yes** |
-| SVG, PNG | yes | yes | **yes**, PNG snapped to pixels |
+| SVG, PNG | yes | yes | **yes**, PNG snapped to pixels; `--transparent` leaves the paper out |
 | GIF | yes | no | **yes**, edges in order |
 | Embedding in Markdown with a staleness check | no | no | **yes** |
 | A checked plan for drawing the figure in another app | no | no | **yes**, a draft format; not charts or tables |

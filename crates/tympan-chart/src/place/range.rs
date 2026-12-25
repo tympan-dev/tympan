@@ -61,7 +61,11 @@ impl Run {
                 group,
             },
         };
-        Op { item: 0, kind }
+        Op {
+            item: 0,
+            parts: false,
+            kind,
+        }
     }
 
     /// The middle of its last row.
@@ -216,6 +220,7 @@ pub(super) fn give_way(sheet: &mut Sheet<'_>, base: i32, air: i32) {
             for (start, end) in Sheet::open(from.x, to.x, vec![taken]) {
                 ops.push(Op {
                     item: op.item,
+                    parts: false,
                     kind: OpKind::Rule {
                         from: Point { x: start, ..from },
                         to: Point { x: end, ..to },

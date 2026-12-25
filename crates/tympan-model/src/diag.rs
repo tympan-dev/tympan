@@ -677,6 +677,29 @@ pub struct Artifact {
     /// For a file whose size is in pixels: what a reader of it gets.
     #[serde(flatten)]
     pub shown: Option<Shown>,
+    /// For a file drawn without its paper.
+    #[serde(flatten)]
+    pub left_out: Option<LeftOut>,
+}
+
+/// What an [`Artifact`] says of the paper that was left out of it ([export RFC, "Without the
+/// paper"]).
+///
+/// [export RFC, "Without the paper"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#without-the-paper
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct LeftOut {
+    /// What is under the figure.
+    pub paper: NoPaper,
+    /// The paper of its theme, as `#rrggbb`, which its colours and its contrast are for.
+    pub theme_paper: String,
+}
+
+/// That there is no paper.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+pub enum NoPaper {
+    /// The only word for it.
+    #[serde(rename = "none")]
+    None,
 }
 
 /// The sizes drawn in a file of a stated size in pixels, in its device pixels.

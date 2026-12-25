@@ -40,7 +40,7 @@ pub fn carry_out(
             ),
         );
     }
-    let want = wanted(job.output);
+    let want = wanted(job.output, job.transparent);
     let data = DirData::of(&job.figure);
     let mut drawn = embed(name, source, kit_files, &data, &themes, want, job.geometry);
     if status(&drawn.report, job.deny_warnings) == 0 {
@@ -68,6 +68,7 @@ pub fn carry_out(
                     width: size.width,
                     height: size.height,
                     shown: image.shown.clone(),
+                    left_out: image.left_out.clone(),
                 });
                 debug_assert!(recorded);
             }

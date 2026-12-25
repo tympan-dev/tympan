@@ -26,6 +26,7 @@ pub(super) fn under(run: &[Point], zero: i32, fill: Rgb8, group: usize) -> Optio
     let foot = |p: &Point| Point { x: p.x, y: zero };
     Some(Op {
         item: 0,
+        parts: false,
         kind: OpKind::Area {
             upper: run.to_vec(),
             lower: vec![foot(first), foot(last)],

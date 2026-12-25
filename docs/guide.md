@@ -1,11 +1,10 @@
 # Tympan: a guide for agents
 
-You write a small TOML file that says what the boxes are, how they sit on a grid and what joins
-them. Tympan sizes everything, routes the edges, places the labels, checks the result and draws
-it. You never give coordinates and nothing places boxes for you (no text wrapping yet). A report
-says `ok` only when the checker passed the finished geometry: no overlaps, nothing off the canvas,
-every label inside its room. Heed its `W` warnings too. Who calls whom, in order, is a **sequence
-diagram**, written another way: `tympan guide sequence`.
+You write a small TOML file that says what the boxes are, how they sit on a grid and what joins them. Tympan
+sizes everything, routes the edges, places the labels, checks the result and draws it. You never give coordinates
+and nothing places boxes for you (no text wrapping yet). A report says `ok` only when the checker passed the finished
+geometry: no overlaps, nothing off the canvas, every label inside its room. Heed its `W` warnings too. Who calls
+whom, in order, is a **sequence diagram**, written another way: `tympan guide sequence`.
 No `tympan` here? On Linux x86_64, `curl -fsSL https://tympan-dev.github.io/install.sh | sh` installs the newest release, when there is one, without root.
 
 ## A figure
@@ -87,6 +86,7 @@ State the page first: `target = { width_px = 830 }` (a README). Without `--forma
 not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. `--theme dark`
 draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
+`--transparent` leaves the paper out, for a slide: use the theme nearest its ground (contrast is judged on the theme's paper), and PNG for a chart.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004), small
 type (W005), a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math
 without its key (W013), small type at that width (W014), a bar value left out (W015), Unix time as numbers

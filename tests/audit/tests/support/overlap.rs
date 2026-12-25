@@ -58,7 +58,13 @@ impl Subject {
     /// [`Subject::new`] drawn with the kit of `files`.
     #[must_use]
     pub fn in_kit(source: &[u8], files: &dyn KitFiles) -> Option<Subject> {
-        let figure = tympan_source::parse("figure.toml", source).ok()?;
+        Subject::reading(source, files, &Alone)
+    }
+
+    /// [`Subject::in_kit`] of a figure whose data files are read through `data`.
+    #[must_use]
+    pub fn reading(source: &[u8], files: &dyn KitFiles, data: &dyn DataFiles) -> Option<Subject> {
+        let figure = tympan_source::parse_with("figure.toml", source, data).ok()?;
         let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::resolve(files, theme).ok()?;
         let fonts = tympan_text::Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));

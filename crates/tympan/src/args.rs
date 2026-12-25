@@ -39,6 +39,8 @@ pub struct Job {
     pub theme: String,
     /// The themes of `--themes`; empty when not given.
     pub themes: Vec<String>,
+    /// Whether the paper is left out of the file.
+    pub transparent: bool,
     pub format: Format,
     pub geometry: bool,
     /// Whether the report says how to draw the figure in another app.
@@ -159,6 +161,7 @@ pub struct Settings {
     width: Option<u32>,
     scale: Option<u32>,
     snap_width: Option<u32>,
+    transparent: bool,
     geometry: bool,
     plan: bool,
     pub deny_warnings: bool,
@@ -186,6 +189,7 @@ impl Settings {
                 Flag::Width => once(name, &mut all.width, count(name, &value)?)?,
                 Flag::Scale => once(name, &mut all.scale, count(name, &value)?)?,
                 Flag::SnapWidth => once(name, &mut all.snap_width, count(name, &value)?)?,
+                Flag::Transparent => all.transparent = true,
                 Flag::Geometry => all.geometry = true,
                 Flag::Plan => all.plan = true,
                 Flag::DenyWarnings => all.deny_warnings = true,
@@ -262,6 +266,13 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
     if settings.plan && format == Format::Text {
         return Err("'--plan' is part of the JSON report only.".to_owned());
     }
+    if settings.transparent && matches!(output, Some(Output::Gif { .. })) {
+        return Err(
+            "'--transparent' is for SVG and PNG: a pixel of a GIF is opaque or clear, so every \
+             soft edge would be fringed."
+                .to_owned(),
+        );
+    }
     if settings.themes.is_some() && settings.theme.is_some() {
         return Err("Give '--theme' or '--themes', not both.".to_owned());
     }
@@ -272,6 +283,7 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
         kit: settings.kit,
         theme: settings.theme.unwrap_or_default(),
         themes: settings.themes.unwrap_or_default(),
+        transparent: settings.transparent,
         format,
         geometry: settings.geometry,
         plan: settings.plan,

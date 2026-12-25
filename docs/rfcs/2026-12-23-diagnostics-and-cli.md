@@ -154,7 +154,8 @@ it is set in: the scripts and fraction parts of math are not counted.
   to, the id or line of a fault of a whole file) is `null`. `ok` is true only when there is no
   error and a scene was computed with a kit.
 - An entry of `artifacts` is `{ "path", "format": "svg" | "png" | "gif", "width", "height" }`, in scene
-  units for SVG and device pixels for PNG.
+  units for SVG and device pixels for PNG. A file drawn with `--transparent` adds `"paper": "none"`
+  and `"theme_paper": "#rrggbb"`, the paper its colours are measured against.
 - **Geometry on request.** `--geometry` adds every placed item's rectangle, route and label slot
   with its id, and every grid's column widths, row heights and gaps, so an agent can reason about
   positions without rendering. It is off by default to

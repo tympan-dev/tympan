@@ -36,8 +36,8 @@ pub mod stamp;
 mod taste;
 
 pub use pipeline::{
-    Before, Options, Outcome, VERSION, Want, failure, judge, run, run_against, run_against_with,
-    run_with,
+    Bare, Before, Options, Outcome, VERSION, Want, failure, judge, run, run_against,
+    run_against_with, run_with,
 };
 pub use tympan_kit::KitFiles;
 pub use tympan_model::chart::DataFiles;

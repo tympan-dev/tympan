@@ -172,13 +172,18 @@ impl Painter<'_> {
             width: sub(&canvas["width"])?,
             height: sub(&canvas["height"])?,
             background: color(&canvas["paper"])?,
-            ops: vec![Op { item: 0, kind }],
+            ops: vec![Op {
+                item: 0,
+                parts: false,
+                kind,
+            }],
         };
         self.written.set(self.written.get() + 1);
         let options = SvgOptions {
             title: "",
             desc: "",
             id_prefix: &format!("p{}", self.written.get()),
+            paper: true,
         };
         let file = svg(&drawing, &self.fonts, &options).map_err(|e| e.to_string())?;
         let mut all = self.parts(&String::from_utf8(file).map_err(|e| e.to_string())?);

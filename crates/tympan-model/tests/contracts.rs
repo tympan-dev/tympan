@@ -250,6 +250,7 @@ fn a_placed_figure_fits_together() {
     items.push(ItemRef::Edge(0));
     let route = |item, legs: i32| Op {
         item,
+        parts: false,
         kind: OpKind::Route {
             points: (0..=legs).map(|x| Point { x, y: 0 }).collect(),
             radius: 0,
@@ -305,6 +306,7 @@ fn a_bend_holds_its_curve_and_is_an_item() {
     assert!(!first.clockwise);
     let op = |radius| Op {
         item: 5,
+        parts: false,
         kind: OpKind::Route {
             points: points.clone(),
             radius,

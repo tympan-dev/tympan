@@ -3166,6 +3166,7 @@ fn draw(
         }
         out.ops.push(Op {
             item: first,
+            parts: false,
             kind: OpKind::Route {
                 points: drawn,
                 radius,
@@ -3207,6 +3208,7 @@ fn draw(
             let mark = out.push(item(Role::Mark, bounds), ItemRef::EdgeMark(plan.number));
             out.ops.push(Op {
                 item: mark,
+                parts: false,
                 kind: if kind == HeadKind::Triangle {
                     OpKind::Polygon {
                         points: vec![point(tip), point(one), point(two)],
