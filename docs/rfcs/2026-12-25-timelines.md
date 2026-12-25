@@ -106,8 +106,9 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
 `after = "first"`, or a list of ids, says that this item comes after those. Two things follow.
 
 - **An arrow** from the end of the earlier item to the beginning of this one.
-- **A check.** If this item begins before the earlier one ends, the figure says something that
-  the dates deny. That is an error, a new S code, with both dates:
+- **A check.** If the dates as written deny it, the figure is refused: all that this item's
+  first date (`from`, or `at`) names is over before the earlier item ends. That is an error, a
+  new S code, with both dates:
 
   ```console
   error S0xx after-but-earlier at plan.toml:9:3
@@ -115,8 +116,16 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
     end of 2027-02-12. Move a date, or take 'first' out of `after`.
   ```
 
-  No fix is offered: which date is wrong is the author's to say. A point after a point on the
-  same day is allowed.
+  No fix is offered: which date is wrong is the author's to say. Work that runs to 12 March
+  with its milestone at 12 March, or the next span from 12 March, is how plans are written and
+  denies nothing, so both are allowed; 11 March is refused. March after "to 2027-03" is
+  allowed, 12 March after it is refused. A time of day and a number are instants: beginning
+  before the earlier item ends is the error. After a milestone, its own day is allowed and the
+  day before is not.
+
+  Positions stay what the dates say, so an allowed item may begin left of the earlier one's end:
+  by up to a day, or a month where months are written. In one lane it takes the next row by the
+  row rule.
 
 `after` naming no item, itself, or a ring of items is S012 or S013 with the names.
 
@@ -195,13 +204,14 @@ The scene's `clearance` is the timeline's gap between bars, 6 unless the kit say
 | An arrow is one chain from the border of the earlier item to the border of the later | G009 | **Proved**: `check_sound_routes` |
 | Words are clear of gridlines, rules and reference lines | G013 | **Proved**: `check_sound_strokes` |
 | A bar begins and ends where its dates are on the axis, a diamond stands on its date | | Tested: positions are computed in integers from exact dates, as a chart's are (P16) |
-| An item later than what it comes `after` | the new S code | Tested |
+| No item whose dates, as written, are over before what it comes `after` ends | the new S code | Tested |
 | Rows: no two items of a lane share a row unless clear | | Follows from G003, proved; that the first free row is taken is tested |
 | The stage hands the kernel everything it draws, and the ink stays inside it | | Tested: the pixel audit |
 
 Mutants of the stage, each to be killed by a fixture or a property test: `to` taken as the
 beginning of its day; a row chosen without the words beside a bar; an arrow's leg placed without
-looking at the bars it passes; `after` checked against the earlier item's beginning; a gridline
+looking at the bars it passes; `after` checked against the earlier item's beginning; `after` checked against where the later
+item begins and not all that its date names, which refuses the same day; a gridline
 not broken under words; an item past a stated axis drawn up to the edge.
 
 ## Design and boundaries
@@ -281,3 +291,5 @@ None blocking. The look is settled on the renders of the second pull request.
   arrows as boxes, labels and edges, so that the proved rules judge them.
 - 2026-12-25: PR 1 (source and model). The S code is S031. A time of day names an instant, as a
   number does: `to = "…T14:00"` ends at 14:00.
+- 2026-12-25: The `after` check reads the dates as written, not the positions: the first rule
+  refused a milestone on the last day of the work it ends, which denies nothing.

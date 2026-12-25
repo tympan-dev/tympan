@@ -152,7 +152,7 @@ description = "An item of an [[allow]] names an edge as edge[n], by its place in
 [S031]
 slug = "after-but-earlier"
 severity = "error"
-description = "An item of a timeline is said to come after another and begins before that one ends, so the figure says what its dates deny. A span holds all of its last date: to 2027-02-12 runs to the end of the twelfth. Move a date, or take the earlier item out of after. No fix is offered, since which date is wrong is for the author to say."
+description = "An item of a timeline is said to come after another, and its dates as written deny it: all that its from or at names is over before the earlier item ends. A span holds all of its last date, so after to = 2027-02-12 the twelfth is allowed and the eleventh is not. A time of day or a number is an instant. Move a date, or take the earlier item out of after. No fix is offered, since which date is wrong is for the author to say."
 
 [K001]
 slug = "missing-file"

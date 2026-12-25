@@ -688,21 +688,30 @@ fn ringed(sink: &mut Sink, table: &Table<'_, '_>, items: &[Item]) -> bool {
     true
 }
 
-/// S031: an item said to come after another begins before that one ends, so the figure says
-/// what its dates deny. Whether that refuses the figure is decided here and nowhere else.
+/// S031: an item said to come after another whose dates, as written, deny it: all that its
+/// first date names is over before the earlier item ends. Work to the twelfth and a milestone on
+/// the twelfth deny nothing. Whether a figure is refused for its order is decided here and
+/// nowhere else.
 fn after_but_earlier(sink: &mut Sink, table: &Table<'_, '_>, items: &[Item]) {
     for later in items {
         for &(n, span) in &later.after {
             let Some(earlier) = items.get(n) else {
                 continue;
             };
-            if later.begins() >= earlier.ends() {
-                continue;
-            }
             let (starts, when) = match &later.extent {
                 Extent::Span { from, .. } => ("begins", from),
                 Extent::Point { at } => ("is", at),
             };
+            // A span holds its last date, so a date that reaches as far is not before its end.
+            // A milestone stands at the start of its date, so a date that reaches past that
+            // start is not before it.
+            let agrees = match &earlier.extent {
+                Extent::Span { .. } => when.ends >= earlier.ends(),
+                Extent::Point { .. } => when.begins >= earlier.ends() || when.ends > earlier.ends(),
+            };
+            if agrees {
+                continue;
+            }
             // A date is a day or longer; a time of day and a number are instants.
             let on = if when.ends > when.begins { "on" } else { "at" };
             let dated = &when.written.value;

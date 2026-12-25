@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "e73e7cb95250482b",
+        "item:crates/tympan-model/src/diag.rs": "9dc862474a72e1f0",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -379,7 +379,7 @@
         },
         {
           "disposition": "identical",
-          "to": "f8a09a5705487c3b",
+          "to": "a8b82c7b8ce7901b",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

@@ -8,7 +8,7 @@ on Linux x86_64 only.
 ### Added
 
 - A timeline, `kind = "timeline"`, is read and checked: lanes, spans, milestones and `after`, with
-  S031 for an item that begins before what it comes after ends. It is not drawn yet
+  S031 for an item whose dates, as written, are over before what it comes after ends. It is not drawn yet
   ([#326](https://github.com/tympan-dev/tympan/issues/326)).
 - A box takes `border = "dashed"`, `"dotted"` or `"thick"`, whatever its shape, also a container or a
   table: for what is planned, a looser grouping, or the one box that matters. Dashes are fitted to

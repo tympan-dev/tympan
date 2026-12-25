@@ -96,34 +96,72 @@ fn items_keep_the_order_of_the_file_and_are_named_for_reports() {
 
 #[test]
 fn an_item_earlier_than_what_it_comes_after_is_refused() {
-    let first = span("first", "\"2027-01-18\"", "\"2027-02-12\"", "");
-    // The twelfth is held: the next day is the first that is after.
-    let next = |from: &str| {
-        let after = ", after = \"first\"";
-        spans(&[
-            first.clone(),
-            span("second", &format!("\"{from}\""), "\"2027-03-12\"", after),
-        ])
+    let after = |from: &str, to: &str, later: &str, point: bool| {
+        let first = span("first", &format!("\"{from}\""), &format!("\"{to}\""), "");
+        if point {
+            figure(&format!(
+                "spans = [{first}]\npoints = [{{ id = \"second\", lane = \"Shop\", \
+                 label = \"b\", at = \"{later}\", after = \"first\" }}]"
+            ))
+        } else {
+            let after = ", after = \"first\"";
+            let second = span("second", &format!("\"{later}\""), "\"2027-05-12\"", after);
+            spans(&[first, second])
+        }
     };
-    assert_eq!(timeline(&next("2027-02-13")).items.len(), 2);
-    let found = errors(&next("2027-02-12"));
+    let day = ("2027-01-18", "2027-03-12");
+    let month = ("2027-01", "2027-03");
+    let time = ("2027-03-12T09:00", "2027-03-12T14:00");
+    for point in [false, true] {
+        // What the dates as written do not deny: the same day, the same month, a later one.
+        for ((from, to), later) in [
+            (day, "2027-03-12"),
+            (day, "2027-03-13"),
+            (day, "2027-03"),
+            (month, "2027-03"),
+            (month, "2027-04-01"),
+            (time, "2027-03-12"),
+            (time, "2027-03-12T14:00"),
+        ] {
+            let read = timeline(&after(from, to, later, point));
+            assert_eq!(read.items.len(), 2, "{to} then {later}");
+        }
+        for ((from, to), later) in [
+            (day, "2027-03-11"),
+            (day, "2027-02"),
+            (day, "2027-03-12T23:00"),
+            (month, "2027-03-12"),
+            (month, "2027-02"),
+            (time, "2027-03-11"),
+            (time, "2027-03-12T13:59"),
+        ] {
+            assert_eq!(
+                codes(&after(from, to, later, point)),
+                ["S031"],
+                "{to} then {later}"
+            );
+        }
+    }
+    let found = errors(&after(day.0, day.1, "2027-03-11", false));
     let said = found.first().expect("a finding");
-    assert_eq!(said.code().to_string(), "S031");
     assert_eq!(
         said.message,
-        "'second' is said to come after 'first', but it begins on 2027-02-12 and 'first' runs \
-         to the end of 2027-02-12. Move a date, or take 'first' out of `after`."
+        "'second' is said to come after 'first', but it begins on 2027-03-11 and 'first' runs \
+         to the end of 2027-03-12. Move a date, or take 'first' out of `after`."
     );
-    assert_eq!(codes(&next("2027-02")), ["S031"]);
-    // A point may stand on the day of the point it comes after, and not before it.
+    // After a milestone: its own day and later, and no day before it.
     let points = |at: &str| {
         figure(&format!(
             "points = [{{ id = \"a\", lane = \"Shop\", label = \"a\", at = \"2027-04-02\" }}, \
              {{ lane = \"Shop\", label = \"b\", at = \"{at}\", after = [\"a\"] }}]"
         ))
     };
-    assert_eq!(timeline(&points("2027-04-02")).items.len(), 2);
-    assert_eq!(codes(&points("2027-04-01")), ["S031"]);
+    for at in ["2027-04-02", "2027-04", "2027-04-02T00:00"] {
+        assert_eq!(timeline(&points(at)).items.len(), 2, "{at}");
+    }
+    for at in ["2027-04-01", "2027-03", "2027-04-01T23:59"] {
+        assert_eq!(codes(&points(at)), ["S031"], "{at}");
+    }
 }
 
 #[test]

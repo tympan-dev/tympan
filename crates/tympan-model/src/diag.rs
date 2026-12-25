@@ -177,7 +177,7 @@ codes! {
     S027 = Source 27 "A line of a table that cannot be read.";
     S028 = Source 28 "Unknown row.";
     S029 = Source 29 "An exception that names an edge by its place in the file.";
-    S031 = Source 31 "An item of a timeline that begins before what it comes after ends.";
+    S031 = Source 31 "An item of a timeline whose dates deny that it comes after what it is said to.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
