@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Fixed
+
+- Under a kit whose line height is no whole number of units, two lines of a label could overlap by
+  a fraction of a unit: their ink was kept apart before each baseline went to its whole unit, and
+  that could bring them together ([#301](https://github.com/tympan-dev/tympan/issues/301)).
+
 ## [0.2.0]
 
 Charts that hold more, tables joined row to row, math in labels, trees, and a plan for drawing a figure in

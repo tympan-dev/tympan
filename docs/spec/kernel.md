@@ -128,6 +128,11 @@ kernel's ancestor test is the transitive closure of `parent` on a well-formed sc
 
 Not covered: `crossings`.
 
+**What the rules do not look at.** A label is one item, the smallest rectangle around the ink of
+its lines: that two lines of one text keep apart is tested, not checked. G007 compares what two
+different edges paint, never one edge with itself: that an edge's head keeps off its own bends and
+legs is tested, not checked (#305).
+
 ### Pixel snapping
 
 For a ratio that `ratio` gives (`ratio_spec`: exactly a positive canvas and a positive width of at
