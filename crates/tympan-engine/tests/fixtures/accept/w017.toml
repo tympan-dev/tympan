@@ -1,0 +1,26 @@
+[figure]
+padding = 80
+areas = """
+camera
+frames
+"""
+
+[box.camera]
+label = "Camera"
+width = 160
+align = "center"
+
+[box.frames]
+label = "Raw frames"
+width = 160
+align = "center"
+offset = [20, 0]
+
+[[edge]]
+from = "camera"
+to = "frames"
+
+[[allow]]
+code = "W017"
+items = ["camera>frames"]
+reason = "Meant, for this test."

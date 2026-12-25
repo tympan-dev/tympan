@@ -6,8 +6,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::DataFiles;
+use tympan_model::chart::Kind;
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::figure::{EdgeDecl, Figure, FigureError, FigureParts, Grid, Lane, StatedColor};
+use tympan_model::figure::{
+    AllowDecl, EdgeDecl, Figure, FigureError, FigureParts, Grid, Lane, StatedColor, Target,
+    WarningAllow,
+};
 use tympan_model::id::{Name, edge_ids};
 use tympan_model::span::{LineIndex, Located, Span};
 
@@ -361,7 +365,9 @@ pub(crate) fn figure(
     {
         let table = Table::new(table, format!("allow[{n}]"), None, span);
         let named = edges::Named::Diagram(&by_number, &places_of, &parts.boxes);
-        parts.allows.extend(edges::allow(&mut sink, &table, named));
+        let cannot = |code| cannot_be_accepted(code, parts.target.as_ref(), false);
+        let read = edges::allow(&mut sink, &table, n, named, &cannot);
+        take(&mut parts.allows, &mut parts.warning_allows, read);
     }
 
     check(sink, parts, &numbers, &places, hidden, no_boxes)
@@ -465,6 +471,7 @@ fn blank(source: &str, file: &str) -> Option<FigureParts> {
         boxes: Vec::new(),
         edges: Vec::new(),
         allows: Vec::new(),
+        warning_allows: Vec::new(),
         target: None,
         math: false,
         colors: Vec::new(),
@@ -560,6 +567,37 @@ fn by_position(
             id,
             path,
         });
+    }
+}
+
+/// Why a warning of `code` cannot be accepted in this figure: it would depend on a size given on
+/// the command line, and the exception would be unused at another.
+fn cannot_be_accepted(code: Code, target: Option<&Target>, scatter: bool) -> Option<&'static str> {
+    let screen = target.and_then(|t| t.screen.as_ref());
+    if code == Code::W009 && !scatter {
+        return Some(
+            "only the points a scatter chart hides can be accepted, since points that share a \
+             column of pixels depend on the width the chart is drawn at",
+        );
+    }
+    if code == Code::W014 && screen.is_none_or(|s| s.min_px.is_some()) {
+        return Some(
+            "only the W014 of the figure's own `target.width_px`, stated without `min_px`, can be \
+             accepted: a width given on the command line is that run's own",
+        );
+    }
+    None
+}
+
+fn take(
+    allows: &mut Vec<AllowDecl>,
+    warnings: &mut Vec<WarningAllow>,
+    read: Option<edges::Allowed>,
+) {
+    match read {
+        Some(edges::Allowed::Geometry(allow)) => allows.push(allow),
+        Some(edges::Allowed::Warning(allow)) => warnings.push(allow),
+        None => {}
     }
 }
 
@@ -674,7 +712,10 @@ fn chart_figure(
             for (n, table, span) in tables {
                 let table = Table::new(table, format!("allow[{n}]"), None, span);
                 let named = edges::Named::Chart(name);
-                parts.allows.extend(edges::allow(&mut sink, &table, named));
+                let scatter = chart.as_ref().is_some_and(|c| c.kind == Kind::Scatter);
+                let cannot = |code| cannot_be_accepted(code, parts.target.as_ref(), scatter);
+                let read = edges::allow(&mut sink, &table, n, named, &cannot);
+                take(&mut parts.allows, &mut parts.warning_allows, read);
             }
         }
     }

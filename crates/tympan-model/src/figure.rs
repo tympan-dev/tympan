@@ -16,7 +16,7 @@ use std::ops::Deref;
 use tympan_kernel::Rule;
 
 use crate::chart::Chart;
-use crate::diag::{Code, Location, Subject};
+use crate::diag::{Code, Diagnostic, Location, Subject};
 use crate::geom::{Insets, Point};
 use crate::head::HeadKind;
 use crate::id::{EdgeId, ItemRef, Name, edge_ids};
@@ -553,6 +553,8 @@ impl AllowedRule {
 /// [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct AllowDecl {
+    /// `n` of `allow[n]`.
+    pub index: usize,
     /// The `[[allow]]` table itself; its path is `allow[n]`.
     pub span: Span,
     /// The excused rule.
@@ -563,6 +565,42 @@ pub struct AllowDecl {
     pub second: Option<Located<ItemRef>>,
     /// Why.
     pub reason: Located<String>,
+}
+
+/// One `[[allow]]` of a warning ([accepted warnings RFC]). It excuses every warning of its code
+/// about exactly its items.
+///
+/// [accepted warnings RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-accepted-warnings.md
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct WarningAllow {
+    /// `n` of `allow[n]`.
+    pub index: usize,
+    /// The `[[allow]]` table itself.
+    pub span: Span,
+    /// The excused warning.
+    pub code: Located<Code>,
+    /// Its subjects as the report names them: the `id` of each, or its `path` where it has none.
+    pub items: Vec<Located<String>>,
+    /// Why.
+    pub reason: Located<String>,
+}
+
+impl WarningAllow {
+    /// Whether this is an exception for `found`: its code, and all its subjects in any order.
+    #[must_use]
+    pub fn names(&self, found: &Diagnostic) -> bool {
+        if found.code() != self.code.value {
+            return false;
+        }
+        let subjects = found.subjects.iter();
+        let mut had: Vec<&str> = subjects
+            .filter_map(|s| s.id.as_deref().or(s.path.as_deref()))
+            .collect();
+        let mut named: Vec<&str> = self.items.iter().map(|i| i.value.as_str()).collect();
+        had.sort_unstable();
+        named.sort_unstable();
+        had == named
+    }
 }
 
 /// `[figure.target]`: where the figure will be shown ([source and kit RFC, "Overrides"]), a
@@ -620,8 +658,10 @@ pub struct FigureParts {
     pub boxes: Vec<BoxDecl>,
     /// Every edge, in source order.
     pub edges: Vec<EdgeDecl>,
-    /// The declared exceptions, in source order.
+    /// The declared exceptions of geometry findings, in source order.
     pub allows: Vec<AllowDecl>,
+    /// The declared exceptions of warnings, in source order.
+    pub warning_allows: Vec<WarningAllow>,
     /// The declared print size.
     pub target: Option<Target>,
     /// Text between dollar signs is math ([math RFC]).
@@ -819,6 +859,28 @@ impl Figure {
     #[must_use]
     pub fn into_parts(self) -> FigureParts {
         self.parts
+    }
+
+    /// The first exception that excuses the warning `found`.
+    #[must_use]
+    pub fn accepting(&self, found: &Diagnostic) -> Option<&WarningAllow> {
+        self.parts
+            .warning_allows
+            .iter()
+            .find(|allow| allow.names(found))
+    }
+
+    /// Cuts a list of warnings to the first `most` that no exception excuses, and keeps each one
+    /// that an exception does: a warning past the cap would leave its exception unused.
+    pub fn keep_most(&self, found: &mut Vec<Diagnostic>, most: usize) {
+        let mut shown = 0_usize;
+        found.retain(|d| {
+            if self.accepting(d).is_some() {
+                return true;
+            }
+            shown = shown.saturating_add(1);
+            shown <= most
+        });
     }
 
     /// The box of this id.

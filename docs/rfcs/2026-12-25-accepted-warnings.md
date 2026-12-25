@@ -2,7 +2,7 @@
 rfc: "2026-12-25-accepted-warnings"
 title: "Accepting a warning, and a report that says what was excused"
 status: accepted
-implementation: partial
+implementation: complete
 authors:
   - claude
 created: 2026-12-25
@@ -104,9 +104,11 @@ In JSON the report gains two keys, both always present:
 
 **The rules.**
 
-1. **By name.** `code` is one code. `items` are the ids that the finding's `subjects` give, all
-   of them, in any order; a subject with no id is named by its `path` (`colors.sun`,
-   `figure.target.width_px`). There is no wildcard and no way to name a code alone.
+1. **By name.** `code` is one code. `items` names all the subjects of the finding, in any order:
+   the ids that the finding's `subjects` give, and a subject with no id by its `path`
+   (`colors.sun`, `figure.target.width_px`). Its length therefore follows from the code: three for
+   W003, one or two for the others. Another number is S015, and the message says how many the code
+   takes and what they are. There is no wildcard and no way to name a code alone.
 2. **With a reason.** `reason` is required and not empty (S015), as today.
 3. **It stays true.** An `[[allow]]` that matches no finding is A001, an error, as today. So an
    excused crossing that a later edit removes fails the run until the allow is taken out, and an
@@ -120,9 +122,18 @@ In JSON the report gains two keys, both always present:
    cannot make a wrong `ok`. `--deny-warnings` fails the run when `counts.warning` is above
    zero; excused findings are not counted there.
 7. **Never offered.** No fix writes an `[[allow]]` (the diagnostics RFC, "Never offered"). The
-   catalogue text of a warning may say that it can be accepted.
+   catalogue text of a warning may say that it can be accepted. And a fix whose application would
+   leave an allow unused (A001) is not a fix and is not offered, whether the allow is for a
+   geometry code or a warning.
 8. **Warnings are judged only where they are given**: for a figure with no error. In a run with
    errors an allow for a warning is neither used nor A001.
+
+**Judged by the figure alone.** An allow for a warning is judged against what the figure says by
+itself: without sizes from the command line, and over all themes of the kit. So the same source
+never gets A001 in one run and not in another. A W005 is then in `excused` at any `--width`, and
+the W014 of that width is given as always and counts for `--deny-warnings`. A warning that is
+past the number a report shows is excused all the same, and an excused one takes no place among
+those shown, so that it hides no other.
 
 **Which warnings.** A warning can be accepted when it depends only on the source, the kit and
 the theme. One that depends on a size given on the command line cannot: the remedy is the
@@ -224,6 +235,10 @@ None.
 
 ## Decision log
 
+- 2026-12-25: Accepted under the owner's delegation, from questions of the implementation:
+  `items` names all subjects of the finding, so W003 takes three; a fix that leaves an allow
+  unused is not offered, for geometry codes too; an allow for a warning is judged without sizes
+  from the command line and over all themes.
 - 2026-12-25: Drafted from the first report of real use of 0.2.0, and accepted under the owner's
   delegation the same day. Decided at acceptance: the same table and not a second one; items are
   the finding's own subjects; an unused allow for a warning is an error like any other; a colour

@@ -32,7 +32,7 @@ const LEGIBLE: i64 = 10;
 const TRIALS: u64 = 24;
 
 /// The most W001 diagnostics of one run.
-const SHOWN: usize = 10;
+pub(crate) const SHOWN: usize = 10;
 
 /// Candidate sources, laid out until a budget is spent. `pipeline` places one when it passes.
 pub(crate) struct Tries<'a> {
@@ -184,7 +184,6 @@ fn small_type(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
 fn crossings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
     crossed(placed)
         .into_iter()
-        .take(SHOWN)
         .map(|(a, b)| {
             let name = |n| figure.report_id(&ItemRef::Edge(n));
             let mut diagnostic = Diagnostic::new(
@@ -541,6 +540,8 @@ pub(crate) fn warnings(
     pipeline: &dyn Fn(&[u8]) -> Option<Placed>,
     work: u64,
 ) -> Vec<Diagnostic> {
+    // Every crossing until the fixes are matched to their pairs; the cap comes after, and keeps
+    // those an exception names wherever they stand.
     let mut found = crossings(figure, placed);
     let crossed = found.len();
     found.extend(small_type(figure, placed));
@@ -568,5 +569,8 @@ pub(crate) fn warnings(
         found.extend(crowding::findings(figure, placed, &mut tries));
     }
     debug_assert!(found.iter().all(|d| d.severity() == Severity::Warning));
+    let rest = found.split_off(crossed);
+    figure.keep_most(&mut found, SHOWN);
+    found.extend(rest);
     found
 }

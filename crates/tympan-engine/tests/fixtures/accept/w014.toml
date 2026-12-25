@@ -1,0 +1,19 @@
+[figure]
+areas = "a b c d e"
+[figure.target]
+width_px = 300
+[box.a]
+label = "Station a"
+[box.b]
+label = "Station b"
+[box.c]
+label = "Station c"
+[box.d]
+label = "Station d"
+[box.e]
+label = "Station e"
+
+[[allow]]
+code = "W014"
+items = ["figure.target.width_px"]
+reason = "Meant, for this test."

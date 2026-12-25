@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "95f4fa184d38ead0",
+        "item:crates/tympan-model/src/diag.rs": "0ca35dde2cd8ab3b",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -360,6 +360,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "The report gains excused and counts.excused and loses no key (P18); reports already written stay as they are and none is read back (#319)"
+        },
+        {
+          "disposition": "identical",
+          "to": "8af88cead9a92072",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Warning exceptions fill the keys excused already has; no key is added or lost and no written report is read back (#319)"
         }
       ]
     }

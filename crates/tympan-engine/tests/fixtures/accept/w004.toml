@@ -1,0 +1,28 @@
+[figure]
+areas = """
+b0
+b1
+"""
+
+[box.b0]
+label = "Rise Ship"
+
+[box.b1]
+label = "Sort a Pack"
+
+[[edge]]
+from = "b1"
+to = "b1"
+lane = "below"
+trunk = "u"
+
+[[edge]]
+from = "b1"
+to = "b0"
+lane = "right"
+trunk = "u"
+
+[[allow]]
+code = "W004"
+items = ["b1>b0"]
+reason = "Meant, for this test."

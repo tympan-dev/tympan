@@ -7,6 +7,11 @@ on Linux x86_64 only.
 
 ### Added
 
+- An `[[allow]]` may name a warning: it is then listed under `excused` with its reason, no longer
+  counts for `--deny-warnings`, and is A001 once the warning is gone. `items` names all the
+  subjects of the warning, three for W003; a wrong number, or a warning that depends on a size
+  given on the command line, is S015 ([#319](https://github.com/tympan-dev/tympan/issues/319),
+  [accepted warnings](docs/rfcs/2026-12-25-accepted-warnings.md)).
 - A report lists what a figure's `[[allow]]` excuse under `excused`, each with the finding's
   message, subjects and measurements and the exception's `index`, `line` and `reason`, and counts
   them in `counts.excused`; the text reports say it too. Both keys are always there, in
@@ -15,6 +20,8 @@ on Linux x86_64 only.
 
 ### Changed
 
+- A fix whose application would leave an `[[allow]]` unused (A001) is no longer offered
+  ([#319](https://github.com/tympan-dev/tympan/issues/319)).
 - An edge with no `id` is named by its ends, `desk>shelf`, and no longer `edge[3]`: in subjects,
   messages, `--geometry`, `--before`, the plan and the `items` of an `[[allow]]`. A second edge
   with the same ends is `desk>shelf~2`, and only such an id is `positional` in the plan. An

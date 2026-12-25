@@ -1,0 +1,20 @@
+[figure]
+title = "Frost"
+alt = "Frost."
+
+[chart.c]
+x = "t"
+series = [{ column = "v", color = "blue" }]
+bands = [{ y = ["l0", "h0"], color = "blue" }, { y = ["l1", "h1"], color = "blue", label = "Wider" }]
+[chart.c.data]
+t = [1, 2, 3, 4]
+v = [50, 50, 52, 50]
+l0 = [50, 40, 38, 39]
+h0 = [50, 60, 63, 62]
+l1 = [50, 30, 28, 29]
+h1 = [50, 70, 73, 72]
+
+[[allow]]
+code = "W020"
+items = ["chart.c.bands[0].y[0]"]
+reason = "Meant, for this test."

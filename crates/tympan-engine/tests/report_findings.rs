@@ -155,6 +155,7 @@ fn figure() -> Figure {
     let third = edge(2, "ingest", "validate");
 
     let allow = AllowDecl {
+        index: 0,
         span: span("[[allow]]", 0),
         rule: at(
             AllowedRule::from_code(tympan_model::diag::Code::G003).unwrap(),
@@ -206,6 +207,7 @@ fn figure() -> Figure {
         ],
         edges: vec![readings, replay, third],
         allows: vec![allow],
+        warning_allows: Vec::new(),
         target: None,
         math: false,
         colors: Vec::new(),

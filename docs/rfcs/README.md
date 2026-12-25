@@ -59,7 +59,7 @@ values and that each index row agrees with its file.
 | [Sequence diagrams](2026-12-23-sequence.md) | 2026-12-23 | accepted | complete | [#40](https://github.com/tympan-dev/tympan/issues/40) |
 | [Tables and classes: rows in a box, and lines that end at a row](2026-12-24-tables-and-classes.md) | 2026-12-24 | accepted | in-progress | [#88](https://github.com/tympan-dev/tympan/issues/88) |
 | [The drawing plan: how to draw a checked figure in another app](2026-12-24-drawing-plan.md) | 2026-12-24 | accepted | partial | [#280](https://github.com/tympan-dev/tympan/issues/280) |
-| [Accepting a warning, and a report that says what was excused](2026-12-25-accepted-warnings.md) | 2026-12-25 | accepted | partial | [#319](https://github.com/tympan-dev/tympan/issues/319) |
+| [Accepting a warning, and a report that says what was excused](2026-12-25-accepted-warnings.md) | 2026-12-25 | accepted | complete | [#319](https://github.com/tympan-dev/tympan/issues/319) |
 | [An edge is named by its ends](2026-12-25-edge-ids.md) | 2026-12-25 | accepted | complete | [#318](https://github.com/tympan-dev/tympan/issues/318) |
 | [Box borders, and words without a box](2026-12-25-borders-and-words.md) | 2026-12-25 | accepted | not-started | [#321](https://github.com/tympan-dev/tympan/issues/321) |
 | [Timelines: spans and milestones in lanes on a time axis](2026-12-25-timelines.md) | 2026-12-25 | accepted | not-started | [#326](https://github.com/tympan-dev/tympan/issues/326) |

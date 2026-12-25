@@ -11,9 +11,10 @@
 //! [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
 
 use tympan_kernel::{Allow, Finding, Rule};
-use tympan_model::diag::{Code, Diagnostic, Excuse};
-use tympan_model::figure::{AllowDecl, Figure};
+use tympan_model::diag::{Code, Diagnostic, Excuse, Excused};
+use tympan_model::figure::{AllowDecl, Figure, WarningAllow};
 use tympan_model::id::{ChartPart, ItemRef, ItemTable};
+use tympan_model::span::Span;
 
 /// What the exceptions of a figure amount to on one scene.
 #[derive(Debug, Default)]
@@ -28,14 +29,9 @@ pub struct Resolved {
 /// gives it.
 #[must_use]
 pub(crate) fn excuse(figure: &Figure, items: &ItemTable, violation: Finding) -> Option<Excuse> {
-    let mut decls = figure.allows.iter().enumerate();
-    let (index, decl) = decls.find(|(_, decl)| names(figure, decl, items, violation))?;
-    let at = figure.subject(None, "allow", decl.span).location;
-    Some(Excuse {
-        index,
-        line: at.map_or(0, |location| location.line()),
-        reason: decl.reason.value.clone(),
-    })
+    let mut decls = figure.allows.iter();
+    let decl = decls.find(|decl| names(figure, decl, items, violation))?;
+    Some(said(figure, decl.index, decl.span, &decl.reason.value))
 }
 
 /// Resolves the figure's exceptions against the violations of its scene, as `check` found them
@@ -64,9 +60,8 @@ pub fn resolve(figure: &Figure, items: &ItemTable, violations: &[Finding]) -> Re
         .allows
         .iter()
         .zip(used)
-        .enumerate()
-        .filter(|(_, (_, used))| !used)
-        .map(|(n, (decl, _))| excuses_nothing(figure, n, decl))
+        .filter(|(_, used)| !used)
+        .map(|(decl, _)| excuses_nothing(figure, decl))
         .collect();
     Resolved { allows, unused }
 }
@@ -102,8 +97,77 @@ fn names(figure: &Figure, decl: &AllowDecl, items: &ItemTable, violation: Findin
     }
 }
 
+/// Applies the exceptions of warnings to `found`, the diagnostics of a figure with no error: each
+/// warning that one names moves to `excused`, and each exception that names none is A001.
+///
+/// An exception is judged against what the figure says by itself, so `elsewhere` gives the
+/// warnings of the kit's other themes; it is asked only when an exception for a warning of colour
+/// names none here.
+pub(crate) fn excuse_warnings(
+    figure: &Figure,
+    found: &mut Vec<Diagnostic>,
+    excused: &mut Vec<Excused>,
+    elsewhere: impl FnOnce() -> Vec<Diagnostic>,
+) {
+    let allows = &figure.warning_allows;
+    if allows.is_empty() {
+        return;
+    }
+    let mut unused: Vec<&WarningAllow> = allows.iter().collect();
+    found.retain(|diagnostic| {
+        unused.retain(|allow| !allow.names(diagnostic));
+        let Some(allow) = figure.accepting(diagnostic) else {
+            return true;
+        };
+        let mut finding = diagnostic.clone();
+        finding.fixes.clear();
+        finding.cause = None;
+        excused.push(Excused {
+            finding,
+            allow: said(figure, allow.index, allow.span, &allow.reason.value),
+        });
+        false
+    });
+    let of_colour = [Code::W002, Code::W008, Code::W011];
+    if unused.iter().any(|a| of_colour.contains(&a.code.value)) {
+        let more = elsewhere();
+        unused.retain(|allow| !more.iter().any(|d| allow.names(d)));
+    }
+    found.extend(unused.into_iter().map(|allow| {
+        let items: Vec<String> = allow
+            .items
+            .iter()
+            .map(|item| format!("'{}'", item.value))
+            .collect();
+        let n = allow.index;
+        let mut diagnostic = Diagnostic::new(
+            Code::A001,
+            format!(
+                "The exception allow[{n}] excuses nothing: there is no {} finding on {}.",
+                allow.code.value,
+                items.join(" and ")
+            ),
+        );
+        let mut subject = figure.subject(None, &format!("allow[{n}]"), allow.span);
+        subject.id = allow.items.first().map(|item| item.value.clone());
+        diagnostic.subjects.push(subject);
+        diagnostic
+    }));
+}
+
+/// The exception as an entry of `excused` gives it.
+fn said(figure: &Figure, index: usize, span: Span, reason: &str) -> Excuse {
+    let at = figure.subject(None, "allow", span).location;
+    Excuse {
+        index,
+        line: at.map_or(0, |location| location.line()),
+        reason: reason.to_owned(),
+    }
+}
+
 /// The A001 of `allow[n]`.
-fn excuses_nothing(figure: &Figure, n: usize, decl: &AllowDecl) -> Diagnostic {
+fn excuses_nothing(figure: &Figure, decl: &AllowDecl) -> Diagnostic {
+    let n = decl.index;
     let quoted = |item: &ItemRef| format!("'{}'", figure.report_id(item));
     let mut named = quoted(&decl.first.value);
     if let Some(second) = &decl.second {

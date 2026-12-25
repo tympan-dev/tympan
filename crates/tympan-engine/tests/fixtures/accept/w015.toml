@@ -1,0 +1,18 @@
+[figure]
+title = "Repairs"
+alt = "Repairs."
+
+[chart.c]
+kind = "bar"
+x = "k"
+values = true
+series = [{ column = "a" }, { column = "b" }]
+[chart.c.data]
+k = ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08", "m09", "m10", "m11", "m12"]
+a = [1000000, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+b = [4, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
+[[allow]]
+code = "W015"
+items = ["chart.c"]
+reason = "Meant, for this test."
