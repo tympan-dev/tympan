@@ -59,7 +59,7 @@
     "chart": {
       "type": "object",
       "additionalProperties": {
-        "$ref": "#/$defs/chart"
+        "anyOf": [{ "$ref": "#/$defs/chart" }, { "$ref": "#/$defs/timeline" }]
       }
     },
     "sequence": {
@@ -454,6 +454,243 @@
         "steps"
       ],
       "additionalProperties": false
+    },
+    "timeline": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "timeline"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "lanes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "type": [
+              "string",
+              "object"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour name"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "spans": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "lane": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "from": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+              },
+              "to": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour name"
+              },
+              "after": {
+                "type": [
+                  "string",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "The ids of the items this one comes after"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "lane",
+              "label",
+              "from",
+              "to"
+            ]
+          },
+          "maxItems": 400
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "lane": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour name"
+              },
+              "after": {
+                "type": [
+                  "string",
+                  "array"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "The ids of the items this one comes after"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "lane",
+              "label",
+              "at"
+            ]
+          },
+          "maxItems": 400
+        },
+        "x": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+            },
+            "to": {
+              "type": [
+                "string",
+                "number"
+              ],
+              "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+              },
+              "label": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour name"
+              },
+              "label_offset": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "x"
+            ]
+          },
+          "maxItems": 16
+        },
+        "bands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "string",
+                    "number"
+                  ],
+                  "description": "2027, 2027-03, 2027-03-01, 2027-03-01T14:00 or a number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "label": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string",
+                "description": "A colour name"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "x"
+            ]
+          },
+          "maxItems": 16
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "lanes"
+      ],
+      "description": "A timeline: spans and milestones in lanes on a time axis"
     },
     "chart": {
       "type": "object",

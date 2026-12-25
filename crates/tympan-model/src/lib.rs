@@ -45,3 +45,4 @@ pub mod sequence;
 pub mod span;
 pub mod table;
 pub mod text;
+pub mod timeline;

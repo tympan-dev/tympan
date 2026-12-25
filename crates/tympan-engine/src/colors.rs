@@ -51,7 +51,19 @@ pub(crate) fn named(figure: &Figure) -> BTreeSet<&Name> {
         let ranges = chart.ranges.iter().filter_map(|r| r.color.as_ref());
         series.chain(lines).chain(bands).chain(spans).chain(ranges)
     });
-    boxes.chain(edges).chain(chart).map(|c| &c.value).collect()
+    let timeline = figure.timeline().into_iter().flat_map(|timeline| {
+        let lanes = timeline.lanes.iter().filter_map(|l| l.color.as_ref());
+        let items = timeline.items.iter().filter_map(|i| i.color.as_ref());
+        let lines = timeline.lines.iter().filter_map(|l| l.color.as_ref());
+        let bands = timeline.bands.iter().filter_map(|b| b.color.as_ref());
+        lanes.chain(items).chain(lines).chain(bands)
+    });
+    boxes
+        .chain(edges)
+        .chain(chart)
+        .chain(timeline)
+        .map(|c| &c.value)
+        .collect()
 }
 
 pub(crate) fn hex(c: Rgb8) -> String {
