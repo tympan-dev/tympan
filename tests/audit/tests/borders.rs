@@ -38,8 +38,14 @@ fn figures() -> Vec<(String, Vec<u8>)> {
             }
         }
     }
+    // Labels over the boxes, for which all that was drawn is moved down (#327).
+    let moved = root().join("crates/tympan-engine/tests/fixtures/tables-moved.toml");
+    all.push((
+        "tables that are moved".to_owned(),
+        std::fs::read(moved).expect("the figure"),
+    ));
     let seed = setting("AUDIT_SEED", 28);
-    let wanted = setting("AUDIT_BORDER_FIGURES", 40) as usize;
+    let wanted = setting("AUDIT_BORDER_FIGURES", 200) as usize;
     let more = (0..)
         .map(|i| {
             let source = generate::tabled(seed, i);

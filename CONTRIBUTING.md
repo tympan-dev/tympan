@@ -33,6 +33,13 @@ The gate runs offline: fetch crates (`cargo fetch --locked`) and the advisory da
 end. A change that adds or updates a third-party crate explains what the crate is for and what
 it pulls in; adding a line to `Cargo.lock` is not a review.
 
+The gate builds everything optimised (level 2, debug assertions and overflow checks on, line
+tables only), because the tests draw figures and unoptimised drawing is some ten times slower. To
+run one target as the gate does, set the same two variables as at the head of `scripts/gate`;
+without them cargo builds again, and runs slower, but checks the same. The gate that
+`scripts/release.py --publish` runs sets `TYMPAN_GATE_PLAIN` and leaves them out, so a release is
+tested as cargo builds by default.
+
 Kernel changes follow the kernel rules in AGENTS.md and name their proof obligations.
 
 ## Send the PR

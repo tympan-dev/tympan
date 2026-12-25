@@ -33,6 +33,7 @@ mod json;
 mod number;
 mod read;
 mod refs;
+mod reveal;
 mod rows;
 mod sequence;
 mod sink;
@@ -106,7 +107,7 @@ pub fn parse_with(
     let Some(root) = syntax::read(&mut sink, text) else {
         return Err(sink.finish());
     };
-    structure::figure(sink, text, &root, file_name, data)
+    structure::figure(sink, text, &root, file_name, data, &mut Vec::new())
 }
 
 /// The rewrites that might answer the findings [`parse`] has of a sequence's `steps`, of the

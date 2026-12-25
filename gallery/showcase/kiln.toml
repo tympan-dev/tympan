@@ -1,0 +1,59 @@
+[figure]
+title = "A week at the pottery"
+alt = "Clay is thrown, dried and fired once, glazed, fired again and put on the shelf; cracked pieces go back to the clay bin before glazing."
+areas = """
+bin throw dry  bisque
+.   shelf glost glaze
+"""
+
+[box.bin]
+label = "Clay bin"
+[box.throw]
+label = "Throwing"
+color = "blue"
+reveal = 2
+[box.dry]
+label = "Drying rack"
+note = "three days"
+reveal = 3
+[box.bisque]
+label = "First firing"
+color = "orange"
+reveal = 4
+[box.glaze]
+label = "Glazing"
+color = "iris"
+reveal = 5
+[box.glost]
+label = "Second firing"
+color = "orange"
+reveal = 6
+[box.shelf]
+label = "Shop shelf"
+color = "jade"
+reveal = 7
+
+[[edge]]
+from = "bin"
+to = "throw"
+[[edge]]
+from = "throw"
+to = "dry"
+[[edge]]
+from = "dry"
+to = "bisque"
+[[edge]]
+from = "bisque"
+to = "glaze"
+[[edge]]
+from = "glaze"
+to = "glost"
+[[edge]]
+from = "glost"
+to = "shelf"
+[[edge]]
+from = "dry"
+to = "bin"
+label = "cracked: soak it again"
+style = "dashed"
+reveal = 8

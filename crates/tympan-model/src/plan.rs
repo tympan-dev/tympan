@@ -185,6 +185,17 @@ impl Step {
         }
     }
 
+    /// Says in which frame the step is first drawn.
+    pub fn set_reveal(&mut self, frame: u8) {
+        match self {
+            Step::Text(words) => words.reveal = Some(frame),
+            Step::Container(of) | Step::Box(of) => of.reveal = Some(frame),
+            Step::Table(table) => table.reveal = Some(frame),
+            Step::Symbol(picture) => picture.reveal = Some(frame),
+            Step::Line(line) => line.reveal = Some(frame),
+        }
+    }
+
     /// Its texts; of a table, that of its head.
     #[must_use]
     pub fn texts(&self) -> &[Text] {
@@ -203,6 +214,9 @@ impl Step {
 pub struct Words {
     /// Its place in the order, from 1.
     pub step: usize,
+    /// The first frame it is in, in a figure that states a `reveal`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<u8>,
     /// Its id.
     pub id: String,
     /// The one text of the title; a label and a note.
@@ -214,6 +228,9 @@ pub struct Words {
 pub struct Frame {
     /// Its place in the order, from 1.
     pub step: usize,
+    /// The first frame it is in, in a figure that states a `reveal`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<u8>,
     /// Its id.
     pub id: String,
     /// The container it is in.
@@ -245,6 +262,9 @@ pub struct Frame {
 pub struct Table {
     /// Its place in the order, from 1.
     pub step: usize,
+    /// The first frame it is in, in a figure that states a `reveal`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<u8>,
     /// Its id.
     pub id: String,
     /// The container it is in.
@@ -336,6 +356,9 @@ pub struct Border {
 pub struct Picture {
     /// Its place in the order, from 1.
     pub step: usize,
+    /// The first frame it is in, in a figure that states a `reveal`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<u8>,
     /// The id of its box and `.symbol`.
     pub id: String,
     /// Its box.
@@ -354,6 +377,9 @@ pub struct Picture {
 pub struct Line {
     /// Its place in the order, from 1.
     pub step: usize,
+    /// The first frame it is in, in a figure that states a `reveal`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<u8>,
     /// Its id.
     pub id: String,
     /// Whether another edge with the same ends could change the id.

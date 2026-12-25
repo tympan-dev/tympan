@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/tympan-dev/tympan/main/schema/plan-v1-draft.json",
   "title": "Tympan drawing plan, version 1, draft",
-  "description": "What tympan check --plan adds to the report as plan. A draft: keys and words may change in any release. Every key is always there. See docs/rfcs/2026-12-24-drawing-plan.md.",
+  "description": "What tympan check --plan adds to the report as plan. A draft: keys and words may change in any release. Every key is always there, but for reveal, and dash and solid_to of a border. See docs/rfcs/2026-12-24-drawing-plan.md.",
   "type": "object",
   "required": [
     "schema",
@@ -620,6 +620,10 @@
           "type": "integer",
           "description": "Its place in the order, from 1."
         },
+        "reveal": {
+          "type": "integer",
+          "description": "The first frame it is in; only in a figure that states a reveal."
+        },
         "id": {
           "type": "string",
           "description": "Its id."
@@ -662,6 +666,10 @@
         "step": {
           "type": "integer",
           "description": "Its place in the order, from 1."
+        },
+        "reveal": {
+          "type": "integer",
+          "description": "The first frame it is in; only in a figure that states a reveal."
         },
         "id": {
           "type": "string",
@@ -828,6 +836,10 @@
           "type": "integer",
           "description": "Its place in the order, from 1."
         },
+        "reveal": {
+          "type": "integer",
+          "description": "The first frame it is in; only in a figure that states a reveal."
+        },
         "id": {
           "type": "string",
           "description": "Its id."
@@ -991,6 +1003,10 @@
         "step": {
           "type": "integer",
           "description": "Its place in the order, from 1."
+        },
+        "reveal": {
+          "type": "integer",
+          "description": "The first frame it is in; only in a figure that states a reveal."
         },
         "id": {
           "type": "string",
@@ -1186,6 +1202,10 @@
           "type": "integer",
           "description": "Its place in the order, from 1."
         },
+        "reveal": {
+          "type": "integer",
+          "description": "The first frame it is in; only in a figure that states a reveal."
+        },
         "id": {
           "type": "string",
           "description": "Its id."
@@ -1260,6 +1280,10 @@
         "step": {
           "type": "integer",
           "description": "Its place in the order, from 1."
+        },
+        "reveal": {
+          "type": "integer",
+          "description": "The first frame it is in; only in a figure that states a reveal."
         },
         "id": {
           "type": "string",

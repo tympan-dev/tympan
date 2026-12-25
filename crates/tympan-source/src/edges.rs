@@ -19,7 +19,7 @@ use crate::number;
 use crate::read::{Field, Table};
 use crate::sink::{Sink, quote};
 
-const EDGE_KEYS: [&str; 18] = [
+const EDGE_KEYS: [&str; 19] = [
     "id",
     "from",
     "to",
@@ -38,6 +38,7 @@ const EDGE_KEYS: [&str; 18] = [
     "via",
     "label_at",
     "label_offset",
+    "reveal",
 ];
 
 /// `"e"`, `"e:1/3"`, `"n:+12"`.
@@ -323,6 +324,7 @@ pub(crate) fn edge(
     decl.via = via;
     decl.label_at = label_at;
     decl.label_offset = label_offset;
+    decl.reveal = table.reveal(sink);
     Some(decl)
 }
 

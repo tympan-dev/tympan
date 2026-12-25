@@ -1,0 +1,27 @@
+# Labels over the boxes, for which all that was drawn is moved down, and with it the borders of
+# two tables. They have a colour, since the head of one without is as its border is.
+[figure]
+alt = "Beds, the crop in them and the notes on it."
+areas = "bed crop note"
+[box.bed]
+border = "dashed"
+color = "orange"
+table = """
+id: integer PK
+crop: text
+"""
+[box.crop]
+label = "Crop"
+[box.note]
+border = "dotted"
+color = "iris"
+table = """
+id: integer PK
+text: text
+"""
+[[edge]]
+from = "bed"
+to = "crop"
+lane = "above"
+from_label = "one"
+to_label = "many"

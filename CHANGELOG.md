@@ -5,6 +5,28 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- `reveal = 2` on a box or an edge says in which frame it first appears. The figure is laid out
+  once, every frame is checked, and `check` says how many there are, with what each adds under
+  `frames`. A number that says less than what holds, or a frame that adds nothing, is S030 with a
+  tried fix. `render --frames` writes one SVG or PNG to each, `loaf.1.png` on (with `--themes`,
+  `loaf.light.1.png`), the last the same bytes as without it. A GIF of such a figure holds each
+  frame and fades only what is new into the next, and each step of its plan says its `reveal`;
+  `tympan guide frames` is the guide
+  ([#89](https://github.com/tympan-dev/tympan/issues/89),
+  [frames](docs/rfcs/2026-12-25-frames.md)).
+- `check --plan` gives a table as a step, `"draw": "table"`: its place, head and border, and in
+  `rows` each row's rectangle, words and keys. Each end of a line has a `row`, the one it is at, or
+  `null`. A figure with a table was refused before (X004)
+  ([#327](https://github.com/tympan-dev/tympan/issues/327)).
+
+### Fixed
+
+- The dashed or dotted border of a table had gaps beside its head, or was solid below it, where the
+  figure was moved down to make room for a line or a label at the top
+  ([#362](https://github.com/tympan-dev/tympan/issues/362)).
+
 ## [0.3.0]
 
 Words without a box, borders that say something, warnings that can be accepted, and lines named by

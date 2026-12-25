@@ -250,6 +250,10 @@
           "minItems": 2,
           "maxItems": 2
         },
+        "reveal": {
+          "description": "The first frame it is in, 1 to 64",
+          "type": "integer"
+        },
         "heading": {
           "enum": [
             "nw",
@@ -418,6 +422,10 @@
           },
           "minItems": 2,
           "maxItems": 2
+        },
+        "reveal": {
+          "description": "The first frame it is in, 1 to 64",
+          "type": "integer"
         }
       },
       "required": [
