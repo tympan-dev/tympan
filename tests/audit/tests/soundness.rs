@@ -518,6 +518,11 @@ fn generated_figures_with_tables_that_pass_have_no_overlap() {
     generated(generate::tabled, setting("AUDIT_FIGURES", 4000) / 2, 8);
 }
 
+#[test]
+fn generated_figures_with_words_without_a_box_that_pass_have_no_overlap() {
+    generated(generate::worded, setting("AUDIT_FIGURES", 4000) / 2, 8);
+}
+
 /// Looks at `count` figures of `write`, of which at least one in `share` passes.
 fn generated(write: generate::Figures, count: u64, share: u64) {
     let seed = setting("AUDIT_SEED", 28);

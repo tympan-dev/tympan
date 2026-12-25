@@ -8,6 +8,7 @@ Larger invented figures, with their committed renders in `renders/`. `./render.s
 | Figure | Shows |
 |---|---|
 | [Water for the roof garden](renders/roofgarden.light.png), [source](roofgarden.toml) | what is planned dashed, what is now and then dotted, and the one tank all depends on thick |
+| [How the spring reaches the village](renders/waterworks.light.png), [source](waterworks.toml) | words without a box: two remarks, each with a line to what it is about, and a footnote |
 
 ## Sequences
 

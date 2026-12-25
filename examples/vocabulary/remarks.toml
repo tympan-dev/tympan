@@ -1,0 +1,76 @@
+# Words without a box: a remark with a line, one in a container, each alignment, a footnote.
+[figure]
+title = "Bread, today and next year"
+alt = "Dough is shaped and baked in the stone oven. A second oven is planned for spring. Loaves go to the shop. A remark points at the oven: it is lit at four in the morning. A footnote says what the figures cover."
+areas = """
+bakery bakery shop
+lit    .      hours
+note   note   note
+"""
+
+[box.bakery]
+label = "Bakery"
+areas = """
+dough  oven
+rest   second
+"""
+
+[box.dough]
+label = "Dough"
+note = "shaped by hand"
+
+[box.oven]
+label = "Stone oven"
+color = "orange"
+border = "thick"
+
+[box.second]
+label = "Second oven"
+shape = "cylinder"
+color = "orange"
+border = "dashed"
+
+[box.rest]
+shape = "text"
+label = "rests for a night"
+text = "note"
+
+[box.shop]
+label = "Shop"
+color = "jade"
+
+[box.lit]
+shape = "text"
+label = "Lit at four"
+note = "every day but Monday"
+align = "start"
+
+[box.hours]
+shape = "text"
+label = "Open until\nthe last loaf"
+color = "jade"
+align = "end"
+
+[box.note]
+shape = "text"
+label = "The second oven is planned for next spring.\nFigures are for one week in March."
+text = "note"
+align = "start"
+
+[[edge]]
+from = "dough"
+to = "oven"
+
+[[edge]]
+from = "oven"
+to = "shop"
+
+[[edge]]
+from = "second"
+to = "shop"
+style = "dashed"
+
+[[edge]]
+from = "lit"
+to = "dough"
+style = "dotted"

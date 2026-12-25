@@ -6,7 +6,7 @@ implementation: in-progress
 authors:
   - claude
 created: 2026-12-23
-updated: 2026-12-24
+updated: 2026-12-25
 issue: https://github.com/tympan-dev/tympan/issues/4
 milestone: "0.6.0"
 supersedes: []
@@ -207,6 +207,11 @@ offered is the very bytes that were run.
   not exist, with exactly one close name (at most a third of the letters differ, a swap of
   neighbours counts once, case not at all): that name. With none or with several close, no fix:
   a guess between two is not offered. The message ends `; did you mean` with the name.
+- **A trunk that cannot be had.** Where an edge of a `trunk` is part of a G005, G007, G008 or
+  G012 and the figure without that trunk's keys has no error at all, taking them out is offered,
+  as the second of the two that are listed, after the best fix that keeps the trunk, or alone where
+  there is none. The layout never drops one by itself. (Accepted under the
+  owner's delegation, 2026-12-25.)
 - **Never offered**: removing a box or an edge, changing a text a reader sees, an `[[allow]]`,
   or anything for a warning.
 - **The bound.** At most 64 candidate runs for one report, of which at most 12 look for causes

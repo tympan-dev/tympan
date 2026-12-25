@@ -110,7 +110,7 @@ fn whole_units(write: generate::Figures, count: usize) {
     assert!(drawn * 8 > count, "only {drawn} of {count} are drawn");
 }
 
-/// A box that holds only its text, and that text only words: no grid of its own, no symbol
+/// A box that holds only its text, in the type of a box, and that text only words: no grid of its own, no symbol
 /// and no formula. Text that a formula makes taller is centred by its line boxes, and which
 /// formula is taller is not read here, so a box with any formula is left out; the two ways
 /// are told apart by a test of the layout itself.
@@ -120,7 +120,7 @@ fn plain(subject: &Subject) -> Vec<&Name> {
     let boxes = subject.figure.boxes.iter();
     boxes
         .filter(|b| b.container.is_none() && b.symbol.is_none() && b.offset.is_none())
-        .filter(|b| b.table.is_none())
+        .filter(|b| b.table.is_none() && b.text.is_none())
         .filter(|b| !formula(&b.label.value))
         .filter(|b| !b.note.as_ref().is_some_and(|note| formula(&note.value)))
         .map(|b| &b.name.value)
