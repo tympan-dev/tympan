@@ -284,6 +284,7 @@ calls and replies, is in [the sequence RFC](../rfcs/2026-12-23-sequence.md). Wha
 
 - A message ends on its receiver's lifeline, or on the side of a bar there. It is broken where it
   passes a bar it does not end at.
+- The latest call is the bar on top. One that outlasts the bar under it stands where it was.
 - A bar is closed only where it begins and ends. It runs on behind a note, and stops short of the
   words at the top of a frame.
 - A group is a frame with its kind and words at the top, clear of a lifeline where there is room
