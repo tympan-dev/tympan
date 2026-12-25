@@ -370,6 +370,22 @@ fn fonts(faults: &mut Faults, root: Node<'_>, files: &dyn KitFiles, hash: &mut S
             faults.shape(&path, format!("`{name}` is not a name ([a-z][a-z0-9_-]*)"));
         }
         let file = node.text(faults, "file");
+        // A font is never read without its digest; one whose file is there is told it.
+        if let Some(file) = file
+            && !table.contains_key("sha256")
+            && inside(file)
+            && let Some(bytes) = files.read(file)
+        {
+            let found = hex_digest(&bytes);
+            faults.add(
+                Code::K005,
+                &node.path_of("sha256"),
+                format!(
+                    "`sha256` is missing: `{file}` has SHA-256 {found}; add `sha256 = \"{found}\"`."
+                ),
+            );
+            continue;
+        }
         let digest = node.text(faults, "sha256");
         let (Some(file), Some(digest)) = (file, digest) else {
             continue;

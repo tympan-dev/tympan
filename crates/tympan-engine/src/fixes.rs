@@ -2059,6 +2059,11 @@ fn suggestions(
         let (Some(span), Some(path)) = (span, path) else {
             continue;
         };
+        // A key that is left out is added under the header of its table.
+        let added = suggested(message, "; add `sha256 = \"")
+            .filter(|_| diagnostic.code() == Code::K005)
+            .map(|digest| digest.trim_end_matches('"'))
+            .and_then(|digest| trial.add(&path, span.end(), format!("\"{digest}\"")));
         let quoted = source
             .get(span.start()..span.end())
             .is_some_and(|old| old.starts_with(['"', '\'']));
@@ -2084,6 +2089,7 @@ fn suggestions(
         if !choices.is_empty() {
             edits.extend(trial.remove(&path, span));
         }
+        edits.extend(added);
         let mut worked = Vec::new();
         for (n, edit) in edits.into_iter().enumerate() {
             if worked.len() >= MAX_OFFERED {

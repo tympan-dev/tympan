@@ -99,3 +99,45 @@ fn a_kit_given_is_the_kit_used() {
     );
     assert_eq!(codes(&outcome), ["K001"]);
 }
+
+/// A kit that names a font without its digest is told it, the role that uses the font follows
+/// from that, and the tried edit gives a kit that passes.
+#[test]
+fn a_font_without_its_digest_is_offered_it() {
+    const FONT: &[u8] = include_bytes!("../../../kits/tympan/fonts/DMSans-Variable.ttf");
+    struct House(String);
+    impl KitFiles for House {
+        fn read(&self, path: &str) -> Option<Vec<u8>> {
+            match path {
+                "kit.toml" => Some(self.0.clone().into_bytes()),
+                "fonts/My.ttf" => Some(FONT.to_vec()),
+                _ => None,
+            }
+        }
+    }
+    let kit = "kit = 1\nname = \"house\"\nextends = \"tympan\"\n\n[font.mine]\n\
+               file = \"fonts/My.ttf\"\n\n[text.box]\nfont = \"mine\"\nsize = 17\nweight = 600\n\
+               optical_size = 14\ntracking = 0\nline_height = 22\nfeatures = [\"kern\"]\n";
+    let check = |kit: &str| {
+        run(
+            "f.toml",
+            EXAMPLE.as_bytes(),
+            Some(&House(kit.to_owned())),
+            &options(Want::Svg),
+        )
+    };
+    let outcome = check(kit);
+    assert_eq!(codes(&outcome), ["K005", "K003"]);
+    let found = outcome.report.diagnostics();
+    assert!(outcome.artifact.is_none());
+    assert_eq!(found[1].cause, Some(0));
+    let fix = &found[0].fixes[0];
+    assert!(
+        fix.title().starts_with("Add font.mine.sha256 = \""),
+        "{}",
+        fix.title()
+    );
+    let fixed = tympan_engine::fixes::apply(kit, fix.edits()).expect("applies");
+    let outcome = check(&fixed);
+    assert!(outcome.report.ok(), "{:?}", codes(&outcome));
+}

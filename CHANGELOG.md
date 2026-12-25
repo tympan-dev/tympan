@@ -15,6 +15,8 @@ on Linux x86_64 only.
 
 ### Added
 
+- A kit that names a font without its `sha256` is told the digest and offered it as a tried fix
+  ([#324](https://github.com/tympan-dev/tympan/issues/324)).
 - `tympan render --transparent` leaves the theme's paper out of an SVG or a PNG, for a picture on a
   slide or a page of its own colour. The figure is drawn, checked and coloured for its theme as
   before, and the report's entry for the file says `"paper": "none"` with the `theme_paper` its
