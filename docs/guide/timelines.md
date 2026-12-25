@@ -67,8 +67,8 @@ Any other key of a chart is refused. `label_offset` is for the name of a line on
   words are clear. A long label beside a short bar can push the next item down a row.
 - **Words** stand inside their bar where they fit, else right of it, else left. They are never
   cut, turned or shrunk. `\n` in a label breaks it into lines.
-- **Arrows** run straight along a row, or bend from one lane into another. They pass through no
-  bar and no words.
+- **Arrows** run straight along a row, or bend from one lane into another, the long way round
+  where the short one is taken. They pass through no bar and no words, and run along no rule.
 - **Names of lines and bands** stand above the lanes; where two would meet, one moves to the side
   of its line or up a row.
 
@@ -94,10 +94,11 @@ Do first what the `fixes` of the report say: each was tried.
 |---|---|---|
 | G004 on an item | Its words have no room right or left of the bar | Shorten the label or break it with `\n`; end the axis later with `x`; a wider `size` |
 | G004 on a line or band | Its name and those beside it stand in each other's way | The same, or take out a name that says little |
-| G018 | An arrow finds no way past bars and words | Another order of lanes, the two lanes nearer each other; leave a gap in time between an item and what comes straight after it in its lane; or take the id out of `after` where the order is plain without it |
+| G018 | No way is found for an arrow past bars and words | Another order of lanes or items, the two lanes nearer each other; a longer axis or a wider `size`; or take the id out of `after` where the order is plain without it |
 | S031 | An item said to come `after` another is over before that one ends | One of the two dates is wrong, or the `after` is. Find out which: never move a date only to make it pass |
 | S013 | A date outside a stated axis, or a span that ends before it begins | Correct the date, or widen `x` |
 | W001 | Two arrows cross | Another order of the lanes or the items |
+| W021 | An arrow turns more than four corners, too many to follow | As for G018, or a shorter label where one stands in its way |
 | W007 | Two lines, or a line and the end of a band, look like one | Keep one, or show less time on a wider chart |
 
 A wrong date is what S031 is for. After a span to 26 March, 26 March itself is allowed, 25 March

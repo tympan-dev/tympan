@@ -422,8 +422,12 @@ band at another date, too close to tell apart are W007.
 out of the earlier item and level into the later one, leaving near its end, its middle or its
 beginning; else straight down or up into the later item; else level out and then into its top or
 bottom; else just off the earlier item's row, along, and into the later one from above or below.
-The first of these that passes no bar, no words and no other arrow is taken, and where none does
-the figure is refused (G018). Arrows out of one place or into one place run as one line there.
+The first of these that passes no bar, no words and no other arrow and runs along no lane rule or
+axis is taken; where none does, a way round is searched for, and the words and lanes give it room.
+Arrows out of one place or into one place run as one line there. An arrow that finds no way is
+G018; one that turns more than four corners is drawn and warned of (W021). A plan of at most 60
+items with either is tried wider and with neighbouring lanes swapped, and what clears it is
+offered. Arrows are placed in the order the items and their `after` are written.
 
 ## `[sequence]`
 

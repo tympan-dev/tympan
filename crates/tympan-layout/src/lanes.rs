@@ -408,6 +408,7 @@ impl<'m> Around<'m> {
                 .chain(self.heads.iter().copied())
                 .collect(),
             walls: self.walls.clone(),
+            walls_near: None,
             routes: routes.to_vec(),
             near: self.near,
             costs: self.costs,

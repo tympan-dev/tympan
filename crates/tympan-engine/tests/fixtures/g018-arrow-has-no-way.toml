@@ -1,13 +1,15 @@
 [figure]
-title = "Painting the hall"
-alt = "Scraping, then painting, with the hall let to a choir for the whole month between them."
-
-[chart.hall]
+title = "Plan"
+alt = "A plan with an arrow that finds no way."
+[chart.c]
 kind = "timeline"
-lanes = ["Scrapers", "Choir", "Painters"]
-x = { from = "2027-03-01", to = "2027-03-28" }
-spans = [
-  { id = "scrape", lane = "Scrapers", label = "Scrape", from = "2027-03-08", to = "2027-03-12" },
-  { id = "sing", lane = "Choir", label = "Rehearsals", from = "2027-03-01", to = "2027-03-28" },
-  { id = "paint", lane = "Painters", label = "Paint", from = "2027-03-15", to = "2027-03-20", after = "scrape" },
-]
+lanes = ["lane 0", "lane 1", "lane 2", "lane 3", "lane 4", "lane 5"]
+spans = [{ id = "i0", lane = "lane 5", label = "Open day", from = "2027-03-08", to = "2027-03-17" },
+{ id = "i2", lane = "lane 4", label = "Sign off", from = "2027-03-20", to = "2027-03-22", after = ["i0"] },
+{ id = "i6", lane = "lane 4", label = "Paint", from = "2027-03-26", to = "2027-03-28", after = ["i2"] },
+{ id = "i7", lane = "lane 3", label = "Survey", from = "2027-04-25", to = "2027-05-15" },
+{ id = "i9", lane = "lane 5", label = "Clean up", from = "2027-03-31", to = "2027-04-04", after = ["i6", "i0"] },
+{ id = "i10", lane = "lane 2", label = "Sign off", from = "2027-04-26", to = "2027-04-28", after = ["i6"] },
+{ id = "i11", lane = "lane 3", label = "Survey", from = "2027-05-17", to = "2027-05-26", after = ["i6"] },
+{ id = "i15", lane = "lane 5", label = "Order parts", from = "2027-04-18", to = "2027-04-24", after = ["i2", "i6"] },
+{ id = "i27", lane = "lane 4", label = "Invite guests", from = "2027-08-01", to = "2027-08-05", after = ["i15"] }]
