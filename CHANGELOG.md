@@ -32,6 +32,10 @@ on Linux x86_64 only.
 - The dashed or dotted border of a table had gaps beside its head, or was solid below it, where the
   figure was moved down to make room for a line or a label at the top
   ([#362](https://github.com/tympan-dev/tympan/issues/362)).
+- A box pushed over its neighbour's round corner was reported as K009, about the box it lies over.
+  It is now told as what it is, the two too near (G003), with the fixes for that; K009 is for what
+  a box holds itself, and for what exceptions would let cross a corner
+  ([#359](https://github.com/tympan-dev/tympan/issues/359)).
 
 ## [0.3.0]
 
