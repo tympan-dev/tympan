@@ -185,11 +185,11 @@ pub fn run_against_with(
     options: &Options,
 ) -> Outcome {
     let reading = Recording::of(data);
-    let charted = tympan_source::parse_with(file_name, source, &reading)
+    let kind = tympan_source::parse_with(file_name, source, &reading)
         .ok()
-        .map(|figure| figure.chart().is_some());
+        .map(|figure| Kind::of(&figure));
     let reading_before = Recording::of(data_before);
-    let earlier = earlier(before, charted, kit_files, &reading_before, options.theme);
+    let earlier = earlier(before, kind, kit_files, &reading_before, options.theme);
     let shared = reading.shared_with(&reading_before);
     let mut also = Vec::new();
     let earlier = match earlier {
@@ -277,10 +277,36 @@ impl DataFiles for Recording<'_> {
     }
 }
 
+/// What a figure is; only two of one kind are compared.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Graph,
+    Chart,
+    Sequence,
+}
+
+impl Kind {
+    fn of(figure: &Figure) -> Kind {
+        match (figure.chart(), figure.sequence()) {
+            (Some(_), _) => Kind::Chart,
+            (None, Some(_)) => Kind::Sequence,
+            (None, None) => Kind::Graph,
+        }
+    }
+
+    fn said(self) -> &'static str {
+        match self {
+            Kind::Graph => "a diagram of boxes",
+            Kind::Chart => "a chart",
+            Kind::Sequence => "a sequence",
+        }
+    }
+}
+
 /// The earlier version laid out, or the end of the sentence that says why it cannot be.
 fn earlier<'a>(
     before: Before<'a>,
-    charted: Option<bool>,
+    now: Option<Kind>,
     kit_files: Option<&dyn KitFiles>,
     data: &dyn DataFiles,
     theme: &str,
@@ -305,20 +331,20 @@ fn earlier<'a>(
     let figure = tympan_source::parse_with(before.name, source, data).map_err(because)?;
     // It parsed, so it is UTF-8.
     let text = std::str::from_utf8(source).map_err(|error| format!("is not UTF-8: {error}."))?;
-    if figure.sequence().is_some() {
-        return Err("is a sequence, which is not compared yet.".to_owned());
-    }
-    let chart = figure.chart();
-    match (chart.is_some(), charted) {
-        (true, Some(false)) => return Err("is a chart, and this figure is not.".to_owned()),
-        (false, Some(true)) => return Err("is not a chart, and this figure is.".to_owned()),
-        _ => {}
+    let kind = Kind::of(&figure);
+    if let Some(now) = now.filter(|&now| now != kind) {
+        return Err(format!(
+            "is {}, and this figure is {}.",
+            kind.said(),
+            now.said()
+        ));
     }
     let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
     let fonts = fonts_of(&figure, &kit);
-    let placed = match chart {
-        Some(chart) => tympan_chart::place(&figure, chart, &kit, &fonts),
-        None => tympan_layout::layout(&figure, &kit, &fonts),
+    let placed = match (figure.chart(), figure.sequence()) {
+        (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts),
+        (None, Some(sequence)) => tympan_sequence::place(&figure, sequence, &kit, &fonts),
+        (None, None) => tympan_layout::layout(&figure, &kit, &fonts),
     }
     .map_err(because)?;
     Ok((figure, placed, text))
