@@ -56,6 +56,7 @@ is never written at a `color` (S005). A label breaks at `\n`; nothing wraps.
 | `theme` | name | `"light"` | A theme of the kit; `--theme` comes first |
 | `kit` | path or `"tympan"` | `"tympan"` | [Which kit draws a figure](kit.md#which-kit-draws-a-figure) |
 | `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
+| `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's; a chart is made to fit by its `size`. On paper and on a screen alike, a line of math counts at the size of its words: scripts are not counted |
 
 A figure of boxes has these too. A chart or a sequence takes none of them.
 
@@ -66,7 +67,6 @@ A figure of boxes has these too. A chart or a sequence takes none of them.
 | `gap` | `"fit"` or size | the kit's | Every gap |
 | `column_gap`, `row_gap` | `"fit"`, size, or array of one per gap | `gap` | Gaps of one direction |
 | `padding` | size, or `[v, h]`, or `[top, right, bottom, left]` | the kit's margin | Room inside the edge |
-| `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's. On paper and on a screen alike, a line of math counts at the size of its words: scripts are not counted |
 
 ### `areas`
 
