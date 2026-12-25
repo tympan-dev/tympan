@@ -7,10 +7,10 @@ on Linux x86_64 only.
 
 ### Added
 
-- Sequence diagrams are drawn: participants, messages, replies and messages to oneself are
-  placed, checked and written in every output; the report says what a sequence holds and a kit
-  spaces it in `[sequence]`. One with activation bars (which a reply closes), groups, notes or
-  gaps is read and checked but not drawn yet, so it is never `ok`
+- Sequence diagrams are drawn: participants, messages, replies, messages to oneself, activation
+  bars, `loop`, `opt` and `alt` frames, notes and gaps are placed, checked and written in every
+  output; a GIF draws one message at a time and `--before` compares step by step. The report says
+  what a sequence holds and a kit spaces it in `[sequence]`, with `bar_width` and `frame_inset`
   ([#40](https://github.com/tympan-dev/tympan/issues/40)).
 
 ### Fixed

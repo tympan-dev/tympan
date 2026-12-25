@@ -533,7 +533,11 @@ impl Sheet<'_> {
             .enumerate()
             .filter_map(|(at, step)| match &step.kind {
                 StepKind::Message(m) => Some((m.from.min(m.to), m.from.max(m.to), laid.row(at).y)),
-                _ => None,
+                StepKind::Open { .. }
+                | StepKind::Else { .. }
+                | StepKind::End
+                | StepKind::Note { .. }
+                | StepKind::Gap { .. } => None,
             })
             .collect();
         for run in &laid.runs {
