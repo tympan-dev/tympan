@@ -24,6 +24,7 @@ to = "fit"
 ```console
 $ tympan check figure.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 486 x 179
+contrast, light: text on a fill 5.38 to 1 at the least ('fit.note'; needs 4.5), text on the paper 16.48 to 1 ('figure.title'; needs 4.5)
 ```
 
 ## What can be written

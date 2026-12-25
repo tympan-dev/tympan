@@ -44,7 +44,8 @@ pub use tympan_kit::KitFiles;
 pub use tympan_model::chart::DataFiles;
 pub use tympan_model::diag::{
     Artifact, AxisChange, AxisEnds, ChangeOp, ChangedRoute, Changes, ChartChanges, Code,
-    Comparison, Diagnostic, Edit, EditOp, Excuse, Excused, Fix, Format, MarkChange, Moved, Report,
-    Resized, RouteChange, SeriesChange, Severity, SourceChange, Units, ValueChange, ValuePoint,
+    Comparison, Contrast, Diagnostic, Edit, EditOp, Excuse, Excused, Fix, Format, MarkChange,
+    Moved, Nearest, Ratio, Report, Resized, RouteChange, SeriesChange, Severity, SourceChange,
+    Units, ValueChange, ValuePoint,
 };
 pub use tympan_model::span::{LineIndex, Span};

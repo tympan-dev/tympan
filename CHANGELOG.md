@@ -7,6 +7,10 @@ on Linux x86_64 only.
 
 ### Added
 
+- The report of a figure without an error says what contrast was measured on its text, under
+  `contrast`, and `--format text` in a line after the first: in each theme drawn, the text nearest
+  to being too faint on a fill, on the paper and on a solid
+  ([#330](https://github.com/tympan-dev/tympan/issues/330)).
 - A kit's symbol may have round line ends and joins (`stroke-linecap`, `stroke-linejoin`) and say
   `currentColor`, the box's line, so that line icons come over with a small rewrite, shown by
   `tympan guide kit`. What a round end paints counts against the symbol's bounds

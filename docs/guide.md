@@ -79,6 +79,7 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 ```console
 $ tympan check figure.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
+contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 $ tympan render figure.toml -o figure.png
 ```
 
@@ -129,6 +130,7 @@ label = "signed off by the client"
 ```console
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 858 x 281
+contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 
 changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
@@ -164,6 +166,7 @@ label = "signed off\nby the client"
 ```console
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
+contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 
 changes against before.toml:
   source: figure.column_gap added ["fit", 104, "fit"]

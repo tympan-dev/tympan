@@ -62,6 +62,7 @@ people = [310, 340, nan, 1200, 660]
 ```console
 $ tympan check chart.toml --before before.toml --format text
 chart.toml: ok, 0 error(s), 0 warning(s), canvas 830 x 488
+contrast, light: text on the paper 6.03 to 1 at the least ('visits.subtitle'; needs 4.5)
 
 changes against before.toml:
   values of people: 2 changed, most at Apr 2026: 980 -> 1,200

@@ -684,6 +684,9 @@ fn evaluated(
         ));
     }
 
+    // Whether the figure has no error, so that warnings are given.
+    let warned = passed;
+
     // Exceptions of warnings are judged where warnings are given, and before any file is drawn:
     // what the command line asks for does not decide whether one is used.
     if passed && found.iter().all(|d| d.severity() != Severity::Error) {
@@ -764,6 +767,11 @@ fn evaluated(
         });
     }
     report.set_colors(colors::moves(&figure, &kit));
+    // Where warnings are given and no other: a ratio under what it needs never stands without
+    // its W002.
+    if warned {
+        report.set_contrast(vec![contrast::measured(&figure, &placed, &kit.theme)]);
+    }
     if let Some(summary) = frames::summary(&figure) {
         report.set_frames(summary);
     }
