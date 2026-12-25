@@ -132,6 +132,8 @@ pub struct Style {
     /// Tables among the boxes. Without it no random number is drawn for them, so that the
     /// figures of a seed stay what they were.
     pub tables: bool,
+    /// Words without a box among the boxes, with no random number drawn without it, as tables.
+    pub words: bool,
 }
 
 fn number(rng: &mut Rng, low: i64, high: i64) -> String {
@@ -181,7 +183,7 @@ fn rows(rng: &mut Rng, out: &mut String, style: Style) {
     out.push_str("'''\n");
 }
 
-/// Writes a box; whether it is a table, which holds no other boxes.
+/// Writes a box; whether it is a table or words alone, which hold no other boxes.
 fn box_table(rng: &mut Rng, out: &mut String, name: &str, style: Style) -> bool {
     if style.tables && rng.chance(60) {
         let _ = writeln!(out, "\n[box.{name}]");
@@ -193,6 +195,7 @@ fn box_table(rng: &mut Rng, out: &mut String, name: &str, style: Style) -> bool 
         placing(rng, out, style);
         return true;
     }
+    let alone = style.words && rng.chance(40);
     let _ = write!(
         out,
         "\n[box.{name}]\nlabel = \"{}\"\n",
@@ -209,8 +212,16 @@ fn box_table(rng: &mut Rng, out: &mut String, name: &str, style: Style) -> bool 
         let color = rng.pick(&["blue", "jade", "iris", "orange", "slate"]);
         let _ = writeln!(out, "color = \"{color}\"");
     }
+    if alone {
+        out.push_str("shape = \"text\"\n");
+        if rng.chance(50) {
+            let side = rng.pick(&["start", "center", "end"]);
+            let _ = writeln!(out, "text = \"note\"\nalign = \"{side}\"");
+            return true;
+        }
+    }
     placing(rng, out, style);
-    false
+    alone
 }
 
 /// Where an author puts a box, and how large.
@@ -444,20 +455,27 @@ pub type Figures = fn(u64, u64) -> String;
 /// with awkward text, a third with overrides.
 #[must_use]
 pub fn numbered(seed: u64, index: u64) -> String {
-    of(seed, index, false)
+    of(seed, index, false, false)
 }
 
 /// As [`numbered`], with tables among the boxes, and lines at their rows.
 #[must_use]
 pub fn tabled(seed: u64, index: u64) -> String {
-    of(seed, index, true)
+    of(seed, index, true, false)
 }
 
-fn of(seed: u64, index: u64, tables: bool) -> String {
+/// As [`numbered`], with words without a box among the boxes, and lines at them.
+#[must_use]
+pub fn worded(seed: u64, index: u64) -> String {
+    of(seed, index, false, true)
+}
+
+fn of(seed: u64, index: u64, tables: bool, words: bool) -> String {
     let style = Style {
         overrides: index % 3 == 2,
         odd: index % 3 == 1,
         tables,
+        words,
     };
     figure(Rng(seed ^ (index << 20)).word(), style)
 }

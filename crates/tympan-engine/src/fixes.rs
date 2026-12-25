@@ -1554,6 +1554,32 @@ fn offered(found: Vec<Found>) -> Vec<Fix> {
     fixes
 }
 
+/// The figure drawn without the trunks of the edges a group is about, as separate lines, where
+/// that leaves no error at all. It takes out what the author asked for, so it comes after a fix
+/// that keeps it.
+fn unbundled(trial: &mut Trial<'_>, figure: &Figure, group: &[&Diagnostic]) -> Option<Found> {
+    let routed = [Code::G005, Code::G007, Code::G008, Code::G012];
+    let trunks: BTreeSet<&Name> = group
+        .iter()
+        .filter(|d| routed.contains(&d.code()))
+        .flat_map(|d| about(d).1)
+        .filter_map(|n| figure.edges.get(n)?.trunk.as_ref())
+        .map(|trunk| &trunk.value)
+        .collect();
+    if trunks.is_empty() {
+        return None;
+    }
+    let mut edits = Vec::new();
+    for trunk in figure.edges.iter().filter_map(|edge| edge.trunk.as_ref()) {
+        if trunks.contains(&trunk.value) {
+            let removal = trial.remove(&trunk.path, trunk.span);
+            edits.push(removal.or_else(|| trial.remove_after(&trunk.path, trunk.span))?);
+        }
+    }
+    let (outcome, _) = trial.run(&edits)?;
+    (outcome.errors == 0).then_some((edits, outcome))
+}
+
 /// The fixes of one group of errors.
 fn fixes_of(
     trial: &mut Trial<'_>,
@@ -1566,6 +1592,8 @@ fn fixes_of(
 ) -> Vec<Fix> {
     let members: Vec<&Diagnostic> = group.members.iter().filter_map(|&i| found.get(i)).collect();
     let target: Vec<Key> = members.iter().map(|d| key(d)).collect();
+    // Run first, so that the search below cannot spend the group's runs before it.
+    let apart = unbundled(trial, figure, &members);
     let mut all = Vec::new();
     for &n in group.knobs.iter().take(3) {
         if all.len() >= MAX_OFFERED {
@@ -1623,6 +1651,11 @@ fn fixes_of(
             }
         }
         trial.uncovering = false;
+    }
+    // It has one of the two places a list holds, after the best fix that keeps the trunk.
+    if let Some(apart) = apart {
+        all.truncate(MAX_OFFERED.saturating_sub(1));
+        all.push(apart);
     }
     offered(all)
 }
@@ -2086,6 +2119,10 @@ fn suggestions(
                 trial.set(&path, span, value)
             })
             .collect();
+        // A style that was a box before `text` was a shape stays one.
+        if diagnostic.code() == Code::K010 {
+            edits.extend(trial.add(&path, span.end(), "\"rectangle\"".to_owned()));
+        }
         if !choices.is_empty() {
             edits.extend(trial.remove(&path, span));
         }

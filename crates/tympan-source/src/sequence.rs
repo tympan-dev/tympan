@@ -245,5 +245,14 @@ fn participant(sink: &mut Sink, node: Node<'_, '_>, path: String, mut decl: BoxD
     decl.symbol = table.optional_name(sink, "symbol");
     decl.color = table.color(sink);
     boxes::shape(sink, &table, &mut decl);
+    if decl.asks_words()
+        && let Some(field) = table.get("shape")
+    {
+        table.error(sink, Code::S013, &field, || {
+            "A participant stands over its lifeline as a box: `shape = \"text\"` is for the \
+             boxes of a figure."
+                .to_owned()
+        });
+    }
     decl
 }

@@ -194,14 +194,14 @@ impl Step {
     }
 }
 
-/// The title.
+/// The title, or words without a box.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct Words {
     /// Its place in the order, from 1.
     pub step: usize,
     /// Its id.
     pub id: String,
-    /// The one text.
+    /// The one text of the title; a label and a note.
     pub text: Vec<Text>,
 }
 

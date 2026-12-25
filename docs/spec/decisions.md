@@ -68,7 +68,7 @@ Proposals by the founding agent. Each is open to the owner's revision.
 | P14 | Edges may share a line by naming a `trunk`; lanes can name an inner gap (`row:2`, `column:3`); a self-loop is an edge from a box to itself; containers choose where their `heading` sits. Added after the gallery baselines (#15). | kernel, source and kit |
 | P15 | Charts: a label touching any line or point and bars not starting at zero are errors; labels are placed automatically; `[[allow]]` with a reason excuses one. | charts |
 | P16 | Charts are drawn with exact integer positions and nothing paints over data; slanted lines are checked by an exact stroke rule, tested outside the kernel until it is proved there. | charts |
-| P17 | Hues red, green, pink and cyan; line styles dashed, dotted and thick; `from_head` and `to_head`, every head in one box per style; ten box shapes judged by their bounding rectangle, with lines attaching only where the outline meets it, so the kernel does not change. | [vocabulary](../rfcs/2026-12-23-vocabulary.md) |
+| P17 | Hues red, green, pink and cyan; line styles dashed, dotted and thick; `from_head` and `to_head`, every head in one box per style; ten box shapes, and words without a box, judged by their bounding rectangle, with lines attaching only where the outline meets it, so the kernel does not change. | [vocabulary](../rfcs/2026-12-23-vocabulary.md) |
 
 ## Accepted under the owner's delegation, 2026-12-24
 
