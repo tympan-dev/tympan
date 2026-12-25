@@ -14,14 +14,15 @@
   },
   "counts": {
     "error": 1,
-    "warning": 0
+    "warning": 0,
+    "excused": 0
   },
   "diagnostics": [
     {
       "code": "G007",
       "slug": "edge-overlap",
       "severity": "error",
-      "message": "Leg 1 of 2 (horizontal) of edge 'replay' ('quarantine' to 'ingest') and leg 1 of 1 (horizontal) of edge[2] ('ingest' to 'validate') run along each other horizontally for 31 units, and to part them the second would have to move 3 units downwards (set here: lane = 'below' on edge 'replay').",
+      "message": "Leg 1 of 2 (horizontal) of edge 'replay' ('quarantine' to 'ingest') and leg 1 of 1 (horizontal) of edge 'ingest>validate' run along each other horizontally for 31 units, and to part them the second would have to move 3 units downwards (set here: lane = 'below' on edge 'replay').",
       "subjects": [
         {
           "id": "replay",
@@ -35,7 +36,7 @@
           ]
         },
         {
-          "id": "edge[2]",
+          "id": "ingest>validate",
           "path": "edge[2]",
           "file": "readings.toml",
           "line": 46,
@@ -56,5 +57,6 @@
       "fixes": []
     }
   ],
+  "excused": [],
   "artifacts": []
 }

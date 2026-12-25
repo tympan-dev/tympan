@@ -1,7 +1,10 @@
 //! Identifiers: names from the source, references to drawn things, and the table that leads
 //! from a kernel item index back to the figure.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+
+use crate::figure::EdgeDecl;
 
 /// A name matching `[a-z][a-z0-9_-]*` ([source and kit RFC, "Rules of the format"]): a box id,
 /// an edge id, a trunk, or a kit role.
@@ -33,14 +36,85 @@ impl fmt::Display for Name {
     }
 }
 
+/// What an edge is called, in reports, plans and `[[allow]]`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct EdgeId {
+    /// The id.
+    pub text: String,
+    /// Whether another edge with the same ends, written above this one, would rename it.
+    pub positional: bool,
+}
+
+/// The ids of a figure's edges, in their order ([edge ids RFC]). This is the only place an edge's
+/// id is made: its own `id`; `loan.member_id.line` for the line a row states; and otherwise its
+/// ends as written, `desk>shelf`, with `~2`, `~3` for those that follow another with the same
+/// ends in the same direction. No two are the same, and none that is made can be a stated one,
+/// which holds no `>`.
+///
+/// [edge ids RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-edge-ids.md
+#[must_use]
+pub fn edge_ids<'a>(edges: impl IntoIterator<Item = &'a EdgeDecl>) -> Vec<EdgeId> {
+    let end = |name: &Name, row: Option<&str>| match row {
+        Some(row) => format!("{name}.{row}"),
+        None => name.to_string(),
+    };
+    // How many edges have had each pair of ends, and the made ids in use: the words of a row may
+    // hold `>` or `~`.
+    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
+    let mut taken = BTreeSet::new();
+    edges
+        .into_iter()
+        .map(|edge| {
+            let from = edge.from_row.as_ref().map(|r| r.value.as_str());
+            if edge.by_row
+                && let Some(row) = from
+            {
+                let line = || format!("{}.{}.line", edge.from.value, row_id(row));
+                return EdgeId {
+                    text: edge
+                        .id
+                        .as_ref()
+                        .map_or_else(line, |id| id.value.to_string()),
+                    positional: false,
+                };
+            }
+            let to = edge.to_row.as_ref().map(|r| r.value.as_str());
+            let ends = format!(
+                "{}>{}",
+                end(&edge.from.value, from),
+                end(&edge.to.value, to)
+            );
+            let count = seen.entry(ends.clone()).or_default();
+            *count = count.saturating_add(1);
+            if let Some(id) = &edge.id {
+                return EdgeId {
+                    text: id.value.to_string(),
+                    positional: false,
+                };
+            }
+            let mut n = *count;
+            let numbered = |n: usize| match n {
+                1 => ends.clone(),
+                n => format!("{ends}~{n}"),
+            };
+            while !taken.insert(numbered(n)) {
+                n = n.saturating_add(1);
+            }
+            EdgeId {
+                text: numbered(n),
+                positional: n > 1,
+            }
+        })
+        .collect()
+}
+
 /// What a kernel item, or a subject of a diagnostic or exception, stands for
 /// ([diagnostics RFC, "The report"]; [source and kit RFC, "Declared exceptions"]).
 ///
 /// Edges are numbered from 0 in source order. `Display` gives the form used in reports and in
-/// `[[allow]]`: `badge`, `badge.label`, `badge.note`, `edge[3]`, `edge[3].label`,
-/// `edge[3].mark`, `figure.title`, and of a table `loan.due`, `loan.due.type`, `loan.due.keys`. An
-/// edge with an id is reported by its id instead, and the line of a row that refers to another as
-/// `loan.member_id.line`.
+/// `[[allow]]`: `badge`, `badge.label`, `badge.note`, `figure.title`, and of a table `loan.due`,
+/// `loan.due.type`, `loan.due.keys`. An edge's `Display` form, `edge[3]`, is its place and not its
+/// id: a report names it by [`edge_ids`].
 ///
 /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
 /// [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions

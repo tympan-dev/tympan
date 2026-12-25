@@ -14,9 +14,9 @@ use tympan_kernel::{Item, Rect, Role, Scene, admit, check};
 use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
-    Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, LeftOut, NoPaper, PlacedBorder,
-    PlacedGrid, PlacedItem, PlacedRoute, Report, RunInfo, SequenceSummary, Severity, Shown, Size,
-    Subject, Units,
+    Bounds, Code, Comparison, Diagnostic, Excused, Geometry, KitInfo, LeftOut, NoPaper,
+    PlacedBorder, PlacedGrid, PlacedItem, PlacedRoute, Report, RunInfo, SequenceSummary, Severity,
+    Shown, Size, Subject, Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -27,6 +27,7 @@ use tympan_model::span::Located;
 use tympan_text::Fonts;
 
 use crate::allows;
+use crate::catalogue;
 use crate::changes::{self, Laid};
 use crate::colors;
 use crate::contrast;
@@ -405,8 +406,63 @@ struct Run {
     laid: Option<(Figure, Placed)>,
 }
 
-/// [`run`], with diagnostics of the run that are not of the figure.
+/// [`evaluated`], and of its fixes only those that leave every exception used: one whose
+/// application would be A001 is not a fix.
 fn carried_out(
+    file_name: &str,
+    source: &[u8],
+    kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
+    options: &Options,
+    also: Vec<Diagnostic>,
+) -> Run {
+    let mut run = evaluated(file_name, source, kit_files, data, options, also);
+    let report = &mut run.outcome.report;
+    let fixes = report.diagnostics().iter().any(|d| !d.fixes.is_empty());
+    // A source that does not parse may hold exceptions all the same.
+    let excepting = fixes && std::str::from_utf8(source).is_ok_and(|s| s.contains("allow"));
+    let Some(text) = std::str::from_utf8(source).ok().filter(|_| excepting) else {
+        return run;
+    };
+    // The exceptions that are unused as the source stands are not a fix's doing.
+    let unused = |report: &Report| -> Vec<Option<String>> {
+        let found = report.diagnostics().iter();
+        found
+            .filter(|d| d.code() == Code::A001)
+            .filter_map(|d| d.subjects.first().map(|s| s.path.clone()))
+            .collect()
+    };
+    let had = unused(report);
+    let plain = Options {
+        theme: options.theme,
+        want: Want::ReportOnly,
+        geometry: false,
+    };
+    report.retain_fixes(|fix| {
+        // A fix of a kit's own file leaves the figure as it is.
+        if fix.edits().iter().any(|edit| edit.file.is_some()) {
+            return true;
+        }
+        let Some(fixed) = fixes::apply(text, fix.edits()) else {
+            return true;
+        };
+        let after = evaluated(
+            file_name,
+            fixed.as_bytes(),
+            kit_files,
+            data,
+            &plain,
+            Vec::new(),
+        );
+        unused(&after.outcome.report)
+            .iter()
+            .all(|path| had.contains(path))
+    });
+    run
+}
+
+/// [`run`], with diagnostics of the run that are not of the figure.
+fn evaluated(
     file_name: &str,
     source: &[u8],
     kit_files: Option<&dyn KitFiles>,
@@ -462,6 +518,7 @@ fn carried_out(
     let Judged {
         placed,
         mut found,
+        mut excused,
         work,
     } = judged(&figure, &kit);
     info.canvas = placed.as_ref().map(canvas_of);
@@ -527,26 +584,7 @@ fn carried_out(
             judged(&figure, &kit).placed
         };
         let kit_in = |theme: &str| kit_of(&figure, kit_files, data, theme).ok();
-        let drawn = |text: &[u8], theme: &str| {
-            let figure = parse(text).ok()?;
-            let kit = kit_of(&figure, kit_files, data, theme).ok()?;
-            let judged = judged(&figure, &kit);
-            let placed = judged.placed.as_ref()?;
-            Some(colors::Drawn {
-                passed: judged.found.iter().all(|d| d.severity() != Severity::Error),
-                lines: kit
-                    .colors
-                    .iter()
-                    .map(|(name, role)| (name.clone(), role.line))
-                    .collect(),
-                moved: colors::moved(&figure, &kit)
-                    .into_iter()
-                    .map(|(name, _)| name.clone())
-                    .collect(),
-                faint: contrast::findings(&figure, placed, theme).len(),
-                canvas: Some(canvas_of(placed)),
-            })
-        };
+        let drawn = |text: &[u8], theme: &str| drawn_in(&parse(text).ok()?, kit_files, data, theme);
         found.extend(colors::warnings(&figure, text, &kit, &drawn));
         // Two stated colours can differ in one theme and come out alike in another.
         if !figure.colors.is_empty() && figure.chart().is_some() {
@@ -588,6 +626,35 @@ fn carried_out(
         ));
     }
 
+    // Exceptions of warnings are judged where warnings are given, and before any file is drawn:
+    // what the command line asks for does not decide whether one is used.
+    if passed && found.iter().all(|d| d.severity() != Severity::Error) {
+        let elsewhere = || {
+            let others = kit.themes.iter().filter(|t| **t != kit.theme);
+            let source = std::str::from_utf8(source).unwrap_or_default();
+            others
+                .filter_map(|theme| kit_of(&figure, kit_files, data, theme).ok())
+                .flat_map(|other| {
+                    let themed = judged(&figure, &other);
+                    let placed = themed.placed.as_ref();
+                    let faint =
+                        placed.map(|placed| contrast::findings(&figure, placed, &other.theme));
+                    let drawn = |text: &[u8], theme: &str| {
+                        drawn_in(&parse(text).ok()?, kit_files, data, theme)
+                    };
+                    let moved = colors::warnings(&figure, source, &other, &drawn);
+                    themed
+                        .found
+                        .into_iter()
+                        .chain(faint.into_iter().flatten())
+                        .chain(moved)
+                })
+                .collect()
+        };
+        allows::excuse_warnings(&figure, &mut found, &mut excused, elsewhere);
+    }
+    let passed = passed && found.iter().all(|d| d.code() != Code::A001);
+
     let (mut artifact, mut size, mut shown) = (None, None, None);
     if passed && want.is_file() {
         match output((want, paper), &figure, &kit, source, &placed, &fonts) {
@@ -615,6 +682,7 @@ fn carried_out(
     }
     found.extend(also);
     let mut report = build(info, found);
+    report.set_excused(excused, |code| catalogue::slug(code).to_owned());
     if options.want == Want::Plan {
         report.set_plan(drawn);
     }
@@ -648,10 +716,37 @@ fn carried_out(
     }
 }
 
+/// A figure drawn in one theme, for what W011 and its fix ask.
+fn drawn_in(
+    figure: &Figure,
+    kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
+    theme: &str,
+) -> Option<colors::Drawn> {
+    let kit = kit_of(figure, kit_files, data, theme).ok()?;
+    let judged = judged(figure, &kit);
+    let placed = judged.placed.as_ref()?;
+    Some(colors::Drawn {
+        passed: judged.found.iter().all(|d| d.severity() != Severity::Error),
+        lines: kit
+            .colors
+            .iter()
+            .map(|(name, role)| (name.clone(), role.line))
+            .collect(),
+        moved: colors::moved(figure, &kit)
+            .into_iter()
+            .map(|(name, _)| name.clone())
+            .collect(),
+        faint: contrast::findings(figure, placed, theme).len(),
+        canvas: Some(canvas_of(placed)),
+    })
+}
+
 /// A figure placed, if it could be, and everything said of it.
 struct Judged {
     placed: Option<Placed>,
     found: Vec<Diagnostic>,
+    excused: Vec<Excused>,
     work: u64,
 }
 
@@ -663,6 +758,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
         return Judged {
             placed: None,
             found,
+            excused: Vec::new(),
             work: 0,
         };
     }
@@ -682,6 +778,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
             return Judged {
                 placed: None,
                 found,
+                excused: Vec::new(),
                 work,
             };
         }
@@ -693,12 +790,14 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
         return Judged {
             placed: None,
             found,
+            excused: Vec::new(),
             work,
         };
     }
     found.extend(taste::target(figure, &placed));
     found.extend(taste::screen(figure, kit, &placed));
-    found.extend(judge(figure, placed.scene(), placed.items()));
+    let (checked, excused) = judge_excusing(figure, placed.scene(), placed.items());
+    found.extend(checked);
     found.extend(outlines::findings(figure, &placed));
     if let Some(chart) = figure.chart() {
         found.extend(tympan_chart::findings(
@@ -712,6 +811,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     Judged {
         placed: Some(placed),
         found,
+        excused,
         work,
     }
 }
@@ -792,32 +892,50 @@ fn candidate(
 /// `items` says what each scene item stands for; any exception already in `scene` is replaced.
 #[must_use]
 pub fn judge(figure: &Figure, scene: &Scene, items: &ItemTable) -> Vec<Diagnostic> {
+    judge_excusing(figure, scene, items).0
+}
+
+/// [`judge`], and what the figure's exceptions excuse: the findings that `check` gives without
+/// them and not with them, each described as if it had been reported.
+#[must_use]
+pub fn judge_excusing(
+    figure: &Figure,
+    scene: &Scene,
+    items: &ItemTable,
+) -> (Vec<Diagnostic>, Vec<Excused>) {
     let mut scene = scene.clone();
     scene.allows.clear();
     let admitted = match admit(scene) {
         Ok(admitted) => admitted,
         Err(refusal) => {
-            return vec![of_file(
-                &figure.file,
-                Code::I001,
-                format!("The scene was not admitted by the checker: {refusal:?}."),
-            )];
+            let message = format!("The scene was not admitted by the checker: {refusal:?}.");
+            return (vec![of_file(&figure.file, Code::I001, message)], Vec::new());
         }
     };
     let violations = check(&admitted);
     let resolved = allows::resolve(figure, items, &violations);
     let mut scene = admitted.scene().clone();
     scene.allows = resolved.allows;
-    // The exceptions name the items of violations just found, so the only reason to refuse this
-    // scene is that they are more than the kernel's `ALLOW_LIMIT`. Every violation then stands,
-    // so the figure fails.
-    let findings = match admit(scene.clone()) {
-        Ok(admitted) => check(&admitted),
-        Err(_) => violations,
-    };
+    // Without an exception there is one run of `check`. With exceptions the only reason to
+    // refuse the scene is that they are more than the kernel's `ALLOW_LIMIT`, since they name
+    // items of violations just found. Every violation then stands, so the figure fails.
+    let allowed = (!scene.allows.is_empty())
+        .then(|| admit(scene.clone()).ok().map(|admitted| check(&admitted)));
+    let findings = allowed.flatten().unwrap_or_else(|| violations.clone());
     let mut found = from_findings(&findings, &scene, items, figure);
     found.extend(resolved.unused);
-    found
+    let excused: Vec<_> = violations
+        .iter()
+        .filter(|violation| !findings.contains(violation))
+        .filter_map(|&violation| Some((violation, allows::excuse(figure, items, violation)?)))
+        .collect();
+    let (violations, excuses): (Vec<_>, Vec<_>) = excused.into_iter().unzip();
+    let excused = from_findings(&violations, &scene, items, figure)
+        .into_iter()
+        .zip(excuses)
+        .map(|(finding, allow)| Excused { finding, allow })
+        .collect();
+    (found, excused)
 }
 
 fn run_info(file_name: &str) -> RunInfo {

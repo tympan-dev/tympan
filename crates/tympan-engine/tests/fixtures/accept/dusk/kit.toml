@@ -1,0 +1,60 @@
+kit = 1
+name = "dusk"
+extends = "tympan"
+
+[theme.dusk]
+line_contrast = 4.5
+paper = "oklch(0.19 0.032 270)"
+ink = "oklch(0.95 0.012 275)"
+muted = "oklch(0.74 0.035 270)"
+neutral = "slate"
+
+[theme.dusk.derive]
+fill = { lightness = 0.265, chroma = 0.3 }
+line = { lightness = 0.70, chroma = 0.92 }
+text = { lightness = 0.85, chroma = 0.5 }
+
+[theme.dusk.color.iris]
+base = "#6D37DF"
+line = "#A772FD"
+
+[theme.dusk.color.orange]
+base = "#ED6F14"
+fill = "oklch(0.265 0.042 50)"
+line = "oklch(0.73 0.16 50)"
+
+[theme.dusk.color.jade]
+base = "#00A887"
+line = "oklch(0.72 0.12 172)"
+
+[theme.dusk.color.blue]
+text = "#203050"
+base = "#1E79FF"
+line = "#7CAEFF"
+
+[theme.dusk.color.red]
+base = "#D02940"
+line = "#E25A61"
+
+[theme.dusk.color.green]
+base = "#247E00"
+line = "#7CD668"
+
+[theme.dusk.color.pink]
+base = "#D446A1"
+line = "#FF93D2"
+
+[theme.dusk.color.cyan]
+base = "#008A99"
+line = "#00D4EA"
+
+[theme.dusk.color.slate]
+base = "#5F6B85"
+fill = "oklch(0.268 0.028 268)"
+line = "oklch(0.66 0.045 268)"
+
+[theme.dusk.color.panel]
+fill = "oklch(0.222 0.035 270)"
+line = "oklch(0.36 0.045 270)"
+text = "oklch(0.74 0.035 270)"
+

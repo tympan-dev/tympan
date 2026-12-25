@@ -423,7 +423,7 @@ impl Builder<'_> {
         let line = Line {
             step: self.next(),
             id: self.figure.report_id(&ItemRef::Edge(number)),
-            positional: decl.id.is_none(),
+            positional: self.figure.edge_id(number).is_some_and(|id| id.positional),
             from,
             to,
             points: whole.iter().map(|&p| at(p)).collect(),
@@ -1008,15 +1008,26 @@ fn checked(
     steps: &[Step],
     lines: &BTreeMap<usize, usize>,
 ) -> Checked {
-    let allowed = figure.allows.iter().map(|allow| {
+    let geometry = figure.allows.iter().map(|allow| {
         let second = allow.second.as_ref().map(|s| &s.value);
         let items = std::iter::once(&allow.first.value).chain(second);
-        Allowed {
+        let allowed = Allowed {
             rule: Code::of_rule(allow.rule.value.rule()).to_string(),
             ids: items.map(|item| figure.report_id(item)).collect(),
             reason: allow.reason.value.clone(),
-        }
+        };
+        (allow.index, allowed)
     });
+    let warnings = figure.warning_allows.iter().map(|allow| {
+        let allowed = Allowed {
+            rule: allow.code.value.to_string(),
+            ids: allow.items.iter().map(|item| item.value.clone()).collect(),
+            reason: allow.reason.value.clone(),
+        };
+        (allow.index, allowed)
+    });
+    let mut allowed: Vec<(usize, Allowed)> = geometry.chain(warnings).collect();
+    allowed.sort_by_key(|&(index, _)| index);
     let line = |number: usize| {
         let Step::Line(line) = steps.get(*lines.get(&number)?)? else {
             return None;
@@ -1033,7 +1044,7 @@ fn checked(
     Checked {
         clearance: Units(placed.scene().clearance),
         line_gap: Units(INK_GAP),
-        allowed: allowed.collect(),
+        allowed: allowed.into_iter().map(|(_, a)| a).collect(),
         crossings: crossings.collect(),
     }
 }

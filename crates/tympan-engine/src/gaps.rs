@@ -46,8 +46,8 @@ fn a_little(spaces: [i32; 2]) -> bool {
     apart >= SEEN && apart <= a.min(b) >> 2
 }
 
-/// The first run of three boxes of `grid` whose spaces differ a little.
-fn uneven(figure: &Figure, grid: &Grid, placed: &Placed, down: bool) -> Option<Uneven> {
+/// The runs of three boxes of `grid` whose spaces differ a little.
+fn uneven(figure: &Figure, grid: &Grid, placed: &Placed, down: bool) -> Vec<Uneven> {
     let boxes: Vec<(Name, Rect)> = grid
         .areas
         .value
@@ -78,34 +78,37 @@ fn uneven(figure: &Figure, grid: &Grid, placed: &Placed, down: bool) -> Option<U
             said && ((from == a && to == b) || (from == b && to == a))
         })
     };
-    ordered.windows(3).find_map(|run| {
-        let [a, b, c] = run else {
-            return None;
-        };
-        let line = key(&a.1).0;
-        let level = key(&b.1).0 == line && key(&c.1).0 == line;
-        // Nothing else of the grid reaches into either space.
-        let clear = boxes.iter().all(|(name, r)| {
-            let (lo, hi) = if down { (r.x0, r.x1) } else { (r.y0, r.y1) };
-            let (from, to) = if down { (r.y0, r.y1) } else { (r.x0, r.x1) };
-            let start = if down { a.1.y0 } else { a.1.x0 };
-            let end = if down { c.1.y1 } else { c.1.x1 };
-            [a, b, c].iter().any(|p| p.0 == *name)
-                || line < lo
-                || line > hi
-                || to <= start
-                || from >= end
-        });
-        let gaps = spaces([a.1, b.1, c.1], down);
-        // A label in a space is a reason for its size that a reader sees.
-        let alike = joined(&a.0, &b.0) == joined(&b.0, &c.0)
-            && !labelled(&a.0, &b.0)
-            && !labelled(&b.0, &c.0);
-        (level && clear && alike && a_little(gaps)).then(|| Uneven {
-            names: [a.0.clone(), b.0.clone(), c.0.clone()],
-            spaces: gaps,
+    ordered
+        .windows(3)
+        .filter_map(|run| {
+            let [a, b, c] = run else {
+                return None;
+            };
+            let line = key(&a.1).0;
+            let level = key(&b.1).0 == line && key(&c.1).0 == line;
+            // Nothing else of the grid reaches into either space.
+            let clear = boxes.iter().all(|(name, r)| {
+                let (lo, hi) = if down { (r.x0, r.x1) } else { (r.y0, r.y1) };
+                let (from, to) = if down { (r.y0, r.y1) } else { (r.x0, r.x1) };
+                let start = if down { a.1.y0 } else { a.1.x0 };
+                let end = if down { c.1.y1 } else { c.1.x1 };
+                [a, b, c].iter().any(|p| p.0 == *name)
+                    || line < lo
+                    || line > hi
+                    || to <= start
+                    || from >= end
+            });
+            let gaps = spaces([a.1, b.1, c.1], down);
+            // A label in a space is a reason for its size that a reader sees.
+            let alike = joined(&a.0, &b.0) == joined(&b.0, &c.0)
+                && !labelled(&a.0, &b.0)
+                && !labelled(&b.0, &c.0);
+            (level && clear && alike && a_little(gaps)).then(|| Uneven {
+                names: [a.0.clone(), b.0.clone(), c.0.clone()],
+                spaces: gaps,
+            })
         })
-    })
+        .collect()
 }
 
 /// W003 for each grid whose gaps the author left to Tympan.
@@ -126,9 +129,10 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
             if stated.is_some() {
                 continue;
             }
-            let Some(run) = uneven(figure, grid, placed, down) else {
+            let runs = uneven(figure, grid, placed, down);
+            if runs.is_empty() {
                 continue;
-            };
+            }
             let sizes = placed
                 .grids()
                 .iter()
@@ -148,45 +152,52 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
             let Some(after) = tries.run(&edits) else {
                 continue;
             };
-            let rects = run.names.clone().map(|n| rect_of(&after, &n));
-            let [Some(a), Some(b), Some(c)] = rects else {
-                continue;
-            };
-            let [first, second] = spaces([a, b, c], down);
-            let (old, new): (Size, Size) = (canvas_of(placed), canvas_of(&after));
-            // At most a tenth larger.
-            let larger = |was: i32, is: i32| is > was.saturating_add(was.saturating_div(10));
-            if first.saturating_sub(second).saturating_abs() >= SEEN
-                || larger(old.width.0, new.width.0)
-                || larger(old.height.0, new.height.0)
-            {
-                continue;
-            }
-            let [x, y, z] = run.names.each_ref().map(Name::as_str);
-            let [one, two] = run.spaces.map(number);
-            let mut diagnostic = Diagnostic::new(
-                Code::W003,
-                format!(
-                    "The spaces from '{x}' to '{y}' to '{z}' are {one} and {two} units: set \
-                     {path} = {value} to make them equal."
-                ),
-            );
-            for name in &run.names {
-                if let Some(decl) = figure.box_named(name) {
-                    let item = ItemRef::Box(name.clone());
-                    let id = figure.report_id(&item);
-                    diagnostic
-                        .subjects
-                        .push(figure.subject(Some(&item), &id, decl.label.span));
+            // The first run is the one said; after a run that an exception excuses, the next.
+            for run in runs {
+                let rects = run.names.clone().map(|n| rect_of(&after, &n));
+                let [Some(a), Some(b), Some(c)] = rects else {
+                    break;
+                };
+                let [first, second] = spaces([a, b, c], down);
+                let (old, new): (Size, Size) = (canvas_of(placed), canvas_of(&after));
+                // At most a tenth larger.
+                let larger = |was: i32, is: i32| is > was.saturating_add(was.saturating_div(10));
+                if first.saturating_sub(second).saturating_abs() >= SEEN
+                    || larger(old.width.0, new.width.0)
+                    || larger(old.height.0, new.height.0)
+                {
+                    break;
+                }
+                let [x, y, z] = run.names.each_ref().map(Name::as_str);
+                let [one, two] = run.spaces.map(number);
+                let mut diagnostic = Diagnostic::new(
+                    Code::W003,
+                    format!(
+                        "The spaces from '{x}' to '{y}' to '{z}' are {one} and {two} units: set \
+                         {path} = {value} to make them equal."
+                    ),
+                );
+                for name in &run.names {
+                    if let Some(decl) = figure.box_named(name) {
+                        let item = ItemRef::Box(name.clone());
+                        let id = figure.report_id(&item);
+                        diagnostic
+                            .subjects
+                            .push(figure.subject(Some(&item), &id, decl.label.span));
+                    }
+                }
+                diagnostic.fixes.push(Fix::tried(
+                    format!("Set {path} = {value}"),
+                    edits.clone(),
+                    0,
+                    Some(new),
+                ));
+                let excused = figure.accepting(&diagnostic).is_some();
+                found.push(diagnostic);
+                if !excused {
+                    break;
                 }
             }
-            diagnostic.fixes.push(Fix::tried(
-                format!("Set {path} = {value}"),
-                edits,
-                0,
-                Some(new),
-            ));
-            found.push(diagnostic);
         }
     }
     found

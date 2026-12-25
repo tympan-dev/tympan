@@ -1796,9 +1796,10 @@ pub fn offer_repairs(
     for repair in repairs {
         let Some(diagnostic) = found.iter_mut().find(|d| {
             d.code() == repair.code
-                && d.subjects
-                    .first()
-                    .is_some_and(|s| s.id.as_deref() == Some(repair.id.as_str()))
+                && d.subjects.first().is_some_and(|s| {
+                    s.id.as_deref() == Some(repair.id.as_str())
+                        && s.path.as_deref() == Some(repair.path.as_str())
+                })
         }) else {
             continue;
         };

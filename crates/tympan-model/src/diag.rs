@@ -176,6 +176,7 @@ codes! {
     S026 = Source 26 "Groups or bars of a sequence that do not balance.";
     S027 = Source 27 "A line of a table that cannot be read.";
     S028 = Source 28 "Unknown row.";
+    S029 = Source 29 "An exception that names an edge by its place in the file.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -274,6 +275,39 @@ impl Code {
             Rule::LabelOnStroke => Code::G013,
             Rule::UnusedAllow => Code::A001,
         }
+    }
+
+    /// How many subjects a warning of this code has, and what they are: what an `[[allow]]` of it
+    /// names. `None` for a code that is not a warning's ([accepted warnings RFC]).
+    ///
+    /// [accepted warnings RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-accepted-warnings.md
+    #[must_use]
+    pub fn warning_items(self) -> Option<(usize, &'static str)> {
+        if self.class != Class::Taste {
+            return None;
+        }
+        Some(match self.number {
+            1 => (2, "the two edges that cross"),
+            2 => (1, "the text that is faint"),
+            3 => (3, "the three boxes whose spaces differ"),
+            4 => (1, "the edge that goes the long way"),
+            5 => (1, "`figure`"),
+            6 => (1, "the edge that bends"),
+            7 => (2, "the `y` keys of the two levels"),
+            8 => (2, "the two `color` keys"),
+            9 => (1, "the chart"),
+            10 => (1, "the column of the hidden series"),
+            11 => (1, "the colour"),
+            12 | 13 => (1, "the label"),
+            14 => (1, "`figure.target.width_px`"),
+            15 => (1, "the chart"),
+            16 => (1, "the x column"),
+            17 => (1, "the edge"),
+            18 => (2, "the words and the edge whose line crowds them"),
+            19 => (1, "the column of the total"),
+            20 => (1, "the low column of the range"),
+            _ => return None,
+        })
     }
 
     /// The class.
@@ -647,6 +681,44 @@ pub struct Counts {
     pub error: usize,
     /// Warnings.
     pub warning: usize,
+    /// Findings that an `[[allow]]` excuses, which are counted nowhere else.
+    pub excused: usize,
+}
+
+/// The `[[allow]]` that excuses a finding.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct Excuse {
+    /// Its place among the `[[allow]]` tables: `allow[index]`.
+    pub index: usize,
+    /// The line it starts on.
+    pub line: usize,
+    /// Why, as the author wrote it.
+    pub reason: String,
+}
+
+/// A finding that an `[[allow]]` excuses: what the diagnostic would have been, and the exception.
+/// It has no fix and no cause.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Excused {
+    /// The diagnostic it would have been.
+    pub finding: Diagnostic,
+    /// The exception.
+    pub allow: Excuse,
+}
+
+impl Serialize for Excused {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let finding = &self.finding;
+        let mut s = serializer.serialize_struct("Excused", 7)?;
+        s.serialize_field("code", &finding.code)?;
+        s.serialize_field("slug", &finding.slug)?;
+        s.serialize_field("severity", &finding.severity())?;
+        s.serialize_field("message", &finding.message)?;
+        s.serialize_field("subjects", &finding.subjects)?;
+        s.serialize_field("measurements", &finding.measurements)?;
+        s.serialize_field("allow", &self.allow)?;
+        s.end()
+    }
 }
 
 /// The form of a written file ([export RFC, "Observable behaviour"]).
@@ -1178,6 +1250,7 @@ pub struct Report {
     canvas: Option<Size>,
     counts: Counts,
     diagnostics: Vec<Diagnostic>,
+    excused: Vec<Excused>,
     artifacts: Vec<Artifact>,
     #[serde(skip_serializing_if = "Option::is_none")]
     geometry: Option<Geometry>,
@@ -1259,6 +1332,7 @@ impl Report {
         let counts = Counts {
             error,
             warning: diagnostics.len().saturating_sub(error),
+            excused: 0,
         };
         Report {
             schema: SCHEMA,
@@ -1269,6 +1343,7 @@ impl Report {
             canvas: run.canvas,
             counts,
             diagnostics,
+            excused: Vec::new(),
             artifacts: Vec::new(),
             geometry: None,
             charts: None,
@@ -1295,6 +1370,23 @@ impl Report {
     #[must_use]
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.diagnostics
+    }
+
+    /// What the figure's exceptions excuse, in the order of the diagnostics.
+    #[must_use]
+    pub fn excused(&self) -> &[Excused] {
+        &self.excused
+    }
+
+    /// Says what the figure's exceptions excuse: names each from the catalogue, sorts them and
+    /// counts them. It changes neither `ok` nor the other counts.
+    pub fn set_excused(&mut self, mut excused: Vec<Excused>, slug: impl Fn(Code) -> String) {
+        for entry in &mut excused {
+            entry.finding.slug = slug(entry.finding.code);
+        }
+        excused.sort_by(|a, b| a.finding.order().cmp(&b.finding.order()));
+        self.counts.excused = excused.len();
+        self.excused = excused;
     }
 
     /// The figure's file.
@@ -1375,6 +1467,36 @@ impl Report {
             self.counts.warning = self.counts.warning.saturating_add(1);
         }
         sort(&mut self.diagnostics);
+    }
+
+    /// Adds what the exceptions excuse in another theme, each entry that none here is about
+    /// already, as [`Report::add_warnings`] does with warnings.
+    pub fn add_excused(&mut self, more: &[Excused], theme: &str) {
+        for entry in more {
+            let (finding, had) = (&entry.finding, &self.excused);
+            let known = had
+                .iter()
+                .any(|d| d.finding.code == finding.code && d.finding.subjects == finding.subjects);
+            if finding.severity() != Severity::Warning || known {
+                continue;
+            }
+            let mut entry = entry.clone();
+            if !entry.finding.message.contains(" theme") {
+                let message = &entry.finding.message;
+                entry.finding.message = format!("In the {theme} theme: {message}");
+            }
+            self.excused.push(entry);
+        }
+        self.excused
+            .sort_by(|a, b| a.finding.order().cmp(&b.finding.order()));
+        self.counts.excused = self.excused.len();
+    }
+
+    /// Takes away each fix that `keep` refuses.
+    pub fn retain_fixes(&mut self, mut keep: impl FnMut(&Fix) -> bool) {
+        for diagnostic in &mut self.diagnostics {
+            diagnostic.fixes.retain(&mut keep);
+        }
     }
 
     /// The stated colours drawn other than written.

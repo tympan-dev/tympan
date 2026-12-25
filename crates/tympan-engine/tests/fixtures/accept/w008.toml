@@ -1,0 +1,17 @@
+[figure]
+title = "Repairs"
+alt = "Repairs."
+
+[chart.c]
+kind = "bar"
+x = "k"
+series = [{ column = "a", color = "blue" }, { column = "b", color = "blue" }]
+[chart.c.data]
+k = ["p", "q"]
+a = [3, 5]
+b = [4, 2]
+
+[[allow]]
+code = "W008"
+items = ["chart.c.series[0].color", "chart.c.series[1].color"]
+reason = "Meant, for this test."

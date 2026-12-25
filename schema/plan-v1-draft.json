@@ -192,7 +192,7 @@
             "properties": {
               "rule": {
                 "type": "string",
-                "description": "The code of the rule."
+                "description": "The code of the rule, or of the warning."
               },
               "ids": {
                 "type": "array",
@@ -201,7 +201,7 @@
                   "type": "string"
                 },
                 "minItems": 1,
-                "maxItems": 2
+                "maxItems": 3
               },
               "reason": {
                 "type": "string",
@@ -1052,7 +1052,7 @@
         },
         "positional": {
           "type": "boolean",
-          "description": "Whether the id is its number, which another edge can change."
+          "description": "Whether another edge with the same ends could change the id."
         },
         "from": {
           "$ref": "#/$defs/end"

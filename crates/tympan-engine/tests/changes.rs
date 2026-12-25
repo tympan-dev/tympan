@@ -105,14 +105,14 @@ fn a_column_that_shifts_is_one_entry() {
     let followed: Vec<_> = found.moved.iter().filter(|m| !m.named).collect();
     assert_eq!(followed.len(), 1, "{followed:?}");
     assert!(followed[0].dx.0 > 0 && followed[0].dy == Units(0));
-    for id in ["queue", "bench", "test", "home", "edge[3]"] {
+    for id in ["queue", "bench", "test", "home", "test>home"] {
         assert!(followed[0].ids.iter().any(|i| i == id), "{id}");
     }
     assert!(
         found
             .resized
             .iter()
-            .any(|r| r.id == "edge[0].label" && r.named)
+            .any(|r| r.id == "signin>queue.label" && r.named)
     );
     let report = against(CAFE, CAFE);
     assert!(report.ok());
@@ -133,7 +133,7 @@ fn an_offset_names_its_box_and_the_rest_follows() {
 #[test]
 fn a_route_that_changes_sides_says_so() {
     let found = changes(CAFE, &edited("lane = \"below\"", "lane = \"above\""));
-    let back = found.routes.iter().find(|r| r.id == "edge[4]").unwrap();
+    let back = found.routes.iter().find(|r| r.id == "test>queue").unwrap();
     assert_eq!(back.change, RouteChange::Rerouted);
     assert!(back.named);
     let notes = back.notes.join("; ");
@@ -151,13 +151,13 @@ fn edges_are_matched_through_insertion_and_reordering() {
         "[[edge]]\nfrom = \"signin\"\nto = \"signin\"\n\n[[edge]]\n",
     );
     let found = changes(CAFE, &inserted);
-    assert_eq!(found.added, ["edge[0]"]);
+    assert_eq!(found.added, ["signin>signin"]);
     assert!(found.removed.is_empty());
     assert_eq!(found.source.len(), 1);
     assert_eq!(found.source[0].op, ChangeOp::Add);
     // And the other way, it is the one edge that went.
     let back = changes(&inserted, CAFE);
-    assert_eq!(back.removed, ["edge[0]"]);
+    assert_eq!(back.removed, ["signin>signin"]);
     assert!(back.added.is_empty());
 
     let two =

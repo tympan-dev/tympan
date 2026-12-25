@@ -16,7 +16,7 @@ use crate::changes::crossed;
 use crate::detour::lengths;
 use crate::fixes::{assign, unassign};
 use crate::pipeline::{canvas_of, routes};
-use crate::taste::Tries;
+use crate::taste::{SHOWN, Tries};
 
 /// The most candidates tried for one crossing, so that the first does not take every run.
 const PER_PAIR: usize = 12;
@@ -230,7 +230,15 @@ pub(crate) fn offer(
     let before = measure(placed);
     // What was already accepted may part a second pair too, at no further run.
     let mut accepted: Vec<(Candidate, Measure)> = Vec::new();
+    let mut open = 0_usize;
     for (&pair, diagnostic) in before.crossings.iter().zip(found) {
+        if figure.accepting(diagnostic).is_some() {
+            continue;
+        }
+        open = open.saturating_add(1);
+        if open > SHOWN {
+            break;
+        }
         let known = accepted
             .iter()
             .find(|(_, after)| before.improved_by(after, pair));

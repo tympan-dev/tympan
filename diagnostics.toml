@@ -77,7 +77,7 @@ description = "A port or lane is not one of the forms of the format, such as e, 
 [S015]
 slug = "bad-allow"
 severity = "error"
-description = "An allow without a reason, or with a code that cannot be excused. Give a reason and a code from G001 to G009."
+description = "An allow without a reason, with a code that cannot be excused, or with another number of items than its warning has subjects. Give a reason and a code from G001 to G009 or a warning's, and as items the ids of all the finding's subjects. A warning that depends on a size given on the command line cannot be excused."
 
 [S016]
 slug = "input-too-large"
@@ -143,6 +143,11 @@ description = "A line of the table of a box cannot be read, or is written as Mer
 slug = "unknown-row"
 severity = "error"
 description = "An edge, or a row after ->, names a row that its box does not have, or a box without rows. Name one of the rows the message lists; a close name is offered as a fix. Of a box without rows, name the box alone."
+
+[S029]
+slug = "edge-by-position"
+severity = "error"
+description = "An item of an [[allow]] names an edge as edge[n], by its place in the file, which another edge written above it would change. Name it by its id, or by its ends as reports do, desk>shelf; a second edge with the same ends is desk>shelf~2. The fix writes the id."
 
 [K001]
 slug = "missing-file"
@@ -312,7 +317,7 @@ description = "A line would end on the rectangle of a shaped box at a place wher
 [A001]
 slug = "unused-allow"
 severity = "error"
-description = "An allow that excuses nothing. Remove it, or correct its code and items to the finding it is meant for. An allow is used if the drawing has a fault of its code about its items, so two allows for one fault are both used. No amounts are given. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
+description = "An allow that excuses nothing. Remove it, or correct its code and items to the finding it is meant for. An allow is used if the drawing has a fault of its code about its items, so two allows for one fault are both used. No amounts are given. For a geometry code the checker's kernel is proved to miss no unused allow and to report none that is used; for a warning's code that is tested only. An allow for a warning is judged only for a figure with no error, against what the figure says by itself: over every theme of the kit, whatever sizes the command line asks."
 
 [W001]
 slug = "edges-cross"

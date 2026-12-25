@@ -276,7 +276,13 @@ fn port(
         edge.to.span.end(),
         value.clone(),
     )?;
-    Some((format!("Set {key} = {value} on 'edge[{n}]'"), edit))
+    Some((
+        format!(
+            "Set {key} = {value} on '{}'",
+            figure.report_id(&ItemRef::Edge(n))
+        ),
+        edit,
+    ))
 }
 
 fn offset(figure: &Figure, source: &str, name: &Name, by: Move) -> Option<(String, Edit)> {
@@ -313,7 +319,13 @@ fn candidates(
         let set = |key: &str, stated: Option<Span>, value: String| {
             let path = format!("edge[{n}].{key}");
             let edit = assign(source, &path, stated, edge.to.span.end(), value.clone())?;
-            Some(vec![(format!("Set {key} = {value} on 'edge[{n}]'"), edit)])
+            Some(vec![(
+                format!(
+                    "Set {key} = {value} on '{}'",
+                    figure.report_id(&ItemRef::Edge(n))
+                ),
+                edit,
+            )])
         };
         let nudge = |edge: &EdgeDecl| {
             let stated = edge.label_offset.as_ref();
@@ -378,7 +390,8 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
     let clearance = i64::from(placed.scene().clearance);
     let all = crowded(figure, placed);
     let mut found = Vec::new();
-    for crowd in all.iter().take(SHOWN) {
+    let mut open = 0_usize;
+    for crowd in &all {
         let by = needed(crowd, clearance);
         let line = figure.report_id(&ItemRef::Edge(crowd.edge));
         let part = if crowd.head { "the head" } else { "the line" };
@@ -456,6 +469,15 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
             Some(own) => measurements.set("own_distance", exact(own)),
             None => measurements.set("clearance", exact(clearance)),
         }
+        // An excused warning is listed without a fix, and is not one of those shown.
+        if figure.accepting(&diagnostic).is_some() {
+            found.push(diagnostic);
+            continue;
+        }
+        if open >= SHOWN {
+            continue;
+        }
+        open = open.saturating_add(1);
         let fix = candidates(figure, placed, tries.source, crowd, by)
             .into_iter()
             .find_map(|moves| {

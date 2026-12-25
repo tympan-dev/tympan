@@ -72,7 +72,7 @@ lane = "below"
 
 Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`), `from_head` (`"none"`):
 `none`, `triangle`, `open`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`,
-`cf-one` (zero or one), `cf-many` (zero or many), `cf-one-required` (one), `cf-many-required` (one or many). Else `style`, `text` name kit roles; no `id` is `edge[n]`.
+`cf-one` (zero or one), `cf-many` (zero or many), `cf-one-required` (one), `cf-many-required` (one or many). Else `style`, `text` name kit roles; no `id` is `from>to`.
 
 ## The loop: write, check, fix, look, refine
 
@@ -134,10 +134,10 @@ changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
   canvas: 770 x 281 -> 858 x 281
   what the edit names:
-    resized edge[1].label: 66.04 x 13.68 -> 154.04 x 13.68, its corner 0.07 left
-    same path, new lengths: edge[1]
+    resized proof>press.label: 66.04 x 13.68 -> 154.04 x 13.68, its corner 0.07 left
+    same path, new lengths: proof>press
   what followed:
-    moved 88 right: edge[2], edge[3], press, dispatch, paper
+    moved 88 right: paper>press, press>dispatch, press, dispatch, paper
   unmoved: 7 other(s)
 ```
 
@@ -169,7 +169,7 @@ changes against before.toml:
   source: figure.column_gap added ["fit", 104, "fit"]
   source: edge[1].label "signed off" -> "signed off\nby the client"
   what the edit names:
-    resized edge[1].label: 66.04 x 13.68 -> 82.7 x 31.51, its corner 8.21 left, 18 up
+    resized proof>press.label: 66.04 x 13.68 -> 82.7 x 31.51, its corner 8.21 left, 18 up
   unmoved: 13 other(s)
 ```
 
@@ -239,8 +239,8 @@ diagnostic with `cause` follows from another: fix that one. See `tympan explain 
 Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004, G005, a wider box or gap,
 `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or neighbouring cells; G010, a larger size or `"fit"`.
 
-If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code` (G001 to G009), `items` (one or two
-ids, such as `["badge", "shelf"]`) and `reason`. One that matches nothing is an error (A001), so never add one ahead of time.
+If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code` (G001 to G009, or a warning's), `items`
+(the ids of the finding's `subjects`) and `reason`. One that matches nothing is an error (A001), so never add one ahead of time.
 
 ## Sequences, charts and other topics
 

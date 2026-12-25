@@ -37,7 +37,9 @@ day     = month, "-", 2 digits ;
 minute  = day, ( "T" | " " ), 2 digits, ":", 2 digits, [ ":00" ] ;
 item    = "figure.title" | name, [ ".label" | ".note" ]
         | edge, [ ".label" | ".from_label" | ".to_label" | ".mark" ] ;
-edge    = name | "edge[", digits, "]" ;     (* the edge's id, or its number from 0 *)
+edge    = name | made ;                     (* the edge's id, or what its ends make *)
+made    = end, ">", end, [ "~", digits ] ;  (* ~2 and on: the next with the same ends *)
+end     = name, [ ".", row ] ;              (* a box, or a row of its table *)
 digit   = "0" ... "9" ;   lower = "a" ... "z" ;   digits = digit, { digit } ;
 count   = digits ;                          (* at least 1 *)
 ```
@@ -176,12 +178,16 @@ rest = "...", words ;
 
 ## `[[edge]]`
 
-Edges are numbered from 0 in the order written.
+An edge without an `id` is named by its ends as written: `desk>shelf`, a loop `press>press`, at
+rows `loan.member_id>member.id`. A second and third edge from `desk` to `shelf` are `desk>shelf~2`
+and `desk>shelf~3`, in the order written; `shelf>desk` is another. The line a row states is
+`loan.member_id.line`. An edge written above renames none, except such a twin. `edge[n]`, its place
+from 0, is in a finding's `path`; in an `[[allow]]` it is S029, with a fix that writes the id.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `from`, `to` | box id, or `box.row` | required | The ends; equal for a loop. `loan.due` is a row of a [table](#table) |
-| `id` | name | `edge[n]` | A name of its own, not a box's (S010) |
+| `id` | name | `from>to` | A name of its own, not a box's (S010) |
 | `label` | string | none | Beside the line |
 | `from_label`, `to_label` | string | none | Small text next to an end |
 | `color` | colour name | that of the box it enters, else grey | The line and its label |
@@ -204,18 +210,58 @@ a bar).
 
 ## `[[allow]]`
 
-A finding that is meant. All three keys are required (S015); one that matches nothing is A001.
+A finding that is meant: a geometry error, or a warning ([accepted warnings
+RFC](../rfcs/2026-12-25-accepted-warnings.md)). All three keys are required (S015); one that matches
+nothing is A001.
+A finding that is excused is not dropped: the report lists it under `excused`, with what it would
+have said and the exception's place and `reason`, and counts it in `counts.excused`.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `code` | `"G001"` to `"G009"`; with a chart `"G001"`, `"G002"`, `"G004"`, `"G005"` or `"G013"` | The finding |
-| `items` | array of one or two items | What it is about |
+| `code` | `"G001"` to `"G009"`; with a chart `"G001"`, `"G002"`, `"G004"`, `"G005"` or `"G013"`; or a `W` code | The finding |
+| `items` | array of one or two items; for a `W` code, all the subjects of the warning | What it is about |
 | `reason` | string, not empty | Why it is right |
 
 In a figure with a chart an item is a label as the report names it (`c.y[2]`,
 `c.mark[0].label`), the chart's id, `figure.title`, or a line: `c.series[0]`, `c.line[0]`,
 `c.band[0]`, `c.mark[0]` (its point and leader) or `c.y` (the gridlines and axes). G013 names a
 label and a line. It excuses lines only: a label on the fill of a bar is not excused.
+
+### Accepted warnings
+
+An exception for a warning excuses every warning of its code about exactly its items. They are
+the `id` of each subject the report gives the warning, or the `path` of a subject without one, in
+any order; another number of them is S015.
+
+| Code | Items | For example |
+|---|---|---|
+| W001 | the two lines that cross | `"flour>mixer", "water>oven"` |
+| W002 | the faint text | `"a.label"` |
+| W003 | the three boxes of the two spaces | `"a", "b", "c"` |
+| W004 | the line that goes the long way | `"desk>shelf"` |
+| W005 | `figure` | `"figure"` |
+| W006 | the line that bends | `"rain>water"` |
+| W007 | the `y` keys of the two levels | `"chart.c.lines[0].y", "chart.c.lines[1].y"` |
+| W008 | the two `color` keys | `"chart.c.series[0].color", "chart.c.series[1].color"` |
+| W009 | the chart; a scatter chart only | `"chart.c"` |
+| W010 | the column of the hidden series | `"chart.c.series[0].column"` |
+| W011 | the colour: its key in `[colors]` | `"colors.brand"` |
+| W012 | the label | `"a.label"` |
+| W013 | the label | `"a.label"` |
+| W014 | the figure's own width; only with `target.width_px` and no `min_px` | `"figure.target.width_px"` |
+| W015 | the chart | `"chart.c"` |
+| W016 | the x column | `"chart.c.x"` |
+| W017 | the line off the middle | `"camera>frames"` |
+| W018 | the crowded words and the line | `"a>b~2.label", "a>b"` |
+| W019 | the column of the total | `"chart.c.series[2].column"` |
+| W020 | the low column of the range without a name | `"chart.c.bands[0].y[0]"` |
+
+Whether such an exception is used is judged by what the figure says by itself: the sizes given
+on a command line do not enter it, and a warning of colour (W002, W008, W011) that arises in any
+theme of the kit uses it. So a warning that depends on a width given on the command line cannot
+be accepted: the W009 of points that share a column of pixels, and the W014 of `--width`, which is
+given and counted as always. Warnings are given only for a figure with no error, and only there
+is such an exception judged. A fix that would leave an exception unused is not offered.
 
 ## `[colors]`
 
