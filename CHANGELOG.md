@@ -17,6 +17,12 @@ on Linux x86_64 only.
   ([#89](https://github.com/tympan-dev/tympan/issues/89),
   [frames](docs/rfcs/2026-12-25-frames.md)).
 
+### Fixed
+
+- The dashed or dotted border of a table had gaps beside its head, or was solid below it, where the
+  figure was moved down to make room for a line or a label at the top
+  ([#362](https://github.com/tympan-dev/tympan/issues/362)).
+
 ## [0.3.0]
 
 Words without a box, borders that say something, warnings that can be accepted, and lines named by

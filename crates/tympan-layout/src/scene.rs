@@ -557,7 +557,14 @@ pub(crate) fn moved(arrangement: &mut Arrangement, out: &mut Out, (dx, dy): (i32
             continue;
         }
         match &mut op.kind {
-            OpKind::Rect { rect: r, .. } | OpKind::Outline { rect: r, .. } => rect(r),
+            OpKind::Rect { rect: r, dash, .. } | OpKind::Outline { rect: r, dash, .. } => {
+                rect(r);
+                if let Some(broken) = dash {
+                    broken.ends.iter_mut().for_each(rect);
+                    // The head of a table, round which its border is solid, moves too.
+                    broken.solid_to = broken.solid_to.map(|y| y.saturating_add(dy));
+                }
+            }
             OpKind::Route { points, .. }
             | OpKind::Polygon { points, .. }
             | OpKind::Line { points, .. } => points.iter_mut().for_each(point),

@@ -6,6 +6,7 @@
 
 use serde_json::Value;
 use tympan_engine::{Options, Outcome, Want, report, run};
+use tympan_model::drawing::OpKind;
 
 fn drawn(source: &str, want: Want) -> (Outcome, Value) {
     let options = Options {
@@ -171,4 +172,31 @@ fn a_participant_takes_no_border() {
         codes(&report).iter().any(|c| c.1.contains("border")),
         "{report}"
     );
+}
+
+/// The labels over the boxes need room at the top, for which all that was drawn is moved down.
+#[test]
+fn a_dashed_table_is_solid_round_its_head_when_the_drawing_is_moved() {
+    let source = include_str!("fixtures/tables-moved.toml");
+    let (outcome, report) = drawn(source, Want::Svg);
+    assert!(outcome.report.ok(), "{report}");
+    let figure = tympan_source::parse("figure.toml", source.as_bytes()).expect("a figure");
+    let kit = tympan_kit::builtin("light").expect("the kit");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("placed");
+    let mut seen = 0;
+    for op in &placed.drawing().ops {
+        let OpKind::Rect {
+            rect,
+            dash: Some(dash),
+            ..
+        } = &op.kind
+        else {
+            continue;
+        };
+        assert!(rect.y0 > kit.spacing.margin.top, "nothing was moved");
+        assert_eq!(dash.solid_to, Some(rect.y0 + kit.table.head));
+        seen += 1;
+    }
+    assert_eq!(seen, 2);
 }
