@@ -1,6 +1,7 @@
 #!/bin/sh
 # Draws the showcase figures into gallery/showcase/renders/, committed: for each figure an SVG,
-# a PNG 830 pixels wide and a PNG at twice the natural size, light and dark.
+# a PNG 830 pixels wide and a PNG at twice the natural size, light and dark; for a figure built up
+# in steps also a GIF 830 pixels wide.
 #
 #   gallery/showcase/render.sh                  # all figures
 #   gallery/showcase/render.sh observatory ...
@@ -18,5 +19,8 @@ for figure in "$@"; do
     for theme in light dark; do
         "$tympan" render "$name.toml" -o "renders/$name.$theme.png" --theme "$theme" --width 830 >/dev/null
         "$tympan" render "$name.toml" -o "renders/$name.$theme@2x.png" --theme "$theme" --scale 2 >/dev/null
+        if grep -q "^reveal" "$name.toml"; then
+            "$tympan" render "$name.toml" -o "renders/$name.$theme.gif" --theme "$theme" --width 830 >/dev/null
+        fi
     done
 done

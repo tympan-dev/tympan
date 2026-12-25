@@ -10,10 +10,10 @@
 
 use std::io::Cursor;
 
-use crate::support::overlap::{Subject, render, render_in};
+use crate::support::overlap::{Alone, Subject, render, render_in};
 use crate::support::svg::{self, B, Shape as Painted};
 use crate::support::{generate, parallel, passing, setting};
-use tympan_engine::{KitFiles, Want};
+use tympan_engine::{KitFiles, Options, Want, run_frames};
 use tympan_export::{per_metre, png, png_at, size, snapped, snapped_scene};
 use tympan_kernel::{Role, Scene};
 use tympan_model::border::Broken;
@@ -620,6 +620,17 @@ fn words(name: &str, on_grid: &Drawing, scene: &Scene, fonts: &Fonts, faults: &m
     }
 }
 
+/// The PNG of the first step of a figure that has more than one.
+fn first_still(source: &[u8], width: Option<u32>) -> Option<Vec<u8>> {
+    let options = Options {
+        theme: "",
+        want: Want::Png { width, scale: 1 },
+        geometry: false,
+    };
+    let outcome = run_frames("figure.toml", source, None, &Alone, &options);
+    outcome.earlier.into_iter().next()
+}
+
 /// How far the first frame of a GIF is from the still: the largest difference of a channel, and
 /// the pixels that differ by more than a little.
 fn first_frame(gif_file: &[u8], still: &Image) -> (u8, usize) {
@@ -912,6 +923,8 @@ fn ink_stays_inside_what_was_checked() {
             let width = Some(830);
             let still = at_width(name, source, None, &subject, &fonts, width, &mut faults);
             let gif = render(source, Want::Gif { width, scale: 1 }).artifact;
+            // A figure built up in steps starts its GIF with the first of them.
+            let still = still.map(|whole| first_still(source, width).unwrap_or(whole));
             if let (Some(still), Some(gif)) = (still, gif) {
                 let (most, far) = first_frame(&gif, &decode(&still));
                 if most > GIF_MOST {

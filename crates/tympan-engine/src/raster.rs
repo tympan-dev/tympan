@@ -9,7 +9,8 @@
 //! [export RFC, "Snapping"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#snapping
 
 use tympan_export::{
-    ExportError, PngOptions, Step, gif, per_metre, png_at, png_bare, size, snapped, snapped_scene,
+    ExportError, PngOptions, Step, gif, gif_frames, per_metre, png_at, png_bare, size, snapped,
+    snapped_scene,
 };
 use tympan_kernel::geom::{gap_x, gap_y, intersects};
 use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
@@ -187,7 +188,20 @@ pub(crate) fn animation(
     fonts: &Fonts,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
     let steps = steps(figure, placed, &snapped.drawing);
-    gif(&snapped.drawing, &steps, fonts).map_err(|error| match error {
+    gif(&snapped.drawing, &steps, fonts).map_err(|error| unwritten(figure, &error))
+}
+
+/// The GIF of a figure that states a `reveal`: its frames, faded one into the next.
+pub(crate) fn stepped(
+    figure: &Figure,
+    frames: &[Drawing],
+    fonts: &Fonts,
+) -> Result<Vec<u8>, Vec<Diagnostic>> {
+    gif_frames(frames, fonts).map_err(|error| unwritten(figure, &error))
+}
+
+fn unwritten(figure: &Figure, error: &ExportError) -> Vec<Diagnostic> {
+    match error {
         ExportError::TooLong { frames } => {
             let message = format!(
                 "The animation would be {frames} frames, past the limit of {} pixels in all; \
@@ -203,7 +217,7 @@ pub(crate) fn animation(
             let message = format!("The GIF could not be written: {error}.");
             vec![internal(figure, message)]
         }
-    })
+    }
 }
 
 fn units(pixels: i32) -> Units {
