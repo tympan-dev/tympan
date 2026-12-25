@@ -125,6 +125,8 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
                     unit,
                     fill,
                     stroke,
+                    // Its gaps are not looked for: they are inside the solid border.
+                    dash: _,
                 } => {
                     let shapes = shape.paint(*ink, *unit, *fill, *stroke);
                     if ink != rect && contains(*rect, *ink) && strays(inner, round, &shapes) {

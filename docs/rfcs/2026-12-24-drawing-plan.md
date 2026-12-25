@@ -146,6 +146,8 @@ updated in an app should be given an `id`.
 - **Heads.** The twelve kinds by name, with the box the head lies in, its outline as path data on
   the canvas, and `line_to`, where the line stops so that it does not show through. `null` for none.
 - **Dashes.** `dash` is `[on, off]`, or `null`. Tympan fits the gaps so that ends and bends are solid.
+  The `border` of a dashed box has a `dash` too, and is solid without one (#321): fitted so that
+  corners are solid, and closed where a line ends.
 - **Trunks and shared stems.** `shared` has an entry for each `end` where the line may run as one
   with others (a trunk, or a stem that layout shares): `with`, their ids; and, where that stretch is
   painted in another colour, `until` and `color`. Each line still has all its points, so an app may

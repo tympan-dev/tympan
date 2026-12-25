@@ -43,7 +43,13 @@ fn a_bare_tree_draws_as_a_tree() {
     assert_eq!(
         stems(&found),
         [
-            "edge[0]", "edge[0]", "edge[0]", "edge[3]", "edge[3]", "edge[5]", "edge[5]"
+            "library>veg",
+            "library>veg",
+            "library>veg",
+            "veg>beans",
+            "veg>beans",
+            "herbs>basil",
+            "herbs>basil"
         ]
     );
     assert!(leave_as_one(&found, 0, 2) && leave_as_one(&found, 3, 4));
@@ -52,7 +58,7 @@ fn a_bare_tree_draws_as_a_tree() {
 #[test]
 fn a_decision_with_both_ways_on_one_side_forks() {
     let found = routes(DECISION);
-    assert_eq!(stems(&found), ["-", "edge[1]", "edge[1]"]);
+    assert_eq!(stems(&found), ["-", "shelf>hand", "shelf>hand"]);
     assert!(leave_as_one(&found, 1, 2));
 }
 
@@ -65,7 +71,7 @@ fn a_stated_port_takes_one_edge_out_of_the_fork() {
     );
     assert_ne!(source, TREE);
     let found = routes(&source);
-    assert_eq!(stems(&found)[..3], ["edge[0]", "edge[0]", "-"]);
+    assert_eq!(stems(&found)[..3], ["library>veg", "library>veg", "-"]);
 }
 
 /// Labelled lines in different colours carry different things: each leaves by itself, unless the
@@ -91,7 +97,7 @@ fn labelled_lines_of_one_colour_fork() {
         1,
     );
     assert_ne!(narrow, one);
-    assert_eq!(stems(&routes(&narrow)), ["-", "edge[1]", "edge[1]"]);
+    assert_eq!(stems(&routes(&narrow)), ["-", "shelf>hand", "shelf>hand"]);
 }
 
 /// Edges of one trunk, one arriving at a box and one leaving it: each has its own port, or the

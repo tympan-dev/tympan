@@ -1,0 +1,18 @@
+[figure]
+title = "Repairs"
+alt = "Repairs."
+[figure.target]
+width_px = 200
+
+[chart.c]
+kind = "bar"
+x = "k"
+series = [{ column = "a" }]
+[chart.c.data]
+k = ["north", "south", "east"]
+a = [4, 2, 3]
+
+[[allow]]
+code = "W014"
+items = ["figure.target.width_px"]
+reason = "Meant, for this test."

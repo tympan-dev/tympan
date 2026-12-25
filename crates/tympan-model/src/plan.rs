@@ -264,6 +264,9 @@ pub struct Border {
     pub color: String,
     /// Its width.
     pub width: Units,
+    /// Dash and gap, before they are fitted to the sides; absent where it is solid.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dash: Option<[Units; 2]>,
 }
 
 /// A symbol.
@@ -291,7 +294,7 @@ pub struct Line {
     pub step: usize,
     /// Its id.
     pub id: String,
-    /// Whether the id is its number among the edges, which another edge can change.
+    /// Whether another edge with the same ends could change the id.
     pub positional: bool,
     /// Where it leaves.
     pub from: End,

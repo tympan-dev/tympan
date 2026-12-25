@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "2328a99cacf23d4e",
+        "item:crates/tympan-model/src/diag.rs": "e73e7cb95250482b",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -347,7 +347,39 @@
         },
         {
           "disposition": "identical",
-          "to": "ec6747407d890ff1",
+          "to": "6b123e76b9202e5f",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "S029 adds a code to the values of an existing key; main's keys are kept and no written report is read back (#318)"
+        },
+        {
+          "disposition": "identical",
+          "to": "22ebb1bafafbaa8f",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "The report gains excused and counts.excused and loses no key (P18); reports already written stay as they are and none is read back (#319)"
+        },
+        {
+          "disposition": "identical",
+          "to": "8af88cead9a92072",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Warning exceptions fill the keys excused already has; no key is added or lost and no written report is read back (#319)"
+        },
+        {
+          "disposition": "identical",
+          "to": "97a7786ab4662555",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "a placed box may name its border; an optional key"
+        },
+        {
+          "disposition": "identical",
+          "to": "f8a09a5705487c3b",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

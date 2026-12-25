@@ -1,0 +1,11 @@
+[figure]
+math = true
+areas = "a"
+
+[box.a]
+label = '$rate = 5$'
+
+[[allow]]
+code = "W012"
+items = ["a.label"]
+reason = "Meant, for this test."

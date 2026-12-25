@@ -22,7 +22,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Icons | yes | yes | five symbols; more through a kit (`tympan guide kit`); line icons with round ends wanted (#328) |
 | Box shapes | about 18 | about 13 and custom | eleven: rectangle, cylinder, document, hexagon, queue, diamond, pill, oval, circle, person, cloud; a parallelogram later (#233) |
 | Dashed and two-way lines, arrowhead kinds | yes | yes | **yes**: dashed, dotted, thick; twelve heads at either end |
-| Dashed and heavier box borders | yes | yes | wanted: `border` (#321); a heavier border through a kit style today |
+| Dashed and heavier box borders | yes | yes | **yes**: `border` on any box, dashes fitted to its outline and closed where a line ends |
 | Words without a box: footnotes, captions, remarks | yes | yes | wanted: `shape = "text"` (#322) |
 | Labels at the ends of a line | yes | yes | **yes** |
 | Hues | themes and any colour | any colour | **eight** and slate, contrast and distinctness tested; a kit adds more |

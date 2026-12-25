@@ -28,7 +28,11 @@ const CASES: [(&str, &str, &str); 23] = [
     ("trunk", "S005", "edge[0].trunk"),
     ("via", "S017", "off by 72 units"),
     ("label_at", "S013", "edge[0].label_at is 3"),
-    ("label_offset", "G008", "label_offset = [0, 24] on edge[0]"),
+    (
+        "label_offset",
+        "G008",
+        "label_offset = [0, 24] on edge 'till>kitchen'",
+    ),
     ("color", "K003", "'puce'"),
     ("style", "K003", "'shouting'"),
     ("text", "K003", "'huge'"),

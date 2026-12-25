@@ -185,6 +185,7 @@ impl Sheet<'_> {
                     color: head.color.line,
                     width: border,
                 }),
+                dash: None,
             },
         });
         let padding = head.style.padding;
@@ -631,6 +632,7 @@ impl Sheet<'_> {
                 radius,
                 fill,
                 stroke,
+                dash: None,
             },
         });
     }
@@ -645,6 +647,7 @@ impl Sheet<'_> {
                 radius: 0,
                 fill: Some(self.kit.paper),
                 stroke: None,
+                dash: None,
             },
         });
     }

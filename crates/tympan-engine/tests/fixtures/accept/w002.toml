@@ -1,0 +1,12 @@
+[figure]
+kit = "faint"
+areas = "a"
+
+[box.a]
+label = "Harbour"
+color = "blue"
+
+[[allow]]
+code = "W002"
+items = ["a.label"]
+reason = "Meant, for this test."

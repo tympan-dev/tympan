@@ -1,0 +1,16 @@
+[figure]
+title = "Repairs"
+alt = "Repairs."
+
+[chart.c]
+kind = "scatter"
+x = "k"
+series = [{ column = "v" }]
+[chart.c.data]
+k = [10, 10, 50, 50.01, 90, 91]
+v = [10, 10, 50, 50, 90, 90]
+
+[[allow]]
+code = "W009"
+items = ["chart.c"]
+reason = "Meant, for this test."

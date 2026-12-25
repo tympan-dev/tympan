@@ -26,7 +26,7 @@
         "type": "object",
         "properties": {
           "code": {
-            "description": "G001 to G009; in a figure with a chart G001, G002, G004, G005 or G013",
+            "description": "G001 to G009, in a figure with a chart G001, G002, G004, G005 or G013; or a warning, W001 to W020",
             "type": "string"
           },
           "items": {
@@ -35,7 +35,7 @@
               "type": "string"
             },
             "minItems": 1,
-            "maxItems": 2
+            "maxItems": 3
           },
           "reason": {
             "type": "string"
@@ -214,6 +214,10 @@
             "person",
             "cloud"
           ]
+        },
+        "border": {
+          "description": "A border of the kit: dashed, dotted, thick",
+          "type": "string"
         },
         "text": {
           "type": "string"

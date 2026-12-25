@@ -12,6 +12,7 @@ use crate::support::{generate, parallel, passing, root};
 use serde_json::Value;
 use tympan_engine::{Options, Want, report, run};
 use tympan_export::{SvgOptions, svg};
+use tympan_model::border::Broken;
 use tympan_model::drawing::{Dash, Drawing, Op, OpKind, Stem};
 use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::{Feature, FontId, Kit, Rgb8, Stroke, TextStyle};
@@ -308,8 +309,34 @@ impl Painter<'_> {
             }
             return Ok(self.parts(svg));
         }
+        // The picture closes the gaps that lines end in; the pattern is the plan's.
+        let at = rect(&step["rect"])?;
+        let ends = || {
+            let mut ends = Vec::new();
+            for line in list(&self.plan["steps"])
+                .iter()
+                .filter(|s| s["draw"] == "line")
+            {
+                for end in ["from", "to"] {
+                    ends.push((point(&line[end]["point"])?, sub(&line["stroke"]["width"])?));
+                }
+            }
+            Ok::<_, String>(ends)
+        };
+        let dash = match border.get("dash") {
+            None => None,
+            Some(dash) => {
+                let mut broken = Broken::new(Dash {
+                    on: sub(&dash[0])?,
+                    off: sub(&dash[1])?,
+                    grid: 1,
+                });
+                broken.end_at(at, sub(&border["width"])?, &ends()?);
+                Some(broken)
+            }
+        };
         self.write(OpKind::Rect {
-            rect: rect(&step["rect"])?,
+            rect: at,
             radius: sub(&step["radius"])?,
             fill: match &step["fill"] {
                 Value::Null => None,
@@ -323,6 +350,7 @@ impl Painter<'_> {
                     width: sub(&border["width"])?,
                 })
             },
+            dash,
         })
     }
 
@@ -590,8 +618,8 @@ fn line_agrees(step: &Value, boxes: &BTreeMap<&str, Rect>) -> Built<()> {
         })
         .collect();
     need(step["legs"] == legs?, "the legs", step)?;
-    let numbered = word(&step["id"])?.starts_with("edge[");
-    need(step["positional"] == numbered, "the kind of id", step)?;
+    let twin = word(&step["id"])?.contains('~');
+    need(step["positional"] == twin, "the kind of id", step)?;
     for end in ["from", "to"] {
         let at = &step[end];
         let rect = boxes.get(word(&at["id"])?).ok_or("a line before its box")?;

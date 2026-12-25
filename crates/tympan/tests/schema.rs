@@ -271,6 +271,7 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
     let dir = scratch("schema-kit");
     let kit = "kit = 1\nname = \"k\"\nextends = \"tympan\"\nzz = 1\n[font.sans]\nzz = 1\n\
                [text.box]\nzz = 1\n[box.plain]\nzz = 1\n[edge.default]\nzz = 1\n\
+               [border.fine]\nzz = 1\n\
                [spacing]\nzz = 1\n[theme.light]\nzz = 1\n[theme.light.derive]\nzz = 1\n\
                [theme.light.derive.fill]\nzz = 1\n[theme.light.color.blue]\nzz = 1\n\
                [symbol.store]\nzz = 1\nports = { zz = 1 }\n\
@@ -290,6 +291,7 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
         ("text.box", "/properties/text/additionalProperties"),
         ("box.plain", "/properties/box/additionalProperties"),
         ("edge.default", "/properties/edge/additionalProperties"),
+        ("border.fine", "/properties/border/additionalProperties"),
         ("spacing", "/properties/spacing"),
         ("math", "/properties/math"),
         ("sequence", "/properties/sequence"),
