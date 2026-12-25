@@ -859,19 +859,20 @@ theorem leg_spec (s : scene.Scene) (edge : scene.Edge)
     route.leg s edge n run ⦃ o => o = legAt s edge (fromStartOf run) n.val ⦄ := by
   have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
   unfold route.leg legAt
-  split
-  swap
-  · have : ¬n.val < edge.count.val := by scalar_tac
-    simp [WP.spec_ok, this]
-  have below : n.val < edge.count.val := by scalar_tac
   apply WP.spec_bind (place_spec edge n run)
   intro p hp
+  simp only [lift, Std.bind_ok, slice_get_eq, vec_deref_val]
+  by_cases below : n.val < edge.count.val
+  swap
+  · have : ¬n < edge.count := by scalar_tac
+    simp [WP.spec_ok, this, below]
+  have below' : n < edge.count := by scalar_tac
   have small : p.val < edge.count.val := by
     rw [hp]; unfold Place; split <;> omega
-  simp only [lift, Std.bind_ok, slice_get_eq, vec_deref_val]
   have index : (core.num.Usize.saturating_add edge.first p).val = edge.first.val + p.val := by
     rw [sat_add_val]; omega
-  rw [index, hp, if_pos below]
+  rw [index, hp, if_pos below']
+  rw [if_pos below]
   have at_ : edge.first.val + Place edge (fromStartOf run) n.val < s.items.val.length := by
     rw [← hp]; omega
   simp [List.getElem?_eq_getElem at_, WP.spec_ok]

@@ -274,12 +274,8 @@ fn overlapped_after(whole: &Scene, i: usize, item: Item, out: &mut Vec<Finding>)
 /// (kernel RFC, "Trunks").
 fn share_trunk(whole: &Scene, (i, a): (usize, Item), (j, b): (usize, Item)) -> bool {
     match (edge_of(whole, a), edge_of(whole, b)) {
-        (Some(first), Some(second)) => {
-            if same_trunk(first.trunk, second.trunk) {
-                shared_ink(whole, (i, a, first), (j, b, second))
-            } else {
-                false
-            }
+        (Some(first), Some(second)) if same_trunk(first.trunk, second.trunk) => {
+            shared_ink(whole, (i, a, first), (j, b, second))
         }
         _ => false,
     }
@@ -369,16 +365,12 @@ fn shared_legs(whole: &Scene, (i, first): (usize, Edge), (j, second): (usize, Ed
 
 /// The `n`th leg of an edge, counted from 0 at the end `run` starts at.
 fn leg(whole: &Scene, edge: Edge, n: usize, run: Run) -> Option<Rect> {
-    if n < edge.count {
-        match whole
-            .items
-            .get(edge.first.saturating_add(place(edge, n, run)))
-        {
-            Some(item) => Some(item.rect),
-            None => None,
-        }
-    } else {
-        None
+    let item = whole
+        .items
+        .get(edge.first.saturating_add(place(edge, n, run)));
+    match (n < edge.count, item) {
+        (true, Some(item)) => Some(item.rect),
+        _ => None,
     }
 }
 
