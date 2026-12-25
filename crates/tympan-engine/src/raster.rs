@@ -933,6 +933,8 @@ most = [10, 20, 20, 20, 20]
                         path: vec![PathCommand::MoveTo(Point { x: 2, y: 0 }), end(10)],
                         fill: None,
                         stroke: None,
+                        round_caps: false,
+                        round_joins: false,
                     }],
                 },
             }],

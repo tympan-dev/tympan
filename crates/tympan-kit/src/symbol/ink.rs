@@ -6,6 +6,47 @@ use super::path::{P, Step, p};
 /// SVG's default: a join sharper than this, as miter length over stroke width, is bevelled.
 const MITER_LIMIT: f64 = 4.0;
 
+/// How a stroke finishes: round ends, round corners, or both.
+#[derive(Clone, Copy, Default, Debug)]
+pub(super) struct Ends {
+    pub(super) caps: bool,
+    pub(super) joins: bool,
+}
+
+/// The unit directions in which a round end or corner reaches farthest.
+const AXES: [P; 4] = [
+    P { x: 1.0, y: 0.0 },
+    P { x: -1.0, y: 0.0 },
+    P { x: 0.0, y: 1.0 },
+    P { x: 0.0, y: -1.0 },
+];
+
+/// The sides of the circle round `at` that lie in the arc `covers` says, which a round end or
+/// corner paints.
+fn round(out: &mut Box2, at: P, half: f64, covers: impl Fn(P) -> bool) {
+    for u in AXES {
+        if covers(u) {
+            out.add(p(at.x + u.x * half, at.y + u.y * half));
+        }
+    }
+}
+
+fn dot(a: P, b: P) -> f64 {
+    a.x * b.x + a.y * b.y
+}
+
+/// The round caps of an open subpath from `start` to `at`, that began going `first` and ended
+/// going `last`. One of no length is a dot, the whole circle.
+fn caps(out: &mut Box2, (start, at): (P, P), (first, last): (Option<P>, Option<P>), half: f64) {
+    match (first, last) {
+        (Some(first), Some(last)) => {
+            round(out, start, half, |u| dot(u, first) < 0.0);
+            round(out, at, half, |u| dot(u, last) > 0.0);
+        }
+        _ => round(out, at, half, |_| true),
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Box2 {
     pub(super) min: P,
@@ -31,15 +72,23 @@ impl Box2 {
 }
 
 /// The rectangle of the fill of `steps` and, with `half` above zero, of a stroke of twice that
-/// width with butt caps and miter joins. Empty (`min` above `max`) for no steps.
-pub(super) fn extent(steps: &[Step], half: f64) -> Box2 {
+/// width, whose open ends are butt or round and whose corners are mitred or round. Empty (`min`
+/// above `max`) for no steps.
+pub(super) fn extent(steps: &[Step], half: f64, ends: Ends) -> Box2 {
     let mut out = Box2::EMPTY;
     let (mut at, mut start) = (P::default(), P::default());
     // The directions a contour began and last went in, for its joins.
     let (mut first, mut last): (Option<P>, Option<P>) = (None, None);
+    // Whether a subpath is being drawn that has not been closed.
+    let mut open = false;
+    let capped = ends.caps && half > 0.0;
     for step in steps {
         let (controls, end) = match *step {
             Step::Move(to) => {
+                if open && capped {
+                    caps(&mut out, (start, at), (first, last), half);
+                }
+                open = false;
                 (at, start) = (to, to);
                 (first, last) = (None, None);
                 continue;
@@ -85,20 +134,37 @@ pub(super) fn extent(steps: &[Step], half: f64) -> Box2 {
                 ink(point(at, a, b, to, t), Some(p(1.0, 0.0)));
             }
         }
+        let corner = |out: &mut Box2, at: P, into: P, out_of: P| {
+            if ends.joins {
+                round(out, at, half, |u| {
+                    dot(u, into) > 0.0 && dot(u, out_of) < 0.0
+                });
+            } else {
+                miter(out, at, into, out_of, half);
+            }
+        };
+        open = true;
         if let Some(into) = into {
             if let Some(before) = last {
-                miter(&mut out, at, before, into, half);
+                corner(&mut out, at, before, into);
             }
             first = first.or(Some(into));
             last = out_of;
         }
         if matches!(step, Step::Close) {
             if let (Some(before), Some(after)) = (last, first) {
-                miter(&mut out, start, before, after, half);
+                corner(&mut out, start, before, after);
+            } else if capped {
+                // A closed subpath of no length is a dot.
+                round(&mut out, start, half, |_| true);
             }
             (first, last) = (None, None);
+            open = false;
         }
         at = end;
+    }
+    if open && capped {
+        caps(&mut out, (start, at), (first, last), half);
     }
     out
 }

@@ -222,6 +222,7 @@ The sizes of a timeline (a chart of `kind = "timeline"`). The table and each key
 | `diamond` | length, above 0 | 12 | The width and height of a milestone |
 | `radius` | length, 0 or more | 4 | A bar's round corner |
 | `padding` | length, 0 or more | 6 | Between words in a bar and the bar's ends |
+| `arrow` | length, above 0 | 1.5 | The width of an arrow's line; its head is four fifths of `edge.default`'s |
 
 Words are set in `text.edge`, lanes' names in the same face in bold, and a bar takes the border
 of `box.plain`.
@@ -289,11 +290,14 @@ words, and never less than 4.
 A symbol file is a subset of SVG in scene units; anything outside it is K007, never skipped.
 Elements: `svg` with the SVG `xmlns`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`,
 `polyline`, `polygon`, and `defs` holding `linearGradient` with `stop`. Painting: `fill`,
-`stroke`, `stroke-width`, `transform`, `id`. Colours: `var(--fill)`, `var(--line)`,
-`var(--text)` (the box's role), `var(--paper)`, `var(--ink)`, each with an optional `#RRGGBB`
-fallback; `#RRGGBB`; `none`. Gradients fill only, with 2 to 16 stops. Every shape but `line`
-states its `fill`. Caps are butt and joins miter (limit 4). A stroked shape is not stretched. A
-file is at most 64 KiB, 512 elements, 32 deep and 4096 path steps.
+`stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `transform`, `id`. Colours:
+`var(--fill)`, `var(--line)`, `var(--text)` (the box's role), `var(--paper)`, `var(--ink)`, each
+with an optional `#RRGGBB` fallback; `currentColor`, which is the box's line; `#RRGGBB`; `none`.
+Gradients fill only, with 2 to 16 stops. Every shape but `line` states its `fill`. Caps are `butt`
+(the default) or `round`, joins `miter` (the default, limit 4) or `round`; a subpath of no length
+with round caps is a dot. What a round cap or join paints counts against `bounds`, rounded
+outward. A stroked shape is not stretched. A file is at most 64 KiB, 512 elements, 32 deep and
+4096 path steps.
 
 ## `[colors]`
 

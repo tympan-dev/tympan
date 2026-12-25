@@ -288,6 +288,10 @@
         "padding": {
           "description": "Between words in a bar and the bar's ends",
           "type": "number"
+        },
+        "arrow": {
+          "description": "The width of the line of an arrow; above 0",
+          "type": "number"
         }
       },
       "additionalProperties": false

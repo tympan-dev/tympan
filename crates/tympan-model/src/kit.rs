@@ -379,6 +379,10 @@ pub struct Shape<C> {
     pub fill: Option<Paint<C>>,
     /// Its outline.
     pub stroke: Option<Stroke<C>>,
+    /// Whether the outline's open ends are round, not cut square at the last point.
+    pub round_caps: bool,
+    /// Whether the outline's corners are round, not mitred.
+    pub round_joins: bool,
 }
 
 /// Where edges meet a symbol, one place a side ([source and kit RFC, "A kit"]).
@@ -413,6 +417,8 @@ pub struct TimelineStyle {
     pub radius: i32,
     /// Between a bar's ends and the words in it.
     pub padding: i32,
+    /// The width of the line of an arrow; its head is four fifths of a diagram's.
+    pub arrow: i32,
 }
 
 impl Default for TimelineStyle {
@@ -424,6 +430,7 @@ impl Default for TimelineStyle {
             diamond: 12 * 1024,
             radius: 4 * 1024,
             padding: 6 * 1024,
+            arrow: 1536,
         }
     }
 }
@@ -502,6 +509,8 @@ impl Symbol {
                     color: tone(&s.color),
                     width: s.width,
                 }),
+                round_caps: shape.round_caps,
+                round_joins: shape.round_joins,
             })
             .collect()
     }
