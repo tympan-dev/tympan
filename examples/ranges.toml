@@ -1,0 +1,25 @@
+# Ranges inside one another: each a step deeper in the hue of the line they are about.
+[figure]
+title = "How tall will the sunflower grow?"
+alt = "Forecast of a sunflower's height over ten weeks: about 184 cm expected in week 10; half of the forecasts lie between 166 and 203 cm, 8 in 10 between 146 and 222 cm, 19 in 20 between 122 and 246 cm."
+
+[chart.sunflower]
+subtitle = "Height by week after planting, in an invented garden"
+x = { column = "week", title = "Week" }
+y = { from = 0, unit = "cm" }
+series = [{ column = "expected", label = "Expected", color = "green" }]
+bands = [
+  { y = ["low95", "high95"], label = "19 in 20", color = "green" },
+  { y = ["low80", "high80"], label = "8 in 10", color = "green" },
+  { y = ["low50", "high50"], label = "5 in 10", color = "green" },
+]
+
+[chart.sunflower.data]
+week = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+expected = [4, 12, 26, 46, 72, 101, 129, 153, 171, 184]
+low95 = [2, 7, 16, 28, 44, 62, 81, 98, 111, 122]
+high95 = [6, 17, 36, 64, 100, 140, 177, 208, 231, 246]
+low80 = [3, 9, 20, 34, 54, 76, 98, 117, 133, 146]
+high80 = [5, 15, 32, 58, 90, 126, 160, 189, 209, 222]
+low50 = [3.4, 10.5, 23, 40, 63, 89, 114, 135, 153, 166]
+high50 = [4.6, 13.5, 29, 52, 81, 113, 144, 171, 190, 203]

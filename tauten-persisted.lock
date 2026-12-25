@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "413483baf5a5a569",
+        "item:crates/tympan-model/src/diag.rs": "d923b20ee696a915",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -336,6 +336,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "An artifact drawn without its paper gains paper and theme_paper; a report of any other run encodes to the same bytes"
+        },
+        {
+          "disposition": "identical",
+          "to": "f2841bbb8f364bf1",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "W020 is a new code in the open list of codes; no field changed"
         }
       ]
     }
