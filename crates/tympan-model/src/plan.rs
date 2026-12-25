@@ -163,6 +163,8 @@ pub enum Step {
     Container(Frame),
     /// Any other box.
     Box(Frame),
+    /// A box that is a table.
+    Table(Box<Table>),
     /// A symbol on a box.
     Symbol(Picture),
     /// An edge.
@@ -177,17 +179,19 @@ impl Step {
             Step::Text(_) => "text",
             Step::Container(_) => "container",
             Step::Box(_) => "box",
+            Step::Table(_) => "table",
             Step::Symbol(_) => "symbol",
             Step::Line(_) => "line",
         }
     }
 
-    /// Its texts.
+    /// Its texts; of a table, that of its head.
     #[must_use]
     pub fn texts(&self) -> &[Text] {
         match self {
             Step::Text(words) => &words.text,
             Step::Container(frame) | Step::Box(frame) => &frame.text,
+            Step::Table(table) => &table.text,
             Step::Symbol(_) => &[],
             Step::Line(line) => &line.text,
         }
@@ -235,6 +239,61 @@ pub struct Frame {
     pub text: Vec<Text>,
 }
 
+/// A box that is a table: a rounded rectangle, a head across its top, and rows of words under
+/// that. Nothing is painted between the rows, and the border runs round the head too.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct Table {
+    /// Its place in the order, from 1.
+    pub step: usize,
+    /// Its id.
+    pub id: String,
+    /// The container it is in.
+    pub parent: Option<String>,
+    /// Where it is.
+    #[serde(flatten)]
+    pub place: Place,
+    /// The radius of its corners.
+    pub radius: Units,
+    /// The kit's name of its colour.
+    pub color: Option<String>,
+    /// The colour behind the rows.
+    pub fill: String,
+    /// The border, painted inside `rect` and over the head.
+    pub border: Option<Border>,
+    /// The head.
+    pub head: TableHead,
+    /// The words of the head.
+    pub text: Vec<Text>,
+    /// The rows, from the top.
+    pub rows: Vec<TableRow>,
+}
+
+/// The coloured strip across the top of a table.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct TableHead {
+    /// Where it is.
+    pub rect: Bounds,
+    /// The radius of its two upper corners; the lower ones are square.
+    pub radius: Units,
+    /// Its colour.
+    pub fill: String,
+}
+
+/// One row of a table.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct TableRow {
+    /// Its id.
+    pub id: String,
+    /// Its name, which the end of a line gives; `null` for words that say what is left out.
+    pub row: Option<String>,
+    /// Its strip of the table, as wide as the table is.
+    pub rect: Bounds,
+    /// `PK`, `FK` and `UQ`, those it has.
+    pub keys: Vec<&'static str>,
+    /// Its name, its type and its keys as they are written; or the words.
+    pub text: Vec<Text>,
+}
+
 /// Where a box or symbol is, in the four ways apps ask for it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
 pub struct Place {
@@ -267,6 +326,9 @@ pub struct Border {
     /// Dash and gap, before they are fitted to the sides; absent where it is solid.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dash: Option<[Units; 2]>,
+    /// The height on the canvas down to which a dashed one is solid: the foot of a table's head.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub solid_to: Option<Units>,
 }
 
 /// A symbol.
@@ -321,6 +383,8 @@ pub struct Line {
 pub struct End {
     /// The box.
     pub id: String,
+    /// The row of a table it is at, by its name.
+    pub row: Option<String>,
     /// The side.
     pub side: &'static str,
     /// The share of the side before it, from its left or top end.
@@ -378,7 +442,8 @@ pub struct Shared {
 pub struct Text {
     /// Its id.
     pub id: String,
-    /// `title`, `heading`, `label`, `note`, `from_label` or `to_label`.
+    /// `title`, `heading`, `label`, `note`, `from_label` or `to_label`; in a row of a table
+    /// `name`, `type`, `keys` or `rest`.
     pub role: &'static str,
     /// Its entry in [`Plan::types`].
     #[serde(rename = "type")]

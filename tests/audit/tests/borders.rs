@@ -68,7 +68,7 @@ fn beside(shape: &str, border: &str) -> Vec<u8> {
 }
 
 /// A figure whose boxes are dashed and dotted in turn.
-fn bordered(source: &str) -> Vec<u8> {
+pub fn bordered(source: &str) -> Vec<u8> {
     let mut out = String::new();
     let mut borders = ["dashed", "dotted"].into_iter().cycle();
     for line in source.lines() {

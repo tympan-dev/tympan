@@ -8,6 +8,7 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use crate::borders::bordered;
 use crate::support::{generate, parallel, passing, root};
 use serde_json::Value;
 use tympan_engine::{Options, Want, report, run};
@@ -29,6 +30,17 @@ fn committed() -> Vec<(String, Vec<u8>)> {
         if path.extension().is_some_and(|e| e == "toml") {
             let source = std::fs::read(&path).expect("a figure");
             found.push((path.display().to_string(), source));
+        }
+    }
+    // The tables are among the engine's fixtures.
+    let fixtures = root().join("crates/tympan-engine/tests/fixtures");
+    for entry in std::fs::read_dir(fixtures).expect("the fixtures") {
+        let path = entry.expect("a directory entry").path();
+        if path.extension().is_some_and(|e| e == "toml") {
+            let source = std::fs::read(&path).expect("a figure");
+            if source.windows(9).any(|w| w == b"\ntable = ") {
+                found.push((path.display().to_string(), source));
+            }
         }
     }
     found
@@ -309,8 +321,19 @@ impl Painter<'_> {
             }
             return Ok(self.parts(svg));
         }
-        // The picture closes the gaps that lines end in; the pattern is the plan's.
         let at = rect(&step["rect"])?;
+        self.block(at, sub(&step["radius"])?, &step["fill"], (border, at))
+    }
+
+    /// A rectangle, with the border of the box at `whole`.
+    fn block(
+        &self,
+        at: Rect,
+        radius: i32,
+        fill: &Value,
+        (border, whole): (&Value, Rect),
+    ) -> Built<Vec<String>> {
+        // The picture closes the gaps that lines end in; the pattern is the plan's.
         let ends = || {
             let mut ends = Vec::new();
             for line in list(&self.plan["steps"])
@@ -331,14 +354,15 @@ impl Painter<'_> {
                     off: sub(&dash[1])?,
                     grid: 1,
                 });
-                broken.end_at(at, sub(&border["width"])?, &ends()?);
+                broken.solid_to = border.get("solid_to").map(sub).transpose()?;
+                broken.end_at(whole, sub(&border["width"])?, &ends()?);
                 Some(broken)
             }
         };
         self.write(OpKind::Rect {
             rect: at,
-            radius: sub(&step["radius"])?,
-            fill: match &step["fill"] {
+            radius,
+            fill: match fill {
                 Value::Null => None,
                 fill => Some(color(fill)?),
             },
@@ -352,6 +376,27 @@ impl Painter<'_> {
             },
             dash,
         })
+    }
+
+    /// A table: its paper, its head, round above and square below, and its border over both. A
+    /// solid border is there before the head too, as in the picture.
+    fn table(&self, step: &Value) -> Built<Vec<String>> {
+        let (at, head) = (rect(&step["rect"])?, &step["head"]);
+        let (radius, border) = (sub(&step["radius"])?, &step["border"]);
+        let (strip, round) = (rect(&head["rect"])?, sub(&head["radius"])?);
+        let none = (&Value::Null, at);
+        let solid = border.get("dash").is_none();
+        let under = if solid { border } else { &Value::Null };
+        let mut all = self.block(at, radius, &step["fill"], (under, at))?;
+        all.extend(self.block(strip, round, &head["fill"], none)?);
+        if round > 0 {
+            let y0 = strip.y1 - round;
+            all.extend(self.block(Rect { y0, ..strip }, 0, &head["fill"], none)?);
+        }
+        if !border.is_null() {
+            all.extend(self.block(at, radius, &Value::Null, (border, at))?);
+        }
+        Ok(all)
     }
 
     fn line(&self, step: &Value) -> Built<Vec<String>> {
@@ -422,17 +467,26 @@ impl Painter<'_> {
         for step in list(&self.plan["steps"]) {
             things.extend(match word(&step["draw"])? {
                 "container" | "box" => self.frame(step)?,
+                "table" => self.table(step)?,
                 "symbol" => self.parts(word(&step["svg"])?),
                 "line" => self.line(step)?,
                 "text" => Vec::new(),
                 other => return Err(format!("an unknown step {other}")),
             });
-            for text in list(&step["text"]) {
+            for text in texts(step) {
                 words.extend(self.text(text)?);
             }
         }
         Ok((things, words))
     }
+}
+
+/// The texts of a step, and of the rows of a table.
+fn texts(step: &Value) -> impl Iterator<Item = &Value> {
+    let rows = list(&step["rows"]).iter();
+    list(&step["text"])
+        .iter()
+        .chain(rows.flat_map(|row| list(&row["text"])))
 }
 
 /// What is wrong with a plan: where the picture made from it is not `file`, and where what it
@@ -511,6 +565,7 @@ fn holds(outer: Rect, inner: Rect) -> bool {
 /// What a plan says in more than one way says the same each time.
 fn agrees(plan: &Value) -> Built<()> {
     let mut boxes: BTreeMap<&str, Rect> = BTreeMap::new();
+    let mut rows: BTreeMap<(&str, &str), Rect> = BTreeMap::new();
     let mut ids: BTreeSet<&str> = BTreeSet::new();
     let mut known: [BTreeSet<&str>; 3] = Default::default();
     for (n, step) in list(&plan["steps"]).iter().enumerate() {
@@ -519,7 +574,7 @@ fn agrees(plan: &Value) -> Built<()> {
         need(ids.insert(id), "a second", step)?;
         let draw = word(&step["draw"])?;
         known[0].insert(draw);
-        if matches!(draw, "box" | "container" | "symbol") {
+        if matches!(draw, "box" | "container" | "table" | "symbol") {
             let own = rect(&step["rect"])?;
             need(doubled(&step["center"]) == middle(own), "the centre", step)?;
             if step["parent"].is_null() {
@@ -543,9 +598,19 @@ fn agrees(plan: &Value) -> Built<()> {
                     step,
                 )?;
             }
-            if draw != "symbol" {
+            if matches!(draw, "box" | "container") {
                 known[1].insert(word(&step["shape"])?);
-                boxes.insert(word(&step["id"])?, own);
+            }
+            if draw != "symbol" {
+                boxes.insert(id, own);
+            }
+            if draw == "table" {
+                table_agrees(step, own)?;
+                for row in list(&step["rows"]) {
+                    if let Some(name) = row["row"].as_str() {
+                        rows.insert((id, name), rect(&row["rect"])?);
+                    }
+                }
             }
         }
         // Words without a box have no rectangle of their own: it is their room and the padding of
@@ -570,9 +635,22 @@ fn agrees(plan: &Value) -> Built<()> {
         }
         if draw == "line" {
             line_agrees(step, &boxes)?;
+            for end in ["from", "to"].map(|end| &step[end]) {
+                if let Some(name) = end["row"].as_str() {
+                    // It ends in the middle of the row's side.
+                    let row = rows.get(&(word(&end["id"])?, name)).ok_or("no such row")?;
+                    let at = point(&end["point"])?;
+                    let on = [row.x0, row.x1].contains(&at.x) && at.y * 2 == row.y0 + row.y1;
+                    need(on, "the row of an end", step)?;
+                }
+            }
             for end in ["from", "to"] {
                 known[2].extend(step[end]["head"]["kind"].as_str());
             }
+        }
+        for text in texts(step) {
+            let (room, ink) = (rect(&text["room"])?, rect(&text["ink"])?);
+            need(holds(room, ink), "the room", text)?;
         }
         for text in list(&step["text"]) {
             let own = word(&text["id"])?;
@@ -583,8 +661,7 @@ fn agrees(plan: &Value) -> Built<()> {
                 role => part.and_then(|p| p.strip_prefix('.')) == Some(role),
             };
             need(named, "the role", text)?;
-            let (room, ink) = (rect(&text["room"])?, rect(&text["ink"])?);
-            need(holds(room, ink), "the room", text)?;
+            let room = rect(&text["room"])?;
             if !text["on"].is_null() {
                 let (at, off) = (
                     doubled(&text["on"]["point"]),
@@ -620,6 +697,60 @@ fn agrees(plan: &Value) -> Built<()> {
         }
     }
     Ok(())
+}
+
+/// The head is across the top of its table, the rows are under it, each below the last, and what
+/// a row says of itself is what its words say.
+fn table_agrees(step: &Value, own: Rect) -> Built<()> {
+    let head = rect(&step["head"]["rect"])?;
+    let across = |r: Rect| (r.x0, r.x1) == (own.x0, own.x1);
+    need(across(head) && head.y0 == own.y0, "the head", step)?;
+    need(rect(&step["head"]["rect"])?.y1 < own.y1, "the head", step)?;
+    if let Some(foot) = step["border"].get("solid_to") {
+        need(sub(foot)? == head.y1, "the foot of the head", step)?;
+    }
+    for text in list(&step["text"]) {
+        need(holds(head, rect(&text["room"])?), "the head's room", text)?;
+    }
+    let (mut above, mut high) = (None, None);
+    for row in list(&step["rows"]) {
+        let at = rect(&row["rect"])?;
+        need(across(at) && holds(own, at), "the row", row)?;
+        need(at.y0 >= head.y1, "the row under the head", row)?;
+        need(
+            above.replace(at.y1).is_none_or(|y| y == at.y0),
+            "the order",
+            row,
+        )?;
+        let tall = at.y1 - at.y0;
+        need(*high.get_or_insert(tall) == tall, "the height", row)?;
+        let id = word(&row["id"])?;
+        let mut said: BTreeMap<&str, &str> = BTreeMap::new();
+        for text in list(&row["text"]) {
+            let role = word(&text["role"])?;
+            let part = word(&text["id"])?.strip_prefix(id);
+            let named = match role {
+                "name" | "rest" => part == Some(""),
+                role => part.and_then(|p| p.strip_prefix('.')) == Some(role),
+            };
+            need(named, "the role", text)?;
+            need(holds(at, rect(&text["room"])?), "the cell", text)?;
+            said.insert(role, word(&text["text"])?);
+        }
+        let keys: Vec<&str> = list(&row["keys"])
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        need(
+            said.remove("keys").unwrap_or("") == keys.join(" "),
+            "the keys",
+            row,
+        )?;
+        need(said.remove("name") == row["row"].as_str(), "the name", row)?;
+        let one = if row["row"].is_null() { "rest" } else { "type" };
+        need(said.keys().eq([&one]), "the words", row)?;
+    }
+    need(above.is_some(), "the rows", step)
 }
 
 fn line_agrees(step: &Value, boxes: &BTreeMap<&str, Rect>) -> Built<()> {
@@ -697,19 +828,22 @@ fn as_file(plan: &Value, kit: &Kit) -> Built<String> {
     ))
 }
 
-/// One figure in one theme: `None` when it does not pass, or is a chart and has no plan.
+/// One figure in one theme: `None` when it does not pass, or is a chart or a sequence, which
+/// have no plan.
 fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
     let file = outcome(source, theme, Want::Svg).artifact?;
     let run = outcome(source, theme, Want::Plan);
     if !run.report.ok() {
-        let codes: Vec<String> = run
-            .report
-            .diagnostics()
+        let all = run.report.diagnostics();
+        let said: Vec<String> = all
             .iter()
-            .map(|d| d.code().to_string())
+            .map(|d| format!("{}: {}", d.code(), d.message))
             .collect();
-        let refused = codes.iter().any(|c| c == "X004") && run.report.plan() == Some(None);
-        return (!refused).then(|| Err(format!("no plan and no refusal: {codes:?}")));
+        let refused = run.report.plan() == Some(None)
+            && said.iter().any(|s| {
+                s.starts_with("X004") && (s.contains("is a chart") || s.contains("a sequence is"))
+            });
+        return (!refused).then(|| Err(format!("no plan and no refusal: {said:?}")));
     }
     let file = String::from_utf8(file).expect("UTF-8");
     Some(differs(&plan_of(source, theme), &file, kit))
@@ -730,26 +864,40 @@ fn a_picture_built_from_the_plan_alone_is_the_picture() {
         }
     }
     let count = crate::support::setting("AUDIT_PLANS", 1500) as usize;
-    let found = parallel(count, |i| {
-        let source = generate::numbered(282, i as u64);
-        let (kit, theme) = [(&kits[0], "light"), (&kits[1], "dark")][i % 2];
-        judged(source.as_bytes(), theme, kit)
-    });
-    let mut generated = 0;
-    for (i, found) in found.into_iter().enumerate() {
-        if let Some(found) = found {
-            assert_eq!(found, Ok(()), "figure {i}");
-            generated += 1;
+    let borders = |i| bordered(&generate::tabled(327, i));
+    let makers: [(&str, &(dyn Fn(u64) -> Vec<u8> + Sync)); 3] = [
+        ("plain", &|i| generate::numbered(282, i).into_bytes()),
+        ("with tables", &|i| generate::tabled(327, i).into_bytes()),
+        ("with broken borders", &borders),
+    ];
+    for (what, make) in makers {
+        let found = parallel(count, |i| {
+            let (kit, theme) = [(&kits[0], "light"), (&kits[1], "dark")][i % 2];
+            let source = make(i as u64);
+            let table = source.windows(9).any(|w| w == b"\ntable = ");
+            judged(&source, theme, kit).map(|found| (table, found))
+        });
+        let (mut generated, mut tables) = (0, 0);
+        for (i, found) in found.into_iter().enumerate() {
+            if let Some((table, found)) = found {
+                assert_eq!(found, Ok(()), "figure {i}, {what}");
+                generated += 1;
+                tables += usize::from(table);
+            }
         }
+        println!("{generated} plans of generated figures {what} rebuilt, {tables} hold a table");
+        assert!(generated >= count / 4, "{what}: {generated}");
+        assert!(what == "plain" || tables >= count / 5, "{what}: {tables}");
     }
-    println!("{seen} plans of committed figures and {generated} of generated ones rebuilt");
-    assert!(seen >= 80 && generated >= count / 4, "{seen}, {generated}");
+    println!("{seen} plans of committed figures rebuilt");
+    assert!(seen >= 80, "{seen}");
 }
 
 /// What the comparison cannot see: words for a reader, and what guides an app without having
 /// been painted. `crates/tympan-engine/tests/plan.rs` holds the rooms and the clearance to the
-/// scene that was checked. The box of a head is here for the circle, which does not fill it, and
-/// the features for letters this figure does not have.
+/// scene that was checked. The box of a head is here for the circle and the crow's foot, which do not fill it, and
+/// the features for letters this figure does not have. An end that lost its row is still an end
+/// at the table: the engine's tests hold each to the figure.
 const UNSEEN: &[&str] = &[
     ".checked.clearance",
     ".checked.line_gap",
@@ -764,34 +912,44 @@ const UNSEEN: &[&str] = &[
     ".steps.heading",
     ".steps.id",
     ".steps.name",
+    ".steps.rows.text.align",
+    ".steps.rows.text.room.width",
+    ".steps.rows.text.written",
     ".steps.text.align",
     ".steps.text.room.height",
     ".steps.text.room.width",
     ".steps.text.room.y",
     ".steps.text.written",
+    ".steps.to.head.box.height",
+    ".steps.to.head.box.width",
+    ".steps.to.row",
     ".title",
     ".tympan",
     ".type.family",
     ".type.features.case",
+    ".type.features.kern",
     ".type.features.liga",
     ".type.line_height",
     ".type.uppercase",
 ];
 
-/// Writes the rebuilt pictures of the gallery to the directory `PLAN_PICTURES` names, for the
+/// Writes the rebuilt pictures of the committed figures to the directory `PLAN_PICTURES` names, for the
 /// eye: `PLAN_PICTURES=DIR cargo test --test audit plan::pictures`.
 #[test]
 fn pictures_to_look_at() {
     let Some(to) = std::env::var_os("PLAN_PICTURES") else {
         return;
     };
-    let kit = tympan_kit::builtin("light").expect("the kit");
-    for (name, source) in committed() {
-        let plan = plan_of(&source, "light");
-        if let (false, Some(file)) = (plan.is_null(), name.strip_prefix("gallery/tympan/")) {
-            let picture = as_file(&plan, &kit).expect("a picture");
-            let file = Path::new(&to).join(file).with_extension("svg");
-            std::fs::write(file, picture).expect("written");
+    for theme in ["light", "dark"] {
+        let kit = tympan_kit::builtin(theme).expect("the kit");
+        for (name, source) in committed() {
+            let plan = plan_of(&source, theme);
+            let name = Path::new(&name).file_stem().expect("a name");
+            let file = format!("{}-{theme}.svg", name.display());
+            if !plan.is_null() {
+                let picture = as_file(&plan, &kit).expect("a picture");
+                std::fs::write(Path::new(&to).join(file), picture).expect("written");
+            }
         }
     }
 }
@@ -820,8 +978,8 @@ fn a_wrong_value_in_a_plan_is_a_difference() {
     let source = br#"[figure]
 title = "Returned books"
 areas = """
-desk .
-.    shelves
+desk .       loan
+.    shelves .
 """
 [box.desk]
 label = "Front desk"
@@ -836,6 +994,19 @@ label = "Log"
 style = "cylinder"
 [box.shelves]
 label = "Shelves"
+[box.loan]
+label = "Loans"
+color = "jade"
+border = "dashed"
+table = '''
+id: integer PK
+due: date
+... 3 more columns
+'''
+[[edge]]
+from = "shelves"
+to = "loan.id"
+to_head = "cf-many"
 [[edge]]
 id = "shelve"
 from = "log"
@@ -874,7 +1045,10 @@ style = "dashed"
         let all_seen = [&wrong, &without].map(|p| differs(p, &file, &kit).is_err());
         if all_seen != [true, true] {
             let name = match name.strip_prefix(".type.") {
-                Some(entry) => entry.split_once('.').map(|(_, key)| format!(".type.{key}")),
+                Some(entry) => {
+                    let entry = entry.strip_prefix("table.").unwrap_or(entry);
+                    entry.split_once('.').map(|(_, key)| format!(".type.{key}"))
+                }
                 None => Some(name),
             };
             unseen.extend(name);

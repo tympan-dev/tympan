@@ -107,6 +107,7 @@
               "text",
               "container",
               "box",
+              "table",
               "symbol",
               "line"
             ]
@@ -257,6 +258,9 @@
             "$ref": "#/$defs/box"
           },
           {
+            "$ref": "#/$defs/table"
+          },
+          {
             "$ref": "#/$defs/symbol"
           },
           {
@@ -356,6 +360,7 @@
       "type": "object",
       "required": [
         "id",
+        "row",
         "side",
         "at",
         "fraction",
@@ -366,6 +371,13 @@
         "id": {
           "type": "string",
           "description": "The box."
+        },
+        "row": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The row of a table it is at: the row of that name in the table's rows. point is the middle of that row's side; side, at and fraction are of the whole table."
         },
         "side": {
           "description": "The side of the box.",
@@ -486,7 +498,11 @@
             "label",
             "note",
             "from_label",
-            "to_label"
+            "to_label",
+            "name",
+            "type",
+            "keys",
+            "rest"
           ]
         },
         "type": {
@@ -945,6 +961,205 @@
           "description": "Its label and its note.",
           "items": {
             "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "table": {
+      "description": "A box that is a table: a rounded rectangle, a head across its top and rows of words. Nothing is painted between the rows.",
+      "type": "object",
+      "required": [
+        "draw",
+        "step",
+        "id",
+        "parent",
+        "rect",
+        "center",
+        "in_parent",
+        "radius",
+        "color",
+        "fill",
+        "border",
+        "head",
+        "text",
+        "rows"
+      ],
+      "properties": {
+        "draw": {
+          "const": "table"
+        },
+        "step": {
+          "type": "integer",
+          "description": "Its place in the order, from 1."
+        },
+        "id": {
+          "type": "string",
+          "description": "Its id."
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The container it is in."
+        },
+        "rect": {
+          "$ref": "#/$defs/rect"
+        },
+        "center": {
+          "$ref": "#/$defs/point"
+        },
+        "in_parent": {
+          "description": "The place from the parent's top left corner; null on the canvas itself.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "x",
+            "y",
+            "center"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "description": "The corner."
+            },
+            "y": {
+              "type": "number",
+              "description": "The corner."
+            },
+            "center": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "radius": {
+          "type": "number",
+          "description": "Of its corners."
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The kit's name of the colour."
+        },
+        "fill": {
+          "type": "string",
+          "description": "#rrggbb, behind the rows."
+        },
+        "border": {
+          "description": "Painted inside rect, over the head: draw it last.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "color",
+            "width"
+          ],
+          "properties": {
+            "color": {
+              "type": "string",
+              "description": "#rrggbb."
+            },
+            "width": {
+              "type": "number",
+              "description": "Its width."
+            },
+            "dash": {
+              "type": "array",
+              "description": "Dash and gap, before they are fitted to the sides; absent, the border is solid.",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "solid_to": {
+              "type": "number",
+              "description": "The y on the canvas down to which a dashed border is solid, the foot of the head; absent, the border is solid all round."
+            }
+          }
+        },
+        "head": {
+          "description": "The coloured strip across its top.",
+          "type": "object",
+          "required": [
+            "rect",
+            "radius",
+            "fill"
+          ],
+          "properties": {
+            "rect": {
+              "$ref": "#/$defs/rect"
+            },
+            "radius": {
+              "type": "number",
+              "description": "Of its two upper corners; the lower ones are square."
+            },
+            "fill": {
+              "type": "string",
+              "description": "#rrggbb."
+            }
+          }
+        },
+        "text": {
+          "type": "array",
+          "description": "The words of the head.",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "description": "The rows, from the top, each under the last.",
+          "minItems": 1,
+          "items": {
+            "description": "A row.",
+            "type": "object",
+            "required": [
+              "id",
+              "row",
+              "rect",
+              "keys",
+              "text"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Its id."
+              },
+              "row": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Its name, as the end of a line gives it; null for words that say what is left out."
+              },
+              "rect": {
+                "$ref": "#/$defs/rect"
+              },
+              "keys": {
+                "type": "array",
+                "description": "Those it has: primary key, foreign key, unique.",
+                "items": {
+                  "enum": [
+                    "PK",
+                    "FK",
+                    "UQ"
+                  ]
+                }
+              },
+              "text": {
+                "type": "array",
+                "description": "Its name, its type and its keys, each with its own role; or one text of the role rest.",
+                "items": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            }
           }
         }
       }
