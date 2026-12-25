@@ -1,0 +1,13 @@
+[figure]
+title = "Painting the hall"
+alt = "Scraping, then painting, with the hall let to a choir for the whole month between them."
+
+[chart.hall]
+kind = "timeline"
+lanes = ["Scrapers", "Choir", "Painters"]
+x = { from = "2027-03-01", to = "2027-03-28" }
+spans = [
+  { id = "scrape", lane = "Scrapers", label = "Scrape", from = "2027-03-08", to = "2027-03-12" },
+  { id = "sing", lane = "Choir", label = "Rehearsals", from = "2027-03-01", to = "2027-03-28" },
+  { id = "paint", lane = "Painters", label = "Paint", from = "2027-03-15", to = "2027-03-20", after = "scrape" },
+]

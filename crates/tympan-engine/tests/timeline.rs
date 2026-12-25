@@ -132,11 +132,9 @@ fn a_least_bar_at_either_end_of_the_axis_stays_on_it() {
 /// Until they are drawn, a timeline that has them is refused: a picture without them would be
 /// reported `ok`.
 #[test]
-fn after_lines_and_bands_are_refused_until_they_are_drawn() {
+fn lines_and_bands_are_refused_until_they_are_drawn() {
     let span = "{ id = \"one\", lane = \"a\", label = \"one\", from = \"2027-03-01\", to = \"2027-03-02\" }";
-    let next = "{ lane = \"a\", label = \"two\", from = \"2027-03-04\", to = \"2027-03-05\", after = \"one\" }";
     for (body, key) in [
-        (format!("{DAYS}spans = [{span}, {next}]\n"), "after"),
         (
             format!("{DAYS}spans = [{span}]\nlines = [{{ x = \"2027-03-03\", label = \"l\" }}]\n"),
             "lines",
@@ -270,4 +268,146 @@ fn any_plan_is_drawn_or_says_which_words_have_no_place() {
         }
     }
     assert!(drawn > 120, "{drawn}");
+}
+
+/// The arrows' corners, each arrow from its start.
+fn routes(placed: &Placed) -> Vec<Vec<(i32, i32)>> {
+    let ops = placed.drawing().ops.iter();
+    ops.filter_map(|op| match &op.kind {
+        OpKind::Route { points, .. } => Some(points.iter().map(|p| (p.x, p.y)).collect()),
+        _ => None,
+    })
+    .collect()
+}
+
+const WEEKS: &str = "lanes = [\"a\", \"b\"]\nx = { from = \"2027-03-01\", to = \"2027-03-28\" }\n";
+
+#[test]
+fn after_draws_an_arrow_straight_along_a_row_and_with_one_bend_across_lanes() {
+    let body = format!(
+        "{WEEKS}spans = [\n  {{ id = \"one\", lane = \"a\", label = \"one\", from = \"2027-03-01\", \
+         to = \"2027-03-07\" }},\n  {{ id = \"two\", lane = \"a\", label = \"two\", from = \
+         \"2027-03-10\", to = \"2027-03-14\", after = \"one\" }},\n  {{ lane = \"b\", label = \
+         \"three\", from = \"2027-03-18\", to = \"2027-03-26\", after = \"two\" }},\n]\n"
+    );
+    let outcome = checked(&body);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    let placed = placed(&body);
+    let [one, _] = parts(&placed, 0);
+    let [two, _] = parts(&placed, 1);
+    let [three, _] = parts(&placed, 2);
+    let routes = routes(&placed);
+    assert_eq!(routes.len(), 2);
+    let middle = |r: [i32; 4]| (r[1] + r[3]) / 2;
+    // Along the row: from the end of one to the head at the start of the next.
+    assert_eq!(routes[0].len(), 2, "{routes:?}");
+    assert_eq!(routes[0][0], (one[2], middle(one)));
+    assert_eq!(routes[0][1].1, middle(two));
+    // Across: down out of the earlier bar and level into the later one.
+    assert_eq!(routes[1].len(), 3, "{routes:?}");
+    assert_eq!(routes[1][0], (two[2] - 8 * U, two[3]));
+    assert_eq!(routes[1][2].1, middle(three));
+}
+
+#[test]
+fn an_arrow_with_no_way_is_refused_by_name() {
+    // The words of the bar between them stand across every way from the top lane down.
+    let body = "lanes = [\"a\", \"b\", \"c\"]\nx = { from = \"2027-03-01\", to = \"2027-03-28\" }\n\
+                spans = [\n  { id = \"top\", lane = \"a\", label = \"top\", from = \"2027-03-08\", to = \
+                \"2027-03-12\" },\n  { id = \"wall\", lane = \"b\", label = \"wall\", from = \
+                \"2027-03-01\", to = \"2027-03-28\" },\n  { id = \"low\", lane = \"c\", label = \
+                \"low\", from = \"2027-03-15\", to = \"2027-03-20\", after = \"top\" },\n]\n";
+    let outcome = checked(body);
+    assert!(!outcome.report.ok() && outcome.artifact.is_none());
+    let said = said(&outcome);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with(
+            "G018 No way is found for the arrow from 'top' to 'low': the most direct one runs \
+             into 'wall'"
+        ),
+        "{said:?}"
+    );
+}
+
+/// Plans with arrows are drawn, or refused for words or an arrow with no place: never for
+/// anything the checker finds that the stage did not foresee.
+#[test]
+fn any_arrows_are_drawn_or_refused_by_name() {
+    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+    let mut next = |below: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        usize::try_from(seed % below as u64).unwrap_or(0)
+    };
+    let (mut drawn, mut crossed) = (0, 0);
+    for _ in 0..300 {
+        let lanes = 1 + next(4);
+        let names: Vec<String> = (0..lanes).map(|n| format!("\"lane {n}\"")).collect();
+        let day = |n: usize| format!("2027-{:02}-{:02}", 1 + n / 28, 1 + n % 28);
+        let reach = [30, 90, 200][next(3)];
+        // The last day of each item so far, for an `after` that the dates agree with.
+        let mut ends: Vec<usize> = Vec::new();
+        let (mut spans, mut points) = (Vec::new(), Vec::new());
+        for n in 0..2 + next(9) {
+            let lane = next(lanes);
+            let from = next(reach);
+            let before: Vec<String> = (0..ends.len())
+                .filter(|&e| ends[e] <= from && next(3) == 0)
+                .take(3)
+                .map(|e| format!("\"i{e}\""))
+                .collect();
+            let at = format!(
+                "lane = \"lane {lane}\", label = \"go\", id = \"i{n}\", after = [{}]",
+                before.join(", ")
+            );
+            if next(4) == 0 {
+                points.push(format!("{{ {at}, at = \"{}\" }}", day(from)));
+                ends.push(from);
+            } else {
+                let to = from + next(reach / 3);
+                let dates = format!("from = \"{}\", to = \"{}\"", day(from), day(to));
+                spans.push(format!("{{ {at}, {dates} }}"));
+                ends.push(to);
+            }
+        }
+        let body = format!(
+            "lanes = [{}]\nspans = [{}]\npoints = [{}]\n",
+            names.join(", "),
+            spans.join(", "),
+            points.join(", ")
+        );
+        let outcome = checked(&body);
+        let said = said(&outcome);
+        if outcome.report.ok() {
+            drawn += 1;
+        }
+        crossed += usize::from(said.iter().any(|d| d.starts_with("W001")));
+        assert!(
+            said.iter().all(|d| ["G004", "G018", "W001", "W005", "W014"]
+                .iter()
+                .any(|c| d.starts_with(c))),
+            "{body}: {said:?}"
+        );
+    }
+    assert!(
+        drawn > 150 && crossed > 0,
+        "{drawn} drawn, {crossed} with a crossing"
+    );
+}
+
+#[test]
+fn the_fixture_of_an_arrow_with_no_way_is_refused_once() {
+    let fixture = include_str!("fixtures/g018-arrow-has-no-way.toml");
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let outcome = run("g018.toml", fixture.as_bytes(), None, &options);
+    let said = said(&outcome);
+    assert!(outcome.artifact.is_none());
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].starts_with("G018"), "{said:?}");
 }

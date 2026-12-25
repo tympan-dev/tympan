@@ -879,6 +879,10 @@ fn words(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
 }
 
 fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
+    if subject.figure.timeline().is_some() {
+        arrows_of_a_timeline(subject, parts, found);
+        return;
+    }
     for (i, way) in parts.ways.iter().enumerate() {
         let n = way.edge;
         let edge = &subject.figure.edges[n];
@@ -1131,6 +1135,65 @@ fn face(parts: &Parts, lane: usize, x: f64, y: f64, rightward: bool) -> f64 {
         sides.reduce(f64::max).unwrap_or(x)
     } else {
         sides.reduce(f64::min).unwrap_or(x)
+    }
+}
+
+/// Each arrow of a timeline's `after` is there, begins at its earlier item, ends with its head
+/// on the later one, and passes no other bar and no words.
+fn arrows_of_a_timeline(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
+    let Some(timeline) = subject.figure.timeline() else {
+        return;
+    };
+    let arrows = timeline.arrows();
+    if parts.ways.len() != arrows.len() {
+        found.push(format!(
+            "timeline: {} lines for {} arrows",
+            parts.ways.len(),
+            arrows.len()
+        ));
+    }
+    let bar = |n: usize| parts.spans.iter().find(|s| s.0 == n).map(|s| s.1);
+    let grown = |r: B| B {
+        x0: r.x0 - 1.0,
+        y0: r.y0 - 1.0,
+        x1: r.x1 + 1.0,
+        y1: r.y1 + 1.0,
+    };
+    for way in &parts.ways {
+        let Some(&(from, to)) = arrows.get(way.edge) else {
+            continue;
+        };
+        let (Some(a), Some(b)) = (bar(from), bar(to)) else {
+            continue;
+        };
+        let on = |p: (f64, f64), r: B| {
+            let r = grown(r);
+            p.0 >= r.x0 && p.0 <= r.x1 && p.1 >= r.y0 && p.1 <= r.y1
+        };
+        if !way.start.is_some_and(|p| on(p, a)) {
+            found.push(format!(
+                "timeline: arrow {from}>{to} does not start on {from}"
+            ));
+        }
+        if !way.heads.iter().any(|head| head.iter().any(|&p| on(p, b))) {
+            found.push(format!("timeline: arrow {from}>{to} has no head on {to}"));
+        }
+        let inks = way.pieces.iter().map(|p| p.ink());
+        let inks: Vec<B> = inks
+            .chain(way.heads.iter().map(|h| head_bounds(h)))
+            .collect();
+        for &ink in &inks {
+            for &(n, span) in &parts.spans {
+                if n != from && n != to && meet(ink, span) {
+                    found.push(format!("timeline: arrow {from}>{to} meets item {n}"));
+                }
+            }
+            for words in &parts.words {
+                if meet(ink, words.bounds) {
+                    found.push(format!("timeline: arrow {from}>{to} meets {}", words.what));
+                }
+            }
+        }
     }
 }
 
