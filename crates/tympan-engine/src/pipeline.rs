@@ -7,7 +7,7 @@
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_export::{SvgOptions, hex_color, svg};
 use tympan_kernel::{Finding, Item, Rect, Role, Scene, admit, check};
@@ -43,6 +43,7 @@ use crate::plan;
 use crate::raster;
 use crate::report::build;
 use crate::taste;
+use crate::wrap;
 
 /// The version a report states.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -589,7 +590,14 @@ fn evaluated(
         };
         let boxes = placed.as_ref().map(box_sizes).unwrap_or_default();
         let stopped = placed.is_none();
-        fixes::offer(&figure, text, &pipeline, &boxes, work, stopped, &mut found);
+        let labels = |only: &BTreeSet<&str>| wrap::labels(&figure, &kit, &fonts, text, Some(only));
+        let first = fixes::First {
+            boxes: &boxes,
+            work,
+            stopped,
+            labels: &labels,
+        };
+        fixes::offer(&figure, text, &pipeline, &first, &mut found);
     }
     if passed
         && let Some(chart) = figure.chart()
@@ -713,6 +721,36 @@ fn evaluated(
     }
     let passed = passed && found.iter().all(|d| d.code() != Code::A001);
 
+    // Type too small for where the figure is shown, after what else was offered for it.
+    let narrower = |asked: Option<i32>, found: &mut [Diagnostic]| {
+        if !found.iter().any(|d| fixes::too_small(d.code())) {
+            return;
+        }
+        let Ok(text) = std::str::from_utf8(source) else {
+            return;
+        };
+        let pipeline = |text: &[u8]| match parse(text) {
+            Ok(figure) => {
+                let judged = judged(&figure, &kit);
+                // What is said of a figure that passed: of a page of 1000, or of the width
+                // asked for.
+                let said = judged.placed.as_ref().and_then(|placed| match asked {
+                    Some(width) => legible::small(&figure, placed, width, kit.min_px)
+                        .map(|small| small.said(Code::W014, false)),
+                    None => taste::small_type(&figure, placed),
+                });
+                let mut run = ran(judged);
+                run.found.extend(said);
+                run
+            }
+            Err(found) => unplaced(found),
+        };
+        let labels = || wrap::labels(&figure, &kit, &fonts, text, None);
+        let widest = taste::widest_page(&figure, &placed);
+        fixes::offer_wrapped(&figure, text, &pipeline, &labels, widest, found);
+    };
+    narrower(None, &mut found);
+
     let (mut artifact, mut size, mut shown) = (None, None, None);
     let mut earlier = Vec::new();
     if passed && want.is_file() {
@@ -726,7 +764,12 @@ fn evaluated(
             }) => {
                 earlier = before;
                 (artifact, size, shown) = (Some(bytes), Some(of), at);
-                if let Some(warned) = narrow(want, &figure, &kit, &placed, &found, shown.as_ref()) {
+                if let Some(mut warned) =
+                    narrow(want, &figure, &kit, &placed, &found, shown.as_ref())
+                {
+                    let width =
+                        asked_width(want).and_then(|w| i32::try_from(w).ok()?.checked_mul(1024));
+                    narrower(width, std::slice::from_mut(&mut warned));
                     // What W005 says of a page of 1000 is now said of the width asked for.
                     found.retain(|d| d.code() != Code::W005);
                     found.push(warned);
@@ -1161,6 +1204,15 @@ fn themed(figure: &Figure, mut found: Vec<Diagnostic>) -> Vec<Diagnostic> {
     found
 }
 
+/// The width in pixels the command line asks a file for.
+fn asked_width(want: Want) -> Option<u32> {
+    match want {
+        Want::Png { width, .. } | Want::Gif { width, .. } => width,
+        Want::SnappedSvg { width } => Some(width),
+        Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => None,
+    }
+}
+
 /// W014 for a width asked on the command line, unless the figure's own page has said it.
 fn narrow(
     want: Want,
@@ -1170,11 +1222,7 @@ fn narrow(
     found: &[Diagnostic],
     shown: Option<&Shown>,
 ) -> Option<Diagnostic> {
-    let asked = match want {
-        Want::Png { width, .. } | Want::Gif { width, .. } => width?,
-        Want::SnappedSvg { width } => width,
-        Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => return None,
-    };
+    let asked = asked_width(want)?;
     if found.iter().any(|d| d.code() == Code::W014) {
         return None;
     }
