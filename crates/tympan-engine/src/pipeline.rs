@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use tympan_export::{SvgOptions, hex_color, svg};
-use tympan_kernel::{Item, Rect, Role, Scene, admit, check};
+use tympan_kernel::{Finding, Item, Rect, Role, Scene, admit, check};
 use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
@@ -34,6 +34,7 @@ use crate::contrast;
 use crate::corners;
 use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
+use crate::frames;
 use crate::kits;
 use crate::legible;
 use crate::math;
@@ -698,6 +699,9 @@ fn evaluated(
         });
     }
     report.set_colors(colors::moves(&figure, &kit));
+    if let Some(summary) = frames::summary(&figure) {
+        report.set_frames(summary);
+    }
     if options.geometry {
         report.set_geometry(geometry(&figure, &placed));
     }
@@ -924,6 +928,7 @@ pub fn judge_excusing(
     let findings = allowed.flatten().unwrap_or_else(|| violations.clone());
     let mut found = from_findings(&findings, &scene, items, figure);
     found.extend(resolved.unused);
+    found.extend(in_frames(figure, &scene, items, &findings));
     let excused: Vec<_> = violations
         .iter()
         .filter(|violation| !findings.contains(violation))
@@ -936,6 +941,32 @@ pub fn judge_excusing(
         .map(|(finding, allow)| Excused { finding, allow })
         .collect();
     (found, excused)
+}
+
+/// Every earlier frame is checked too: what one of them alone would find.
+fn in_frames(
+    figure: &Figure,
+    scene: &Scene,
+    items: &ItemTable,
+    findings: &[Finding],
+) -> Vec<Diagnostic> {
+    let Some(revealed) = figure.frames() else {
+        return Vec::new();
+    };
+    let of: Vec<u8> = items.iter().map(|item| revealed.of(item)).collect();
+    let mut run = |part: Scene| admit(part).ok().map(|admitted| check(&admitted));
+    let Some(more) = frames::earlier(scene, &of, revealed.count(), findings, &mut run) else {
+        let message = "The scene of a frame was not admitted by the checker.".to_owned();
+        return vec![of_file(&figure.file, Code::I001, message)];
+    };
+    let said = more.into_iter().flat_map(|(frame, finding)| {
+        let found = from_findings(&[finding], scene, items, figure);
+        found.into_iter().map(move |mut diagnostic| {
+            diagnostic.message = format!("In frame {frame}: {}", diagnostic.message);
+            diagnostic
+        })
+    });
+    said.collect()
 }
 
 fn run_info(file_name: &str) -> RunInfo {

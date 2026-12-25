@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "0ca35dde2cd8ab3b",
+        "item:crates/tympan-model/src/diag.rs": "1a7bbcc0f60fc1fe",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -368,6 +368,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Warning exceptions fill the keys excused already has; no key is added or lost and no written report is read back (#319)"
+        },
+        {
+          "disposition": "identical",
+          "to": "e75c32eac12894c8",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "An optional frames key, written only for a figure that states reveal, and S030 in the open list of codes; a report of any other run encodes to the same bytes (#89)"
         }
       ]
     }

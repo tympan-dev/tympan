@@ -149,6 +149,11 @@ slug = "edge-by-position"
 severity = "error"
 description = "An item of an [[allow]] names an edge as edge[n], by its place in the file, which another edge written above it would change. Name it by its id, or by its ends as reports do, desk>shelf; a second edge with the same ends is desk>shelf~2. The fix writes the id."
 
+[S030]
+slug = "bad-reveal"
+severity = "error"
+description = "A reveal that says less than what follows, or a frame in which nothing new appears. What a container holds appears no earlier than the container, an edge no earlier than both its ends, and the frames are numbered from 1 without a gap. The fix writes the least numbers that hold."
+
 [K001]
 slug = "missing-file"
 severity = "error"

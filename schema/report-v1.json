@@ -125,6 +125,29 @@
       ],
       "additionalProperties": false
     },
+    "frames": {
+      "description": "Of a figure with `reveal`: each frame and the boxes and edges first in it",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "frame": {
+            "type": "integer"
+          },
+          "new": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "frame",
+          "new"
+        ],
+        "additionalProperties": false
+      }
+    },
     "sequence": {
       "type": "object",
       "properties": {

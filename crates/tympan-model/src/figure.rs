@@ -302,6 +302,8 @@ pub struct BoxDecl {
     pub align: Option<Located<Alignment>>,
     /// Displacement from the aligned position.
     pub offset: Option<Located<Point>>,
+    /// The first frame the box is in, as written.
+    pub reveal: Option<Located<u8>>,
 }
 
 impl BoxDecl {
@@ -324,6 +326,7 @@ impl BoxDecl {
             min_height: None,
             align: None,
             offset: None,
+            reveal: None,
         }
     }
 }
@@ -471,6 +474,8 @@ pub struct EdgeDecl {
     pub label_at: Option<Located<NonZeroUsize>>,
     /// A nudge of the label.
     pub label_offset: Option<Located<Point>>,
+    /// The first frame the edge is in, as written.
+    pub reveal: Option<Located<u8>>,
 }
 
 impl EdgeDecl {
@@ -500,6 +505,7 @@ impl EdgeDecl {
             via: None,
             label_at: None,
             label_offset: None,
+            reveal: None,
         }
     }
 
@@ -711,6 +717,40 @@ pub enum FigureError {
     UnknownRow(usize),
     /// A list of tracks or gaps does not have one entry per track or gap.
     TrackCount(Option<Name>),
+}
+
+/// The frame each box and edge of a figure is first in ([`Figure::frames`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Frames {
+    /// Of every box.
+    pub boxes: BTreeMap<Name, u8>,
+    /// Of every edge, in the figure's order.
+    pub edges: Vec<u8>,
+}
+
+impl Frames {
+    /// How many frames there are: the last number.
+    #[must_use]
+    pub fn count(&self) -> u8 {
+        let all = self.boxes.values().chain(&self.edges);
+        all.copied().max().unwrap_or(1)
+    }
+
+    /// The first frame an item is in. The title, and what is not of a diagram, is in every one.
+    #[must_use]
+    pub fn of(&self, item: &ItemRef) -> u8 {
+        match item {
+            ItemRef::Box(name)
+            | ItemRef::BoxLabel(name)
+            | ItemRef::BoxNote(name)
+            | ItemRef::Row(name, ..) => self.boxes.get(name).copied().unwrap_or(1),
+            ItemRef::Edge(n)
+            | ItemRef::EdgeLabel(n)
+            | ItemRef::EndLabel(n, _)
+            | ItemRef::EdgeMark(n) => self.edges.get(*n).copied().unwrap_or(1),
+            ItemRef::Figure | ItemRef::Chart(..) | ItemRef::Step(_) | ItemRef::Sequence => 1,
+        }
+    }
 }
 
 /// A figure whose structure holds ([source and kit RFC, "Rules of the format"]).
@@ -935,6 +975,48 @@ impl Figure {
             | ItemRef::Chart(..)
             | ItemRef::Sequence => item.to_string(),
         }
+    }
+
+    /// The frame each box and edge is first in ([frames RFC]); `None` if the figure states no
+    /// `reveal`, and so is one picture. What a box holds is no earlier than the box, and an edge
+    /// no earlier than both its ends, whatever they state.
+    ///
+    /// [frames RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-frames.md
+    #[must_use]
+    pub fn frames(&self) -> Option<Frames> {
+        let stated = self.parts.boxes.iter().any(|b| b.reveal.is_some())
+            || self.parts.edges.iter().any(|e| e.reveal.is_some());
+        if !stated {
+            return None;
+        }
+        let own = |name: &Name| {
+            let decl = self.index.get(name).and_then(|&n| self.parts.boxes.get(n));
+            decl.and_then(|b| b.reveal.as_ref()).map_or(1, |r| r.value)
+        };
+        let boxes: BTreeMap<Name, u8> = self
+            .parts
+            .boxes
+            .iter()
+            .map(|decl| {
+                let name = &decl.name.value;
+                let holders =
+                    std::iter::successors(self.parents.get(name), |of| self.parents.get(*of));
+                // Containers are never deeper than the boxes there are.
+                let most = holders.take(self.parts.boxes.len()).map(own).max();
+                (name.clone(), own(name).max(most.unwrap_or(1)))
+            })
+            .collect();
+        let edges = self
+            .parts
+            .edges
+            .iter()
+            .map(|edge| {
+                let of = |name: &Name| boxes.get(name).copied().unwrap_or(1);
+                let own = edge.reveal.as_ref().map_or(1, |r| r.value);
+                own.max(of(&edge.from.value)).max(of(&edge.to.value))
+            })
+            .collect();
+        Some(Frames { boxes, edges })
     }
 
     /// Where the source states edge `n`: its table `edge[n]`, or the table of the box whose row

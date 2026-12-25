@@ -14,8 +14,11 @@ pub fn render(report: &Report) -> String {
         format!(", canvas {width} x {height}")
     });
     let excused = excused_count(counts.excused);
+    let frames = report
+        .frames()
+        .map_or_else(String::new, |frames| format!(", {} frame(s)", frames.len()));
     let head = format!(
-        "{}: {verdict}, {} error(s), {} warning(s){excused}{canvas}\n",
+        "{}: {verdict}, {} error(s), {} warning(s){excused}{frames}{canvas}\n",
         report.figure(),
         counts.error,
         counts.warning
