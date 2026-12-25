@@ -112,6 +112,31 @@ fn a_picture_of_any_width_is_checked_on_its_pixels() {
     }
 }
 
+/// Two pictures that once did not snap: the line over a branch left its frame, and the lines at
+/// the foot left their area.
+#[test]
+fn lines_at_the_sides_and_the_foot_stay_in_on_whole_pixels() {
+    let lending = include_str!("../../../gallery/showcase/lending.toml");
+    let foot = "[figure]\nalt = \"a\"\n[sequence]\nlifelines = [\"a\", \"b\", \"c\"]\nsteps = '''\n\
+                gap: which are free?\nc -> b: which are free?\n\
+                b --> c: hold a deposit until Monday\n\
+                c -> b: check number seven against the ledger\n\
+                gap: check number seven against the ledger\nb -> c: ask\nb --> c: the answer\n\
+                a ->+ a: the answer\na -->- a: the answer\n'''\n";
+    for (source, asked) in [(lending, 830), (foot, 446)] {
+        let options = Options {
+            theme: "light",
+            want: Want::Png {
+                width: Some(asked),
+                scale: 1,
+            },
+            geometry: false,
+        };
+        let outcome = run("f.toml", source.as_bytes(), None, &options);
+        assert!(outcome.report.ok(), "{asked}: {:?}", said(&outcome));
+    }
+}
+
 #[test]
 fn a_sequence_has_no_drawing_plan_yet() {
     let source = format!("{HEAD}steps = '''\na -> b: x\n'''\n");

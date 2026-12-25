@@ -26,6 +26,9 @@ const PLAIN_DASH: (i32, i32) = (5 * 1024, 4 * 1024);
 
 /// How much wider the area of the sequence is than what it holds, on each side.
 const SLACK: i32 = 2 * 1024;
+/// Between the line over a branch and the sides of its frame: on whole pixels too, the line stays
+/// inside the border.
+const ELSE_INSET: i32 = 3 * 1024;
 /// How often the gaps are widened for the sides of frames and notes.
 const ROUNDS: usize = 16;
 /// How far a bar is drawn past where it is cut: its end line and round corners.
@@ -833,8 +836,8 @@ pub(crate) fn paint(
                 };
                 sheet.rule(
                     item,
-                    point(add(frame.rect.x0, 2048)),
-                    point(sub(frame.rect.x1, 2048)),
+                    point(add(frame.rect.x0, ELSE_INSET)),
+                    point(sub(frame.rect.x1, ELSE_INSET)),
                     quiet,
                     0,
                     Some(dash),
@@ -880,24 +883,26 @@ pub(crate) fn paint(
         sheet.text(words, centre, up, color.text, Some(item), None, what);
     }
 
-    // A little wider than what is in it, so that words at its side stay in it on whole pixels.
+    // A line's ink reaches half its width past its end.
+    let end = add(laid.bottom, 1024);
+    let canvas = Rect {
+        x0: 0,
+        y0: 0,
+        x1: up_to(add(far, margin.right)),
+        y1: up_to(add(end, margin.bottom)),
+    };
+    // The area is a little larger than what is in it, within the canvas, so that words and lines
+    // at its sides stay in it on whole pixels.
     let area = Rect {
         x0: sub(margin.left, SLACK).max(0),
         y0: top,
-        x1: add(laid.right, SLACK),
-        // A line's ink reaches half its width past its end.
-        y1: add(laid.bottom, 1024),
+        x1: add(laid.right, SLACK).min(canvas.x1),
+        y1: add(end, SLACK).min(canvas.y1),
     };
     if let Some(item) = sheet.items.get_mut(AREA) {
         item.rect = area;
         item.slot = area;
     }
-    let canvas = Rect {
-        x0: 0,
-        y0: 0,
-        x1: up_to(add(far, margin.right)),
-        y1: up_to(add(area.y1, margin.bottom)),
-    };
     if canvas.x1 > CANVAS_LIMIT || canvas.y1 > CANVAS_LIMIT {
         return Err(too_large(figure));
     }

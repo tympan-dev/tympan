@@ -40,6 +40,8 @@ const TOUCH: f64 = 0.001;
 
 /// A figure with its identity: who each entry of the drawing belongs to.
 pub struct Subject {
+    /// Pixels of the picture to a unit of the figure.
+    scale: f64,
     pub figure: Figure,
     pub placed: Placed,
     /// For what a colour's name is drawn as.
@@ -69,6 +71,7 @@ impl Subject {
         };
         let placed = tympan_engine::outlines::dressed(&figure, &kit, placed);
         Some(Subject {
+            scale: 1.0,
             figure,
             placed,
             kit,
@@ -525,6 +528,7 @@ pub fn detect_snapped_in(source: &[u8], width: u32, files: &dyn KitFiles) -> Opt
     scene.canvas.y1 = on_grid.height;
     let items = subject.placed.items().clone();
     let subject = Subject {
+        scale: f64::from(across) * 1024.0 / f64::from(drawing.width),
         figure: subject.figure,
         placed: Placed::new(scene, items, on_grid).expect("the same items"),
         kit: subject.kit,
@@ -1187,10 +1191,8 @@ fn panels(
     let Some(sequence) = subject.figure.sequence() else {
         return;
     };
-    // In the pixels of the picture, as the drawing is.
-    let margin = f64::from(subject.kit.sequence.margin) / 1024.0
-        * f64::from(subject.placed.drawing().width)
-        / f64::from(subject.placed.scene().canvas.x1);
+    // In the pixels of the picture, half a pixel of a snapped line allowed.
+    let margin = f64::from(subject.kit.sequence.margin) / 1024.0 * subject.scale;
     let opens = sequence
         .steps
         .iter()
