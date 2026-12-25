@@ -80,9 +80,8 @@ changes against before.toml:
   unmoved: 3 other(s)
 ```
 
-Series are matched by `column` and rows by their `x`. Each version reads the data file beside it: to compare data, keep
-the old figure and its data file together in a folder of their own. Where both name one file, the comparison says so,
-since what the file held before is not known.
+Series are matched by `column` and rows by their `x`. Each version reads the data file beside it: to compare data, keep the old figure and its
+data file together in a folder of their own. Where both name one file, the comparison says so, since what the file held before is not known.
 
 ## Bar charts
 
