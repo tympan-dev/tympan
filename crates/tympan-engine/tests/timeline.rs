@@ -363,6 +363,25 @@ fn a_name_wider_than_the_chart_is_refused_with_a_break_that_was_tried() {
 }
 
 #[test]
+fn names_that_stand_in_each_others_way_are_all_named_and_a_tried_fix_breaks_them() {
+    // Each is too wide to stand outside the two lines.
+    let long = "a name of some length for one of two days that lie close to each other here";
+    let body = format!(
+        "{DAYS}size = [600, 300]\n{ONE}lines = [{{ x = \"2027-03-05\", label = \"{long}\" }}, {{ x = \
+         \"2027-03-06\", label = \"{long}\" }}]\n"
+    );
+    let outcome = checked(&body);
+    let said = said(&outcome);
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(
+        said.iter().all(|d| d.starts_with("G004 The name")),
+        "{said:?}"
+    );
+    let found = outcome.report.diagnostics();
+    assert!(found.iter().any(|d| !d.fixes.is_empty()), "{found:?}");
+}
+
+#[test]
 fn lines_too_close_to_tell_apart_are_warned_of_and_a_line_on_the_edge_of_a_band_is_not() {
     let wide = "lanes = [\"a\"]\nx = { from = \"2027\", to = \"2029\" }\n";
     let warned = |rest: &str| -> Vec<String> {

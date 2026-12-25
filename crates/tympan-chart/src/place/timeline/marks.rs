@@ -29,6 +29,8 @@ const BESIDE: i32 = 5 * U;
 const PAST: i32 = 4 * U;
 /// Between the names and the lanes.
 const OVER: i32 = 4 * U;
+/// The most names said to have no place.
+const SHOWN: usize = 6;
 /// How often every name is tried at each of its places.
 const TURNS: usize = 3;
 
@@ -157,9 +159,14 @@ impl Marks {
         if !lost.is_empty() {
             return Err(lost);
         }
-        marks.arrange().map_err(|what| {
+        marks.arrange().map_err(|left| {
             let why = "the lines and names on both sides of it leave none";
-            vec![no_place(figure, timeline, what, why)]
+            let all = left.into_iter();
+            let mut all: Vec<Diagnostic> = all
+                .map(|what| no_place(figure, timeline, what, why))
+                .collect();
+            figure.keep_most(&mut all, SHOWN);
+            all
         })?;
         Ok(marks)
     }
@@ -180,8 +187,8 @@ impl Marks {
         self.lines.iter().any(|line| line.x.abs_diff(x) < near)
     }
 
-    /// Gives every name its place and row, or says which name finds none.
-    fn arrange(&mut self) -> Result<(), ChartPart> {
+    /// Gives every name its place and row, or says which names find none.
+    fn arrange(&mut self) -> Result<(), Vec<ChartPart>> {
         let count = self.labels.len();
         // All centred, all right of their lines, all left; a name with no room at one side of
         // its line stands at the other.
@@ -239,10 +246,19 @@ impl Marks {
         let Some((_, chosen, rows)) = best else {
             return Ok(());
         };
+        // Each is in the way of another, so all are named: a fix may have to break more than one.
+        let left: Vec<ChartPart> = self
+            .labels
+            .iter()
+            .zip(&rows)
+            .filter(|(_, row)| row.is_none())
+            .map(|(one, _)| one.what)
+            .collect();
+        if !left.is_empty() {
+            return Err(left);
+        }
         for ((one, place), row) in self.labels.iter_mut().zip(chosen).zip(rows) {
-            let Some(row) = row else {
-                return Err(one.what);
-            };
+            let row = row.unwrap_or(0);
             one.at = (place, row);
             if self.rows.len() <= row {
                 self.rows.resize(row.saturating_add(1), 0);
