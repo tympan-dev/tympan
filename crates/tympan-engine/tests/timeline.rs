@@ -789,6 +789,6 @@ fn the_fixture_of_an_arrow_of_many_corners_is_drawn_and_warned_of() {
     let said = said(&outcome);
     assert!(outcome.artifact.is_some(), "{said:?}");
     assert_eq!(said.len(), 1, "{said:?}");
-    let start = "W021 The arrow from 'rules' to 'parts' turns 5 corners";
+    let start = "W021 The arrow from 'i1' to 'i2' turns 5 corners";
     assert!(said[0].starts_with(start), "{said:?}");
 }
