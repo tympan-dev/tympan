@@ -29,6 +29,9 @@ const CORNER: i32 = 4 * U;
 const LAST: i32 = 6 * U;
 /// How many orders the arrows are placed in before a plan is refused.
 const ROUNDS: u32 = 4;
+/// The paper between an arrow's corners or head and what they pass: a unit, as the check asks,
+/// and one more for what snapping to pixels moves.
+const CLOSE: i32 = 2 * U;
 /// The head of an edge that states none.
 const HEAD: (i32, i32) = (6 * U, 6 * U);
 
@@ -511,6 +514,26 @@ pub(super) fn meets(a: Rect, b: Rect, air: i32) -> bool {
         && b.y0 < a.y1.saturating_add(air)
 }
 
+/// The first of `turns` that touches a leg of `points` which is neither its first, where the
+/// two leave as one, nor its last, where they arrive as one.
+fn off_end(
+    points: &[Point],
+    turns: &[Rect],
+    (out, into): (bool, bool),
+    width: i32,
+) -> Option<Rect> {
+    let legs = points.len().saturating_sub(1);
+    turns.iter().copied().find(|&turn| {
+        points.windows(2).enumerate().any(|(i, leg)| match leg {
+            [p, q] => {
+                let shared = (out && i == 0) || (into && i.saturating_add(1) == legs);
+                !shared && meets(strip(*p, *q, width, (false, false)), turn, U)
+            }
+            _ => false,
+        })
+    })
+}
+
 /// Where a corner of `path` comes near a corner of `theirs` that is not the same corner.
 fn corners_apart(path: &[Point], theirs: &[Point], radius: i32) -> Option<Rect> {
     let near = radius.saturating_mul(2).unsigned_abs();
@@ -619,13 +642,13 @@ fn obstacle(
         let near = |points: &[Point], head: Option<Rect>| {
             head.is_some_and(|head| {
                 points.windows(2).any(|leg| match leg {
-                    [p, q] => meets(strip(*p, *q, width, (true, true)), head, U),
+                    [p, q] => meets(strip(*p, *q, width, (true, true)), head, CLOSE),
                     _ => false,
                 })
             })
         };
         if let (Some(mine), Some(theirs)) = (mine, theirs)
-            && meets(mine, theirs, U)
+            && meets(mine, theirs, CLOSE)
         {
             return Some((usize::MAX, theirs));
         }
@@ -642,14 +665,14 @@ fn obstacle(
     if let Some(head) = mine {
         for (n, item) in sheet.items.iter().enumerate().skip(1) {
             let words = item.role == Role::Label || (item.role == Role::Box && n != b.index);
-            if words && meets(head, item.rect, U) {
+            if words && meets(head, item.rect, CLOSE) {
                 return Some((n, head));
             }
         }
     }
     for (n, item) in sheet.items.iter().enumerate().skip(1) {
         let kept = matches!(item.role, Role::Box | Role::Label);
-        if kept && let Some(&turn) = turns.iter().find(|&&turn| meets(turn, item.rect, U)) {
+        if kept && let Some(&turn) = turns.iter().find(|&&turn| meets(turn, item.rect, CLOSE)) {
             return Some((n, turn));
         }
     }
@@ -659,7 +682,15 @@ fn obstacle(
         if joined {
             // One line with them, it may turn off theirs or share a corner whole; it may not
             // round a corner of its own where theirs rounds another.
-            if let Some(spot) = corners_apart(path, &way.points, shape.corner) {
+            // Nor may a corner of one touch a leg of the other that is not at the end they
+            // share.
+            let out = way.from == from && way.points.first() == path.first();
+            let into = way.to == to && way.points.last() == path.last();
+            let theirs = rounds(&way.points, shape);
+            let spot = corners_apart(path, &way.points, shape.corner)
+                .or_else(|| off_end(&way.points, &turns, (out, into), width))
+                .or_else(|| off_end(path, &theirs, (out, into), width));
+            if let Some(spot) = spot {
                 return Some((usize::MAX, spot));
             }
             continue;
@@ -668,7 +699,7 @@ fn obstacle(
         let on = |points: &[Point], turns: &[Rect]| {
             turns.iter().copied().find(|&turn| {
                 points.windows(2).any(|leg| match leg {
-                    [p, q] => meets(strip(*p, *q, width, (false, false)), turn, U),
+                    [p, q] => meets(strip(*p, *q, width, (false, false)), turn, CLOSE),
                     _ => false,
                 })
             })
@@ -676,16 +707,16 @@ fn obstacle(
         let both = turns
             .iter()
             .copied()
-            .find(|&a| theirs.iter().any(|&b| meets(a, b, U)));
+            .find(|&a| theirs.iter().any(|&b| meets(a, b, CLOSE)));
         let tip = head(&way.points, length, across);
         let capped = turns
             .iter()
             .copied()
-            .find(|&a| tip.is_some_and(|b| meets(a, b, U)));
+            .find(|&a| tip.is_some_and(|b| meets(a, b, CLOSE)));
         let capping = theirs
             .iter()
             .copied()
-            .find(|&a| mine.is_some_and(|b| meets(a, b, U)));
+            .find(|&a| mine.is_some_and(|b| meets(a, b, CLOSE)));
         let spot = both
             .or(capped)
             .or(capping)
