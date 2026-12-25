@@ -33,8 +33,9 @@ on Linux x86_64 only.
   milestone on a time axis, with the words inside a bar or beside it, and S031 for an item whose
   dates, as written, are over before what it comes `after` ends. A kit sizes it in `[timeline]`.
   `after` draws an arrow from the earlier item to the later one; an arrow with no way is G018.
-  Reference lines and bands are not drawn yet, and a timeline with `lines` or `bands` is refused
-  (S003)
+  `lines` marks a day down all lanes with a dashed line and `bands` tints a stretch of time behind
+  them, each named above the lanes: names that would meet stand to either side or in another row,
+  and one with no place is G004 with a tried fix. W007 warns of two too close to tell apart
   ([#326](https://github.com/tympan-dev/tympan/issues/326)).
 - Proved: the test behind G011 for a printed page is now in the kernel, and `print_size_exact`
   says it decides `em * width_mm * 720 >= min_pt * canvas * 254` exactly, for every input. No

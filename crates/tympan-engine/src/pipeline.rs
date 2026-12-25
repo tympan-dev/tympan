@@ -945,6 +945,10 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
             placed.drawing(),
         ));
     }
+    if let Some(timeline) = figure.timeline() {
+        let drawing = placed.drawing();
+        found.extend(tympan_chart::timeline_findings(figure, timeline, drawing));
+    }
     Judged {
         placed: Some(placed),
         found,
