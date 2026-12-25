@@ -1,0 +1,26 @@
+[figure]
+alt = "The clerk sends to the store room and to one shelf in it."
+areas = """
+store
+clerk
+"""
+
+[box.store]
+label = "Store room"
+areas = "shelf"
+
+[box.shelf]
+label = "Shelf"
+
+[box.clerk]
+label = "Clerk"
+
+[[edge]]
+from = "clerk"
+to = "store"
+trunk = "t"
+
+[[edge]]
+from = "clerk"
+to = "shelf"
+trunk = "t"

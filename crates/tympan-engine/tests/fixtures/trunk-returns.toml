@@ -1,0 +1,27 @@
+[figure]
+areas = """
+a . . b
+d . . .
+. . . c
+"""
+
+[box.a]
+label = "Intake"
+[box.b]
+label = "Review"
+[box.c]
+label = "Archive"
+[box.d]
+label = "Notes"
+
+[[edge]]
+from = "a"
+to = "b"
+via = [[150, 53], [220, 53]]
+trunk = "t"
+
+[[edge]]
+from = "a"
+to = "c"
+via = [[150, 53], [150, 106], [220, 106], [220, 53], [256, 53], [256, 134], [300, 134]]
+trunk = "t"

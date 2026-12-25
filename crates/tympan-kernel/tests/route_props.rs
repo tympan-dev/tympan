@@ -232,8 +232,140 @@ fn ends(scene: &Scene, edge: Edge) -> (bool, bool) {
     }
 }
 
-fn share_trunk(a: Edge, b: Edge) -> bool {
+/// Whether two edges ask for one trunk and share a box at one end.
+fn one_trunk(a: Edge, b: Edge) -> bool {
     a.trunk.is_some() && a.trunk == b.trunk && (a.from == b.from || a.to == b.to)
+}
+
+/// The segments of an edge, from the end asked for.
+fn legs(edge: Edge, from_start: bool) -> Vec<usize> {
+    let mut run: Vec<usize> = (edge.first..edge.first + edge.count).collect();
+    if !from_start {
+        run.reverse();
+    }
+    run
+}
+
+/// Whether every cell of `inner` is one of `outer`'s.
+fn covers(outer: Rect, inner: Rect) -> bool {
+    outer.x0 <= inner.x0 && outer.y0 <= inner.y0 && inner.x1 <= outer.x1 && inner.y1 <= outer.y1
+}
+
+/// The pairs of segments, of `a` and of `b`, that run as one line from the given end.
+fn as_one(scene: &Scene, a: Edge, b: Edge, from_start: bool) -> Vec<(usize, usize)> {
+    let shared = if from_start {
+        a.from == b.from
+    } else {
+        a.to == b.to
+    };
+    let (one, two) = (legs(a, from_start), legs(b, from_start));
+    let at = |n: usize| scene.items[n].rect;
+    let held = |x: usize, y: usize| covers(at(x), at(y));
+    let same = one
+        .iter()
+        .zip(&two)
+        .take_while(|&(&x, &y)| held(x, y) && held(y, x))
+        .count();
+    let one_port = held(one[0], two[0]) || held(two[0], one[0]);
+    if !shared || (same == 0 && !one_port) {
+        return Vec::new();
+    }
+    let mut pairs = Vec::new();
+    for &x in one.iter().take(same + 1) {
+        for &y in two.iter().take(same + 1) {
+            pairs.push((x, y));
+        }
+    }
+    if let (Some(&x), Some(&y)) = (one.get(same), two.get(same)) {
+        if held(y, x) {
+            pairs.extend(one.get(same + 1).map(|&next| (next, y)));
+        }
+        if held(x, y) {
+            pairs.extend(two.get(same + 1).map(|&next| (x, next)));
+        }
+    }
+    pairs
+}
+
+/// The segments an item stands on: itself, or the first and last one a mark meets.
+fn stands_on(scene: &Scene, i: usize) -> Vec<usize> {
+    let item = scene.items[i];
+    if item.role == Role::Segment {
+        return vec![i];
+    }
+    let edge = scene.edges[item.edge.unwrap()];
+    let met: Vec<usize> = legs(edge, true)
+        .into_iter()
+        .filter(|&s| common(cells(item.rect), cells(scene.items[s].rect)).is_some())
+        .collect();
+    met.first().into_iter().chain(met.last()).copied().collect()
+}
+
+/// Whether item `i` is the head of its edge at the given end.
+fn head_at(scene: &Scene, i: usize, from_start: bool) -> bool {
+    let item = scene.items[i];
+    let edge = scene.edges[item.edge.unwrap()];
+    let (leg, boxed) = if from_start {
+        (edge.first, edge.from)
+    } else {
+        (edge.first + edge.count - 1, edge.to)
+    };
+    item.role == Role::Mark
+        && common(cells(item.rect), cells(scene.items[leg].rect)).is_some()
+        && nearer(cells(item.rect), cells(scene.items[boxed].rect), 1).is_some()
+}
+
+/// Whether items `i` and `j` are where two edges of one trunk run as one line.
+fn share_trunk(scene: &Scene, i: usize, j: usize) -> bool {
+    let (x, y) = (scene.items[i], scene.items[j]);
+    let (a, b) = (scene.edges[x.edge.unwrap()], scene.edges[y.edge.unwrap()]);
+    if a.trunk.is_none() || a.trunk != b.trunk {
+        return false;
+    }
+    let is_head = |k: usize| head_at(scene, k, true) || head_at(scene, k, false);
+    let port = |from_start| !as_one(scene, a, b, from_start).is_empty();
+    let same = x.rect == y.rect;
+    // A head of `m`, against what item `other` of `theirs` stands on.
+    let head_over = |m: usize, mine: Edge, other: usize, theirs: Edge| {
+        let on = stands_on(scene, other);
+        let within = |from_start: bool| {
+            let run = as_one(scene, theirs, mine, from_start);
+            let p = legs(theirs, from_start)
+                .iter()
+                .zip(legs(mine, from_start))
+                .take_while(|&(&s, t)| scene.items[s].rect == scene.items[t].rect)
+                .count();
+            !run.is_empty()
+                && on
+                    .iter()
+                    .all(|&s| legs(theirs, from_start).iter().take(p + 1).any(|&t| t == s))
+        };
+        let arriving = head_at(scene, m, false) && within(false);
+        let twin = (0..scene.items.len()).any(|k| {
+            let other_mark = scene.items[k];
+            other_mark.role == Role::Mark
+                && other_mark.edge == scene.items[other].edge
+                && other_mark.rect == scene.items[m].rect
+        });
+        !on.is_empty() && (arriving || (twin && within(true)))
+    };
+    match (is_head(i), is_head(j)) {
+        (true, true) => {
+            (same && (port(true) || port(false)))
+                || (port(false) && head_at(scene, i, false) && head_at(scene, j, false))
+        }
+        (true, false) => head_over(i, a, j, b),
+        (false, true) => head_over(j, b, i, a),
+        (false, false) => {
+            let pairs: Vec<_> = [as_one(scene, a, b, true), as_one(scene, a, b, false)].concat();
+            let (one, two) = (stands_on(scene, i), stands_on(scene, j));
+            !one.is_empty()
+                && !two.is_empty()
+                && one
+                    .iter()
+                    .all(|&s| two.iter().all(|&t| pairs.contains(&(s, t))))
+        }
+    }
 }
 
 fn painted(item: &Item) -> bool {
@@ -302,7 +434,7 @@ fn violations(scene: &Scene) -> Vec<Row> {
                         && (crosses(item.rect, other.rect) || crosses(other.rect, item.rect));
                     if i < j
                         && e != f
-                        && !share_trunk(edge, scene.edges[f])
+                        && !share_trunk(scene, i, j)
                         && !crossing
                         && let Some((dx, dy)) = nearer(ink, cells(other.rect), 1)
                     {
@@ -732,6 +864,18 @@ fn generate(random: &mut Random) -> Scene {
                     first: items.len(),
                     ..prior
                 });
+                let mut copied = copied;
+                if random.one_in(2) {
+                    let k = random.below(copied.len());
+                    let mut rect = copied[k].rect;
+                    if rect.x1 - rect.x0 > rect.y1 - rect.y0 {
+                        rect.x1 += random.within(1, 4);
+                    } else {
+                        rect.y1 += random.within(1, 4);
+                    }
+                    copied[k].rect = rect;
+                    copied[k].slot = rect;
+                }
                 items.extend(copied);
                 continue;
             }
@@ -912,7 +1056,7 @@ fn tally(
         edges
             .iter()
             .enumerate()
-            .any(|(e, a)| edges[..e].iter().any(|b| share_trunk(*a, *b))),
+            .any(|(e, a)| edges[..e].iter().any(|b| one_trunk(*a, *b))),
     );
     reached.nested += u32::from(
         edges
