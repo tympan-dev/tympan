@@ -428,3 +428,44 @@ fn plans_that_once_ran_an_arrow_through_a_bar_are_drawn() {
         assert!(outcome.artifact.is_some(), "{:?}", said(&outcome));
     }
 }
+
+/// A kit whose neutral line is too pale to be seen, in both themes.
+struct Pale;
+
+impl tympan_engine::KitFiles for Pale {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let kit = "kit = 1\nname = \"pale\"\nextends = \"tympan\"\n\
+                   [theme.light.color.neutral]\nline = \"#eceef2\"\n\
+                   [theme.dark.color.neutral]\nline = \"#22252c\"\n";
+        (path == "kit.toml").then(|| kit.as_bytes().to_vec())
+    }
+}
+
+#[test]
+fn an_arrow_stands_against_the_paper_as_a_line_must() {
+    let body = format!(
+        "{WEEKS}spans = [\n  {{ id = \"one\", lane = \"a\", label = \"one\", from = \"2027-03-01\", \
+         to = \"2027-03-07\" }},\n  {{ lane = \"a\", label = \"two\", from = \"2027-03-10\", to = \
+         \"2027-03-14\", after = \"one\" }},\n]\n"
+    );
+    let figure = tympan_source::parse("f.toml", source(&body).as_bytes()).expect("parses");
+    let timeline = figure.timeline().expect("a timeline");
+    for theme in ["light", "dark"] {
+        let built_in = tympan_kit::builtin(theme).expect("a kit");
+        let pale = tympan_kit::resolve(&Pale, theme).expect("a kit");
+        let drawn = |kit: &tympan_model::kit::Kit| {
+            let fonts = tympan_text::Fonts::new(&kit.fonts);
+            let placed =
+                tympan_chart::place_timeline(&figure, timeline, kit, &fonts).expect("placed");
+            let mut colors = placed.drawing().ops.iter().filter_map(|op| match &op.kind {
+                OpKind::Route { color, .. } => Some(*color),
+                _ => None,
+            });
+            colors.next().expect("an arrow")
+        };
+        let stands = tympan_model::contrast::ratio(drawn(&built_in), built_in.paper);
+        assert!(stands >= 300, "{theme}: {stands}");
+        // Where no mix of a line with the paper stands, the line is drawn as the kit gives it.
+        assert_eq!(drawn(&pale), pale.neutral.line, "{theme}");
+    }
+}

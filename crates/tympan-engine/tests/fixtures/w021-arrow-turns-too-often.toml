@@ -1,0 +1,14 @@
+[figure]
+title = "Plan"
+alt = "A plan."
+
+[chart.c]
+kind = "timeline"
+lanes = ["yard", "shed"]
+spans = [
+  { id = "rules", lane = "yard", label = "Write rules", from = "2027-03-06", to = "2027-03-10" },
+  { id = "survey", lane = "yard", label = "Survey", from = "2027-03-26", to = "2027-04-08" },
+  { id = "parts", lane = "yard", label = "Order parts", from = "2027-04-10", to = "2027-04-12", after = "rules" },
+  { lane = "shed", label = "Plan the layout", from = "2027-08-01", to = "2027-08-21" },
+  { lane = "shed", label = "Survey", from = "2027-06-15", to = "2027-06-28" },
+]

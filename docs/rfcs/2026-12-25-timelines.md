@@ -144,8 +144,8 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   dates, so that one stretch of work and the next stand in one row with the gap between them.
   A span too short for the axis to show keeps a bar 8 units wide, centred on the stretch. The
   dates are exact in the report; a diamond is centred on its date.
-- **Arrows.** In one row, straight from end to beginning. Otherwise the first of these that is
-  clear of every other bar, label and arrow, in this order:
+- **Arrows.** In one row, straight from end to beginning. Otherwise the first fixed form that
+  is clear of every bar, label and arrow and runs along no rule, in this order:
   1. An L: from the lower or upper side of the earlier item, at eight units before its end, its
      middle, or eight units after its beginning, then level into the beginning of the later one.
   2. Straight down or up, where one item stands over the other.
@@ -154,11 +154,37 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
      below. Without it this RFC's own figure has no way from "learn" to the first sale: the words
      of "learn" stand right of its bar, in the way of the only L that could reach.
 
+  An arrow with no clear form is searched for, over the lattice the diagram's router searches
+  (the search is in `tympan-model`), from the earlier item's right end, top or bottom into the
+  later one's left, top or bottom. A corner costs 120 units of length and a crossing 48: a bend
+  must save a visible detour to be worth it, and a long way round costs the eye more than a
+  crossing, which W001 names.
+
   All the corners of one arrow have one radius, what its shortest leg allows. A leg after a
   corner holds the corner and the head, so that two arrows into one item join well before the
-  head. Arrows are 1.5 units wide (the kit's `[timeline] arrow`), with four fifths of a
-  diagram's head, in the neutral colour mixed with the paper. If no form is clear the arrow has
-  no way: G018, naming what stands in the most direct one.
+  head. Arrows out of one item share their first stretch and into one item their last. No arrow
+  runs along a lane rule or the axis, where it would read as one: a leg beside a rule keeps from
+  it what it keeps from a bar, and crossing is fine. Arrows are 1.5 units wide (the kit's
+  `[timeline] arrow`), with four fifths of a diagram's head, in the lightest mix of the neutral
+  line and the paper, from seven tenths up, that keeps 3:1 against the paper, and else the line.
+- **Order, and ties.** Arrows are placed in the order their later items are written, and each
+  item's `after` as written; all the fixed forms are tried before any search. An arrow that found
+  no way is placed before the others and the whole is laid again, at most four times. Among equal
+  paths the lattice takes the first of its fixed order of positions and headings. Nothing
+  iterates a map, so the same source gives the same figure.
+- **Room.** Where an arrow finds no way, first the words beside an item an arrow leaves or comes
+  to stand 10 units off it, then the lanes it runs between take more room between rows and above
+  and below them, in two steps; an arrow is never squeezed under its clearance. For an arrow of
+  more than four corners, the words its most direct form runs into are turned to the other side
+  of their item, where they fit, and kept there if the figure's corners go down in all; at most
+  eight such tries.
+- **Bound.** All the searches of one figure share 8 million lattice states; when they are spent,
+  an arrow still without a way is G018, as one that has none. A search looks only at what stands
+  within 96 units of its two ends along the axis.
+- **No way, and too many corners.** G018 names the arrow and what stands in its most direct way.
+  An arrow of more than four corners is drawn and warned of, W021: at five the eye loses it. For
+  both, and for words with no place, a figure of at most 60 items is tried a quarter and a half
+  wider and with neighbouring lanes swapped, and the first that clears them is offered.
 - **The axis** is at the bottom with calendar ticks, as on a line chart, and a light line up
   from every tick, since here time is what a reader reads off. A light rule parts the lanes.
   Lane names stand at the left, as a lying bar chart names its categories.
@@ -183,7 +209,7 @@ its number of rows, and `"labels_outside"`, the items whose words did not fit th
 `[[allow]]` names an item by its id (`move.second`), its label (`move.second.label`) and an
 arrow by both ends (`move.first>move.second`).
 
-New codes: the S code and the G code above. S016 past 24 lanes, 400 items or 400 arrows, which keeps a scene
+New codes: the S code, the G code and W021 above. S016 past 24 lanes, 400 items or 400 arrows, which keeps a scene
 inside the kernel's 4,096 items. Warnings: the size warnings W005 and W014 as for any figure;
 W001 where two arrows cross.
 
@@ -241,8 +267,9 @@ not broken under words; an item past a stated axis drawn up to the edge.
   padding (6).
 - `tympan-engine`: dispatch, the report, `--before`, the codes. `tympan-export`: unchanged; a bar
   is a rounded rectangle and a diamond a polygon, both drawn today.
-- `tympan-kernel`, `tympan-layout`: unchanged. Arrows do not use the diagram's router: their
-  three places are tried in order by the stage.
+- `tympan-kernel`: unchanged. `tympan-layout`'s lattice search moved to `tympan-model`, byte for
+  byte the same in diagrams, so that both stages use it; the timeline does not use the router
+  around it.
 
 ## Compatibility and reversibility
 
@@ -268,6 +295,12 @@ read: "to the twelfth" includes the twelfth.
   be drawn a day, a month or a year short of what its author wrote.
 - **Arrows with `from` and `to` as `[[edge]]` tables.** `after` on the later item says the same
   in a word, and puts the claim where its check is.
+- **Fixed forms only, and no search**, as first accepted. On random plans of 10 to 30 items with
+  most items after another, a third of the plans were refused.
+- **Refuse an arrow of too many corners.** A plan whose dates and words leave no better way
+  would not be drawn at all; a warning says it and lets the author decide.
+- **A corner costing 400 units.** Arrows over four corners go from 9.0 to 8.3 % at medium
+  density, and some plans gain loops round their items; not taken.
 - **Leave it.** Plans stay on another tool, unchecked.
 
 What would change the choice of home: timelines that want something no chart has and charts
@@ -315,3 +348,13 @@ None.
   (S003): a report never says `ok` for a picture that leaves part of its source out.
 - 2026-12-25: Arrows. The Z is a third form beside the L and the entry from above or below, for
   an earlier item whose own words stand in the way. Arrows are lighter than a diagram's edges.
+- 2026-12-25: The search, accepted under the owner's delegation. "Tympan does not search further"
+  is withdrawn: fixed forms first, then the lattice search, room, words turned and W021, as
+  above. Measured on 200 random plans of 10 to 30 items in 3 to 6 lanes, at three densities (a
+  third of the items after another; most after one; all after one, a quarter after two), with
+  the fixed forms alone 33 % of the medium ones were refused; with the search 0, 4 and 20 %.
+  Of the arrows drawn 7.0, 9.0 and 7.7 % turn more than four corners, the mean is 2.1 corners,
+  a plan has 1.2, 6.2 and 11.2 crossings, and no leg lies on a rule. Before the rule about rules
+  one leg in six did; keeping it off them costs 1.5 % of the medium plans, which are refused.
+  Moving one date by a day changes about one arrow in seven of the plan. A check of 324 arrows
+  takes about 4 s and of 159 about 2 s on a busy 32-thread machine.
