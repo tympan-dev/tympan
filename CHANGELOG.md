@@ -7,6 +7,9 @@ on Linux x86_64 only.
 
 ### Added
 
+- Where edges of one `trunk` find no way, or meet, and the figure draws with no error as separate
+  lines, taking that `trunk`'s keys out is offered as a tried fix, after the best fix that keeps it
+  ([#350](https://github.com/tympan-dev/tympan/issues/350)).
 - A box takes `border = "dashed"`, `"dotted"` or `"thick"`, whatever its shape, also a container or a
   table: for what is planned, a looser grouping, or the one box that matters. Dashes are fitted to
   each side, corners are solid, and a line never ends in a gap. A kit restates them or adds its own
