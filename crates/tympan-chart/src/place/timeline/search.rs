@@ -12,7 +12,7 @@ use super::arrows::{CROSSED, End, IN, Shape, Way, head, meets, strip};
 
 /// The states one figure's searches may take up between them, in all its placements. An arrow past it has no way, and the
 /// figure is refused by name rather than searched for longer.
-pub(super) const STEPS: usize = 4_000_000;
+pub(super) const STEPS: usize = 8_000_000;
 /// A corner costs as much as this length of line, and a crossing as much as that: a corner is
 /// saved by going a little further, never by going round the chart.
 const COSTS: Costs = Costs {
@@ -28,7 +28,7 @@ const PLACES: i32 = 3;
 /// Lines closer together than this make corners too tight to read.
 const APART: u32 = 4 * 1024;
 /// How far before and after its two items an arrow is first looked for.
-const AROUND: i32 = 160 * U;
+const AROUND: i32 = 96 * U;
 /// Right, down, left, up.
 const EAST: usize = 0;
 const SOUTH: usize = 1;
@@ -250,8 +250,11 @@ fn one(
             block(head, (margin, margin));
         }
     }
-    // Nothing runs outside the plot.
-    let plot = shape.plot;
+    // Nothing runs outside the plot, or outside the stretch of it that is looked in: what
+    // stands there is not looked at.
+    let mut plot = shape.plot;
+    plot.x0 = plot.x0.max(window.0);
+    plot.x1 = plot.x1.min(window.1);
     let far = 1 << 24;
     for outside in [
         (i32::MIN, i32::MIN, plot.x0, i32::MAX),
