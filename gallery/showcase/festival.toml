@@ -5,7 +5,7 @@ target = { width_px = 830 }
 
 [chart.week]
 kind = "timeline"
-subtitle = "Who does what, hour by hour and day by day"
+subtitle = "Who does what, day by day"
 lanes = ["Stage crew", "Food stalls\nand bar", "Volunteers", "Ferry"]
 spans = [
   { lane = "Stage crew", label = "Build the stage", from = "2027-06-07", to = "2027-06-09" },
