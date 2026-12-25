@@ -83,10 +83,14 @@ fn month_start(months: i64) -> i128 {
 }
 
 /// The axis of a timeline on a plot `width` wide: the stated ends, else whole ticks round the
-/// items.
+/// items, the lines and the bands.
 pub(super) fn of(timeline: &Timeline, width: i32) -> Axis {
-    let least = timeline.items.iter().map(Item::begins).min();
-    let greatest = timeline.items.iter().map(Item::ends).max();
+    let lines = || timeline.lines.iter().map(|l| l.x.begins);
+    let begins = timeline.bands.iter().map(|b| b.from.begins);
+    let ends = timeline.bands.iter().map(|b| b.to.ends);
+    let items = || timeline.items.iter();
+    let least = items().map(Item::begins).chain(lines()).chain(begins).min();
+    let greatest = items().map(Item::ends).chain(lines()).chain(ends).max();
     let stated = &timeline.axis;
     let low = stated
         .from

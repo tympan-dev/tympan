@@ -129,29 +129,331 @@ fn a_least_bar_at_either_end_of_the_axis_stays_on_it() {
     assert!(last[2] <= end + U / 2, "{last:?} {end}");
 }
 
-/// Until they are drawn, a timeline that has them is refused: a picture without them would be
-/// reported `ok`.
+/// The rectangle of the name of line or band `want`.
+fn name_of(placed: &Placed, want: ChartPart) -> [i32; 4] {
+    let mut items = placed.scene().items.iter().enumerate();
+    let found = items.find(
+        |(at, _)| matches!(placed.items().get(*at), Some(ItemRef::Chart(_, part)) if *part == want),
+    );
+    let r = found.expect("the name").1.rect;
+    [r.x0, r.y0, r.x1, r.y1]
+}
+
+/// The dashed lines, each as its group, its x and the ends of each piece.
+fn dashed(placed: &Placed) -> Vec<(usize, i32, i32, i32)> {
+    let ops = placed.drawing().ops.iter();
+    ops.filter_map(|op| match &op.kind {
+        OpKind::Rule {
+            from,
+            to,
+            group,
+            dash: Some(_),
+            ..
+        } => Some((*group, from.x, from.y, to.y)),
+        _ => None,
+    })
+    .collect()
+}
+
+const ONE: &str = "spans = [{ id = \"one\", lane = \"a\", label = \"one\", from = \"2027-03-02\", to = \"2027-03-04\" }]\n";
+
 #[test]
-fn lines_and_bands_are_refused_until_they_are_drawn() {
-    let span = "{ id = \"one\", lane = \"a\", label = \"one\", from = \"2027-03-01\", to = \"2027-03-02\" }";
-    for (body, key) in [
-        (
-            format!("{DAYS}spans = [{span}]\nlines = [{{ x = \"2027-03-03\", label = \"l\" }}]\n"),
-            "lines",
+fn a_line_stands_at_the_beginning_of_its_day_and_a_band_runs_to_the_end_of_its_last() {
+    let body = format!(
+        "{DAYS}spans = [\n  {{ lane = \"a\", label = \"one\", from = \"2027-03-02\", to = \
+         \"2027-03-04\" }},\n  {{ lane = \"a\", label = \"two\", from = \"2027-03-07\", to = \
+         \"2027-03-08\" }},\n]\nlines = [{{ x = \"2027-03-05\", label = \"here\" }}]\nbands = [{{ x = \
+         [\"2027-03-07\", \"2027-03-08\"], label = \"there\" }}]\n"
+    );
+    let outcome = checked(&body);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    assert!(said(&outcome).is_empty(), "{:?}", said(&outcome));
+    let placed = placed(&body);
+    let line = dashed(&placed);
+    // The bar of the days before it ends half the gap short of the line.
+    let [bar, _] = parts(&placed, 0);
+    assert!(
+        line.iter().all(|l| l.1 - bar[2] == 3 * U),
+        "{line:?} {bar:?}"
+    );
+    // The band is the first thing painted: from the seventh to the end of the eighth.
+    let OpKind::Polygon { points, .. } = &placed.drawing().ops[0].kind else {
+        panic!("a band first: {:?}", placed.drawing().ops[0]);
+    };
+    let [held, _] = parts(&placed, 1);
+    assert_eq!(
+        (held[0] - points[0].x, points[1].x - held[2]),
+        (3 * U, 3 * U)
+    );
+    // Both names are level, centred and over the lanes.
+    let (here, there) = (
+        name_of(&placed, ChartPart::Line(0)),
+        name_of(&placed, ChartPart::Band(0)),
+    );
+    assert!((here[1] - there[1]).abs() <= U, "{here:?} {there:?}");
+    assert!((here[0].midpoint(here[2]) - line[0].1).abs() <= U);
+    assert!(here[3] < points[0].y && line[0].2 > here[3]);
+    // No gridline fills the gaps of the dashes.
+    let solid = placed.drawing().ops.iter().any(|op| {
+        matches!(&op.kind, OpKind::Rule { from, to, dash: None, .. }
+            if from.x == to.x && to.y - from.y > 6 * U && (from.x - line[0].1).abs() < 2 * U)
+    });
+    assert!(!solid);
+}
+
+#[test]
+fn paint_goes_bands_gridlines_lines_bars_arrows_words() {
+    let body = format!(
+        "{DAYS}spans = [\n  {{ id = \"one\", lane = \"a\", label = \"one\", from = \
+         \"2027-03-01\", to = \"2027-03-03\" }},\n  {{ lane = \"a\", label = \"two\", from = \
+         \"2027-03-06\", to = \"2027-03-09\", after = \"one\" }},\n]\nlines = [{{ x = \
+         \"2027-03-05\", label = \"here\" }}]\nbands = [{{ x = [\"2027-03-05\", \
+         \"2027-03-08\"] }}]\n"
+    );
+    let outcome = checked(&body);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    let placed = placed(&body);
+    let ops = &placed.drawing().ops;
+    let first = |want: fn(&OpKind) -> bool| ops.iter().position(|op| want(&op.kind)).expect("one");
+    let order = [
+        first(|k| matches!(k, OpKind::Polygon { .. })),
+        first(
+            |k| matches!(k, OpKind::Rule { dash: None, from, to, .. } if from.x == to.x && to.y - from.y > 6 * U),
         ),
-        (
-            format!(
-                "{DAYS}spans = [{span}]\nbands = [{{ x = [\"2027-03-03\", \"2027-03-04\"] }}]\n"
-            ),
-            "bands",
-        ),
-    ] {
+        first(|k| matches!(k, OpKind::Rule { dash: Some(_), .. })),
+        first(|k| matches!(k, OpKind::Rect { .. })),
+        first(|k| matches!(k, OpKind::Route { .. })),
+    ];
+    // The ticks' stubs and the title are nobody's to be over.
+    assert!(order.is_sorted(), "{order:?}");
+}
+
+#[test]
+fn names_that_would_meet_turn_away_from_each_other_or_take_a_second_row() {
+    let lines = |days: &[&str]| {
+        let all: Vec<String> = days
+            .iter()
+            .map(|d| format!("{{ x = \"2027-03-{d}\", label = \"a day that matters\" }}"))
+            .collect();
+        let body = format!("{DAYS}{ONE}lines = [{}]\n", all.join(", "));
         let outcome = checked(&body);
-        assert!(!outcome.report.ok() && outcome.artifact.is_none(), "{body}");
-        let said = said(&outcome);
-        assert_eq!(said.len(), 1, "{said:?}");
-        assert!(said[0].starts_with(&format!("S003 `{key}`")), "{said:?}");
+        assert!(outcome.report.ok(), "{:?}", said(&outcome));
+        placed(&body)
+    };
+    // Two: back to back, in one row, each beside its line.
+    let two = lines(&["05", "06"]);
+    let names = [0, 1].map(|n| name_of(&two, ChartPart::Line(n)));
+    let at = |placed: &Placed, n: usize| {
+        let all = dashed(placed);
+        all.iter().find(|l| l.0 == n + 1).expect("a line").1
+    };
+    assert!((names[0][1] - names[1][1]).abs() <= U, "{names:?}");
+    assert!(names[0][2] + 12 * U <= names[1][0], "{names:?}");
+    assert!(names[0][2] + 4 * U <= at(&two, 1) && at(&two, 0) + 4 * U <= names[1][0]);
+    // Four in a row need more rows, and no line runs through a name.
+    let four = lines(&["04", "05", "06", "07"]);
+    let names: Vec<_> = (0..4).map(|n| name_of(&four, ChartPart::Line(n))).collect();
+    let heights: std::collections::BTreeSet<i32> = names.iter().map(|r| r[1] / (4 * U)).collect();
+    assert!(heights.len() > 1, "{names:?}");
+    for (_, x, from, to) in dashed(&four) {
+        let through = names
+            .iter()
+            .any(|r| r[0] - 2 * U < x && x < r[2] + 2 * U && from < r[1] && r[3] < to);
+        assert!(!through, "{x} {names:?}");
     }
+    // Each line is whole from its name down: only bars and words break it.
+    for n in 0..4 {
+        let top = dashed(&four)
+            .iter()
+            .filter(|l| l.0 == n + 1)
+            .map(|l| l.2)
+            .min();
+        assert!(top.expect("a line") <= names[n][3] + 6 * U, "{n}");
+    }
+}
+
+#[test]
+fn a_line_on_the_first_or_the_last_day_of_the_axis_keeps_its_name_in_the_chart() {
+    let body = format!(
+        "lanes = [\"a\"]\nx = {{ from = 1, to = 10 }}\nspans = [{{ lane = \"a\", label = \"one\", \
+         from = 1, to = 10 }}]\nlines = [{}, {}]\n",
+        "{ x = 1, label = \"a rather long name of the first\" }",
+        "{ x = 10, label = \"a rather long name of the last\" }"
+    );
+    let outcome = checked(&body);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    let placed = placed(&body);
+    let chart = placed.scene().items[0].rect;
+    let names = [0, 1].map(|n| name_of(&placed, ChartPart::Line(n)));
+    for r in names {
+        assert!(chart.x0 <= r[0] && r[2] <= chart.x1, "{r:?} {chart:?}");
+    }
+    assert!((names[0][1] - names[1][1]).abs() <= U);
+}
+
+#[test]
+fn an_axis_that_is_not_stated_holds_the_lines_and_bands_as_well() {
+    let body = "lanes = [\"a\"]\nspans = [{ lane = \"a\", label = \"one\", from = \"2027-03-02\", to = \
+                \"2027-03-20\" }]\nlines = [{ x = \"2027-01-05\", label = \"before\" }]\nbands = [{ x = \
+                [\"2027-06-01\", \"2027-06-20\"], label = \"after\" }]\n";
+    let outcome = checked(body);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    let placed = placed(body);
+    let ticks = ticks(&placed);
+    let line = dashed(&placed)[0].1;
+    let OpKind::Polygon { points, .. } = &placed.drawing().ops[0].kind else {
+        panic!("a band first");
+    };
+    assert!(
+        ticks[0] < line && points[1].x < ticks[ticks.len() - 1],
+        "{ticks:?}"
+    );
+}
+
+#[test]
+fn label_offset_moves_the_name_of_a_line_and_is_judged_where_it_lands() {
+    let line =
+        |by: &str| format!("{DAYS}{ONE}lines = [{{ x = \"2027-03-06\", label = \"here\"{by} }}]\n");
+    let was = name_of(&placed(&line("")), ChartPart::Line(0));
+    let now = name_of(
+        &placed(&line(", label_offset = [30, -4]")),
+        ChartPart::Line(0),
+    );
+    assert_eq!((now[0] - was[0], now[1] - was[1]), (30 * U, -4 * U));
+    // Down on the axis, and out of the figure.
+    let on_axis = checked(&line(", label_offset = [40, 58]"));
+    let out = checked(&line(", label_offset = [900, 0]"));
+    assert!(
+        said(&on_axis)
+            .iter()
+            .any(|d| d.starts_with("G013 The name \"here\" stands on the axis")),
+        "{:?}",
+        said(&on_axis)
+    );
+    assert!(!out.report.ok() && !said(&out).iter().any(|d| d.starts_with("I001")));
+    assert!(
+        said(&out)
+            .iter()
+            .any(|d| d.contains("The name of a line, \"here\"")),
+        "{:?}",
+        said(&out)
+    );
+}
+
+#[test]
+fn a_name_wider_than_the_chart_is_refused_with_a_break_that_was_tried() {
+    let long = "the day on which the last of the old kilns goes cold for good, after forty years \
+                of work and one more winter than anybody had planned";
+    let body = format!(
+        "{DAYS}{ONE}bands = [{{ x = [\"2027-03-05\", \"2027-03-06\"], label = \"{long}\" }}]\n"
+    );
+    let outcome = checked(&body);
+    let said = said(&outcome);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with("G004 The name \"the day on"),
+        "{said:?}"
+    );
+    let found = outcome.report.diagnostics();
+    let fix = found[0].fixes.first().expect("a fix");
+    assert!(
+        fix.title().starts_with("Set chart.c.bands[0].label"),
+        "{fix:?}"
+    );
+}
+
+#[test]
+fn lines_too_close_to_tell_apart_are_warned_of_and_a_line_on_the_edge_of_a_band_is_not() {
+    let wide = "lanes = [\"a\"]\nx = { from = \"2027\", to = \"2029\" }\n";
+    let warned = |rest: &str| -> Vec<String> {
+        let outcome = checked(&format!("{wide}{ONE}{rest}\n"));
+        assert!(outcome.report.ok(), "{:?}", said(&outcome));
+        said(&outcome)
+    };
+    let two = warned("lines = [{ x = \"2027-06-01\" }, { x = \"2027-06-02\" }]");
+    assert_eq!(two.len(), 1, "{two:?}");
+    assert!(
+        two[0].starts_with("W007 chart.c.lines[0].x (2027-06-01) and"),
+        "{two:?}"
+    );
+    let near = warned(
+        "lines = [{ x = \"2027-06-02\" }]\nbands = [{ x = [\"2027-06-01\", \"2027-08-01\"] }]",
+    );
+    assert!(
+        near.len() == 1 && near[0].contains("an edge of the band"),
+        "{near:?}"
+    );
+    let on = warned(
+        "lines = [{ x = \"2027-06-01\" }]\nbands = [{ x = [\"2027-06-01\", \"2027-08-01\"] }]",
+    );
+    assert!(on.is_empty(), "{on:?}");
+}
+
+/// Any lines and bands are drawn, whatever their number and their words, or a name is said to
+/// have no place.
+#[test]
+fn any_lines_and_bands_are_drawn_or_say_which_name_has_no_place() {
+    const NAMES: [&str; 5] = [
+        "go",
+        "a day",
+        "the old lease ends",
+        "two\\nlines",
+        "a name of some length, by the river",
+    ];
+    let mut seed = 0x51ed_270b_a1c3_9f17_u64;
+    let mut next = |below: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        usize::try_from(seed % below as u64).unwrap_or(0)
+    };
+    let mut drawn = 0;
+    for _ in 0..200 {
+        let day = |n: usize| format!("2027-{:02}-{:02}", 1 + n / 28, 1 + n % 28);
+        let reach = [20, 90, 200][next(3)];
+        let most = [2, 5, 17][next(3)];
+        let (mut lines, mut bands) = (Vec::new(), Vec::new());
+        for _ in 0..next(most) {
+            let name = NAMES[next(NAMES.len())];
+            lines.push(format!(
+                "{{ x = \"{}\", label = \"{name}\" }}",
+                day(next(reach))
+            ));
+        }
+        for _ in 0..next(most) {
+            let name = NAMES[next(NAMES.len())];
+            let from = next(reach);
+            let (from, to) = (day(from), day(from + next(reach / 3)));
+            bands.push(format!(
+                "{{ x = [\"{from}\", \"{to}\"], label = \"{name}\" }}"
+            ));
+        }
+        let body = format!(
+            "lanes = [\"a\", \"b\"]\nspans = [{{ lane = \"a\", label = \"go\", from = \"{}\", to = \
+             \"{}\" }}]\nlines = [{}]\nbands = [{}]\n",
+            day(0),
+            day(reach),
+            lines.join(", "),
+            bands.join(", ")
+        );
+        let outcome = checked(&body);
+        let said = said(&outcome);
+        drawn += usize::from(outcome.report.ok());
+        assert!(
+            said.iter()
+                .all(|d| d.starts_with("G004") || d.starts_with("W0")),
+            "{body}: {said:?}"
+        );
+    }
+    println!("{drawn} drawn");
+    assert!(drawn > 190, "{drawn}");
+}
+
+#[test]
+fn the_words_of_the_first_tick_stay_in_the_chart_under_a_short_lane_name() {
+    let body = "lanes = [\"a\"]\npoints = [{ lane = \"a\", label = \"go\", at = 1000000 }]\n";
+    let outcome = checked(body);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
 }
 
 #[test]

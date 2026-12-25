@@ -662,7 +662,8 @@ fn from_zero(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [
     }
 }
 
-/// A label too long for its cloud is offered broken at the space nearest its middle.
+/// A label too long for its cloud, or the name of a timeline's line or band that finds no place,
+/// is offered broken at the space nearest its middle.
 fn broken(figure: &Figure, source: &str, pipeline: &Pipeline<'_>, found: &mut [Diagnostic]) {
     let mut trial = Trial {
         source,
@@ -676,16 +677,21 @@ fn broken(figure: &Figure, source: &str, pipeline: &Pipeline<'_>, found: &mut [D
         stopped: false,
         uncovering: false,
     };
-    for diagnostic in found.iter_mut().filter(|d| d.code() == Code::G010) {
-        let Some(decl) = figure.boxes.iter().find(|decl| {
-            diagnostic
-                .subjects
-                .iter()
-                .any(|s| s.path.as_deref() == Some(&decl.label.path))
+    let boxes = figure.boxes.iter().map(|b| (Code::G010, &b.label));
+    let mut labels: Vec<(Code, &Located<String>)> = boxes.collect();
+    if let Some(timeline) = figure.timeline() {
+        let lines = timeline.lines.iter().filter_map(|l| l.label.as_ref());
+        let bands = timeline.bands.iter().filter_map(|b| b.label.as_ref());
+        labels.extend(lines.chain(bands).map(|label| (Code::G004, label)));
+    }
+    for diagnostic in found.iter_mut() {
+        let Some((_, label)) = labels.iter().find(|(code, label)| {
+            let mut subjects = diagnostic.subjects.iter();
+            *code == diagnostic.code() && subjects.any(|s| s.path.as_deref() == Some(&label.path))
         }) else {
             continue;
         };
-        let text = &decl.label.value;
+        let text = &label.value;
         let middle = text.len() >> 1;
         let Some((at, _)) = text
             .match_indices(' ')
@@ -701,7 +707,7 @@ fn broken(figure: &Figure, source: &str, pipeline: &Pipeline<'_>, found: &mut [D
             .replace('"', "\\\"")
             .replace('\n', "\\n");
         let target = [key(diagnostic)];
-        let edits = vec![trial.set(&decl.label.path, decl.label.span, format!("\"{value}\""))];
+        let edits = vec![trial.set(&label.path, label.span, format!("\"{value}\""))];
         if let Some(outcome) = trial.solved(&edits, &target) {
             let name = title(&edits);
             diagnostic

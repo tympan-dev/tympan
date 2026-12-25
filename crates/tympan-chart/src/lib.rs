@@ -26,7 +26,10 @@ use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 
 pub use apart::tenths as distance_to_the_eye;
-pub use place::{Widening, default_size, place, place_timeline, tints, tones, widenings};
+pub use place::{
+    Widening, default_size, place, place_timeline, timeline_findings, timeline_stroke_finding,
+    tints, tones, widenings,
+};
 
 /// A scene unit; a data line is wider.
 const UNIT: i32 = 1024;

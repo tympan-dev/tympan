@@ -491,6 +491,8 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
             }
             // A chart's fills, bars and bands, are asked about in the pixel audit.
             Shape::Head { .. } if subject.figure.chart().is_some() => {}
+            // The band of a timeline is its chart's, and lies under everything.
+            Shape::Head { .. } if matches!(what, ItemRef::Box(_)) => {}
             Shape::Head { corners } => {
                 let (ItemRef::Edge(n) | ItemRef::EdgeMark(n)) = what else {
                     panic!("a head for {what}")
