@@ -379,7 +379,7 @@ None.
   Of the arrows drawn 6.8, 9.0 and 7.8 % turn more than four corners, the mean is 2.1 corners,
   a plan has 1.2, 6.4 and 11.2 crossings, and no leg lies on a rule. Before the rule about rules
   one leg in six did; keeping it off them raised the medium refusals from 6 to 8. Moving one
-  date by a day changes about one arrow in seven of the plan. A check of 324 arrows takes 4 to
+  date by a day changes about one arrow in six of the plan. A check of 324 arrows takes 4 to
   6 s and of 159 about 3 s on a busy 32-thread machine. A figure drawn smaller than its own
   size may be refused (X002, which names the width it needs): 5 of 187 medium plans at four
   fifths. A hook just before a head is taken only where there is no other way.
