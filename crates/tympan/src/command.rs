@@ -24,7 +24,7 @@ const SCHEMAS: [(&str, &str); 3] = [
 ];
 
 /// The guide's further parts, each read by name.
-const TOPICS: [(&str, &str); 8] = [
+const TOPICS: [(&str, &str); 9] = [
     ("charts", include_str!("../../../docs/guide/charts.md")),
     ("frames", include_str!("../../../docs/guide/frames.md")),
     ("kit", include_str!("../../../docs/guide/kit.md")),
@@ -32,6 +32,10 @@ const TOPICS: [(&str, &str); 8] = [
     ("plan", include_str!("../../../docs/guide/plan.md")),
     ("recipes", include_str!("../../../docs/guide/recipes.md")),
     ("sequence", include_str!("../../../docs/guide/sequence.md")),
+    (
+        "timelines",
+        include_str!("../../../docs/guide/timelines.md"),
+    ),
     ("trees", include_str!("../../../docs/guide/trees.md")),
 ];
 

@@ -36,7 +36,7 @@ mod timeline;
 pub use panels::default_size;
 pub use range::tints;
 pub use scatter::tones;
-pub use timeline::place as place_timeline;
+pub use timeline::{place as place_timeline, timeline_findings, timeline_stroke_finding};
 
 pub(crate) use bar::{fills, totalled};
 

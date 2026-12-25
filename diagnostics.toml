@@ -357,7 +357,7 @@ description = "An edge takes a much longer way than needed. Try another lane or 
 [W007]
 slug = "levels-merge"
 severity = "warning"
-description = "Two reference lines, or a line and an edge of a band, are drawn with less than a unit of paper between them and read as one. Keep one of them, or give them one label. This check is tested and not proved."
+description = "Two reference lines, or a line and an edge of a band, are drawn with less than a unit of paper between them and read as one. Keep one of them, or give them one label. In a timeline a line on the very date a band begins or ends is no fault. This check is tested and not proved."
 
 [X001]
 slug = "output-too-large"

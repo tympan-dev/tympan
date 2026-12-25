@@ -367,9 +367,7 @@ Or a file beside the figure, named by a relative path without `..` (S020), at mo
 ## A timeline: `[chart.<id>]` with `kind = "timeline"`
 
 Lanes down the left, time along the bottom, a span for each stretch of work and a point for each
-milestone ([the timelines RFC](../rfcs/2026-12-25-timelines.md)). `lines` and `bands` are read and
-checked, and not drawn yet: a timeline that has one is refused (S003), so that no picture says
-less than its source.
+milestone ([the timelines RFC](../rfcs/2026-12-25-timelines.md)).
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -377,7 +375,7 @@ less than its source.
 | `spans` | array of `{ lane, label, from, to, id, color, after }` | A stretch from `from` to `to`; the first four are required |
 | `points` | array of `{ lane, label, at, id, color, after }` | A milestone at `at`; the first three are required |
 | `x` | `{ from, to, title }` | The axis. An item, line or band it does not hold is S013: nothing is cut off |
-| `lines` | array of `{ x, label, color, label_offset }` | A day that matters; at most 16 |
+| `lines` | array of `{ x, label, color, label_offset }` | A day that matters: a dashed line down all lanes; at most 16 |
 | `bands` | array of `{ x = [from, to], label, color }` | A stretch of time behind all lanes; at most 16 |
 | `subtitle`, `size` | | As in any chart |
 
@@ -408,6 +406,15 @@ and is at least 8 units wide; its words stand inside it when they fit with the k
 right of it, else left of it, and words that find no place are G004. `size` gives the width of the
 lanes' names and the plot, and a height that must hold the lanes. The sizes are the kit's
 [`[timeline]`](kit.md#timeline).
+
+**Lines and bands** take `slate` unless they state a colour, and lie behind the bars: the bands
+first, then the gridlines, then the lines, which break where words stand. An axis that is not
+stated holds them as it holds the items. Their names stand above the lanes, level with each other,
+each centred over its day or stretch. Where two would meet, or a line would run through the name
+of another on its way up, a name moves to a side of its line or to a row further up: the fewest
+rows first, then the most names centred. A name with no place is G004. `label_offset` moves the
+name of a line from there, and it is judged where it lands. Two lines, or a line and an end of a
+band at another date, too close to tell apart are W007.
 
 **Arrows.** Each id in `after` draws one arrow to this item: straight along a row; else down or up
 out of the earlier item and level into the later one, leaving near its end, its middle or its

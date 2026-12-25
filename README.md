@@ -51,7 +51,8 @@ tried, as bytes of the source to replace, and says which errors follow from whic
 The checker is proved sound for boxes, labels, routes and the lines of charts: when it reports
 nothing, the geometry it was given breaks none of their rules, apart from what an `[[allow]]`
 names. Line, bar, area and scatter charts, with bands over a span of x, are drawn from data written
-in the figure or in a file (`tympan guide charts`). Colours of your own go in `[colors]`, and several figures can share a
+in the figure or in a file (`tympan guide charts`). A plan with dates is a timeline: bars and
+milestones in lanes, with arrows for what waits for what (`tympan guide timelines`). Colours of your own go in `[colors]`, and several figures can share a
 look of their own, a kit (`tympan guide kit`). With `math = true` a label may hold formulas
 (`tympan guide math`). Sequence diagrams are written one message to a line, with replies, loops,
 alternatives and notes; activation bars follow from the replies (`tympan guide sequence`).
