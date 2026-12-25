@@ -50,6 +50,7 @@ color = "orange"
 ```console
 $ tympan check flow.toml --format text
 flow.toml: ok, 0 error(s), 0 warning(s), canvas 628 x 770
+contrast, light: text on a fill 8.64 to 1 at the least ('rota.label'; needs 4.5), text on the paper 6.03 to 1 ('loop.for-each-lane'; needs 4.5)
 $ tympan render flow.toml -o flow.png
 ```
 

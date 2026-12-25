@@ -215,6 +215,12 @@ fn one_report(reports: &[(&str, Report)]) -> Option<Report> {
             .flat_map(|(_, r)| r.colors().to_vec())
             .collect(),
     );
+    report.set_contrast(
+        reports
+            .iter()
+            .flat_map(|(_, r)| r.contrast().to_vec())
+            .collect(),
+    );
     Some(report)
 }
 
