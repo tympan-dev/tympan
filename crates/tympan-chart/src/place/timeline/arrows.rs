@@ -582,6 +582,24 @@ fn off_end(
     })
 }
 
+/// Where a line turns back on itself just before its head, within less than two of its corners'
+/// radii: a hook, which reads as a fault in the line, and whose bend the head lands on where
+/// the picture is snapped to pixels.
+pub(super) fn hook(path: &[Point], radius: i32) -> Option<Rect> {
+    let [.., a, b, c, d] = path else { return None };
+    let short = radius.saturating_mul(2).unsigned_abs();
+    let back = (b.x.cmp(&a.x), b.y.cmp(&a.y)) == (c.x.cmp(&d.x), c.y.cmp(&d.y));
+    let narrow = b.x.abs_diff(c.x) < short && b.y.abs_diff(c.y) < short;
+    // A long leg that turns round and comes back is a way round, not a hook.
+    let small = a.x.abs_diff(b.x) < short && a.y.abs_diff(b.y) < short;
+    (back && narrow && small).then(|| Rect {
+        x0: b.x.min(c.x),
+        y0: b.y.min(c.y),
+        x1: b.x.max(c.x).saturating_add(1),
+        y1: b.y.max(c.y).saturating_add(1),
+    })
+}
+
 /// Where a corner of `path` comes near a corner of `theirs` that is not the same corner.
 fn corners_apart(path: &[Point], theirs: &[Point], radius: i32) -> Option<Rect> {
     let near = radius.saturating_mul(2).unsigned_abs();
@@ -864,7 +882,8 @@ fn obstacle(
             }
         }
     }
-    None
+    // Last, so that what is named here is a line with no other fault.
+    hook(path, shape.corner).map(|spot| (usize::MAX, spot))
 }
 
 /// A trunk for each set of arrows that leave by one place or arrive by one.

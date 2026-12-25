@@ -137,6 +137,8 @@ pub(super) fn way(
     // First keeping half a grown row's gap above and below what it passes, so that the ports of
     // bars it runs by stay open, then as close as the air allows.
     let passes = [(near, ALOOF), (near, 0), ((i32::MIN, i32::MAX), 0)];
+    // A path whose only fault is a hook before its head: taken where there is no other.
+    let mut hooked = None;
     for (window, aloof) in passes {
         for shared in [true, false] {
             let kept_off = |way: &&Way| !(shared && (way.from == from || way.to == to));
@@ -148,7 +150,14 @@ pub(super) fn way(
                 let Some(found) = found else { break };
                 match judge(&found) {
                     None => return Some(found),
-                    Some(spot) => closed.push(spot),
+                    Some(spot) => {
+                        if hooked.is_none()
+                            && super::arrows::hook(&found, shape.corner) == Some(spot)
+                        {
+                            hooked = Some(found);
+                        }
+                        closed.push(spot);
+                    }
                 }
             }
             // No path at all, and fewer ways are open with those arrows in the way too.
@@ -157,7 +166,7 @@ pub(super) fn way(
             }
         }
     }
-    None
+    hooked
 }
 
 fn one(
