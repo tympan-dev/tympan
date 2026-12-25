@@ -9,12 +9,15 @@
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
+/// A point as `(x, y)`, in sub-units.
 pub type Point = (i64, i64);
 
 /// What a turn costs, and a crossing, in sub-units of length.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Costs {
+    /// What each turn of a path adds to its length.
     pub turn: i64,
+    /// What each route crossed adds to its length.
     pub crossing: i64,
 }
 
@@ -56,6 +59,7 @@ pub struct Ground {
     pub routes: Vec<(Point, Point)>,
     /// How close two parallel strokes may come.
     pub near: i64,
+    /// What turns and crossings cost a path through this ground.
     pub costs: Costs,
 }
 
@@ -187,10 +191,13 @@ fn split_across(p: Point, q: Point, level: bool) -> (i64, (i64, i64)) {
 /// The ends of a search, and the line the path must run along on its way, if any.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub struct Wanted {
+    /// Where the path begins.
     pub start: Point,
     /// The heading the path arrives at `start` with, and must leave `goal` with.
     pub start_heading: usize,
+    /// Where the path ends.
     pub goal: Point,
+    /// The heading the path must have as it reaches `goal`.
     pub goal_heading: usize,
     /// `(level, coordinate)`.
     pub via: Option<(bool, i64)>,
@@ -217,7 +224,9 @@ pub fn path(
 
 /// The places a path may leave from and arrive at, each with the heading it has there.
 pub struct Ends<'a> {
+    /// Where a path may begin, each with its heading there.
     pub starts: &'a [(Point, usize)],
+    /// Where a path may end, each with its heading there.
     pub goals: &'a [(Point, usize)],
     /// `(level, coordinate)` of a line the path must run along on its way.
     pub via: Option<(bool, i64)>,
