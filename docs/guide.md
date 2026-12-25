@@ -60,7 +60,7 @@ lane = "below"
   takes the colour of the box it enters, if that box has a `color`, else grey. Own colours:
   `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`.
   A line that would not be seen is drawn lighter or darker. A look of your own: `tympan guide kit`. Symbols: `store`,
-  `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps. Type `'`, `"` and
+  `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps, but a fix offers the breaks. Type `'`, `"` and
   `...`: they are set as ’ “ ” and …, but for `5' 10"` after a digit; hyphens stay. Every key:
 
 | Table | Keys |
@@ -79,6 +79,7 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 ```console
 $ tympan check figure.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
+contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 $ tympan render figure.toml -o figure.png
 ```
 
@@ -129,6 +130,7 @@ label = "signed off by the client"
 ```console
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 858 x 281
+contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 
 changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
@@ -164,6 +166,7 @@ label = "signed off\nby the client"
 ```console
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
+contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 
 changes against before.toml:
   source: figure.column_gap added ["fit", 104, "fit"]
@@ -220,7 +223,7 @@ broken.toml: failed, 2 error(s), 0 warning(s), canvas 366 x 128
 error G004 label-overflow at broken.toml:5:9
   The label "Front desk of the library" of box 'desk' is 57.08 units wider than the room reserved for it (195.08 x 16.5 against 138 x 24) and sticks out by 28.11 units on the left and 28.98 units on the right (set here: width = 180 on 'desk').
   fix: Set box.desk.width from 180 to 238 (line 5): tried, ok
-  fix: Remove box.desk.width = 180 (line 5): tried, ok
+  fix: Set box.desk.label to "Front desk\nof the library" (line 4): tried, ok
 
 error G002 outside-parent at broken.toml:5:9
   The label "Front desk of the library" of box 'desk' reaches onto or past the border of its enclosing box 'desk' by 8.11 units on the left and 8.98 units on the right (set here: width = 180 on 'desk').
@@ -233,9 +236,8 @@ error G002 outside-parent at broken.toml:5:9
     "edits": [ { "path": "box.desk.width", "op": "set", "line": 5, "text": "238" } ] } ] } ] }
 ```
 
-**Apply the first fix** unless you have a reason not to (`edits` give `span`, the bytes, and
-`text`; no command applies them). It was run, but `ok` is not the same as good: look. A
-diagnostic with `cause` follows from another: fix that one. See `tympan explain CODE`, `COMMAND --help`.
+**Apply the first fix** unless you have a reason not to (`edits` give `span`, the bytes, and `text`; no command applies them). It was run, but
+`ok` is not the same as good: look. A diagnostic with `cause` follows from another: fix that one. See `tympan explain CODE`, `COMMAND --help`.
 Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004, G005, a wider box or gap,
 `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or neighbouring cells; G010, a larger size or `"fit"`.
 
@@ -244,8 +246,7 @@ If a finding is intended, say so in the source with a reason: an `[[allow]]` tab
 
 ## Sequences, charts and other topics
 
-A figure may be a chart instead of boxes: **line, bar, area and scatter charts**, from data in the source or in a
-`.csv` or `.json` file, with series, lines, bands and marks. Read the topic first.
+A figure may be a chart instead of boxes: **line, bar, area and scatter charts**, from data in the source or in a `.csv` or `.json` file, with series, lines, bands and marks. Read the topic first.
 | Topic | Read it with |
 |---|---|
 | Sequence diagrams | `tympan guide sequence` |
@@ -257,9 +258,7 @@ A figure may be a chart instead of boxes: **line, bar, area and scatter charts**
 
 ## In Markdown
 
-Name a figure's source in a comment on its own line. `md render` draws it light and dark with
-its `alt`; `md check` exits 1 when an image is stale.
-
+Name a figure's source in a comment on its own line. `md render` draws it light and dark with its `alt`; `md check` exits 1 when an image is stale. 
 ```markdown page.md
 <!-- tympan: figure.toml -->
 ```

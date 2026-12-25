@@ -379,6 +379,10 @@ pub struct Shape<C> {
     pub fill: Option<Paint<C>>,
     /// Its outline.
     pub stroke: Option<Stroke<C>>,
+    /// Whether the outline's open ends are round, not cut square at the last point.
+    pub round_caps: bool,
+    /// Whether the outline's corners are round, not mitred.
+    pub round_joins: bool,
 }
 
 /// Where edges meet a symbol, one place a side ([source and kit RFC, "A kit"]).
@@ -505,6 +509,8 @@ impl Symbol {
                     color: tone(&s.color),
                     width: s.width,
                 }),
+                round_caps: shape.round_caps,
+                round_joins: shape.round_joins,
             })
             .collect()
     }

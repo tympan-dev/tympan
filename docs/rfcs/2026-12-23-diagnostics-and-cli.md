@@ -122,8 +122,8 @@ the length with nothing else worse.
 W014: shown at the width asked for, on the command line or as the figure's `width_px`, the
 smallest type is under the kit's `min_px`; a fix, where one is offered, was tried.
 G011 is `em * width_mm * 720 >= min_pt * canvas * 254`, or for a stated `min_px`
-`em * min(width_px, canvas) >= min_px * canvas`, in exact integers; it is computed in the engine
-until the kernel has `print` (theorem T6). For W005, W014 and G011 alike a line counts at the size
+`em * min(width_px, canvas) >= min_px * canvas`, in exact integers; the first is decided by the
+kernel (`print`, theorem T6), the second in the engine. For W005, W014 and G011 alike a line counts at the size
 it is set in: the scripts and fraction parts of math are not counted.
 
 - **Measurements are exact.** Numbers are scene units. Sub-units are 1/1024, so every value is an
@@ -212,8 +212,18 @@ offered is the very bytes that were run.
   as the second of the two that are listed, after the best fix that keeps the trunk, or alone where
   there is none. The layout never drops one by itself. (Accepted under the
   owner's delegation, 2026-12-25.)
-- **Never offered**: removing a box or an edge, changing a text a reader sees, an `[[allow]]`,
-  or anything for a warning.
+- **Labels broken into lines.** For G004, and for type too small for where the figure is shown
+  (W005, W014, G011), one fix may turn spaces of labels into breaks: the fewest of the widest
+  labels and the fewest lines that cure the finding, each label's lines then as even as its
+  measured widths allow. A break changes where words stand, not what they say: no word is cut or
+  hyphenated, and a break that is there is kept. It takes the second of the two places a list
+  holds, after a fix that keeps the author's lines; for a page finding it has a budget of runs of
+  its own, the figure's.
+  Only the labels too long, or the 16 widest, are broken, a label of more than 48 places to break
+  or 400 bytes is not, and nothing is tried for a canvas more than four times too wide, so that
+  the work is bounded whatever the figure holds. (Accepted under the owner's delegation, 2026-12-25.)
+- **Never offered**: removing a box or an edge, changing the words a reader sees, an `[[allow]]`,
+  or anything else for a warning.
 - **The bound.** At most 64 candidate runs for one report, of which at most 12 look for causes
   and 24 go to one group. A large figure gets `4000 / (boxes + edges)`, never fewer than 10.
   Runs also stop once the routing work they took, the first run included, reaches the routing
@@ -235,6 +245,15 @@ offered is the very bytes that were run.
 The report also carries `colors`, left out when empty: each colour of `[colors]` whose line the
 theme draws other than written, as `name`, `written`, `drawn` and `theme`. It is a statement, not
 a finding; W011 is the finding, for a move far enough that the colour is no longer the same one.
+
+The report of a figure without an error carries `contrast` (#330): for each theme drawn, `theme`
+and, of each measure W002 decides, the text nearest to being too faint as `ratio`, `needs` and
+`id`, under `text_on_fill`, `text_on_paper` and `paper_on_solid`; a measure without text is left
+out. "Nearest" is the smallest ratio against what text of its size needs. One function measures
+for W002 and for this, so no ratio under its need stands without the warning or its exception.
+It is left out where there are errors, since no warnings are given there. Lines are not measured
+(#369). In `--format text` it is one line to a theme after the first. (Accepted under the owner's
+delegation, 2026-12-25.)
 
 ### What changed since an earlier version
 
@@ -402,3 +421,8 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
   the report. Accepted under the owner's delegation.
 - 2026-12-24: `check --plan`, the report's `plan` and the code X004 (#280), by the
   [plan RFC](2026-12-24-drawing-plan.md).
+- 2026-12-25: the report gains `contrast` (#330), by the text measures of W002. Accepted under the
+  owner's delegation.
+- 2026-12-25: a fix may break labels into lines (#329), for G004 and for W005, W014 and G011;
+  "changing a text a reader sees" among the fixes never offered now reads "changing the words".
+  Accepted under the owner's delegation.

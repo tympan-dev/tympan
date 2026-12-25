@@ -16,7 +16,7 @@ pub(super) const STEPS: usize = 8_000_000;
 /// A corner costs as much as this length of line, and a crossing as much as that: a corner is
 /// saved by going a little further, never by going round the chart.
 const COSTS: Costs = Costs {
-    turn: 120 * 1024,
+    turn: 400 * 1024,
     crossing: 48 * 1024,
 };
 /// How often one search is asked again with a faulty spot closed.
@@ -255,14 +255,14 @@ fn one(
     let mut plot = shape.plot;
     plot.x0 = plot.x0.max(window.0);
     plot.x1 = plot.x1.min(window.1);
-    let far = 1 << 24;
+    let far: i32 = 1 << 24;
     for outside in [
         (i32::MIN, i32::MIN, plot.x0, i32::MAX),
         (plot.x1, i32::MIN, i32::MAX, i32::MAX),
         (i32::MIN, i32::MIN, i32::MAX, plot.y0),
         (i32::MIN, plot.y1, i32::MAX, i32::MAX),
     ] {
-        let wide = |v: i32| i64::from(v.clamp(-far, far));
+        let wide = |v: i32| i64::from(v.clamp(far.saturating_neg(), far));
         ground.obstacles.push((
             wide(outside.0),
             wide(outside.1),

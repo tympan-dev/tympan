@@ -62,6 +62,7 @@ people = [310, 340, nan, 1200, 660]
 ```console
 $ tympan check chart.toml --before before.toml --format text
 chart.toml: ok, 0 error(s), 0 warning(s), canvas 830 x 488
+contrast, light: text on the paper 6.03 to 1 at the least ('visits.subtitle'; needs 4.5)
 
 changes against before.toml:
   values of people: 2 changed, most at Apr 2026: 980 -> 1,200
@@ -79,9 +80,8 @@ changes against before.toml:
   unmoved: 3 other(s)
 ```
 
-Series are matched by `column` and rows by their `x`. Each version reads the data file beside it: to compare data, keep
-the old figure and its data file together in a folder of their own. Where both name one file, the comparison says so,
-since what the file held before is not known.
+Series are matched by `column` and rows by their `x`. Each version reads the data file beside it: to compare data, keep the old figure and its
+data file together in a folder of their own. Where both name one file, the comparison says so, since what the file held before is not known.
 
 ## Bar charts
 

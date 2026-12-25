@@ -35,7 +35,7 @@ $ tympan check figure.toml --plan
 ```
 
 The plan is the report's last key, `plan`, with one step to a line. It is `null` unless the
-report is `ok`. A figure with something a plan has no step for, such as a chart or a table, passes its
+report is `ok`. A figure with something a plan has no step for, such as a chart or a timeline, passes its
 checks and is refused by name (X004): show a picture of it, from `tympan render`.
 
 ## Before the first call
@@ -58,14 +58,14 @@ step also has the first frame it is in, so slides can be built in the app the sa
 | `text` | The title, or words without a box | A line may end at them |
 | `container` | A frame, `heading` its text's corner | Children: `in_parent`, if the app counts from the frame |
 | `box` | The shape with its text in one call | `rect` is a corner and a size, `center` a middle: use what the app asks for |
+| `table` | The app's table; or `rect` in `fill`, the `head`, each text, last the `border` | Nothing is drawn between `rows`. An end with a `row` is at the middle of its side; `side` and `fraction` are the whole table's |
 | `symbol` | An image from `svg`, at `rect` | |
 | `line` | A connector from box to box | Fix its ends: `side` and `fraction`. Fix its bends: `points` |
 
 - A `shape` the app lacks: place `svg`, the outline, as an image and the text over it.
 - A text of a line has its middle at `on.point` plus `on.offset`. Where the app only takes a share
   of the line, give `on.share`.
-- A text with a formula has `svg`, the text drawn; most apps cannot set its source.
-- `align` says which side of a text stays when the app sets it wider.
+- A text with a formula has `svg`, the text drawn. `align` says which side stays when a text gets wider.
 - `shared` names the lines a line runs together with on purpose. Let them lie on each other.
 - `checked.allowed` and `checked.crossings` are what the author accepted: leave them.
 

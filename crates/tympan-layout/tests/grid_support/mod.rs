@@ -175,6 +175,8 @@ pub fn kit_parts() -> KitParts {
                 color: Tone::Line,
                 width: U,
             }),
+            round_caps: false,
+            round_joins: false,
         }],
     };
     let white = Rgb8 {

@@ -48,6 +48,7 @@ to = "shelf"
 ```console
 $ tympan check lanes.toml --format text
 lanes.toml: ok, 0 error(s), 0 warning(s), canvas 526 x 527
+contrast, light: text on a fill 8.64 to 1 at the least ('van.label'; needs 4.5), text on the paper 16.48 to 1 ('figure.title'; needs 3)
 $ tympan render lanes.toml -o lanes.png
 ```
 
@@ -95,6 +96,7 @@ to = "siren"
 ```console
 $ tympan check loud.toml --format text
 loud.toml: ok, 0 error(s), 0 warning(s), canvas 474 x 161
+contrast, light: text on a fill 8.98 to 1 at the least ('sensor.label'; needs 4.5), text on the paper 16.48 to 1 ('figure.title'; needs 3)
 ```
 
 ## A heading that keeps its case
@@ -132,6 +134,7 @@ to = "apple"
 ```console
 $ tympan check case.toml --format text
 case.toml: ok, 0 error(s), 0 warning(s), canvas 542 x 223
+contrast, light: text on a fill 5.62 to 1 at the least ('apple.label'; needs 4.5), text on the paper 16.48 to 1 ('figure.title'; needs 3)
 ```
 
 More of what a kit can say: `tympan guide kit`.

@@ -1277,6 +1277,8 @@ pub struct Report {
     frames: Option<Vec<FrameSummary>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     colors: Vec<ColorMove>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    contrast: Vec<Contrast>,
     #[serde(skip_serializing_if = "Comparison::not_asked")]
     changes: Comparison,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1297,6 +1299,49 @@ pub struct ColorMove {
     pub drawn: String,
     /// The theme it is drawn in.
     pub theme: String,
+}
+
+/// A contrast ratio to 1, in hundredths.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Ratio(pub u32);
+
+impl Serialize for Ratio {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // The divisor is a positive constant, so neither operation can fail or saturate.
+        if self.0.checked_rem(100) == Some(0) {
+            serializer.serialize_u32(self.0.saturating_div(100))
+        } else {
+            serializer.serialize_f64(f64::from(self.0) / 100.0)
+        }
+    }
+}
+
+/// The text of one measure that is nearest to being too faint.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct Nearest {
+    /// Its contrast, rounded down.
+    pub ratio: Ratio,
+    /// What text of its size needs.
+    pub needs: Ratio,
+    /// The item it is.
+    pub id: String,
+}
+
+/// The contrast measured on a figure's text in one theme, by the measures W002 decides. A
+/// measure the figure has no text for is left out.
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct Contrast {
+    /// The theme.
+    pub theme: String,
+    /// Text on a fill.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_on_fill: Option<Nearest>,
+    /// Text on the paper.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text_on_paper: Option<Nearest>,
+    /// Text of the paper's colour on a solid.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paper_on_solid: Option<Nearest>,
 }
 
 /// The `changes` of a report: left out unless a comparison was asked for, and `null` when the
@@ -1367,6 +1412,7 @@ impl Report {
             sequence: None,
             frames: None,
             colors: Vec::new(),
+            contrast: Vec::new(),
             changes: Comparison::NotAsked,
             plan: None,
         }
@@ -1537,6 +1583,17 @@ impl Report {
     /// Says which stated colours are drawn other than written.
     pub fn set_colors(&mut self, colors: Vec<ColorMove>) {
         self.colors = colors;
+    }
+
+    /// The contrast measured, one entry to a theme drawn.
+    #[must_use]
+    pub fn contrast(&self) -> &[Contrast] {
+        &self.contrast
+    }
+
+    /// Says what contrast was measured.
+    pub fn set_contrast(&mut self, contrast: Vec<Contrast>) {
+        self.contrast = contrast;
     }
 
     /// The comparison with an earlier version.

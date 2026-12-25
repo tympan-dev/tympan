@@ -264,6 +264,82 @@
         "additionalProperties": false
       }
     },
+    "contrast": {
+      "description": "For each theme drawn of a figure that has no error: of each measure W002 decides, the text nearest to being too faint. A measure without text is left out.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "theme": {
+            "type": "string"
+          },
+          "text_on_fill": {
+            "type": "object",
+            "properties": {
+              "ratio": {
+                "type": "number"
+              },
+              "needs": {
+                "type": "number"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ratio",
+              "needs",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "text_on_paper": {
+            "type": "object",
+            "properties": {
+              "ratio": {
+                "type": "number"
+              },
+              "needs": {
+                "type": "number"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ratio",
+              "needs",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "paper_on_solid": {
+            "type": "object",
+            "properties": {
+              "ratio": {
+                "type": "number"
+              },
+              "needs": {
+                "type": "number"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ratio",
+              "needs",
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "theme"
+        ],
+        "additionalProperties": false
+      }
+    },
     "plan": {
       "description": "Asked for with --plan: null unless the report is ok. What is inside is described by the schema it names, a draft until that says otherwise.",
       "type": [

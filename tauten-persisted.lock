@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "a4ec751b4eda139b",
+        "item:crates/tympan-model/src/diag.rs": "15a461627e1dcf27",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -408,6 +408,25 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "G018 joins the diagnostic codes for a timeline's arrows; no report that could be written before reads or is written differently"
+        },
+        {
+          "disposition": "rewritten",
+          "to": "0bf7d0ccd7b6ebe8",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Unreleased: the report gains the optional key contrast, written for a figure without errors. Reports are written afresh by each run and none is read back.",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
+        },
+        {
+          "disposition": "identical",
+          "to": "5fadfed73f83f377",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "W021 joins the diagnostic codes, for a timeline's arrow of many corners; no report that could be written before reads or is written differently"
         }
       ]
     }

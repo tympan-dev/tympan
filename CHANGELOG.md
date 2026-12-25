@@ -7,6 +7,19 @@ on Linux x86_64 only.
 
 ### Added
 
+- The report of a figure without an error says what contrast was measured on its text, under
+  `contrast`, and `--format text` in a line after the first: in each theme drawn, the text nearest
+  to being too faint on a fill, on the paper and on a solid
+  ([#330](https://github.com/tympan-dev/tympan/issues/330)).
+- Where a label is too long for its place (G004), or type is too small for where the figure is
+  shown (W005, W014, G011), the labels broken into lines of even width are offered as a tried fix:
+  the fewest labels and lines that cure it, at spaces only, in boxes, notes, lines' labels, the
+  title and a sequence's words. It is listed after a fix that keeps your lines
+  ([#329](https://github.com/tympan-dev/tympan/issues/329)).
+- A kit's symbol may have round line ends and joins (`stroke-linecap`, `stroke-linejoin`) and say
+  `currentColor`, the box's line, so that line icons come over with a small rewrite, shown by
+  `tympan guide kit`. What a round end paints counts against the symbol's bounds
+  ([#328](https://github.com/tympan-dev/tympan/issues/328)).
 - `reveal = 2` on a box or an edge says in which frame it first appears. The figure is laid out
   once, every frame is checked, and `check` says how many there are, with what each adds under
   `frames`. A number that says less than what holds, or a frame that adds nothing, is S030 with a
@@ -23,6 +36,13 @@ on Linux x86_64 only.
   Reference lines and bands are not drawn yet, and a timeline with `lines` or `bands` is refused
   (S003)
   ([#326](https://github.com/tympan-dev/tympan/issues/326)).
+- Proved: the test behind G011 for a printed page is now in the kernel, and `print_size_exact`
+  says it decides `em * width_mm * 720 >= min_pt * canvas * 254` exactly, for every input. No
+  verdict changes ([#33](https://github.com/tympan-dev/tympan/issues/33)).
+- `check --plan` gives a table as a step, `"draw": "table"`: its place, head and border, and in
+  `rows` each row's rectangle, words and keys. Each end of a line has a `row`, the one it is at, or
+  `null`. A figure with a table was refused before (X004)
+  ([#327](https://github.com/tympan-dev/tympan/issues/327)).
 
 ### Fixed
 

@@ -258,10 +258,10 @@ pub(super) fn draw(
                 (shape, true),
             )?;
             sheet.items.get(at)?;
-            match sheet.table.get(at)? {
-                ItemRef::Chart(_, ChartPart::ItemLabel(n)) => Some(*n),
-                _ => None,
-            }
+            let ItemRef::Chart(_, ChartPart::ItemLabel(n)) = sheet.table.get(at)? else {
+                return None;
+            };
+            Some(*n)
         })
         .collect();
     let looks = Looks {
