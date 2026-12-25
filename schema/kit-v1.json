@@ -228,6 +228,14 @@
         "lifeline": {
           "description": "Percent of the participant's line colour a lifeline has, 1 to 100",
           "type": "integer"
+        },
+        "bar_width": {
+          "description": "The width of an activation bar; an even number of whole units",
+          "type": "number"
+        },
+        "frame_inset": {
+          "description": "Between a group's frame and the outermost lifeline it holds; above 0",
+          "type": "number"
         }
       },
       "additionalProperties": false

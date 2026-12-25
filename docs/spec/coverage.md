@@ -26,7 +26,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Words without a box: footnotes, captions, remarks | yes | yes | wanted: `shape = "text"` (#322) |
 | Labels at the ends of a line | yes | yes | **yes** |
 | Hues | themes and any colour | any colour | **eight** and slate, contrast and distinctness tested; a kit adds more |
-| Sequence diagrams | yes | by package | read and checked, not drawn yet (#40) |
+| Sequence diagrams | yes | by package | **messages, bars, groups, notes and gaps** (#40) |
 | Entity-relation tables, UML classes | yes | by hand | tables with **lines from row to row**, keys and crow's feet from the rows; classes wanted (#88) |
 | Emphasis, code, lists in boxes | Markdown and code | yes | wanted (#87) |
 | Charts from data (line, bar, area, scatter) | lines, partly | by package | **line, bar, area, stacked area, ranges between columns, scatter and small multiples** ([compared](../../gallery/showcase/README.md)) |

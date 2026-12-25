@@ -14,10 +14,11 @@ use tympan_export::{
 use tympan_kernel::geom::{gap_x, gap_y, intersects};
 use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
 use tympan_model::diag::{Code, Diagnostic, Severity, Size, Units};
-use tympan_model::drawing::Drawing;
+use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
 use tympan_model::id::{ItemRef, RowPart};
 use tympan_model::placed::Placed;
+use tympan_model::sequence::{Sequence, StepKind};
 use tympan_text::Fonts;
 
 use crate::{allows, meets};
@@ -118,8 +119,12 @@ pub(crate) fn raster(
     })
 }
 
-/// The edges of the figure as entries of its drawing, in the order the source states them.
+/// The edges of the figure as entries of its drawing, in the order the source states them; of a
+/// sequence, its messages.
 fn steps(figure: &Figure, placed: &Placed, drawing: &Drawing) -> Vec<Step> {
+    if let Some(sequence) = figure.sequence() {
+        return messages(sequence, placed, drawing);
+    }
     let mut steps = vec![Step::default(); figure.edges.len()];
     for (at, op) in drawing.ops.iter().enumerate() {
         match placed.items().get(op.item) {
@@ -130,6 +135,45 @@ fn steps(figure: &Figure, placed: &Placed, drawing: &Drawing) -> Vec<Step> {
             }
             _ => None,
         };
+    }
+    steps
+}
+
+/// Each message's arrow and words. Only arrows are routes and heads in a sequence, and they are
+/// drawn in the order of the messages, one route each and two for a message to oneself.
+fn messages(sequence: &Sequence, placed: &Placed, drawing: &Drawing) -> Vec<Step> {
+    let mut lines = drawing
+        .ops
+        .iter()
+        .enumerate()
+        .filter(|(_, op)| matches!(op.kind, OpKind::Route { .. }));
+    let heads: Vec<usize> = drawing
+        .ops
+        .iter()
+        .enumerate()
+        .filter(|(_, op)| matches!(op.kind, OpKind::Head { .. } | OpKind::Polygon { .. }))
+        .map(|(at, _)| at)
+        .collect();
+    let mut heads = heads.into_iter();
+    let mut steps = Vec::new();
+    for (n, step) in sequence.steps.iter().enumerate() {
+        let StepKind::Message(message) = &step.kind else {
+            continue;
+        };
+        let legs = if message.from == message.to { 2 } else { 1 };
+        let labels = drawing
+            .ops
+            .iter()
+            .enumerate()
+            .filter(|(_, op)| matches!(op.kind, OpKind::Glyphs { .. }))
+            .filter(|(_, op)| placed.items().get(op.item) == Some(&ItemRef::Step(n)))
+            .map(|(at, _)| at)
+            .collect();
+        steps.push(Step {
+            lines: lines.by_ref().take(legs).map(|(at, _)| at).collect(),
+            heads: heads.by_ref().take(1).collect(),
+            labels,
+        });
     }
     steps
 }

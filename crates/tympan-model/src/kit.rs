@@ -388,6 +388,10 @@ pub struct SequenceStyle {
     pub loop_height: i32,
     /// How much of its participant's line colour a lifeline has, in percent; the rest is paper.
     pub lifeline: i32,
+    /// The width of an activation bar, an even number of units.
+    pub bar_width: i32,
+    /// Between a group's frame and the outermost lifeline it holds.
+    pub frame_inset: i32,
 }
 
 impl Default for SequenceStyle {
@@ -399,6 +403,8 @@ impl Default for SequenceStyle {
             loop_width: 30 * 1024,
             loop_height: 20 * 1024,
             lifeline: 50,
+            bar_width: 10 * 1024,
+            frame_inset: 14 * 1024,
         }
     }
 }

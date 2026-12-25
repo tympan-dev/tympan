@@ -279,11 +279,21 @@ Or a file beside the figure, named by a relative path without `..` (S020), at mo
 
 ## `[sequence]`
 
-One sequence is the whole figure. Messages, replies and messages to oneself are drawn. A
-sequence with an activation bar (which a reply closes), a group, a note or a gap is read and its
-lines are checked, but it is not drawn yet, so it is never `ok`
-([#40](https://github.com/tympan-dev/tympan/issues/40)). The whole of the format is in
-[the sequence RFC](../rfcs/2026-12-23-sequence.md).
+One sequence is the whole figure. The format of a line, and how activation bars follow from
+calls and replies, is in [the sequence RFC](../rfcs/2026-12-23-sequence.md). What is drawn:
+
+- A message ends on its receiver's lifeline, or on the side of a bar there. It is broken where it
+  passes a bar it does not end at.
+- The latest call is the bar on top. One that outlasts the bar under it stands where it was.
+- A bar is closed only where it begins and ends. It runs on behind a note, and stops short of the
+  words at the top of a frame.
+- A group is a frame with its kind and words at the top, clear of a lifeline where there is room
+  for them; the branches of an `alt` are parted by a dashed line. A frame's sides, and a note's,
+  stand the kit's margin clear of every lifeline and bar outside them; the lifelines are set
+  further apart where needed.
+- A `gap` is a row where the lifelines are dotted.
+
+`--before` compares two versions step by step, and a GIF draws one message at a time.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|

@@ -16,8 +16,11 @@
 //!   rows of a box never;
 //! - whatever an `[[allow]]` names (figures with one are left out of the smoke test).
 //!
-//! In a sequence an arrow starts on its sender's lifeline, ends on its receiver's and may cross
-//! the lifelines between them; a lifeline hangs under the middle of its participant's box.
+//! In a sequence an arrow starts on its sender's lifeline or the side of a bar there, ends on its
+//! receiver's and may cross what is between them, broken where it passes a bar; a lifeline hangs
+//! under the middle of its participant's box. A bar is closed only where it begins and ends, and
+//! runs on behind a note. A frame holds the steps of its group and no other, and its sides, like a
+//! note's, stand well clear of every lifeline and bar.
 //!
 //! Everything else must be apart: not overlapping and not touching.
 
@@ -28,7 +31,7 @@ use tympan_model::figure::{EdgeDecl, Figure};
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
-use tympan_model::sequence::StepKind;
+use tympan_model::sequence::{Message, StepKind};
 
 use crate::support::svg::{self, B, Picture, Piece, Shape};
 
@@ -59,10 +62,9 @@ impl Subject {
         let fonts = tympan_text::Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
         let placed = match (figure.chart(), figure.sequence()) {
             (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts).ok()?,
-            (None, Some(sequence)) if tympan_sequence::undrawn(sequence).is_none() => {
+            (None, Some(sequence)) => {
                 tympan_sequence::place(&figure, sequence, &kit, &fonts).ok()?
             }
-            (None, Some(_)) => return None,
             (None, None) => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
         };
         let placed = tympan_engine::outlines::dressed(&figure, &kit, placed);
@@ -269,9 +271,12 @@ struct Parts<'a> {
     words: Vec<Words>,
     symbols: Vec<(&'a Name, B)>,
     ways: Vec<Way>,
-    /// A sequence's lines: its lifelines, and its arrows in the order of their messages.
+    /// A sequence's lines: the pieces of its lifelines, and its arrows in the order of their
+    /// messages.
     lifelines: Vec<B>,
     arrows: Vec<Way>,
+    /// What else a sequence draws.
+    panels: Vec<Panel>,
 }
 
 fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
@@ -282,16 +287,21 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
         ways: Vec::new(),
         lifelines: Vec::new(),
         arrows: Vec::new(),
+        panels: Vec::new(),
     };
     let sequence = subject.figure.sequence().is_some();
-    for (op, shape) in subject.placed.drawing().ops.iter().zip(&picture.shapes) {
+    let ops = subject.placed.drawing().ops.iter().zip(&picture.shapes);
+    for (place, (op, shape)) in ops.enumerate() {
         // A route's first item is its first leg, which names its edge; so does a head's.
         let what = subject
             .items()
             .get(op.item)
             .expect("an item for every entry");
         match shape {
-            Shape::Data { ink } if sequence => parts.lifelines.extend(ink),
+            // A line between branches lies across; a lifeline runs down.
+            Shape::Data { ink } if sequence => parts
+                .lifelines
+                .extend(ink.iter().filter(|b| b.y1 - b.y0 > b.x1 - b.x0)),
             // A chart's lines are checked against its labels in the pixel audit.
             Shape::Data { .. } => {}
             Shape::Frame {
@@ -299,6 +309,10 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 border,
                 radius,
             } => {
+                if let Some(panel) = panel(subject, &parts, what, place, *rect, *border) {
+                    parts.panels.push(panel);
+                    continue;
+                }
                 let ItemRef::Box(name) = what else {
                     panic!("a frame for {what}")
                 };
@@ -418,6 +432,55 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
     parts
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum What {
+    /// The frame of the group this step opens.
+    Frame(usize),
+    Note,
+    /// A bar of this lane.
+    Bar(usize),
+    /// Paper painted over what is under it.
+    Paper,
+}
+
+struct Panel {
+    what: What,
+    rect: B,
+    /// Its place among what is drawn.
+    place: usize,
+}
+
+/// What a rectangle of a sequence is, if it is not a participant's box.
+fn panel(
+    subject: &Subject,
+    parts: &Parts,
+    what: &ItemRef,
+    place: usize,
+    rect: B,
+    border: f64,
+) -> Option<Panel> {
+    let sequence = subject.figure.sequence()?;
+    let what = match what {
+        ItemRef::Step(at) => match sequence.steps.get(*at)?.kind {
+            StepKind::Note { .. } => What::Note,
+            _ => What::Frame(*at),
+        },
+        ItemRef::Box(name) if parts.boxes.iter().any(|b| b.name == name) => {
+            if border > 0.0 {
+                let lane = sequence
+                    .participants
+                    .iter()
+                    .position(|p| p.name.value == *name)?;
+                What::Bar(lane)
+            } else {
+                What::Paper
+            }
+        }
+        _ => return None,
+    };
+    Some(Panel { what, rect, place })
+}
+
 fn way(ways: &mut Vec<Way>, edge: usize) -> &mut Way {
     let at = ways.iter().position(|w| w.edge == edge).unwrap_or_else(|| {
         ways.push(Way {
@@ -513,6 +576,9 @@ fn on_canvas(picture: &Picture, parts: &Parts, found: &mut Vec<String>) {
     }
     for &line in &parts.lifelines {
         require("a lifeline".to_owned(), line);
+    }
+    for panel in &parts.panels {
+        require(format!("{:?}", panel.what), panel.rect);
     }
     for way in parts.ways.iter().chain(&parts.arrows) {
         for piece in &way.pieces {
@@ -929,7 +995,65 @@ fn ways(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
     }
 }
 
-/// A sequence's arrows and lifelines.
+/// Whether `a` and `b` are one place: half a pixel of a snapped line, and the point of an open
+/// head.
+fn at_one(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1.0
+}
+
+/// What is painted over, of a panel drawn at `place`.
+fn covers<'a>(parts: &'a Parts, place: usize) -> impl Iterator<Item = &'a Panel> {
+    parts
+        .panels
+        .iter()
+        .filter(move |p| p.place > place && matches!(p.what, What::Note | What::Paper))
+}
+
+/// The pieces of a bar that are seen, and whether its top and bottom are.
+fn seen(parts: &Parts, bar: &Panel) -> (Vec<B>, bool, bool) {
+    let r = bar.rect;
+    let mut hidden: Vec<(f64, f64)> = covers(parts, bar.place)
+        .filter(|c| c.rect.x0 <= r.x0 + TOUCH && c.rect.x1 >= r.x1 - TOUCH)
+        .map(|c| (c.rect.y0, c.rect.y1))
+        .filter(|&(y0, y1)| y1 > r.y0 && y0 < r.y1)
+        .collect();
+    hidden.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let top = !hidden.iter().any(|h| h.0 <= r.y0 + TOUCH);
+    let bottom = !hidden.iter().any(|h| h.1 >= r.y1 - TOUCH);
+    let mut pieces = Vec::new();
+    let mut from = r.y0;
+    for (y0, y1) in hidden {
+        if y0 > from + TOUCH {
+            pieces.push(B {
+                y0: from,
+                y1: y0,
+                ..r
+            });
+        }
+        from = from.max(y1);
+    }
+    if r.y1 > from + TOUCH {
+        pieces.push(B { y0: from, ..r });
+    }
+    (pieces, top, bottom)
+}
+
+/// Where an arrow meets lane `lane` at height `y`, coming from the right or the left: the side of
+/// the outermost bar there, else the lifeline.
+fn face(parts: &Parts, lane: usize, x: f64, y: f64, rightward: bool) -> f64 {
+    let sides = parts
+        .panels
+        .iter()
+        .filter(|p| p.what == What::Bar(lane) && p.rect.y0 <= y && p.rect.y1 >= y)
+        .map(|p| if rightward { p.rect.x1 } else { p.rect.x0 });
+    if rightward {
+        sides.reduce(f64::max).unwrap_or(x)
+    } else {
+        sides.reduce(f64::min).unwrap_or(x)
+    }
+}
+
+/// A sequence's arrows, lifelines, bars, frames and notes.
 fn sequence(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
     let Some(sequence) = subject.figure.sequence() else {
         return;
@@ -937,28 +1061,36 @@ fn sequence(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
     let messages: Vec<_> = sequence
         .steps
         .iter()
-        .filter_map(|step| match &step.kind {
-            StepKind::Message(message) => Some(message),
+        .enumerate()
+        .filter_map(|(at, step)| match &step.kind {
+            StepKind::Message(message) => Some((at, message)),
             _ => None,
         })
         .collect();
+    // The pieces of each lifeline, from the left.
+    let mut middles: Vec<f64> = parts
+        .lifelines
+        .iter()
+        .map(|b| (b.x0 + b.x1) / 2.0)
+        .collect();
+    middles.sort_by(f64::total_cmp);
+    middles.dedup_by(|a, b| at_one(*a, *b));
     let participants = sequence.participants.len();
-    if parts.arrows.len() != messages.len() || parts.lifelines.len() != participants {
+    if parts.arrows.len() != messages.len() || middles.len() != participants {
         found.push(format!(
             "sequence: {} arrows for {} messages, {} lifelines for {participants} participants",
             parts.arrows.len(),
             messages.len(),
-            parts.lifelines.len()
+            middles.len()
         ));
         return;
     }
-    for (declared, line) in sequence.participants.iter().zip(&parts.lifelines) {
+    for (declared, &middle) in sequence.participants.iter().zip(&middles) {
         let name = &declared.name.value;
-        let middle = (line.x0 + line.x1) / 2.0;
         let under = parts
             .boxes
             .iter()
-            .any(|b| b.name == name && ((b.rect.x0 + b.rect.x1) / 2.0 - middle).abs() <= 1.0);
+            .any(|b| b.name == name && at_one((b.rect.x0 + b.rect.x1) / 2.0, middle));
         if !under {
             found.push(format!(
                 "sequence: the lifeline of {} is not under its box",
@@ -966,33 +1098,205 @@ fn sequence(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
             ));
         }
     }
-    // Half a pixel of a snapped line, and the point of an open head.
-    let on = |x: f64, line: B| x >= line.x0 - 1.0 && x <= line.x1 + 1.0;
-    for (arrow, message) in parts.arrows.iter().zip(&messages) {
+    arrows(parts, &messages, &middles, found);
+    bars(subject, parts, found);
+    panels(subject, parts, &messages, &middles, found);
+    clear(parts, found);
+}
+
+fn arrows(parts: &Parts, messages: &[(usize, &Message)], middles: &[f64], found: &mut Vec<String>) {
+    for (arrow, &(_, message)) in parts.arrows.iter().zip(messages) {
         let n = arrow.edge;
-        let starts = arrow
-            .start
-            .is_some_and(|p| on(p.0, parts.lifelines[message.from]));
-        let ink = arrow.heads.first().map(|h| head_bounds(h));
-        let tip = ink.map(|h| {
-            if message.to > message.from {
-                h.x1
-            } else {
-                h.x0
-            }
+        let own = message.from == message.to;
+        let forward = message.to > message.from;
+        let starts = arrow.start.is_some_and(|p| {
+            let rightward = own || forward;
+            let x = face(parts, message.from, middles[message.from], p.1, rightward);
+            at_one(p.0, x)
         });
         if !starts {
             found.push(format!("ends: arrow {n} does not start on its sender"));
         }
-        if !tip.is_some_and(|x| on(x, parts.lifelines[message.to])) {
+        let arrives = arrow.heads.first().is_some_and(|corners| {
+            let head = head_bounds(corners);
+            let y = (head.y0 + head.y1) / 2.0;
+            let rightward = own || !forward;
+            let x = face(parts, message.to, middles[message.to], y, rightward);
+            at_one(if rightward { head.x0 } else { head.x1 }, x)
+        });
+        if !arrives {
             found.push(format!("ends: arrow {n} does not arrive on its receiver"));
         }
+        // It is broken where it passes a bar.
+        let Some(y) = arrow.start.map(|p| p.1) else {
+            continue;
+        };
+        for lane in message.from.min(message.to) + 1..message.from.max(message.to) {
+            for bar in parts.panels.iter().filter(|p| p.what == What::Bar(lane)) {
+                if bar.rect.y0 > y || bar.rect.y1 < y {
+                    continue;
+                }
+                let gap = covers(parts, 0).any(|c| {
+                    c.what == What::Paper
+                        && c.place < bar.place
+                        && c.rect.y0 < y
+                        && c.rect.y1 > y
+                        && c.rect.x0 <= bar.rect.x0 - 2.0
+                        && c.rect.x1 >= bar.rect.x1 + 2.0
+                });
+                if !gap {
+                    found.push(format!("edge-edge: arrow {n} runs into a bar it passes"));
+                }
+            }
+        }
     }
+}
+
+/// Each bar of the sequence begins once and ends once: an end that is seen closed is one of those.
+fn bars(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
+    let Some(sequence) = subject.figure.sequence() else {
+        return;
+    };
+    for (lane, declared) in sequence.participants.iter().enumerate() {
+        let meant = sequence.bars.iter().filter(|b| b.who == lane).count();
+        let drawn: Vec<_> = parts
+            .panels
+            .iter()
+            .filter(|p| p.what == What::Bar(lane))
+            .map(|p| seen(parts, p))
+            .collect();
+        let tops = drawn.iter().filter(|d| d.1).count();
+        let bottoms = drawn.iter().filter(|d| d.2).count();
+        if tops != meant || bottoms != meant {
+            found.push(format!(
+                "bars: {} has {meant} bars, and {tops} closed tops and {bottoms} closed bottoms",
+                declared.name.value.as_str()
+            ));
+        }
+    }
+}
+
+/// Frames and notes: clear of lifelines and bars at their sides, and holding their own steps.
+fn panels(
+    subject: &Subject,
+    parts: &Parts,
+    messages: &[(usize, &Message)],
+    middles: &[f64],
+    found: &mut Vec<String>,
+) {
+    let Some(sequence) = subject.figure.sequence() else {
+        return;
+    };
+    // In the pixels of the picture, as the drawing is.
+    let margin = f64::from(subject.kit.sequence.margin) / 1024.0
+        * f64::from(subject.placed.drawing().width)
+        / f64::from(subject.placed.scene().canvas.x1);
+    let opens = sequence
+        .steps
+        .iter()
+        .filter(|s| matches!(s.kind, StepKind::Open { .. }))
+        .count();
+    let notes = sequence
+        .steps
+        .iter()
+        .filter(|s| matches!(s.kind, StepKind::Note { .. }))
+        .count();
+    let frames = parts
+        .panels
+        .iter()
+        .filter(|p| matches!(p.what, What::Frame(_)))
+        .count();
+    let boxed = parts.panels.iter().filter(|p| p.what == What::Note).count();
+    if frames != opens || boxed != notes {
+        found.push(format!(
+            "sequence: {frames} frames for {opens} groups, {boxed} notes for {notes}"
+        ));
+    }
+    for panel in &parts.panels {
+        let r = panel.rect;
+        let what = match panel.what {
+            What::Frame(_) => "a frame",
+            What::Note => "a note",
+            What::Bar(_) | What::Paper => continue,
+        };
+        for (lane, &middle) in middles.iter().enumerate() {
+            let (low, high) = parts
+                .panels
+                .iter()
+                .filter(|p| p.what == What::Bar(lane) && p.rect.y0 < r.y1 && p.rect.y1 > r.y0)
+                .fold((middle, middle), |(low, high), p| {
+                    (low.min(p.rect.x0), high.max(p.rect.x1))
+                });
+            for side in [r.x0, r.x1] {
+                if side > low - margin + 1.0 && side < high + margin - 1.0 {
+                    let name = sequence.participants[lane].name.value.as_str();
+                    found.push(format!(
+                        "frame-line: {what} has a side by the line of {name}"
+                    ));
+                }
+            }
+        }
+        if let What::Frame(open) = panel.what {
+            let mut depth = 0;
+            let end = sequence
+                .steps
+                .iter()
+                .enumerate()
+                .skip(open)
+                .find_map(|(at, s)| {
+                    match s.kind {
+                        StepKind::Open { .. } => depth += 1,
+                        StepKind::End => depth -= 1,
+                        _ => {}
+                    }
+                    (depth == 0).then_some(at)
+                });
+            for (arrow, &(at, _)) in parts.arrows.iter().zip(messages) {
+                let holds = end.is_some_and(|end| at > open && at < end);
+                let inside = arrow.pieces.iter().all(|p| r.holds(p.ink(), TOUCH));
+                let outside = arrow.pieces.iter().all(|p| !meet(p.ink(), r));
+                if holds && !inside {
+                    found.push(format!("group: arrow {} leaves its frame", arrow.edge));
+                }
+                if !holds && !outside {
+                    found.push(format!("group: arrow {} is in a frame", arrow.edge));
+                }
+            }
+        }
+    }
+}
+
+/// Words, boxes, lifelines and arrows keep off each other.
+fn clear(parts: &Parts, found: &mut Vec<String>) {
+    let notes: Vec<&Panel> = parts
+        .panels
+        .iter()
+        .filter(|p| p.what == What::Note)
+        .collect();
+    for note in &notes {
+        if parts.lifelines.iter().any(|&line| overlap(line, note.rect)) {
+            found.push("edge-box: a lifeline runs into a note".to_owned());
+        }
+        for arrow in &parts.arrows {
+            if arrow.pieces.iter().any(|p| meet(p.ink(), note.rect)) {
+                found.push(format!("edge-box: arrow {} meets a note", arrow.edge));
+            }
+        }
+    }
+    let bars: Vec<B> = parts
+        .panels
+        .iter()
+        .filter(|p| matches!(p.what, What::Bar(_)))
+        .flat_map(|p| seen(parts, p).0)
+        .collect();
     for w in &parts.words {
         for glyphs in &w.lines {
             let ink = line_bounds(glyphs);
             if parts.lifelines.iter().any(|&line| meet(line, ink)) {
                 found.push(format!("edge-text: a lifeline runs through {}", w.what));
+            }
+            if bars.iter().any(|&bar| meet(bar, ink)) {
+                found.push(format!("edge-text: a bar runs through {}", w.what));
             }
             for arrow in &parts.arrows {
                 if arrow.pieces.iter().any(|p| meet(p.ink(), ink))
