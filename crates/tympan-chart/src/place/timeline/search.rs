@@ -10,9 +10,9 @@ use tympan_model::path::{Costs, Ends, Ground, between, corners};
 use super::super::{Sheet, U, up};
 use super::arrows::{CROSSED, End, IN, Shape, Way, head, meets, strip};
 
-/// The states one plan's arrows may take up between them. An arrow past it has no way, and the
+/// The states one figure's searches may take up between them, in all its placements. An arrow past it has no way, and the
 /// figure is refused by name rather than searched for longer.
-pub(super) const STEPS: usize = 6_000_000;
+pub(super) const STEPS: usize = 4_000_000;
 /// A corner costs as much as this length of line, and a crossing as much as that: a corner is
 /// saved by going a little further, never by going round the chart.
 const COSTS: Costs = Costs {
@@ -20,7 +20,7 @@ const COSTS: Costs = Costs {
     crossing: 48 * 1024,
 };
 /// How often one search is asked again with a faulty spot closed.
-const TRIES: usize = 16;
+const TRIES: usize = 8;
 /// How far above and below a bar an arrow runs where there is room.
 const ALOOF: i32 = 8 * U;
 /// How many places are taken from each end of a bar's side.
@@ -136,12 +136,7 @@ pub(super) fn way(
     );
     // First keeping half a grown row's gap above and below what it passes, so that the ports of
     // bars it runs by stay open, then as close as the air allows.
-    let passes = [
-        (near, ALOOF),
-        (near, 0),
-        ((i32::MIN, i32::MAX), ALOOF),
-        ((i32::MIN, i32::MAX), 0),
-    ];
+    let passes = [(near, ALOOF), (near, 0), ((i32::MIN, i32::MAX), 0)];
     for (window, aloof) in passes {
         for shared in [true, false] {
             let kept_off = |way: &&Way| !(shared && (way.from == from || way.to == to));
@@ -155,6 +150,10 @@ pub(super) fn way(
                     None => return Some(found),
                     Some(spot) => closed.push(spot),
                 }
+            }
+            // No path at all, and fewer ways are open with those arrows in the way too.
+            if closed.is_empty() {
+                break;
             }
         }
     }

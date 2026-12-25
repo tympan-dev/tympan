@@ -183,6 +183,7 @@ pub(super) fn draw(
     timeline: &Timeline,
     kit: &Kit,
     (ends, plot, rules): (&[Option<End>], Rect, &[i32]),
+    steps: &mut usize,
 ) -> Result<(Vec<Edge>, Looks), Vec<Lost>> {
     let width = kit.timeline.arrow;
     // Four fifths of a diagram's head, its width an even number of units so that the tip is
@@ -213,10 +214,9 @@ pub(super) fn draw(
     // the others, so that they choose first. A plan whose arrows all find a way at once is
     // never placed any other way.
     let mut first: Vec<usize> = Vec::new();
-    let mut steps = search::STEPS;
     let mut turns: u32 = 0;
     let mut ways = loop {
-        let (ways, lost) = lay(sheet, &all, &first, shape, &mut steps);
+        let (ways, lost) = lay(sheet, &all, &first, shape, steps);
         if lost.is_empty() {
             break ways;
         }

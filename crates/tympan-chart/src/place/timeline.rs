@@ -100,18 +100,20 @@ pub fn place(
     if !left_out.is_empty() {
         return Err(left_out);
     }
-    let (mut best, mut looks) = roomy(figure, timeline, kit, measure, &[])?;
+    let mut steps = search::STEPS;
+    let (mut best, mut looks) = roomy(figure, timeline, kit, measure, &[], &mut steps)?;
     // Words an arrow goes round try their other side, one item after another, and stay there
     // only if the plan's arrows then turn fewer corners in all.
     let mut turned: Vec<usize> = Vec::new();
     let mut tried: Vec<usize> = Vec::new();
-    while tried.len() < MOST_TURNED {
+    // Trying again costs as much as the first time did: it stops with half the searching left.
+    while tried.len() < MOST_TURNED && steps > search::STEPS >> 1 {
         let Some(&item) = looks.in_the_way.iter().find(|n| !tried.contains(n)) else {
             break;
         };
         tried.push(item);
         turned.push(item);
-        match roomy(figure, timeline, kit, measure, &turned) {
+        match roomy(figure, timeline, kit, measure, &turned, &mut steps) {
             Ok((placed, again)) if again.corners < looks.corners => {
                 (best, looks) = (placed, again);
             }
@@ -131,10 +133,11 @@ fn roomy(
     kit: &Kit,
     measure: &dyn Measure,
     turned: &[usize],
+    steps: &mut usize,
 ) -> Result<(Placed, Looks), Vec<Diagnostic>> {
     let mut room = vec![0_u8; timeline.lanes.len()];
     loop {
-        let failed = match placed(figure, timeline, kit, measure, (&room, turned)) {
+        let failed = match placed(figure, timeline, kit, measure, (&room, turned), steps) {
             Ok(placed) => return Ok(placed),
             Err(failed) => failed,
         };
@@ -183,6 +186,7 @@ fn placed(
     kit: &Kit,
     measure: &dyn Measure,
     (room, turned): (&[u8], &[usize]),
+    steps: &mut usize,
 ) -> Result<(Placed, Looks), Failed> {
     let one = |d: Diagnostic| Failed::from(vec![d]);
     let mut sheet = Sheet {
@@ -695,18 +699,25 @@ fn placed(
     let mut rules: Vec<i32> = vec![down(top).saturating_add(U >> 1), bottom];
     let between = lanes.iter().skip(1);
     rules.extend(between.map(|lane| down(lane.top).saturating_add(U >> 1)));
-    let (edges, looks) = arrows::draw(&mut sheet, figure, timeline, kit, (&ends, plot, &rules))
-        .map_err(|lost| {
-            let lane = |n: usize| timeline.items.get(n).map_or(0, |i| i.lane);
-            let between = |l: &arrows::Lost| {
-                let (a, b) = (lane(l.from), lane(l.to));
-                (a.min(b), a.max(b))
-            };
-            Failed {
-                lanes: lost.iter().map(between).collect(),
-                why: lost.into_iter().map(|l| l.why).collect(),
-            }
-        })?;
+    let (edges, looks) = arrows::draw(
+        &mut sheet,
+        figure,
+        timeline,
+        kit,
+        (&ends, plot, &rules),
+        steps,
+    )
+    .map_err(|lost| {
+        let lane = |n: usize| timeline.items.get(n).map_or(0, |i| i.lane);
+        let between = |l: &arrows::Lost| {
+            let (a, b) = (lane(l.from), lane(l.to));
+            (a.min(b), a.max(b))
+        };
+        Failed {
+            lanes: lost.iter().map(between).collect(),
+            why: lost.into_iter().map(|l| l.why).collect(),
+        }
+    })?;
 
     // Gridlines run behind the bars and break only for words that stand on them. A bar with
     // words in it takes a line up to its edge and hides it: what is under it is not drawn, so
