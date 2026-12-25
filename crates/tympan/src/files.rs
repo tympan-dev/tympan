@@ -167,6 +167,54 @@ pub fn write_atomic(dest: &Path, bytes: &[u8]) -> io::Result<()> {
     written
 }
 
+/// Writes several files as one: each beside its place first, and none is moved into place
+/// until all are written. On failure, the path that failed and why.
+pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Error)> {
+    let mut written = Vec::with_capacity(files.len());
+    let mut failed = None;
+    for (dest, bytes) in files {
+        let directory = dest
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let done = create_beside(directory).and_then(|(temporary, mut file)| {
+            written.push(temporary);
+            file.write_all(bytes).and_then(|()| file.sync_all())
+        });
+        // A directory in the way would stop the moving half way.
+        let done = done.and_then(|()| match fs::metadata(dest) {
+            Ok(there) if there.is_dir() => Err(io::Error::from(io::ErrorKind::IsADirectory)),
+            Ok(_) | Err(_) => Ok(()),
+        });
+        if let Err(error) = done {
+            failed = Some((dest.clone(), error));
+            break;
+        }
+    }
+    if failed.is_none() {
+        for (temporary, (dest, _)) in written.iter().zip(files) {
+            if let Err(error) = fs::rename(temporary, dest) {
+                failed = Some((dest.clone(), error));
+                break;
+            }
+        }
+    }
+    let Some(failed) = failed else {
+        return Ok(());
+    };
+    for temporary in written {
+        // The write's error is the one to report; a leftover file is harmless.
+        drop(fs::remove_file(temporary));
+    }
+    Err(failed)
+}
+
+/// The file of one frame: `f.png` gives `f.2.png`.
+pub fn framed(out: &Path, frame: usize) -> PathBuf {
+    let extension = out.extension().unwrap_or_default().to_string_lossy();
+    out.with_extension(format!("{frame}.{extension}"))
+}
+
 /// A file in `directory` that did not exist: never one that is there, nor the target of a link.
 fn create_beside(directory: &Path) -> io::Result<(PathBuf, File)> {
     let mut attempt = 0_u32;
