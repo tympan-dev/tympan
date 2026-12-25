@@ -7,11 +7,21 @@ on Linux x86_64 only.
 
 ### Added
 
-- Sequence diagrams are drawn: participants, messages, replies and messages to oneself are
-  placed, checked and written in every output; the report says what a sequence holds and a kit
-  spaces it in `[sequence]`. One with activation bars (which a reply closes), groups, notes or
-  gaps is read and checked but not drawn yet, so it is never `ok`
+- `tympan render --transparent` leaves the theme's paper out of an SVG or a PNG, for a picture on a
+  slide or a page of its own colour. The figure is drawn, checked and coloured for its theme as
+  before, and the report's entry for the file says `"paper": "none"` with the `theme_paper` its
+  contrast was measured on. A GIF is refused (S019)
+  ([#320](https://github.com/tympan-dev/tympan/issues/320)).
+- Sequence diagrams are drawn: participants, messages, replies, messages to oneself, activation
+  bars, `loop`, `opt` and `alt` frames, notes and gaps are placed, checked and written in every
+  output; a GIF draws one message at a time and `--before` compares step by step; `tympan guide
+  sequence` teaches it and the showcase has three, one beside D2 and Typst. The report says
+  what a sequence holds and a kit spaces it in `[sequence]`, with `bar_width` and `frame_inset`
   ([#40](https://github.com/tympan-dev/tympan/issues/40)).
+- Ranges between columns may lie inside one another, up to three, as the likeliest 5 in 10 inside
+  a wider 8 in 10: drawn widest first, each a step deeper in one hue. Ranges that cross are still
+  refused, now with the row, and W020 tells of one among them that has no name
+  ([#284](https://github.com/tympan-dev/tympan/issues/284)).
 
 ### Fixed
 
@@ -23,6 +33,9 @@ on Linux x86_64 only.
 - Two edges of one trunk, one to a box and one to what holds it, no longer draw their arrowheads
   one behind the other on one line: where a line of a trunk runs into another's head, the two are
   drawn apart, if that draws clean ([#303](https://github.com/tympan-dev/tympan/issues/303)).
+- A chart takes `[figure] target`, as a diagram does, and is judged against it: W014 or G011 where
+  its type is too small there, with a tried `size` that fits where one does
+  ([#323](https://github.com/tympan-dev/tympan/issues/323)).
 - Under a kit whose line height is no whole number of units, two lines of a label could overlap by
   a fraction of a unit: their ink was kept apart before each baseline went to its whole unit, and
   that could bring them together ([#301](https://github.com/tympan-dev/tympan/issues/301)).

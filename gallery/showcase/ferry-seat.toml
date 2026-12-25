@@ -1,0 +1,46 @@
+[figure]
+title = "A seat on the morning ferry"
+alt = "A traveller picks a sailing. The app holds a seat and asks the bank to take the fare: if the bank says yes a ticket is issued, if not the seat is let go."
+
+[sequence]
+lifelines = ["traveller", "app", "timetable", "seats", "bank"]
+steps = '''
+traveller -> app: 1. the 7:40 to Skerry
+app -> timetable: 2. is it sailing?
+timetable --> app: on time
+app -> seats: 3. hold a window seat
+seats --> app: seat 14, ten minutes
+app -> traveller: 4. pay the fare
+traveller ->+ app: 5. by card
+app -> bank: 6. take 12
+alt the bank says yes
+  bank --> app: taken
+  app -> seats: 7. make it theirs
+  app -> app: draw the ticket
+  app -->- traveller: your ticket
+else it says no
+  bank --> app: declined
+  app -> seats: 7. let it go
+  app -> traveller: try another card
+end
+'''
+
+[box.traveller]
+label = "Traveller"
+color = "iris"
+
+[box.app]
+label = "Ferry app"
+color = "blue"
+
+[box.timetable]
+label = "Timetable"
+color = "cyan"
+
+[box.seats]
+label = "Seat plan"
+color = "jade"
+
+[box.bank]
+label = "Bank"
+color = "orange"

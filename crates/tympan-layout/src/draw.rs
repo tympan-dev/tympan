@@ -11,6 +11,7 @@ use crate::block::to_i32;
 pub(crate) fn frame(item: usize, rect: Rect, style: &BoxStyle, color: ColorRole) -> Op {
     Op {
         item,
+        parts: false,
         kind: OpKind::Rect {
             rect,
             radius: style.radius.max(0),
@@ -26,6 +27,7 @@ pub(crate) fn frame(item: usize, rect: Rect, style: &BoxStyle, color: ColorRole)
 pub(crate) fn glyphs(item: usize, line: &Line, x: i64, baseline: i64, color: Rgb8) -> Op {
     Op {
         item,
+        parts: false,
         kind: OpKind::Glyphs {
             line: line.clone(),
             origin: Point {
@@ -48,6 +50,7 @@ pub(crate) fn symbol(
     let shapes = symbol.painted(color, kit.paper, kit.ink);
     Op {
         item,
+        parts: false,
         kind: OpKind::Symbol {
             origin: Point {
                 x: origin.0,

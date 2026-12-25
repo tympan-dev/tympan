@@ -532,14 +532,20 @@ pub(crate) fn plain_figure(sink: &mut Sink, parts: &mut FigureParts, node: Optio
     parts.kit = table.string(sink, "kit");
     parts.theme = table.string(sink, "theme");
     parts.math = crate::chart::flag(sink, &table, "math").unwrap_or(false);
-    if let Some(field) = table.get("target") {
-        match field.node.value.as_table() {
-            Some(inner) => {
-                let inner = Table::new(inner, field.path.clone(), None, field.node.span);
-                parts.target = boxes::target(sink, &inner);
-            }
-            None => table.wrong_type(sink, &field, "a table [figure.target]"),
+    page(sink, parts, &table);
+}
+
+/// `[figure.target]` of a figure without a grid.
+fn page(sink: &mut Sink, parts: &mut FigureParts, table: &Table<'_, '_>) {
+    let Some(field) = table.get("target") else {
+        return;
+    };
+    match field.node.value.as_table() {
+        Some(inner) => {
+            let inner = Table::new(inner, field.path.clone(), None, field.node.span);
+            parts.target = boxes::target(sink, &inner);
         }
+        None => table.wrong_type(sink, &field, "a table [figure.target]"),
     }
 }
 
@@ -568,7 +574,7 @@ fn chart_figure(
         Some((_, _, figure)) => match figure.value.as_table() {
             Some(table) => {
                 let table = Table::new(table, "figure".to_owned(), None, figure.span);
-                let keys = ["title", "alt", "kit", "theme", "math"];
+                let keys = ["title", "alt", "kit", "theme", "math", "target"];
                 table.known_keys(&mut sink, &keys, |key, _| {
                     (key == "areas").then(|| {
                         ": a figure that is one chart has no grid yet; take `areas` out.".to_owned()
@@ -579,6 +585,7 @@ fn chart_figure(
                 parts.kit = table.string(&mut sink, "kit");
                 parts.theme = table.string(&mut sink, "theme");
                 parts.math = crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
+                page(&mut sink, &mut parts, &table);
             }
             None => sink.error(Code::S004, None, Some("figure"), figure.span, || {
                 format!(

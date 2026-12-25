@@ -185,6 +185,8 @@ How a sequence diagram is spaced. The table and each key may be left out.
 | `box_gap` | length, 0 or more | 28 | The least distance between two participants' boxes; `clearance` if that is more |
 | `margin` | length, above 0 | 14 | Between words and the lifelines beside them, and under the last step |
 | `loop_width`, `loop_height` | length, above 0 | 30, 20 | The loop of a message to oneself |
+| `bar_width` | an even whole number above 0 | 10 | The width of an activation bar |
+| `frame_inset` | length, above 0 | 14 | Between a group's frame and the outermost lifeline it holds |
 | `lifeline` | whole number, 1 to 100 | 50 | Percent of the participant's line colour a lifeline has; the rest is paper |
 
 Words are set in `text.edge`, lines take the stroke, corner and head of `edge.default`, and a

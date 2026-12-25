@@ -5,7 +5,7 @@ use tympan_kernel::{Finding, Rule, Scene, Stroke};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Drawing, OpKind, bends};
 use tympan_model::figure::Figure;
-use tympan_model::geom::Point;
+use tympan_model::geom::{Point, Rect};
 use tympan_model::id::ItemTable;
 use tympan_model::sequence::{Sequence, StepKind};
 
@@ -14,6 +14,9 @@ use crate::{add, half, sub};
 /// The groups of lifelines are their participants'; an arrow's follow from here on, past the
 /// most participants a source may name.
 const ARROWS: usize = 64;
+
+/// The group of the bars of participant `n` is this and `n`.
+const BARS: usize = 32;
 
 /// How far along the way from a corner to its chord the middle of a bend is, in hundredths:
 /// one less the cosine of 45 degrees.
@@ -27,6 +30,15 @@ fn piece(a: Point, b: Point, half: i32, group: usize) -> Stroke {
         parent: Some(0),
         group,
     }
+}
+
+/// The piece whose square is a bar: down its middle, half its width short of each end.
+fn bar(rect: Rect, group: usize) -> Stroke {
+    let reach = half(sub(rect.x1, rect.x0));
+    let x = add(rect.x0, reach);
+    let top = add(rect.y0, reach).min(half(add(rect.y0, rect.y1)));
+    let bottom = sub(rect.y1, reach).max(top);
+    piece(Point { x, y: top }, Point { x, y: bottom }, reach, group)
 }
 
 /// The pieces of one line with its bends: each leg between the bends, and each bend as the two
@@ -71,15 +83,25 @@ fn head(tip: Point, direction: i32, length: i32, width: i32, group: usize) -> St
     piece(back(far), back(near), reach, group)
 }
 
-/// Every line of a sequence's drawing, listed by group: a lifeline's number is its
-/// participant's, and the arrows are numbered in the order they are drawn.
+/// Every line of a sequence's drawing, listed by group. A lifeline's group is its participant's
+/// number and a bar's follows from it; the arrows and the lines between branches are numbered in
+/// the order they are drawn. What holds a line is the box its entry names, the area of the
+/// sequence or a frame.
+///
+/// The participants' boxes are painted first, so a later rectangle with a border on the item of
+/// one is a bar of that participant.
 #[must_use]
 pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
     let mut all = Vec::new();
     let mut next = ARROWS;
+    let mut boxes: Vec<usize> = Vec::new();
     for op in &drawing.ops {
         // What follows a line is of that line.
         let last = next.saturating_sub(1);
+        let held = |mut stroke: Stroke| {
+            stroke.parent = Some(op.item);
+            stroke
+        };
         match &op.kind {
             OpKind::Rule {
                 from,
@@ -87,14 +109,26 @@ pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
                 width,
                 group,
                 ..
-            } => all.push(piece(*from, *to, half(add(*width, 1)), *group)),
+            } => {
+                let group = if from.x == to.x {
+                    *group
+                } else {
+                    next = next.saturating_add(1);
+                    next.saturating_sub(1)
+                };
+                all.push(held(piece(*from, *to, half(add(*width, 1)), group)));
+            }
             OpKind::Route {
                 points,
                 radius,
                 width,
                 ..
             } => {
+                let from = all.len();
                 route(points, *radius, *width, next, &mut all);
+                for stroke in all.iter_mut().skip(from) {
+                    stroke.parent = Some(op.item);
+                }
                 next = next.saturating_add(1);
             }
             OpKind::Polygon { points, .. } => {
@@ -102,7 +136,8 @@ pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
                     let length = sub(tip.x, one.x);
                     let width = sub(two.y, one.y).saturating_abs();
                     let direction = length.signum();
-                    all.push(head(*tip, direction, length.saturating_abs(), width, last));
+                    let length = length.saturating_abs();
+                    all.push(held(head(*tip, direction, length, width, last)));
                 }
             }
             OpKind::Head {
@@ -110,10 +145,16 @@ pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
                 direction,
                 size,
                 ..
-            } => all.push(head(*tip, direction.0, size.length, size.width, last)),
-            OpKind::Rect { .. }
-            | OpKind::Outline { .. }
-            | OpKind::Glyphs { .. }
+            } => all.push(held(head(*tip, direction.0, size.length, size.width, last))),
+            OpKind::Rect { rect, stroke, .. } => match boxes.iter().position(|&b| b == op.item) {
+                Some(n) if stroke.is_some() => {
+                    all.push(bar(*rect, BARS.saturating_add(n)));
+                }
+                Some(_) => {}
+                None => boxes.push(op.item),
+            },
+            OpKind::Outline { .. } => boxes.push(op.item),
+            OpKind::Glyphs { .. }
             | OpKind::Line { .. }
             | OpKind::Area { .. }
             | OpKind::Dot { .. }
@@ -129,16 +170,25 @@ fn called(sequence: &Sequence, group: usize) -> String {
     if let Some(participant) = sequence.participants.get(group) {
         return format!("the lifeline of {}", participant.name.value);
     }
+    let barred = group.checked_sub(BARS);
+    if let Some(participant) = barred.and_then(|n| sequence.participants.get(n)) {
+        return format!("an activation bar of {}", participant.name.value);
+    }
     let mut next = ARROWS;
     for step in &sequence.steps {
-        let StepKind::Message(message) = &step.kind else {
-            continue;
+        let (lines, what) = match &step.kind {
+            // A message to oneself is drawn as two lines.
+            StepKind::Message(m) if m.from == m.to => (2, "the arrow of"),
+            StepKind::Message(_) => (1, "the arrow of"),
+            StepKind::Else { .. } => (1, "the line over"),
+            StepKind::Open { .. }
+            | StepKind::End
+            | StepKind::Note { .. }
+            | StepKind::Gap { .. } => (0, ""),
         };
-        // A message to oneself is drawn as two lines.
-        let lines = if message.from == message.to { 2 } else { 1 };
         next = next.saturating_add(lines);
         if group < next {
-            return format!("the arrow of {}", step.id);
+            return format!("{what} {}", step.id);
         }
     }
     "a line".to_owned()

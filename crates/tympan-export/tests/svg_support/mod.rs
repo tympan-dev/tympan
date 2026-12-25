@@ -148,6 +148,7 @@ pub fn run(ids: &[u16], size: i32) -> Run {
 pub fn a_box() -> Op {
     Op {
         item: 0,
+        parts: false,
         kind: OpKind::Rect {
             rect: rect(20 * U, 20 * U, 180 * U, 88 * U),
             radius: 12 * U,
@@ -164,6 +165,7 @@ pub fn a_box() -> Op {
 pub fn a_route() -> Op {
     Op {
         item: 1,
+        parts: false,
         kind: OpKind::Route {
             points: vec![u(100, 88), u(100, 130), u(260, 130), u(260, 166)],
             radius: 8 * U,
@@ -178,6 +180,7 @@ pub fn a_route() -> Op {
 pub fn an_arrowhead() -> Op {
     Op {
         item: 6,
+        parts: false,
         kind: OpKind::Polygon {
             points: vec![
                 u(260, 174),
@@ -192,6 +195,7 @@ pub fn an_arrowhead() -> Op {
 pub fn a_line_of_text() -> Op {
     Op {
         item: 7,
+        parts: false,
         kind: OpKind::Glyphs {
             line: run(&[1, 2, 3, 0, 1, 3], 24 * U).into(),
             origin: u(48, 64),
@@ -226,6 +230,7 @@ pub fn a_symbol() -> Op {
     let stop = |at, color| Stop { at, color };
     Op {
         item: 8,
+        parts: false,
         kind: OpKind::Symbol {
             origin: u(260, 204),
             shapes: vec![
@@ -276,6 +281,7 @@ pub fn options(prefix: &str) -> SvgOptions<'_> {
         title: "Readings",
         desc: "A box sends to a store.",
         id_prefix: prefix,
+        paper: true,
     }
 }
 

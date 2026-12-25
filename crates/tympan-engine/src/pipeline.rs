@@ -9,13 +9,14 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use tympan_export::{SvgOptions, svg};
+use tympan_export::{SvgOptions, hex_color, svg};
 use tympan_kernel::{Item, Rect, Role, Scene, admit, check};
 use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
-    Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, PlacedGrid, PlacedItem, PlacedRoute,
-    Report, RunInfo, SequenceSummary, Severity, Shown, Size, Subject, Units,
+    Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, LeftOut, NoPaper, PlacedGrid,
+    PlacedItem, PlacedRoute, Report, RunInfo, SequenceSummary, Severity, Shown, Size, Subject,
+    Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -73,6 +74,11 @@ pub enum Want {
         /// The device pixels across.
         width: u32,
     },
+    /// The report and, if the figure passes, a file without its paper ([export RFC, "Without
+    /// the paper"]).
+    ///
+    /// [export RFC, "Without the paper"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#without-the-paper
+    Bare(Bare),
     /// The report, and in it, if the figure passes, how to draw it in another app
     /// ([plan RFC]).
     ///
@@ -80,7 +86,43 @@ pub enum Want {
     Plan,
 }
 
+/// A file that can be had without the paper. A GIF cannot: its pixels are opaque or clear, so
+/// every soft edge would be fringed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Bare {
+    /// As [`Want::Svg`].
+    Svg,
+    /// As [`Want::SnappedSvg`].
+    SnappedSvg {
+        /// The device pixels across.
+        width: u32,
+    },
+    /// As [`Want::Png`].
+    Png {
+        /// Its width before the scale; `None` is one pixel to a scene unit.
+        width: Option<u32>,
+        /// Device pixels to one of `width`, at least 1.
+        scale: u32,
+    },
+}
+
 impl Want {
+    /// The same file with its paper, and whether this one has it. The two differ in nothing
+    /// but paint: they are laid out, checked, snapped and warned of alike.
+    pub(crate) fn on_paper(self) -> (Want, bool) {
+        match self {
+            Want::Bare(Bare::Svg) => (Want::Svg, false),
+            Want::Bare(Bare::SnappedSvg { width }) => (Want::SnappedSvg { width }, false),
+            Want::Bare(Bare::Png { width, scale }) => (Want::Png { width, scale }, false),
+            Want::ReportOnly
+            | Want::Svg
+            | Want::Png { .. }
+            | Want::Gif { .. }
+            | Want::SnappedSvg { .. }
+            | Want::Plan => (self, true),
+        }
+    }
+
     /// Whether there is a file to write.
     fn is_file(self) -> bool {
         !matches!(self, Want::ReportOnly | Want::Plan)
@@ -109,6 +151,8 @@ pub struct Outcome {
     pub size: Option<Size>,
     /// What a reader of the artifact gets, when its size is in pixels.
     pub shown: Option<Shown>,
+    /// What the report says of an artifact that was drawn without its paper.
+    pub left_out: Option<LeftOut>,
 }
 
 /// A report of a run that could not start, such as for an unreadable file: not `ok`, with one
@@ -185,11 +229,11 @@ pub fn run_against_with(
     options: &Options,
 ) -> Outcome {
     let reading = Recording::of(data);
-    let charted = tympan_source::parse_with(file_name, source, &reading)
+    let kind = tympan_source::parse_with(file_name, source, &reading)
         .ok()
-        .map(|figure| figure.chart().is_some());
+        .map(|figure| Kind::of(&figure));
     let reading_before = Recording::of(data_before);
-    let earlier = earlier(before, charted, kit_files, &reading_before, options.theme);
+    let earlier = earlier(before, kind, kit_files, &reading_before, options.theme);
     let shared = reading.shared_with(&reading_before);
     let mut also = Vec::new();
     let earlier = match earlier {
@@ -277,10 +321,36 @@ impl DataFiles for Recording<'_> {
     }
 }
 
+/// What a figure is; only two of one kind are compared.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Graph,
+    Chart,
+    Sequence,
+}
+
+impl Kind {
+    fn of(figure: &Figure) -> Kind {
+        match (figure.chart(), figure.sequence()) {
+            (Some(_), _) => Kind::Chart,
+            (None, Some(_)) => Kind::Sequence,
+            (None, None) => Kind::Graph,
+        }
+    }
+
+    fn said(self) -> &'static str {
+        match self {
+            Kind::Graph => "a diagram of boxes",
+            Kind::Chart => "a chart",
+            Kind::Sequence => "a sequence",
+        }
+    }
+}
+
 /// The earlier version laid out, or the end of the sentence that says why it cannot be.
 fn earlier<'a>(
     before: Before<'a>,
-    charted: Option<bool>,
+    now: Option<Kind>,
     kit_files: Option<&dyn KitFiles>,
     data: &dyn DataFiles,
     theme: &str,
@@ -305,20 +375,20 @@ fn earlier<'a>(
     let figure = tympan_source::parse_with(before.name, source, data).map_err(because)?;
     // It parsed, so it is UTF-8.
     let text = std::str::from_utf8(source).map_err(|error| format!("is not UTF-8: {error}."))?;
-    if figure.sequence().is_some() {
-        return Err("is a sequence, which is not compared yet.".to_owned());
-    }
-    let chart = figure.chart();
-    match (chart.is_some(), charted) {
-        (true, Some(false)) => return Err("is a chart, and this figure is not.".to_owned()),
-        (false, Some(true)) => return Err("is not a chart, and this figure is.".to_owned()),
-        _ => {}
+    let kind = Kind::of(&figure);
+    if let Some(now) = now.filter(|&now| now != kind) {
+        return Err(format!(
+            "is {}, and this figure is {}.",
+            kind.said(),
+            now.said()
+        ));
     }
     let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
     let fonts = fonts_of(&figure, &kit);
-    let placed = match chart {
-        Some(chart) => tympan_chart::place(&figure, chart, &kit, &fonts),
-        None => tympan_layout::layout(&figure, &kit, &fonts),
+    let placed = match (figure.chart(), figure.sequence()) {
+        (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts),
+        (None, Some(sequence)) => tympan_sequence::place(&figure, sequence, &kit, &fonts),
+        (None, None) => tympan_layout::layout(&figure, &kit, &fonts),
     }
     .map_err(because)?;
     Ok((figure, placed, text))
@@ -355,6 +425,7 @@ fn carried_out(
             laid: None,
         }
     };
+    let (want, paper) = options.want.on_paper();
     let mut info = run_info(file_name);
     let parse = |text: &[u8]| tympan_source::parse_with(file_name, text, data);
     let figure = match parse(source) {
@@ -387,11 +458,6 @@ fn carried_out(
         theme: kit.theme.clone(),
         digest: kit.digest.clone(),
     });
-    if let Some(sequence) = figure.sequence()
-        && let Some(step) = tympan_sequence::undrawn(sequence)
-    {
-        return unlaid(info, vec![not_drawn(&figure, step)], also);
-    }
     let fonts = fonts_of(&figure, &kit);
     let Judged {
         placed,
@@ -507,12 +573,12 @@ fn carried_out(
         let natural = info.canvas.as_ref().map_or(0, |c| {
             u32::try_from(c.width.0.saturating_add(512) >> 10).unwrap_or(0)
         });
-        let pixels = match options.want {
+        let pixels = match want {
             Want::Png { width, scale } | Want::Gif { width, scale } => {
                 width.unwrap_or(natural).saturating_mul(scale)
             }
             Want::SnappedSvg { width } => width,
-            Want::Svg | Want::ReportOnly | Want::Plan => natural,
+            Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => natural,
         };
         found.extend(tympan_chart::crowded(
             &figure,
@@ -523,13 +589,11 @@ fn carried_out(
     }
 
     let (mut artifact, mut size, mut shown) = (None, None, None);
-    if passed && options.want.is_file() {
-        match output(options.want, &figure, &kit, source, &placed, &fonts) {
+    if passed && want.is_file() {
+        match output((want, paper), &figure, &kit, source, &placed, &fonts) {
             Ok((bytes, of, at)) => {
                 (artifact, size, shown) = (Some(bytes), Some(of), at);
-                if let Some(warned) =
-                    narrow(options.want, &figure, &kit, &placed, &found, shown.as_ref())
-                {
+                if let Some(warned) = narrow(want, &figure, &kit, &placed, &found, shown.as_ref()) {
                     // What W005 says of a page of 1000 is now said of the width asked for.
                     found.retain(|d| d.code() != Code::W005);
                     found.push(warned);
@@ -538,6 +602,10 @@ fn carried_out(
             Err(more) => found.extend(more),
         }
     }
+    let left_out = (!paper && artifact.is_some()).then(|| LeftOut {
+        paper: NoPaper::None,
+        theme_paper: hex_color(kit.paper),
+    });
     let mut drawn = None;
     if passed && options.want == Want::Plan {
         match plan::build(&figure, &kit, &placed, &fonts, VERSION) {
@@ -574,6 +642,7 @@ fn carried_out(
             artifact,
             size,
             shown,
+            left_out,
         },
         laid: Some((figure, placed)),
     }
@@ -713,37 +782,9 @@ fn candidate(
         Err(found) => return unplaced(found),
     };
     match kit_of(&figure, kit_files, data, theme) {
-        // Of a sequence that is not drawn yet, reading it is all a candidate can be asked.
-        Ok(_)
-            if figure
-                .sequence()
-                .is_some_and(|s| tympan_sequence::undrawn(s).is_some()) =>
-        {
-            unplaced(Vec::new())
-        }
         Ok(kit) => ran(judged(&figure, &kit)),
         Err(found) => unplaced(found),
     }
-}
-
-/// A sequence with a step the stage does not draw yet is read and checked line by line, and is
-/// never `ok`.
-fn not_drawn(figure: &Figure, step: usize) -> Diagnostic {
-    let at = figure.sequence().and_then(|s| s.steps.get(step));
-    let mut diagnostic = Diagnostic::new(
-        Code::S003,
-        format!(
-            "{}: activation bars (which a reply closes), groups, notes and gaps are read and \
-             their lines are checked, and this version does not draw them yet: there is no \
-             picture and no `ok`.",
-            at.map_or("sequence", |s| s.id.as_str())
-        ),
-    );
-    let span = at.map_or_else(Default::default, |s| s.span);
-    diagnostic
-        .subjects
-        .push(figure.subject(None, "sequence.steps", span));
-    diagnostic
 }
 
 /// What the checker says of a figure's scene, with the figure's exceptions applied: a diagnostic
@@ -794,6 +835,7 @@ fn failed(info: RunInfo, found: Vec<Diagnostic>) -> Outcome {
         artifact: None,
         size: None,
         shown: None,
+        left_out: None,
     }
 }
 
@@ -899,7 +941,7 @@ fn narrow(
     let asked = match want {
         Want::Png { width, .. } | Want::Gif { width, .. } => width?,
         Want::SnappedSvg { width } => width,
-        Want::Svg | Want::ReportOnly | Want::Plan => return None,
+        Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => return None,
     };
     if found.iter().any(|d| d.code() == Code::W014) {
         return None;
@@ -917,7 +959,7 @@ type Written = (Vec<u8>, Size, Option<Shown>);
 
 /// The file of a figure that passed, and its size; or why it cannot be had at that size.
 fn output(
-    want: Want,
+    (want, paper): (Want, bool),
     figure: &Figure,
     kit: &Kit,
     source: &[u8],
@@ -928,19 +970,22 @@ fn output(
     // A snapped file draws something else than the plain one, so its ids are its own.
     let ids = match want {
         Want::SnappedSvg { width } => format!("{}@{width}", kit.theme),
-        Want::Svg | Want::Png { .. } | Want::Gif { .. } | Want::ReportOnly | Want::Plan => {
-            kit.theme.clone()
-        }
+        Want::Svg
+        | Want::Bare(_)
+        | Want::Png { .. }
+        | Want::Gif { .. }
+        | Want::ReportOnly
+        | Want::Plan => kit.theme.clone(),
     };
     let svg = |drawing: &Drawing| {
-        draw(figure, kit, source, &ids, drawing, fonts)
+        draw(figure, kit, source, &ids, (drawing, paper), fonts)
             .map_err(|why| vec![of_file(&figure.file, Code::I001, why)])
     };
     let canvas = placed.scene().canvas;
     match want {
         Want::Png { width, scale } => {
             let snapped = raster::snap(figure, placed, width, scale)?;
-            let bytes = raster::raster(figure, placed, &snapped, fonts)?;
+            let bytes = raster::raster(figure, placed, (&snapped, paper), fonts)?;
             Ok((bytes, snapped.size, shown(&snapped.drawing)))
         }
         Want::Gif { width, scale } => {
@@ -957,7 +1002,7 @@ fn output(
                 shown(&snapped.drawing),
             ))
         }
-        Want::Svg | Want::ReportOnly | Want::Plan => Ok((
+        Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => Ok((
             svg(placed.drawing())?,
             Size {
                 width: Units(canvas.x1),
@@ -974,7 +1019,7 @@ fn draw(
     kit: &Kit,
     source: &[u8],
     variant: &str,
-    drawing: &Drawing,
+    (drawing, paper): (&Drawing, bool),
     fonts: &Fonts,
 ) -> Result<Vec<u8>, String> {
     // A chart's picture depends on its data too.
@@ -987,6 +1032,7 @@ fn draw(
         title: written(figure.title.as_ref()),
         desc: written(figure.alt.as_ref()),
         id_prefix: &prefix,
+        paper,
     };
     svg(drawing, fonts, &options).map_err(|error| format!("The SVG could not be written: {error}."))
 }

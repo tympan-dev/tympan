@@ -9,15 +9,16 @@
 //! [export RFC, "Snapping"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#snapping
 
 use tympan_export::{
-    ExportError, PngOptions, Step, gif, per_metre, png_at, size, snapped, snapped_scene,
+    ExportError, PngOptions, Step, gif, per_metre, png_at, png_bare, size, snapped, snapped_scene,
 };
 use tympan_kernel::geom::{gap_x, gap_y, intersects};
 use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
 use tympan_model::diag::{Code, Diagnostic, Severity, Size, Units};
-use tympan_model::drawing::Drawing;
+use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
 use tympan_model::id::{ItemRef, RowPart};
 use tympan_model::placed::Placed;
+use tympan_model::sequence::{Sequence, StepKind};
 use tympan_text::Fonts;
 
 use crate::{allows, meets};
@@ -107,19 +108,24 @@ fn density(figure: &Figure, placed: &Placed, pixels: i32) -> u32 {
 pub(crate) fn raster(
     figure: &Figure,
     placed: &Placed,
-    snapped: &Snapped,
+    (snapped, paper): (&Snapped, bool),
     fonts: &Fonts,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
+    let write = if paper { png_at } else { png_bare };
     let pixels = snapped.size.width.0.checked_div(ONE).unwrap_or(0);
     let density = density(figure, placed, pixels);
-    png_at(&snapped.drawing, fonts, Some(density)).map_err(|error| {
+    write(&snapped.drawing, fonts, Some(density)).map_err(|error| {
         let message = format!("The PNG could not be written: {error}.");
         vec![internal(figure, message)]
     })
 }
 
-/// The edges of the figure as entries of its drawing, in the order the source states them.
+/// The edges of the figure as entries of its drawing, in the order the source states them; of a
+/// sequence, its messages.
 fn steps(figure: &Figure, placed: &Placed, drawing: &Drawing) -> Vec<Step> {
+    if let Some(sequence) = figure.sequence() {
+        return messages(sequence, placed, drawing);
+    }
     let mut steps = vec![Step::default(); figure.edges.len()];
     for (at, op) in drawing.ops.iter().enumerate() {
         match placed.items().get(op.item) {
@@ -130,6 +136,45 @@ fn steps(figure: &Figure, placed: &Placed, drawing: &Drawing) -> Vec<Step> {
             }
             _ => None,
         };
+    }
+    steps
+}
+
+/// Each message's arrow and words. Only arrows are routes and heads in a sequence, and they are
+/// drawn in the order of the messages, one route each and two for a message to oneself.
+fn messages(sequence: &Sequence, placed: &Placed, drawing: &Drawing) -> Vec<Step> {
+    let mut lines = drawing
+        .ops
+        .iter()
+        .enumerate()
+        .filter(|(_, op)| matches!(op.kind, OpKind::Route { .. }));
+    let heads: Vec<usize> = drawing
+        .ops
+        .iter()
+        .enumerate()
+        .filter(|(_, op)| matches!(op.kind, OpKind::Head { .. } | OpKind::Polygon { .. }))
+        .map(|(at, _)| at)
+        .collect();
+    let mut heads = heads.into_iter();
+    let mut steps = Vec::new();
+    for (n, step) in sequence.steps.iter().enumerate() {
+        let StepKind::Message(message) = &step.kind else {
+            continue;
+        };
+        let legs = if message.from == message.to { 2 } else { 1 };
+        let labels = drawing
+            .ops
+            .iter()
+            .enumerate()
+            .filter(|(_, op)| matches!(op.kind, OpKind::Glyphs { .. }))
+            .filter(|(_, op)| placed.items().get(op.item) == Some(&ItemRef::Step(n)))
+            .map(|(at, _)| at)
+            .collect();
+        steps.push(Step {
+            lines: lines.by_ref().take(legs).map(|(at, _)| at).collect(),
+            heads: heads.by_ref().take(1).collect(),
+            labels,
+        });
     }
     steps
 }
@@ -658,7 +703,12 @@ most = [10, 20, 20, 20, 20]
 
     /// Charts with marks: a mark's label is tied to its point, so it stands the nearest to
     /// lines of anything a chart writes.
-    const MARKED: [(&str, &str); 15] = [
+    const MARKED: [(&str, &str); 17] = [
+        (include_str!("../../../examples/ranges.toml"), ""),
+        (
+            include_str!("../../../gallery/showcase/river.toml"),
+            include_str!("../../../gallery/showcase/river.csv"),
+        ),
         (include_str!("../../../examples/scatter.toml"), ""),
         (
             include_str!("../../../gallery/showcase/islands.toml"),
@@ -855,6 +905,7 @@ most = [10, 20, 20, 20, 20]
             background: Rgb8 { r: 0, g: 0, b: 0 },
             ops: vec![Op {
                 item: 0,
+                parts: false,
                 kind: OpKind::Symbol {
                     origin: Point { x: 0, y: 0 },
                     shapes: vec![Shape {
@@ -891,6 +942,7 @@ most = [10, 20, 20, 20, 20]
         let found = |inner: Rect, radius: i32| {
             let op = |item, rect, radius| Op {
                 item,
+                parts: false,
                 kind: OpKind::Rect {
                     rect,
                     radius,
@@ -950,6 +1002,7 @@ most = [10, 20, 20, 20, 20]
                 ops: vec![
                     Op {
                         item: 0,
+                        parts: false,
                         kind: OpKind::Rect {
                             rect: frame,
                             radius: 40 * 1024,
@@ -957,7 +1010,11 @@ most = [10, 20, 20, 20, 20]
                             stroke: None,
                         },
                     },
-                    Op { item: 1, kind },
+                    Op {
+                        item: 1,
+                        parts: false,
+                        kind,
+                    },
                 ],
             };
             meets::corners(&scene, &drawing)

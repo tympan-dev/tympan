@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use tympan_model::chart::Chart;
 use tympan_model::diag::{Code, Diagnostic, Fix, Shown, TypeKind, Units};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -123,7 +124,10 @@ pub(crate) fn offer(
     let Some(diagnostic) = found.iter_mut().find(|d| of_page(d)) else {
         return;
     };
-    if figure.grid.column_gaps.is_some() || figure.chart().is_some() {
+    if let Some(chart) = figure.chart() {
+        return narrower(chart, source, tried, diagnostic);
+    }
+    if figure.grid.column_gaps.is_some() {
         return;
     }
     let gaps = figure.grid.areas.value.columns().saturating_sub(1);
@@ -169,6 +173,47 @@ pub(crate) fn offer(
             ));
             return;
         }
+    }
+}
+
+/// Said where a chart's type is too small: the chart is made larger or smaller by one key.
+pub(crate) const CHART_SIZE: &str = " A chart's width is the first number of its `size`.";
+
+/// A chart's tried fix for type too small on its page: `size` narrower by what the canvas has
+/// too many, its height kept.
+fn narrower(chart: &Chart, source: &str, tried: &Tried<'_>, diagnostic: &mut Diagnostic) {
+    let measured = |name| diagnostic.measurements.get(name);
+    let Some((canvas, widest)) = measured("canvas_width").zip(measured("widest_canvas")) else {
+        return;
+    };
+    let (width, height) = match &chart.size {
+        Some(stated) => stated.value,
+        None => tympan_chart::default_size(chart),
+    };
+    // In whole units, the width down to a multiple of four.
+    let over = canvas.0.saturating_sub(widest.0);
+    let narrow = (width.saturating_sub(over) >> 12) << 2;
+    if over <= 0 || narrow <= 0 {
+        return;
+    }
+    let path = format!("chart.{}.size", chart.name.value);
+    let value = format!("[{narrow}, {}]", height >> 10);
+    let stated = chart.size.as_ref().map(|s| s.span);
+    let after = chart.name.span.end();
+    let Some(edit) = assign(source, &path, stated, after, value.clone()) else {
+        return;
+    };
+    let edits = vec![edit];
+    let Some(text) = apply(source, &edits) else {
+        return;
+    };
+    if let Some((placed, true)) = tried(text.as_bytes()) {
+        diagnostic.fixes.push(Fix::tried(
+            format!("Set {path} to {value}"),
+            edits,
+            0,
+            Some(canvas_of(&placed)),
+        ));
     }
 }
 
@@ -264,6 +309,9 @@ impl Small {
                 self.needed_width(),
             ),
         );
+        if self.kind == TypeKind::Chart {
+            diagnostic.message.push_str(CHART_SIZE);
+        }
         let measurements = &mut diagnostic.measurements;
         let units = |v: i128| Units(i32::try_from(v).unwrap_or(i32::MAX));
         measurements.set("canvas_width", units(self.canvas));

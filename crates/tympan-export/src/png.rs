@@ -93,12 +93,39 @@ pub fn png_at(
     outlines: &dyn Outlines,
     per_metre: Option<u32>,
 ) -> Result<Vec<u8>, ExportError> {
+    painted(drawing_px, outlines, per_metre, Canvas::new)
+}
+
+/// As [`png_at()`], without the paper ([export RFC, "Without the paper"]): RGBA, where a pixel
+/// nothing paints is clear and the soft edge of what stands on the paper has its coverage as
+/// alpha.
+///
+/// # Errors
+///
+/// As [`png()`].
+///
+/// [export RFC, "Without the paper"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#without-the-paper
+pub fn png_bare(
+    drawing_px: &Drawing,
+    outlines: &dyn Outlines,
+    per_metre: Option<u32>,
+) -> Result<Vec<u8>, ExportError> {
+    painted(drawing_px, outlines, per_metre, Canvas::bare)
+}
+
+fn painted(
+    drawing_px: &Drawing,
+    outlines: &dyn Outlines,
+    per_metre: Option<u32>,
+    canvas: impl Fn(u32, u32, Rgb8) -> Result<Canvas, ExportError>,
+) -> Result<Vec<u8>, ExportError> {
     let across = drawing_px.width.checked_div(PIXEL).unwrap_or(0);
     let down = drawing_px.height.checked_div(PIXEL).unwrap_or(0);
     // The height is already a whole number of pixels, so the size checks itself.
     let (width, height) = size(across, down, u64::try_from(across).unwrap_or(0))?;
-    let mut canvas = Canvas::new(width, height, drawing_px.background)?;
+    let mut canvas = canvas(width, height, drawing_px.background)?;
     for op in &drawing_px.ops {
+        canvas.cutting = op.parts && canvas.alpha.is_some();
         canvas.op(&op.kind, outlines)?;
     }
     canvas.encode(per_metre.filter(|&density| density > 0))
@@ -127,11 +154,21 @@ fn at(p: Point) -> Vector {
 }
 
 /// The image being painted, three bytes a pixel.
+///
+/// Without the paper ([`Canvas::bare`]) a pixel also has an alpha: nought until something is
+/// painted, and then its coverage. Its colour is not mixed with the paper, which the viewer's own
+/// ground takes the place of; what is painted on something opaque is mixed as on any canvas.
 #[derive(Clone)]
 pub(crate) struct Canvas {
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) data: Vec<u8>,
+    /// How far each pixel is painted, for an image without the paper.
+    alpha: Option<Vec<u8>>,
+    /// Whether what is painted now takes away what is under it instead.
+    cutting: bool,
+    /// The paper, painted or left out.
+    paper: Rgb8,
     /// When given, nothing outside these rectangles of whole pixels is painted.
     pub(crate) clip: Option<Vec<Rect>>,
 }
@@ -160,6 +197,21 @@ fn step(v: f32) -> u8 {
 /// `value / 255`, to the nearest.
 fn over_255(value: u32) -> u32 {
     value.saturating_add(127).checked_div(255).unwrap_or(0)
+}
+
+/// The alpha of a pixel of `alpha` once a shape covers `coverage` of it, and the share, in
+/// 255ths, the shape's colour has in the pixel's.
+fn laid_over(alpha: u8, coverage: u8) -> (u8, u8) {
+    let (a, c) = (u32::from(alpha), u32::from(coverage));
+    let kept = over_255(a.saturating_mul(255_u32.saturating_sub(c)));
+    let whole = kept.saturating_add(c).min(255);
+    let share = c
+        .saturating_mul(255)
+        .saturating_add(whole >> 1)
+        .checked_div(whole)
+        .unwrap_or(0);
+    let byte = |v: u32| u8::try_from(v).unwrap_or(u8::MAX);
+    (byte(whole), byte(share))
 }
 
 fn mix(under: u8, over: u8, coverage: u8) -> u8 {
@@ -249,6 +301,26 @@ fn light_text(under: Rgb8, over: Rgb8, coverage: u8, share: u32) -> Rgb8 {
     }
 }
 
+/// The alpha that light text of `coverage` has where its paper is left out: the one with which a
+/// viewer, who mixes the sRGB values, gets on that paper what [`light_text`] paints there.
+fn weighed(paper: Rgb8, over: Rgb8, coverage: u8, share: u32) -> u8 {
+    let mixed = light_text(paper, over, coverage, share);
+    let channels = [
+        (paper.r, mixed.r, over.r),
+        (paper.g, mixed.g, over.g),
+        (paper.b, mixed.b, over.b),
+    ];
+    // Of the channel that differs most, which tells it most finely.
+    let (from, at, to) = channels
+        .into_iter()
+        .max_by_key(|(from, _, to)| from.abs_diff(*to))
+        .unwrap_or((0, coverage, u8::MAX));
+    let whole = u32::from(from.abs_diff(to)).max(1);
+    let part = u32::from(from.abs_diff(at)).saturating_mul(255);
+    let nearest = part.saturating_add(whole >> 1).checked_div(whole);
+    u8::try_from(nearest.unwrap_or(255)).unwrap_or(u8::MAX)
+}
+
 /// The colour of a gradient at `t`.
 fn stop_colour(stops: &[Stop<Rgb8>], t: f32) -> Rgb8 {
     let at = |s: &Stop<Rgb8>| f32::from(s.at) / 1024.0;
@@ -284,7 +356,21 @@ impl Canvas {
             width,
             height,
             data: [background.r, background.g, background.b].repeat(count),
+            alpha: None,
+            cutting: false,
+            paper: background,
             clip: None,
+        })
+    }
+
+    /// A canvas without its paper. The colour under a clear pixel, which some programs let
+    /// through when they scale an image, is still the paper's.
+    fn bare(width: u32, height: u32, background: Rgb8) -> Result<Canvas, ExportError> {
+        let whole = Canvas::new(width, height, background)?;
+        let count = whole.data.len().checked_div(3).unwrap_or(0);
+        Ok(Canvas {
+            alpha: Some(vec![0; count]),
+            ..whole
         })
     }
 
@@ -458,6 +544,10 @@ impl Canvas {
                 continue;
             };
             let (pixels, _) = line.as_chunks_mut::<3>();
+            let mut clear = usize::try_from(row).ok().and_then(|y| {
+                let rows = self.alpha.as_mut()?.chunks_exact_mut(wide.max(1));
+                rows.into_iter().nth(y)
+            });
             for (column, &coverage) in (placement.left..).zip(covered) {
                 if coverage == 0 || clipped(clip, column, row) {
                     continue;
@@ -466,14 +556,38 @@ impl Canvas {
                 else {
                     continue;
                 };
+                let alpha = usize::try_from(column)
+                    .ok()
+                    .and_then(|x| clear.as_deref_mut()?.get_mut(x));
+                if self.cutting {
+                    if let Some(alpha) = alpha {
+                        *alpha = mix(*alpha, 0, coverage);
+                    }
+                    continue;
+                }
                 let under = Rgb8 {
                     r: *r,
                     g: *g,
                     b: *b,
                 };
+                // Where the paper is left out and nothing hides it, the coverage is the pixel's
+                // alpha, and its colour takes of the new one the share it has in the whole.
+                let alpha = alpha.filter(|alpha| **alpha < u8::MAX);
+                let on_paper = alpha.is_some();
+                let coverage = alpha.map_or(coverage, |alpha| {
+                    let coverage = match source {
+                        Source::Text(c, share) if luma(*c) > luma(self.paper) => {
+                            weighed(self.paper, *c, coverage, *share)
+                        }
+                        Source::Solid(_) | Source::Text(..) | Source::Gradient { .. } => coverage,
+                    };
+                    let share;
+                    (*alpha, share) = laid_over(*alpha, coverage);
+                    share
+                });
                 let colour = match source {
                     Source::Solid(c) => *c,
-                    Source::Text(c, share) if luma(*c) > luma(under) => {
+                    Source::Text(c, share) if !on_paper && luma(*c) > luma(under) => {
                         let mixed = light_text(under, *c, coverage, *share);
                         (*r, *g, *b) = (mixed.r, mixed.g, mixed.b);
                         continue;
@@ -575,7 +689,10 @@ impl Canvas {
         let failed = |error: png::EncodingError| ExportError::Encode(error.to_string());
         let mut out = Vec::new();
         let mut encoder = png::Encoder::new(&mut out, self.width, self.height);
-        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_color(match self.alpha {
+            None => png::ColorType::Rgb,
+            Some(_) => png::ColorType::Rgba,
+        });
         encoder.set_depth(png::BitDepth::Eight);
         encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
         encoder.set_compression(png::Compression::Balanced);
@@ -587,7 +704,19 @@ impl Canvas {
             }));
         }
         let mut writer = encoder.write_header().map_err(failed)?;
-        writer.write_image_data(&self.data).map_err(failed)?;
+        let written = match &self.alpha {
+            None => writer.write_image_data(&self.data),
+            Some(alpha) => {
+                let (pixels, _) = self.data.as_chunks::<3>();
+                let whole: Vec<u8> = pixels
+                    .iter()
+                    .zip(alpha)
+                    .flat_map(|(&[r, g, b], &a)| [r, g, b, a])
+                    .collect();
+                writer.write_image_data(&whole)
+            }
+        };
+        written.map_err(failed)?;
         writer.finish().map_err(failed)?;
         Ok(out)
     }
@@ -944,5 +1073,30 @@ mod tests {
                     >= mix(deep.g, pale.g, coverage))
             );
         }
+    }
+
+    /// Light type without its paper: over that paper a viewer gets what the opaque picture has.
+    #[test]
+    fn light_type_keeps_its_weight_without_its_paper() {
+        let paper = Rgb8 {
+            r: 14,
+            g: 19,
+            b: 34,
+        };
+        for share in [0, 100, 256] {
+            for coverage in 0..=255 {
+                let alpha = weighed(paper, WHITE, coverage, share);
+                let opaque = light_text(paper, WHITE, coverage, share);
+                assert!(alpha >= coverage);
+                assert!(mix(paper.r, 255, alpha).abs_diff(opaque.r) <= 1);
+                assert!(mix(paper.b, 255, alpha).abs_diff(opaque.b) <= 12);
+            }
+            let ends = [0, 255].map(|coverage| weighed(paper, WHITE, coverage, share));
+            assert_eq!(ends, [0, 255]);
+        }
+        // Clear, then half covered, then half of what is left.
+        assert_eq!(laid_over(0, 128), (128, 255));
+        assert_eq!(laid_over(128, 128), (192, 170));
+        assert_eq!(laid_over(0, 0), (0, 0));
     }
 }
