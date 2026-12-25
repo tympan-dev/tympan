@@ -529,9 +529,11 @@ pub fn timeline_findings(
         }
     }
     // The bands are the first things painted, in their order.
-    let fills = drawing.ops.iter().filter_map(|op| match &op.kind {
-        OpKind::Polygon { points, .. } => Some((points.first()?.x, points.get(1)?.x)),
-        _ => None,
+    let fills = drawing.ops.iter().filter_map(|op| {
+        let OpKind::Polygon { points, .. } = &op.kind else {
+            return None;
+        };
+        Some((points.first()?.x, points.get(1)?.x))
     });
     for (band, (x0, x1)) in timeline.bands.iter().zip(fills) {
         let ends = [

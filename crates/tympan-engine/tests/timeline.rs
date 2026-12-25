@@ -262,13 +262,13 @@ fn names_that_would_meet_turn_away_from_each_other_or_take_a_second_row() {
         assert!(!through, "{x} {names:?}");
     }
     // Each line is whole from its name down: only bars and words break it.
-    for n in 0..4 {
+    for (n, name) in names.iter().enumerate() {
         let top = dashed(&four)
             .iter()
             .filter(|l| l.0 == n + 1)
             .map(|l| l.2)
             .min();
-        assert!(top.expect("a line") <= names[n][3] + 6 * U, "{n}");
+        assert!(top.expect("a line") <= name[3] + 6 * U, "{n}");
     }
 }
 
