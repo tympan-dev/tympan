@@ -38,6 +38,7 @@ mod sequence;
 mod sink;
 mod structure;
 mod syntax;
+mod timeline;
 
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{Code, Diagnostic};

@@ -598,7 +598,19 @@ fn chart_figure(
             "The file needs a [figure] table with a `title`.".to_owned()
         }),
     }
-    let chart = crate::chart::chart(&mut sink, node.value, node.span, data);
+    let only = crate::chart::only(&mut sink, node.value, node.span);
+    if let Some((table, name)) = &only
+        && crate::timeline::is_one(table)
+    {
+        if let Some((_, _, node)) = top.iter().find(|(k, _, _)| *k == "allow") {
+            sink.error(Code::S003, None, Some("allow"), node.span, || {
+                "A timeline takes no [[allow]] yet; take this out.".to_owned()
+            });
+        }
+        let read = crate::timeline::timeline(&mut sink, table, name.clone());
+        return of_one_kind(sink, parts, read, Figure::with_timeline);
+    }
+    let chart = only.and_then(|(table, name)| crate::chart::chart(&mut sink, &table, name, data));
     if let Some(name) = chart.as_ref().map(|c| &c.name.value) {
         let excused = top.iter().find(|(k, _, _)| *k == "allow");
         let tables = excused
@@ -620,8 +632,18 @@ fn chart_figure(
             }
         }
     }
-    match (chart, Figure::new(parts)) {
-        (Some(chart), Ok(figure)) if sink.is_empty() => Ok(figure.with_chart(chart)),
+    of_one_kind(sink, parts, chart, Figure::with_chart)
+}
+
+/// The figure that is what was read, if it was and nothing was refused.
+fn of_one_kind<T>(
+    mut sink: Sink,
+    parts: FigureParts,
+    read: Option<T>,
+    with: impl FnOnce(Figure, T) -> Figure,
+) -> Result<Figure, Vec<Diagnostic>> {
+    match (read, Figure::new(parts)) {
+        (Some(read), Ok(figure)) if sink.is_empty() => Ok(with(figure, read)),
         (_, built) => {
             if sink.is_empty() {
                 let why = built.err().map(|e| format!("{e:?}")).unwrap_or_default();

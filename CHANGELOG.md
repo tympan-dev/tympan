@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- A timeline, `kind = "timeline"`, is read and checked: lanes, spans, milestones and `after`, with
+  S030 for an item that begins before what it comes after ends. It is not drawn yet
+  ([#326](https://github.com/tympan-dev/tympan/issues/326)).
+
 ## [0.2.1]
 
 Sequence diagrams, pictures without a background, ranges inside one another, and a `trunk` that is

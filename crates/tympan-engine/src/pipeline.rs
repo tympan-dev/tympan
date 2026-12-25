@@ -327,10 +327,14 @@ enum Kind {
     Graph,
     Chart,
     Sequence,
+    Timeline,
 }
 
 impl Kind {
     fn of(figure: &Figure) -> Kind {
+        if figure.timeline().is_some() {
+            return Kind::Timeline;
+        }
         match (figure.chart(), figure.sequence()) {
             (Some(_), _) => Kind::Chart,
             (None, Some(_)) => Kind::Sequence,
@@ -343,6 +347,7 @@ impl Kind {
             Kind::Graph => "a diagram of boxes",
             Kind::Chart => "a chart",
             Kind::Sequence => "a sequence",
+            Kind::Timeline => "a timeline",
         }
     }
 }
@@ -382,6 +387,9 @@ fn earlier<'a>(
             kind.said(),
             now.said()
         ));
+    }
+    if figure.timeline().is_some() {
+        return Err("is a timeline, which is not compared yet.".to_owned());
     }
     let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
     let fonts = fonts_of(&figure, &kit);
@@ -458,6 +466,9 @@ fn carried_out(
         theme: kit.theme.clone(),
         digest: kit.digest.clone(),
     });
+    if figure.timeline().is_some() {
+        return unlaid(info, vec![not_drawn(&figure)], also);
+    }
     let fonts = fonts_of(&figure, &kit);
     let Judged {
         placed,
@@ -782,9 +793,26 @@ fn candidate(
         Err(found) => return unplaced(found),
     };
     match kit_of(&figure, kit_files, data, theme) {
+        // Nothing is drawn of a timeline yet, so reading it is all a candidate can be asked.
+        Ok(_) if figure.timeline().is_some() => unplaced(Vec::new()),
         Ok(kit) => ran(judged(&figure, &kit)),
         Err(found) => unplaced(found),
     }
+}
+
+fn not_drawn(figure: &Figure) -> Diagnostic {
+    let mut diagnostic = Diagnostic::new(
+        Code::S003,
+        "A timeline is read and its dates are checked, and this version does not draw it yet: \
+         there is no picture and no `ok`.",
+    );
+    if let Some(timeline) = figure.timeline() {
+        let item = ItemRef::Box(timeline.name.value.clone());
+        diagnostic
+            .subjects
+            .push(figure.subject(Some(&item), "chart", timeline.span));
+    }
+    diagnostic
 }
 
 /// What the checker says of a figure's scene, with the figure's exceptions applied: a diagnostic

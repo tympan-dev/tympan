@@ -357,3 +357,18 @@ pub(crate) fn bad_name(path: &str, text: &str) -> String {
         quote(text)
     )
 }
+
+/// Words as part of a name: lower case, anything but letters and digits one hyphen, at most 32
+/// characters.
+pub(crate) fn slug(words: &str) -> String {
+    let mut out = String::new();
+    for c in words.chars().flat_map(char::to_lowercase) {
+        if c.is_alphanumeric() {
+            out.push(c);
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    let short: String = out.chars().take(32).collect();
+    short.trim_end_matches('-').to_owned()
+}

@@ -2,7 +2,7 @@
 rfc: "2026-12-25-timelines"
 title: "Timelines: spans and milestones in lanes on a time axis"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - claude
 created: 2026-12-25
@@ -279,3 +279,5 @@ None blocking. The look is settled on the renders of the second pull request.
   items written as rows; `to` is the end of what it names; `after` draws the arrow and checks the
   dates; rows by the order written; arrows from three places and no search; bars, words and
   arrows as boxes, labels and edges, so that the proved rules judge them.
+- 2026-12-25: PR 1 (source and model). The S code is S030. A time of day names an instant, as a
+  number does: `to = "…T14:00"` ends at 14:00.

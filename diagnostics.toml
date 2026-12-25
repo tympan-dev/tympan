@@ -144,6 +144,11 @@ slug = "unknown-row"
 severity = "error"
 description = "An edge, or a row after ->, names a row that its box does not have, or a box without rows. Name one of the rows the message lists; a close name is offered as a fix. Of a box without rows, name the box alone."
 
+[S030]
+slug = "after-but-earlier"
+severity = "error"
+description = "An item of a timeline is said to come after another and begins before that one ends, so the figure says what its dates deny. A span holds all of its last date: to 2027-02-12 runs to the end of the twelfth. Move a date, or take the earlier item out of after. No fix is offered, since which date is wrong is for the author to say."
+
 [K001]
 slug = "missing-file"
 severity = "error"

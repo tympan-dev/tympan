@@ -176,6 +176,7 @@ codes! {
     S026 = Source 26 "Groups or bars of a sequence that do not balance.";
     S027 = Source 27 "A line of a table that cannot be read.";
     S028 = Source 28 "Unknown row.";
+    S030 = Source 30 "An item of a timeline that begins before what it comes after ends.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
