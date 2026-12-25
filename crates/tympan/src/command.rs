@@ -6,7 +6,7 @@ use std::panic::{UnwindSafe, catch_unwind};
 
 use tympan_engine::{
     Artifact, Bare, Before, Code, Format as ArtifactFormat, KitFiles, Options, Report, Severity,
-    VERSION, Want, catalogue, failure, report, run_against_with, run_with,
+    VERSION, Want, catalogue, failure, report, run_against_with, run_frames, run_with,
 };
 
 use crate::args::{self, Command, Format, Job, Output};
@@ -229,6 +229,7 @@ fn carry_out(job: &Job) -> Printed {
     }
     let data = DirData::of(&job.figure);
     let mut outcome = match &job.before {
+        None if job.frames => run_frames(&name, &source, kit_files, &data, &options),
         None => run_with(&name, &source, kit_files, &data, &options),
         Some(path) => {
             let earlier = files::read_earlier(path).map_err(|error| error.to_string());
@@ -249,7 +250,32 @@ fn carry_out(job: &Job) -> Printed {
 
     let passed = status(&outcome.report, job.deny_warnings) == 0;
     if let (true, Some(out), Some(bytes)) = (passed, &job.out, &outcome.artifact) {
-        if let Err(error) = files::write_atomic(out, bytes) {
+        // One file, or with `--frames` one to each frame, numbered from 1.
+        let all = outcome.earlier.iter().chain([bytes]);
+        let files: Vec<_> = all
+            .enumerate()
+            .map(|(n, bytes)| {
+                let out = if job.frames {
+                    files::framed(out, n.saturating_add(1))
+                } else {
+                    out.clone()
+                };
+                (out, bytes.as_slice())
+            })
+            .collect();
+        if let Some((out, _)) = files
+            .iter()
+            .find(|(out, _)| files::same_file(&job.figure, out))
+        {
+            return fail(
+                Code::S019,
+                format!(
+                    "The output '{}' is the figure itself; nothing is written over a source.",
+                    out.display()
+                ),
+            );
+        }
+        if let Err((out, error)) = files::write_together(&files) {
             return fail(
                 Code::S018,
                 format!(
@@ -265,16 +291,18 @@ fn carry_out(job: &Job) -> Printed {
             None => None,
         };
         if let (Some(format), Some(size)) = (format, outcome.size) {
-            // The report is `ok`, so it takes the artifact.
-            let recorded = outcome.report.add_artifact(Artifact {
-                path: out.to_string_lossy().into_owned(),
-                format,
-                width: size.width,
-                height: size.height,
-                shown: outcome.shown.clone(),
-                left_out: outcome.left_out.clone(),
-            });
-            debug_assert!(recorded);
+            for (out, _) in &files {
+                // The report is `ok`, so it takes the artifact.
+                let recorded = outcome.report.add_artifact(Artifact {
+                    path: out.to_string_lossy().into_owned(),
+                    format,
+                    width: size.width,
+                    height: size.height,
+                    shown: outcome.shown.clone(),
+                    left_out: outcome.left_out.clone(),
+                });
+                debug_assert!(recorded);
+            }
         }
     }
     printed(&outcome.report, job.format, job.deny_warnings)

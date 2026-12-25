@@ -10,7 +10,8 @@ on Linux x86_64 only.
 - `reveal = 2` on a box or an edge says in which frame it first appears. The figure is laid out
   once, every frame is checked, and `check` says how many there are, with what each adds under
   `frames`. A number that says less than what holds, or a frame that adds nothing, is S030 with a
-  tried fix. Writing the frames out is not there yet
+  tried fix. `render --frames` writes one SVG or PNG to each, `loaf.1.png` on (with `--themes`,
+  `loaf.light.1.png`), the last the same bytes as without it
   ([#89](https://github.com/tympan-dev/tympan/issues/89),
   [frames](docs/rfcs/2026-12-25-frames.md)).
 
