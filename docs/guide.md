@@ -105,12 +105,12 @@ Put joined boxes in neighbouring cells:
 | A hub that several lines should enter level | On the spanning box, try `align = ["center", "stretch"]` |
 | A way back (retry, feedback) | An edge with `lane = "below"` or `"above"`: it takes the nearest free gap on that side |
 | Parts of one thing | A container, with one edge to the whole rather than one per part |
+| A lane for each actor (swimlanes) | A container for each lane: `tympan guide recipes` |
 | A tree or a decision | Children in one row or column on one side, a bare edge each: the lines share a stem |
 
-**Aiming for a width.** Box text is 16 canvas units and edge labels 14. Placed narrower than
-the `canvas` width that `check` prints, type shrinks in proportion. For 1000 px keep the canvas
-near 1100 at most: fewer columns (stack a container's children, bend a pipeline into a second
-row), `\n` in long labels; then `render --width 1000` and look.
+**Aiming for a width.** Box text is 16 units, edge labels 14, and type shrinks with the picture. For 1000 px keep
+the canvas under 1100: fewer columns (stack a container's children, bend a pipeline into a second row) and `\n` in
+long labels; then `render --width 1000` and look.
 
 ## Refining without disturbing the rest
 
@@ -141,9 +141,8 @@ changes against before.toml:
   unmoved: 7 other(s)
 ```
 
-Read it as: did only what I meant happen? Here what is right of the label moved 88 to make room,
-and nothing else. In JSON this is `changes`; an unusable old version is the error S023. With
-`-` it is read from standard input: `git show HEAD:figure.toml | tympan check figure.toml --before -`.
+Read it as: did only what I meant happen? In JSON this is `changes`; an unusable old version is the error S023.
+`--before -` reads standard input: `git show HEAD:figure.toml | tympan check figure.toml --before -`.
 
 **Look hard at `rerouted`.** Edges are routed afresh on every run, so an edit can send one
 another way where the old one no longer fits or now collides. Pin it with `lane`, `from_port` or `to_port`.
@@ -194,7 +193,7 @@ Take the first row that can say it.
 | "Go round the other way" | `lane = "above"`, `"below"`, `"left"`, `"right"`, `"row:1"` (the gap after row 1), `"column:2"` |
 | "Leave from that side" | `from_port = "s"`, `to_port = "w:1/3"` or `"n:+12"` |
 | "Not on the shared stem" | a `from_port` on that edge |
-| "Two edges as one line" | the same `trunk = "name"` on both, which share a `from` or a `to`; if their colours differ, the shared stretch is grey |
+| "Two edges as one line" | the same `trunk = "name"` on both, which share a `from` or a `to`; they are one line until they part, and if their colours differ, the shared stretch is grey |
 | "Label on the other stretch / a bit lower" | `label_at = 2` (leg, from 1), `label_offset = [0, -4]` |
 | "Just nudge it" | `offset = [dx, dy]` on a box |
 | "Route exactly here" | `via = [[x, y], ...]`, last resort: it does not follow later edits |
@@ -254,6 +253,7 @@ A figure may be a chart instead of boxes: **line, bar, area and scatter charts**
 | Math | `tympan guide math` |
 | Drawing it in another app (`check --plan`) | `tympan guide plan` |
 | Trees and decisions | `tympan guide trees` |
+| Swimlanes, a box that stands out, heading case, GIF | `tympan guide recipes` |
 
 ## In Markdown
 

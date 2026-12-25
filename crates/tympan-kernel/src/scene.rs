@@ -69,7 +69,7 @@ pub struct Edge {
     /// Number of segments, at least one.
     pub count: usize,
     /// The trunk this edge belongs to, if the author asked for one. Two edges of one trunk that
-    /// share a `from` or a `to` may run along each other.
+    /// leave or arrive by one port may run as one line from it.
     pub trunk: Option<u32>,
 }
 

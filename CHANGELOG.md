@@ -5,16 +5,6 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
-### Changed
-
-- A fix whose application would leave an `[[allow]]` unused (A001) is no longer offered
-  ([#319](https://github.com/tympan-dev/tympan/issues/319)).
-- An edge with no `id` is named by its ends, `desk>shelf`, and no longer `edge[3]`: in subjects,
-  messages, `--geometry`, `--before`, the plan and the `items` of an `[[allow]]`. A second edge
-  with the same ends is `desk>shelf~2`, and only such an id is `positional` in the plan. An
-  `[[allow]]` that names an edge as `edge[3]` is refused (S029) with a tried fix that writes the
-  id ([#318](https://github.com/tympan-dev/tympan/issues/318)).
-
 ### Added
 
 - An `[[allow]]` may name a warning: it is then listed under `excused` with its reason, no longer
@@ -27,8 +17,28 @@ on Linux x86_64 only.
   them in `counts.excused`; the text reports say it too. Both keys are always there, in
   `tympan.report/v1` and in the counts of the Markdown report
   ([#319](https://github.com/tympan-dev/tympan/issues/319)).
+
+### Changed
+
+- A fix whose application would leave an `[[allow]]` unused (A001) is no longer offered
+  ([#319](https://github.com/tympan-dev/tympan/issues/319)).
+- An edge with no `id` is named by its ends, `desk>shelf`, and no longer `edge[3]`: in subjects,
+  messages, `--geometry`, `--before`, the plan and the `items` of an `[[allow]]`. A second edge
+  with the same ends is `desk>shelf~2`, and only such an id is `positional` in the plan. An
+  `[[allow]]` that names an edge as `edge[3]` is refused (S029) with a tried fix that writes the
+  id ([#318](https://github.com/tympan-dev/tympan/issues/318)).
+
+## [0.2.1]
+
+Sequence diagrams, pictures without a background, ranges inside one another, and a `trunk` that is
+checked in full. What it does and does not do is in the [release notes](docs/releases/0.2.1.md).
+
+### Added
+
 - A kit that names a font without its `sha256` is told the digest and offered it as a tried fix
   ([#324](https://github.com/tympan-dev/tympan/issues/324)).
+- `tympan guide recipes`: swimlanes, a box that stands out, a heading that keeps its case and an
+  animated GIF ([#325](https://github.com/tympan-dev/tympan/issues/325)).
 - `tympan render --transparent` leaves the theme's paper out of an SVG or a PNG, for a picture on a
   slide or a page of its own colour. The figure is drawn, checked and coloured for its theme as
   before, and the report's entry for the file says `"paper": "none"` with the `theme_paper` its
@@ -44,12 +54,20 @@ on Linux x86_64 only.
   a wider 8 in 10: drawn widest first, each a step deeper in one hue. Ranges that cross are still
   refused, now with the row, and W020 tells of one among them that has no name
   ([#284](https://github.com/tympan-dev/tympan/issues/284)).
-
-### Fixed
-
 - A chart takes `[figure] target`, as a diagram does, and is judged against it: W014 or G011 where
   its type is too small there, with a tried `size` that fits where one does
   ([#323](https://github.com/tympan-dev/tympan/issues/323)).
+
+### Fixed
+
+- A `trunk` excuses only what its edges run together from a port they share. Routes that part
+  and meet again, or an arrowhead on a trunk mate that does not arrive with it, are now G007,
+  also for routes given by `via` ([#278](https://github.com/tympan-dev/tympan/issues/278),
+  [#304](https://github.com/tympan-dev/tympan/issues/304)). Some figures with a `trunk` that reported `ok`
+  with such a drawing now report G012 (no route) with fixes, or are drawn otherwise.
+- Two edges of one trunk, one to a box and one to what holds it, no longer draw their arrowheads
+  one behind the other on one line: where a line of a trunk runs into another's head, the two are
+  drawn apart, if that draws clean ([#303](https://github.com/tympan-dev/tympan/issues/303)).
 - Under a kit whose line height is no whole number of units, two lines of a label could overlap by
   a fraction of a unit: their ink was kept apart before each baseline went to its whole unit, and
   that could bring them together ([#301](https://github.com/tympan-dev/tympan/issues/301)).
