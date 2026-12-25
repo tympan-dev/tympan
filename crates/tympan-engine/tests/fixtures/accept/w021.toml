@@ -1,0 +1,18 @@
+[figure]
+title = "Plan"
+alt = "A plan with one arrow that turns too often."
+[chart.c]
+kind = "timeline"
+lanes = ["lane 0", "lane 1", "lane 2", "lane 3"]
+spans = [{ id = "i0", lane = "lane 3", label = "Build frames", from = "2027-03-04", to = "2027-03-08" },
+{ id = "i3", lane = "lane 2", label = "Move stock", from = "2027-03-20", to = "2027-03-29" },
+{ id = "i4", lane = "lane 1", label = "Dry", from = "2027-03-13", to = "2027-03-26" },
+{ id = "i11", lane = "lane 1", label = "Invite guests", from = "2027-03-27", to = "2027-04-05", after = ["i8"] }]
+points = [{ id = "i1", lane = "lane 1", label = "Clean up", at = "2027-03-12", after = ["i0"] },
+{ id = "i2", lane = "lane 2", label = "Deliver", at = "2027-03-18", after = ["i1"] },
+{ id = "i8", lane = "lane 0", label = "Write rules", at = "2027-03-20" }]
+
+[[allow]]
+code = "W021"
+items = ["c.i1>c.i2"]
+reason = "Meant, for this test."

@@ -277,6 +277,7 @@ any order; another number of them is S015.
 | W018 | the crowded words and the line | `"a>b~2.label", "a>b"` |
 | W019 | the column of the total | `"chart.c.series[2].column"` |
 | W020 | the low column of the range without a name | `"chart.c.bands[0].y[0]"` |
+| W021 | the arrow of many corners | `"c.licence>c.pave"` |
 
 Whether such an exception is used is judged by what the figure says by itself: the sizes given
 on a command line do not enter it, and a warning of colour (W002, W008, W011) that arises in any
