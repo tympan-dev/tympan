@@ -28,6 +28,7 @@ tympan-kernel = { path = "../../crates/tympan-kernel" }
 tympan-kit = { path = "../../crates/tympan-kit" }
 tympan-layout = { path = "../../crates/tympan-layout" }
 tympan-model = { path = "../../crates/tympan-model" }
+tympan-sequence = { path = "../../crates/tympan-sequence" }
 tympan-source = { path = "../../crates/tympan-source" }
 tympan-text = { path = "../../crates/tympan-text" }
 serde_json = "1"

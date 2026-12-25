@@ -15,7 +15,7 @@ use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
     Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, PlacedGrid, PlacedItem, PlacedRoute,
-    Report, RunInfo, Severity, Shown, Size, Subject, Units,
+    Report, RunInfo, SequenceSummary, Severity, Shown, Size, Subject, Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -387,8 +387,10 @@ fn carried_out(
         theme: kit.theme.clone(),
         digest: kit.digest.clone(),
     });
-    if figure.sequence().is_some() {
-        return unlaid(info, vec![not_drawn(&figure)], also);
+    if let Some(sequence) = figure.sequence()
+        && let Some(step) = tympan_sequence::undrawn(sequence)
+    {
+        return unlaid(info, vec![not_drawn(&figure, step)], also);
     }
     let fonts = fonts_of(&figure, &kit);
     let Judged {
@@ -551,6 +553,14 @@ fn carried_out(
     if let Some(chart) = figure.chart() {
         report.set_charts(vec![tympan_chart::summary(chart, &placed)]);
     }
+    if let Some(sequence) = figure.sequence() {
+        report.set_sequence(SequenceSummary {
+            participants: sequence.participants.len(),
+            steps: sequence.steps.len(),
+            // A frame over a step that is not its own, and an arrow's ends on its lifelines.
+            tested_only: vec![Code::G006, Code::G009],
+        });
+    }
     report.set_colors(colors::moves(&figure, &kit));
     if options.geometry {
         report.set_geometry(geometry(&figure, &placed));
@@ -589,10 +599,12 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     }
     // Each figure that is judged reads its text by its own switch, a repaired one too.
     let fonts = &fonts_of(figure, kit);
-    // A chart is placed by its own stage; a diagram by layout, which counts its work.
-    let (placed, work) = match figure.chart() {
-        Some(chart) => (tympan_chart::place(figure, chart, kit, fonts), 0),
-        None => tympan_layout::layout_counted(figure, kit, fonts),
+    // A chart and a sequence are placed by their own stages; a diagram by layout, which
+    // counts its work.
+    let (placed, work) = match (figure.chart(), figure.sequence()) {
+        (Some(chart), _) => (tympan_chart::place(figure, chart, kit, fonts), 0),
+        (None, Some(sequence)) => (tympan_sequence::place(figure, sequence, kit, fonts), 0),
+        (None, None) => tympan_layout::layout_counted(figure, kit, fonts),
     };
     let placed = match placed {
         Ok(placed) => placed,
@@ -664,7 +676,9 @@ fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
             | ItemRef::EdgeLabel(_)
             | ItemRef::EndLabel(..)
             | ItemRef::EdgeMark(_)
-            | ItemRef::Chart(..) => None,
+            | ItemRef::Chart(..)
+            | ItemRef::Step(_)
+            | ItemRef::Sequence => None,
         })
         .collect()
 }
@@ -699,26 +713,36 @@ fn candidate(
         Err(found) => return unplaced(found),
     };
     match kit_of(&figure, kit_files, data, theme) {
-        // Nothing is drawn of a sequence yet, so reading it is all a candidate can be asked.
-        Ok(_) if figure.sequence().is_some() => unplaced(Vec::new()),
+        // Of a sequence that is not drawn yet, reading it is all a candidate can be asked.
+        Ok(_)
+            if figure
+                .sequence()
+                .is_some_and(|s| tympan_sequence::undrawn(s).is_some()) =>
+        {
+            unplaced(Vec::new())
+        }
         Ok(kit) => ran(judged(&figure, &kit)),
         Err(found) => unplaced(found),
     }
 }
 
-/// A sequence is read and checked line by line, and until its stage lands (#40) nothing places
-/// it: it is never `ok`.
-fn not_drawn(figure: &Figure) -> Diagnostic {
+/// A sequence with a step the stage does not draw yet is read and checked line by line, and is
+/// never `ok`.
+fn not_drawn(figure: &Figure, step: usize) -> Diagnostic {
+    let at = figure.sequence().and_then(|s| s.steps.get(step));
     let mut diagnostic = Diagnostic::new(
         Code::S003,
-        "`sequence` is read and its lines are checked, and this version does not draw it yet: \
-         there is no picture and no `ok`.",
+        format!(
+            "{}: activation bars (which a reply closes), groups, notes and gaps are read and \
+             their lines are checked, and this version does not draw them yet: there is no \
+             picture and no `ok`.",
+            at.map_or("sequence", |s| s.id.as_str())
+        ),
     );
-    let first = figure.sequence().and_then(|s| s.steps.first());
-    let at = first.map_or_else(Default::default, |step| step.span);
+    let span = at.map_or_else(Default::default, |s| s.span);
     diagnostic
         .subjects
-        .push(figure.subject(None, "sequence.steps", at));
+        .push(figure.subject(None, "sequence.steps", span));
     diagnostic
 }
 

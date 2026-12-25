@@ -5,6 +5,14 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- Sequence diagrams are drawn: participants, messages, replies and messages to oneself are
+  placed, checked and written in every output; the report says what a sequence holds and a kit
+  spaces it in `[sequence]`. One with activation bars (which a reply closes), groups, notes or
+  gaps is read and checked but not drawn yet, so it is never `ok`
+  ([#40](https://github.com/tympan-dev/tympan/issues/40)).
+
 ### Fixed
 
 - Under a kit whose line height is no whole number of units, two lines of a label could overlap by

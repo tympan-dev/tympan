@@ -19,6 +19,7 @@ ALLOWED = {
     "tympan-layout": {"tympan-kernel", "tympan-model"},
     "tympan-export": {"tympan-kernel", "tympan-model"},
     "tympan-chart": {"tympan-kernel", "tympan-model"},
+    "tympan-sequence": {"tympan-kernel", "tympan-model"},
 }
 
 

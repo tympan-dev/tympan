@@ -27,7 +27,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -84,7 +84,7 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:contains-ignores-bottom": "fnv1a64:58bf531db7853833",
@@ -179,7 +179,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -236,7 +236,7 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:intersects-counts-touching": "fnv1a64:4d30223545333a8b",
@@ -326,7 +326,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -792,7 +792,7 @@
         "lean:stroke.strokes_on": "fnv1a64:1210568be14afb69",
         "lean:stroke.strokes_on_loop": "fnv1a64:65fc6ad197b756c3",
         "lean:stroke.strokes_on_loop.body": "fnv1a64:b5f77c2d956510dc",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:intersection-keeps-empty": "fnv1a64:fbecb7bba981382d",
@@ -881,7 +881,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -938,7 +938,7 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:gap-x-from-wrong-side": "fnv1a64:4cfdb26f91d0745f",
@@ -1024,7 +1024,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1081,7 +1081,7 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:gap-y-from-wrong-side": "fnv1a64:11bb06cf5c3c3919",
@@ -1166,7 +1166,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1223,7 +1223,7 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:in-range-excludes-the-limit": "fnv1a64:78838ab703176757",
@@ -1309,7 +1309,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1366,7 +1366,7 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:ordered-ignores-height": "fnv1a64:ff7add903bf8b726",
@@ -1452,7 +1452,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1509,7 +1509,7 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:width-reversed": "fnv1a64:f3ad2aae6de8168d",
@@ -1591,7 +1591,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1648,7 +1648,7 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:height-reversed": "fnv1a64:5c04a55e3706758d",
@@ -1729,7 +1729,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1786,7 +1786,7 @@
         "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
         "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
         "lean:geom.width": "fnv1a64:91fc71a85f79e942",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:new-accepts-either-check": "fnv1a64:a1967ed4d044d922",
@@ -1871,7 +1871,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -2340,7 +2340,7 @@
         "lean:stroke.strokes_on": "fnv1a64:1210568be14afb69",
         "lean:stroke.strokes_on_loop": "fnv1a64:65fc6ad197b756c3",
         "lean:stroke.strokes_on_loop.body": "fnv1a64:b5f77c2d956510dc",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:admit-box-slot-outside-the-box": "fnv1a64:dd9ad785a38cd32f",
@@ -2538,7 +2538,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -2774,7 +2774,7 @@
         "lean:scene.some_below": "fnv1a64:51a9bb022aa27078",
         "lean:scene.stroke_ok": "fnv1a64:5a7f89a5be3d1d4a",
         "lean:scene.stroke_parent_ok": "fnv1a64:2bcb88f03d3b7a0a",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:ancestor-is-parent-only": "fnv1a64:f5489d6fb4141755",
@@ -2920,7 +2920,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -3408,7 +3408,7 @@
         "lean:stroke.strokes_on": "fnv1a64:1210568be14afb69",
         "lean:stroke.strokes_on_loop": "fnv1a64:65fc6ad197b756c3",
         "lean:stroke.strokes_on_loop.body": "fnv1a64:b5f77c2d956510dc",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:check-allow-by-rule-alone": "fnv1a64:601437d2831c3ca6",
@@ -3488,7 +3488,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3507,7 +3507,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3526,7 +3526,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3591,7 +3591,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3606,7 +3606,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3621,7 +3621,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3640,7 +3640,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3659,7 +3659,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3680,7 +3680,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3746,7 +3746,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3771,7 +3771,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3792,7 +3792,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3813,7 +3813,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3832,7 +3832,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3847,7 +3847,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3866,7 +3866,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3931,7 +3931,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -3991,7 +3991,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -4051,7 +4051,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -4074,7 +4074,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         }
       ]
@@ -4101,7 +4101,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -4402,7 +4402,7 @@
         "lean:stroke.strokes_on": "fnv1a64:1210568be14afb69",
         "lean:stroke.strokes_on_loop": "fnv1a64:65fc6ad197b756c3",
         "lean:stroke.strokes_on_loop.body": "fnv1a64:b5f77c2d956510dc",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:stroke-half-width-dropped": "fnv1a64:0b66b68d3c2518bd",
@@ -4603,7 +4603,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -5079,7 +5079,7 @@
         "lean:stroke.strokes_on": "fnv1a64:1210568be14afb69",
         "lean:stroke.strokes_on_loop": "fnv1a64:65fc6ad197b756c3",
         "lean:stroke.strokes_on_loop.body": "fnv1a64:b5f77c2d956510dc",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:stroke-every-item-is-a-label": "fnv1a64:047bace6efdbe9b3",
@@ -5143,7 +5143,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -5162,7 +5162,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -5185,7 +5185,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -5212,7 +5212,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -5231,7 +5231,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -5250,7 +5250,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -5269,7 +5269,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -5288,7 +5288,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -5305,7 +5305,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         }
       ]
@@ -5412,7 +5412,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -5897,7 +5897,7 @@
         "lean:stroke.strokes_on": "fnv1a64:1210568be14afb69",
         "lean:stroke.strokes_on_loop": "fnv1a64:65fc6ad197b756c3",
         "lean:stroke.strokes_on_loop.body": "fnv1a64:b5f77c2d956510dc",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:route-an-edge-overlaps-itself": "fnv1a64:3352cbfba0777c09",
@@ -5977,7 +5977,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6001,7 +6001,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6024,7 +6024,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6051,7 +6051,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6072,7 +6072,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6093,7 +6093,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6115,7 +6115,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6149,7 +6149,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6183,7 +6183,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6211,7 +6211,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6237,7 +6237,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6270,7 +6270,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6302,7 +6302,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6334,7 +6334,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6359,7 +6359,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6383,7 +6383,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6405,7 +6405,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         },
         {
@@ -6426,7 +6426,7 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
         }
       ]
@@ -6447,7 +6447,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6525,7 +6525,7 @@
         "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
         "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
         "lean:snap.times": "fnv1a64:7b639a1d757ff784",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:snap-ratio-admits-no-pixels": "fnv1a64:8575758460d86889",
@@ -6597,7 +6597,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6677,7 +6677,7 @@
         "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
         "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
         "lean:snap.times": "fnv1a64:7b639a1d757ff784",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:snap-low-overflow-takes-the-high-end": "fnv1a64:c434029034b1e681",
@@ -6836,7 +6836,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -6914,7 +6914,7 @@
         "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
         "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
         "lean:snap.times": "fnv1a64:7b639a1d757ff784",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:snap-width-may-vanish": "fnv1a64:031cdfbe66718fb9",
@@ -6984,7 +6984,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7062,7 +7062,7 @@
         "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
         "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
         "lean:snap.times": "fnv1a64:7b639a1d757ff784",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:snap-rect-loses-its-width": "fnv1a64:804ba4130db141fb",
@@ -7131,7 +7131,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7210,7 +7210,7 @@
         "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
         "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
         "lean:snap.times": "fnv1a64:7b639a1d757ff784",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:snap-span-not-kept-in-range": "fnv1a64:ac3020eb284fd35a",
@@ -7295,7 +7295,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7412,7 +7412,7 @@
         "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
         "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
         "lean:snap.times": "fnv1a64:7b639a1d757ff784",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:fit-levels-any-overshoot": "fnv1a64:d95f0c6a61481c5d",
@@ -7577,7 +7577,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7693,7 +7693,7 @@
         "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
         "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
         "lean:snap.times": "fnv1a64:7b639a1d757ff784",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:fit-band-end-takes-the-slope-above": "fnv1a64:40799ad91d8f6583",
@@ -7924,7 +7924,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -8037,7 +8037,7 @@
         "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
         "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
         "lean:snap.times": "fnv1a64:7b639a1d757ff784",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:fit-top-is-the-three-line-fit-alone": "fnv1a64:791a6b5fbe79ee6d",
@@ -8114,7 +8114,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:6f9ae9015a6dc836",
+      "fingerprint": "fnv1a64:bdec492747c4f581",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -8227,7 +8227,7 @@
         "lean:snap.snap_span": "fnv1a64:852a8e540f828a96",
         "lean:snap.snap_width": "fnv1a64:6a181814400bb769",
         "lean:snap.times": "fnv1a64:7b639a1d757ff784",
-        "manifest:Cargo.toml": "fnv1a64:ee90be999d976e12",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
         "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
         "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
         "mutant:fit-bottom-is-the-three-line-fit-alone": "fnv1a64:9bdd46424eaece8d",
@@ -8286,5 +8286,5 @@
       ]
     }
   ],
-  "commit": "139cb3243d7ef6ecd54e62e92ddd50ec0ccf312a"
+  "commit": "88d71029deba873161646e8d4b726d15e1e3ddc6"
 }

@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "47b3306d5b3b87e2",
+        "item:crates/tympan-model/src/diag.rs": "e483af6160aa1a85",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -320,6 +320,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "S028 is one more code of the report"
+        },
+        {
+          "disposition": "identical",
+          "to": "6225dac27159c3ad",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "A report of a sequence gains the key sequence; the report of every other figure is byte for byte as before, and no written report is read back (#40)."
         }
       ]
     }

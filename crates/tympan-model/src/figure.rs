@@ -821,7 +821,14 @@ impl Figure {
     /// The box of this id.
     #[must_use]
     pub fn box_named(&self, name: &Name) -> Option<&BoxDecl> {
-        self.parts.boxes.get(*self.index.get(name)?)
+        match self.index.get(name) {
+            Some(&at) => self.parts.boxes.get(at),
+            // A sequence's participants are boxes that are not on a grid.
+            None => self
+                .sequence
+                .as_ref()
+                .and_then(|s| s.participants.iter().find(|p| p.name.value == *name)),
+        }
     }
 
     /// The container a box is in; `None` for a box of the figure's grid.
@@ -853,12 +860,18 @@ impl Figure {
             ItemRef::EndLabel(n, false) => named(n, ".from_label"),
             ItemRef::EndLabel(n, true) => named(n, ".to_label"),
             ItemRef::EdgeMark(n) => named(n, ".mark"),
+            ItemRef::Step(n) => self
+                .sequence
+                .as_ref()
+                .and_then(|s| s.steps.get(*n))
+                .map_or_else(|| item.to_string(), |step| step.id.clone()),
             ItemRef::Figure
             | ItemRef::Box(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
             | ItemRef::Row(..)
-            | ItemRef::Chart(..) => item.to_string(),
+            | ItemRef::Chart(..)
+            | ItemRef::Sequence => item.to_string(),
         }
     }
 
