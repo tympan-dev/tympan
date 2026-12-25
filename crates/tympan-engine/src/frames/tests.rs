@@ -1,4 +1,6 @@
 use tympan_kernel::{Allow, Edge, Item, Rect, Role, Rule, Scene, admit, check};
+use tympan_model::drawing::OpKind;
+use tympan_model::id::ItemRef;
 
 use super::{earlier, part};
 
@@ -116,4 +118,98 @@ fn what_only_a_frame_has_is_reported_in_the_whole_numbering() {
         .find(|(_, f)| f.rule == Rule::BoxOverlap)
         .expect("an overlap");
     assert_eq!((overlap.0, overlap.1.a, overlap.1.b), (2, 0, Some(1)));
+}
+
+/// A fork and a join, each of two colours on a neutral stem, one branch a frame after the other:
+/// the shared way is there with the first of them, and nothing of the other.
+#[test]
+fn a_shared_stem_comes_with_the_first_of_its_edges() {
+    let source = br#"[figure]
+title = "Where the water goes"
+alt = "A high tank feeds the village and the mill, and both return what is left to the pond."
+areas = """
+. village .
+tank . pond
+. mill .
+"""
+[box.tank]
+label = "High tank"
+[box.village]
+label = "Village"
+color = "blue"
+reveal = 2
+[box.mill]
+label = "Mill"
+color = "orange"
+reveal = 3
+[box.pond]
+label = "Pond"
+reveal = 4
+[[edge]]
+from = "tank"
+to = "village"
+color = "blue"
+trunk = "feed"
+[[edge]]
+from = "tank"
+to = "mill"
+color = "orange"
+trunk = "feed"
+[[edge]]
+from = "village"
+to = "pond"
+color = "blue"
+trunk = "back"
+[[edge]]
+from = "mill"
+to = "pond"
+color = "orange"
+trunk = "back"
+reveal = 5
+"#;
+    let figure = tympan_source::parse("water.toml", source).expect("parses");
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let placed = tympan_layout::layout(&figure, &kit, &fonts).expect("placed");
+    let frames = figure.frames().expect("frames");
+    let of: Vec<u8> = placed.items().iter().map(|i| frames.of(i)).collect();
+    // For each route of a frame: the edge, its whole way and whether it has a stem; and how
+    // many arrowheads there are.
+    let lines = |frame: u8| {
+        let drawing = super::drawing_of(placed.drawing(), &of, frame);
+        let mut routes = Vec::new();
+        let mut heads = 0;
+        for op in &drawing.ops {
+            match (&op.kind, placed.items().get(op.item)) {
+                (OpKind::Route { points, stem, .. }, Some(ItemRef::Edge(n))) => {
+                    routes.push((*n, points.clone(), stem.is_some()));
+                }
+                (_, Some(ItemRef::EdgeMark(n))) => {
+                    assert!(routes.iter().any(|(edge, ..)| edge == n));
+                    heads += 1;
+                }
+                _ => {}
+            }
+        }
+        (routes, heads)
+    };
+    let (all, _) = lines(5);
+    // The village's branch alone, then both, then one branch of the join before the other.
+    for (frame, edges) in [
+        (2, vec![0]),
+        (3, vec![0, 1]),
+        (4, vec![0, 1, 2]),
+        (5, vec![0, 1, 2, 3]),
+    ] {
+        let (routes, heads) = lines(frame);
+        let shown: Vec<usize> = routes.iter().map(|r| r.0).collect();
+        assert_eq!(
+            (shown, heads),
+            (edges.clone(), edges.len()),
+            "frame {frame}"
+        );
+        for route in &routes {
+            assert!(all.contains(route) && route.2, "frame {frame}: {route:?}");
+        }
+    }
 }

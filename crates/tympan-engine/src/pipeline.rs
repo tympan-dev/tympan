@@ -1198,18 +1198,19 @@ fn output(
             .map_err(|why| vec![of_file(&figure.file, Code::I001, why)])
     };
     // The frames before the last: what of the whole drawing has appeared by each.
-    let revealed = figure.frames().filter(|_| every_frame);
-    let of: Vec<u8> = revealed.as_ref().map_or_else(Vec::new, |revealed| {
+    let stated = figure.frames();
+    let of: Vec<u8> = stated.as_ref().map_or_else(Vec::new, |revealed| {
         placed
             .items()
             .iter()
             .map(|item| revealed.of(item))
             .collect()
     });
-    let count = revealed.as_ref().map_or(1, Frames::count);
+    let count = stated.as_ref().map_or(1, Frames::count);
+    let part = |whole: &Drawing, frame| (frame, frames::drawing_of(whole, &of, frame));
     let before = |whole: &Drawing| -> Vec<(u8, Drawing)> {
-        let part = |frame| (frame, frames::drawing_of(whole, &of, frame));
-        (1..count).map(part).collect()
+        let count = if every_frame { count } else { 1 };
+        (1..count).map(|frame| part(whole, frame)).collect()
     };
     let drawn = |whole: &Drawing, size: Size, shown| {
         // Their ids are their own, so that the frames can stand in one page.
@@ -1244,7 +1245,14 @@ fn output(
         }
         Want::Gif { width, scale } => {
             let snapped = raster::snap(figure, placed, width, scale)?;
-            let bytes = raster::animation(figure, placed, &snapped, fonts)?;
+            let bytes = if stated.is_some() {
+                let frames: Vec<Drawing> = (1..=count)
+                    .map(|frame| part(&snapped.drawing, frame).1)
+                    .collect();
+                raster::stepped(figure, &frames, fonts)?
+            } else {
+                raster::animation(figure, placed, &snapped, fonts)?
+            };
             Ok(Written {
                 bytes,
                 size: snapped.size,

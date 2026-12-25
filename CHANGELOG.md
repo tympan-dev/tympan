@@ -11,7 +11,9 @@ on Linux x86_64 only.
   once, every frame is checked, and `check` says how many there are, with what each adds under
   `frames`. A number that says less than what holds, or a frame that adds nothing, is S030 with a
   tried fix. `render --frames` writes one SVG or PNG to each, `loaf.1.png` on (with `--themes`,
-  `loaf.light.1.png`), the last the same bytes as without it
+  `loaf.light.1.png`), the last the same bytes as without it. A GIF of such a figure holds each
+  frame and fades only what is new into the next, and each step of its plan says its `reveal`;
+  `tympan guide frames` is the guide
   ([#89](https://github.com/tympan-dev/tympan/issues/89),
   [frames](docs/rfcs/2026-12-25-frames.md)).
 
