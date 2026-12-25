@@ -5,6 +5,13 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Fixed
+
+- A box pushed over its neighbour's round corner was reported as K009, about the box it lies over.
+  It is now told as what it is, the two too near (G003), with the fixes for that; K009 is for what
+  a box holds itself, and for what exceptions would let cross a corner
+  ([#359](https://github.com/tympan-dev/tympan/issues/359)).
+
 ## [0.3.0]
 
 Words without a box, borders that say something, warnings that can be accepted, and lines named by

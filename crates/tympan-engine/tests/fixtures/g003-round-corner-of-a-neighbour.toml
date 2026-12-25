@@ -1,0 +1,11 @@
+[figure]
+areas = "a b"
+
+[box.a]
+label = "Words"
+align = "end"
+offset = [96, -20]
+
+[box.b]
+label = "Tall"
+min_height = 120

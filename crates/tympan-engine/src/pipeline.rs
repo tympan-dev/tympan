@@ -785,18 +785,27 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     };
     let placed = outlines::dressed(figure, kit, placed);
     let crossing = corners::crossed(figure, kit, &placed);
-    if !crossing.is_empty() {
+    let refused = |mut found: Vec<Diagnostic>, crossing: Vec<Diagnostic>| {
         found.extend(crossing);
-        return Judged {
+        Judged {
             placed: None,
             found,
             excused: Vec::new(),
             work,
-        };
+        }
+    };
+    if !crossing.own.is_empty() {
+        return refused(found, crossing.own);
+    }
+    let (checked, excused) = judge_excusing(figure, placed.scene(), placed.items());
+    // What a neighbour paints over a corner is for the checker to say; where it lets the figure
+    // pass, the corner is still not painted across.
+    let passed = checked.iter().all(|d| d.severity() != Severity::Error);
+    if passed && !crossing.foreign.is_empty() {
+        return refused(found, crossing.foreign);
     }
     found.extend(taste::target(figure, &placed));
     found.extend(taste::screen(figure, kit, &placed));
-    let (checked, excused) = judge_excusing(figure, placed.scene(), placed.items());
     found.extend(checked);
     found.extend(outlines::findings(figure, &placed));
     if let Some(chart) = figure.chart() {
