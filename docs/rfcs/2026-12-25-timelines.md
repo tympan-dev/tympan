@@ -314,7 +314,7 @@ read: "to the twelfth" includes the twelfth.
 - **Arrows with `from` and `to` as `[[edge]]` tables.** `after` on the later item says the same
   in a word, and puts the claim where its check is.
 - **Fixed forms only, and no search**, as first accepted. On random plans of 10 to 30 items with
-  most items after another, a third of the plans were refused.
+  most items after another, nearly every plan was refused.
 - **Refuse an arrow of too many corners.** A plan whose dates and words leave no better way
   would not be drawn at all; a warning says it and lets the author decide.
 - **A corner costing 400 units.** Arrows over four corners go from 9.0 to 8.3 % at medium
@@ -373,10 +373,13 @@ None.
 - 2026-12-25: The search, accepted under the owner's delegation. "Tympan does not search further"
   is withdrawn: fixed forms first, then the lattice search, room, words turned and W021, as
   above. Measured on 200 random plans of 10 to 30 items in 3 to 6 lanes, at three densities (a
-  third of the items after another; most after one; all after one, a quarter after two), with
-  the fixed forms alone 33 % of the medium ones were refused; with the search 0, 4 and 20 %.
-  Of the arrows drawn 7.0, 9.0 and 7.7 % turn more than four corners, the mean is 2.1 corners,
-  a plan has 1.2, 6.2 and 11.2 crossings, and no leg lies on a rule. Before the rule about rules
-  one leg in six did; keeping it off them costs 1.5 % of the medium plans, which are refused.
-  Moving one date by a day changes about one arrow in seven of the plan. A check of 324 arrows
-  takes about 4 s and of 159 about 2 s on a busy 32-thread machine.
+  third of the items after another; most after one; all after one, a quarter after two). With
+  the fixed forms alone 172 of the sparse and 197 of the medium ones were refused;
+  with the search 0 and 8, and 43 of the dense.
+  Of the arrows drawn 6.8, 9.0 and 7.8 % turn more than four corners, the mean is 2.1 corners,
+  a plan has 1.2, 6.4 and 11.2 crossings, and no leg lies on a rule. Before the rule about rules
+  one leg in six did; keeping it off them raised the medium refusals from 6 to 8. Moving one
+  date by a day changes about one arrow in seven of the plan. A check of 324 arrows takes 4 to
+  6 s and of 159 about 3 s on a busy 32-thread machine. A figure drawn smaller than its own
+  size may be refused (X002, which names the width it needs): 5 of 187 medium plans at four
+  fifths. A hook just before a head is taken only where there is no other way.
