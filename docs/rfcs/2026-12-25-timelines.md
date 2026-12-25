@@ -1,0 +1,281 @@
+---
+rfc: "2026-12-25-timelines"
+title: "Timelines: spans and milestones in lanes on a time axis"
+status: accepted
+implementation: not-started
+authors:
+  - claude
+created: 2026-12-25
+updated: 2026-12-25
+issue: https://github.com/tympan-dev/tympan/issues/326
+milestone: "0.4.0"
+supersedes: []
+superseded_by: []
+blocked_on: []
+---
+
+# RFC: Timelines: spans and milestones in lanes on a time axis
+
+## Summary and motivation
+
+A timeline is a new kind of chart: lanes down the left, time along the bottom, a bar for each
+stretch of work, a diamond for each milestone, and an arrow from a thing to what comes after it.
+The author states the lanes in order and, for each item, its lane, its words and its dates.
+Tympan stacks what overlaps, places the words, draws the arrows, checks the finished geometry
+and draws it with the kit in both themes.
+
+The first report of real use of 0.2.0 names it as a need: plans of a rollout with a lane for
+each team, a date axis, milestones and arrows between lanes. Charts are line, bar, area and
+scatter, so those figures stayed on another tool.
+
+Other tools draw such figures. What they do not do is say when one is wrong, and a plan drawn as
+a timeline can be wrong in ways a checker can see: words over a bar that is not theirs, an item
+past the end of the axis and cut off, and **a thing said to come after another that begins
+before the other ends**. Tympan refuses each by name.
+
+"Swimlanes" also means a flow of boxes in a lane for each actor, with no time axis. That is a
+diagram and Tympan draws it today: a container for each lane, one above the other, each with one
+row of `areas` in which `.` leaves a place empty. The guide is to say so (the recipes issue);
+nothing here is needed for it.
+
+Outside this decision: how much of a span is done, the longest chain of dependencies, who is
+loaded how heavily, working days and holidays, a line for today read from the clock (hard rule
+5; a `lines` entry states the day), items that repeat, folding a lane, data read from a file,
+and a timeline as a box inside a diagram (#232 settles that for charts).
+
+An issue alone is not enough because this adds a figure kind to the source format, with dates
+whose meaning must be fixed.
+
+## Observable behaviour
+
+### Source
+
+```toml
+[figure]
+title = "Moving the bakery to its new ovens"
+alt = "The bakers run trial bakes in January while the fitters install the first oven, then the second by mid March. The bakers learn the ovens for two weeks and the shop sells the first loaves on 2 April."
+
+[chart.move]
+kind = "timeline"
+lanes = ["Bakers", "Fitters", "Shop"]
+spans = [
+  { id = "trial", lane = "Bakers", label = "Trial bakes", from = "2027-01-11", to = "2027-02-05" },
+  { id = "first", lane = "Fitters", label = "Fit the first oven", from = "2027-01-18", to = "2027-02-12" },
+  { id = "second", lane = "Fitters", label = "Fit the second oven", from = "2027-02-15", to = "2027-03-12", after = "first" },
+  { id = "learn", lane = "Bakers", label = "Learn the new ovens", from = "2027-03-15", to = "2027-03-26", after = ["second", "trial"] },
+  { lane = "Shop", label = "Sell off the old stock", from = "2027-03", to = "2027-03" },
+]
+points = [
+  { lane = "Shop", label = "First loaves on sale", at = "2027-04-02", after = "learn" },
+]
+lines = [{ x = "2027-03-01", label = "The old lease ends" }]
+```
+
+| Key of `[chart.<id>]` | Type | Meaning |
+|---|---|---|
+| `kind` | `"timeline"` | |
+| `lanes` | array of names, or of `{ name, color }` | The lanes, top to bottom. A name is the words drawn; each once |
+| `spans` | array of `{ lane, label, from, to, id, color, after }` | A stretch from `from` to `to`. `lane`, `label`, `from` and `to` are required |
+| `points` | array of `{ lane, label, at, id, color, after }` | A milestone at `at`. `lane`, `label` and `at` are required |
+| `x` | `{ from, to, title }` | The axis. Absent, it fits the items and runs to whole ticks |
+| `lines` | array of `{ x, label, color, label_offset }` | A day that matters, drawn down all lanes and named at the top |
+| `bands` | array of `{ x = [from, to], label }` | A stretch of time behind all lanes, as in any chart |
+| `subtitle`, `size` | | As in any chart |
+
+Any other key of a chart (`series`, `y`, `data`, `marks`, `stack`, `panels`, `horizontal`,
+`names`) is refused (S003), never ignored. A figure holds one chart, as today.
+
+**Dates.** The forms a chart's x takes: `2027`, `2027-03`, `2027-03-01`, `2027-03-01T14:00`. One
+timeline may mix them. **A date names a stretch of time, and a span holds all of it**: `from` is
+the beginning of the stretch it names and `to` the end of the stretch it names. So `from =
+"2027-03", to = "2027-03"` is the whole of March, and `to = "2027-03-12"` runs to the end of the
+twelfth. A point's `at` and a line's `x` stand at the beginning of what they name. Numbers may
+stand in place of dates, all or none, for weeks or rounds counted from one: a span from 3 to 5
+then runs from 3 to 5. `to` before `from` is S013.
+
+**Nothing is cut off.** With a stated `x.from` or `x.to`, an item that begins before the axis or
+ends after it is an error (S013, with the item and the date), as a value outside a stated axis is
+in any chart.
+
+**Ids.** An item's `id` is as a box's, and unique in the timeline. `after` names ids, so an item
+that another comes after needs one. An item with no `id` is named in reports from its lane and
+its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
+
+### `after`
+
+`after = "first"`, or a list of ids, says that this item comes after those. Two things follow.
+
+- **An arrow** from the end of the earlier item to the beginning of this one.
+- **A check.** If this item begins before the earlier one ends, the figure says something that
+  the dates deny. That is an error, a new S code, with both dates:
+
+  ```console
+  error S0xx after-but-earlier at plan.toml:9:3
+    'second' is said to come after 'first', but it begins on 2027-02-08 and 'first' runs to the
+    end of 2027-02-12. Move a date, or take 'first' out of `after`.
+  ```
+
+  No fix is offered: which date is wrong is the author's to say. A point after a point on the
+  same day is allowed.
+
+`after` naming no item, itself, or a ring of items is S012 or S013 with the names.
+
+### What Tympan places
+
+- **Rows.** Items of one lane that overlap in time cannot share a row. Each item, in the order
+  written, takes the first row of its lane where it and its words are clear of what is already
+  there by the kit's gap; a lane is as tall as its rows. The order written is the only thing
+  that decides, so the same source gives the same figure.
+- **Words.** A span's label stands inside its bar when it fits there with the bar's padding,
+  else right of the bar, else left of it. A point's label stands right of its diamond, else left.
+  Words that find no place are G004 with the room that is missing, and the fixes that were tried:
+  a wider `size`, or the label broken where the author marks it with `\n`. Words are never cut,
+  turned or shrunk.
+- **Arrows.** In one row, straight from end to beginning. Otherwise an L: the line leaves the
+  lower or upper side of the earlier item and runs level into the beginning of the later one.
+  It leaves at the first of three places that is clear of every other bar and label: eight units
+  before the earlier item's end, its middle, eight units after its beginning. If none is clear
+  the arrow has no route: an error, a new G code (G012 speaks of lanes, which a timeline has
+  not), naming what stands in the way. Tympan does not search further;
+  another order of lanes or of items usually opens a way.
+- **The axis** is at the bottom with calendar ticks, as on a line chart, and a light line up
+  from every tick, since here time is what a reader reads off. A light rule parts the lanes.
+  Lane names stand at the left, as a lying bar chart names its categories.
+
+### Looks
+
+A span is drawn as a box is: its role's `fill` inside a border of its `line`, with words in its
+`text`, and round corners. A point is a diamond in its role's `line`. An item takes its lane's
+colour unless it states one; a lane that states none takes the roles a chart gives unnamed
+series, in order. Arrows are the kit's default edge in the theme's neutral. Reference lines are
+dashed, as in every chart. The pull request that first draws a timeline shows the bakery figure
+above in both themes at 1x and 2x, and the look is settled there.
+
+### Report, codes and limits
+
+A chart's entry in `charts` gains, for a timeline: `"kind": "timeline"`, the axis, each lane with
+its number of rows, and `"labels_outside"`, the items whose words did not fit their bar.
+
+`--before` matches items by id and says what moved in time (`second: to 2027-03-12 ->
+2027-03-19`), then what followed on the page, as it does for a chart's values.
+
+`[[allow]]` names an item by its id (`move.second`), its label (`move.second.label`) and an
+arrow by both ends (`move.first>move.second`).
+
+New codes: the S code and the G code above. S016 past 24 lanes, 400 items or 400 arrows, which keeps a scene
+inside the kernel's 4,096 items. Warnings: the size warnings W005 and W014 as for any figure;
+W001 where two arrows cross.
+
+`check --plan` refuses a timeline by name (X004), as it refuses every chart. A GIF of a timeline
+is its still, as for every chart.
+
+## Proof obligations
+
+**No kernel change and no new theorem**, and more of a timeline is under the proved rules than
+of any other chart, because its parts are what the kernel was made for: upright rectangles, and
+lines from one to another.
+
+A timeline reaches the kernel as:
+
+- the chart: a `Box`, the parent of everything;
+- every span and point: a `Box` (a point is the square round its diamond);
+- every word: a `Label`, whose parent is its bar when it stands inside, else the chart;
+- every arrow: an `Edge` from one item's box to another's, with its `Segment`s and its head as a
+  `Mark`;
+- gridlines, lane rules, the axis and reference lines: `strokes`, one group each. A gridline or
+  rule is broken where words stand on it.
+
+The scene's `clearance` is the timeline's gap between bars, 6 unless the kit says otherwise.
+
+| Claim | Code | Standing |
+|---|---|---|
+| Bars and diamonds are apart by the gap, and inside the chart and the canvas | G003, G002, G001 | **Proved**: `check_sound_boxes` |
+| Words inside a bar fit it; words are clear of each other and of every bar not their own | G004, G002, G005 | **Proved**: `check_sound_labels`, `check_sound_label_box`, `check_sound_slot` |
+| An arrow passes through no bar and over no words, and keeps off other arrows | G006, G008, G007 | **Proved**: `check_sound_routes` |
+| An arrow is one chain from the border of the earlier item to the border of the later | G009 | **Proved**: `check_sound_routes` |
+| Words are clear of gridlines, rules and reference lines | G013 | **Proved**: `check_sound_strokes` |
+| A bar begins and ends where its dates are on the axis, a diamond stands on its date | | Tested: positions are computed in integers from exact dates, as a chart's are (P16) |
+| An item later than what it comes `after` | the new S code | Tested |
+| Rows: no two items of a lane share a row unless clear | | Follows from G003, proved; that the first free row is taken is tested |
+| The stage hands the kernel everything it draws, and the ink stays inside it | | Tested: the pixel audit |
+
+Mutants of the stage, each to be killed by a fixture or a property test: `to` taken as the
+beginning of its day; a row chosen without the words beside a bar; an arrow's leg placed without
+looking at the bars it passes; `after` checked against the earlier item's beginning; a gridline
+not broken under words; an item past a stated axis drawn up to the edge.
+
+## Design and boundaries
+
+- `tympan-chart`: the timeline is a kind of chart and lives here, because it uses what charts
+  have and stage crates do not depend on each other (hard rule 4): the calendar scale and its
+  ticks, dates as exact values, bands over x, reference lines, the chart's box and `size`, the
+  report entry.
+- `tympan-model`: the timeline's types beside the chart's; item ids.
+- `tympan-source`: the keys, the dates with their two meanings (beginning and end of what is
+  named), the new S code, S012, S013, S016.
+- `tympan-kit`: an optional `[timeline]` table, every key optional with the built-in value when
+  absent, so that existing kits keep working: bar height (26), the gap between bars (6), the
+  inset of a lane above and below its rows (8), a diamond's size (12), a bar's radius (4) and
+  padding (8).
+- `tympan-engine`: dispatch, the report, `--before`, the codes. `tympan-export`: unchanged; a bar
+  is a rounded rectangle and a diamond a polygon, both drawn today.
+- `tympan-kernel`, `tympan-layout`: unchanged. Arrows do not use the diagram's router: their
+  three places are tried in order by the stage.
+
+## Compatibility and reversibility
+
+A new value of `kind` and keys that only it reads. No existing figure, kit or report changes and
+no existing output changes a byte. An older `tympan` refuses the kind by name.
+
+What is costly to undo once figures use it: the key names, and above all **what `to` means**. It
+is fixed here as the end of the stretch it names, because that is how a plan is written and
+read: "to the twelfth" includes the twelfth.
+
+## Alternatives
+
+- **A table of its own, `[timeline]`, with its own stage crate**, as sequences have. A sequence
+  shares nothing with a chart; a timeline shares the time axis, and a second stage would need
+  its own copy of the calendar or a dependency the architecture forbids.
+- **Rows of data in columns** (`data` with a column for lanes, one for words, two for dates), as
+  other charts read. A plan is written by hand, item by item; four parallel arrays are hard to
+  write and to review. Reading a timeline from a file can be added later with the same keys
+  naming columns.
+- **Boxes on a grid with dates as columns.** The author would place every bar by counting
+  columns, and nothing would hold a bar to its date.
+- **`to` as the beginning of what it names**, as a mathematician would have it. Every span would
+  be drawn a day, a month or a year short of what its author wrote.
+- **Arrows with `from` and `to` as `[[edge]]` tables.** `after` on the later item says the same
+  in a word, and puts the claim where its check is.
+- **Leave it.** Plans stay on another tool, unchecked.
+
+What would change the choice of home: timelines that want something no chart has and charts
+cannot share, such as rows the author places by hand.
+
+## Evidence and rollout
+
+Four pull requests, each gated on its own:
+
+1. Source and model: the kind, its keys, dates, ids, `after` with its check, S003 for the keys it
+   does not take. A timeline is read and checked and, until the next step, refused a drawing by
+   name, as a sequence was.
+2. The stage: lanes, rows, bars, diamonds, words, the axis and gridlines, the kit table. The
+   bakery figure in both themes at 1x and 2x.
+3. Arrows, `lines`, `bands`, `--before`, `[[allow]]`.
+4. `tympan guide timeline`, a figure in `gallery/showcase/` beside a Typst baseline, the row of
+   `docs/spec/coverage.md`, and the guide's line on lanes of boxes without a time axis.
+
+The finish line: three invented timelines are `ok` in the showcase; a fixture with an item
+earlier than what it comes after, one with words that find no place and one with an arrow that
+has no route are each refused by name.
+
+## Unresolved questions
+
+None blocking. The look is settled on the renders of the second pull request.
+
+## Decision log
+
+- 2026-12-25: Drafted from the first report of real use of 0.2.0, and accepted under the owner's
+  delegation the same day. Decided at acceptance: a kind of chart and not a stage of its own;
+  items written as rows; `to` is the end of what it names; `after` draws the arrow and checks the
+  dates; rows by the order written; arrows from three places and no search; bars, words and
+  arrows as boxes, labels and edges, so that the proved rules judge them.
