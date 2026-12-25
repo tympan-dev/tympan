@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Fixed
+
+- Under a kit whose line height is no whole number of units, two lines of a label could overlap by
+  a fraction of a unit: their ink was kept apart before each baseline went to its whole unit, and
+  that could bring them together ([#301](https://github.com/tympan-dev/tympan/issues/301)).
+
 ## [0.2.0]
 
 Charts that hold more, tables joined row to row, math in labels, trees, and a plan for drawing a figure in
@@ -204,9 +210,6 @@ another app. What it does and does not do is in the [release notes](docs/release
   stacked over a capital stood under a stroke reaching below the line: lines were kept apart by
   the ink the font draws, not as painted with heights fitted to the grid
   ([#287](https://github.com/tympan-dev/tympan/issues/287)).
-- Under a kit whose line height is no whole number of units, two lines of a label could overlap by
-  a fraction of a unit: their ink was kept apart before each baseline went to its whole unit, and
-  that could bring them together ([#301](https://github.com/tympan-dev/tympan/issues/301)).
 - A container's symbol no longer touches what the container holds under a kit with little or no
   `heading_gap`: at least 4 units part them
   ([#288](https://github.com/tympan-dev/tympan/issues/288)).
