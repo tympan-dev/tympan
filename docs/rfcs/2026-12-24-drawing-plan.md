@@ -187,6 +187,9 @@ Bytes as printed, of figures in the gallery:
 | `11-kayak-out`, nine shapes | 18 | 1,385 | 413 | 12,836 | 18,041 | 36,297 |
 | `10-ferry-terminal`, the largest | 37 | 2,409 | 2,794 | 41,307 | 30,763 | 74,075 |
 
+A row of a table is three texts, so tables make a plan long: 31,501 bytes for the six tables, 20 rows
+and 6 lines of the fixture `rows-library`.
+
 - **`null` keys are 7 to 9%** of a gallery plan, which is what "every key is always there" costs. It stays:
   a reader never has to ask whether a key is missing or unknown.
 - **Artwork is under a quarter**: 24% of `11-kayak-out`, 0 to 7% of the other gallery figures. It

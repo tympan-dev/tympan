@@ -680,15 +680,16 @@ impl Builder<'_> {
         match step {
             Some(step) => match self.steps.get_mut(step)? {
                 Step::Container(frame) | Step::Box(frame) => frame.text.push(text),
-                Step::Table(table) => match what {
-                    ItemRef::Row(name, line, _) => {
+                Step::Table(table) => {
+                    if let ItemRef::Row(name, line, _) = what {
                         let name = ItemRef::Row(name.clone(), line.clone(), RowPart::Name);
                         let id = self.figure.report_id(&name);
                         let row = table.rows.iter_mut().find(|row| row.id == id)?;
                         row.text.push(text);
+                    } else {
+                        table.text.push(text);
                     }
-                    _ => table.text.push(text),
-                },
+                }
                 Step::Line(line) => line.text.push(text),
                 Step::Text(words) => words.text.push(text),
                 Step::Symbol(_) => return None,
