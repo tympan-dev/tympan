@@ -1,7 +1,8 @@
 //! `[[allow]]` on a hand-built scene: one exception named by the author covers every item of
 //! the thing it names, and is unused only when it names no violation at all.
 
-use tympan_engine::{Diagnostic, judge};
+use tympan_engine::fixes::apply;
+use tympan_engine::{Diagnostic, Options, Want, judge, run};
 use tympan_kernel::{Edge, Item, Rect, Role, Scene};
 use tympan_model::diag::Severity;
 use tympan_model::figure::Figure;
@@ -95,8 +96,8 @@ fn without_an_exception_every_leg_and_bend_is_found() {
 }
 
 #[test]
-fn one_exception_covers_a_whole_route_by_id_or_number_in_either_order() {
-    for items in [r#""wire", "b""#, r#""edge[0]", "b""#, r#""b", "wire""#] {
+fn one_exception_covers_a_whole_route_by_id_in_either_order() {
+    for items in [r#""wire", "b""#, r#""b", "wire""#] {
         assert_eq!(judged(&[("G006", items)]), [], "{items}");
     }
     // Declared twice, both are used.
@@ -220,4 +221,115 @@ fn more_exceptions_than_the_kernel_admits_leave_every_violation_standing() {
     let found = piled_routes(257, 256);
     assert!(crossed(&found));
     assert!(found.iter().any(|d| d.severity() == Severity::Error));
+}
+
+/// S029: an exception that names an edge by its place is refused, and the fix that writes the id
+/// was tried.
+#[test]
+fn an_edge_named_by_its_place_is_refused_with_its_id() {
+    let source = include_str!("fixtures/s029-edge-by-position.toml");
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let check = |source: &str| run("f.toml", source.as_bytes(), None, &options).report;
+    let report = check(source);
+    let first = &report.diagnostics()[0];
+    assert_eq!(first.code().to_string(), "S029", "{report:?}");
+    assert!(first.message.contains("'desk>shelf'"), "{}", first.message);
+    let [fix] = first.fixes.as_slice() else {
+        panic!("one fix: {first:?}");
+    };
+    let fixed = apply(source, fix.edits()).expect("applied");
+    assert!(fixed.contains(r#"items = ["desk>shelf", "repair"]"#));
+    assert!(check(&fixed).ok(), "{:?}", check(&fixed));
+}
+
+/// S029 gives an edge's id only where it is certain. A table above that was not read shifts the
+/// places of the edges read, and may be a twin of one of them.
+#[test]
+fn a_table_that_was_not_read_never_names_the_wrong_edge() {
+    let source = |broken: usize, stated: &str| {
+        let mut text = "[figure]\nareas = \"a b c d\"\n[box.a]\nlabel = \"A\"\n[box.b]\n\
+                        label = \"B\"\n[box.c]\nlabel = \"C\"\n[box.d]\nlabel = \"D\"\n"
+            .to_owned();
+        for (n, (from, to)) in [("a", "b"), ("b", "c"), ("c", "d"), ("d", "a")]
+            .iter()
+            .enumerate()
+        {
+            let from = if n == broken {
+                "1".to_owned()
+            } else {
+                format!("\"{from}\"")
+            };
+            let id = if n == 2 { stated } else { "" };
+            text.push_str(&format!("[[edge]]\n{id}from = {from}\nto = \"{to}\"\n"));
+        }
+        text.push_str("[[allow]]\ncode = \"G007\"\nitems = [\"edge[2].label\"]\nreason = \"r\"\n");
+        text
+    };
+    let s029 = |text: String| {
+        let options = Options {
+            theme: "",
+            want: Want::Svg,
+            geometry: false,
+        };
+        let report = run("f.toml", text.as_bytes(), None, &options).report;
+        let found = report
+            .diagnostics()
+            .iter()
+            .find(|d| d.code().to_string() == "S029");
+        let found = found.expect("S029").clone();
+        let fixes: Vec<_> = found.fixes.iter().map(|f| f.title().to_owned()).collect();
+        (found.message, found.subjects[0].id.clone(), fixes)
+    };
+    // The table above, or the one named, was not read: nothing says which edge it is.
+    for broken in [0, 1, 2] {
+        let (message, id, fixes) = s029(source(broken, ""));
+        assert_eq!(
+            message,
+            "`edge[2].label` names an edge by its place in the file: name it by its id, or by \
+             its ends as `from>to`."
+        );
+        assert_eq!((id, fixes), (None, Vec::new()), "broken {broken}");
+    }
+    // A broken table below changes nothing, and nor does one above an edge that states its id.
+    for (text, id) in [
+        (source(3, ""), "c>d.label"),
+        (source(0, "id = \"last\"\n"), "last.label"),
+    ] {
+        let (message, subject, fixes) = s029(text);
+        assert!(
+            message.ends_with(&format!("this edge is '{id}'.")),
+            "{message}"
+        );
+        assert_eq!(subject.as_deref(), Some(id));
+        assert!(
+            fixes.iter().all(|f| f.ends_with(&format!("to \"{id}\""))),
+            "{fixes:?}"
+        );
+        assert_eq!(fixes.len(), 1);
+    }
+}
+
+/// Reports name an edge without an `id` by its ends, and a second with the same ends by its
+/// order; an edge written above renames neither.
+#[test]
+fn an_edge_is_named_by_its_ends() {
+    let source = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n\
+                  [[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n";
+    let figure = |source: &str| tympan_source::parse("f.toml", source.as_bytes()).expect("read");
+    let ids = |f: &Figure| {
+        (0..f.edges.len())
+            .map(|n| f.report_id(&ItemRef::Edge(n)))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&figure(source)), ["a>b", "a>b~2"]);
+    let above = source.replacen(
+        "[[edge]]",
+        "[[edge]]\nfrom = \"b\"\nto = \"a\"\n[[edge]]",
+        1,
+    );
+    assert_eq!(ids(&figure(&above)), ["b>a", "a>b", "a>b~2"]);
 }

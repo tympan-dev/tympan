@@ -256,7 +256,7 @@ fn an_edge_keeps_its_source_number_and_its_id() {
                 [[edge]]\nfrom = \"b\"\nto = \"y\"\n";
     let found = errors(text.as_bytes());
     let ids: Vec<_> = found.iter().map(|d| d.subjects[0].id.as_deref()).collect();
-    assert_eq!(ids, [Some("edge[0]"), Some("back"), Some("edge[2]")]);
+    assert_eq!(ids, [Some("edge[0]"), Some("back"), Some("b>y")]);
 }
 
 #[test]

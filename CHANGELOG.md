@@ -5,6 +5,14 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Changed
+
+- An edge with no `id` is named by its ends, `desk>shelf`, and no longer `edge[3]`: in subjects,
+  messages, `--geometry`, `--before`, the plan and the `items` of an `[[allow]]`. A second edge
+  with the same ends is `desk>shelf~2`, and only such an id is `positional` in the plan. An
+  `[[allow]]` that names an edge as `edge[3]` is refused (S029) with a tried fix that writes the
+  id ([#318](https://github.com/tympan-dev/tympan/issues/318)).
+
 ## [0.2.1]
 
 Sequence diagrams, pictures without a background, ranges inside one another, and a `trunk` that is

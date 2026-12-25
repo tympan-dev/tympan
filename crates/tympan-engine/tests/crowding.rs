@@ -37,7 +37,10 @@ fn warned_and_mended(source: &str, said: &str) {
 #[test]
 fn a_line_under_the_title_is_moved_away() {
     let source = include_str!("fixtures/w018-title.toml");
-    warned_and_mended(source, "The title is 8.6 units from the line of 'edge[0]'");
+    warned_and_mended(
+        source,
+        "The title is 8.6 units from the line of 'till>kitchen'",
+    );
     let found = check(source);
     let edits = found
         .first()
@@ -58,7 +61,7 @@ fn a_line_by_a_heading_is_moved_away() {
 #[test]
 fn a_label_as_near_to_another_line_is_brought_to_its_own() {
     let source = include_str!("fixtures/w018-label.toml");
-    warned_and_mended(source, "The label of 'edge[1]' is");
+    warned_and_mended(source, "The label of 'a>b~2' is");
     // Nearer to its own than to the other, however near the other is.
     assert_eq!(check(&source.replace("-6]", "-4]")).len(), 1);
     assert_eq!(check(&source.replace("-6]", "-3]")), []);

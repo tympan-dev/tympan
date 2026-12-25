@@ -391,7 +391,7 @@ impl Builder<'_> {
         let line = Line {
             step: self.next(),
             id: self.figure.report_id(&ItemRef::Edge(number)),
-            positional: decl.id.is_none(),
+            positional: self.figure.edge_id(number).is_some_and(|id| id.positional),
             from,
             to,
             points: whole.iter().map(|&p| at(p)).collect(),

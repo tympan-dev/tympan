@@ -590,8 +590,8 @@ fn line_agrees(step: &Value, boxes: &BTreeMap<&str, Rect>) -> Built<()> {
         })
         .collect();
     need(step["legs"] == legs?, "the legs", step)?;
-    let numbered = word(&step["id"])?.starts_with("edge[");
-    need(step["positional"] == numbered, "the kind of id", step)?;
+    let twin = word(&step["id"])?.contains('~');
+    need(step["positional"] == twin, "the kind of id", step)?;
     for end in ["from", "to"] {
         let at = &step[end];
         let rect = boxes.get(word(&at["id"])?).ok_or("a line before its box")?;

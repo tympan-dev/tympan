@@ -144,6 +144,11 @@ slug = "unknown-row"
 severity = "error"
 description = "An edge, or a row after ->, names a row that its box does not have, or a box without rows. Name one of the rows the message lists; a close name is offered as a fix. Of a box without rows, name the box alone."
 
+[S029]
+slug = "edge-by-position"
+severity = "error"
+description = "An item of an [[allow]] names an edge as edge[n], by its place in the file, which another edge written above it would change. Name it by its id, or by its ends as reports do, desk>shelf; a second edge with the same ends is desk>shelf~2. The fix writes the id."
+
 [K001]
 slug = "missing-file"
 severity = "error"

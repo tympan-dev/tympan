@@ -75,17 +75,17 @@ version git has, from standard input:
 
 ```console
 $ git show HEAD:figure.toml | tympan check figure.toml --before - --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 1231 x 395
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 889 x 185
 
 changes against -:
-  source: edge[1].label "ticket" -> "paper ticket, numbered"
-  canvas: 1111 x 395 -> 1231 x 395
+  source: edge[0].label "ticket" -> "paper ticket, numbered"
+  canvas: 769 x 185 -> 889 x 185
   what the edit names:
-    resized edge[1].label: 37.49 x 10.4 -> 156.84 x 13.31, its corner 0.39 right
-    same path, new lengths: edge[1]
+    resized signin>queue.label: 37.49 x 10.6 -> 156.84 x 13.51, its corner 0.39 right
+    same path, new lengths: signin>queue
   what followed:
-    moved 120 right: edge[2], edge[3], edge[4], edge[5], queue, benches, test, home, parts
-  unmoved: 4 other(s)
+    moved 120 right: queue>bench, bench>test, test>home, test>queue, queue, bench, test, home
+  unmoved: 2 other(s)
 ```
 
 Exit status is 0 when the figure passed, 1 when it has findings and 2 when the input could not

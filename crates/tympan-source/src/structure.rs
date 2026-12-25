@@ -8,7 +8,7 @@ use toml::de::{DeTable, DeValue};
 use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{EdgeDecl, Figure, FigureError, FigureParts, Grid, Lane, StatedColor};
-use tympan_model::id::Name;
+use tympan_model::id::{Name, edge_ids};
 use tympan_model::span::{LineIndex, Located, Span};
 
 use crate::areas::{self, Picture};
@@ -336,17 +336,31 @@ pub(crate) fn figure(
         );
         return Err(sink.finish());
     }
+    let read = numbers.len();
     let next = numbers.last().map_or(0, |n: &usize| n.saturating_add(1));
     numbers.extend(next..next.saturating_add(stated.len()));
     parts.edges.append(&mut stated);
     let numbered: Vec<(usize, &EdgeDecl)> = numbers.iter().copied().zip(&parts.edges).collect();
     refs::check(&mut sink, &mut Vec::new(), source, &rows, &numbered);
+    let edge_names = edge_ids(&parts.edges);
+    let written: Vec<&EdgeDecl> = parts.edges.iter().take(read).collect();
+    let by_number = edges::by_number(
+        count(section("edge").as_ref()),
+        numbers.get(..read).unwrap_or_default(),
+        &written,
+        &edge_names,
+    );
+    let places_of: BTreeMap<String, usize> = edge_names
+        .iter()
+        .enumerate()
+        .map(|(n, id)| (id.text.clone(), n))
+        .collect();
     for (n, table, span) in section("allow")
         .map(|node| tables(&mut sink, "allow", node))
         .unwrap_or_default()
     {
         let table = Table::new(table, format!("allow[{n}]"), None, span);
-        let named = edges::Named::Diagram(&ids, &parts.boxes, &parts.edges);
+        let named = edges::Named::Diagram(&by_number, &places_of, &parts.boxes);
         parts.allows.extend(edges::allow(&mut sink, &table, named));
     }
 
@@ -496,13 +510,57 @@ pub(crate) fn repairs(
         let edge = edges::edge(&mut sink, &table, &BTreeSet::new(), &mut budget);
         edges.extend(edge.map(|edge| (n, edge)));
     }
+    let written = edges.len();
     let stated = tables
         .iter()
         .filter_map(|(name, table)| Some(refs::stated(name, (*table)?)));
     edges.extend(stated.flatten().map(|edge| (0, edge)));
     let edges: Vec<(usize, &EdgeDecl)> = edges.iter().map(|(n, edge)| (*n, edge)).collect();
     refs::check(&mut sink, &mut repairs, source, &tables, &edges);
+    let ids = edge_ids(edges.iter().map(|&(_, edge)| edge));
+    let (numbers, read): (Vec<usize>, Vec<&EdgeDecl>) = edges.iter().take(written).copied().unzip();
+    let by_number = edges::by_number(count(section("edge").as_ref()), &numbers, &read, &ids);
+    let allows = section("allow").map(|node| self::tables(&mut sink, "allow", node));
+    for (n, table, _) in allows.unwrap_or_default() {
+        by_position(&mut repairs, &by_number, n, table);
+    }
     repairs
+}
+
+/// The rewrites of the items of `allow[n]` that name an edge by its place.
+fn by_position(
+    repairs: &mut Vec<Repair>,
+    by_number: &[Option<String>],
+    n: usize,
+    table: &DeTable<'_>,
+) {
+    let items = entries(table)
+        .into_iter()
+        .find(|(key, _, _)| *key == "items");
+    let Some(DeValue::Array(items)) = items.map(|(_, _, node)| node.value) else {
+        return;
+    };
+    for (i, item) in items.iter().enumerate() {
+        let DeValue::String(text) = item.get_ref() else {
+            continue;
+        };
+        let Some((place, part)) = edges::by_position(text) else {
+            continue;
+        };
+        let Some(id) = by_number.get(place).and_then(Option::as_ref) else {
+            continue;
+        };
+        let id = format!("{id}{part}");
+        let path = format!("allow[{n}].items[{i}]");
+        let written = id.replace('\\', "\\\\").replace('"', "\\\"");
+        repairs.push(Repair {
+            code: Code::S029,
+            title: format!("Set {path} from \"{text}\" to \"{id}\""),
+            edits: vec![(span_of(item), format!("\"{written}\""))],
+            id,
+            path,
+        });
+    }
 }
 
 /// The `[figure]` of a chart or a sequence, which has no grid.
@@ -668,10 +726,10 @@ fn check(
     let ends: Vec<_> = parts
         .edges
         .iter()
-        .enumerate()
-        .map(|(i, e)| {
+        .zip(edge_ids(&parts.edges))
+        .map(|(e, id)| {
             let row = e.from_row.clone().filter(|_| e.by_row);
-            let item = refs::name_of(number(i), e);
+            let item = id.text;
             ((e.id.clone(), item, row), e.from.clone(), e.to.clone())
         })
         .collect();

@@ -11,7 +11,7 @@ use picture_support::{Image, canvas, colours, made, region, share};
 const FERRY: &str = include_str!("../../../gallery/tympan/10-ferry-terminal.toml");
 
 /// "vehicle sizes", an edge label of 14 units.
-const LABEL: &str = "edge[7].label";
+const LABEL: &str = "bookings>deck.label";
 
 /// The em of an edge label in units, and the height of its lowercase as a share of the em.
 const EM: f64 = 14.0;

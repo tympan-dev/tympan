@@ -621,7 +621,7 @@ fn the_other_shapes_of_a_finding_read_as_sentences() {
             "Box 'ingest' and box 'archive' are only 3 units apart but need 8 units between \
              them, and to separate them 'archive' (to the right of 'ingest') would have to move \
              5 units to the right or 48 units downwards.",
-            "The label \"readings\" of edge[0] ('stations' to 'ingest') overlaps the title \
+            "The label \"readings\" of edge 'stations>ingest' overlaps the title \
              \"Readings\" (centred on the label) in a 40 x 14 unit area, and to clear it the \
              first label would have to move 40 units to the right or 14 units downwards.",
         ]

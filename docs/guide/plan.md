@@ -44,8 +44,9 @@ checks and is refused by name (X004): show a picture of it, from `tympan render`
    one is unknown to you, or `schema` is not `tympan.plan/v1-draft`, stop and draw nothing.
 2. **Choose one scale.** Lengths are Tympan's units. Multiply every one, type sizes and line widths
    too, by one factor, and add one offset. Text left at another size no longer fits its room.
-3. **Give an `id` to each edge** you will change later. `"positional": true` marks an id that
-   another edge can shift.
+3. **Give an `id` to edges that share both ends** if you will change them later. An edge without
+   one is named by its ends, `desk>shelf`; the second of two such is `desk>shelf~2`, and
+   `"positional": true` marks an id that another edge between them can shift.
 
 ## The calls, in the order of the steps
 

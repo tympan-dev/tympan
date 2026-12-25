@@ -19,7 +19,7 @@ use crate::chart::Chart;
 use crate::diag::{Code, Location, Subject};
 use crate::geom::{Insets, Point};
 use crate::head::HeadKind;
-use crate::id::{ItemRef, Name};
+use crate::id::{EdgeId, ItemRef, Name, edge_ids};
 use crate::sequence::Sequence;
 use crate::span::{LineIndex, Located, Span};
 use crate::table::Table;
@@ -687,6 +687,8 @@ pub struct Figure {
     chart: Option<Chart>,
     /// The sequence of a figure that is one.
     sequence: Option<Sequence>,
+    /// What each edge is called.
+    edge_ids: Vec<EdgeId>,
 }
 
 impl Deref for Figure {
@@ -774,6 +776,7 @@ impl Figure {
 
         if errors.is_empty() {
             Ok(Figure {
+                edge_ids: edge_ids(&parts.edges),
                 parts,
                 index,
                 parents,
@@ -837,22 +840,19 @@ impl Figure {
         self.parents.get(name)
     }
 
-    /// The id a report gives an item: its `Display` form, with an edge's own id in place of
-    /// `edge[n]`, and `loan.member_id.line` for the line of a row that refers to another.
+    /// What edge `n` is called, and whether an edge written above it could rename it.
+    #[must_use]
+    pub fn edge_id(&self, n: usize) -> Option<&EdgeId> {
+        self.edge_ids.get(n)
+    }
+
+    /// The id a report gives an item: its `Display` form, with an edge's id ([`edge_ids`]) in
+    /// place of `edge[n]`.
     #[must_use]
     pub fn report_id(&self, item: &ItemRef) -> String {
-        let named = |n: &usize, suffix: &str| {
-            let Some(edge) = self.parts.edges.get(*n) else {
-                return item.to_string();
-            };
-            match (&edge.id, &edge.from_row) {
-                (Some(id), _) => format!("{}{suffix}", id.value),
-                (None, Some(row)) if edge.by_row => {
-                    let row = crate::id::row_id(&row.value);
-                    format!("{}.{row}.line{suffix}", edge.from.value)
-                }
-                (None, _) => item.to_string(),
-            }
+        let named = |n: &usize, suffix: &str| match self.edge_ids.get(*n) {
+            Some(id) => format!("{}{suffix}", id.text),
+            None => item.to_string(),
         };
         match item {
             ItemRef::Edge(n) => named(n, ""),

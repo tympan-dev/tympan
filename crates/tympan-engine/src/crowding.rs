@@ -276,7 +276,13 @@ fn port(
         edge.to.span.end(),
         value.clone(),
     )?;
-    Some((format!("Set {key} = {value} on 'edge[{n}]'"), edit))
+    Some((
+        format!(
+            "Set {key} = {value} on '{}'",
+            figure.report_id(&ItemRef::Edge(n))
+        ),
+        edit,
+    ))
 }
 
 fn offset(figure: &Figure, source: &str, name: &Name, by: Move) -> Option<(String, Edit)> {
@@ -313,7 +319,13 @@ fn candidates(
         let set = |key: &str, stated: Option<Span>, value: String| {
             let path = format!("edge[{n}].{key}");
             let edit = assign(source, &path, stated, edge.to.span.end(), value.clone())?;
-            Some(vec![(format!("Set {key} = {value} on 'edge[{n}]'"), edit)])
+            Some(vec![(
+                format!(
+                    "Set {key} = {value} on '{}'",
+                    figure.report_id(&ItemRef::Edge(n))
+                ),
+                edit,
+            )])
         };
         let nudge = |edge: &EdgeDecl| {
             let stated = edge.label_offset.as_ref();
