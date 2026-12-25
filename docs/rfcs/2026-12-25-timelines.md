@@ -2,7 +2,7 @@
 rfc: "2026-12-25-timelines"
 title: "Timelines: spans and milestones in lanes on a time axis"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - claude
 created: 2026-12-25
@@ -106,8 +106,9 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
 `after = "first"`, or a list of ids, says that this item comes after those. Two things follow.
 
 - **An arrow** from the end of the earlier item to the beginning of this one.
-- **A check.** If this item begins before the earlier one ends, the figure says something that
-  the dates deny. That is an error, a new S code, with both dates:
+- **A check.** If the dates as written deny it, the figure is refused: all that this item's
+  first date (`from`, or `at`) names is over before the earlier item ends. That is an error, a
+  new S code, with both dates:
 
   ```console
   error S0xx after-but-earlier at plan.toml:9:3
@@ -115,8 +116,16 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
     end of 2027-02-12. Move a date, or take 'first' out of `after`.
   ```
 
-  No fix is offered: which date is wrong is the author's to say. A point after a point on the
-  same day is allowed.
+  No fix is offered: which date is wrong is the author's to say. Work that runs to 12 March
+  with its milestone at 12 March, or the next span from 12 March, is how plans are written and
+  denies nothing, so both are allowed; 11 March is refused. March after "to 2027-03" is
+  allowed, 12 March after it is refused. A time of day and a number are instants: beginning
+  before the earlier item ends is the error. After a milestone, its own day is allowed and the
+  day before is not.
+
+  Positions stay what the dates say, so an allowed item may begin left of the earlier one's end:
+  by up to a day, or a month where months are written. In one lane it takes the next row by the
+  row rule.
 
 `after` naming no item, itself, or a ring of items is S012 or S013 with the names.
 
@@ -131,6 +140,10 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   Words that find no place are G004 with the room that is missing, and the fixes that were tried:
   a wider `size`, or the label broken where the author marks it with `\n`. Words are never cut,
   turned or shrunk.
+- **Bars.** A bar stands for the stretch: it stops half the kit's gap short of each of its two
+  dates, so that one stretch of work and the next stand in one row with the gap between them.
+  A span too short for the axis to show keeps a bar 8 units wide, centred on the stretch. The
+  dates are exact in the report; a diamond is centred on its date.
 - **Arrows.** In one row, straight from end to beginning. Otherwise an L: the line leaves the
   lower or upper side of the earlier item and runs level into the beginning of the later one.
   It leaves at the first of three places that is clear of every other bar and label: eight units
@@ -146,10 +159,10 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
 
 A span is drawn as a box is: its role's `fill` inside a border of its `line`, with words in its
 `text`, and round corners. A point is a diamond in its role's `line`. An item takes its lane's
-colour unless it states one; a lane that states none takes the roles a chart gives unnamed
-series, in order. Arrows are the kit's default edge in the theme's neutral. Reference lines are
-dashed, as in every chart. The pull request that first draws a timeline shows the bakery figure
-above in both themes at 1x and 2x, and the look is settled there.
+colour unless it states one; lanes that state none take blue, orange, jade, iris, cyan, pink,
+green and red, in order, passing over those stated: red says late or wrong in a plan. Arrows are the kit's default edge in the theme's neutral. Reference lines are
+dashed, as in every chart. The year under the axis is bold. The axis ends early enough for the
+last tick's words to stand centred under their tick.
 
 ### Report, codes and limits
 
@@ -194,14 +207,15 @@ The scene's `clearance` is the timeline's gap between bars, 6 unless the kit say
 | An arrow passes through no bar and over no words, and keeps off other arrows | G006, G008, G007 | **Proved**: `check_sound_routes` |
 | An arrow is one chain from the border of the earlier item to the border of the later | G009 | **Proved**: `check_sound_routes` |
 | Words are clear of gridlines, rules and reference lines | G013 | **Proved**: `check_sound_strokes` |
-| A bar begins and ends where its dates are on the axis, a diamond stands on its date | | Tested: positions are computed in integers from exact dates, as a chart's are (P16) |
-| An item later than what it comes `after` | the new S code | Tested |
+| A bar stands half the gap inside each of its dates and is never under 8 units wide; a diamond stands on its date | | Tested: positions are computed in integers from exact dates, as a chart's are (P16) |
+| No item whose dates, as written, are over before what it comes `after` ends | the new S code | Tested |
 | Rows: no two items of a lane share a row unless clear | | Follows from G003, proved; that the first free row is taken is tested |
 | The stage hands the kernel everything it draws, and the ink stays inside it | | Tested: the pixel audit |
 
 Mutants of the stage, each to be killed by a fixture or a property test: `to` taken as the
 beginning of its day; a row chosen without the words beside a bar; an arrow's leg placed without
-looking at the bars it passes; `after` checked against the earlier item's beginning; a gridline
+looking at the bars it passes; `after` checked against the earlier item's beginning; `after` checked against where the later
+item begins and not all that its date names, which refuses the same day; a gridline
 not broken under words; an item past a stated axis drawn up to the edge.
 
 ## Design and boundaries
@@ -216,7 +230,7 @@ not broken under words; an item past a stated axis drawn up to the edge.
 - `tympan-kit`: an optional `[timeline]` table, every key optional with the built-in value when
   absent, so that existing kits keep working: bar height (26), the gap between bars (6), the
   inset of a lane above and below its rows (8), a diamond's size (12), a bar's radius (4) and
-  padding (8).
+  padding (6).
 - `tympan-engine`: dispatch, the report, `--before`, the codes. `tympan-export`: unchanged; a bar
   is a rounded rectangle and a diamond a polygon, both drawn today.
 - `tympan-kernel`, `tympan-layout`: unchanged. Arrows do not use the diagram's router: their
@@ -270,7 +284,7 @@ has no route are each refused by name.
 
 ## Unresolved questions
 
-None blocking. The look is settled on the renders of the second pull request.
+None.
 
 ## Decision log
 
@@ -279,3 +293,15 @@ None blocking. The look is settled on the renders of the second pull request.
   items written as rows; `to` is the end of what it names; `after` draws the arrow and checks the
   dates; rows by the order written; arrows from three places and no search; bars, words and
   arrows as boxes, labels and edges, so that the proved rules judge them.
+- 2026-12-25: PR 1 (source and model). The S code is S031. A time of day names an instant, as a
+  number does: `to = "…T14:00"` ends at 14:00.
+- 2026-12-25: The `after` check reads the dates as written, not the positions: the first rule
+  refused a milestone on the last day of the work it ends, which denies nothing.
+- 2026-12-25: PR 2 (the stage). A bar stops half the gap short of both its dates, always, with a
+  least width of 8 units; without it, spans that meet would step down a row each. The padding of
+  words in a bar is 6. Unnamed lanes take blue, orange, jade, iris, cyan, pink, green and red:
+  red says late or wrong in a plan, so it is the last. Gridlines run up to a bar and are hidden
+  by it. The look is settled with these, and with the year under the axis in bold, as a line
+  chart writes it. The axis ends early enough for the last tick's words to stand centred.
+- 2026-12-25: Until the arrows, lines and bands are drawn, a timeline that states one is refused
+  (S003): a report never says `ok` for a picture that leaves part of its source out.

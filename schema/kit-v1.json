@@ -262,6 +262,36 @@
       },
       "additionalProperties": false
     },
+    "timeline": {
+      "type": "object",
+      "properties": {
+        "bar_height": {
+          "description": "The height of a bar with words on one line; scene units, above 0",
+          "type": "number"
+        },
+        "gap": {
+          "description": "The least distance between two items of a lane; a bar stops half of it short of each date",
+          "type": "number"
+        },
+        "inset": {
+          "description": "A lane's room above and below its rows",
+          "type": "number"
+        },
+        "diamond": {
+          "description": "The width and height of a milestone; above 0",
+          "type": "number"
+        },
+        "radius": {
+          "description": "A bar's round corner",
+          "type": "number"
+        },
+        "padding": {
+          "description": "Between words in a bar and the bar's ends",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
     "spacing": {
       "type": "object",
       "properties": {

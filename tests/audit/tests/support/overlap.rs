@@ -29,7 +29,7 @@ use tympan_export::{size, snapped, snapped_scene};
 use tympan_kernel::Role;
 use tympan_kit::Builtin;
 use tympan_model::figure::{EdgeDecl, Figure};
-use tympan_model::id::{ItemRef, ItemTable, Name};
+use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 use tympan_model::sequence::{Message, StepKind};
@@ -74,7 +74,10 @@ impl Subject {
             (None, Some(sequence)) => {
                 tympan_sequence::place(&figure, sequence, &kit, &fonts).ok()?
             }
-            (None, None) => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
+            (None, None) => match figure.timeline() {
+                Some(t) => tympan_chart::place_timeline(&figure, t, &kit, &fonts).ok()?,
+                None => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
+            },
         };
         let placed = tympan_engine::outlines::dressed(&figure, &kit, placed);
         Some(Subject {
@@ -289,6 +292,9 @@ struct Parts<'a> {
     arrows: Vec<Way>,
     /// What else a sequence draws.
     panels: Vec<Panel>,
+    /// A timeline's bars and diamonds, by item, and the ink of its gridlines and rules.
+    spans: Vec<(usize, B)>,
+    rules: Vec<B>,
 }
 
 fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
@@ -300,6 +306,8 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
         lifelines: Vec::new(),
         arrows: Vec::new(),
         panels: Vec::new(),
+        spans: Vec::new(),
+        rules: Vec::new(),
     };
     // Words without a box paint no frame: what was checked for them is where they are.
     let items = subject.items().iter().zip(&subject.placed.scene().items);
@@ -329,6 +337,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
         }
     }
     let sequence = subject.figure.sequence().is_some();
+    let timeline = subject.figure.timeline().is_some();
     let ops = subject.placed.drawing().ops.iter().zip(&picture.shapes);
     for (place, (op, shape)) in ops.enumerate() {
         // A route's first item is its first leg, which names its edge; so does a head's.
@@ -336,6 +345,27 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
             .items()
             .get(op.item)
             .expect("an item for every entry");
+        if timeline {
+            let item = match what {
+                ItemRef::Chart(_, ChartPart::Item(n)) => Some(*n),
+                _ => None,
+            };
+            match (shape, item) {
+                (Shape::Frame { rect, .. }, Some(n)) => {
+                    parts.spans.push((n, *rect));
+                    continue;
+                }
+                (Shape::Head { corners }, Some(n)) => {
+                    parts.spans.push((n, head_bounds(corners)));
+                    continue;
+                }
+                (Shape::Data { ink }, _) => {
+                    parts.rules.extend_from_slice(ink);
+                    continue;
+                }
+                _ => {}
+            }
+        }
         match shape {
             // A line between branches lies across; a lifeline runs down.
             Shape::Data { ink } if sequence => parts
@@ -600,6 +630,7 @@ pub fn detect(subject: &Subject, file: &[u8]) -> Vec<String> {
     ways(subject, &parts, &mut found);
     outlines(&parts, &mut found);
     sequence(subject, &parts, &mut found);
+    timeline(subject, &parts, &mut found);
     found.sort();
     found.dedup();
     found
@@ -1100,6 +1131,53 @@ fn face(parts: &Parts, lane: usize, x: f64, y: f64, rightward: bool) -> f64 {
         sides.reduce(f64::max).unwrap_or(x)
     } else {
         sides.reduce(f64::min).unwrap_or(x)
+    }
+}
+
+/// A timeline's bars and diamonds are apart, words stand in their own bar or clear of every bar,
+/// and no gridline or rule shows through words.
+fn timeline(subject: &Subject, parts: &Parts, found: &mut Vec<String>) {
+    let Some(timeline) = subject.figure.timeline() else {
+        return;
+    };
+    if parts.spans.len() != timeline.items.len() {
+        found.push(format!(
+            "timeline: {} bars and diamonds for {} items",
+            parts.spans.len(),
+            timeline.items.len()
+        ));
+    }
+    for (at, &(n, one)) in parts.spans.iter().enumerate() {
+        for &(m, other) in &parts.spans[at + 1..] {
+            if meet(one, other) {
+                found.push(format!(
+                    "timeline: items {n} and {m} meet: {}",
+                    how(one, other)
+                ));
+            }
+        }
+    }
+    for words in &parts.words {
+        let own = match words.what {
+            ItemRef::Chart(_, ChartPart::ItemLabel(n)) => Some(n),
+            _ => None,
+        };
+        for &(n, span) in &parts.spans {
+            let held = own == Some(n) && span.holds(words.bounds, TOUCH);
+            if !held && meet(words.bounds, span) {
+                found.push(format!("timeline: {} meets item {n}", words.what));
+            }
+        }
+        // A line may run up to a bar that hides it: what is under the bar is not seen.
+        let inside = parts
+            .spans
+            .iter()
+            .any(|&(n, span)| own == Some(n) && span.holds(words.bounds, TOUCH));
+        for &rule in &parts.rules {
+            if !inside && meet(words.bounds, rule) {
+                found.push(format!("timeline: a line runs through {}", words.what));
+            }
+        }
     }
 }
 

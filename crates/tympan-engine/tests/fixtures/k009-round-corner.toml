@@ -1,0 +1,12 @@
+[figure]
+alt = "A crate of jars."
+areas = "crate"
+
+[box.crate]
+label = ""
+areas = "jar"
+padding = 0
+
+[box.jar]
+label = "Quince"
+style = "cylinder"

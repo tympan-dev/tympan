@@ -517,7 +517,13 @@ fn drawn(
         parent: None,
         edge: None,
     });
-    let (top, title_width) = titles(&mut sheet, figure, chart, kit, &note)?;
+    let (top, title_width) = titles(
+        &mut sheet,
+        figure,
+        (&chart.name.value, chart.subtitle.as_ref()),
+        kit,
+        &note,
+    )?;
     let left = margin.left;
     let width = up(chart.size.as_ref().map_or(SIZE.0, |s| s.value.0));
     let right = left.saturating_add(width);
