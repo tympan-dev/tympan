@@ -75,3 +75,26 @@ Proposals by the founding agent. Each is open to the owner's revision.
 | # | Decision | Recorded in |
 |---|---|---|
 | P18 | Amends P8 and the report's freeze. Until 1.0 the format is not frozen, but it does not break in silence: a figure or kit that is `ok` in one release is read in the next with the same meaning, or gets a named diagnostic that gives the rewrite as a tried fix, and the release notes list it. Drawings may improve between releases. The schema `tympan.report/v1` only gains keys. Formats marked draft (the drawing plan) are outside this. At 1.0 the syntax freezes. | [source and kit](../rfcs/2026-12-23-source-and-kit.md), [diagnostics](../rfcs/2026-12-23-diagnostics-and-cli.md), #100 |
+
+## Accepted under the owner's delegation, 2026-12-25
+
+From the first report of real use of 0.2.0. Each is open to the owner's revision.
+
+| # | Decision | Recorded in |
+|---|---|---|
+| P19 | An `[[allow]]` may name a warning, by its code and items, with a reason; unused, it is A001 like any other. The report lists what was excused, geometry findings included, and `--deny-warnings` counts only warnings that are not. No flag and no switch for a whole code. The kernel does not change. | [accepted warnings](../rfcs/2026-12-25-accepted-warnings.md) |
+| P20 | An edge that states no `id` is named by its ends, `desk>shelf`, with `~2` for a second edge with the same ends. `edge[n]` in an `[[allow]]` is refused with the rewrite as a tried fix. A subject's `path` keeps the place in the file. | [edge ids](../rfcs/2026-12-25-edge-ids.md) |
+| P21 | A box takes `border = "dashed"`, `"dotted"` or `"thick"`, on any shape; `thick` is the emphasis. `shape = "text"` is a box of words alone, placed in `areas` like any box. A glow is declined: a blur has no edge to check. | [borders and words](../rfcs/2026-12-25-borders-and-words.md) |
+| P22 | `render --transparent` leaves the paper out of an SVG or a PNG and is refused for a GIF. The figure is drawn and measured for its theme, and the report says that the paper was left out. | [export](../rfcs/2026-12-23-export-and-snapping.md) |
+| P23 | A timeline is a kind of chart: lanes, spans, points and `after`. `to` is the end of the stretch it names. An item earlier than what it comes after is an error. Bars, words and arrows reach the kernel as boxes, labels and edges. | [timelines](../rfcs/2026-12-25-timelines.md) |
+| P24 | `reveal = N` on a box or an edge says in which frame it first appears; `render --frames` writes a picture a frame and a GIF fades between them. One layout serves all frames and the kernel checks each. | [frames](../rfcs/2026-12-25-frames.md) |
+
+Declined the same day, each with what would reopen it in the issue named:
+
+| Asked for | Why not | Recorded in |
+|---|---|---|
+| A font in a kit without its SHA-256 | The digest is what ties a figure's bytes to its font. A missing digest is offered as a tried fix instead | #324 |
+| A style key on a chart's reference line | Reference lines are dashed already, and colour and name tell two apart | #323 |
+| A drawing plan for a chart alone | Another app shows a chart as a picture; `check` alone validates it | #327 |
+| Ridgeline plots | `panels = true` sets series one above another on shared scales, and nothing is hidden | #331 |
+
