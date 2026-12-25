@@ -161,6 +161,13 @@ pub struct Op {
     /// The index of the kernel item whose rectangle holds this ink; for a route, of its first
     /// leg.
     pub item: usize,
+    /// Whether this paint only parts what is under it from what comes after: paper round a point,
+    /// or where a line is broken. It is in [`Drawing::background`], and where the paper is left
+    /// out it is not painted but cuts out what is under it, so that the ground shows there
+    /// ([export RFC, "Without the paper"]).
+    ///
+    /// [export RFC, "Without the paper"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#without-the-paper
+    pub parts: bool,
     /// What is painted.
     pub kind: OpKind,
 }

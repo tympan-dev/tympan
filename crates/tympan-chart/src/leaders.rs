@@ -215,6 +215,7 @@ mod tests {
         };
         let line = |group| Op {
             item: 0,
+            parts: false,
             kind: OpKind::Line {
                 points: vec![at(105, 50), at(200, 50)],
                 width: LEADER,
@@ -224,6 +225,7 @@ mod tests {
         };
         let dot = |x, group| Op {
             item: 0,
+            parts: false,
             kind: OpKind::Dot {
                 centre: at(x, 50),
                 radius: 4608,
@@ -256,6 +258,7 @@ mod tests {
         };
         let line = |a: Point, b: Point, width: i32, group: usize| Op {
             item: 0,
+            parts: false,
             kind: OpKind::Line {
                 points: vec![a, b],
                 width,

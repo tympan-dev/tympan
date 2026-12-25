@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "9c17867e7373dd02",
+        "item:crates/tympan-model/src/diag.rs": "0ca35dde2cd8ab3b",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -331,15 +331,31 @@
         },
         {
           "disposition": "identical",
-          "to": "42dd8505788cdfe8",
+          "to": "79dd745fd206e3c8",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],
-          "reason": "S029 is a new code; the report's shape and the bytes of every other code are as before"
+          "reason": "An artifact drawn without its paper gains paper and theme_paper; a report of any other run encodes to the same bytes"
         },
         {
           "disposition": "identical",
-          "to": "82572232e6638a58",
+          "to": "f2841bbb8f364bf1",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "W020 is a new code in the open list of codes; no field changed"
+        },
+        {
+          "disposition": "identical",
+          "to": "6b123e76b9202e5f",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "S029 adds a code to the values of an existing key; main's keys are kept and no written report is read back (#318)"
+        },
+        {
+          "disposition": "identical",
+          "to": "22ebb1bafafbaa8f",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],
@@ -347,7 +363,7 @@
         },
         {
           "disposition": "identical",
-          "to": "b9330436004a95e4",
+          "to": "8af88cead9a92072",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

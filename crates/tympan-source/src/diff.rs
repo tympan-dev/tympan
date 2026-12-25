@@ -49,6 +49,7 @@ pub fn differences(
     edge_tables(before, after, edges, &mut found);
     allows(before, after, &mut found);
     charts(before, after, &mut found);
+    sequence(before, after, &mut found);
     found
 }
 
@@ -392,6 +393,53 @@ fn elements(
                 None,
             ));
         }
+    }
+}
+
+/// The lifelines of a sequence, and its steps line by line: a line that came, went or changed
+/// places, each with its number among the steps.
+fn sequence(old: Version<'_, '_>, new: Version<'_, '_>, found: &mut Vec<SourceChange>) {
+    let (Some(a), Some(b)) = (table(old, "sequence"), table(new, "sequence")) else {
+        return;
+    };
+    one_key("sequence", "lifelines", a, b, found);
+    let lines = |of| {
+        value(of, "steps")
+            .and_then(|v| v.get_ref().as_str())
+            .unwrap_or_default()
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let (was, is) = (lines(a), lines(b));
+    // For each later line, the earlier one that says the same, alike ones in their order.
+    let mut free: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (i, line) in was.iter().enumerate().rev() {
+        free.entry(line).or_default().push(i);
+    }
+    let pairs: Vec<Option<usize>> = is
+        .iter()
+        .map(|line| free.get_mut(line.as_str()).and_then(Vec::pop))
+        .collect();
+    let paired: Vec<usize> = pairs.iter().copied().flatten().collect();
+    let kept = in_order(&paired);
+    let path = |n: usize| format!("sequence.steps[{n}]");
+    for (j, (line, pair)) in is.iter().zip(&pairs).enumerate() {
+        match pair {
+            None => found.push(whole(ChangeOp::Add, path(j), None, Some(line.clone()))),
+            Some(i) if !kept.contains(i) => {
+                let old = Some(path(*i));
+                found.push(whole(ChangeOp::Move, path(j), old, Some(path(j))));
+            }
+            Some(_) => {}
+        }
+    }
+    let mut gone: Vec<usize> = free.into_values().flatten().collect();
+    gone.sort_unstable();
+    for i in gone {
+        found.push(whole(ChangeOp::Remove, path(i), was.get(i).cloned(), None));
     }
 }
 

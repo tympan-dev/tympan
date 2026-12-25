@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{
-    Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_PANELS, MAX_POINTS, MAX_SERIES,
-    MAX_VALUES, Mark, Number, NumberError, Ranged, Series, Stretch, TimeForm, ValueAxis, XColumn,
-    civil_from_days, days_from_civil,
+    Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_NESTED, MAX_PANELS, MAX_POINTS,
+    MAX_SERIES, MAX_VALUES, Mark, Number, NumberError, Ranged, Series, Stretch, TimeForm,
+    ValueAxis, XColumn, civil_from_days, days_from_civil,
 };
 use tympan_model::diag::Code;
 use tympan_model::geom::Point;
@@ -968,8 +968,8 @@ fn bands(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Bands> {
     Some((all, spans, ranges))
 }
 
-/// Reads the two columns of each range. Its low end is never above its high one, and no two
-/// ranges lie over one another, since one would hide the other.
+/// Reads the two columns of each range. Its low end is never above its high one, and two
+/// ranges lie over one another only where one holds the other at every row.
 fn placed_ranges(
     sink: &mut Sink,
     table: &Table<'_, '_>,
@@ -1022,24 +1022,113 @@ fn placed_ranges(
             refuse(Code::S021, message);
             return None;
         }
-        if let Some(other) = all.iter().find(|r| over(&r.rows, &rows)) {
-            let message = format!(
-                "{} lies over {}: one would hide the other. Draw the wider, or give each its own \
-                 chart.",
-                low.path, other.low.path
-            );
-            refuse(Code::S013, message);
-            return None;
-        }
         all.push(Ranged {
             low: range.low,
             high: range.high,
             rows,
+            inside: None,
             label: range.label,
             color: range.color,
         });
     }
+    nested(sink, table, data, all)
+}
+
+/// Finds which range each lies inside, and refuses two of which neither holds the other though
+/// they lie over one another, two that differ in colour, and more inside one another than can be
+/// told apart.
+fn nested(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    mut all: Vec<Ranged>,
+) -> Option<Vec<Ranged>> {
+    let mut held = vec![Vec::new(); all.len()];
+    for (n, range) in all.iter().enumerate() {
+        for (m, other) in all.iter().enumerate().take(n) {
+            if !over(&other.rows, &range.rows) {
+                continue;
+            }
+            let (a, b) = (&other.low.path, &range.low.path);
+            let (out_of_a, out_of_b) = (
+                outside(&range.rows, &other.rows),
+                outside(&other.rows, &range.rows),
+            );
+            let wrong = match (out_of_a, out_of_b) {
+                (Some(one), Some(two)) if one == two => format!(
+                    "{b} lies over {a}, and at row {} of {} neither is inside the other. Ranges \
+                     are drawn over one another only where one holds the other at every row: \
+                     draw one of them, or give each its own chart.",
+                    data.row_number(one),
+                    data.place
+                ),
+                (Some(one), Some(two)) => format!(
+                    "{b} and {a} cross: in {} the first is not inside the second at row {}, nor \
+                     the second inside the first at row {}. Ranges are drawn over one another \
+                     only where one holds the other at every row: draw one of them, or give each \
+                     its own chart.",
+                    data.place,
+                    data.row_number(one),
+                    data.row_number(two)
+                ),
+                (None, None) => format!("{b} is {a} again, the same at every row. Draw one."),
+                (Some(_), None) | (None, Some(_)) => {
+                    let color = |r: &Ranged| r.color.as_ref().map(|c| c.value.clone());
+                    if color(range) == color(other) {
+                        let (inner, outer) = if out_of_a.is_none() { (n, m) } else { (m, n) };
+                        if let Some(list) = held.get_mut(inner) {
+                            list.push(outer);
+                        }
+                        continue;
+                    }
+                    format!(
+                        "{b} and {a} lie one inside the other, as steps of one tint: give both \
+                         the same `color`, that of their line."
+                    )
+                }
+            };
+            sink.error(
+                Code::S013,
+                table.id.as_deref(),
+                Some(b),
+                range.low.span,
+                || wrong,
+            );
+            return None;
+        }
+    }
+    // Those that hold a range hold one another too: the narrowest is held by the most.
+    let depth: Vec<usize> = held.iter().map(Vec::len).collect();
+    for ((range, holders), &deep) in all.iter_mut().zip(&held).zip(&depth) {
+        if deep >= MAX_NESTED {
+            sink.error(
+                Code::S016,
+                table.id.as_deref(),
+                Some(&range.low.path),
+                range.low.span,
+                || {
+                    format!(
+                        "{} is inside {deep} other ranges; at most {MAX_NESTED} are drawn inside \
+                         one another, since the tints of more would look alike.",
+                        range.low.path
+                    )
+                },
+            );
+            return None;
+        }
+        let deepness = |n: &usize| depth.get(*n).copied();
+        range.inside = holders.iter().copied().max_by_key(deepness);
+    }
     Some(all)
+}
+
+/// The first row at which `one` is not inside `two`.
+fn outside(one: &[Option<(Number, Number)>], two: &[Option<(Number, Number)>]) -> Option<usize> {
+    one.iter().zip(two).position(|(a, b)| match (a, b) {
+        (Some(a), Some(b)) => a.0 < b.0 || a.1 > b.1,
+        (Some(_), None) => true,
+        (None, _) => false,
+    })
 }
 
 /// Whether two ranges lie over one another anywhere, at a row or between two.

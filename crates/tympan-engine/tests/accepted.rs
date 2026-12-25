@@ -4,10 +4,10 @@
 use std::path::{Path, PathBuf};
 
 use tympan_engine::fixes::apply;
-use tympan_engine::{KitFiles, Options, Report, Want, run};
+use tympan_engine::{Bare, KitFiles, Options, Report, Want, run};
 
 /// Each code with a figure whose one warning of that code is excused.
-const ACCEPTED: [(&str, &str); 19] = [
+const ACCEPTED: [(&str, &str); 21] = [
     ("W001", include_str!("fixtures/accept/w001.toml")),
     ("W002", include_str!("fixtures/accept/w002.toml")),
     ("W003", include_str!("fixtures/accept/w003.toml")),
@@ -27,6 +27,8 @@ const ACCEPTED: [(&str, &str); 19] = [
     ("W017", include_str!("fixtures/accept/w017.toml")),
     ("W018", include_str!("fixtures/accept/w018.toml")),
     ("W019", include_str!("fixtures/accept/w019.toml")),
+    ("W020", include_str!("fixtures/accept/w020.toml")),
+    ("W014", include_str!("fixtures/accept/w014-chart.toml")),
 ];
 
 /// The kit `w002.toml` names: the built-in one with a text too faint in its dark theme.
@@ -200,6 +202,10 @@ fn an_exception_is_used_or_not_whatever_the_run_asks() {
         png(Some(640)),
         png(Some(4000)),
         Want::SnappedSvg { width: 200 },
+        Want::Bare(Bare::Png {
+            width: Some(120),
+            scale: 1,
+        }),
     ];
     for (code, source) in ACCEPTED {
         // And one that names nothing is A001 everywhere.
@@ -234,6 +240,21 @@ fn a_width_asked_is_warned_of_beside_what_is_excused() {
     assert_eq!(excused(&narrow), ["W005"]);
     assert_eq!(codes(&narrow), ["W014"]);
     assert_eq!(narrow.counts().warning, 1);
+}
+
+/// A chart states its page as a diagram does: its own W014 is excused, and a narrower width
+/// asked for is still told of.
+#[test]
+fn a_chart_accepts_the_w014_of_its_own_page() {
+    let chart = ACCEPTED[20].1;
+    assert_eq!(excused(&checked(chart)), ["W014"]);
+    let want = Want::Png {
+        width: Some(190),
+        scale: 1,
+    };
+    let narrow = report(chart, "", want);
+    assert_eq!(excused(&narrow), ["W014"]);
+    assert_eq!(codes(&narrow), ["W014"]);
 }
 
 /// What depends on a width given on the command line cannot be accepted.

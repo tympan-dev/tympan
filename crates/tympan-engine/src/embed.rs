@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use tympan_kit::KitFiles;
 use tympan_model::chart::DataFiles;
-use tympan_model::diag::{Code, Report, Shown, Size};
+use tympan_model::diag::{Code, LeftOut, Report, Shown, Size};
 
 use crate::pipeline::{Options, Want, failure, run_with};
 use crate::stamp::{digest, stamp};
@@ -26,6 +26,8 @@ pub struct Image {
     pub size: Option<Size>,
     /// What a reader gets of an image whose size is in pixels.
     pub shown: Option<Shown>,
+    /// What the report says of an image drawn without its paper.
+    pub left_out: Option<LeftOut>,
 }
 
 /// A figure drawn in several themes.
@@ -97,10 +99,14 @@ pub fn embed(
     geometry: bool,
 ) -> Embedded {
     // What the digest says of the kind of image; `None` for one that is not stamped.
-    let kind = match want {
+    let kind = match want.on_paper().0 {
         Want::Svg => Some("svg".to_owned()),
         Want::Png { width, scale } => Some(format!("png {} {scale}", width.unwrap_or(0))),
-        Want::ReportOnly | Want::Plan | Want::Gif { .. } | Want::SnappedSvg { .. } => None,
+        Want::ReportOnly
+        | Want::Plan
+        | Want::Bare(_)
+        | Want::Gif { .. }
+        | Want::SnappedSvg { .. } => None,
     };
     let data = Reading {
         files: data,
@@ -137,6 +143,7 @@ pub fn embed(
             bytes,
             size: outcome.size,
             shown: outcome.shown,
+            left_out: outcome.left_out,
         });
     }
     let report = one_report(&reports)

@@ -7,8 +7,8 @@ use tympan_engine::report::{build, encode};
 use tympan_model::diag::Bounds;
 use tympan_model::diag::KitInfo;
 use tympan_model::diag::{
-    Artifact, Code, Diagnostic, Edit, EditOp, Fix, Format, Geometry, PlacedGrid, PlacedItem,
-    PlacedRoute, RunInfo, Severity, Size, Units,
+    Artifact, Code, Diagnostic, Edit, EditOp, Fix, Format, Geometry, LeftOut, NoPaper, PlacedGrid,
+    PlacedItem, PlacedRoute, RunInfo, Severity, Size, Units,
 };
 use tympan_model::span::Span;
 
@@ -132,6 +132,10 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
         width: Units(1024),
         height: Units(512),
         shown: None,
+        left_out: Some(LeftOut {
+            paper: NoPaper::None,
+            theme_paper: "#ffffff".into(),
+        }),
     }));
     let bounds = Bounds {
         x: Units(0),

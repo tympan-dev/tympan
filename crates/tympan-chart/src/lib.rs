@@ -26,7 +26,7 @@ use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 
 pub use apart::tenths as distance_to_the_eye;
-pub use place::{Widening, default_size, place, tones, widenings};
+pub use place::{Widening, default_size, place, tints, tones, widenings};
 
 /// A scene unit; a data line is wider.
 const UNIT: i32 = 1024;
@@ -103,6 +103,7 @@ pub fn findings(
     found.extend(on_bars(figure, chart, scene, items, drawing));
     found.extend(left_out(figure, chart, scene, items));
     found.extend(counted_twice(figure, chart));
+    found.extend(unnamed(figure, chart));
     found
 }
 
@@ -909,6 +910,30 @@ fn counted_twice(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
     Some(diagnostic)
 }
 
+/// W020: the ranges inside another or round one that have no name, so that nobody can tell what
+/// each step of the tint stands for.
+fn unnamed(figure: &Figure, chart: &Chart) -> Vec<Diagnostic> {
+    let holds = |n: usize| chart.ranges.iter().any(|r| r.inside == Some(n));
+    let ranges = chart.ranges.iter().enumerate();
+    ranges
+        .filter(|(n, r)| r.label.is_none() && (r.inside.is_some() || holds(*n)))
+        .map(|(_, range)| {
+            let mut diagnostic = Diagnostic::new(
+                Code::W020,
+                format!(
+                    "{}: the range `{}` to `{}` is one of several inside one another and has no \
+                     `label`, so nobody can tell what its tint stands for. Give it one.",
+                    range.low.path, range.low.value, range.high.value
+                ),
+            );
+            diagnostic
+                .subjects
+                .push(figure.subject(None, &range.low.path, range.low.span));
+            diagnostic
+        })
+        .collect()
+}
+
 /// The columns of a stack of areas whose names are not in their layers but at the right.
 fn named_at_right(chart: &Chart, placed: &Placed) -> Vec<String> {
     if !place::stack::is(chart) {
@@ -979,6 +1004,13 @@ pub fn summary(chart: &Chart, placed: &Placed) -> ChartSummary {
         .chain((chart.kind == Kind::Bar).then_some(Code::W015))
         .chain((chart.kind != Kind::Bar).then_some(Code::W016))
         .chain((chart.bars.stack && chart.kind != Kind::Line).then_some(Code::W019))
+        .chain(
+            chart
+                .ranges
+                .iter()
+                .any(|r| r.inside.is_some())
+                .then_some(Code::W020),
+        )
         .collect(),
     }
 }

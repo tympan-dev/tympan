@@ -884,6 +884,8 @@ fn sequence_style(faults: &mut Faults, node: Node<'_>) -> Option<SequenceStyle> 
             "loop_width",
             "loop_height",
             "lifeline",
+            "bar_width",
+            "frame_inset",
         ],
     );
     let as_is = SequenceStyle::default();
@@ -908,7 +910,18 @@ fn sequence_style(faults: &mut Faults, node: Node<'_>) -> Option<SequenceStyle> 
             percent
         }
     };
+    // Even, so that its sides are whole units of a lifeline's middle.
+    let bar_width = node.length_or(faults, "bar_width", 2048, as_is.bar_width);
+    if bar_width.is_some_and(|w| w.checked_rem(2048) != Some(0)) {
+        faults.shape(
+            &node.path_of("bar_width"),
+            "`bar_width` must be an even number of whole units".to_owned(),
+        );
+    }
+    let frame_inset = node.length_or(faults, "frame_inset", 1, as_is.frame_inset);
     Some(SequenceStyle {
+        bar_width: bar_width?,
+        frame_inset: frame_inset?,
         gap: gap?,
         box_gap: box_gap?,
         margin: margin?,

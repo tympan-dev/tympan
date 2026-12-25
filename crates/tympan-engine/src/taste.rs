@@ -119,6 +119,9 @@ pub(crate) fn target(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
         .replace(".0 ", " ")
         .replace(".0.", "."),
     );
+    if figure.chart().is_some() {
+        diagnostic.message.push_str(legible::CHART_SIZE);
+    }
     diagnostic
         .subjects
         .push(figure.subject(None, &min_pt.path, min_pt.span));
