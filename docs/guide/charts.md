@@ -33,8 +33,8 @@ semicolons takes `separator = ";"`, and `decimal = ","` for numbers written `1,5
 inline, `null` in JSON) and leaves a gap; `NA` is refused. A series that ends early dates its last value. `x` as `{
 column = "t", title = "Time, UTC" }` titles the axis. `y` takes `from`, `to`, `title`, `unit` (written in labels and on
 the top y label) and `scale = "log"`; a series takes `end_label = false`. A `{x}` date is as coarse as all x are: `Jun
-2025` where each begins a month. A mark's `x` is a value, `"max"` or `"min"` (with `series` if several); `size =
-[width, height]`. Up to 8 series. Labels place themselves; `label_offset = [dx, dy]` on a mark, line or `y` band nudges
+2025` where each begins a month. A mark's `x` is a value, `"max"` or `"min"` (with `series` if several). `[figure] target`
+says where it is shown; `size = [width, height]` resizes it. Up to 8 series. Labels place themselves; `label_offset = [dx, dy]` on a mark, line or `y` band nudges
 one, and `[[allow]]` excuses a G013 with `items = ["c.mark[0].label", "c.series[0]"]`. Not yet: several charts.
 
 ## A plot for each series

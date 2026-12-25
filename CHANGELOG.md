@@ -16,6 +16,9 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- A chart takes `[figure] target`, as a diagram does, and is judged against it: W014 or G011 where
+  its type is too small there, with a tried `size` that fits where one does
+  ([#323](https://github.com/tympan-dev/tympan/issues/323)).
 - Under a kit whose line height is no whole number of units, two lines of a label could overlap by
   a fraction of a unit: their ink was kept apart before each baseline went to its whole unit, and
   that could bring them together ([#301](https://github.com/tympan-dev/tympan/issues/301)).
