@@ -190,3 +190,23 @@ fn a_head_on_a_trunk_mates_leg_is_no_route() {
         .unwrap_or_default();
     assert_eq!(codes, ["G012"]);
 }
+
+/// A stem whose lines meet again and cannot be drawn apart: the layout used to fall back to
+/// the drawing with the meeting in it, and the checker passed it. It refuses it now, so the
+/// figure has no route for its last edge (#278).
+#[test]
+fn a_stem_that_meets_again_and_cannot_be_drawn_apart_is_refused() {
+    let source = include_str!("fixtures/trunk-meets-again.toml");
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let report = run("figure.toml", source.as_bytes(), None, &options).report;
+    let json = serde_json::to_value(&report).unwrap_or_default();
+    let codes: Vec<&str> = json["diagnostics"]
+        .as_array()
+        .map(|all| all.iter().filter_map(|d| d["code"].as_str()).collect())
+        .unwrap_or_default();
+    assert_eq!(codes, ["G012"]);
+}
