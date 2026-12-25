@@ -112,3 +112,11 @@ fn a_trunk_whose_lines_would_meet_again_is_drawn_apart() {
     assert_eq!(stems(&found)[3], "-");
     assert_eq!(stems(&found)[5], "-");
 }
+
+/// A line of a trunk that ran on through another's head is drawn apart from it (#303).
+#[test]
+fn lines_of_a_trunk_keep_off_one_anothers_heads() {
+    let found = routes(include_str!("fixtures/trunk-heads.toml"));
+    assert_eq!(stems(&found), ["-", "-"]);
+    assert!(!leave_as_one(&found, 0, 1));
+}
