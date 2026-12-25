@@ -25,6 +25,8 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- Under a kit with arrowheads wider than a route's distance from its boxes, a route no longer turns
+  where its own head lies over it ([#305](https://github.com/tympan-dev/tympan/issues/305)).
 - A chart takes `[figure] target`, as a diagram does, and is judged against it: W014 or G011 where
   its type is too small there, with a tried `size` that fits where one does
   ([#323](https://github.com/tympan-dev/tympan/issues/323)).
