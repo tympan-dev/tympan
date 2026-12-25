@@ -5,11 +5,6 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
-## [0.3.0]
-
-Words without a box, borders that say something, warnings that can be accepted, and lines named by
-their ends. What it does and does not do is in the [release notes](docs/releases/0.3.0.md).
-
 ### Added
 
 - A timeline, `kind = "timeline"`, is read and checked: lanes, spans, milestones and `after`, with
