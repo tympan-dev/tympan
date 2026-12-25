@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tympan_engine::embed::embed;
+use tympan_engine::embed::{embed, embed_frames};
 use tympan_engine::{Artifact, Code, Format as ArtifactFormat, KitFiles, failure};
 
 use crate::args::{Job, Output};
@@ -16,6 +16,13 @@ use crate::files::{self, DirData};
 fn named(out: &Path, theme: &str) -> PathBuf {
     let extension = out.extension().unwrap_or_default().to_string_lossy();
     out.with_extension(format!("{theme}.{extension}"))
+}
+
+fn over_the_source(out: &Path) -> String {
+    format!(
+        "The output '{}' is the figure itself; nothing is written over a source.",
+        out.display()
+    )
 }
 
 /// Draws the figure in each theme of the job; all pass, or nothing is written.
@@ -32,31 +39,45 @@ pub fn carry_out(
     let themes: Vec<&str> = job.themes.iter().map(String::as_str).collect();
     let outs: Vec<PathBuf> = themes.iter().map(|theme| named(out, theme)).collect();
     if let Some(out) = outs.iter().find(|out| files::same_file(&job.figure, out)) {
-        return fail(
-            Code::S019,
-            format!(
-                "The output '{}' is the figure itself; nothing is written over a source.",
-                out.display()
-            ),
-        );
+        return fail(Code::S019, over_the_source(out));
     }
     let want = wanted(job.output, job.transparent);
     let data = DirData::of(&job.figure);
-    let mut drawn = embed(name, source, kit_files, &data, &themes, want, job.geometry);
+    let draw = if job.frames { embed_frames } else { embed };
+    let mut drawn = draw(name, source, kit_files, &data, &themes, want, job.geometry);
     if status(&drawn.report, job.deny_warnings) == 0 {
+        let mut files = Vec::new();
         for (image, out) in drawn.images.iter().zip(&outs) {
             let Some(bytes) = &image.bytes else {
                 continue;
             };
-            if let Err(error) = files::write_atomic(out, bytes) {
-                return fail(
-                    Code::S018,
-                    format!(
-                        "The output '{}' could not be written: {error}.",
-                        out.display()
-                    ),
-                );
+            let all = image.earlier.iter().chain([bytes]);
+            for (n, bytes) in all.enumerate() {
+                let out = if job.frames {
+                    files::framed(out, n.saturating_add(1))
+                } else {
+                    out.clone()
+                };
+                files.push((image, out, bytes.as_slice()));
             }
+        }
+        if let Some((_, out, _)) = files
+            .iter()
+            .find(|(_, out, _)| files::same_file(&job.figure, out))
+        {
+            return fail(Code::S019, over_the_source(out));
+        }
+        let written: Vec<_> = files.iter().map(|(_, out, b)| (out.clone(), *b)).collect();
+        if let Err((out, error)) = files::write_together(&written) {
+            return fail(
+                Code::S018,
+                format!(
+                    "The output '{}' could not be written: {error}.",
+                    out.display()
+                ),
+            );
+        }
+        for (image, out, _) in files {
             if let Some(size) = image.size {
                 let recorded = drawn.report.add_artifact(Artifact {
                     path: out.to_string_lossy().into_owned(),

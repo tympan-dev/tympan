@@ -177,6 +177,7 @@ codes! {
     S027 = Source 27 "A line of a table that cannot be read.";
     S028 = Source 28 "Unknown row.";
     S029 = Source 29 "An exception that names an edge by its place in the file.";
+    S030 = Source 30 "A `reveal` that cannot hold, or a frame in which nothing new appears.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -943,6 +944,17 @@ pub struct SequenceSummary {
     pub tested_only: Vec<Code>,
 }
 
+/// What first appears in one frame of a figure with `reveal` ([frames RFC]).
+///
+/// [frames RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-frames.md
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct FrameSummary {
+    /// Its number, from 1.
+    pub frame: u8,
+    /// The ids of the boxes and edges first seen in it.
+    pub new: Vec<String>,
+}
+
 /// The values of one series.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct SeriesSummary {
@@ -1258,6 +1270,8 @@ pub struct Report {
     charts: Option<Vec<ChartSummary>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     sequence: Option<SequenceSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    frames: Option<Vec<FrameSummary>>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     colors: Vec<ColorMove>,
     #[serde(skip_serializing_if = "Comparison::not_asked")]
@@ -1348,6 +1362,7 @@ impl Report {
             geometry: None,
             charts: None,
             sequence: None,
+            frames: None,
             colors: Vec::new(),
             changes: Comparison::NotAsked,
             plan: None,
@@ -1437,6 +1452,17 @@ impl Report {
     /// Says what the figure's sequence holds.
     pub fn set_sequence(&mut self, sequence: SequenceSummary) {
         self.sequence = Some(sequence);
+    }
+
+    /// Says what each frame of the figure adds.
+    pub fn set_frames(&mut self, frames: Vec<FrameSummary>) {
+        self.frames = Some(frames);
+    }
+
+    /// What each frame adds, for a figure with `reveal`.
+    #[must_use]
+    pub fn frames(&self) -> Option<&[FrameSummary]> {
+        self.frames.as_deref()
     }
 
     /// Drops the warnings that `keep` does not; errors stay.

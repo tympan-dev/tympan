@@ -19,6 +19,7 @@ mod detour;
 pub mod embed;
 pub mod findings;
 pub mod fixes;
+mod frames;
 mod gaps;
 pub mod kitcheck;
 mod kits;
@@ -37,7 +38,7 @@ mod taste;
 
 pub use pipeline::{
     Bare, Before, Options, Outcome, VERSION, Want, failure, judge, judge_excusing, run,
-    run_against, run_against_with, run_with,
+    run_against, run_against_with, run_frames, run_with,
 };
 pub use tympan_kit::KitFiles;
 pub use tympan_model::chart::DataFiles;

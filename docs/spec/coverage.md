@@ -30,7 +30,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Entity-relation tables, UML classes | yes | by hand | tables with **lines from row to row**, keys and crow's feet from the rows; classes wanted (#88) |
 | Emphasis, code, lists in boxes | Markdown and code | yes | wanted (#87) |
 | Charts from data (line, bar, area, scatter) | lines, partly | by package | **line, bar, area, stacked area, ranges between columns, scatter and small multiples** ([compared](../../gallery/showcase/README.md)) |
-| Steps and scenarios | yes | by hand | steps wanted: `reveal` and `--frames` (#89); a GIF traces the edges today |
+| Steps and scenarios | yes | by hand | steps: `reveal`, `--frames` and a GIF with fades (#89); no scenarios that change or take away |
 | Timelines: lanes, spans, milestones | no | by package | wanted (#326); lanes of boxes without a time axis **yes**, as containers |
 | Reuse across figures | classes, vars, imports | functions | wanted (#90) |
 | PDF | yes | yes | later, when asked for (#46); the SVG embeds in Typst and in pages |

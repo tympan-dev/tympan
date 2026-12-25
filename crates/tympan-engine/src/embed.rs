@@ -10,7 +10,7 @@ use tympan_kit::KitFiles;
 use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, LeftOut, Report, Shown, Size};
 
-use crate::pipeline::{Options, Want, failure, run_with};
+use crate::pipeline::{Options, Want, failure, run_frames, run_with};
 use crate::stamp::{digest, stamp};
 
 /// The image of one theme.
@@ -28,6 +28,8 @@ pub struct Image {
     pub shown: Option<Shown>,
     /// What the report says of an image drawn without its paper.
     pub left_out: Option<LeftOut>,
+    /// The frames before the last, which is `bytes`: only of [`embed_frames`].
+    pub earlier: Vec<Vec<u8>>,
 }
 
 /// A figure drawn in several themes.
@@ -98,6 +100,35 @@ pub fn embed(
     want: Want,
     geometry: bool,
 ) -> Embedded {
+    let data = (data, false);
+    drawn(file_name, source, kit_files, data, themes, want, geometry)
+}
+
+/// [`embed`], and in each image the frames before the last of a figure with `reveal`, stamped
+/// too.
+#[must_use]
+pub fn embed_frames(
+    file_name: &str,
+    source: &[u8],
+    kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
+    themes: &[&str],
+    want: Want,
+    geometry: bool,
+) -> Embedded {
+    let data = (data, true);
+    drawn(file_name, source, kit_files, data, themes, want, geometry)
+}
+
+fn drawn(
+    file_name: &str,
+    source: &[u8],
+    kit_files: Option<&dyn KitFiles>,
+    (data, every_frame): (&dyn DataFiles, bool),
+    themes: &[&str],
+    want: Want,
+    geometry: bool,
+) -> Embedded {
     // What the digest says of the kind of image; `None` for one that is not stamped.
     let kind = match want.on_paper().0 {
         Want::Svg => Some("svg".to_owned()),
@@ -120,7 +151,18 @@ pub fn embed(
             want,
             geometry,
         };
-        let outcome = run_with(file_name, source, kit_files, &data, &options);
+        let run = if every_frame { run_frames } else { run_with };
+        let outcome = run(file_name, source, kit_files, &data, &options);
+        let earlier = outcome.earlier.iter().enumerate().filter_map(|(n, image)| {
+            let kit = outcome.report.kit()?;
+            let Some(kind) = kind.as_deref() else {
+                return Some(image.clone());
+            };
+            let kind = format!("{kind} frame {}", n.saturating_add(1));
+            let of = digest(&data.drawn_from(source), &kit.digest, theme, &kind);
+            stamp(image, &of)
+        });
+        let earlier: Vec<Vec<u8>> = earlier.collect();
         let digest = outcome
             .report
             .kit()
@@ -144,6 +186,7 @@ pub fn embed(
             size: outcome.size,
             shown: outcome.shown,
             left_out: outcome.left_out,
+            earlier,
         });
     }
     let report = one_report(&reports)

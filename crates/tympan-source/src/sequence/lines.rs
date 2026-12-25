@@ -425,6 +425,7 @@ impl Reader<'_> {
         found.error(Code::S012, &id, span, message);
         let near = near?;
         found.repairs.push(Repair {
+            keys: Vec::new(),
             path: "sequence.steps".to_owned(),
             code: Code::S012,
             id,
@@ -523,6 +524,7 @@ impl Reader<'_> {
             );
             found.error(Code::S025, &id, span, message);
             found.repairs.push(Repair {
+                keys: Vec::new(),
                 path: "sequence.steps".to_owned(),
                 code: Code::S025,
                 id,

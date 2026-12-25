@@ -22,9 +22,10 @@ use serde_json::Value;
 const GUIDE: &str = include_str!("../../../docs/guide.md");
 
 /// The main guide and each topic: the name that prints it, its text and the most lines it has.
-const PARTS: [(&str, &str, usize); 8] = [
+const PARTS: [(&str, &str, usize); 9] = [
     ("", GUIDE, 270),
     ("charts", include_str!("../../../docs/guide/charts.md"), 150),
+    ("frames", include_str!("../../../docs/guide/frames.md"), 150),
     ("kit", include_str!("../../../docs/guide/kit.md"), 150),
     ("math", include_str!("../../../docs/guide/math.md"), 150),
     ("plan", include_str!("../../../docs/guide/plan.md"), 150),
@@ -291,7 +292,8 @@ fn the_binary_prints_each_part_and_the_main_guide_names_the_topics() {
     let (succeeded, printed) = tympan(here, &["guide", "nothing"], None);
     assert!(
         !succeeded
-            && printed.contains("Topics: charts, kit, math, plan, recipes, sequence, trees."),
+            && printed
+                .contains("Topics: charts, frames, kit, math, plan, recipes, sequence, trees."),
         "{printed}"
     );
 }

@@ -158,6 +158,7 @@ fn unknown(
         format!("Name the box {owner} alone")
     };
     repairs.push(Repair {
+        keys: Vec::new(),
         code: Code::S028,
         id: id.to_owned(),
         path: row.path.clone(),
@@ -194,6 +195,7 @@ fn twice(
         )
     });
     repairs.push(Repair {
+        keys: Vec::new(),
         code: Code::S011,
         id: id.to_owned(),
         path: path.clone(),

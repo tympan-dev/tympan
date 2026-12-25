@@ -27,6 +27,8 @@ pub struct Repair {
     pub title: String,
     /// The bytes replaced and what takes their place.
     pub edits: Vec<(Span, String)>,
+    /// The key of each edit, where the edits are of several keys; empty where all are of `path`.
+    pub keys: Vec<String>,
 }
 
 /// The lines written wrong in one way.
@@ -104,6 +106,7 @@ impl Spellings {
             sink.error(code, Some(&id), Some(path), spelling.first, || message);
             if spelling.whole && !spelling.edits.is_empty() {
                 repairs.push(Repair {
+                    keys: Vec::new(),
                     code,
                     id,
                     path: path.to_owned(),
