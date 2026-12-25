@@ -5,6 +5,11 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.2.1]
+
+Sequence diagrams, pictures without a background, ranges inside one another, and a `trunk` that is
+checked in full. What it does and does not do is in the [release notes](docs/releases/0.2.1.md).
+
 ### Added
 
 - A kit that names a font without its `sha256` is told the digest and offered it as a tried fix
@@ -26,6 +31,9 @@ on Linux x86_64 only.
   a wider 8 in 10: drawn widest first, each a step deeper in one hue. Ranges that cross are still
   refused, now with the row, and W020 tells of one among them that has no name
   ([#284](https://github.com/tympan-dev/tympan/issues/284)).
+- A chart takes `[figure] target`, as a diagram does, and is judged against it: W014 or G011 where
+  its type is too small there, with a tried `size` that fits where one does
+  ([#323](https://github.com/tympan-dev/tympan/issues/323)).
 
 ### Fixed
 
@@ -37,9 +45,6 @@ on Linux x86_64 only.
 - Two edges of one trunk, one to a box and one to what holds it, no longer draw their arrowheads
   one behind the other on one line: where a line of a trunk runs into another's head, the two are
   drawn apart, if that draws clean ([#303](https://github.com/tympan-dev/tympan/issues/303)).
-- A chart takes `[figure] target`, as a diagram does, and is judged against it: W014 or G011 where
-  its type is too small there, with a tried `size` that fits where one does
-  ([#323](https://github.com/tympan-dev/tympan/issues/323)).
 - Under a kit whose line height is no whole number of units, two lines of a label could overlap by
   a fraction of a unit: their ink was kept apart before each baseline went to its whole unit, and
   that could bring them together ([#301](https://github.com/tympan-dev/tympan/issues/301)).
