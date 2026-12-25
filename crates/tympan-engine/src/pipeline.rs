@@ -14,9 +14,9 @@ use tympan_kernel::{Item, Rect, Role, Scene, admit, check};
 use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
-    Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, LeftOut, NoPaper, PlacedGrid,
-    PlacedItem, PlacedRoute, Report, RunInfo, SequenceSummary, Severity, Shown, Size, Subject,
-    Units,
+    Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, LeftOut, NoPaper, PlacedBorder,
+    PlacedGrid, PlacedItem, PlacedRoute, Report, RunInfo, SequenceSummary, Severity, Shown, Size,
+    Subject, Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -1104,6 +1104,32 @@ fn stems(placed: &Placed) -> BTreeMap<usize, usize> {
     stems
 }
 
+/// The border of item `item` as it is drawn: `None` where it is no box, or one that names none.
+fn border(figure: &Figure, placed: &Placed, what: &ItemRef, item: usize) -> Option<PlacedBorder> {
+    let ItemRef::Box(name) = what else {
+        return None;
+    };
+    figure.box_named(name)?.border.as_ref()?;
+    let mut own = placed.drawing().ops.iter().filter(|op| op.item == item);
+    own.find_map(|op| match &op.kind {
+        OpKind::Rect { stroke, dash, .. } | OpKind::Outline { stroke, dash, .. } => {
+            Some(PlacedBorder {
+                stroke: Units((*stroke)?.width),
+                dash: dash.as_ref().map(|b| [Units(b.dash.on), Units(b.dash.off)]),
+            })
+        }
+        OpKind::Route { .. }
+        | OpKind::Head { .. }
+        | OpKind::Polygon { .. }
+        | OpKind::Area { .. }
+        | OpKind::Glyphs { .. }
+        | OpKind::Rule { .. }
+        | OpKind::Line { .. }
+        | OpKind::Dot { .. }
+        | OpKind::Symbol { .. } => None,
+    })
+}
+
 /// Every item and route of a placed figure, by the ids an author knows.
 fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
     let items = placed
@@ -1111,7 +1137,8 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
         .items
         .iter()
         .zip(placed.items().iter())
-        .map(|(item, what)| PlacedItem {
+        .enumerate()
+        .map(|(n, (item, what))| PlacedItem {
             id: match (what, item.role) {
                 (ItemRef::Box(_), Role::Label) => format!("{}.symbol", figure.report_id(what)),
                 _ => figure.report_id(what),
@@ -1124,6 +1151,7 @@ fn geometry(figure: &Figure, placed: &Placed) -> Geometry {
             },
             rect: Bounds::from(item.rect),
             slot: (item.role == Role::Label).then(|| Bounds::from(item.slot)),
+            border: border(figure, placed, what, n).filter(|_| item.role == Role::Box),
         })
         .collect();
     let stems = stems(placed);

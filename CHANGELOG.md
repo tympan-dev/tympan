@@ -5,6 +5,15 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- A box takes `border = "dashed"`, `"dotted"` or `"thick"`, whatever its shape, also a container or a
+  table: for what is planned, a looser grouping, or the one box that matters. Dashes are fitted to
+  each side, corners are solid, and a line never ends in a gap. A kit restates them or adds its own
+  in `[border.<name>]`; `--geometry` and the plan give the border. Figures without the key are drawn
+  as before, but the built-in kit has a new digest, so `tympan md check` asks for one `md render`
+  ([#321](https://github.com/tympan-dev/tympan/issues/321)).
+
 ## [0.2.1]
 
 Sequence diagrams, pictures without a background, ranges inside one another, and a `trunk` that is

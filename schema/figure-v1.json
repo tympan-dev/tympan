@@ -215,6 +215,10 @@
             "cloud"
           ]
         },
+        "border": {
+          "description": "A border of the kit: dashed, dotted, thick",
+          "type": "string"
+        },
         "text": {
           "type": "string"
         },

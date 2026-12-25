@@ -774,6 +774,20 @@ pub struct PlacedItem {
     pub rect: Bounds,
     /// The room reserved for a label.
     pub slot: Option<Bounds>,
+    /// The border of a box that names one; absent for any other.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub border: Option<PlacedBorder>,
+}
+
+/// The border a box's `border` gave it ([borders RFC, "`border`"]).
+///
+/// [borders RFC, "`border`"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-borders-and-words.md#border
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct PlacedBorder {
+    /// Its width.
+    pub stroke: Units,
+    /// Dash and gap, before they are fitted to the sides; `null` where it is solid.
+    pub dash: Option<[Units; 2]>,
 }
 
 /// One route ([diagnostics RFC, "Observable behaviour"], `--geometry`).

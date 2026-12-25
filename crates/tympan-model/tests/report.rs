@@ -272,6 +272,7 @@ fn absent_values_are_null_and_geometry_is_left_out() {
             role: "box",
             rect: Rect::new(1024, 0, 3072, 512).unwrap().into(),
             slot: None,
+            border: None,
         }],
         routes: Vec::new(),
         grids: Vec::new(),

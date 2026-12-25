@@ -3,6 +3,12 @@
 Larger invented figures, with their committed renders in `renders/`. `./render.sh` draws them and
 `cargo test` fails when one is out of date. A chart's numbers are in the `.csv` file beside it.
 
+## Boxes
+
+| Figure | Shows |
+|---|---|
+| [Water for the roof garden](renders/roofgarden.light.png), [source](roofgarden.toml) | what is planned dashed, what is now and then dotted, and the one tank all depends on thick |
+
 ## Sequences
 
 | Figure | Shows |

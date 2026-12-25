@@ -5,6 +5,7 @@
 //!
 //! [export RFC, "Design and boundaries"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#design-and-boundaries
 
+use crate::border::Broken;
 use crate::outline::BoxShape;
 use std::ops::Range;
 
@@ -30,8 +31,11 @@ pub enum OpKind {
         fill: Option<Rgb8>,
         /// Its border, **inside** `rect`.
         stroke: Option<Stroke<Rgb8>>,
+        /// The pattern of a border that is not solid; [`crate::border::ring`] says what is
+        /// painted, over an inside that then reaches to `rect`.
+        dash: Option<Broken>,
     },
-    /// A box that is not drawn as its rectangle: [`BoxShape::paint`] says what is painted.
+    /// A box that is not drawn as its rectangle: [`BoxShape::painted`] says what is painted.
     Outline {
         /// The box; the outline lies inside it.
         rect: Rect,
@@ -43,6 +47,8 @@ pub enum OpKind {
         fill: Rgb8,
         /// Its border.
         stroke: Option<Stroke<Rgb8>>,
+        /// The pattern of a border that is not solid.
+        dash: Option<Broken>,
     },
     /// An edge's line: orthogonal legs with rounded bends. Leg `i`, from `points[i]` to
     /// `points[i + 1]`, is the segment item `item + i`; after the legs comes one mark item for
@@ -474,7 +480,30 @@ fn gaps(from: Point, to: Point, dash: Dash) -> Vec<(Point, Point)> {
     let Some((dx, dy, length)) = leg(from, to) else {
         return Vec::new();
     };
-    let (length, on, off) = (i64::from(length), i64::from(dash.on), i64::from(dash.off));
+    let grid = i64::from(dash.grid.max(1));
+    // A distance from `from`, on the grid.
+    let at = |d: i64| {
+        let d = d
+            .saturating_add(grid >> 1)
+            .checked_div(grid)
+            .unwrap_or(0)
+            .saturating_mul(grid);
+        let d = i32::try_from(d).unwrap_or(0);
+        Point {
+            x: from.x.saturating_add(dx.saturating_mul(d)),
+            y: from.y.saturating_add(dy.saturating_mul(d)),
+        }
+    };
+    fitted(i64::from(length), dash)
+        .into_iter()
+        .map(|(before, after)| (at(before), at(after)))
+        .collect()
+}
+
+/// The gaps of a run of this length that starts and finishes with a dash, each as the distances
+/// at which it starts and ends, before they are put on the grid: none when the run is too short.
+pub(crate) fn fitted(length: i64, dash: Dash) -> Vec<(i64, i64)> {
+    let (on, off) = (i64::from(dash.on), i64::from(dash.off));
     if on <= 0 || off <= 0 || length < on.saturating_mul(2).saturating_add(off) {
         return Vec::new();
     }
@@ -491,34 +520,14 @@ fn gaps(from: Point, to: Point, dash: Dash) -> Vec<(Point, Point)> {
     if room < between.saturating_mul(i64::from(dash.grid.max(1))) {
         return Vec::new();
     }
-    let grid = i64::from(dash.grid.max(1));
-    // A distance from `from`, on the grid.
-    let at = |d: i64| {
-        let d = d
-            .saturating_add(grid >> 1)
-            .checked_div(grid)
-            .unwrap_or(0)
-            .saturating_mul(grid);
-        let d = i32::try_from(d).unwrap_or(0);
-        Point {
-            x: from.x.saturating_add(dx.saturating_mul(d)),
-            y: from.y.saturating_add(dy.saturating_mul(d)),
-        }
-    };
     (0..between)
         .map(|n| {
-            let before = n
-                .saturating_mul(room)
-                .checked_div(between)
-                .unwrap_or(0)
-                .saturating_add(n.saturating_add(1).saturating_mul(on));
-            let after = n
-                .saturating_add(1)
-                .saturating_mul(room)
-                .checked_div(between)
-                .unwrap_or(0)
-                .saturating_add(n.saturating_add(1).saturating_mul(on));
-            (at(before), at(after))
+            let dashes = n.saturating_add(1).saturating_mul(on);
+            let gaps = |n: i64| {
+                let share = n.saturating_mul(room).checked_div(between).unwrap_or(0);
+                share.saturating_add(dashes)
+            };
+            (gaps(n), gaps(n.saturating_add(1)))
         })
         .collect()
 }

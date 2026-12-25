@@ -744,6 +744,15 @@
             "width": {
               "type": "number",
               "description": "Its width."
+            },
+            "dash": {
+              "type": "array",
+              "description": "Dash and gap, before they are fitted to the sides; absent, the border is solid.",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
             }
           }
         },
@@ -900,6 +909,15 @@
             "width": {
               "type": "number",
               "description": "Its width."
+            },
+            "dash": {
+              "type": "array",
+              "description": "Dash and gap, before they are fitted to the sides; absent, the border is solid.",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
             }
           }
         },

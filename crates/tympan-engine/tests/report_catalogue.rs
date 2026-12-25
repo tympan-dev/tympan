@@ -7,8 +7,8 @@ use tympan_engine::report::{build, encode};
 use tympan_model::diag::Bounds;
 use tympan_model::diag::KitInfo;
 use tympan_model::diag::{
-    Artifact, Code, Diagnostic, Edit, EditOp, Fix, Format, Geometry, LeftOut, NoPaper, PlacedGrid,
-    PlacedItem, PlacedRoute, RunInfo, Severity, Size, Units,
+    Artifact, Code, Diagnostic, Edit, EditOp, Fix, Format, Geometry, LeftOut, NoPaper,
+    PlacedBorder, PlacedGrid, PlacedItem, PlacedRoute, RunInfo, Severity, Size, Units,
 };
 use tympan_model::span::Span;
 
@@ -149,6 +149,10 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
             role: "label",
             rect: bounds,
             slot: Some(bounds),
+            border: Some(PlacedBorder {
+                stroke: Units(1),
+                dash: Some([Units(1), Units(1)]),
+            }),
         }],
         routes: vec![PlacedRoute {
             id: "edge[0]".into(),

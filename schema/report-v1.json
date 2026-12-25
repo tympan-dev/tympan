@@ -1108,6 +1108,32 @@
             "height"
           ],
           "additionalProperties": false
+        },
+        "border": {
+          "description": "The border of a box that names one",
+          "type": "object",
+          "properties": {
+            "stroke": {
+              "type": "number"
+            },
+            "dash": {
+              "description": "Dash and gap; null where it is solid",
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "stroke",
+            "dash"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
