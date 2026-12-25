@@ -107,6 +107,56 @@ fn a_stretch_too_short_to_see_keeps_eight_units() {
 }
 
 #[test]
+fn a_least_bar_at_either_end_of_the_axis_stays_on_it() {
+    let body = "lanes = [\"a\", \"b\"]\nx = { from = \"2027-01-01\", to = \"2029-12-31\" }\n\
+                spans = [\n  { lane = \"a\", label = \"first\", from = \"2027-01-01\", to = \
+                \"2027-01-01\" },\n  { lane = \"b\", label = \"last\", from = \"2029-12-31\", to = \
+                \"2029-12-31\" },\n]\n";
+    let outcome = checked(body);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    let placed = placed(body);
+    let ticks = ticks(&placed);
+    let [first, _] = parts(&placed, 0);
+    let [last, _] = parts(&placed, 1);
+    assert_eq!((first[2] - first[0], last[2] - last[0]), (8 * U, 8 * U));
+    assert!(first[0] >= ticks[0] - U / 2, "{first:?} {ticks:?}");
+    // The axis ends at its stated date, past the last tick.
+    let base = placed.drawing().ops.iter().filter_map(|op| match &op.kind {
+        OpKind::Rule { from, to, .. } if from.y == to.y => Some(to.x),
+        _ => None,
+    });
+    let end = base.max().expect("an axis");
+    assert!(last[2] <= end + U / 2, "{last:?} {end}");
+}
+
+/// Until they are drawn, a timeline that has them is refused: a picture without them would be
+/// reported `ok`.
+#[test]
+fn after_lines_and_bands_are_refused_until_they_are_drawn() {
+    let span = "{ id = \"one\", lane = \"a\", label = \"one\", from = \"2027-03-01\", to = \"2027-03-02\" }";
+    let next = "{ lane = \"a\", label = \"two\", from = \"2027-03-04\", to = \"2027-03-05\", after = \"one\" }";
+    for (body, key) in [
+        (format!("{DAYS}spans = [{span}, {next}]\n"), "after"),
+        (
+            format!("{DAYS}spans = [{span}]\nlines = [{{ x = \"2027-03-03\", label = \"l\" }}]\n"),
+            "lines",
+        ),
+        (
+            format!(
+                "{DAYS}spans = [{span}]\nbands = [{{ x = [\"2027-03-03\", \"2027-03-04\"] }}]\n"
+            ),
+            "bands",
+        ),
+    ] {
+        let outcome = checked(&body);
+        assert!(!outcome.report.ok() && outcome.artifact.is_none(), "{body}");
+        let said = said(&outcome);
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].starts_with(&format!("S003 `{key}`")), "{said:?}");
+    }
+}
+
+#[test]
 fn a_row_holds_the_words_beside_a_bar_as_well_as_the_bar() {
     // The words of the first stand right of its bar, over the dates of the second.
     let body = format!(

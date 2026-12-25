@@ -82,6 +82,10 @@ pub fn place(
     kit: &Kit,
     measure: &dyn Measure,
 ) -> Result<Placed, Vec<Diagnostic>> {
+    let left_out = not_drawn(figure, timeline);
+    if !left_out.is_empty() {
+        return Err(left_out);
+    }
     let one = |d: Diagnostic| vec![d];
     let mut sheet = Sheet {
         figure,
@@ -216,11 +220,13 @@ pub fn place(
             let a = whole(place_x(item.begins())).saturating_add(inset);
             let b = whole(place_x(item.ends())).saturating_sub(inset);
             if b.saturating_sub(a) < LEAST_BAR {
+                // Centred on the stretch, and inside the axis also at its ends.
                 let middle = whole(a.saturating_add(b) >> 1);
-                (
-                    middle.saturating_sub(LEAST_BAR >> 1),
-                    middle.saturating_add(LEAST_BAR >> 1),
-                )
+                let first = middle
+                    .saturating_sub(LEAST_BAR >> 1)
+                    .min(down(end).saturating_sub(LEAST_BAR))
+                    .max(up(start));
+                (first, first.saturating_add(LEAST_BAR))
             } else {
                 (a, b)
             }
@@ -497,10 +503,28 @@ pub fn place(
     }
 
     // The ticks' names, then the gridlines and rules, broken under all that stands on them.
-    let mut last_end = i32::MIN;
+    let (mut last_end, mut period_end) = (i32::MIN, i32::MIN);
     for (n, tick) in scale.ticks.iter().enumerate() {
         let at = down(place_x(tick.at)).saturating_add(U >> 1);
         sheet.rule((at, bottom), (at, bottom.saturating_add(5 * U)), base);
+        // The year or day under the axis stands apart from the tick's own words, so that it is
+        // shown also where they are not; it moves right of one before it that is in its way.
+        if let Some(period) = &tick.period {
+            let set = sheet
+                .set(period, &strong, &timeline.name.path, timeline.span)
+                .map_err(one)?;
+            let from = at
+                .saturating_sub(set.width() >> 1)
+                .max(period_end.saturating_add(8 * U));
+            let from = from.min(frame.x1.saturating_sub(set.width()));
+            period_end = from.saturating_add(set.width());
+            let y = bottom
+                .saturating_add(26 * U)
+                .saturating_add(baseline(&set, &note));
+            let middle = from.saturating_add(set.width() >> 1);
+            let what = ItemRef::Chart(name.clone(), ChartPart::XPeriod(n));
+            sheet.label(set, At::Centre, middle, y, kit.ink, Some(0), what);
+        }
         let set = sheet
             .set(&tick.label, &note, &timeline.name.path, timeline.span)
             .map_err(one)?;
@@ -523,21 +547,6 @@ pub fn place(
             .saturating_add(baseline(&set, &note));
         let what = ItemRef::Chart(name.clone(), ChartPart::XTick(n));
         sheet.label(set, anchor, x, y, kit.muted, Some(0), what);
-        if let Some(period) = &tick.period {
-            let set = sheet
-                .set(period, &strong, &timeline.name.path, timeline.span)
-                .map_err(one)?;
-            let y = bottom
-                .saturating_add(26 * U)
-                .saturating_add(baseline(&set, &note));
-            let (anchor, x) = if at.saturating_add(set.width() >> 1) > frame.x1 {
-                (At::Right, frame.x1)
-            } else {
-                (At::Centre, at)
-            };
-            let what = ItemRef::Chart(name.clone(), ChartPart::XPeriod(n));
-            sheet.label(set, anchor, x, y, kit.ink, Some(0), what);
-        }
     }
     if let Some(set) = title {
         let y = foot
@@ -629,6 +638,32 @@ pub fn place(
                 .push(figure.subject(None, &timeline.name.path, timeline.span));
             vec![found]
         })
+}
+
+/// S003: what is read and not drawn yet. A picture that left it out would say less than its
+/// source, so no picture is made.
+fn not_drawn(figure: &Figure, timeline: &Timeline) -> Vec<Diagnostic> {
+    let name = &timeline.name.value;
+    let after = timeline.items.iter().find_map(|i| {
+        let &(_, span) = i.after.first()?;
+        Some((format!("chart.{name}.{}.after", i.id), span))
+    });
+    let lines = timeline.lines.first();
+    let lines = lines.map(|l| (format!("chart.{name}.lines"), l.x.written.span));
+    let bands = timeline.bands.first();
+    let bands = bands.map(|b| (format!("chart.{name}.bands"), b.from.written.span));
+    [("after", after), ("lines", lines), ("bands", bands)]
+        .into_iter()
+        .filter_map(|(key, found)| {
+            let (path, span) = found?;
+            let message = format!(
+                "`{key}` of a timeline is read and checked, and not drawn yet. Take it out."
+            );
+            let mut diagnostic = Diagnostic::new(Code::S003, message);
+            diagnostic.subjects.push(figure.subject(None, &path, span));
+            Some(diagnostic)
+        })
+        .collect()
 }
 
 /// The colours of the role `name`.

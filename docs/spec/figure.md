@@ -350,8 +350,9 @@ Or a file beside the figure, named by a relative path without `..` (S020), at mo
 ## A timeline: `[chart.<id>]` with `kind = "timeline"`
 
 Lanes down the left, time along the bottom, a span for each stretch of work and a point for each
-milestone ([the timelines RFC](../rfcs/2026-12-25-timelines.md)). The arrows of `after`, `lines`
-and `bands` are read and checked, and not drawn yet.
+milestone ([the timelines RFC](../rfcs/2026-12-25-timelines.md)). `after`, `lines` and `bands` are
+read and checked, and not drawn yet: a timeline that has one is refused (S003), so that no
+picture says less than its source.
 
 | Key | Type | Meaning |
 |---|---|---|

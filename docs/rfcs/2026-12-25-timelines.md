@@ -303,3 +303,5 @@ None.
   red says late or wrong in a plan, so it is the last. Gridlines run up to a bar and are hidden
   by it. The look is settled with these, and with the year under the axis in bold, as a line
   chart writes it. The axis ends early enough for the last tick's words to stand centred.
+- 2026-12-25: Until the arrows, lines and bands are drawn, a timeline that states one is refused
+  (S003): a report never says `ok` for a picture that leaves part of its source out.
