@@ -10,6 +10,9 @@ on Linux x86_64 only.
 - Two edges of one trunk, one to a box and one to what holds it, no longer draw their arrowheads
   one behind the other on one line: where a line of a trunk runs into another's head, the two are
   drawn apart, if that draws clean ([#303](https://github.com/tympan-dev/tympan/issues/303)).
+- Under a kit whose line height is no whole number of units, two lines of a label could overlap by
+  a fraction of a unit: their ink was kept apart before each baseline went to its whole unit, and
+  that could bring them together ([#301](https://github.com/tympan-dev/tympan/issues/301)).
 
 ## [0.2.0]
 
