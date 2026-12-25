@@ -35,6 +35,9 @@ on Linux x86_64 only.
 - Proved: the test behind G011 for a printed page is now in the kernel, and `print_size_exact`
   says it decides `em * width_mm * 720 >= min_pt * canvas * 254` exactly, for every input. No
   verdict changes ([#33](https://github.com/tympan-dev/tympan/issues/33)).
+- Proved: the kernel's functions that had no proof of returning have one, but for track sizing:
+  `crossings` on every admitted scene, `stroke_meets` and `snap_rect` on every input
+  ([#33](https://github.com/tympan-dev/tympan/issues/33)).
 - `check --plan` gives a table as a step, `"draw": "table"`: its place, head and border, and in
   `rows` each row's rectangle, words and keys. Each end of a line has a `row`, the one it is at, or
   `null`. A figure with a table was refused before (X004)

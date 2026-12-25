@@ -429,7 +429,8 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/stroke.rs"
 function = "stroke_meets"
 lean = "tympan_kernel.stroke.stroke_meets"
-theorems = ["Tympan.Kernel.stroke_meets_iff", "Tympan.Kernel.comes_iff", "Tympan.Kernel.Seg.hit_iff", "Tympan.Kernel.side_spec"]
+theorems = ["Tympan.Kernel.stroke_meets_iff", "Tympan.Kernel.stroke_meets_total", "Tympan.Kernel.comes_iff", "Tympan.Kernel.Seg.hit_iff", "Tympan.Kernel.side_spec"]
+total = "Tympan.Kernel.stroke_meets_total"
 mutants = ["stroke-touching-the-low-side-meets", "stroke-touching-the-high-side-meets", "stroke-line-through-a-corner-meets", "stroke-one-corner-left-out", "stroke-half-width-dropped"]
 
 [[mutant]]
@@ -724,8 +725,15 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/snap.rs"
 function = "snap_rect"
 lean = "tympan_kernel.snap.snap_rect"
-theorems = ["Tympan.Kernel.snap_rect_spec", "Tympan.Kernel.snap_keeps_apart", "Tympan.Kernel.snap_keeps_within"]
-mutants = ["snap-rect-loses-its-width"]
+theorems = ["Tympan.Kernel.snap_rect_spec", "Tympan.Kernel.snap_rect_total", "Tympan.Kernel.snap_rect_any_spec", "Tympan.Kernel.snap_keeps_apart", "Tympan.Kernel.snap_keeps_within"]
+total = "Tympan.Kernel.snap_rect_total"
+mutants = ["snap-rect-loses-its-width", "snap-rect-may-invert"]
+
+[[mutant]]
+name = "snap-rect-may-invert"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "x1: if x1 < x0 { x0 } else { x1 },"
+after = "x1,"
 
 [[mutant]]
 name = "snap-rect-loses-its-width"
@@ -920,3 +928,17 @@ name = "print-size-swaps-the-lengths"
 file = "crates/tympan-kernel/src/print.rs"
 before = "i128::from(em), i128::from(width_mm)"
 after = "i128::from(em), i128::from(min_pt)"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/route.rs"
+function = "crossings"
+lean = "tympan_kernel.route.crossings"
+theorems = ["Tympan.Kernel.crossings_total"]
+mutants = ["crossings-never-reaches-the-next-edge"]
+
+[[mutant]]
+name = "crossings-never-reaches-the-next-edge"
+file = "crates/tympan-kernel/src/route.rs"
+before = "f = f.saturating_add(1);"
+after = "f = f.saturating_add(0);"

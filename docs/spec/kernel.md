@@ -12,7 +12,7 @@ changes only when the facts change.
 | `scene`: the types and `admit` | **Proved** (below). Also tested: one case per refusal |
 | `check`: the box and label rules (G001 to G005), the exceptions (A001) and the report as a whole | **Proved**: for these rules, and for the route and stroke rules (the next rows), there is neither a missed fault nor a false one, the amounts are right and nothing is reported twice (below). Also tested: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
 | `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke, and every finding of theirs is real (T1c, below). Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart reaches it, at its own size and again on the snapped grid. Tested only: that the chart stage hands the kernel every line it draws, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill (the whole outline of an area is handed over as strokes without width, so that no label crosses its edge is proved for the strokes given); and the amounts a G013 message gives |
-| `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported, and every finding the route rules append is real, with the right `dx` and `dy` (T1c, below). Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is tested only |
+| `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported, and every finding the route rules append is real, with the right `dx` and `dy` (T1c, below). Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is proved to return (below); which crossings it lists is tested only |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | **Proved** (T5, below). Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
 | `print`: `print_size_holds` | **Proved** (T6, below). Also tested: equality, one sub-unit to either side, and the ends of `i32`. The engine takes its G011 verdict for a printed page from it |
@@ -135,7 +135,8 @@ when the label's rectangle has area and some such point is within the gap.
 The statements are about item indexes and do not mention the code. `is_ancestor_spec` says the
 kernel's ancestor test is the transitive closure of `parent` on a well-formed scene.
 
-Not covered: `crossings`.
+`crossings` is not part of the report `check` gives: it returns on every admitted scene (below), and
+which pairs it lists is tested only.
 
 **What the rules do not look at.** A label is one item, the smallest rectangle around the ink of
 its lines: that two lines of one text keep apart is tested, not checked. G007 compares what two
@@ -156,6 +157,7 @@ most `2^16` pixels), and every coordinate:
 | `snap_whole` | with a whole number `k` of pixels to the unit, the whole unit `u` lands on pixel `k u` |
 | `snap_width_spec`, `snap_width_positive` | a stroke of positive width covers at least one pixel, and none stays none |
 | `snap_rect_spec` | a rectangle's four edges are each snapped |
+| `snap_rect_total`, `snap_rect_any_spec` | `snap_rect` returns for every rectangle and ratio; of an inverted rectangle the far edge is the near one, so the result is never inverted |
 | `snap_span_spec` | a stroke across its line covers `snap_width` pixels, starting where that many would lie nearest to centred |
 
 These are about the five functions. That each shape of an export is drawn through them, and that
@@ -212,8 +214,16 @@ is stated.
 | `ordered` | `ordered_spec` | `true` exactly when `x0 <= x1` and `y0 <= y1` |
 | `Rect::new` | `new_spec` | `Some` of the given coordinates exactly when they are in range and ordered |
 
-Nothing else is proved: not `crossings` or `size_tracks`. The whole crate does translate,
-without axioms, so those can be claimed as their theorems are written (#33). Derived `Debug`, and `PartialEq`/`Eq` of the types holding an
+### Totality beyond the checker
+
+| Theorem | Then |
+|---|---|
+| `crossings_total` | on every scene `admit` gives, `crossings` returns: the pairs it pushes are at most the square of the items, since no two edges share a segment |
+| `stroke_meets_total` | `stroke_meets` returns for every stroke and rectangle, within the admitted limits or not; what it means is `stroke_meets_iff`, within them |
+| `snap_rect_total` | `snap_rect` returns for every rectangle and ratio |
+
+Nothing else is proved: not `size_tracks`. The whole crate does translate, without axioms, so it
+can be claimed as its theorems are written (#33). Derived `Debug`, and `PartialEq`/`Eq` of the types holding an
 `Option`, are left out of the translation (`Cargo.toml`) and are not proved.
 
 ## Planned
