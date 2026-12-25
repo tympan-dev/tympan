@@ -1146,6 +1146,8 @@ fn scaled_shape(shape: &Shape<Rgb8>, scale: &Scale) -> Shape<Rgb8> {
             color: s.color,
             width: scale.stroke(s.width),
         }),
+        round_caps: shape.round_caps,
+        round_joins: shape.round_joins,
     }
 }
 

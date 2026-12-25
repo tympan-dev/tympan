@@ -567,6 +567,12 @@ impl Writer<'_> {
                     hex(stroke.color),
                     decimal(stroke.width)
                 ));
+                if shape.round_caps {
+                    group.push_str(" stroke-linecap=\"round\"");
+                }
+                if shape.round_joins && joins.is_empty() {
+                    group.push_str(" stroke-linejoin=\"round\"");
+                }
             }
             group.push_str("/>");
         }

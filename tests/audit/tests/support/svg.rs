@@ -490,7 +490,7 @@ fn mitred(corners: &[(f64, f64)], half: f64) -> Vec<(f64, f64)> {
 }
 
 /// The bounds of a stroked symbol path: half the width beyond its points, except past the open
-/// end of a level or upright line, which a butt cap ends where the line ends.
+/// end of a level or upright line, which a butt cap ends where the line ends. A round end goes on.
 fn stroked(d: &str, own: B, half: f64) -> B {
     let all = commands(d);
     let points: Vec<(f64, f64)> = all
@@ -557,7 +557,12 @@ fn symbol(element: &str) -> Shape {
         let mut own = outline_bounds(d);
         if let Some(width) = attribute(path, "stroke-width") {
             let half = width.parse::<f64>().expect("a width") / 2.0;
-            own = stroked(d, own, half);
+            let round = attribute(path, "stroke-linecap") == Some("round");
+            own = if round {
+                own.grown(half)
+            } else {
+                stroked(d, own, half)
+            };
         }
         ink.union(own);
     }

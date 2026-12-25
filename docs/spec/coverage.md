@@ -19,7 +19,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | GIF | yes | no | **yes**, edges in order |
 | Embedding in Markdown with a staleness check | no | no | **yes** |
 | A checked plan for drawing the figure in another app | no | no | **yes**, a draft format; not charts, timelines or sequences |
-| Icons | yes | yes | five symbols; more through a kit (`tympan guide kit`); line icons with round ends wanted (#328) |
+| Icons | yes | yes | five symbols; more through a kit, line icons with round ends among them (`tympan guide kit`) |
 | Box shapes | about 18 | about 13 and custom | eleven: rectangle, cylinder, document, hexagon, queue, diamond, pill, oval, circle, person, cloud; a parallelogram later (#233) |
 | Dashed and two-way lines, arrowhead kinds | yes | yes | **yes**: dashed, dotted, thick; twelve heads at either end |
 | Dashed and heavier box borders | yes | yes | **yes**: `border` on any box, dashes fitted to its outline and closed where a line ends |
