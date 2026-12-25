@@ -27,6 +27,10 @@ on Linux x86_64 only.
   Reference lines and bands are not drawn yet, and a timeline with `lines` or `bands` is refused
   (S003)
   ([#326](https://github.com/tympan-dev/tympan/issues/326)).
+- `check --plan` gives a table as a step, `"draw": "table"`: its place, head and border, and in
+  `rows` each row's rectangle, words and keys. Each end of a line has a `row`, the one it is at, or
+  `null`. A figure with a table was refused before (X004)
+  ([#327](https://github.com/tympan-dev/tympan/issues/327)).
 
 ### Fixed
 

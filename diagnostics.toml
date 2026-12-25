@@ -377,7 +377,7 @@ description = "An image a Markdown file embeds, or the markup around it, is miss
 [X004]
 slug = "no-plan"
 severity = "error"
-description = "A drawing plan was asked for with --plan, and the figure holds something a plan has no step for, which the message names. The figure itself passed its checks. A chart has no plan, since another app shows it as a picture, and a table has none yet: tympan render writes a picture of either. Nothing is ever left out of a plan silently."
+description = "A drawing plan was asked for with --plan, and the figure holds something a plan has no step for, which the message names. The figure itself passed its checks. A chart or a timeline has no plan, since another app shows it as a picture, and a sequence has none yet: tympan render writes a picture of each. Nothing is ever left out of a plan silently."
 
 [M001]
 slug = "bad-marker"

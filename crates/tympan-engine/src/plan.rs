@@ -17,16 +17,17 @@ use tympan_model::drawing::{Op, OpKind};
 use tympan_model::figure::{Align, BoxDecl, Figure, Heading};
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::head::HeadKind;
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{ItemRef, Name, RowPart};
 use tympan_model::kit::{ColorRole, Kit, Rgb8, Stroke};
 use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
 use tympan_model::plan::{
     Allowed, At, Border, Checked, Crossing, End, Frame, Halves, Head, Line, MustKnow, OnLine,
-    Paper, Pen, Picture, Place, Plan, SCHEMA, Share, Shared, Step, Text, TextLine, Type, Within,
-    Words,
+    Paper, Pen, Picture, Place, Plan, SCHEMA, Share, Shared, Step, Table, TableHead, TableRow,
+    Text, TextLine, Type, Within, Words,
 };
 use tympan_model::span::Located;
+use tympan_model::table::TableLine;
 use tympan_model::text::{Line as Shaped, Part};
 use tympan_text::{Fonts, family};
 
@@ -34,6 +35,13 @@ use crate::changes::crossed;
 
 /// Ink and room are given to an eighth of a unit.
 const GRAIN: i32 = 128;
+
+/// The entries of `type` for the words of a table, which a kit sizes under `[table]`. No role of
+/// text a kit names has a dot in it.
+const TABLE_HEAD: &str = "table.head";
+const TABLE_NAME: &str = "table.name";
+const TABLE_TYPE: &str = "table.type";
+const TABLE_KEY: &str = "table.key";
 
 /// The plan of a figure without an error.
 ///
@@ -51,28 +59,22 @@ pub(crate) fn build(
     if figure.sequence().is_some() {
         return Err(Box::new(refusal("a sequence is")));
     }
-    if let Some(chart) = figure.chart() {
+    let chart = figure.chart().map(|c| (&c.name, c.span, "a chart"));
+    let timeline = figure.timeline();
+    let timeline = timeline.map(|t| (&t.name, t.span, "a timeline"));
+    if let Some((name, span, kind)) = chart.or(timeline) {
         let mut diagnostic = Diagnostic::new(
             Code::X004,
             format!(
-                "The figure passed its checks, but it has no drawing plan: '{}' is a chart, \
+                "The figure passed its checks, but it has no drawing plan: '{}' is {kind}, \
                  which an app shows as a picture. Write that with tympan render.",
-                chart.name.value
+                name.value
             ),
         );
-        let item = ItemRef::Box(chart.name.value.clone());
-        diagnostic
-            .subjects
-            .push(figure.subject(Some(&item), "chart", chart.span));
-        return Err(Box::new(diagnostic));
-    }
-    if let Some(decl) = figure.boxes.iter().find(|b| b.table.is_some()) {
-        let name = &decl.name;
-        let mut diagnostic = refusal(&format!("'{}' is a table,", name.value));
         let item = ItemRef::Box(name.value.clone());
         diagnostic
             .subjects
-            .push(figure.subject(Some(&item), &name.path, name.span));
+            .push(figure.subject(Some(&item), "chart", span));
         return Err(Box::new(diagnostic));
     }
     let builder = Builder {
@@ -181,6 +183,11 @@ impl Builder<'_> {
     fn step(&mut self, op: &Op, rest: &[Op]) -> Option<usize> {
         let what = self.placed.items().get(op.item)?.clone();
         let item = *self.placed.scene().items.get(op.item)?;
+        if let ItemRef::Box(name) = &what
+            && self.figure.box_named(name)?.table.is_some()
+        {
+            return self.table(name, rest);
+        }
         match (&op.kind, &what) {
             (
                 OpKind::Rect {
@@ -274,11 +281,7 @@ impl Builder<'_> {
         (stroke, dash): (Option<Stroke<Rgb8>>, Option<&Broken>),
     ) -> Option<()> {
         let decl = self.figure.box_named(name)?;
-        let parent = self.figure.parent_of(name).cloned();
-        let within = match &parent {
-            Some(parent) => Some(self.boxes.get(parent)?.1),
-            None => None,
-        };
+        let (parent, place) = self.within(name, rect)?;
         let color = self.color(decl.color.as_ref(), |role| {
             fill.is_none_or(|fill| fill == role.fill)
                 && stroke.is_none_or(|stroke| stroke.color == role.line)
@@ -294,17 +297,13 @@ impl Builder<'_> {
             step: self.next(),
             reveal: None,
             id: name.to_string(),
-            parent: parent.map(|p| p.to_string()),
+            parent,
             shape: shape.name(),
-            place: place(rect, within),
+            place,
             radius,
             color,
             fill: fill.map(hex_color),
-            border: stroke.map(|s| Border {
-                color: hex_color(s.color),
-                width: Units(s.width),
-                dash: dash.map(|b| [Units(b.dash.on), Units(b.dash.off)]),
-            }),
+            border: stroke.map(|stroke| border(stroke, dash)),
             heading: heading.map(corner),
             svg,
             text: Vec::new(),
@@ -316,6 +315,111 @@ impl Builder<'_> {
             Step::Box(frame)
         });
         Some(())
+    }
+
+    /// The container a box is in, and its place there and on the canvas.
+    fn within(&self, name: &Name, rect: Rect) -> Option<(Option<String>, Place)> {
+        let parent = self.figure.parent_of(name);
+        let around = match parent {
+            Some(parent) => Some(self.boxes.get(parent)?.1),
+            None => None,
+        };
+        Some((parent.map(Name::to_string), place(rect, around)))
+    }
+
+    /// A table: its paper, its head and its border, which follow one another. Its rows are not
+    /// painted, and are where the rooms of their names are.
+    fn table(&mut self, name: &Name, rest: &[Op]) -> Option<usize> {
+        let first = rest.first()?.item;
+        let paints: Vec<Paint<'_>> = rest
+            .iter()
+            .take_while(|op| op.item == first)
+            .map(paint_of)
+            .collect::<Option<_>>()?;
+        let (paper, over) = paints.split_first()?;
+        let (head, over) = over.split_first()?;
+        // The lower corners of a round head are made square by a strip over them.
+        let over = if head.radius > 0 {
+            let (foot, over) = over.split_first()?;
+            let square = Rect {
+                y0: head.rect.y1.saturating_sub(head.radius).max(head.rect.y0),
+                ..head.rect
+            };
+            let plain = foot.radius == 0 && foot.stroke.is_none();
+            (plain && foot.rect == square && foot.fill == head.fill).then_some(over)?
+        } else {
+            over
+        };
+        // The border is painted last. A solid one is under the head as well.
+        let last = match over {
+            [] => None,
+            [last] => Some(last),
+            _ => return None,
+        };
+        let stroke = last.and_then(|last| last.stroke);
+        let dash = last.and_then(|last| last.dash);
+        let known = last.is_none_or(|last| {
+            last.fill.is_none() && last.rect == paper.rect && last.radius == paper.radius
+        }) && last.is_some() == stroke.is_some()
+            && paper.stroke == stroke.filter(|_| dash.is_none())
+            && paper.dash.is_none()
+            && head.stroke.is_none();
+        if !known {
+            return None;
+        }
+        let (rect, solid) = (paper.rect, head.fill?);
+        let decl = self.figure.box_named(name)?;
+        let (parent, place) = self.within(name, rect)?;
+        let table = Table {
+            step: self.next(),
+            reveal: None,
+            id: name.to_string(),
+            parent,
+            place,
+            radius: Units(paper.radius),
+            color: self.color(decl.color.as_ref(), |role| {
+                role.solid == solid && stroke.is_none_or(|stroke| stroke.color == role.line)
+            }),
+            fill: hex_color(paper.fill?),
+            border: stroke.map(|stroke| border(stroke, dash)),
+            head: TableHead {
+                rect: Bounds::from(head.rect),
+                radius: Units(head.radius),
+                fill: hex_color(solid),
+            },
+            text: Vec::new(),
+            rows: self.rows(name, rect)?,
+        };
+        self.boxes.insert(name.clone(), (self.steps.len(), rect));
+        self.steps.push(Step::Table(Box::new(table)));
+        Some(paints.len())
+    }
+
+    /// The rows of the table at `rect`, without their words.
+    fn rows(&self, name: &Name, rect: Rect) -> Option<Vec<TableRow>> {
+        let table = self.figure.box_named(name)?.table.as_ref()?;
+        let row = |line: &TableLine| {
+            let known = line.name().value.clone();
+            let item = ItemRef::Row(name.clone(), known.clone(), RowPart::Name);
+            let at = self.placed.items().iter().position(|what| *what == item)?;
+            let room = self.placed.scene().items.get(at)?.slot;
+            let (row, keys) = match line {
+                TableLine::Row(row) => (Some(known), row.keys().split_whitespace().collect()),
+                TableLine::Rest(_) => (None, Vec::new()),
+            };
+            Some(TableRow {
+                id: self.figure.report_id(&item),
+                row,
+                rect: Bounds::from(Rect {
+                    y0: room.y0,
+                    y1: room.y1,
+                    ..rect
+                }),
+                keys,
+                text: Vec::new(),
+            })
+        };
+        table.lines.iter().map(row).collect()
     }
 
     /// Whether the kit draws nothing round a box's words.
@@ -425,8 +529,8 @@ impl Builder<'_> {
         let mut back = whole.iter().rev();
         let last = (*back.next()?, *back.next()?);
         let first = (*whole.first()?, *whole.get(1)?);
-        let from = self.end(&decl.from.value, first, from)?;
-        let to = self.end(&decl.to.value, last, to)?;
+        let from = self.end((&decl.from.value, decl.row(false)), first, from)?;
+        let to = self.end((&decl.to.value, decl.row(true)), last, to)?;
         let entered = self.figure.box_named(&decl.to.value);
         let named = decl
             .color
@@ -459,11 +563,11 @@ impl Builder<'_> {
         Some(heads.len().saturating_add(1))
     }
 
-    /// The end of a line at `name`, on the border at `tip`, whose first leg from there goes
-    /// towards `next`.
+    /// The end of a line at `name`, or at a row of it, on the border at `tip`, whose first leg
+    /// from there goes towards `next`.
     fn end(
         &self,
-        name: &Name,
+        (name, row): (&Name, Option<&str>),
         (tip, next): (Point, Point),
         head: Option<(Point, Head)>,
     ) -> Option<End> {
@@ -483,6 +587,7 @@ impl Builder<'_> {
         };
         Some(End {
             id: name.to_string(),
+            row: row.map(str::to_owned),
             side,
             at: share(i64::from(offset), i64::from(length)),
             fraction: simplest(offset, length)?,
@@ -578,6 +683,16 @@ impl Builder<'_> {
         match step {
             Some(step) => match self.steps.get_mut(step)? {
                 Step::Container(frame) | Step::Box(frame) => frame.text.push(text),
+                Step::Table(table) => {
+                    if let ItemRef::Row(name, line, _) = what {
+                        let name = ItemRef::Row(name.clone(), line.clone(), RowPart::Name);
+                        let id = self.figure.report_id(&name);
+                        let row = table.rows.iter_mut().find(|row| row.id == id)?;
+                        row.text.push(text);
+                    } else {
+                        table.text.push(text);
+                    }
+                }
                 Step::Line(line) => line.text.push(text),
                 Step::Text(words) => words.text.push(text),
                 Step::Symbol(_) => return None,
@@ -605,7 +720,9 @@ impl Builder<'_> {
             ItemRef::Figure => Some((&self.figure.title.as_ref()?.value, "title", None)),
             ItemRef::BoxLabel(name) => {
                 let decl = self.figure.box_named(name)?;
-                let usual = if decl.container.is_some() {
+                let usual = if decl.table.is_some() {
+                    TABLE_HEAD
+                } else if decl.container.is_some() {
                     "group"
                 } else {
                     "box"
@@ -616,6 +733,15 @@ impl Builder<'_> {
             ItemRef::BoxNote(name) => {
                 let note = self.figure.box_named(name)?.note.as_ref()?;
                 Some((&note.value, "note", Some(of(name)?)))
+            }
+            ItemRef::Row(name, line, part) => {
+                let table = self.figure.box_named(name)?.table.as_ref()?;
+                let kind = match (table.line(line)?, part) {
+                    (TableLine::Row(_), RowPart::Name) => TABLE_NAME,
+                    (TableLine::Row(_), RowPart::Keys) => TABLE_KEY,
+                    (TableLine::Rest(_), _) | (_, RowPart::Kind) => TABLE_TYPE,
+                };
+                Some((table.word(line, *part)?.0, kind, Some(of(name)?)))
             }
             ItemRef::EdgeLabel(n) => {
                 let (decl, kind, step) = edge(*n)?;
@@ -631,7 +757,6 @@ impl Builder<'_> {
                 Some((&label.as_ref()?.value, kind, Some(step)))
             }
             ItemRef::Box(_)
-            | ItemRef::Row(..)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)
             | ItemRef::Chart(..)
@@ -657,6 +782,7 @@ impl Builder<'_> {
                     Some(Heading::Ne | Heading::Se) => "end",
                     Some(Heading::Nw | Heading::Sw) | None => "start",
                 },
+                None if decl.table.is_some() => "start",
                 None if self.only_words(decl) && across == Some(Align::End) => "end",
                 None if self.only_words(decl) && across == Some(Align::Start) => "start",
                 None if decl.symbol.is_some() && noted && !decl.label.value.is_empty() => "start",
@@ -673,16 +799,26 @@ impl Builder<'_> {
         match what {
             ItemRef::Figure => Some(("title", "start", None)),
             ItemRef::BoxLabel(name) => {
-                let heading = self.figure.box_named(name)?.container.is_some();
+                let decl = self.figure.box_named(name)?;
+                let heading = decl.container.is_some() || decl.table.is_some();
                 let role = if heading { "heading" } else { "label" };
                 Some((role, of_box(name)?, None))
             }
             ItemRef::BoxNote(name) => Some(("note", of_box(name)?, None)),
+            ItemRef::Row(name, line, part) => {
+                let table = self.figure.box_named(name)?.table.as_ref()?;
+                let role = match (table.line(line)?, part) {
+                    (TableLine::Rest(_), _) => "rest",
+                    (TableLine::Row(_), RowPart::Name) => "name",
+                    (TableLine::Row(_), RowPart::Kind) => "type",
+                    (TableLine::Row(_), RowPart::Keys) => "keys",
+                };
+                Some((role, "start", None))
+            }
             ItemRef::EdgeLabel(n) => of_line(n, "label"),
             ItemRef::EndLabel(n, false) => of_line(n, "from_label"),
             ItemRef::EndLabel(n, true) => of_line(n, "to_label"),
             ItemRef::Box(_)
-            | ItemRef::Row(..)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)
             | ItemRef::Chart(..)
@@ -706,7 +842,14 @@ impl Builder<'_> {
         if self.types.contains_key(kind) {
             return Some(());
         }
-        let style = self.kit.text_style(kind)?;
+        let table = &self.kit.table;
+        let style = match kind {
+            TABLE_HEAD => &table.head_text,
+            TABLE_NAME => &table.name_text,
+            TABLE_TYPE => &table.type_text,
+            TABLE_KEY => &table.key_text,
+            _ => self.kit.text_style(kind)?,
+        };
         let font = self.kit.fonts.get(style.font.0)?;
         let features = style.features.iter().map(|f| {
             let tag: String = f.tag().iter().map(|&b| char::from(b)).collect();
@@ -725,6 +868,45 @@ impl Builder<'_> {
         };
         self.types.insert(kind.to_owned(), entry);
         Some(())
+    }
+}
+
+/// An entry that is a rectangle.
+struct Paint<'a> {
+    rect: Rect,
+    radius: i32,
+    fill: Option<Rgb8>,
+    stroke: Option<Stroke<Rgb8>>,
+    dash: Option<&'a Broken>,
+}
+
+fn paint_of(op: &Op) -> Option<Paint<'_>> {
+    let OpKind::Rect {
+        rect,
+        radius,
+        fill,
+        stroke,
+        dash,
+    } = &op.kind
+    else {
+        return None;
+    };
+    let least = width(*rect).min(height(*rect));
+    Some(Paint {
+        rect: *rect,
+        radius: (*radius).min(least >> 1).max(0),
+        fill: *fill,
+        stroke: *stroke,
+        dash: dash.as_ref(),
+    })
+}
+
+fn border(stroke: Stroke<Rgb8>, dash: Option<&Broken>) -> Border {
+    Border {
+        color: hex_color(stroke.color),
+        width: Units(stroke.width),
+        dash: dash.map(|b| [Units(b.dash.on), Units(b.dash.off)]),
+        solid_to: dash.and_then(|b| b.solid_to).map(Units),
     }
 }
 
@@ -1010,7 +1192,7 @@ fn must_know(steps: &[Step]) -> MustKnow {
                 let heads = [&line.from.head, &line.to.head];
                 all.head.extend(heads.into_iter().flatten().map(|h| h.kind));
             }
-            Step::Text(_) | Step::Symbol(_) => {}
+            Step::Text(_) | Step::Table(_) | Step::Symbol(_) => {}
         }
     }
     all
