@@ -59,6 +59,17 @@ pub(crate) fn rect(x0: i64, y0: i64, x1: i64, y1: i64) -> Rect {
     }
 }
 
+/// Where the ink of the lines above ends, for a line whose baseline is at `baseline`. Each line
+/// of `above` is its baseline and how low its ink goes from there. Every baseline goes to the
+/// whole unit on its own when the text is placed, which may bring two nearer by what their
+/// distance is over a whole number of units, so the ink is judged as near as that.
+pub(crate) fn floor_for(above: &[(i64, i64)], baseline: i64) -> Option<i64> {
+    above
+        .iter()
+        .map(|&(at, low)| add(add(at, low), sub(baseline, at).rem_euclid(UNIT)))
+        .max()
+}
+
 /// How much lower than its line box puts it a line has to stand so that its ink stays a unit
 /// clear of the lines above, whose ink ends at `floor`, when it would meet them: nothing for
 /// ordinary type, whose ink fits its line box, and whole units for marks stacked higher than
@@ -138,8 +149,8 @@ impl Block {
             left: 0,
             right: 0,
         };
-        // The lowest ink so far, and the lowest of anything.
-        let mut floor = None;
+        // Each line's baseline and lowest ink so far, and the lowest of anything.
+        let mut above = Vec::new();
         let mut bottom = 0;
         // Whether the line above reaches below its line box.
         let mut deep = false;
@@ -168,11 +179,11 @@ impl Block {
                 let (high, low) = reach(&shaped);
                 let ink_top = add(baseline, high);
                 let air = if over > 0 || deep { air(style) } else { 0 };
+                let floor = floor_for(&above, baseline);
                 let lower = drop_for(floor.map(|f| add(f, air)), ink_top);
                 top = add(top, lower);
                 baseline = add(baseline, lower);
-                let lowest_ink = add(baseline, low);
-                floor = Some(floor.map_or(lowest_ink, |f: i64| f.max(lowest_ink)));
+                above.push((baseline, low));
             }
             block.height = add(add(top, line_height), under);
             deep = under > 0;

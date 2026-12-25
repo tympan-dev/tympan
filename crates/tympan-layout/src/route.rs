@@ -27,7 +27,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 
-use tympan_kernel::{Edge, Item, Rect, Role, Rule, admit, check};
+use tympan_kernel::{Edge, INK_GAP, Item, Rect, Role, Rule, admit, check};
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::{Dash, Op, OpKind, Stem, bends};
 use tympan_model::figure::{Area, EdgeDecl, Lane, Port, PortAt, Side, TrackSpec};
@@ -3896,8 +3896,8 @@ fn label(
 /// they are joined to, when that costs no crossing and no bend.
 pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, Vec<Diagnostic>> {
     let placed = with_stems(measured, &BTreeSet::new(), work);
-    // The checker lets the lines of a stem meet anywhere. Where they part and meet again, they
-    // are drawn apart instead, if that draws clean.
+    // The checker lets the lines of a stem meet anywhere. Where they part and meet again, or one
+    // runs into another's head, they are drawn apart instead, if that draws clean.
     let apart = placed.as_ref().map(meeting_again).unwrap_or_default();
     if apart.is_empty() || *work > ROUTING_LIMIT {
         return placed;
@@ -3912,10 +3912,11 @@ pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, V
     }
 }
 
-/// The edges of stems whose lines, having left each other, meet again.
+/// The edges of stems whose lines, having left each other, meet again, or meet a head that is
+/// not theirs too.
 fn meeting_again(placed: &Placed) -> BTreeSet<usize> {
-    let mut lines: Vec<(u32, usize, &[Point])> = Vec::new();
-    for edge in &placed.scene().edges {
+    let mut lines: Vec<Line<'_>> = Vec::new();
+    for (at, edge) in placed.scene().edges.iter().enumerate() {
         let Some(trunk) = edge.trunk else { continue };
         let Some(&ItemRef::Edge(number)) = placed.items().get(edge.first) else {
             continue;
@@ -3930,18 +3931,69 @@ fn meeting_again(placed: &Placed) -> BTreeSet<usize> {
             }
         });
         if let Some(points) = route {
-            lines.push((trunk, number, points));
+            lines.push(Line {
+                trunk,
+                number,
+                points,
+                at,
+            });
         }
     }
     let mut found = BTreeSet::new();
-    for (i, &(trunk, number, points)) in lines.iter().enumerate() {
-        for &(of, other, others) in lines.iter().skip(i.saturating_add(1)) {
-            if of == trunk && cross_after_parting(points, others) {
-                found.extend([number, other]);
+    for (i, one) in lines.iter().enumerate() {
+        for other in lines.iter().skip(i.saturating_add(1)) {
+            if one.trunk == other.trunk
+                && (cross_after_parting(one.points, other.points)
+                    || meets_head(placed, one, other)
+                    || meets_head(placed, other, one))
+            {
+                found.extend([one.number, other.number]);
             }
         }
     }
     found
+}
+
+/// A line of a stem, as drawn.
+struct Line<'a> {
+    trunk: u32,
+    /// The edge's number in the figure, and its place in the scene.
+    number: usize,
+    at: usize,
+    points: &'a [Point],
+}
+
+/// Whether what `other` paints comes within a unit of a head of `one`, other than the head both
+/// have, or one at the end where both arrive by one port.
+fn meets_head(placed: &Placed, one: &Line<'_>, other: &Line<'_>) -> bool {
+    let scene = placed.scene();
+    // Every rectangle an edge paints, and whether it is a head's: a bend is a mark too.
+    let painted = |at: usize| {
+        let of_edge = move |(_, item): &(usize, &Item)| item.edge == Some(at);
+        scene
+            .items
+            .iter()
+            .enumerate()
+            .filter(of_edge)
+            .map(|(i, item)| {
+                let head = matches!(placed.items().get(i), Some(ItemRef::EdgeMark(_)));
+                (item.rect, head)
+            })
+    };
+    let heads = |at: usize| painted(at).filter(|&(_, head)| head).map(|(rect, _)| rect);
+    let near = |a: Rect, b: Rect| {
+        let apart = |a0: i32, a1: i32, b0: i32, b1: i32| {
+            a1.saturating_add(INK_GAP) <= b0 || b1.saturating_add(INK_GAP) <= a0
+        };
+        !apart(a.x0, a.x1, b.x0, b.x1) && !apart(a.y0, a.y1, b.y0, b.y1)
+    };
+    let holds = |r: Rect, p: &Point| r.x0 <= p.x && p.x <= r.x1 && r.y0 <= p.y && p.y <= r.y1;
+    let ends_at = |line: &Line<'_>, head: Rect| line.points.last().is_some_and(|p| holds(head, p));
+    let one_port = one.points.last() == other.points.last();
+    heads(one.at).any(|head| {
+        let shared = heads(other.at).any(|h| h == head) || one_port && ends_at(one, head);
+        !shared && painted(other.at).any(|(ink, _)| near(head, ink))
+    })
 }
 
 /// Whether two routes that may start or end together touch again after they part.

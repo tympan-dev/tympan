@@ -132,3 +132,11 @@ fn a_hand_placed_route_back_onto_its_trunk_mate_is_refused() {
     assert!(!codes.is_empty());
     assert!(codes.iter().all(|&code| code == "G007"), "{codes:?}");
 }
+
+/// A line of a trunk that ran on through another's head is drawn apart from it (#303).
+#[test]
+fn lines_of_a_trunk_keep_off_one_anothers_heads() {
+    let found = routes(include_str!("fixtures/trunk-heads.toml"));
+    assert_eq!(stems(&found), ["-", "-"]);
+    assert!(!leave_as_one(&found, 0, 1));
+}
