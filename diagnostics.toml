@@ -194,6 +194,11 @@ slug = "round-corner"
 severity = "error"
 description = "The round corner of a box reaches into its padding, so words, a symbol or a box inside it would be drawn across the border. Write at least the padding the message names, for the box style in the kit or for the container in the figure, or lessen the radius."
 
+[K010]
+slug = "text-style"
+severity = "error"
+description = "The kit extends the built-in one and has a box style of its own named text, which states no shape. The built-in kit has a style of that name for words without a box, and the two would be mixed. Give the kit's style the shape rectangle to keep the boxes it drew, or the shape text to change how words without a box are set."
+
 [T001]
 slug = "missing-glyph"
 severity = "error"

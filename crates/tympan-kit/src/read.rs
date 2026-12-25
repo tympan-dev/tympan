@@ -750,6 +750,24 @@ fn shape(
         return None;
     };
     let (padding, stroke, room) = (padding?, stroke?, shape.room());
+    if shape == BoxShape::Text && stroke != 0 {
+        faults.shape(
+            &node.path_of("stroke"),
+            "a text has no border: its `stroke` is 0".to_owned(),
+        );
+        return None;
+    }
+    // A box that asks for an outline has to get one.
+    let named = node.path.rsplit('.').next().unwrap_or_default();
+    let outlined = ["plain", "container"].contains(&named)
+        || BoxShape::from_name(named).is_some_and(|its| its != BoxShape::Text);
+    if shape == BoxShape::Text && outlined {
+        faults.shape(
+            &node.path_of("shape"),
+            format!("the box style `{named}` has an outline: it is no text"),
+        );
+        return None;
+    }
     let fits = |side: i32, least: i32| least == 0 || side >= least.saturating_add(stroke);
     if fits(padding.top, room.top)
         && fits(padding.right, room.right)
@@ -1655,6 +1673,31 @@ pub(crate) fn resolve(
     }
 }
 
+/// K010 for a box style named `text` that a kit had before the built-in one did: laid over it,
+/// its boxes would lose their outline.
+fn own_text_style(faults: &mut Faults, own: &mut Table) {
+    let name = BoxShape::Text.name();
+    let style = own.get_mut("box").and_then(|boxes| boxes.get_mut(name));
+    let Some(Value::Table(style)) = style else {
+        return;
+    };
+    if style.contains_key("shape") {
+        return;
+    }
+    faults.add(
+        Code::K010,
+        &format!("box.{name}.shape"),
+        format!(
+            "`[box.{name}]` states no `shape`, and `{name}` is the built-in kit's style of words \
+             without a box: add `shape = \"rectangle\"` to keep the boxes it drew, or \
+             `shape = \"{name}\"` to change how such words are set."
+        ),
+    );
+    // The rest is read as the box it was.
+    let was = BoxShape::Rectangle.name().to_owned();
+    style.insert("shape".to_owned(), Value::String(was));
+}
+
 fn parts(
     faults: &mut Faults,
     files: &dyn KitFiles,
@@ -1671,6 +1714,7 @@ fn parts(
         None => {}
         Some(Value::String(base)) if base == BUILTIN_NAME => {
             let under = document(faults, &Builtin, &mut hash)?;
+            own_text_style(faults, &mut table);
             table = merge(under, &table);
             files = &extended;
         }

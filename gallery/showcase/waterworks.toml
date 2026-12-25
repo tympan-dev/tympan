@@ -1,0 +1,103 @@
+[figure]
+title = "How the spring reaches the village"
+alt = "Water runs from a hill spring through a settling pond and a sand filter into the high tank, and falls from there to the village and the mill. A second sand filter beside the first is planned. A remark at the pond says that mud sinks for two days, and one at the tank that it stands thirty metres above the square. A footnote says that the second filter waits for money and when a day's water was measured."
+target = { width_px = 830 }
+column_gap = 56
+areas = """
+.        slow     .        height  .
+spring   pond     filter   tank    village
+.        .        second   .       mill
+note     note     note     note    note
+"""
+
+[box.spring]
+label = "Hill spring"
+color = "blue"
+
+[box.slow]
+shape = "text"
+label = "mud sinks for\ntwo days"
+text = "note"
+
+[box.pond]
+label = "Settling pond"
+color = "blue"
+
+[box.filter]
+label = "Sand filter"
+color = "cyan"
+
+[box.second]
+label = "Second filter"
+color = "cyan"
+border = "dashed"
+
+[box.height]
+shape = "text"
+label = "30 metres above\nthe square"
+text = "note"
+
+[box.tank]
+label = "High tank"
+note = "one day's water"
+shape = "cylinder"
+color = "blue"
+border = "thick"
+
+[box.village]
+label = "Village"
+color = "jade"
+
+[box.mill]
+label = "Mill"
+color = "orange"
+
+[box.note]
+shape = "text"
+label = "The second filter waits for the autumn market's takings.\nOne day's water was measured in a dry June."
+text = "note"
+align = "start"
+
+[[edge]]
+from = "spring"
+to = "pond"
+
+[[edge]]
+from = "pond"
+to = "filter"
+
+[[edge]]
+from = "filter"
+to = "tank"
+
+[[edge]]
+from = "pond"
+to = "second"
+style = "dashed"
+
+[[edge]]
+from = "second"
+to = "tank"
+style = "dashed"
+
+[[edge]]
+from = "tank"
+to = "village"
+
+[[edge]]
+from = "tank"
+to = "mill"
+
+[[edge]]
+from = "slow"
+to = "pond"
+style = "dotted"
+to_head = "none"
+color = "slate"
+
+[[edge]]
+from = "height"
+to = "tank"
+style = "dotted"
+to_head = "none"
+color = "slate"
