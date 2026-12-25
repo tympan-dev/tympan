@@ -131,7 +131,7 @@ Write `anc(i)` for the set of ancestors of item `i` through `parent`, and say tw
 | `LabelOverflow` | G004 | a label's ink `rect` is not inside its `slot` |
 | `LabelCollision` | G005 | two labels' slots intersect, or a label slot intersects a box that is not its owner or an ancestor of its owner |
 | `EdgeThroughBox` | G006 | a segment or mark comes within `INK_GAP` of a box that is not an ancestor of either endpoint of its edge (the endpoints themselves count: a route stops at the border and may touch it there), or a segment runs along the border of a box that is an ancestor of one |
-| `EdgeOverlap` | G007 | a segment or mark of one edge comes within `INK_GAP` of a segment or mark of another, unless the two are segments that cross. Edges of the same `trunk` that share a `from` or a `to` are exempt |
+| `EdgeOverlap` | G007 | a segment or mark of one edge comes within `INK_GAP` of a segment or mark of another, unless the two are segments that cross. Edges of the same `trunk` are exempt where they run as one line from a port they share (below) |
 | `EdgeOverLabel` | G008 | a segment or mark comes within `INK_GAP` of a label slot, its own edge's label included |
 | `RouteBroken` | G009 | an edge is not one simple chain from its `from` box border to its `to` box border, or a mark meets no segment of its edge |
 
@@ -197,7 +197,18 @@ and the router must write them this way.
 - Two segments **cross** when one runs across, the other down, and each goes on past the other,
   on both sides, by at least its own width. Anything less reads as a junction and is G007, as are
   parallel strokes that meet at all. A mark never crosses: a mark on another edge's line or mark
-  is G007. The trunk exemption covers everything between the two edges.
+  is G007. The trunk exemption covers only the run from a shared end (below).
+- **Trunks** (amended on 2026-12-24 under the owner's delegation, for #278). A leg of an edge is
+  one of its segments, counted from the shared end: from `from` for a shared `from`, from `to`
+  for a shared `to`. Two edges of one `trunk` have in common the legs that are the same
+  rectangle, one for one; let `p` be their number. Excused are the pairs of legs up to and
+  including number `p`, the legs that part; at `p = 0` only if one of the two first legs holds
+  the other, which is what one port means. Where one parting leg holds the other, the shorter
+  one turns off, and its next leg against the longer one is excused too. A mark that is a corner
+  is judged by the legs it meets. A mark that is a head (on the first or last leg of its edge,
+  at that box) may lie on the other edge only where both arrive by one port, on the run they
+  share from it, or where the other edge has the same head at the port both leave by. Nothing
+  else is excused, so routes that part and meet again are G007.
 - G008 judges a label's room, as G005 does.
 - **The ink gap.** Ink that only touches reads as joined, and so does ink a fraction of a unit
   apart. Two rectangles with area are **near** when they are less than `INK_GAP`, one scene unit
@@ -285,7 +296,7 @@ then, or an `Allow` names the rule and the pair:
    the sides that run the way the segment does;
 4. a segment or mark is parted from every label's room;
 5. two segments or marks of different edges are parted, unless they are two segments that cross or
-   their edges share a trunk and an end.
+   they are where two edges of one trunk run as one line (*Trunks*, above).
 
 Proved as `check_sound_joined`, `_apart`, `_start`, `_end` and `_marks` (1),
 `check_sound_through_box` (2), `check_sound_along_border` (3), `check_sound_over_label` (4) and
