@@ -1,0 +1,21 @@
+[figure]
+title = "Plan"
+alt = "a"
+[chart.c]
+kind = "timeline"
+lanes = ["lane 0", "lane 1", "lane 2"]
+x = { from = "2027-01-01", to = "2027-10-20", title = "when" }
+size = [774, 900]
+spans = [
+  { id = "i0", lane = "lane 0", label = "two lines\nof words", from = "2027-04-22", to = "2027-06-23" },
+  { id = "i1", lane = "lane 1", label = "ok", from = "2027-05-26", to = "2027-06-25" },
+  { id = "i4", lane = "lane 1", label = "ok", from = "2027-03-08", to = "2027-03-22" },
+  { id = "i5", lane = "lane 2", label = "a long enough name that it must stand beside its bar", from = "2027-06-08", to = "2027-07-02" },
+  { id = "i6", lane = "lane 2", label = "ok", from = "2027-05-03", to = "2027-05-12" },
+  { id = "i7", lane = "lane 2", label = "ok", after = ["i4"], from = "2027-06-03", to = "2027-08-02" },
+  { id = "i8", lane = "lane 0", label = "two lines\nof words", from = "2027-02-22", to = "2027-05-03" },
+]
+points = [
+  { id = "i2", lane = "lane 2", label = "ok", at = "2027-04-05" },
+  { id = "i3", lane = "lane 1", label = "fit the oven", at = "2027-04-26" },
+]

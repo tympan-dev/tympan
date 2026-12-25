@@ -1,0 +1,21 @@
+[figure]
+title = "Plan"
+alt = "a"
+[chart.c]
+kind = "timeline"
+lanes = [{ name = "lane 0", color = "jade" }, { name = "lane 1", color = "jade" }]
+size = [1100, 900]
+spans = [
+  { id = "i0", lane = "lane 0", label = "Sell off the old stock", from = "2027-06-10", to = "2027-06-18" },
+  { id = "i1", lane = "lane 1", label = "Sell off the old stock", from = "2027-01-17", to = "2027-04-17" },
+  { id = "i4", lane = "lane 0", label = "a long enough name that it must stand beside its bar", color = "blue", from = "2027-04-12", to = "2027-05-13" },
+  { id = "i5", lane = "lane 0", label = "two lines\nof words", from = "2027-01-19", to = "2027-04-04" },
+  { id = "i6", lane = "lane 1", label = "a long enough name that it must stand beside its bar", from = "2027-05-17", to = "2027-05-21" },
+  { id = "i7", lane = "lane 1", label = "gypsy jog", after = ["i3"], from = "2027-05-14", to = "2027-08-13" },
+  { id = "i8", lane = "lane 1", label = "Sell off the old stock", from = "2027-02-10", to = "2027-05-14" },
+  { id = "i9", lane = "lane 1", label = "a long enough name that it must stand beside its bar", from = "2027-05-07", to = "2027-06-24" },
+]
+points = [
+  { id = "i2", lane = "lane 1", label = "Sell off the old stock", color = "jade", at = "2027-04-28" },
+  { id = "i3", lane = "lane 0", label = "ok", at = "2027-04-15" },
+]

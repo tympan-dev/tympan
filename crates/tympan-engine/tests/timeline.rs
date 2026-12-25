@@ -411,3 +411,20 @@ fn the_fixture_of_an_arrow_with_no_way_is_refused_once() {
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(said[0].starts_with("G018"), "{said:?}");
 }
+
+#[test]
+fn plans_that_once_ran_an_arrow_through_a_bar_are_drawn() {
+    let fixtures = [
+        include_str!("fixtures/timeline-arrow-by-a-bar.toml"),
+        include_str!("fixtures/timeline-arrow-by-another.toml"),
+    ];
+    for fixture in fixtures {
+        let options = Options {
+            theme: "",
+            want: Want::Svg,
+            geometry: false,
+        };
+        let outcome = run("plan.toml", fixture.as_bytes(), None, &options);
+        assert!(outcome.artifact.is_some(), "{:?}", said(&outcome));
+    }
+}
