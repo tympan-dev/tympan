@@ -148,7 +148,8 @@
               "oval",
               "circle",
               "person",
-              "cloud"
+              "cloud",
+              "text"
             ]
           }
         },

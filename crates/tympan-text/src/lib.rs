@@ -26,13 +26,14 @@ mod marks;
 pub mod math;
 mod outline;
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use harfrust::{Buffer, BufferFlags, ShapeOptions, ShaperFont, Tag};
 use tympan_model::geom::Rect;
 use tympan_model::kit::{Feature, FontData, FontId, MathFace, TextStyle};
 use tympan_model::text::{
-    FontInstance, Glyph, Heights, Line, Measure, Outline, Outlines, Run, Takes, TextError,
+    FontInstance, Glyph, Heights, Line, Lines, Measure, Outline, Outlines, Run, Takes, TextError,
 };
 
 use crate::face::{Face, Located};
@@ -52,6 +53,9 @@ pub struct Fonts {
     faces: BTreeMap<FontId, Option<Face>>,
     /// Set for a figure with math.
     math: Option<MathFace>,
+    /// The lines each cut's letters share, once they have been asked for: they are measured by
+    /// drawing three glyphs, which a label of very many lines would otherwise do for each.
+    lines: RefCell<BTreeMap<FontInstance, Option<Lines>>>,
 }
 
 impl Fonts {
@@ -63,7 +67,11 @@ impl Fonts {
             .iter()
             .map(|data| (data.id, Face::new(&data.bytes)))
             .collect();
-        Fonts { faces, math: None }
+        Fonts {
+            faces,
+            math: None,
+            lines: RefCell::default(),
+        }
     }
 
     /// The same fonts for a figure with math: every label is cut at its dollars, and what is
@@ -188,7 +196,11 @@ impl Fonts {
 
         let infos = shaped.glyph_infos();
         let mut glyphs = Vec::with_capacity(infos.len());
-        let lines = located.lines();
+        let lines = *self
+            .lines
+            .borrow_mut()
+            .entry(instance)
+            .or_insert_with(|| located.lines());
         // Of each glyph, the box of its points and whether it reaches the lowercase line.
         let mut seen: BTreeMap<u16, (Option<Bounds>, bool)> = BTreeMap::new();
         let mut ink: Option<Bounds> = None;

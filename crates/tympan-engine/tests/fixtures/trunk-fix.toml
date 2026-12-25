@@ -1,0 +1,40 @@
+[figure]
+areas = """
+b0 b1
+. b2
+"""
+
+[box.b0]
+label = "Sort a Pack"
+
+[box.b1]
+label = "Internationalisation Queue"
+
+[box.b2]
+label = "W W W gjpqy Rise"
+
+[[edge]]
+from = "b0"
+to = "b2"
+trunk = "t"
+
+[[edge]]
+from = "b2"
+to = "b2"
+trunk = "t"
+
+[[edge]]
+from = "b0"
+to = "b0"
+
+[[edge]]
+from = "b0"
+to = "b2"
+lane = "right"
+trunk = "t"
+
+[[edge]]
+from = "b2"
+to = "b0"
+lane = "right"
+trunk = "t"
