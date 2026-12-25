@@ -16,7 +16,7 @@ pub(super) const STEPS: usize = 8_000_000;
 /// A corner costs as much as this length of line, and a crossing as much as that: a corner is
 /// saved by going a little further, never by going round the chart.
 const COSTS: Costs = Costs {
-    turn: 400 * 1024,
+    turn: 120 * 1024,
     crossing: 48 * 1024,
 };
 /// How often one search is asked again with a faulty spot closed.

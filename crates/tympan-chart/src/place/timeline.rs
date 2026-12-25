@@ -136,11 +136,24 @@ fn roomy(
     steps: &mut usize,
 ) -> Result<(Placed, Looks), Vec<Diagnostic>> {
     let mut room = vec![0_u8; timeline.lanes.len()];
+    // Words stand as near their items as they can until an arrow finds no way.
+    let mut apart = false;
     loop {
-        let failed = match placed(figure, timeline, kit, measure, (&room, turned), steps) {
+        let failed = match placed(
+            figure,
+            timeline,
+            kit,
+            measure,
+            (&room, turned, apart),
+            steps,
+        ) {
             Ok(placed) => return Ok(placed),
             Err(failed) => failed,
         };
+        if !apart && !failed.lanes.is_empty() {
+            apart = true;
+            continue;
+        }
         let mut grown = false;
         for &(from, to) in &failed.lanes {
             for level in room.iter_mut().take(to.saturating_add(1)).skip(from) {
@@ -185,7 +198,7 @@ fn placed(
     timeline: &Timeline,
     kit: &Kit,
     measure: &dyn Measure,
-    (room, turned): (&[u8], &[usize]),
+    (room, turned, apart): (&[u8], &[usize], bool),
     steps: &mut usize,
 ) -> Result<(Placed, Looks), Failed> {
     let one = |d: Diagnostic| Failed::from(vec![d]);
@@ -344,7 +357,7 @@ fn placed(
         let out = arrows_of.iter().any(|&(from, _)| from == n);
         let into = arrows_of.iter().any(|&(_, to)| to == n);
         let off = |arrow: bool| {
-            if arrow {
+            if arrow && apart {
                 look.gap.max(ARROW_ROOM)
             } else {
                 look.gap
