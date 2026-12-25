@@ -5,13 +5,16 @@
 //! holds what the author stated and the checker judges it as any other: the participants' boxes
 //! and every word are items, and every lifeline and arrow is a stroke.
 //!
-//! This version draws participants, messages, replies and messages to oneself. [`undrawn`]
-//! names the first step it cannot draw, and a sequence with one is not placed.
+//! An activation bar is a narrow rectangle on its lifeline, and an arrow ends on its side. A
+//! group is a frame, which holds what is in it; a note a box; a gap a dotted row. Lifelines and
+//! bars are broken where a note or a frame's words sit on them.
 //!
 //! [sequence RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-sequence.md#what-it-looks-like
 
+mod bars;
 mod measure;
 mod paint;
+mod rows;
 mod space;
 mod stroke;
 
@@ -19,28 +22,12 @@ use tympan_model::diag::{Code, Diagnostic, Subject};
 use tympan_model::figure::Figure;
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
-use tympan_model::sequence::{Sequence, StepKind};
+use tympan_model::sequence::Sequence;
 use tympan_model::text::Measure;
 
 pub use stroke::{stroke_finding, strokes};
 
-/// The first step this version does not draw: one that is not a message, or one that an
-/// activation bar starts at.
-#[must_use]
-pub fn undrawn(sequence: &Sequence) -> Option<usize> {
-    let group = sequence.steps.iter().position(|step| match step.kind {
-        StepKind::Message(_) => false,
-        StepKind::Open { .. }
-        | StepKind::Else { .. }
-        | StepKind::End
-        | StepKind::Note { .. }
-        | StepKind::Gap { .. } => true,
-    });
-    let bar = sequence.bars.iter().map(|bar| bar.from).min();
-    group.into_iter().chain(bar).min()
-}
-
-/// Places a sequence of which [`undrawn`] finds nothing.
+/// Places a sequence.
 ///
 /// # Errors
 ///

@@ -387,11 +387,6 @@ fn carried_out(
         theme: kit.theme.clone(),
         digest: kit.digest.clone(),
     });
-    if let Some(sequence) = figure.sequence()
-        && let Some(step) = tympan_sequence::undrawn(sequence)
-    {
-        return unlaid(info, vec![not_drawn(&figure, step)], also);
-    }
     let fonts = fonts_of(&figure, &kit);
     let Judged {
         placed,
@@ -713,37 +708,9 @@ fn candidate(
         Err(found) => return unplaced(found),
     };
     match kit_of(&figure, kit_files, data, theme) {
-        // Of a sequence that is not drawn yet, reading it is all a candidate can be asked.
-        Ok(_)
-            if figure
-                .sequence()
-                .is_some_and(|s| tympan_sequence::undrawn(s).is_some()) =>
-        {
-            unplaced(Vec::new())
-        }
         Ok(kit) => ran(judged(&figure, &kit)),
         Err(found) => unplaced(found),
     }
-}
-
-/// A sequence with a step the stage does not draw yet is read and checked line by line, and is
-/// never `ok`.
-fn not_drawn(figure: &Figure, step: usize) -> Diagnostic {
-    let at = figure.sequence().and_then(|s| s.steps.get(step));
-    let mut diagnostic = Diagnostic::new(
-        Code::S003,
-        format!(
-            "{}: activation bars (which a reply closes), groups, notes and gaps are read and \
-             their lines are checked, and this version does not draw them yet: there is no \
-             picture and no `ok`.",
-            at.map_or("sequence", |s| s.id.as_str())
-        ),
-    );
-    let span = at.map_or_else(Default::default, |s| s.span);
-    diagnostic
-        .subjects
-        .push(figure.subject(None, "sequence.steps", span));
-    diagnostic
 }
 
 /// What the checker says of a figure's scene, with the figure's exceptions applied: a diagnostic
