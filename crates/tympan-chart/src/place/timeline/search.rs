@@ -268,14 +268,14 @@ fn one(
             wide(outside.3),
         ));
     }
+    // Beside a rule the line keeps what it keeps from a bar, from the middle of the rule.
+    let beside = i64::from(shape.air.saturating_add(shape.width >> 1));
+    ground.walls_near = Some(beside);
     for &rule in shape.rules {
         let at = i64::from(rule);
         let (from, to) = (i64::from(plot.x0), i64::from(plot.x1));
         ground.walls.push(((from, at), (to, at)));
-        ys.extend([
-            at.saturating_sub(ground.near),
-            at.saturating_add(ground.near),
-        ]);
+        ys.extend([at.saturating_sub(beside), at.saturating_add(beside)]);
     }
     for way in others {
         for leg in way.points.windows(2) {

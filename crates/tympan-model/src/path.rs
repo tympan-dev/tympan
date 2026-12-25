@@ -49,6 +49,8 @@ pub struct Ground {
     pub obstacles: Vec<(i64, i64, i64, i64)>,
     /// Borders of containers: crossed freely, never run along.
     pub walls: Vec<(Point, Point)>,
+    /// How close a stroke may come to a wall it runs beside; `near` where not said.
+    pub walls_near: Option<i64>,
     /// Legs of other routes: never run along, and crossed at a cost by a path that is not asked
     /// to run along a line.
     pub routes: Vec<(Point, Point)>,
@@ -77,8 +79,12 @@ impl Ground {
                 (&mut upright, &mut level)
             };
             let (at, (start, end)) = split_across(p, q, !flat);
+            let near = match self.walls_near {
+                Some(walls) if !route => walls,
+                _ => self.near,
+            };
             along.block(
-                (at.saturating_sub(self.near), at.saturating_add(self.near)),
+                (at.saturating_sub(near), at.saturating_add(near)),
                 (start, end),
             );
             if route && charged {
