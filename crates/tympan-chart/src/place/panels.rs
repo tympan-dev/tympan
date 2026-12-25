@@ -180,7 +180,13 @@ pub(super) fn place(
     let across = up(width);
     let (width, height) = (up(width), up(height));
     let left = margin.left;
-    let (top, title_width) = titles(&mut sheet, figure, chart, kit, &note)?;
+    let (top, title_width) = titles(
+        &mut sheet,
+        figure,
+        (&chart.name.value, chart.subtitle.as_ref()),
+        kit,
+        &note,
+    )?;
     let frame = Rect {
         x0: left,
         y0: top,

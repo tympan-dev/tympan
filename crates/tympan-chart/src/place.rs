@@ -31,10 +31,12 @@ mod range;
 pub(crate) mod scatter;
 mod span;
 pub(crate) mod stack;
+mod timeline;
 
 pub use panels::default_size;
 pub use range::tints;
 pub use scatter::tones;
+pub use timeline::place as place_timeline;
 
 pub(crate) use bar::{fills, totalled};
 
@@ -1439,7 +1441,7 @@ fn spread(ends: &[i32], low: i32, high: i32) -> Vec<i32> {
 fn titles(
     sheet: &mut Sheet<'_>,
     figure: &Figure,
-    chart: &Chart,
+    (name, subtitle): (&Name, Option<&Located<String>>),
     kit: &Kit,
     note: &TextStyle,
 ) -> Result<(i32, i32), Vec<Diagnostic>> {
@@ -1447,7 +1449,7 @@ fn titles(
     let text = &kit.text;
     let margin = kit.spacing.margin;
     let left = margin.left;
-    let name = chart.name.value.clone();
+    let name = name.clone();
     let mut top = margin.top;
     let mut title_width = 0;
     if let Some(title) = figure.title.as_ref().filter(|t| !t.value.is_empty()) {
@@ -1467,7 +1469,7 @@ fn titles(
         sheet.label(set, At::Ink, left, y, kit.ink, None, ItemRef::Figure);
         top = up(line.saturating_add(deep));
     }
-    if let Some(subtitle) = chart.subtitle.as_ref().filter(|t| !t.value.is_empty()) {
+    if let Some(subtitle) = subtitle.filter(|t| !t.value.is_empty()) {
         let set = sheet
             .set(&subtitle.value, note, &subtitle.path, subtitle.span)
             .map_err(one)?;
@@ -1917,7 +1919,13 @@ fn drawn(
     let across_chart = up(width);
     let (width, height) = (up(width), up(height));
     let left = margin.left;
-    let (top, title_width) = titles(&mut sheet, figure, chart, kit, &note)?;
+    let (top, title_width) = titles(
+        &mut sheet,
+        figure,
+        (&chart.name.value, chart.subtitle.as_ref()),
+        kit,
+        &note,
+    )?;
     let hues = colors(figure, chart, kit).map_err(one)?;
     // Points are named in a line of keys right under the subtitle.
     let within = (left, left.saturating_add(width));

@@ -205,6 +205,12 @@ pub enum ChartPart {
     Value(usize, usize),
     /// The total written at the end of a stack: the row.
     Total(usize),
+    /// A span or a point of a timeline, by its place among them.
+    Item(usize),
+    /// The words of one.
+    ItemLabel(usize),
+    /// The name of a lane of a timeline.
+    Lane(usize),
     /// Something drawn and not written, which an `[[allow]]` may name.
     Drawn(Drawn),
 }
@@ -247,6 +253,9 @@ impl fmt::Display for ItemRef {
             ItemRef::EndLabel(n, true) => write!(f, "edge[{n}].to_label"),
             ItemRef::EdgeMark(n) => write!(f, "edge[{n}].mark"),
             ItemRef::Chart(name, part) => match part {
+                ChartPart::Item(n) => write!(f, "{name}.item[{n}]"),
+                ChartPart::ItemLabel(n) => write!(f, "{name}.item[{n}].label"),
+                ChartPart::Lane(n) => write!(f, "{name}.lane[{n}]"),
                 ChartPart::Subtitle => write!(f, "{name}.subtitle"),
                 ChartPart::YTitle => write!(f, "{name}.y.title"),
                 ChartPart::XTitle => write!(f, "{name}.x.title"),

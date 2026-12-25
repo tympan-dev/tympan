@@ -428,11 +428,11 @@ fn earlier<'a>(
             now.said()
         ));
     }
+    let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
+    let fonts = fonts_of(&figure, &kit);
     if figure.timeline().is_some() {
         return Err("is a timeline, which is not compared yet.".to_owned());
     }
-    let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
-    let fonts = fonts_of(&figure, &kit);
     let placed = match (figure.chart(), figure.sequence()) {
         (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts),
         (None, Some(sequence)) => tympan_sequence::place(&figure, sequence, &kit, &fonts),
@@ -572,9 +572,6 @@ fn evaluated(
         theme: kit.theme.clone(),
         digest: kit.digest.clone(),
     });
-    if figure.timeline().is_some() {
-        return unlaid(info, vec![not_drawn(&figure)], also);
-    }
     let fonts = fonts_of(&figure, &kit);
     let Judged {
         placed,
@@ -843,7 +840,13 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     let (placed, work) = match (figure.chart(), figure.sequence()) {
         (Some(chart), _) => (tympan_chart::place(figure, chart, kit, fonts), 0),
         (None, Some(sequence)) => (tympan_sequence::place(figure, sequence, kit, fonts), 0),
-        (None, None) => tympan_layout::layout_counted(figure, kit, fonts),
+        (None, None) => match figure.timeline() {
+            Some(timeline) => (
+                tympan_chart::place_timeline(figure, timeline, kit, fonts),
+                0,
+            ),
+            None => tympan_layout::layout_counted(figure, kit, fonts),
+        },
     };
     let placed = match placed {
         Ok(placed) => placed,
@@ -956,26 +959,9 @@ fn candidate(
         Err(found) => return unplaced(found),
     };
     match kit_of(&figure, kit_files, data, theme) {
-        // Nothing is drawn of a timeline yet, so reading it is all a candidate can be asked.
-        Ok(_) if figure.timeline().is_some() => unplaced(Vec::new()),
         Ok(kit) => ran(judged(&figure, &kit)),
         Err(found) => unplaced(found),
     }
-}
-
-fn not_drawn(figure: &Figure) -> Diagnostic {
-    let mut diagnostic = Diagnostic::new(
-        Code::S003,
-        "A timeline is read and its dates are checked, and this version does not draw it yet: \
-         there is no picture and no `ok`.",
-    );
-    if let Some(timeline) = figure.timeline() {
-        let item = ItemRef::Box(timeline.name.value.clone());
-        diagnostic
-            .subjects
-            .push(figure.subject(Some(&item), "chart", timeline.span));
-    }
-    diagnostic
 }
 
 /// What the checker says of a figure's scene, with the figure's exceptions applied: a diagnostic

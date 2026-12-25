@@ -520,6 +520,9 @@ impl Chart {
             | ChartPart::SeriesValue(_)
             | ChartPart::Value(..)
             | ChartPart::Total(_)
+            | ChartPart::Item(_)
+            | ChartPart::ItemLabel(_)
+            | ChartPart::Lane(_)
             | ChartPart::Drawn(_) => None,
         };
         offset.map(|o| o.value)

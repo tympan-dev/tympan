@@ -132,7 +132,9 @@ fn patches(
         on_grid.width / PIXEL,
     )
     .expect("snaps");
-    let on_canvas = subject.figure.chart().is_some() || subject.figure.sequence().is_some();
+    let on_canvas = subject.figure.chart().is_some()
+        || subject.figure.timeline().is_some()
+        || subject.figure.sequence().is_some();
     // One with an inside: the frame of a group in a sequence is only its line.
     let filled = |n: usize, whole: Rect| {
         on_grid.ops.iter().any(|op| match &op.kind {

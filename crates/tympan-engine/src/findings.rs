@@ -13,7 +13,7 @@ use tympan_kernel::{Edge, Finding, Item, Rect, Role, Rule, Scene, geom};
 use tympan_model::diag::{Code, Diagnostic, Subject, Units};
 use tympan_model::figure::{BoxDecl, EdgeDecl, Figure, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
-use tympan_model::id::{ItemRef, ItemTable, Name, RowPart};
+use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name, RowPart};
 use tympan_model::span::{Located, Span};
 
 /// The most characters of a label quoted in a message.
@@ -497,6 +497,10 @@ impl Run<'_> {
                 "sequence.steps",
                 Span::default(),
             )),
+            ItemRef::Chart(..) | ItemRef::Box(_) if self.figure.timeline().is_some() => {
+                let (name, path, span) = timed(self.figure, item)?;
+                Some(new(name, &path, span))
+            }
             ItemRef::Chart(..) => {
                 let chart = self.figure.chart()?;
                 let name = format!("the label {}", self.figure.report_id(item));
@@ -1337,4 +1341,45 @@ impl Run<'_> {
         ));
         Some(diagnostic)
     }
+}
+/// What a message calls a part of a timeline, and where its source states it.
+pub(crate) fn timed(figure: &Figure, item: &ItemRef) -> Option<(String, String, Span)> {
+    let timeline = figure.timeline()?;
+    let chart = (&timeline.name.path, timeline.span);
+    let found = match item {
+        ItemRef::Chart(_, ChartPart::Item(n)) => {
+            let one = timeline.items.get(*n)?;
+            (format!("'{}'", one.id), &one.label.path, one.label.span)
+        }
+        ItemRef::Chart(_, ChartPart::ItemLabel(n)) => {
+            let one = timeline.items.get(*n)?;
+            let name = format!("the words of '{}'", one.id);
+            (name, &one.label.path, one.label.span)
+        }
+        ItemRef::Chart(_, ChartPart::Lane(n)) => {
+            let lane = &timeline.lanes.get(*n)?.name;
+            (
+                format!("the name of a lane, {}", quoted(&lane.value)),
+                &lane.path,
+                lane.span,
+            )
+        }
+        ItemRef::Chart(..) => (
+            format!("the label {}", figure.report_id(item)),
+            chart.0,
+            chart.1,
+        ),
+        ItemRef::Box(id) => (format!("chart '{id}'"), chart.0, chart.1),
+        ItemRef::Figure
+        | ItemRef::BoxLabel(_)
+        | ItemRef::BoxNote(_)
+        | ItemRef::Row(..)
+        | ItemRef::Edge(_)
+        | ItemRef::EdgeLabel(_)
+        | ItemRef::EndLabel(..)
+        | ItemRef::EdgeMark(_)
+        | ItemRef::Step(_)
+        | ItemRef::Sequence => return None,
+    };
+    Some((found.0, found.1.clone(), found.2))
 }

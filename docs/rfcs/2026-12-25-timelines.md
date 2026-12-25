@@ -140,6 +140,10 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   Words that find no place are G004 with the room that is missing, and the fixes that were tried:
   a wider `size`, or the label broken where the author marks it with `\n`. Words are never cut,
   turned or shrunk.
+- **Bars.** A bar stands for the stretch: it stops half the kit's gap short of each of its two
+  dates, so that one stretch of work and the next stand in one row with the gap between them.
+  A span too short for the axis to show keeps a bar 8 units wide, centred on the stretch. The
+  dates are exact in the report; a diamond is centred on its date.
 - **Arrows.** In one row, straight from end to beginning. Otherwise an L: the line leaves the
   lower or upper side of the earlier item and runs level into the beginning of the later one.
   It leaves at the first of three places that is clear of every other bar and label: eight units
@@ -155,10 +159,10 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
 
 A span is drawn as a box is: its role's `fill` inside a border of its `line`, with words in its
 `text`, and round corners. A point is a diamond in its role's `line`. An item takes its lane's
-colour unless it states one; a lane that states none takes the roles a chart gives unnamed
-series, in order. Arrows are the kit's default edge in the theme's neutral. Reference lines are
-dashed, as in every chart. The pull request that first draws a timeline shows the bakery figure
-above in both themes at 1x and 2x, and the look is settled there.
+colour unless it states one; lanes that state none take blue, orange, jade, iris, cyan, pink,
+green and red, in order, passing over those stated: red says late or wrong in a plan. Arrows are the kit's default edge in the theme's neutral. Reference lines are
+dashed, as in every chart. The year under the axis is bold. The axis ends early enough for the
+last tick's words to stand centred under their tick.
 
 ### Report, codes and limits
 
@@ -203,7 +207,7 @@ The scene's `clearance` is the timeline's gap between bars, 6 unless the kit say
 | An arrow passes through no bar and over no words, and keeps off other arrows | G006, G008, G007 | **Proved**: `check_sound_routes` |
 | An arrow is one chain from the border of the earlier item to the border of the later | G009 | **Proved**: `check_sound_routes` |
 | Words are clear of gridlines, rules and reference lines | G013 | **Proved**: `check_sound_strokes` |
-| A bar begins and ends where its dates are on the axis, a diamond stands on its date | | Tested: positions are computed in integers from exact dates, as a chart's are (P16) |
+| A bar stands half the gap inside each of its dates and is never under 8 units wide; a diamond stands on its date | | Tested: positions are computed in integers from exact dates, as a chart's are (P16) |
 | No item whose dates, as written, are over before what it comes `after` ends | the new S code | Tested |
 | Rows: no two items of a lane share a row unless clear | | Follows from G003, proved; that the first free row is taken is tested |
 | The stage hands the kernel everything it draws, and the ink stays inside it | | Tested: the pixel audit |
@@ -226,7 +230,7 @@ not broken under words; an item past a stated axis drawn up to the edge.
 - `tympan-kit`: an optional `[timeline]` table, every key optional with the built-in value when
   absent, so that existing kits keep working: bar height (26), the gap between bars (6), the
   inset of a lane above and below its rows (8), a diamond's size (12), a bar's radius (4) and
-  padding (8).
+  padding (6).
 - `tympan-engine`: dispatch, the report, `--before`, the codes. `tympan-export`: unchanged; a bar
   is a rounded rectangle and a diamond a polygon, both drawn today.
 - `tympan-kernel`, `tympan-layout`: unchanged. Arrows do not use the diagram's router: their
@@ -280,7 +284,7 @@ has no route are each refused by name.
 
 ## Unresolved questions
 
-None blocking. The look is settled on the renders of the second pull request.
+None.
 
 ## Decision log
 
@@ -293,3 +297,11 @@ None blocking. The look is settled on the renders of the second pull request.
   number does: `to = "…T14:00"` ends at 14:00.
 - 2026-12-25: The `after` check reads the dates as written, not the positions: the first rule
   refused a milestone on the last day of the work it ends, which denies nothing.
+- 2026-12-25: PR 2 (the stage). A bar stops half the gap short of both its dates, always, with a
+  least width of 8 units; without it, spans that meet would step down a row each. The padding of
+  words in a bar is 6. Unnamed lanes take blue, orange, jade, iris, cyan, pink, green and red:
+  red says late or wrong in a plan, so it is the last. Gridlines run up to a bar and are hidden
+  by it. The look is settled with these, and with the year under the axis in bold, as a line
+  chart writes it. The axis ends early enough for the last tick's words to stand centred.
+- 2026-12-25: Until the arrows, lines and bands are drawn, a timeline that states one is refused
+  (S003): a report never says `ok` for a picture that leaves part of its source out.

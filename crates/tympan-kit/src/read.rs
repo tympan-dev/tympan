@@ -13,7 +13,7 @@ use tympan_model::id::Name;
 use tympan_model::kit::{
     ArrowHead, BorderStyle, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit,
     KitParts, MathFace, Moved, Ports, Rgb8, SequenceStyle, Spacing, Symbol, TableStyle, TextRoles,
-    TextStyle,
+    TextStyle, TimelineStyle,
 };
 use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
@@ -923,6 +923,29 @@ fn spacing(faults: &mut Faults, node: Node<'_>) -> Option<Spacing> {
     })
 }
 
+/// `[timeline]`: each key may be left out.
+fn timeline_style(faults: &mut Faults, node: Node<'_>) -> Option<TimelineStyle> {
+    node.only(
+        faults,
+        &["bar_height", "gap", "inset", "diamond", "radius", "padding"],
+    );
+    let as_is = TimelineStyle::default();
+    let bar_height = node.length_or(faults, "bar_height", 4096, as_is.bar_height);
+    let gap = node.length_or(faults, "gap", 0, as_is.gap);
+    let inset = node.length_or(faults, "inset", 0, as_is.inset);
+    let diamond = node.length_or(faults, "diamond", 4096, as_is.diamond);
+    let radius = node.length_or(faults, "radius", 0, as_is.radius);
+    let padding = node.length_or(faults, "padding", 0, as_is.padding);
+    Some(TimelineStyle {
+        bar_height: bar_height?,
+        gap: gap?,
+        inset: inset?,
+        diamond: diamond?,
+        radius: radius?,
+        padding: padding?,
+    })
+}
+
 /// `[sequence]`: each key may be left out.
 fn sequence_style(faults: &mut Faults, node: Node<'_>) -> Option<SequenceStyle> {
     node.only(
@@ -1753,6 +1776,7 @@ fn parts(
             "border",
             "spacing",
             "sequence",
+            "timeline",
             "table",
             "theme",
             "symbol",
@@ -1795,6 +1819,18 @@ fn parts(
                 Node {
                     table,
                     path: "sequence",
+                },
+            )
+        }),
+    };
+    let timeline = match root.table.get("timeline") {
+        None => Some(TimelineStyle::default()),
+        Some(_) => root.child(faults, "timeline").and_then(|table| {
+            timeline_style(
+                faults,
+                Node {
+                    table,
+                    path: "timeline",
                 },
             )
         }),
@@ -1913,6 +1949,7 @@ fn parts(
         symbols: symbols?,
         spacing: spacing?,
         sequence: sequence?,
+        timeline: timeline?,
         table: table_look?,
         math: math?,
         min_px: min_px?,
