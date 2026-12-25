@@ -889,3 +889,34 @@ Some(piece.group)));
 after = '''
 Some(piece.group)));
             unreported = piece.group;'''
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/print.rs"
+function = "print_size_holds"
+lean = "tympan_kernel.print.print_size_holds"
+theorems = ["Tympan.Kernel.print_size_exact"]
+total = "Tympan.Kernel.print_size_exact"
+mutants = [
+    "print-size-must-exceed",
+    "print-size-points-per-millimetre",
+    "print-size-swaps-the-lengths",
+]
+
+[[mutant]]
+name = "print-size-must-exceed"
+file = "crates/tympan-kernel/src/print.rs"
+before = "have >= need"
+after = "have > need"
+
+[[mutant]]
+name = "print-size-points-per-millimetre"
+file = "crates/tympan-kernel/src/print.rs"
+before = "i128::from(canvas)), 254)"
+after = "i128::from(canvas)), 255)"
+
+[[mutant]]
+name = "print-size-swaps-the-lengths"
+file = "crates/tympan-kernel/src/print.rs"
+before = "i128::from(em), i128::from(width_mm)"
+after = "i128::from(em), i128::from(min_pt)"

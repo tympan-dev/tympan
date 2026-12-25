@@ -15,6 +15,7 @@ import Proofs.ExactStroke
 import Proofs.Fit
 import Proofs.Check
 import Proofs.Geom
+import Proofs.Print
 import Proofs.Route
 import Proofs.Scan
 import Proofs.Snap

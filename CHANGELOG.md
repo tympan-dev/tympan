@@ -22,6 +22,9 @@ on Linux x86_64 only.
   Arrows, reference lines and bands are not drawn yet, and a timeline with `after`, `lines` or
   `bands` is refused (S003)
   ([#326](https://github.com/tympan-dev/tympan/issues/326)).
+- Proved: the test behind G011 for a printed page is now in the kernel, and `print_size_exact`
+  says it decides `em * width_mm * 720 >= min_pt * canvas * 254` exactly, for every input. No
+  verdict changes ([#33](https://github.com/tympan-dev/tympan/issues/33)).
 
 ### Fixed
 
