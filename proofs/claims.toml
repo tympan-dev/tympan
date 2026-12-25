@@ -934,7 +934,7 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/route.rs"
 function = "crossings"
 lean = "tympan_kernel.route.crossings"
-theorems = ["Tympan.Kernel.crossings_total"]
+theorems = ["Tympan.Kernel.crossings_total", "Tympan.Kernel.crossings_loop_spec", "Tympan.Kernel.crossings_of_loop_spec"]
 mutants = ["crossings-never-reaches-the-next-edge"]
 
 [[mutant]]
