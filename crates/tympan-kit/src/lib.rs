@@ -25,6 +25,12 @@ use tympan_model::kit::Kit;
 
 pub use crate::read::Refused;
 
+/// The SHA-256 of a font file, as a kit states it.
+#[must_use]
+pub fn font_digest(bytes: &[u8]) -> String {
+    sha256::hex_digest(bytes)
+}
+
 /// The file every kit has ([source and kit RFC, "A kit"]).
 ///
 /// [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit

@@ -24,6 +24,7 @@ fn row(name: &str, kind: &str, primary: bool, unique: bool) -> TableLine {
         kind: at(kind.to_owned(), "table"),
         primary,
         unique,
+        refers: None,
     })
 }
 

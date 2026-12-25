@@ -195,7 +195,7 @@ fn crossings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
             for n in [a, b] {
                 if let Some(edge) = figure.edges.get(n) {
                     let item = ItemRef::Edge(n);
-                    let path = format!("edge[{n}]");
+                    let path = figure.edge_path(n);
                     diagnostic
                         .subjects
                         .push(figure.subject(Some(&item), &path, edge.span));
@@ -370,7 +370,7 @@ fn needless_bends(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Ve
         );
         diagnostic
             .subjects
-            .push(figure.subject(Some(&item), &format!("edge[{n}]"), edge.span));
+            .push(figure.subject(Some(&item), &figure.edge_path(n), edge.span));
         diagnostic.fixes.push(Fix::tried(
             format!("Set {what} on box '{}'", name.as_str()),
             edits,
@@ -421,7 +421,10 @@ fn off_middle(figure: &Figure, placed: &Placed) -> Vec<Off> {
         let (to, other) = across(&decl.to.value)?;
         let apart = to.saturating_sub(from);
         let missed = |middle: i64| middle.saturating_sub(line).saturating_abs() >= SEEN;
+        // A row is met at its middle, wherever in its box it is.
+        let at_row = decl.from_row.is_some() || decl.to_row.is_some();
         (decl.from.value != decl.to.value
+            && !at_row
             && (missed(from) || missed(to))
             && apart.saturating_abs() >= SEEN
             && apart.saturating_abs() <= one.min(other) >> 2)
@@ -499,7 +502,7 @@ fn off_centre(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Di
         );
         diagnostic
             .subjects
-            .push(figure.subject(Some(&item), &format!("edge[{n}]"), edge.span));
+            .push(figure.subject(Some(&item), &figure.edge_path(n), edge.span));
         diagnostic.fixes.push(Fix::tried(
             format!("Set offset = {value} on box '{}'", name.as_str()),
             edits,

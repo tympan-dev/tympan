@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use tympan_export::{SvgOptions, svg};
-use tympan_kernel::{Item, Role, Scene, admit, check};
+use tympan_kernel::{Item, Rect, Role, Scene, admit, check};
 use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
@@ -36,6 +36,7 @@ use crate::kits;
 use crate::legible;
 use crate::math;
 use crate::outlines;
+use crate::plan;
 use crate::raster;
 use crate::report::build;
 use crate::taste;
@@ -72,6 +73,18 @@ pub enum Want {
         /// The device pixels across.
         width: u32,
     },
+    /// The report, and in it, if the figure passes, how to draw it in another app
+    /// ([plan RFC]).
+    ///
+    /// [plan RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-drawing-plan.md
+    Plan,
+}
+
+impl Want {
+    /// Whether there is a file to write.
+    fn is_file(self) -> bool {
+        !matches!(self, Want::ReportOnly | Want::Plan)
+    }
 }
 
 /// How to run.
@@ -333,8 +346,12 @@ fn carried_out(
 ) -> Run {
     let unlaid = |info: RunInfo, mut found: Vec<Diagnostic>, also: Vec<Diagnostic>| {
         found.extend(also);
+        let mut outcome = failed(info, found);
+        if options.want == Want::Plan {
+            outcome.report.set_plan(None);
+        }
         Run {
-            outcome: failed(info, found),
+            outcome,
             laid: None,
         }
     };
@@ -493,7 +510,7 @@ fn carried_out(
                 width.unwrap_or(natural).saturating_mul(scale)
             }
             Want::SnappedSvg { width } => width,
-            Want::Svg | Want::ReportOnly => natural,
+            Want::Svg | Want::ReportOnly | Want::Plan => natural,
         };
         found.extend(tympan_chart::crowded(
             &figure,
@@ -504,7 +521,7 @@ fn carried_out(
     }
 
     let (mut artifact, mut size, mut shown) = (None, None, None);
-    if passed && options.want != Want::ReportOnly {
+    if passed && options.want.is_file() {
         match output(options.want, &figure, &kit, source, &placed, &fonts) {
             Ok((bytes, of, at)) => {
                 (artifact, size, shown) = (Some(bytes), Some(of), at);
@@ -519,8 +536,18 @@ fn carried_out(
             Err(more) => found.extend(more),
         }
     }
+    let mut drawn = None;
+    if passed && options.want == Want::Plan {
+        match plan::build(&figure, &kit, &placed, &fonts, VERSION) {
+            Ok(plan) => drawn = Some(plan),
+            Err(why) => found.push(*why),
+        }
+    }
     found.extend(also);
     let mut report = build(info, found);
+    if options.want == Want::Plan {
+        report.set_plan(drawn);
+    }
     if let Some(chart) = figure.chart() {
         report.set_charts(vec![tympan_chart::summary(chart, &placed)]);
     }
@@ -848,7 +875,7 @@ fn narrow(
     let asked = match want {
         Want::Png { width, .. } | Want::Gif { width, .. } => width?,
         Want::SnappedSvg { width } => width,
-        Want::Svg | Want::ReportOnly => return None,
+        Want::Svg | Want::ReportOnly | Want::Plan => return None,
     };
     if found.iter().any(|d| d.code() == Code::W014) {
         return None;
@@ -877,7 +904,9 @@ fn output(
     // A snapped file draws something else than the plain one, so its ids are its own.
     let ids = match want {
         Want::SnappedSvg { width } => format!("{}@{width}", kit.theme),
-        Want::Svg | Want::Png { .. } | Want::Gif { .. } | Want::ReportOnly => kit.theme.clone(),
+        Want::Svg | Want::Png { .. } | Want::Gif { .. } | Want::ReportOnly | Want::Plan => {
+            kit.theme.clone()
+        }
     };
     let svg = |drawing: &Drawing| {
         draw(figure, kit, source, &ids, drawing, fonts)
@@ -904,7 +933,7 @@ fn output(
                 shown(&snapped.drawing),
             ))
         }
-        Want::Svg | Want::ReportOnly => Ok((
+        Want::Svg | Want::ReportOnly | Want::Plan => Ok((
             svg(placed.drawing())?,
             Size {
                 width: Units(canvas.x1),
@@ -956,24 +985,33 @@ fn id_prefix(source: &[u8], digest: &str, theme: &str) -> String {
     format!("t{hash:016x}")
 }
 
-/// The drawn line stops under its arrowhead, but an author reasons about where the edge arrives:
-/// the box's border, which is where the route's last segment item ends.
+/// The drawn line stops under its arrowheads, but an author reasons about where the edge leaves
+/// and arrives: the borders of the boxes, which is where the route's first and last segment items
+/// end.
 fn reach_the_border(points: &mut [[Units; 2]], first: usize, items: &[Item]) {
-    let legs = points.len().saturating_sub(1);
-    let Some(leg) = legs
-        .checked_sub(1)
-        .and_then(|last| items.get(first.saturating_add(last)))
-        .filter(|item| item.role == Role::Segment)
-    else {
+    let Some(last) = points.len().checked_sub(2) else {
         return;
     };
-    let [.., from, tip] = points else { return };
-    let (axis, low, high) = if from[1].0 == tip[1].0 {
-        (0, leg.rect.x0, leg.rect.x1)
-    } else {
-        (1, leg.rect.y0, leg.rect.y1)
+    let leg = |number: usize| {
+        let item = items.get(first.saturating_add(number))?;
+        (item.role == Role::Segment).then_some(item.rect)
     };
-    if let (Some(&Units(start)), Some(end)) = (from.get(axis), tip.get_mut(axis)) {
+    if let ([.., next, end], Some(leg)) = (&mut *points, leg(last)) {
+        stretch(end, *next, leg);
+    }
+    if let ([end, next, ..], Some(leg)) = (points, leg(0)) {
+        stretch(end, *next, leg);
+    }
+}
+
+/// Moves the end of a line, away from the point before it, to where its leg ends.
+fn stretch(end: &mut [Units; 2], next: [Units; 2], leg: Rect) {
+    let (axis, low, high) = if next[1].0 == end[1].0 {
+        (0, leg.x0, leg.x1)
+    } else {
+        (1, leg.y0, leg.y1)
+    };
+    if let (Some(&Units(start)), Some(end)) = (next.get(axis), end.get_mut(axis)) {
         *end = Units(if end.0 >= start { high } else { low });
     }
 }

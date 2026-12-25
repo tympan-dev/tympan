@@ -1,0 +1,21 @@
+[figure]
+title = "Small apples are the sweet ones"
+alt = "Sugar against weight for 29 fruits. Apples are near 15 percent, pears near 11, and in both the smaller are sweeter; one small apple from the wall tree has 17.9 percent."
+
+[chart.fruit]
+kind = "scatter"
+subtitle = "Each point is one fruit from an invented orchard"
+x = { column = "weight", title = "Weight", unit = "g" }
+y = { title = "Sugar", unit = "%" }
+series = [
+  { column = "apple", label = "Apples", color = "red" },
+  { column = "pear", label = "Pears", color = "jade" },
+]
+names = "tree"
+marks = [{ name = "Wall tree", series = "apple", label = "{name}", note = "{y} at {x}" }]
+
+[chart.fruit.data]
+tree = ["Hill 1", "Hill 2", "Hill 3", "Hill 4", "Hill 5", "Hill 6", "Hill 7", "Hill 8", "Hill 9", "Hill 10", "Hill 11", "Hill 12", "Wall tree", "Hill 14", "Hill 15", "Hill 16", "Hill 17", "Hill 18", "Hill 19", "Hill 20", "Hill 21", "Hill 22", "Hill 23", "Hill 24", "Hill 25", "Hill 26", "Hill 27", "Hill 28", "Hill 29"]
+weight = [149, 254, 152, 168, 138, 152, 217, 190, 148, 177, 128, 140, 96, 168, 141, 144, 185, 111, 118, 156, 164, 232, 179, 196, 180, 214, 148, 146, 198]
+apple = [15.0, nan, 13.9, nan, 13.8, 15.2, nan, nan, 14.8, 14.0, 15.6, 13.8, 17.9, 13.8, 14.6, 14.6, nan, 15.3, 14.5, nan, 13.8, nan, nan, 13.7, nan, nan, nan, 14.5, nan]
+pear = [nan, 8.4, nan, 11.9, nan, nan, 10.6, 10.6, nan, nan, nan, nan, nan, nan, nan, nan, 11.5, nan, nan, 11.0, nan, 9.9, 11.1, nan, 10.0, 10.3, 12.1, nan, 10.5]

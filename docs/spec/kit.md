@@ -342,3 +342,7 @@ The built-in kit gains no colour role within `kit = 1`: a figure or kit may give
 colour of its own, and a later release must not take it. Its roles are `blue`, `iris`, `jade`,
 `orange`, `red`, `green`, `pink`, `cyan`, `slate` and `panel`, and a test holds the list. Its
 look may change between releases; a kit that extends it changes with it, and its digest says so.
+
+Until 1.0, a kit that is `ok` in one release is read in the next with the same meaning, or gets a
+named diagnostic that gives the rewrite as a tried fix, and the release notes list it (decision
+P18 in the [decision log](decisions.md)).
