@@ -64,7 +64,8 @@ where Tympan stands beside D2 and Typst in [coverage](docs/spec/coverage.md). We
 $ cargo run -p tympan -- render examples/boxes.toml -o boxes.svg
 $ cargo run -p tympan -- render examples/boxes.toml -o boxes.png --width 830
 $ cargo run -p tympan -- check examples/boxes.toml --format text
-examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 670 x 316
+examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 670 x 309
+contrast, light: text on a fill 5.34 to 1 at the least ('swaps.note'; needs 4.5), text on the paper 16.48 to 1 ('figure.title'; needs 3)
 $ cargo run -p tympan -- explain G004
 ```
 

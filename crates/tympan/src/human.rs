@@ -1,8 +1,8 @@
 //! `--format text`: the report for a person.
 
 use tympan_engine::{
-    ChangeOp, Changes, ChartChanges, Comparison, Diagnostic, Excused, Fix, Report, RouteChange,
-    Severity, Units,
+    ChangeOp, Changes, ChartChanges, Comparison, Contrast, Diagnostic, Excused, Fix, Ratio, Report,
+    RouteChange, Severity, Units,
 };
 
 pub fn render(report: &Report) -> String {
@@ -52,12 +52,46 @@ pub fn render(report: &Report) -> String {
         )
     });
     std::iter::once(head)
+        .chain(report.contrast().iter().filter_map(contrast))
         .chain(found)
         .chain(report.excused().iter().map(excused_entry))
         .chain(moved)
         .chain(std::iter::once(changed))
         .chain(written)
         .collect()
+}
+
+/// `contrast, light: ...`, or `None` for a figure without text.
+fn contrast(measured: &Contrast) -> Option<String> {
+    let parts = [
+        ("text on a fill", &measured.text_on_fill),
+        ("text on the paper", &measured.text_on_paper),
+        ("paper on a solid", &measured.paper_on_solid),
+    ];
+    let number = |ratio: Ratio| {
+        let part = ratio.0.checked_rem(100).unwrap_or(0);
+        let whole = ratio.0.checked_div(100).unwrap_or(0);
+        match (part, part.checked_rem(10)) {
+            (0, _) => whole.to_string(),
+            (_, Some(0)) => format!("{whole}.{}", part.saturating_div(10)),
+            _ => format!("{whole}.{part:02}"),
+        }
+    };
+    let said: Vec<String> = parts
+        .iter()
+        .filter_map(|&(what, nearest)| Some((what, nearest.as_ref()?)))
+        .enumerate()
+        .map(|(n, (what, nearest))| {
+            let least = if n == 0 { " at the least" } else { "" };
+            format!(
+                "{what} {} to 1{least} ('{}'; needs {})",
+                number(nearest.ratio),
+                nearest.id,
+                number(nearest.needs)
+            )
+        })
+        .collect();
+    (!said.is_empty()).then(|| format!("contrast, {}: {}\n", measured.theme, said.join(", ")))
 }
 
 /// `, 2 excused` for the first line, or nothing.

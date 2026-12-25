@@ -7,6 +7,10 @@ on Linux x86_64 only.
 
 ### Added
 
+- The report of a figure without an error says what contrast was measured on its text, under
+  `contrast`, and `--format text` in a line after the first: in each theme drawn, the text nearest
+  to being too faint on a fill, on the paper and on a solid
+  ([#330](https://github.com/tympan-dev/tympan/issues/330)).
 - Where a label is too long for its place (G004), or type is too small for where the figure is
   shown (W005, W014, G011), the labels broken into lines of even width are offered as a tried fix:
   the fewest labels and lines that cure it, at spaces only, in boxes, notes, lines' labels, the
