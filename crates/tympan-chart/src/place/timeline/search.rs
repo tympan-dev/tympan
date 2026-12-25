@@ -13,10 +13,11 @@ use super::arrows::{CROSSED, End, IN, Shape, Way, head, meets, strip};
 /// The states one plan's arrows may take up between them. An arrow past it has no way, and the
 /// figure is refused by name rather than searched for longer.
 pub(super) const STEPS: usize = 6_000_000;
-/// A corner outweighs any number of crossings, and a crossing any length.
+/// A corner costs as much as this length of line, and a crossing as much as that: a corner is
+/// saved by going a little further, never by going round the chart.
 const COSTS: Costs = Costs {
-    turn: 1 << 40,
-    crossing: 1 << 28,
+    turn: 120 * 1024,
+    crossing: 48 * 1024,
 };
 /// How often one search is asked again with a faulty spot closed.
 const TRIES: usize = 16;
