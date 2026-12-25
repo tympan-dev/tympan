@@ -85,7 +85,7 @@ The id is a name (S005).
 | `note` | string | none | A quieter line under it |
 | `color` | colour name | none: slate | The box's colour; edges into it take it |
 | `symbol` | name of a kit symbol | none | Drawn beside the label: `store`, `queue`, `service`, `document`, `screen` |
-| `shape` | `"circle"`, `"cloud"`, `"cylinder"`, `"diamond"`, `"document"`, `"hexagon"`, `"oval"`, `"person"`, `"pill"`, `"queue"`, `"rectangle"` | `"rectangle"` | The outline; not with `style` or on a container |
+| `shape` | `"circle"`, `"cloud"`, `"cylinder"`, `"diamond"`, `"document"`, `"hexagon"`, `"oval"`, `"person"`, `"pill"`, `"queue"`, `"rectangle"`, `"text"` | `"rectangle"` | The outline, or `"text"`: only the words; not with `style` or on a container |
 | `style` | name of a kit box style | `plain` or `container` | How it is drawn |
 | `border` | name of a kit border: `"dashed"`, `"dotted"`, `"thick"` | the style's own | Its border; see below |
 | `text` | name of a kit text role | `box` | The type of its label |
@@ -108,6 +108,15 @@ the words keep their room. Dashes are fitted: every corner is solid and every st
 and ends with a dash, a whole number of them goes round a curve, and where a line ends the gap is
 closed. Round the heading of a table it is solid, and dashed beside and under the rows. A word the
 kit lacks is K003.
+
+A box with `shape = "text"` is **only its words**: a footnote, a caption, a remark. Nothing is drawn
+round them or under them. It stands in `areas` and is checked as any box is, and lines may end at it. It takes
+`label`, `note`, `color`, `text`, `symbol`, `align`, `offset` and the sizes; `border`, `style`, `areas`
+(S013) and `table` (S003) are refused beside it, and so is a text without words (S013). It is as large
+as its words and does not fill its cell or take its row's height. `align` places it, `"center"`
+unless stated, and its lines are flush with that side: `"start"` left, `"end"` right. The label is in
+the theme's `ink` and the note in `muted`; `text = "note"` makes the label as small and quiet as a
+note, and with a `color` both are in that colour. A participant of a sequence is always a box (S013).
 
 A box with `areas` is a **container**. It takes the grid keys of `[figure]` (`areas`, `columns`,
 `rows`, `gap`, `column_gap`, `row_gap`, `padding`) and `heading`: `"nw"`, `"n"`, `"ne"`,

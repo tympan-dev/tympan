@@ -610,12 +610,12 @@
         },
         "text": {
           "type": "array",
-          "description": "One text.",
+          "description": "The one text of the title; the label and the note of words without a box, none for a symbol alone.",
           "items": {
             "$ref": "#/$defs/text"
           },
-          "minItems": 1,
-          "maxItems": 1
+          "minItems": 0,
+          "maxItems": 2
         }
       }
     },

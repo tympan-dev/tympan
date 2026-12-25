@@ -53,7 +53,7 @@ A parent comes before what is in it, and boxes before their lines.
 
 | Step | Make | Take care |
 |---|---|---|
-| `text` | The title | |
+| `text` | The title, or words without a box | A line may end at them |
 | `container` | A frame, `heading` its text's corner | Children: `in_parent`, if the app counts from the frame |
 | `box` | The shape with its text in one call | `rect` is a corner and a size, `center` a middle: use what the app asks for |
 | `symbol` | An image from `svg`, at `rect` | |

@@ -57,10 +57,12 @@ pub enum BoxShape {
     Person,
     /// Lobes on a flat foot: somebody else's machines.
     Cloud,
+    /// Only the words: nothing is drawn round them or under them.
+    Text,
 }
 
 /// Every shape by the name a figure and a kit write.
-const NAMES: [(&str, BoxShape); 11] = [
+const NAMES: [(&str, BoxShape); 12] = [
     ("rectangle", BoxShape::Rectangle),
     ("cylinder", BoxShape::Cylinder),
     ("document", BoxShape::Document),
@@ -72,10 +74,11 @@ const NAMES: [(&str, BoxShape); 11] = [
     ("circle", BoxShape::Circle),
     ("person", BoxShape::Person),
     ("cloud", BoxShape::Cloud),
+    ("text", BoxShape::Text),
 ];
 
 /// Words people write for a shape that are not its name. They are suggested, never read as it.
-const MEANT: [(&str, BoxShape); 8] = [
+const MEANT: [(&str, BoxShape); 11] = [
     ("database", BoxShape::Cylinder),
     ("db", BoxShape::Cylinder),
     ("ellipse", BoxShape::Oval),
@@ -84,6 +87,9 @@ const MEANT: [(&str, BoxShape); 8] = [
     ("actor", BoxShape::Person),
     ("user", BoxShape::Person),
     ("stadium", BoxShape::Pill),
+    ("caption", BoxShape::Text),
+    ("footnote", BoxShape::Text),
+    ("none", BoxShape::Text),
 ];
 
 /// A side of a box.
@@ -225,7 +231,8 @@ impl BoxShape {
             | BoxShape::Document
             | BoxShape::Hexagon
             | BoxShape::Queue
-            | BoxShape::Person => content,
+            | BoxShape::Person
+            | BoxShape::Text => content,
         }
     }
 
@@ -253,18 +260,19 @@ impl BoxShape {
             | BoxShape::Document
             | BoxShape::Hexagon
             | BoxShape::Queue
-            | BoxShape::Person => wide >= w && tall >= h,
+            | BoxShape::Person
+            | BoxShape::Text => wide >= w && tall >= h,
         }
     }
 
     /// Whether a box of this shape may be made to fill more room than [`BoxShape::size`] gives
     /// it. A circle and a person keep their proportions, and a pill that grew taller would take
-    /// more from its flat part.
+    /// more from its flat part. Words alone are as large as they are.
     #[must_use]
     pub fn stretches(self) -> bool {
         !matches!(
             self,
-            BoxShape::Pill | BoxShape::Circle | BoxShape::Person | BoxShape::Cloud
+            BoxShape::Pill | BoxShape::Circle | BoxShape::Person | BoxShape::Cloud | BoxShape::Text
         )
     }
 
@@ -283,7 +291,8 @@ impl BoxShape {
             | BoxShape::Pill
             | BoxShape::Oval
             | BoxShape::Circle
-            | BoxShape::Cloud => 0,
+            | BoxShape::Cloud
+            | BoxShape::Text => 0,
         }
     }
 
@@ -307,7 +316,7 @@ impl BoxShape {
     pub fn room(self) -> Insets {
         let two = plus(CAP, CAP);
         let (top, right, bottom, left) = match self {
-            BoxShape::Rectangle => (0, 0, 0, 0),
+            BoxShape::Rectangle | BoxShape::Text => (0, 0, 0, 0),
             BoxShape::Cylinder => (two, 0, CAP, 0),
             BoxShape::Document => (0, 0, plus(WAVE, WAVE), 0),
             BoxShape::Hexagon => (0, POINT, 0, POINT),
@@ -358,7 +367,9 @@ impl BoxShape {
                 let centre = mid(x0, x1);
                 all(plus(x0, HIP).min(centre), less(x1, HIP).max(centre))
             }
-            (BoxShape::Rectangle, _) | (BoxShape::Document, Edge::Top) => all(low, high),
+            (BoxShape::Rectangle | BoxShape::Text, _) | (BoxShape::Document, Edge::Top) => {
+                all(low, high)
+            }
             (BoxShape::Cylinder, Edge::Top | Edge::Bottom)
             | (BoxShape::Hexagon | BoxShape::Queue, Edge::Left | Edge::Right) => middle,
             (BoxShape::Cylinder, Edge::Left | Edge::Right) => all(plus(y0, CAP), less(y1, CAP)),
@@ -409,7 +420,7 @@ impl BoxShape {
     }
 
     /// The paths that draw the shape in `rect`: its inside and border, both inside `rect`, and
-    /// any line within it. A rectangle has none: it is drawn as a rectangle. `unit` is one unit
+    /// any line within it. A rectangle has none: it is drawn as a rectangle. Words alone have none. `unit` is one unit
     /// of the figure in the sub-units of `rect`, which snapping changes.
     #[must_use]
     pub fn paint(
@@ -433,7 +444,7 @@ impl BoxShape {
         let (wide, tall) = (less(x1, x0), less(y1, y0));
         let cap = sized(CAP).min(wide >> 2).min(tall >> 2);
         let (outline, rim) = match self {
-            BoxShape::Rectangle => return Vec::new(),
+            BoxShape::Rectangle | BoxShape::Text => return Vec::new(),
             BoxShape::Cylinder => {
                 let (upper, lower) = (plus(y0, cap), less(y1, cap));
                 let under = plus(upper, cap);

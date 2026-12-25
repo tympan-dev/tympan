@@ -23,7 +23,7 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Box shapes | about 18 | about 13 and custom | eleven: rectangle, cylinder, document, hexagon, queue, diamond, pill, oval, circle, person, cloud; a parallelogram later (#233) |
 | Dashed and two-way lines, arrowhead kinds | yes | yes | **yes**: dashed, dotted, thick; twelve heads at either end |
 | Dashed and heavier box borders | yes | yes | **yes**: `border` on any box, dashes fitted to its outline and closed where a line ends |
-| Words without a box: footnotes, captions, remarks | yes | yes | wanted: `shape = "text"` (#322) |
+| Words without a box: footnotes, captions, remarks | yes | yes | **yes**: `shape = "text"`, flush with the side it is aligned to, and lines may end at it |
 | Labels at the ends of a line | yes | yes | **yes** |
 | Hues | themes and any colour | any colour | **eight** and slate, contrast and distinctness tested; a kit adds more |
 | Sequence diagrams | yes | by package | **yes** (#40); compared in [the showcase](../../gallery/showcase/README.md#sequences) |

@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "215222315ab86766",
+        "item:crates/tympan-model/src/diag.rs": "f94efc39e4a4a31f",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -352,6 +352,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Only a box that names a border gains the key border in --geometry; every other report has the same bytes (#321)."
+        },
+        {
+          "disposition": "identical",
+          "to": "59bc82280a5379e6",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "K010 is a new code in the open list of codes; no field changed (#322)"
         }
       ]
     }

@@ -7,6 +7,12 @@ on Linux x86_64 only.
 
 ### Added
 
+- `shape = "text"` is a box of words alone, without outline or fill: a footnote, a caption, a remark
+  with a line to what it is about. It is as large as its words, `align` places it and its lines are
+  flush with that side; it is checked as every box is
+  ([#322](https://github.com/tympan-dev/tympan/issues/322)). **A kit that extends the built-in one
+  and has a `[box.text]` of its own** is refused until the style says `shape = "rectangle"`, which
+  keeps what it drew: K010, with that as a tried fix.
 - A box takes `border = "dashed"`, `"dotted"` or `"thick"`, whatever its shape, also a container or a
   table: for what is planned, a looser grouping, or the one box that matters. Dashes are fitted to
   each side, corners are solid, and a line never ends in a gap. A kit restates them or adds its own

@@ -454,6 +454,11 @@ fn an_outline_stays_in_its_box() {
         assert_eq!(shape.name(), name);
         let fill = Rgb8 { r: 0, g: 0, b: 0 };
         let shapes = shape.paint(rect, U, fill, None);
+        // Words alone have none.
+        if shape == BoxShape::Text {
+            assert!(shapes.is_empty() && shape.attaches(rect, Edge::Left, 30 * U));
+            continue;
+        }
         let points: Vec<Point> = shapes
             .iter()
             .flat_map(|s| &s.path)

@@ -2,7 +2,7 @@
 rfc: "2026-12-25-borders-and-words"
 title: "Box borders, and words without a box"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - claude
 created: 2026-12-25
@@ -257,3 +257,8 @@ look may change between releases.
 - 2026-12-25: `border` built (#321). The plan keeps its names for a border, `color` and `width`, and
   adds `dash` to a dashed one; `--geometry` gives a border only for a box that names one. So the
   reports and plans of other figures stay as they were.
+- 2026-12-25: `shape = "text"` built (#322); the new code is K010. Settled while building: a label
+  with `text = "note"` is in `muted` as a note is; a text box neither takes the height of its row
+  nor gives it one; a text without a word is S013; a sequence's participant is always a box (S013);
+  a kit's `plain`, and its styles named after another shape, cannot be a text. In a plan its
+  `text` step holds the label and the note.

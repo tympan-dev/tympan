@@ -20,6 +20,7 @@ use crate::diag::{Code, Location, Subject};
 use crate::geom::{Insets, Point};
 use crate::head::HeadKind;
 use crate::id::{ItemRef, Name};
+use crate::outline::BoxShape;
 use crate::sequence::Sequence;
 use crate::span::{LineIndex, Located, Span};
 use crate::table::Table;
@@ -284,6 +285,8 @@ pub struct BoxDecl {
     pub color: Option<Located<Name>>,
     /// A kit box style.
     pub style: Option<Located<Name>>,
+    /// Whether the style was named by `shape`, and so has to be of that shape.
+    pub by_shape: bool,
     /// A border of the kit.
     pub border: Option<Located<Name>>,
     /// A kit text role for the label.
@@ -317,6 +320,7 @@ impl BoxDecl {
             symbol: None,
             color: None,
             style: None,
+            by_shape: false,
             border: None,
             text: None,
             container: None,
@@ -328,6 +332,13 @@ impl BoxDecl {
             align: None,
             offset: None,
         }
+    }
+
+    /// Whether it says `shape = "text"`: words without a box.
+    #[must_use]
+    pub fn asks_words(&self) -> bool {
+        let name = self.style.as_ref().filter(|_| self.by_shape);
+        name.is_some_and(|name| name.value.as_str() == BoxShape::Text.name())
     }
 }
 

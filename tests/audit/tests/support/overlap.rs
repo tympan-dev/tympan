@@ -25,7 +25,8 @@
 //! Everything else must be apart: not overlapping and not touching.
 
 use tympan_engine::{DataFiles, KitFiles, Options, Outcome, Want, run_with};
-use tympan_export::{size, snapped};
+use tympan_export::{size, snapped, snapped_scene};
+use tympan_kernel::Role;
 use tympan_kit::Builtin;
 use tympan_model::figure::{EdgeDecl, Figure};
 use tympan_model::id::{ItemRef, ItemTable, Name};
@@ -298,6 +299,32 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
         arrows: Vec::new(),
         panels: Vec::new(),
     };
+    // Words without a box paint no frame: what was checked for them is where they are.
+    let items = subject.items().iter().zip(&subject.placed.scene().items);
+    for (what, item) in items {
+        if let ItemRef::Box(name) = what
+            && item.role == Role::Box
+            && subject
+                .figure
+                .box_named(name)
+                .is_some_and(|b| b.asks_words())
+        {
+            let unit = |v: i32| f64::from(v) / 1024.0;
+            parts.boxes.push(Framed {
+                name,
+                rect: B {
+                    x0: unit(item.rect.x0),
+                    y0: unit(item.rect.y0),
+                    x1: unit(item.rect.x1),
+                    y1: unit(item.rect.y1),
+                },
+                border: 0.0,
+                radius: 0.0,
+                outline: None,
+                tips: Vec::new(),
+            });
+        }
+    }
     let sequence = subject.figure.sequence().is_some();
     let ops = subject.placed.drawing().ops.iter().zip(&picture.shapes);
     for (place, (op, shape)) in ops.enumerate() {
@@ -530,6 +557,13 @@ pub fn detect_snapped_in(source: &[u8], width: u32, files: &dyn KitFiles) -> Opt
     let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
     // The snapped file is in pixels, 1024 units to one; its entries are the snapped drawing's.
     let mut scene = subject.placed.scene().clone();
+    let pixels = on_grid.width / 1024;
+    let moved = snapped_scene(&scene, drawing, &on_grid, pixels).expect("snaps");
+    for (item, moved) in scene.items.iter_mut().zip(&moved.items) {
+        if item.role == Role::Box {
+            item.rect = moved.rect;
+        }
+    }
     scene.canvas.x1 = on_grid.width;
     scene.canvas.y1 = on_grid.height;
     let items = subject.placed.items().clone();
