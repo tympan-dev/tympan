@@ -154,6 +154,11 @@ slug = "bad-reveal"
 severity = "error"
 description = "A reveal that says less than what follows, or a frame in which nothing new appears. What a container holds appears no earlier than the container, an edge no earlier than both its ends, and the frames are numbered from 1 without a gap. The fix writes the least numbers that hold."
 
+[S031]
+slug = "after-but-earlier"
+severity = "error"
+description = "An item of a timeline is said to come after another, and its dates as written deny it: all that its from or at names is over before the earlier item ends. A span holds all of its last date, so after to = 2027-02-12 the twelfth is allowed and the eleventh is not. A time of day or a number is an instant. Move a date, or take the earlier item out of after. No fix is offered, since which date is wrong is for the author to say."
+
 [K001]
 slug = "missing-file"
 severity = "error"

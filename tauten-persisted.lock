@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "8309336729abfdfc",
+        "item:crates/tympan-model/src/diag.rs": "9eaed72a084db972",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -392,6 +392,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "An optional frames key, written only for a figure that states reveal, and S030 in the open list of codes; a report of any other run encodes to the same bytes (#89)"
+        },
+        {
+          "disposition": "identical",
+          "to": "7931903fb10feee4",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "S031 joins the diagnostic codes for timelines; no report that could be written before reads or is written differently"
         }
       ]
     }

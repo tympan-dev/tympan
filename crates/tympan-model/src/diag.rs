@@ -178,6 +178,7 @@ codes! {
     S028 = Source 28 "Unknown row.";
     S029 = Source 29 "An exception that names an edge by its place in the file.";
     S030 = Source 30 "A `reveal` that cannot hold, or a frame in which nothing new appears.";
+    S031 = Source 31 "An item of a timeline whose dates deny that it comes after what it is said to.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";

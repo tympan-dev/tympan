@@ -99,14 +99,13 @@ fn column<'d>(
     found
 }
 
-/// Reads the one `[chart.<id>]` of a figure that is a chart. `None` when it cannot be read;
-/// the reasons are in the sink.
-pub(crate) fn chart(
+/// The one `[chart.<id>]` of a figure, its id checked: the table, the id and where the id is
+/// written. `None` when there is none to read; the reasons are in the sink.
+pub(crate) fn only<'a, 'i>(
     sink: &mut Sink,
-    section: &DeValue<'_>,
+    section: &'a DeValue<'i>,
     at: Span,
-    files: &dyn DataFiles,
-) -> Option<Chart> {
+) -> Option<(Table<'a, 'i>, Located<Name>)> {
     let Some(charts) = section.as_table() else {
         sink.error(Code::S004, None, Some("chart"), at, || {
             format!(
@@ -139,7 +138,22 @@ pub(crate) fn chart(
         return None;
     };
     let table = Table::new(inner, path.clone(), Some(key.to_owned()), node.span);
-    let kind = chart_kind(sink, &table);
+    Some((table, Located::new(name, key_span, path)))
+}
+
+/// Reads the one `[chart.<id>]` of a figure that is a chart. `None` when it cannot be read;
+/// the reasons are in the sink.
+pub(crate) fn chart(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    named: Located<Name>,
+    files: &dyn DataFiles,
+) -> Option<Chart> {
+    let key = table.id.clone().unwrap_or_default();
+    let key = key.as_str();
+    let path = table.path.clone();
+    let at = table.span;
+    let kind = chart_kind(sink, table);
     let shared = [
         "kind",
         "subtitle",
@@ -170,15 +184,15 @@ pub(crate) fn chart(
     table.known_keys(sink, &keys, |_, _| None);
     let mut bars = Bars::default();
     if kind == Some(Kind::Bar) {
-        bars.stack = flag(sink, &table, "stack").unwrap_or(bars.stack);
-        bars.horizontal = flag(sink, &table, "horizontal").unwrap_or(bars.horizontal);
-        bars.values = flag(sink, &table, "values").unwrap_or(bars.values);
+        bars.stack = flag(sink, table, "stack").unwrap_or(bars.stack);
+        bars.horizontal = flag(sink, table, "horizontal").unwrap_or(bars.horizontal);
+        bars.values = flag(sink, table, "values").unwrap_or(bars.values);
     }
     if kind == Some(Kind::Area) {
-        bars.stack = flag(sink, &table, "stack").unwrap_or(false);
+        bars.stack = flag(sink, table, "stack").unwrap_or(false);
     }
     let subtitle = table.string(sink, "subtitle");
-    let data = data(sink, &table, files);
+    let data = data(sink, table, files);
     let by = match kind {
         Some(Kind::Line) => table.string(sink, "by"),
         Some(Kind::Bar | Kind::Area | Kind::Scatter) | None => None,
@@ -190,12 +204,12 @@ pub(crate) fn chart(
         unit: x_unit,
         time,
         log: x_log,
-    } = x_column(sink, &table, kind);
-    let y = value_axis(sink, &table);
-    let size = size(sink, &table);
-    let panels = kind == Some(Kind::Line) && flag(sink, &table, "panels").unwrap_or(false);
-    let columns = columns(sink, &table, panels);
-    let series = series(sink, &table, if panels { MAX_PANELS } else { MAX_SERIES });
+    } = x_column(sink, table, kind);
+    let y = value_axis(sink, table);
+    let size = size(sink, table);
+    let panels = kind == Some(Kind::Line) && flag(sink, table, "panels").unwrap_or(false);
+    let columns = columns(sink, table, panels);
+    let series = series(sink, table, if panels { MAX_PANELS } else { MAX_SERIES });
     let (series, by_value) = series.map_or((None, Vec::new()), |(a, b)| (Some(a), b));
     if by.is_none()
         && let Some(entry) = by_value.first()
@@ -209,9 +223,9 @@ pub(crate) fn chart(
         sink.error(Code::S013, Some(key), Some(&at.path), at.span, || message);
         return None;
     }
-    let lines = lines(sink, &table);
-    let bands = bands(sink, &table);
-    let marks = marks(sink, &table, kind);
+    let lines = lines(sink, table);
+    let bands = bands(sink, table);
+    let marks = marks(sink, table, kind);
     let data = data?;
     let x_name = x_name?;
     let kind = kind?;
@@ -219,17 +233,17 @@ pub(crate) fn chart(
     let (data, series) = match &by {
         Some(by) => {
             let asked = (series?, by_value);
-            let (data, series) = gathered(sink, &table, &data, (&x_name, by), asked, most)?;
+            let (data, series) = gathered(sink, table, &data, (&x_name, by), asked, most)?;
             (data, Some(series))
         }
         None => (data, series),
     };
-    let x = column(sink, &table, &data, &x_name).and_then(|cells| match kind {
+    let x = column(sink, table, &data, &x_name).and_then(|cells| match kind {
         Kind::Line | Kind::Area | Kind::Scatter => {
             let rising = kind != Kind::Scatter;
             match time {
-                Some(unix) => unix_times(sink, &table, &data, &x_name, (cells, rising), unix),
-                None => x_values(sink, &table, &data, &x_name, (cells, rising)),
+                Some(unix) => unix_times(sink, table, &data, &x_name, (cells, rising), unix),
+                None => x_values(sink, table, &data, &x_name, (cells, rising)),
             }
         }
         Kind::Bar => {
@@ -238,17 +252,17 @@ pub(crate) fn chart(
                     "chart.{}.x.time is for a line chart: a bar chart's x is categories.",
                     table.id.as_deref().unwrap_or_default()
                 );
-                sink.error(Code::S013, Some(key), Some(&path), node.span, || message);
+                sink.error(Code::S013, Some(key), Some(&path), at, || message);
                 return None;
             }
-            categories(sink, &table, &data, &x_name, cells)
+            categories(sink, table, &data, &x_name, cells)
         }
     });
     let mut drawn = Vec::new();
     let mut whole = true;
     for (label, color, named, end_label) in series? {
-        let values = column(sink, &table, &data, &named)
-            .and_then(|cells| y_values(sink, &table, &data, &named, cells));
+        let values = column(sink, table, &data, &named)
+            .and_then(|cells| y_values(sink, table, &data, &named, cells));
         match values {
             Some(values) => drawn.push(Series {
                 column: named,
@@ -279,7 +293,7 @@ pub(crate) fn chart(
         .map(|s| s.values.iter().flatten().count())
         .sum();
     if kind == Kind::Scatter && points > MAX_POINTS {
-        sink.error(Code::S016, Some(key), Some(&path), node.span, || {
+        sink.error(Code::S016, Some(key), Some(&path), at, || {
             format!(
                 "The chart has {points} points; at most {MAX_POINTS} are drawn, since past that \
                  nearly all lie under others. Draw every n-th row, or count the rows in steps \
@@ -289,7 +303,7 @@ pub(crate) fn chart(
         return None;
     }
     if drawn.len().saturating_mul(x.len()) > MAX_VALUES {
-        sink.error(Code::S016, Some(key), Some(&path), node.span, || {
+        sink.error(Code::S016, Some(key), Some(&path), at, || {
             format!(
                 "The chart has {} series of {} rows; at most {MAX_VALUES} values are drawn.",
                 drawn.len(),
@@ -311,7 +325,7 @@ pub(crate) fn chart(
         return None;
     }
     let names = match &names {
-        Some(named) => Some(row_names(column(sink, &table, &data, named)?)),
+        Some(named) => Some(row_names(column(sink, table, &data, named)?)),
         None => None,
     };
     if kind == Kind::Scatter && names.is_none() {
@@ -333,7 +347,7 @@ pub(crate) fn chart(
     }
     let marks = if whole {
         let rows = (&x, time, names.as_deref());
-        placed_marks(sink, &table, &data, rows, &drawn, marks?)
+        placed_marks(sink, table, &data, rows, &drawn, marks?)
     } else {
         None
     };
@@ -351,19 +365,19 @@ pub(crate) fn chart(
         });
         return None;
     }
-    let ranges = placed_ranges(sink, &table, &data, ranges)?;
-    let spans = placed_spans(sink, &table, &data, (&x, time), asked)?;
+    let ranges = placed_ranges(sink, table, &data, ranges)?;
+    let spans = placed_spans(sink, table, &data, (&x, time), asked)?;
     if kind == Kind::Area {
         if !alone(
             sink,
-            &table,
+            table,
             (&drawn, bars.stack),
             bands.first(),
             spans.first(),
         ) {
             return None;
         }
-        if bars.stack && whole && !piled(sink, &table, &data, &drawn, marks.first()) {
+        if bars.stack && whole && !piled(sink, table, &data, &drawn, marks.first()) {
             return None;
         }
     }
@@ -372,9 +386,9 @@ pub(crate) fn chart(
         columns,
         kind,
         bars,
-        name: Located::new(name, key_span, path),
+        name: named,
         x_column: x_name,
-        span: node.span,
+        span: at,
         subtitle,
         x,
         x_log: x_log.is_some(),
@@ -491,7 +505,7 @@ fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
         "scatter" => Some(Kind::Scatter),
         other => {
             let message = format!(
-                "{} is {}; it is \"line\", \"bar\", \"area\" or \"scatter\".",
+                "{} is {}; it is \"line\", \"bar\", \"area\", \"scatter\" or \"timeline\".",
                 field.path,
                 quote(other)
             );
@@ -712,7 +726,7 @@ fn value_axis(sink: &mut Sink, table: &Table<'_, '_>) -> ValueAxis {
     axis
 }
 
-fn size(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<(i32, i32)>> {
+pub(crate) fn size(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<(i32, i32)>> {
     let field = table.get("size")?;
     let elements = table.array(sink, &field, "[width, height]")?;
     let [width, height] = elements.as_slice() else {
@@ -727,7 +741,7 @@ fn size(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<(i32, i32)>> {
 }
 
 /// One number of the figure, exact.
-fn number(
+pub(crate) fn number(
     sink: &mut Sink,
     table: &Table<'_, '_>,
     field: &Field<'_, '_>,
@@ -2018,19 +2032,19 @@ fn y_values(
 }
 
 /// The microseconds of a second and of a day.
-const SECOND: i64 = 1_000_000;
-const DAY: i64 = 86_400 * SECOND;
+pub(crate) const SECOND: i64 = 1_000_000;
+pub(crate) const DAY: i64 = 86_400 * SECOND;
 
 /// A date or a time as one cell writes it.
 #[derive(Clone, Copy)]
-struct Stamp {
-    form: TimeForm,
+pub(crate) struct Stamp {
+    pub(crate) form: TimeForm,
     /// In the unit of the form.
-    point: i64,
+    pub(crate) point: i64,
     /// From UTC, in minutes.
-    offset: Option<i16>,
+    pub(crate) offset: Option<i16>,
     /// Written finer than a microsecond, so `point` is not all of it.
-    finer: bool,
+    pub(crate) finer: bool,
 }
 
 fn digits(s: &str, n: usize) -> Option<i64> {
@@ -2090,7 +2104,7 @@ fn clock(text: &str) -> Option<(i64, bool)> {
 }
 
 /// A date or time of ISO 8601, a space allowed for its `T`.
-fn date(text: &str) -> Option<Stamp> {
+pub(crate) fn date(text: &str) -> Option<Stamp> {
     let (day, time) = match text.split_once(['T', ' ']) {
         Some((day, time)) => (day, Some(time)),
         None => (text, None),
@@ -2152,7 +2166,7 @@ fn date(text: &str) -> Option<Stamp> {
 }
 
 /// What to say of a cell that was meant for a date and is written as none is read.
-fn why_no_date(text: &str) -> Option<&'static str> {
+pub(crate) fn why_no_date(text: &str) -> Option<&'static str> {
     let day = text.split([' ', 'T']).next().unwrap_or_default();
     let mut parts = day.split('/');
     let number = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());

@@ -9,6 +9,7 @@ use tympan_model::span::Span;
 use super::lines::{Arrow, Line, What};
 use super::{Found, MAX_NESTING, MAX_STEPS};
 use crate::inside::{Repair, Text};
+use crate::read::slug;
 
 /// The most bars the branches of a sequence give.
 const MAX_BARS: usize = 2 * MAX_STEPS;
@@ -443,19 +444,4 @@ fn id(kind: &StepKind, names: &[&str], seen: &mut BTreeMap<String, usize>) -> St
     let n = seen.entry(name.clone()).or_default();
     *n = n.saturating_add(1);
     if *n == 1 { name } else { format!("{name}~{n}") }
-}
-
-/// Words as part of a name: lower case, anything but letters and digits one hyphen, at most 32
-/// characters.
-fn slug(words: &str) -> String {
-    let mut out = String::new();
-    for c in words.chars().flat_map(char::to_lowercase) {
-        if c.is_alphanumeric() {
-            out.push(c);
-        } else if !out.is_empty() && !out.ends_with('-') {
-            out.push('-');
-        }
-    }
-    let short: String = out.chars().take(32).collect();
-    short.trim_end_matches('-').to_owned()
 }

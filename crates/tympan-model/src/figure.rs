@@ -24,6 +24,7 @@ use crate::outline::BoxShape;
 use crate::sequence::Sequence;
 use crate::span::{LineIndex, Located, Span};
 use crate::table::Table;
+use crate::timeline::Timeline;
 
 /// Where one declared name sits in a grid, counted from 0 ([source and kit RFC, "Rules of the
 /// format"]).
@@ -781,6 +782,8 @@ pub struct Figure {
     chart: Option<Chart>,
     /// The sequence of a figure that is one.
     sequence: Option<Sequence>,
+    /// The timeline of a figure that is one: a kind of chart with a place of its own.
+    timeline: Option<Timeline>,
     /// What each edge is called.
     edge_ids: Vec<EdgeId>,
 }
@@ -876,6 +879,7 @@ impl Figure {
                 parents,
                 chart: None,
                 sequence: None,
+                timeline: None,
             })
         } else {
             Err(errors)
@@ -907,6 +911,19 @@ impl Figure {
     #[must_use]
     pub fn sequence(&self) -> Option<&Sequence> {
         self.sequence.as_ref()
+    }
+
+    /// The figure with its timeline: a figure that is one, which has no boxes.
+    #[must_use]
+    pub fn with_timeline(mut self, timeline: Timeline) -> Figure {
+        self.timeline = Some(timeline);
+        self
+    }
+
+    /// The timeline, when the figure is one.
+    #[must_use]
+    pub fn timeline(&self) -> Option<&Timeline> {
+        self.timeline.as_ref()
     }
 
     /// The parts, to change and check again.

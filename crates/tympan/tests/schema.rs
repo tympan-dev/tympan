@@ -116,6 +116,12 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
     let sequence =
         "zz = 1\n[figure]\nzz = 1\n[sequence]\nlifelines = [\"a\"]\nsteps = \"\"\nzz = 1\n";
     fs::write(dir.join("sequence.toml"), sequence).unwrap();
+    let timeline = "[figure]\ntitle = \"T\"\nzz = 1\n[chart.c]\nkind = \"timeline\"\nzz = 1\n\
+                    lanes = [{ name = \"a\", zz = 1 }]\nx = { zz = 1 }\n\
+                    spans = [{ zz = 1 }]\npoints = [{ zz = 1 }]\n\
+                    lines = [{ x = 1, zz = 1 }]\nbands = [{ x = [1, 2], zz = 1 }]\n";
+    fs::write(dir.join("timeline.toml"), timeline).unwrap();
+    let timeline = tympan(&dir, &["check", "timeline.toml"]);
     let [boxes, line, bar, area, scatter, sequence] =
         ["boxes", "line", "bar", "area", "scatter", "sequence"]
             .map(|f| tympan(&dir, &["check", &format!("{f}.toml")]));
@@ -185,7 +191,24 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
         assert_eq!(read, keys(pointer), "{path}");
     }
 
+    let timelines = [
+        ("chart.c", "/$defs/timeline"),
+        ("chart.c.lanes[0]", "/$defs/timeline/properties/lanes/items"),
+        ("chart.c.x", "/$defs/timeline/properties/x"),
+        ("chart.c.spans[0]", "/$defs/timeline/properties/spans/items"),
+        (
+            "chart.c.points[0]",
+            "/$defs/timeline/properties/points/items",
+        ),
+        ("chart.c.lines[0]", "/$defs/timeline/properties/lines/items"),
+        ("chart.c.bands[0]", "/$defs/timeline/properties/bands/items"),
+    ];
+    for (path, pointer) in timelines {
+        assert_eq!(read_keys(&timeline, path), keys(pointer), "{path}");
+    }
+
     let mut asked: BTreeSet<String> = inner.iter().map(|(_, p)| (*p).to_owned()).collect();
+    asked.extend(timelines.map(|(_, p)| p.to_owned()));
     asked.extend(
         [
             "",

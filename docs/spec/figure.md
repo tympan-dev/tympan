@@ -15,6 +15,7 @@ the near name. A figure is one of three things:
 | boxes | `[figure]`, `[box.<id>]`, `[[edge]]`, `[[allow]]`, `[colors]` |
 | one chart | `[figure]`, `[chart.<id>]`, `[colors]` |
 | one sequence | `[figure]`, `[sequence]`, `[box.<id>]`, `[colors]` |
+| one timeline | `[figure]`, `[chart.<id>]` with `kind = "timeline"`, `[colors]` |
 
 It holds at most 4096 boxes, edges and exceptions together, 16384 cells of `areas`, containers
 32 deep, and 4096 waypoints of `via`.
@@ -362,6 +363,41 @@ visitors = [120, 135]
 
 Or a file beside the figure, named by a relative path without `..` (S020), at most 8 MiB and
 65536 values drawn: CSV with a header row (`separator`, `decimal`), or JSON as an object of arrays or an array of objects.
+
+## A timeline: `[chart.<id>]` with `kind = "timeline"`
+
+Lanes down the left, time along the bottom, a span for each stretch of work and a point for each
+milestone ([the timelines RFC](../rfcs/2026-12-25-timelines.md)). It is read and checked, and not
+drawn yet.
+
+| Key | Type | Meaning |
+|---|---|---|
+| `lanes` | array of names, or of `{ name, color }` | The lanes, top to bottom, each name once; 1 to 24 (S016) |
+| `spans` | array of `{ lane, label, from, to, id, color, after }` | A stretch from `from` to `to`; the first four are required |
+| `points` | array of `{ lane, label, at, id, color, after }` | A milestone at `at`; the first three are required |
+| `x` | `{ from, to, title }` | The axis. An item, line or band it does not hold is S013: nothing is cut off |
+| `lines` | array of `{ x, label, color, label_offset }` | A day that matters; at most 16 |
+| `bands` | array of `{ x = [from, to], label, color }` | A stretch of time behind all lanes; at most 16 |
+| `subtitle`, `size` | | As in any chart |
+
+Any other key of a chart is S003. At most 400 spans and points together, and 400 arrows (S016).
+
+**Dates** are `2027`, `2027-03`, `2027-03-01` or `2027-03-01T14:00`, and one timeline may mix
+them. A date names a stretch of time and a span holds all of it: `from = "2027-03", to =
+"2027-03"` is the whole of March. A point's `at` and a line's `x` stand at the beginning of what
+they name. A time of day names an instant, and so does a number: numbers may stand in place of
+dates, all or none. Times have one UTC offset or none, as a chart's. A span that holds no time
+is S013.
+
+**`after`** is an id or an array of ids: the item comes after those. It is S031 when the dates
+as written deny that: all that the later item's `from` or `at` names is over before the earlier
+item ends. After a span to `2027-03-12`, the twelfth is allowed and the eleventh is not; after
+one to `2027-03`, `2027-03` is allowed and `2027-03-12` is not. A time of day and a number are
+instants, and one before the earlier item ends is S031. After a milestone, its own day is
+allowed. An id of no item is S012; an item after itself, or a ring of items, is S013.
+
+An item's `id` is as a box's, each once. A report names an item with none by its lane and its
+words, as `<chart>.shop.sell-off-the-old-stock`.
 
 ## `[sequence]`
 
