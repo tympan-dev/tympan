@@ -5,6 +5,7 @@
 
 use tympan_kernel::{Finding, Rule, Scene};
 use tympan_model::diag::FrameSummary;
+use tympan_model::drawing::Drawing;
 use tympan_model::figure::Figure;
 use tympan_model::id::ItemRef;
 
@@ -117,6 +118,17 @@ pub(crate) fn earlier(
         }
     }
     Some(more)
+}
+
+/// What of a drawing has appeared by `frame`; `of` is the frame of each item. An entry is there
+/// with the first of its items, which all share a frame.
+pub(crate) fn drawing_of(whole: &Drawing, of: &[u8], frame: u8) -> Drawing {
+    let mut part = whole.clone();
+    part.ops.retain(|op| {
+        let first = of.get(op.items().start);
+        first.is_none_or(|&first| first <= frame)
+    });
+    part
 }
 
 /// For each frame the ids that first appear in it, the boxes' and then the edges', in the order

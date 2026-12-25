@@ -41,6 +41,8 @@ pub struct Job {
     pub themes: Vec<String>,
     /// Whether the paper is left out of the file.
     pub transparent: bool,
+    /// Whether each frame of `reveal` goes to a file of its own.
+    pub frames: bool,
     pub format: Format,
     pub geometry: bool,
     /// Whether the report says how to draw the figure in another app.
@@ -162,6 +164,7 @@ pub struct Settings {
     scale: Option<u32>,
     snap_width: Option<u32>,
     transparent: bool,
+    frames: bool,
     geometry: bool,
     plan: bool,
     pub deny_warnings: bool,
@@ -190,6 +193,7 @@ impl Settings {
                 Flag::Scale => once(name, &mut all.scale, count(name, &value)?)?,
                 Flag::SnapWidth => once(name, &mut all.snap_width, count(name, &value)?)?,
                 Flag::Transparent => all.transparent = true,
+                Flag::Frames => all.frames = true,
                 Flag::Geometry => all.geometry = true,
                 Flag::Plan => all.plan = true,
                 Flag::DenyWarnings => all.deny_warnings = true,
@@ -273,6 +277,14 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
                 .to_owned(),
         );
     }
+    if settings.frames && matches!(output, Some(Output::Gif { .. })) {
+        return Err(
+            "'--frames' writes SVG or PNG files; a GIF holds its frames in one file.".to_owned(),
+        );
+    }
+    if settings.frames && settings.before.is_some() {
+        return Err("Give '--frames' or '--before', not both.".to_owned());
+    }
     if settings.themes.is_some() && settings.theme.is_some() {
         return Err("Give '--theme' or '--themes', not both.".to_owned());
     }
@@ -284,6 +296,7 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
         theme: settings.theme.unwrap_or_default(),
         themes: settings.themes.unwrap_or_default(),
         transparent: settings.transparent,
+        frames: settings.frames,
         format,
         geometry: settings.geometry,
         plan: settings.plan,

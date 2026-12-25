@@ -637,3 +637,97 @@ fn check_says_how_many_frames() {
         "{out}"
     );
 }
+
+/// `--frames` writes `f.1.png` on and no `f.png`; the last is the plain render, byte for byte,
+/// for a PNG, an SVG and a snapped SVG, in one theme and in two.
+#[test]
+fn render_frames_writes_one_file_to_each() {
+    let dir = scratch("render-frames");
+    fs::write(
+        dir.join("f.toml"),
+        include_str!("../../../examples/frames.toml"),
+    )
+    .unwrap();
+    let ran = |arguments: &str| {
+        let arguments: Vec<&str> = arguments.split(' ').collect();
+        let (status, out) = tympan(&dir, &arguments);
+        (status, String::from_utf8(out).unwrap())
+    };
+    let read = |name: &str| fs::read(dir.join(name)).unwrap();
+    for (kind, more) in [
+        ("png", ""),
+        ("svg", ""),
+        ("svg", " --snap-width 700"),
+        ("png", " --transparent"),
+    ] {
+        let (status, out) = ran(&format!("render f.toml -o a.{kind} --frames{more}"));
+        assert_eq!(status, 0, "{out}");
+        for n in 1..=5 {
+            assert!(out.contains(&format!("\"a.{n}.{kind}\"")), "{out}");
+        }
+        assert!(!dir.join(format!("a.{kind}")).exists(), "{kind}{more}");
+        assert_eq!(ran(&format!("render f.toml -o b.{kind}{more}")).0, 0);
+        assert_eq!(read(&format!("a.5.{kind}")), read(&format!("b.{kind}")));
+        assert_ne!(read(&format!("a.4.{kind}")), read(&format!("a.5.{kind}")));
+    }
+
+    let (status, out) = ran("render f.toml -o t.svg --frames --themes light,dark --format text");
+    assert_eq!(status, 0, "{out}");
+    assert_eq!(ran("render f.toml -o u.svg --themes light,dark").0, 0);
+    for theme in ["light", "dark"] {
+        for n in 1..=5 {
+            assert!(out.contains(&format!("wrote t.{theme}.{n}.svg\n")), "{out}");
+        }
+        let (stepped, plain) = (format!("t.{theme}.5.svg"), format!("u.{theme}.svg"));
+        assert_eq!(read(&stepped), read(&plain), "{theme}");
+    }
+}
+
+/// A figure without `reveal` has one frame. A run that fails writes none of them, and frames go
+/// to SVG and PNG only.
+#[test]
+fn render_frames_of_one_frame_and_of_none() {
+    let dir = scratch("render-one-frame");
+    let stepped = include_str!("../../../examples/frames.toml");
+    let plain: String = stepped
+        .lines()
+        .filter(|line| !line.starts_with("reveal"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    fs::write(dir.join("p.toml"), &plain).unwrap();
+    fs::write(
+        dir.join("f.toml"),
+        stepped.replace("reveal = 5", "reveal = 9"),
+    )
+    .unwrap();
+    let ran = |arguments: &str| {
+        let arguments: Vec<&str> = arguments.split(' ').collect();
+        let (status, out) = tympan(&dir, &arguments);
+        (status, String::from_utf8(out).unwrap())
+    };
+    let written = || {
+        let entries = fs::read_dir(&dir).unwrap();
+        let mut names: Vec<String> = entries
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    };
+    assert_eq!(ran("render f.toml -o a.png --frames").0, 2);
+    for refused in [
+        "render p.toml -o a.gif --frames",
+        "render p.toml -o a.png --frames --before p.toml",
+    ] {
+        let (status, out) = ran(refused);
+        assert!(status == 2 && out.contains("S019"), "{out}");
+    }
+    assert_eq!(written(), ["f.toml", "p.toml"]);
+    assert_eq!(ran("render p.toml -o a.png --frames").0, 0);
+    assert_eq!(written(), ["a.1.png", "f.toml", "p.toml"]);
+    // A directory in the way of the second file: none is written.
+    fs::write(dir.join("f.toml"), stepped).unwrap();
+    fs::create_dir(dir.join("c.2.png")).unwrap();
+    let (status, out) = ran("render f.toml -o c.png --frames");
+    assert!(status == 2 && out.contains("S018"), "{out}");
+    assert_eq!(written(), ["a.1.png", "c.2.png", "f.toml", "p.toml"]);
+}

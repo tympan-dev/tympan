@@ -223,7 +223,9 @@ in every frame.
 The figure is laid out once, so nothing moves from one frame to the next, and every frame is
 checked. An exception is judged on the whole figure. A `reveal` that says less than what follows,
 or numbers that leave a frame with nothing new, are S030; the fix writes the least numbers that
-hold. The report gives each frame and what first appears in it under `frames`.
+hold. The report gives each frame and what first appears in it under `frames`. `tympan render
+--frames` writes each frame to a file of its own, `-o f.png` giving `f.1.png` on, the last the
+same as without it.
 
 ## `[[allow]]`
 
