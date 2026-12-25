@@ -147,12 +147,12 @@ def stroke.spans
   else ok false
 
 /-- [tympan_kernel::SUBUNITS_PER_UNIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 33:0-33:40
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 35:0-35:40
     Visibility: public -/
 @[global_simps, irreducible] def SUBUNITS_PER_UNIT : Std.I32 := 1024#i32
 
 /-- [tympan_kernel::INK_GAP]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 38:0-38:43
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 40:0-40:43
     Visibility: public -/
 @[global_simps, irreducible] def INK_GAP : Std.I32 := SUBUNITS_PER_UNIT
 
@@ -4008,12 +4008,12 @@ def geom.ordered (r : geom.Rect) : Result Bool := do
   else ok false
 
 /-- [tympan_kernel::CANVAS_LIMIT_UNITS]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 41:0-41:43
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 43:0-43:43
     Visibility: public -/
 @[global_simps, irreducible] def CANVAS_LIMIT_UNITS : Std.I32 := 65536#i32
 
 /-- [tympan_kernel::COORD_LIMIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 45:0-45:72
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 47:0-47:72
     Visibility: public -/
 @[global_simps, irreducible]
 def COORD_LIMIT : Result Std.I32 := do
@@ -4063,13 +4063,13 @@ def geom.Rect.new
   else ok none
 
 /-- [tympan_kernel::SCALE_LIMIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 48:0-48:37
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 50:0-50:37
     Visibility: public -/
 @[global_simps, irreducible]
 def SCALE_LIMIT : Result Std.I64 := 1#i64 <<< 16#i32
 
 /-- [tympan_kernel::_]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 51:0-64:2 -/
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 53:0-66:2 -/
 @[global_simps, irreducible]
 def «_» : Result Unit := do
   let limit ← 1#i64 <<< 27#i32
@@ -4091,6 +4091,31 @@ def «_» : Result Unit := do
   let i6 ← 1#i64 <<< 10#i32
   let i7 ← 10000000000#i64 % i6
   massert (i7 = 0#i64)
+
+/-- [tympan_kernel::print::times]:
+    Source: 'crates/tympan-kernel/src/print.rs', lines 23:0-28:1 -/
+def print.times (a : Std.I128) (b : Std.I128) : Result Std.I128 := do
+  let o ← lift (I128.checked_mul a b)
+  match o with
+  | none => ok 0#i128
+  | some product => ok product
+
+/-- [tympan_kernel::print::print_size_holds]:
+    Source: 'crates/tympan-kernel/src/print.rs', lines 15:0-19:1
+    Visibility: public -/
+def print.print_size_holds
+  (em : Std.I32) (width_mm : Std.I32) (min_pt : Std.I32) (canvas : Std.I32) :
+  Result Bool
+  := do
+  let i ← lift (core.convert.num.FromI128I32.from em)
+  let i1 ← lift (core.convert.num.FromI128I32.from width_mm)
+  let i2 ← print.times i i1
+  let «have» ← print.times i2 720#i128
+  let i3 ← lift (core.convert.num.FromI128I32.from min_pt)
+  let i4 ← lift (core.convert.num.FromI128I32.from canvas)
+  let i5 ← print.times i3 i4
+  let need ← print.times i5 254#i128
+  ok («have» >= need)
 
 /-- [tympan_kernel::route::{impl core::clone::Clone for tympan_kernel::route::Axis}::clone]:
     Source: 'crates/tympan-kernel/src/route.rs', lines 23:9-23:14

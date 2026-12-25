@@ -15,6 +15,7 @@ changes only when the facts change.
 | `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported, and every finding the route rules append is real, with the right `dx` and `dy` (T1c, below). Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is tested only |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | **Proved** (T5, below). Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
+| `print`: `print_size_holds` | **Proved** (T6, below). Also tested: equality, one sub-unit to either side, and the ends of `i32`. The engine takes its G011 verdict for a printed page from it |
 | `fit`: `fit_lines`, `fit`, `fit_top`, `fit_bottom` | **Proved** (T8, below). Also tested: every height of the kit faces at every size from 4 to 200 pixels of the em. Every exporter draws words through them |
 | Everything else | Not written yet |
 
@@ -160,6 +161,17 @@ most `2^16` pixels), and every coordinate:
 These are about the five functions. That each shape of an export is drawn through them, and that
 snapping leaves no overlap, is what the exporters' tests and the second check of the snapped scene
 hold, not a theorem.
+
+### The type size on paper
+
+| Theorem | Then |
+|---|---|
+| `print_size_exact` | for every `i32` input, `print_size_holds` returns, and returns `true` exactly when `em * width_mm * 720 >= min_pt * canvas * 254` |
+
+That this inequality is the one that says "at least `min_pt` points" is arithmetic of units (a
+point is `254 / 720` of a millimetre), stated in the function's module and not proved. That `em`
+is the smallest type of the figure and `canvas` its width, and that the engine reports G011
+exactly on `false`, are tested only. A screen's `min_px` is judged in the engine.
 
 ### Fitted heights
 
