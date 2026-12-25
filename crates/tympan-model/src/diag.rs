@@ -234,6 +234,7 @@ codes! {
     W018 = Taste 18 "A line crowds words that are not its own.";
     W019 = Taste 19 "A total stacked on its own parts.";
     W020 = Taste 20 "A range inside another, or round one, without a name.";
+    W021 = Taste 21 "An arrow of a timeline with too many corners to follow.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";

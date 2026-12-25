@@ -189,6 +189,9 @@ pub(crate) fn small_type(figure: &Figure, placed: &Placed) -> Option<Diagnostic>
     Some(diagnostic)
 }
 
+/// The most corners an arrow of a timeline turns without a W021.
+const MOST_CORNERS: usize = 4;
+
 /// W001: each pair of edges that cross.
 fn crossings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
     crossed(placed)
@@ -233,6 +236,37 @@ fn crossings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
                 }
             }
             diagnostic
+        })
+        .collect()
+}
+
+/// W021: an arrow of a timeline that turns too often to be followed at a glance.
+fn long_arrows(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
+    let Some(timeline) = figure.timeline() else {
+        return Vec::new();
+    };
+    let arrows = timeline.arrows();
+    bends(placed)
+        .into_iter()
+        .filter(|&(_, turns)| turns > MOST_CORNERS)
+        .filter_map(|(n, turns)| {
+            let &(earlier, later) = arrows.get(n)?;
+            let (earlier, later) = (timeline.items.get(earlier)?, timeline.items.get(later)?);
+            let mut diagnostic = Diagnostic::new(
+                Code::W021,
+                format!(
+                    "The arrow from '{}' to '{}' turns {turns} corners, more than the eye \
+                     follows at a glance. Put the lanes or the items in another order, give the \
+                     axis more room, or shorten a label in its way.",
+                    earlier.id, later.id
+                ),
+            );
+            diagnostic.subjects.push(figure.subject(
+                Some(&ItemRef::Edge(n)),
+                &later.label.path,
+                later.label.span,
+            ));
+            Some(diagnostic)
         })
         .collect()
 }
@@ -573,6 +607,7 @@ pub(crate) fn warnings(
     // those an exception names wherever they stand.
     let mut found = crossings(figure, placed);
     let crossed = found.len();
+    found.extend(long_arrows(figure, placed));
     found.extend(small_type(figure, placed));
     found.extend(contrast::findings(figure, placed, theme));
     for other in ["light", "dark"].into_iter().filter(|&t| t != theme) {

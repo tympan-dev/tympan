@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "b6f31989c0970829",
+        "item:crates/tympan-model/src/diag.rs": "15a461627e1dcf27",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -419,6 +419,14 @@
           "evidence": [
             "schema/report-v1.json"
           ]
+        },
+        {
+          "disposition": "identical",
+          "to": "5fadfed73f83f377",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "W021 joins the diagnostic codes, for a timeline's arrow of many corners; no report that could be written before reads or is written differently"
         }
       ]
     }

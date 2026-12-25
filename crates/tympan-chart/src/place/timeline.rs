@@ -1,9 +1,10 @@
 //! A timeline to a placed figure: lanes, rows, bars, diamonds, their words and the time axis
 //! ([timelines RFC]).
 //!
-//! Nothing is searched. Each item, in the order written, takes the first row of its lane where
+//! Each item, in the order written, takes the first row of its lane where
 //! it and its words are clear of what is there, and its words stand inside its bar, else right
-//! of it, else left.
+//! of it, else left. Where an arrow finds no way, the lanes it passes are given more room and
+//! the plan is placed again.
 //!
 //! [timelines RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-timelines.md#what-tympan-places
 
@@ -12,6 +13,7 @@ mod axis;
 mod marks;
 
 pub use marks::{timeline_findings, timeline_stroke_finding};
+mod search;
 
 use tympan_kernel::{Item, Role, Scene};
 use tympan_model::diag::{Code, Diagnostic};
@@ -39,6 +41,12 @@ const NAMES: i32 = 20 * U;
 const ABOUT: i32 = 6 * U;
 /// The least width of a bar, so that a span too short for the axis is still seen.
 const LEAST_BAR: i32 = 8 * U;
+/// Between an item and words beside it that an arrow passes between.
+const ARROW_ROOM: i32 = 10 * U;
+/// How many times a lane may be given more room for its arrows.
+const MOST_ROOM: u8 = 2;
+/// How many items' words are tried on their other side.
+const MOST_TURNED: usize = 8;
 /// The colours of lanes that state none, in order. Red says late or wrong in a plan, so it is the
 /// last.
 const HUES: [&str; 8] = [
@@ -61,6 +69,8 @@ struct Laid {
     point: bool,
     words: Vec<Set>,
     side: Side,
+    /// How far its words stand from it, where they are beside it.
+    off: i32,
     row: usize,
     /// How high its bar or diamond is.
     tall: i32,
@@ -73,6 +83,9 @@ struct Lane {
     taken: Vec<Vec<(i32, i32)>>,
     top: i32,
     bottom: i32,
+    /// Between its rows, and above the first and below the last.
+    gap: i32,
+    inset: i32,
 }
 
 /// Places a timeline.
@@ -86,7 +99,142 @@ pub fn place(
     kit: &Kit,
     measure: &dyn Measure,
 ) -> Result<Placed, Vec<Diagnostic>> {
-    let one = |d: Diagnostic| vec![d];
+    let mut steps = search::STEPS;
+    let none = vec![0_u8; timeline.lanes.len()];
+    let (mut best, mut looks) = roomy(
+        figure,
+        timeline,
+        kit,
+        measure,
+        (&none, &[], false),
+        &mut steps,
+    )?;
+    // A plan with an arrow of many corners is placed again with the words standing off where the
+    // arrows leave and arrive, which opens the way out between a bar and its words, and stays so
+    // only if its arrows then turn fewer corners in all. Trying again costs as much as the
+    // first time did: it stops with half the searching left.
+    if looks.long && !looks.apart && steps > search::STEPS >> 1 {
+        let from = (looks.room.clone(), true);
+        match roomy(
+            figure,
+            timeline,
+            kit,
+            measure,
+            (&from.0, &[], from.1),
+            &mut steps,
+        ) {
+            Ok((placed, again)) if again.corners < looks.corners => {
+                (best, looks) = (placed, again);
+            }
+            _ => {}
+        }
+    }
+    // Words an arrow goes round try their other side, one item after another, and stay there
+    // only if the plan's arrows then turn fewer corners in all.
+    let mut turned: Vec<usize> = Vec::new();
+    let mut tried: Vec<usize> = Vec::new();
+    while tried.len() < MOST_TURNED && steps > search::STEPS >> 1 {
+        let Some(&item) = looks.in_the_way.iter().find(|n| !tried.contains(n)) else {
+            break;
+        };
+        tried.push(item);
+        turned.push(item);
+        let room = looks.room.clone();
+        let from = (&room[..], &turned[..], looks.apart);
+        match roomy(figure, timeline, kit, measure, from, &mut steps) {
+            Ok((placed, again)) if again.corners < looks.corners => {
+                (best, looks) = (placed, again);
+            }
+            _ => {
+                turned.pop();
+            }
+        }
+    }
+    Ok(best)
+}
+
+/// The plan placed with as much room in each lane as its arrows need, and no less than `from`
+/// gives; the words of the items in `turned` on the left where they fit there.
+fn roomy(
+    figure: &Figure,
+    timeline: &Timeline,
+    kit: &Kit,
+    measure: &dyn Measure,
+    (from, turned, apart): (&[u8], &[usize], bool),
+    steps: &mut usize,
+) -> Result<(Placed, Looks), Vec<Diagnostic>> {
+    let mut room = from.to_vec();
+    // Words stand as near their items as they can until an arrow finds no way.
+    let mut apart = apart;
+    loop {
+        let failed = match placed(
+            figure,
+            timeline,
+            kit,
+            measure,
+            (&room, turned, apart),
+            steps,
+        ) {
+            Ok(placed) => return Ok(placed),
+            Err(failed) => failed,
+        };
+        if !apart && !failed.lanes.is_empty() {
+            apart = true;
+            continue;
+        }
+        let mut grown = false;
+        for &(from, to) in &failed.lanes {
+            for level in room.iter_mut().take(to.saturating_add(1)).skip(from) {
+                if *level < MOST_ROOM {
+                    *level = level.saturating_add(1);
+                    grown = true;
+                }
+            }
+        }
+        if !grown {
+            return Err(failed.why);
+        }
+    }
+}
+
+/// What is looked at again in a plan that is placed.
+struct Looks {
+    /// The corners of all its arrows.
+    corners: usize,
+    /// The items whose words stand where an arrow of many corners would have gone.
+    in_the_way: Vec<usize>,
+    /// Whether an arrow has too many corners.
+    long: bool,
+    /// The room of each lane, and whether words stood off their items.
+    room: Vec<u8>,
+    apart: bool,
+}
+
+/// Why a plan was not placed, and the lanes between which its arrows found no way.
+struct Failed {
+    why: Vec<Diagnostic>,
+    lanes: Vec<(usize, usize)>,
+}
+
+impl From<Vec<Diagnostic>> for Failed {
+    fn from(why: Vec<Diagnostic>) -> Failed {
+        Failed {
+            why,
+            lanes: Vec::new(),
+        }
+    }
+}
+
+/// The plan placed with as much room in each lane as `room` says.
+fn placed(
+    figure: &Figure,
+    timeline: &Timeline,
+    kit: &Kit,
+    measure: &dyn Measure,
+    (room, turned, apart): (&[u8], &[usize], bool),
+    steps: &mut usize,
+) -> Result<(Placed, Looks), Failed> {
+    let one = |d: Diagnostic| Failed::from(vec![d]);
     let mut sheet = Sheet {
         figure,
         measure,
@@ -142,6 +290,8 @@ pub fn place(
             taken: Vec::new(),
             top: 0,
             bottom: 0,
+            gap: look.gap,
+            inset: look.inset,
         });
     }
 
@@ -195,6 +345,7 @@ pub fn place(
 
     // Each item in the order written: its bar, its words and the first row that holds both.
     let mut laid = Vec::new();
+    let arrows_of = timeline.arrows();
     let mut unplaced = Vec::new();
     for (n, item) in timeline.items.iter().enumerate() {
         let point = matches!(item.extent, Extent::Point { .. });
@@ -241,8 +392,19 @@ pub fn place(
         // The padding is paper beside the ink, which is what a reader sees.
         let fits =
             !point && inked.saturating_add(look.padding.saturating_mul(2)) <= x1.saturating_sub(x0);
-        let after = x1.saturating_add(look.gap);
-        let before = x0.saturating_sub(look.gap);
+        // Words beside an item that an arrow leaves or comes to on that side stand off far
+        // enough for it to pass between.
+        let out = arrows_of.iter().any(|&(from, _)| from == n);
+        let into = arrows_of.iter().any(|&(_, to)| to == n);
+        let off = |arrow: bool| {
+            if arrow && apart {
+                look.gap.max(ARROW_ROOM)
+            } else {
+                look.gap
+            }
+        };
+        let after = x1.saturating_add(off(out));
+        let before = x0.saturating_sub(off(into));
         let mut sides = Vec::new();
         if fits {
             sides.push((Side::Inside, (x0, x1)));
@@ -252,6 +414,9 @@ pub fn place(
         }
         if before.saturating_sub(wide) >= start {
             sides.push((Side::Left, (before.saturating_sub(wide), x1)));
+        }
+        if turned.contains(&n) {
+            sides.sort_by_key(|&(side, _)| side == Side::Right);
         }
         let Some(lane) = lanes.get_mut(item.lane) else {
             continue;
@@ -305,6 +470,7 @@ pub fn place(
                 x1,
                 point,
                 words: sets,
+                off: off(if side == Side::Left { into } else { out }),
                 side,
                 row,
                 tall,
@@ -313,19 +479,20 @@ pub fn place(
         ));
     }
     if !unplaced.is_empty() {
-        return Err(unplaced);
+        return Err(unplaced.into());
     }
 
     // The lanes, one under another.
     let top = up(head.saturating_add(4 * U)).saturating_add(marks.height());
     let mut y = top;
-    for lane in &mut lanes {
+    for (lane, &level) in lanes.iter_mut().zip(room) {
+        (lane.gap, lane.inset) = spacing(look.gap, look.inset, level);
         if lane.rows.is_empty() {
             lane.rows.push(look.bar_height);
         }
         let gaps = i32::try_from(lane.rows.len().saturating_sub(1)).unwrap_or(0);
         let rows: i32 = lane.rows.iter().sum();
-        let content = rows.saturating_add(look.gap.saturating_mul(gaps));
+        let content = rows.saturating_add(lane.gap.saturating_mul(gaps));
         let names = lane
             .name
             .iter()
@@ -334,7 +501,7 @@ pub fn place(
         lane.top = y;
         y = y
             .saturating_add(inner)
-            .saturating_add(look.inset.saturating_mul(2));
+            .saturating_add(lane.inset.saturating_mul(2));
         lane.bottom = y;
     }
     let bottom = y.saturating_add(U >> 1);
@@ -368,7 +535,7 @@ pub fn place(
         found
             .subjects
             .push(figure.subject(None, &size.path, size.span));
-        return Err(vec![found]);
+        return Err(vec![found].into());
     }
     let frame = Rect {
         x0: left,
@@ -402,9 +569,9 @@ pub fn place(
         let gaps = i32::try_from(one.row).unwrap_or(0);
         let row = lane
             .top
-            .saturating_add(look.inset)
+            .saturating_add(lane.inset)
             .saturating_add(above)
-            .saturating_add(look.gap.saturating_mul(gaps));
+            .saturating_add(lane.gap.saturating_mul(gaps));
         let high = lane.rows.get(one.row).copied().unwrap_or(one.tall);
         let y0 = row.saturating_add(down(high.saturating_sub(one.tall) >> 1));
         let rect = Rect {
@@ -473,8 +640,8 @@ pub fn place(
         };
         let (at, x) = match one.side {
             Side::Inside => (At::Centre, rect.x0.midpoint(rect.x1)),
-            Side::Right => (At::Ink, rect.x1.saturating_add(look.gap)),
-            Side::Left => (At::Right, rect.x0.saturating_sub(look.gap)),
+            Side::Right => (At::Ink, rect.x1.saturating_add(one.off)),
+            Side::Left => (At::Right, rect.x0.saturating_sub(one.off)),
         };
         let what = ItemRef::Chart(name.clone(), ChartPart::ItemLabel(*n));
         // Words claim their ink and no room about it: a gridline runs up to their bar, and in
@@ -581,7 +748,36 @@ pub fn place(
             *slot = Some(arrows::End { index, rect, point });
         }
     }
-    let edges = arrows::draw(&mut sheet, figure, timeline, kit, &ends)?;
+    let plot = Rect {
+        x0: start,
+        y0: top,
+        x1: right,
+        y1: bottom,
+    };
+    // Where rules are drawn across the plot: over the first lane, between lanes and at the axis.
+    let mut rules: Vec<i32> = vec![down(top).saturating_add(U >> 1), bottom];
+    let between = lanes.iter().skip(1);
+    rules.extend(between.map(|lane| down(lane.top).saturating_add(U >> 1)));
+    let (edges, mut looks) = arrows::draw(
+        &mut sheet,
+        figure,
+        timeline,
+        kit,
+        (&ends, plot, &rules),
+        steps,
+    )
+    .map_err(|lost| {
+        let lane = |n: usize| timeline.items.get(n).map_or(0, |i| i.lane);
+        let between = |l: &arrows::Lost| {
+            let (a, b) = (lane(l.from), lane(l.to));
+            (a.min(b), a.max(b))
+        };
+        Failed {
+            lanes: lost.iter().map(between).collect(),
+            why: lost.into_iter().map(|l| l.why).collect(),
+        }
+    })?;
+    (looks.room, looks.apart) = (room.to_vec(), apart);
 
     // Gridlines run behind the bars and break only for words that stand on them. A bar with
     // words in it takes a line up to its edge and hides it: what is under it is not drawn, so
@@ -657,8 +853,9 @@ pub fn place(
         allows: Vec::new(),
         strokes: stroke::of_scene(&drawing),
     };
+    let axis = scale.ticks.iter().map(|t| t.label.clone()).collect();
     Placed::new(scene, sheet.table, drawing)
-        .map(|placed| placed.with_axis(scale.ticks.iter().map(|t| t.label.clone()).collect()))
+        .map(|placed| (placed.with_axis(axis), looks))
         .map_err(|why| {
             let mut found = Diagnostic::new(
                 Code::I001,
@@ -667,8 +864,17 @@ pub fn place(
             found
                 .subjects
                 .push(figure.subject(None, &timeline.name.path, timeline.span));
-            vec![found]
+            vec![found].into()
         })
+}
+
+/// The room between the rows of a lane and at its edges, `level` steps up from a kit's.
+fn spacing(gap: i32, inset: i32, level: u8) -> (i32, i32) {
+    match level {
+        0 => (gap, inset),
+        1 => (gap.max(16 * U), inset.saturating_add(2 * U)),
+        _ => (gap.max(24 * U), inset.saturating_add(8 * U)),
+    }
 }
 
 /// The colours of the role `name`.

@@ -473,3 +473,8 @@ description = "In every row of a stack of three series or more, one series is ex
 slug = "range-without-name"
 severity = "warning"
 description = "A range between two columns lies inside another, or holds one, and has no label, so nobody can tell what its step of the tint stands for. Give it a label such as 8 in 10."
+
+[W021]
+slug = "arrow-turns-too-often"
+severity = "warning"
+description = "An arrow of a timeline turns more than four corners to get past what stands in its way, which is more than the eye follows at a glance. Put the lanes or the items in another order, give the axis more room, or shorten a label in its way."

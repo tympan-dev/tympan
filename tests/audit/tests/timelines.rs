@@ -13,8 +13,13 @@ fn found(name: &str, source: &str) -> Vec<String> {
     let mut all = detect(&subject, &file);
     let own = u32::try_from(subject.placed.drawing().width / 1024).expect("a width");
     for width in [own * 4 / 5, own, own * 37 / 27, own * 2] {
-        let snapped = detect_snapped(source.as_bytes(), width);
-        all.extend(snapped.unwrap_or_else(|| panic!("{name} does not snap to {width}:\n{source}")));
+        match detect_snapped(source.as_bytes(), width) {
+            Some(snapped) => all.extend(snapped),
+            // Arrows that find their way through a full plan pass close to what they go round,
+            // and drawn smaller than it is such a figure may be refused (X002) with the width
+            // it needs. At its own size and larger it snaps.
+            None => assert!(width < own, "{name} does not snap to {width}:\n{source}"),
+        }
     }
     all
 }

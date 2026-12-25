@@ -630,27 +630,6 @@ fn after_draws_an_arrow_straight_along_a_row_and_with_one_bend_across_lanes() {
     assert_eq!(routes[1][2].1, middle(three));
 }
 
-#[test]
-fn an_arrow_with_no_way_is_refused_by_name() {
-    // The words of the bar between them stand across every way from the top lane down.
-    let body = "lanes = [\"a\", \"b\", \"c\"]\nx = { from = \"2027-03-01\", to = \"2027-03-28\" }\n\
-                spans = [\n  { id = \"top\", lane = \"a\", label = \"top\", from = \"2027-03-08\", to = \
-                \"2027-03-12\" },\n  { id = \"wall\", lane = \"b\", label = \"wall\", from = \
-                \"2027-03-01\", to = \"2027-03-28\" },\n  { id = \"low\", lane = \"c\", label = \
-                \"low\", from = \"2027-03-15\", to = \"2027-03-20\", after = \"top\" },\n]\n";
-    let outcome = checked(body);
-    assert!(!outcome.report.ok() && outcome.artifact.is_none());
-    let said = said(&outcome);
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(
-        said[0].starts_with(
-            "G018 No way is found for the arrow from 'top' to 'low': the most direct one runs \
-             into 'wall'"
-        ),
-        "{said:?}"
-    );
-}
-
 /// Plans with arrows are drawn, or refused for words or an arrow with no place: never for
 /// anything the checker finds that the stage did not foresee.
 #[test]
@@ -706,9 +685,10 @@ fn any_arrows_are_drawn_or_refused_by_name() {
         }
         crossed += usize::from(said.iter().any(|d| d.starts_with("W001")));
         assert!(
-            said.iter().all(|d| ["G004", "G018", "W001", "W005", "W014"]
-                .iter()
-                .any(|c| d.starts_with(c))),
+            said.iter()
+                .all(|d| ["G004", "G018", "W001", "W005", "W014", "W021"]
+                    .iter()
+                    .any(|c| d.starts_with(c))),
             "{body}: {said:?}"
         );
     }
@@ -729,6 +709,86 @@ fn the_fixture_of_an_arrow_with_no_way_is_refused_once() {
     let outcome = run("g018.toml", fixture.as_bytes(), None, &options);
     let said = said(&outcome);
     assert!(outcome.artifact.is_none());
+    let said: Vec<String> = said
+        .into_iter()
+        .filter(|d| !d.starts_with("W001"))
+        .collect();
     assert_eq!(said.len(), 1, "{said:?}");
-    assert!(said[0].starts_with("G018"), "{said:?}");
+    let start = "G018 No way is found for the arrow from 'i6' to 'i10': the most direct one runs \
+                 into the words of 'i2'";
+    assert!(said[0].starts_with(start), "{said:?}");
+}
+
+#[test]
+fn plans_that_once_ran_an_arrow_through_a_bar_are_drawn() {
+    let fixtures = [
+        include_str!("fixtures/timeline-arrow-by-a-bar.toml"),
+        include_str!("fixtures/timeline-arrow-by-another.toml"),
+    ];
+    for fixture in fixtures {
+        let options = Options {
+            theme: "",
+            want: Want::Svg,
+            geometry: false,
+        };
+        let outcome = run("plan.toml", fixture.as_bytes(), None, &options);
+        assert!(outcome.artifact.is_some(), "{:?}", said(&outcome));
+    }
+}
+
+/// A kit whose neutral line is too pale to be seen, in both themes.
+struct Pale;
+
+impl tympan_engine::KitFiles for Pale {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let kit = "kit = 1\nname = \"pale\"\nextends = \"tympan\"\n\
+                   [theme.light.color.slate]\nline = \"#eceef2\"\n\
+                   [theme.dark.color.slate]\nline = \"#22252c\"\n";
+        (path == "kit.toml").then(|| kit.as_bytes().to_vec())
+    }
+}
+
+#[test]
+fn an_arrow_stands_against_the_paper_as_a_line_must() {
+    let body = format!(
+        "{WEEKS}spans = [\n  {{ id = \"one\", lane = \"a\", label = \"one\", from = \"2027-03-01\", \
+         to = \"2027-03-07\" }},\n  {{ lane = \"a\", label = \"two\", from = \"2027-03-10\", to = \
+         \"2027-03-14\", after = \"one\" }},\n]\n"
+    );
+    let figure = tympan_source::parse("f.toml", source(&body).as_bytes()).expect("parses");
+    let timeline = figure.timeline().expect("a timeline");
+    for theme in ["light", "dark"] {
+        let built_in = tympan_kit::builtin(theme).expect("a kit");
+        let pale = tympan_kit::resolve(&Pale, theme).expect("a kit");
+        let drawn = |kit: &tympan_model::kit::Kit| {
+            let fonts = tympan_text::Fonts::new(&kit.fonts);
+            let placed =
+                tympan_chart::place_timeline(&figure, timeline, kit, &fonts).expect("placed");
+            let mut colors = placed.drawing().ops.iter().filter_map(|op| match &op.kind {
+                OpKind::Route { color, .. } => Some(*color),
+                _ => None,
+            });
+            colors.next().expect("an arrow")
+        };
+        let stands = tympan_model::contrast::ratio(drawn(&built_in), built_in.paper);
+        assert!(stands >= 300, "{theme}: {stands}");
+        // Where no mix of a line with the paper stands, the line is drawn as the kit gives it.
+        assert_eq!(drawn(&pale), pale.neutral.line, "{theme}");
+    }
+}
+
+#[test]
+fn the_fixture_of_an_arrow_of_many_corners_is_drawn_and_warned_of() {
+    let fixture = include_str!("fixtures/w021-arrow-turns-too-often.toml");
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let outcome = run("w021.toml", fixture.as_bytes(), None, &options);
+    let said = said(&outcome);
+    assert!(outcome.artifact.is_some(), "{said:?}");
+    assert_eq!(said.len(), 1, "{said:?}");
+    let start = "W021 The arrow from 'i1' to 'i2' turns 5 corners";
+    assert!(said[0].starts_with(start), "{said:?}");
 }
