@@ -174,10 +174,11 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   iterates a map, so the same source gives the same figure.
 - **Room.** Where an arrow finds no way, first the words beside an item an arrow leaves or comes
   to stand 10 units off it, then the lanes it runs between take more room between rows and above
-  and below them, in two steps; an arrow is never squeezed under its clearance. For an arrow of
-  more than four corners, the words its most direct form runs into are turned to the other side
-  of their item, where they fit, and kept there if the figure's corners go down in all; at most
-  eight such tries.
+  and below them, in two steps; an arrow is never squeezed under its clearance. Where an arrow
+  has more than four corners, the words are first stood off in the same way, which opens the way
+  out between a bar and its words; then the words that such an arrow's most direct form runs
+  into are turned to the other side of their item, where they fit, at most eight times. Each is
+  kept only if the figure's corners go down in all.
 - **Bound.** All the searches of one figure share 8 million lattice states; when they are spent,
   an arrow still without a way is G018, as one that has none. A search looks only at what stands
   within 96 units of its two ends along the axis.
@@ -376,8 +377,8 @@ None.
   third of the items after another; most after one; all after one, a quarter after two). With
   the fixed forms alone 172 of the sparse and 197 of the medium ones were refused;
   with the search 0 and 8, and 43 of the dense.
-  Of the arrows drawn 6.8, 9.0 and 7.8 % turn more than four corners, the mean is 2.1 corners,
-  a plan has 1.2, 6.4 and 11.2 crossings, and no leg lies on a rule. Before the rule about rules
+  Of the arrows drawn 5.5, 8.2 and 7.3 % turn more than four corners, the mean is 2.1 corners,
+  a plan has 1.1, 6.2 and 11.0 crossings, and no leg lies on a rule. Before the rule about rules
   one leg in six did; keeping it off them raised the medium refusals from 6 to 8. Moving one
   date by a day changes about one arrow in six of the plan. A check of 324 arrows takes 4 to
   6 s and of 159 about 3 s on a busy 32-thread machine. A figure drawn smaller than its own

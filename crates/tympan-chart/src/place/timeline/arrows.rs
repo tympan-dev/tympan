@@ -267,6 +267,9 @@ pub(super) fn draw(
     let looks = Looks {
         corners: ways.iter().map(corners).sum(),
         in_the_way,
+        long: ways.iter().any(|way| corners(way) > MANY),
+        room: Vec::new(),
+        apart: false,
     };
 
     let trunks = shared(&ways);

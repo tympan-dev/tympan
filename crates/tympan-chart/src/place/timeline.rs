@@ -100,19 +100,48 @@ pub fn place(
     measure: &dyn Measure,
 ) -> Result<Placed, Vec<Diagnostic>> {
     let mut steps = search::STEPS;
-    let (mut best, mut looks) = roomy(figure, timeline, kit, measure, &[], &mut steps)?;
+    let none = vec![0_u8; timeline.lanes.len()];
+    let (mut best, mut looks) = roomy(
+        figure,
+        timeline,
+        kit,
+        measure,
+        (&none, &[], false),
+        &mut steps,
+    )?;
+    // A plan with an arrow of many corners is placed again with the words standing off where the
+    // arrows leave and arrive, which opens the way out between a bar and its words, and stays so
+    // only if its arrows then turn fewer corners in all. Trying again costs as much as the
+    // first time did: it stops with half the searching left.
+    if looks.long && !looks.apart && steps > search::STEPS >> 1 {
+        let from = (looks.room.clone(), true);
+        match roomy(
+            figure,
+            timeline,
+            kit,
+            measure,
+            (&from.0, &[], from.1),
+            &mut steps,
+        ) {
+            Ok((placed, again)) if again.corners < looks.corners => {
+                (best, looks) = (placed, again);
+            }
+            _ => {}
+        }
+    }
     // Words an arrow goes round try their other side, one item after another, and stay there
     // only if the plan's arrows then turn fewer corners in all.
     let mut turned: Vec<usize> = Vec::new();
     let mut tried: Vec<usize> = Vec::new();
-    // Trying again costs as much as the first time did: it stops with half the searching left.
     while tried.len() < MOST_TURNED && steps > search::STEPS >> 1 {
         let Some(&item) = looks.in_the_way.iter().find(|n| !tried.contains(n)) else {
             break;
         };
         tried.push(item);
         turned.push(item);
-        match roomy(figure, timeline, kit, measure, &turned, &mut steps) {
+        let room = looks.room.clone();
+        let from = (&room[..], &turned[..], looks.apart);
+        match roomy(figure, timeline, kit, measure, from, &mut steps) {
             Ok((placed, again)) if again.corners < looks.corners => {
                 (best, looks) = (placed, again);
             }
@@ -124,19 +153,19 @@ pub fn place(
     Ok(best)
 }
 
-/// The plan placed with as much room in each lane as its arrows need, the words of the items in
-/// `turned` on the left where they fit there.
+/// The plan placed with as much room in each lane as its arrows need, and no less than `from`
+/// gives; the words of the items in `turned` on the left where they fit there.
 fn roomy(
     figure: &Figure,
     timeline: &Timeline,
     kit: &Kit,
     measure: &dyn Measure,
-    turned: &[usize],
+    (from, turned, apart): (&[u8], &[usize], bool),
     steps: &mut usize,
 ) -> Result<(Placed, Looks), Vec<Diagnostic>> {
-    let mut room = vec![0_u8; timeline.lanes.len()];
+    let mut room = from.to_vec();
     // Words stand as near their items as they can until an arrow finds no way.
-    let mut apart = false;
+    let mut apart = apart;
     loop {
         let failed = match placed(
             figure,
@@ -174,6 +203,11 @@ struct Looks {
     corners: usize,
     /// The items whose words stand where an arrow of many corners would have gone.
     in_the_way: Vec<usize>,
+    /// Whether an arrow has too many corners.
+    long: bool,
+    /// The room of each lane, and whether words stood off their items.
+    room: Vec<u8>,
+    apart: bool,
 }
 
 /// Why a plan was not placed, and the lanes between which its arrows found no way.
@@ -724,7 +758,7 @@ fn placed(
     let mut rules: Vec<i32> = vec![down(top).saturating_add(U >> 1), bottom];
     let between = lanes.iter().skip(1);
     rules.extend(between.map(|lane| down(lane.top).saturating_add(U >> 1)));
-    let (edges, looks) = arrows::draw(
+    let (edges, mut looks) = arrows::draw(
         &mut sheet,
         figure,
         timeline,
@@ -743,6 +777,7 @@ fn placed(
             why: lost.into_iter().map(|l| l.why).collect(),
         }
     })?;
+    (looks.room, looks.apart) = (room.to_vec(), apart);
 
     // Gridlines run behind the bars and break only for words that stand on them. A bar with
     // words in it takes a line up to its edge and hides it: what is under it is not drawn, so
