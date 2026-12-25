@@ -1,0 +1,35 @@
+# A figure built up in five steps: `reveal` is the frame a box or an edge first appears in.
+[figure]
+title = "How a loaf is made"
+alt = "Dough is mixed, proved and baked; a baked loaf is sold, and stale ones come back as crumbs."
+areas = "mix prove bake shop"
+
+[box.mix]
+label = "Mix"
+[box.prove]
+label = "Prove"
+reveal = 2
+[box.bake]
+label = "Bake"
+color = "orange"
+reveal = 3
+[box.shop]
+label = "Shop"
+color = "blue"
+reveal = 4
+
+[[edge]]
+from = "mix"
+to = "prove"
+[[edge]]
+from = "prove"
+to = "bake"
+[[edge]]
+from = "bake"
+to = "shop"
+[[edge]]
+from = "shop"
+to = "mix"
+label = "stale loaves, as crumbs"
+lane = "below"
+reveal = 5

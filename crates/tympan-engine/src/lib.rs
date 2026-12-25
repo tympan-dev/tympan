@@ -19,6 +19,7 @@ mod detour;
 pub mod embed;
 pub mod findings;
 pub mod fixes;
+mod frames;
 mod gaps;
 pub mod kitcheck;
 mod kits;

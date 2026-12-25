@@ -619,3 +619,21 @@ fn an_accepted_warning_passes_deny_warnings_until_it_goes_away() {
         assert!(out.starts_with(first), "{out}");
     }
 }
+
+/// `check` says how many frames a figure with `reveal` has.
+#[test]
+fn check_says_how_many_frames() {
+    let dir = scratch("frames");
+    fs::write(
+        dir.join("f.toml"),
+        include_str!("../../../examples/frames.toml"),
+    )
+    .unwrap();
+    let (status, out) = tympan(&dir, &["check", "f.toml", "--format", "text"]);
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(status, 0, "{out}");
+    assert!(
+        out.starts_with("f.toml: ok, 0 error(s), 0 warning(s), 5 frame(s), canvas "),
+        "{out}"
+    );
+}
