@@ -1,7 +1,7 @@
 //! The PNG writer on small drawings made by hand: solid rules, concentric bends, symmetric
 //! arrowheads, the limits.
 
-use tympan_export::{ExportError, per_metre, png, png_at, size, snapped};
+use tympan_export::{ExportError, per_metre, png, png_at, png_bare, size, snapped};
 use tympan_model::drawing::{Drawing, Op, OpKind, Stem};
 use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::{Rgb8, Stroke};
@@ -55,7 +55,14 @@ fn drawing(width: i32, height: i32, ops: Vec<OpKind>) -> Drawing {
         width,
         height,
         background: PAPER,
-        ops: ops.into_iter().map(|kind| Op { item: 0, kind }).collect(),
+        ops: ops
+            .into_iter()
+            .map(|kind| Op {
+                item: 0,
+                parts: false,
+                kind,
+            })
+            .collect(),
     }
 }
 
@@ -445,6 +452,95 @@ fn a_stem_changes_colour_with_no_seam() {
                 let at = image.at(usize::try_from(x).unwrap(), usize::try_from(y).unwrap());
                 assert_eq!(at, want, "{pixels}: ({x}, {y})");
             }
+        }
+    }
+}
+
+/// The pixels of a picture without its paper.
+fn clear(px: &Drawing) -> (usize, Vec<[u8; 4]>) {
+    let bytes = png_bare(px, &NoText, None).unwrap();
+    let mut reader = png::Decoder::new(std::io::Cursor::new(&bytes[..]))
+        .read_info()
+        .unwrap();
+    let mut data = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut data).unwrap();
+    assert_eq!(info.color_type, png::ColorType::Rgba);
+    (info.width as usize, data.as_chunks::<4>().0.to_vec())
+}
+
+#[test]
+fn without_the_paper_an_edge_keeps_its_colour_and_its_coverage() {
+    let rule = |x0: i32, x1: i32, color| OpKind::Polygon {
+        points: vec![
+            Point { x: x0, y: 0 },
+            Point { x: x1, y: 0 },
+            Point { x: x1, y: PX },
+            Point { x: x0, y: PX },
+        ],
+        fill: color,
+    };
+    // A quarter of a pixel, two whole ones and a half: then the second colour from the middle
+    // of one that is whole to the middle of one that is half.
+    let ink = rule(PX * 3 / 4, PX * 7 / 2, INK);
+    let (_, row) = clear(&drawing(6 * PX, PX, vec![ink.clone()]));
+    let of = |a: u8| [INK.r, INK.g, INK.b, a];
+    let paper = [PAPER.r, PAPER.g, PAPER.b, 0];
+    assert_eq!(row, [of(63), of(255), of(255), of(127), paper, paper]);
+
+    let over = rule(PX * 5 / 2, PX * 4, FILL);
+    let (_, row) = clear(&drawing(6 * PX, PX, vec![ink, over]));
+    let opaque = |x: usize| row[x][3];
+    assert_eq!((opaque(2), opaque(3), opaque(4)), (255, 255, 0));
+    assert_eq!(row[3][..3], [FILL.r, FILL.g, FILL.b]);
+}
+
+/// Paper that parts takes away what is under it; without the flag it is paint like any other.
+#[test]
+fn what_parts_is_cut_out_and_not_painted() {
+    let dot = |radius: i32, color| OpKind::Dot {
+        centre: Point {
+            x: 10 * PX,
+            y: 10 * PX,
+        },
+        radius: radius * PX,
+        color,
+        group: 0,
+    };
+    let ground = OpKind::Rect {
+        rect: Rect {
+            x0: 0,
+            y0: 0,
+            x1: 10 * PX,
+            y1: 20 * PX,
+        },
+        radius: 0,
+        fill: Some(FILL),
+        stroke: None,
+    };
+    let mut parted = drawing(20 * PX, 20 * PX, vec![ground, dot(8, PAPER), dot(4, INK)]);
+    let at = |(wide, all): &(usize, Vec<[u8; 4]>), x: usize| all[10 * wide + x];
+    // Beside the point on the left, where there is something under it, and on the right.
+    let painted = clear(&parted);
+    assert_eq!([at(&painted, 4)[3], at(&painted, 15)[3]], [255, 255]);
+    let opaque = drawn(&parted);
+    parted.ops[1].parts = true;
+    let cut = clear(&parted);
+    assert_eq!([at(&cut, 4)[3], at(&cut, 15)[3]], [0, 0]);
+    assert_eq!(at(&cut, 1), [FILL.r, FILL.g, FILL.b, 255]);
+    assert_eq!(at(&cut, 10), [INK.r, INK.g, INK.b, 255]);
+    // With the paper it is painted, whatever it is for.
+    assert_eq!(drawn(&parted).data, opaque.data);
+    // Over the paper the two are one picture, but for rounding.
+    for (n, [r, g, b, a]) in cut.1.iter().enumerate() {
+        let want = opaque.at(n % 20, n / 20);
+        for (c, paper, w) in [
+            (r, PAPER.r, want.r),
+            (g, PAPER.g, want.g),
+            (b, PAPER.b, want.b),
+        ] {
+            let mixed = u32::from(*c) * u32::from(*a) + u32::from(paper) * u32::from(255 - a);
+            let seen = u8::try_from((mixed + 127) / 255).unwrap();
+            assert!(seen.abs_diff(w) <= 2, "{n}: {seen} and {w}");
         }
     }
 }

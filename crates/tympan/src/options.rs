@@ -18,6 +18,7 @@ pub enum Flag {
     Scale,
     SnapWidth,
     Themes,
+    Transparent,
 }
 
 /// One option of a command.
@@ -135,6 +136,13 @@ const THEMES: Opt = opt(
     "render: a file to each theme, as OUT.light.svg",
 );
 
+const TRANSPARENT: Opt = opt(
+    Flag::Transparent,
+    "--transparent",
+    "",
+    "svg, png: leave the theme's paper out",
+);
+
 const JUDGED: [&str; 3] = [
     "the figure passed",
     "it has findings",
@@ -167,6 +175,7 @@ pub const RENDER: Cmd = Cmd {
         SCALE,
         SNAP_WIDTH,
         THEMES,
+        TRANSPARENT,
     ],
     example: "render figure.toml -o figure.png --width 830",
     exit: JUDGED,
@@ -480,7 +489,7 @@ mod tests {
                     Flag::Before => "old.toml",
                     Flag::Width | Flag::Scale | Flag::SnapWidth => "2",
                     Flag::Themes => "light,dark",
-                    Flag::Geometry | Flag::Plan | Flag::DenyWarnings => "",
+                    Flag::Transparent | Flag::Geometry | Flag::Plan | Flag::DenyWarnings => "",
                 };
                 let mut without = vec![command.name, "a.toml"];
                 if command.name == RENDER.name && option.flag != Flag::Out {

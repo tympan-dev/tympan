@@ -184,7 +184,7 @@ impl Look {
         let line = reach.saturating_add(U);
         let clear = self.axis.saturating_sub(centre.y).saturating_abs() > line;
         if self.ring > 0 && clear {
-            sheet.draw(OpKind::Dot {
+            sheet.part(OpKind::Dot {
                 centre,
                 radius: reach,
                 color: paper,

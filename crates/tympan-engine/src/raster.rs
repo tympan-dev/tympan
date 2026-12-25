@@ -9,7 +9,7 @@
 //! [export RFC, "Snapping"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#snapping
 
 use tympan_export::{
-    ExportError, PngOptions, Step, gif, per_metre, png_at, size, snapped, snapped_scene,
+    ExportError, PngOptions, Step, gif, per_metre, png_at, png_bare, size, snapped, snapped_scene,
 };
 use tympan_kernel::geom::{gap_x, gap_y, intersects};
 use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
@@ -108,12 +108,13 @@ fn density(figure: &Figure, placed: &Placed, pixels: i32) -> u32 {
 pub(crate) fn raster(
     figure: &Figure,
     placed: &Placed,
-    snapped: &Snapped,
+    (snapped, paper): (&Snapped, bool),
     fonts: &Fonts,
 ) -> Result<Vec<u8>, Vec<Diagnostic>> {
+    let write = if paper { png_at } else { png_bare };
     let pixels = snapped.size.width.0.checked_div(ONE).unwrap_or(0);
     let density = density(figure, placed, pixels);
-    png_at(&snapped.drawing, fonts, Some(density)).map_err(|error| {
+    write(&snapped.drawing, fonts, Some(density)).map_err(|error| {
         let message = format!("The PNG could not be written: {error}.");
         vec![internal(figure, message)]
     })
@@ -899,6 +900,7 @@ most = [10, 20, 20, 20, 20]
             background: Rgb8 { r: 0, g: 0, b: 0 },
             ops: vec![Op {
                 item: 0,
+                parts: false,
                 kind: OpKind::Symbol {
                     origin: Point { x: 0, y: 0 },
                     shapes: vec![Shape {
@@ -935,6 +937,7 @@ most = [10, 20, 20, 20, 20]
         let found = |inner: Rect, radius: i32| {
             let op = |item, rect, radius| Op {
                 item,
+                parts: false,
                 kind: OpKind::Rect {
                     rect,
                     radius,
@@ -994,6 +997,7 @@ most = [10, 20, 20, 20, 20]
                 ops: vec![
                     Op {
                         item: 0,
+                        parts: false,
                         kind: OpKind::Rect {
                             rect: frame,
                             radius: 40 * 1024,
@@ -1001,7 +1005,11 @@ most = [10, 20, 20, 20, 20]
                             stroke: None,
                         },
                     },
-                    Op { item: 1, kind },
+                    Op {
+                        item: 1,
+                        parts: false,
+                        kind,
+                    },
                 ],
             };
             meets::corners(&scene, &drawing)

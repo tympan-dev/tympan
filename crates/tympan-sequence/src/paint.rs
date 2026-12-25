@@ -135,6 +135,7 @@ impl Sheet<'_> {
         for (line, origin) in set {
             self.ops.push(Op {
                 item,
+                parts: false,
                 kind: OpKind::Glyphs {
                     line,
                     origin,
@@ -175,6 +176,7 @@ impl Sheet<'_> {
         );
         self.ops.push(Op {
             item,
+            parts: false,
             kind: OpKind::Rect {
                 rect,
                 radius: head.style.radius,
@@ -215,6 +217,7 @@ impl Sheet<'_> {
             let shapes = symbol.painted(head.color, self.kit.paper, self.kit.ink);
             self.ops.push(Op {
                 item: mark,
+                parts: false,
                 kind: OpKind::Symbol { origin, shapes },
             });
         }
@@ -277,6 +280,7 @@ impl Sheet<'_> {
         let width = self.kit.edge.stroke;
         self.ops.push(Op {
             item: holder,
+            parts: false,
             kind: OpKind::Route {
                 points,
                 radius,
@@ -324,7 +328,11 @@ impl Sheet<'_> {
                 fill: color,
             }
         };
-        self.ops.push(Op { item: holder, kind });
+        self.ops.push(Op {
+            item: holder,
+            parts: false,
+            kind,
+        });
     }
 
     /// Where the line of an arrow stops short of its tip.
@@ -485,6 +493,7 @@ impl Sheet<'_> {
     ) {
         self.ops.push(Op {
             item,
+            parts: false,
             kind: OpKind::Rule {
                 from,
                 to,
@@ -558,7 +567,7 @@ impl Sheet<'_> {
                         x1: add(x1, PASS),
                         y1: add(y, PASS),
                     };
-                    self.rect(item, rect, 0, Some(self.kit.paper), None);
+                    self.part(item, rect);
                 }
             }
             // A bar runs on behind a note, and stops short of a frame's words. Where it is cut it
@@ -595,11 +604,11 @@ impl Sheet<'_> {
                     let paper = |y0, y1| Rect { x0, y0, x1, y1 };
                     if open_top && top == above {
                         let over = paper(rect.y0, top);
-                        self.rect(item, over, 0, Some(self.kit.paper), None);
+                        self.part(item, over);
                     }
                     if open_bottom && bottom == below {
                         let over = paper(bottom, rect.y1);
-                        self.rect(item, over, 0, Some(self.kit.paper), None);
+                        self.part(item, over);
                     }
                 }
             }
@@ -616,11 +625,26 @@ impl Sheet<'_> {
     ) {
         self.ops.push(Op {
             item,
+            parts: false,
             kind: OpKind::Rect {
                 rect,
                 radius,
                 fill,
                 stroke,
+            },
+        });
+    }
+
+    /// Paper that parts what is under it from what is drawn next.
+    fn part(&mut self, item: usize, rect: Rect) {
+        self.ops.push(Op {
+            item,
+            parts: true,
+            kind: OpKind::Rect {
+                rect,
+                radius: 0,
+                fill: Some(self.kit.paper),
+                stroke: None,
             },
         });
     }

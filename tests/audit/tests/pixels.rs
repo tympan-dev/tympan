@@ -374,6 +374,7 @@ pub fn alone(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<Stri
             background: NOTHING,
             ops: vec![Op {
                 item: op.item,
+                parts: false,
                 kind: zoomed(op, from, fonts),
             }],
         };
@@ -571,6 +572,7 @@ fn words(name: &str, on_grid: &Drawing, scene: &Scene, fonts: &Fonts, faults: &m
             background: NOTHING,
             ops: vec![Op {
                 item: op.item,
+                parts: false,
                 kind: OpKind::Glyphs {
                     line: line.clone(),
                     origin: Point {
@@ -647,6 +649,7 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
         })
         .map(|op| Op {
             item: op.item,
+            parts: false,
             kind: zoomed(op, (0, 0), fonts),
         })
         .collect();

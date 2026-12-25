@@ -9,7 +9,8 @@ use std::collections::BTreeSet;
 use svg_support::*;
 use tympan_export::{SvgError, SvgOptions, decimal, svg};
 use tympan_model::drawing::{Drawing, Op, OpKind};
-use tympan_model::kit::FontId;
+use tympan_model::geom::Point;
+use tympan_model::kit::{FontId, Rgb8};
 use tympan_model::text::{FontInstance, Part};
 
 fn golden(name: &str, drawing: &Drawing) {
@@ -159,6 +160,7 @@ fn words_are_escaped() {
         title: hostile,
         desc: hostile,
         id_prefix: "\"/><script>",
+        paper: true,
     };
     let written = String::from_utf8(svg(&everything(), &Blocks, &options).unwrap()).unwrap();
     assert!(!written.contains("<script"));
@@ -234,4 +236,51 @@ fn the_xml_reader_refuses_broken_documents() {
     ] {
         assert!(parse(broken).is_err(), "{broken}");
     }
+}
+
+/// Without the paper an entry is drawn through a mask only where a later one parts it.
+#[test]
+fn what_parts_is_a_mask_on_what_lies_under_it() {
+    let dot = |x: i32, radius: i32, parts| Op {
+        item: 0,
+        parts,
+        kind: OpKind::Dot {
+            centre: Point {
+                x: x * U,
+                y: 20 * U,
+            },
+            radius: radius * U,
+            color: Rgb8 { r: 1, g: 2, b: 3 },
+            group: 0,
+        },
+    };
+    let whole = drawing(vec![
+        dot(20, 6, false),
+        dot(80, 6, false),
+        dot(28, 8, true),
+        dot(28, 6, false),
+    ]);
+    let bare = SvgOptions {
+        paper: false,
+        ..options("t1")
+    };
+    let written = |d: &Drawing| String::from_utf8(svg(d, &Blocks, &bare).unwrap()).unwrap();
+    let text = written(&whole);
+    parse(&text).unwrap();
+    assert_eq!(text.matches("<mask ").count(), 1);
+    assert!(text.contains(
+        "<rect width=\"320\" height=\"248\" fill=\"#ffffff\"/>\n\
+         <circle cx=\"28\" cy=\"20\" r=\"8\" fill=\"#000000\"/>\n</mask>"
+    ));
+    let (_, body) = text.split_once("</defs>").unwrap();
+    assert_eq!(
+        body,
+        "\n<g mask=\"url(#t1-m0)\">\n\
+         <circle cx=\"20\" cy=\"20\" r=\"6\" fill=\"#010203\"/>\n</g>\n\
+         <circle cx=\"80\" cy=\"20\" r=\"6\" fill=\"#010203\"/>\n\
+         <circle cx=\"28\" cy=\"20\" r=\"6\" fill=\"#010203\"/>\n</svg>\n"
+    );
+    // With the paper the parting is painted, and a drawing without one never has a mask.
+    assert_eq!(write(&whole).matches("<circle").count(), 4);
+    assert!(!written(&everything()).contains("mask"));
 }

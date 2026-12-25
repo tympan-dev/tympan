@@ -245,6 +245,7 @@ impl Sheet<'_> {
         });
         self.ops.push(Op {
             item,
+            parts: false,
             kind: OpKind::Glyphs {
                 line: set.line,
                 origin,
@@ -322,7 +323,20 @@ impl Sheet<'_> {
 
     fn draw(&mut self, kind: OpKind) {
         // Every line and point belongs to the chart's box, item 0.
-        self.ops.push(Op { item: 0, kind });
+        self.ops.push(Op {
+            item: 0,
+            parts: false,
+            kind,
+        });
+    }
+
+    /// Draws paper that parts what is under it from what is drawn next.
+    fn part(&mut self, kind: OpKind) {
+        self.ops.push(Op {
+            item: 0,
+            parts: true,
+            kind,
+        });
     }
 
     /// Light lines at `heights`, under everything else and broken where a label stands. They
@@ -2356,7 +2370,7 @@ fn drawn(
         let y = place_y(level.y.value.parts());
         if stacked {
             // Any hue may be under it: paper on both sides keeps it apart from all of them.
-            sheet.draw(OpKind::Rule {
+            sheet.part(OpKind::Rule {
                 from: Point { x: x0, y },
                 to: Point { x: x1, y },
                 width: 2 * LEVEL,
