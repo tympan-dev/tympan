@@ -23,6 +23,9 @@ on Linux x86_64 only.
   them in `counts.excused`; the text reports say it too. Both keys are always there, in
   `tympan.report/v1` and in the counts of the Markdown report
   ([#319](https://github.com/tympan-dev/tympan/issues/319)).
+- A kit in Arimo, `kits/arimo`, for a figure drawn again in another app from its plan: Arimo has the
+  widths of Arial and Liberation Sans, so words take the same room there. It is in the repository,
+  not in the binary ([#295](https://github.com/tympan-dev/tympan/issues/295)).
 
 ### Changed
 
@@ -33,6 +36,11 @@ on Linux x86_64 only.
   with the same ends is `desk>shelf~2`, and only such an id is `positional` in the plan. An
   `[[allow]]` that names an edge as `edge[3]` is refused (S029) with a tried fix that writes the
   id ([#318](https://github.com/tympan-dev/tympan/issues/318)).
+
+### Fixed
+
+- Under a kit with arrowheads wider than a route's distance from its boxes, a route no longer turns
+  where its own head lies over it ([#305](https://github.com/tympan-dev/tympan/issues/305)).
 
 ## [0.2.1]
 
@@ -45,9 +53,6 @@ checked in full. What it does and does not do is in the [release notes](docs/rel
   ([#324](https://github.com/tympan-dev/tympan/issues/324)).
 - `tympan guide recipes`: swimlanes, a box that stands out, a heading that keeps its case and an
   animated GIF ([#325](https://github.com/tympan-dev/tympan/issues/325)).
-- A kit in Arimo, `kits/arimo`, for a figure drawn again in another app from its plan: Arimo has the
-  widths of Arial and Liberation Sans, so words take the same room there. It is in the repository,
-  not in the binary ([#295](https://github.com/tympan-dev/tympan/issues/295)).
 - `tympan render --transparent` leaves the theme's paper out of an SVG or a PNG, for a picture on a
   slide or a page of its own colour. The figure is drawn, checked and coloured for its theme as
   before, and the report's entry for the file says `"paper": "none"` with the `theme_paper` its
@@ -63,6 +68,9 @@ checked in full. What it does and does not do is in the [release notes](docs/rel
   a wider 8 in 10: drawn widest first, each a step deeper in one hue. Ranges that cross are still
   refused, now with the row, and W020 tells of one among them that has no name
   ([#284](https://github.com/tympan-dev/tympan/issues/284)).
+
+### Fixed
+
 - A chart takes `[figure] target`, as a diagram does, and is judged against it: W014 or G011 where
   its type is too small there, with a tried `size` that fits where one does
   ([#323](https://github.com/tympan-dev/tympan/issues/323)).
