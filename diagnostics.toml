@@ -172,7 +172,7 @@ description = "A colour of a kit or of [colors] is neither #RRGGBB nor oklch(L C
 [K005]
 slug = "unsupported-kit-version"
 severity = "error"
-description = "The kit file is not a kit this Tympan reads: a TOML syntax error, an unknown key, a wrong type, a missing key, a length that is not exact, or a version other than 1. Correct kit.toml as the message says."
+description = "The kit file is not a kit this Tympan reads: a TOML syntax error, an unknown key, a wrong type, a missing key, a length that is not exact, or a version other than 1. Correct kit.toml as the message says. A font without its sha256 is told the digest and offered it."
 
 [K006]
 slug = "unknown-theme"

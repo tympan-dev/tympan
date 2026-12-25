@@ -113,7 +113,7 @@ Unknown keys and tables are faults. "Req." means that a kit without `extends` mu
 | Key | Type | Req. | Meaning |
 |---|---|---|---|
 | `file` | path | yes | A TrueType or OpenType font in the kit |
-| `sha256` | 64 hex digits | yes | Of the file; a mismatch is K002 |
+| `sha256` | 64 hex digits | yes | Of the file; a mismatch is K002. Left out, it is K005, which says the file's digest and offers it as a tried fix |
 
 ### `[math]`
 
