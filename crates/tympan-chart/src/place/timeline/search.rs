@@ -250,6 +250,23 @@ fn one(
             block(head, (margin, margin));
         }
     }
+    // Nothing runs outside the plot.
+    let plot = shape.plot;
+    let far = 1 << 24;
+    for outside in [
+        (i32::MIN, i32::MIN, plot.x0, i32::MAX),
+        (plot.x1, i32::MIN, i32::MAX, i32::MAX),
+        (i32::MIN, i32::MIN, i32::MAX, plot.y0),
+        (i32::MIN, plot.y1, i32::MAX, i32::MAX),
+    ] {
+        let wide = |v: i32| i64::from(v.clamp(-far, far));
+        ground.obstacles.push((
+            wide(outside.0),
+            wide(outside.1),
+            wide(outside.2),
+            wide(outside.3),
+        ));
+    }
     for way in others {
         for leg in way.points.windows(2) {
             let [p, q] = leg else { continue };

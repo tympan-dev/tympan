@@ -30,6 +30,7 @@
 pub mod border;
 pub mod chart;
 pub mod cloud;
+pub mod contrast;
 pub mod diag;
 pub mod drawing;
 pub mod figure;

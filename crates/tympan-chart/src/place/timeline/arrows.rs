@@ -4,12 +4,13 @@
 //! form, so that a plain plan looks plain and the same plan gives the same arrows.
 
 use tympan_kernel::{Edge, Item, Role};
+use tympan_model::contrast::ratio;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Op, OpKind, bends};
 use tympan_model::figure::Figure;
 use tympan_model::geom::{Point, Rect};
 use tympan_model::id::{ChartPart, ItemRef};
-use tympan_model::kit::Kit;
+use tympan_model::kit::{Kit, Rgb8};
 use tympan_model::timeline::Timeline;
 
 use super::super::{Sheet, U, mix, up};
@@ -32,6 +33,8 @@ const ROUNDS: u32 = 4;
 /// The paper between an arrow's corners or head and what they pass: a unit, as the check asks,
 /// and one more for what snapping to pixels moves.
 const CLOSE: i32 = 2 * U;
+/// What a line needs against the paper, in hundredths of a ratio to 1.
+const LINE_CONTRAST: u64 = 300;
 /// The head of an edge that states none.
 const HEAD: (i32, i32) = (6 * U, 6 * U);
 
@@ -66,6 +69,9 @@ pub(super) struct Shape {
     pub last: i32,
     /// The usual radius of a corner.
     pub corner: i32,
+    /// Where an arrow may run: from the axis's beginning to the chart's edge, between the
+    /// first lane and the axis.
+    pub plot: Rect,
 }
 
 /// An arrow to be drawn.
@@ -172,7 +178,7 @@ pub(super) fn draw(
     figure: &Figure,
     timeline: &Timeline,
     kit: &Kit,
-    ends: &[Option<End>],
+    (ends, plot): (&[Option<End>], Rect),
 ) -> Result<Vec<Edge>, Vec<Lost>> {
     let width = kit.timeline.arrow;
     // Four fifths of a diagram's head, its width an even number of units so that the tip is
@@ -187,6 +193,7 @@ pub(super) fn draw(
         air: AIR,
         last: length.saturating_add(CROSSED),
         corner: kit.edge.corner,
+        plot,
     };
     let all: Vec<Wanted> = timeline
         .arrows()
@@ -232,7 +239,7 @@ pub(super) fn draw(
 
     let trunks = shared(&ways);
     // Lighter than a line of a diagram: the bars are what is read, the arrows their order.
-    let color = mix(kit.paper, kit.neutral.line, 70);
+    let color = legible(kit.paper, kit.neutral.line);
     let mut edges = Vec::new();
     for (n, way) in ways.iter().enumerate() {
         let (Some(&Some(a)), Some(&Some(b))) = (ends.get(way.from), ends.get(way.to)) else {
@@ -352,6 +359,15 @@ fn rounds(path: &[Point], shape: Shape) -> Vec<Rect> {
     let radius = radius(&drawn, shape.corner);
     let all = bends(&drawn, radius, shape.width).into_iter().flatten();
     all.map(|bend| bend.ink).collect()
+}
+
+/// The line's colour: the lightest mix of the neutral line and the paper, from seven tenths of
+/// the line up, that stands against the paper as a line must, and else the line itself.
+fn legible(paper: Rgb8, line: Rgb8) -> Rgb8 {
+    (70..100)
+        .map(|percent| mix(paper, line, percent))
+        .find(|&color| ratio(color, paper) >= LINE_CONTRAST)
+        .unwrap_or(line)
 }
 
 /// Four fifths of a length, to the next whole unit.

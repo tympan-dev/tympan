@@ -640,7 +640,13 @@ fn placed(
             *slot = Some(arrows::End { index, rect, point });
         }
     }
-    let edges = arrows::draw(&mut sheet, figure, timeline, kit, &ends).map_err(|lost| {
+    let plot = Rect {
+        x0: start,
+        y0: top,
+        x1: right,
+        y1: bottom,
+    };
+    let edges = arrows::draw(&mut sheet, figure, timeline, kit, (&ends, plot)).map_err(|lost| {
         let lane = |n: usize| timeline.items.get(n).map_or(0, |i| i.lane);
         let between = |l: &arrows::Lost| {
             let (a, b) = (lane(l.from), lane(l.to));

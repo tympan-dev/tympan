@@ -5,6 +5,7 @@
 //! [diagnostics RFC, "Diagnostic codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#diagnostic-codes
 
 use std::collections::BTreeSet;
+pub(crate) use tympan_model::contrast::ratio;
 
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Op, OpKind, area_outline};
@@ -15,58 +16,11 @@ use tympan_model::kit::Rgb8;
 use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 
-/// Each value of an sRGB channel made linear, in hundred thousandths.
-const LINEAR: [u32; 256] = [
-    0, 30, 61, 91, 121, 152, 182, 212, 243, 273, 304, 335, 368, 402, 439, 478, 518, 561, 605, 651,
-    700, 750, 802, 857, 913, 972, 1033, 1096, 1161, 1229, 1298, 1370, 1444, 1521, 1600, 1681, 1764,
-    1850, 1938, 2029, 2122, 2217, 2315, 2416, 2519, 2624, 2732, 2843, 2956, 3071, 3190, 3310, 3434,
-    3560, 3689, 3820, 3955, 4092, 4231, 4374, 4519, 4667, 4817, 4971, 5127, 5286, 5448, 5613, 5781,
-    5951, 6125, 6301, 6480, 6663, 6848, 7036, 7227, 7421, 7619, 7819, 8022, 8228, 8438, 8650, 8866,
-    9084, 9306, 9531, 9759, 9990, 10224, 10462, 10702, 10946, 11193, 11444, 11697, 11954, 12214,
-    12477, 12744, 13014, 13287, 13563, 13843, 14126, 14413, 14703, 14996, 15293, 15593, 15896,
-    16203, 16513, 16827, 17144, 17465, 17789, 18116, 18447, 18782, 19120, 19462, 19807, 20156,
-    20508, 20864, 21223, 21586, 21953, 22323, 22697, 23074, 23455, 23840, 24228, 24620, 25016,
-    25415, 25818, 26225, 26636, 27050, 27468, 27889, 28315, 28744, 29177, 29614, 30054, 30499,
-    30947, 31399, 31855, 32314, 32778, 33245, 33716, 34191, 34670, 35153, 35640, 36131, 36625,
-    37124, 37626, 38133, 38643, 39157, 39676, 40198, 40724, 41254, 41789, 42327, 42869, 43415,
-    43966, 44520, 45079, 45641, 46208, 46778, 47353, 47932, 48515, 49102, 49693, 50289, 50888,
-    51492, 52100, 52712, 53328, 53948, 54572, 55201, 55834, 56471, 57112, 57758, 58408, 59062,
-    59720, 60383, 61050, 61721, 62396, 63076, 63760, 64448, 65141, 65837, 66539, 67244, 67954,
-    68669, 69387, 70110, 70838, 71569, 72306, 73046, 73791, 74540, 75294, 76052, 76815, 77582,
-    78354, 79130, 79910, 80695, 81485, 82279, 83077, 83880, 84687, 85499, 86316, 87137, 87962,
-    88792, 89627, 90466, 91310, 92158, 93011, 93869, 94731, 95597, 96469, 97345, 98225, 99110,
-    100000,
-];
-
 /// Text this high, in sub-units, is large: it needs 3 to 1 and smaller text 4.5 to 1.
 pub(crate) const LARGE: i32 = 24 * 1024;
 
 /// The most W002 diagnostics of one theme.
 const SHOWN: usize = 6;
-
-/// 0.05 in the units of [`luminance`].
-const FLARE: u64 = 50_000_000;
-
-/// The relative luminance in thousand millionths.
-fn luminance(c: Rgb8) -> u64 {
-    let part = |v: u8, weight: u64| {
-        let linear = LINEAR.get(usize::from(v)).copied().unwrap_or_default();
-        u64::from(linear).saturating_mul(weight)
-    };
-    part(c.r, 2126)
-        .saturating_add(part(c.g, 7152))
-        .saturating_add(part(c.b, 722))
-}
-
-/// The contrast ratio of two colours in hundredths, rounded down.
-pub(crate) fn ratio(a: Rgb8, b: Rgb8) -> u64 {
-    let (a, b) = (luminance(a), luminance(b));
-    let (light, dark) = (a.max(b), a.min(b));
-    let light = light.saturating_add(FLARE).saturating_mul(100);
-    light
-        .checked_div(dark.saturating_add(FLARE))
-        .unwrap_or_default()
-}
 
 /// Whether a point is inside a closed outline: a level ray from it crosses the outline an odd
 /// number of times.
