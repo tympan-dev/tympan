@@ -538,3 +538,33 @@ fn the_text_report_says_what_was_excused() {
         "{said}"
     );
 }
+
+/// A figure with a meant crossing passes `--deny-warnings`, says so, and fails again when the
+/// crossing goes away.
+#[test]
+fn an_accepted_warning_passes_deny_warnings_until_it_goes_away() {
+    let dir = scratch("accepted");
+    let source = include_str!("../../tympan-engine/tests/fixtures/accept/w001.toml");
+    let (without, _) = source.split_once("[[allow]]").unwrap();
+    let parted = source.replace("oven   mixer", "mixer  oven");
+    let arguments = ["check", "f.toml", "--deny-warnings", "--format", "text"];
+    for (figure, status, first) in [
+        (
+            source,
+            0,
+            "f.toml: ok, 0 error(s), 0 warning(s), 1 excused, ",
+        ),
+        (without, 1, "f.toml: ok, 0 error(s), 1 warning(s), "),
+        (
+            parted.as_str(),
+            1,
+            "f.toml: failed, 1 error(s), 0 warning(s), ",
+        ),
+    ] {
+        fs::write(dir.join("f.toml"), figure).unwrap();
+        let (had, out) = tympan(&dir, &arguments);
+        let out = String::from_utf8(out).unwrap();
+        assert_eq!(had, status, "{out}");
+        assert!(out.starts_with(first), "{out}");
+    }
+}

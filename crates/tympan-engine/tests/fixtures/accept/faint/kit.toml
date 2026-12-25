@@ -1,0 +1,5 @@
+kit = 1
+name = "faint"
+extends = "tympan"
+[theme.dark.color.blue]
+text = "#203050"

@@ -1,0 +1,10 @@
+[figure]
+areas = "a"
+
+[box.a]
+label = '$\alpha$ decay'
+
+[[allow]]
+code = "W013"
+items = ["a.label"]
+reason = "Meant, for this test."

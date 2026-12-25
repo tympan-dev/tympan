@@ -1,0 +1,27 @@
+[figure]
+alt = "Flour goes to the mixer and water to the oven; the two lines cross."
+areas = """
+flour  water
+oven   mixer
+"""
+
+[box.flour]
+label = "Flour"
+[box.water]
+label = "Water"
+[box.oven]
+label = "Steam oven"
+[box.mixer]
+label = "Mixer"
+
+[[edge]]
+from = "flour"
+to = "mixer"
+[[edge]]
+from = "water"
+to = "oven"
+
+[[allow]]
+code = "W001"
+items = ["flour>mixer", "water>oven"]
+reason = "Meant, for this test."

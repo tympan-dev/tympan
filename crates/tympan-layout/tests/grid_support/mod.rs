@@ -271,6 +271,7 @@ pub fn parts(rows: &[&str], boxes: Vec<BoxDecl>) -> FigureParts {
         boxes,
         edges: Vec::new(),
         allows: Vec::new(),
+        warning_allows: Vec::new(),
         target: None,
         math: false,
         colors: Vec::new(),

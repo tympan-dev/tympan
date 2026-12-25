@@ -158,7 +158,9 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
 /// text set in them.
 pub(crate) fn findings(figure: &Figure, placed: &Placed, theme: &str) -> Vec<Diagnostic> {
     let drawing = placed.drawing();
-    let mut said = BTreeSet::new();
+    // The pairs of colours said, the texts an exception excuses, and how many are not excused.
+    let (mut said, mut excused) = (BTreeSet::new(), BTreeSet::new());
+    let mut open = 0_usize;
     let mut found = Vec::new();
     for (at, op) in drawing.ops.iter().enumerate() {
         let OpKind::Glyphs { line, color, .. } = &op.kind else {
@@ -174,7 +176,7 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, theme: &str) -> Vec<Dia
         let least = if size >= LARGE { 300 } else { 450 };
         let have = ratio(*color, under);
         let pair = (hex(*color), hex(under));
-        if have >= least || found.len() >= SHOWN || !said.insert(pair.clone()) {
+        if have >= least {
             continue;
         }
         let Some(item) = placed.items().get(op.item) else {
@@ -194,7 +196,16 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, theme: &str) -> Vec<Dia
         diagnostic
             .subjects
             .push(figure.subject(Some(item), &name, declared(figure, item)));
-        found.push(diagnostic);
+        // An excused text stands for itself: the next of the same colours is still said, since
+        // its exception names one text and not the pair.
+        if figure.accepting(&diagnostic).is_some() {
+            if excused.insert(name) {
+                found.push(diagnostic);
+            }
+        } else if open < SHOWN && said.insert(pair) {
+            open = open.saturating_add(1);
+            found.push(diagnostic);
+        }
     }
     found
 }

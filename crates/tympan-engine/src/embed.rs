@@ -156,6 +156,7 @@ fn one_report(reports: &[(&str, Report)]) -> Option<Report> {
     for (n, (theme, other)) in reports.iter().enumerate() {
         if n != chosen {
             report.add_warnings(other.diagnostics(), theme);
+            report.add_excused(other.excused(), theme);
         }
     }
     report.set_colors(

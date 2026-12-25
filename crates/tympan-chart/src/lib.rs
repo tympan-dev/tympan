@@ -467,7 +467,7 @@ fn merged(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
             warn(one, (b.y.path.clone(), b.y.span, range), "an edge of ");
         }
     }
-    found.truncate(SHOWN);
+    figure.keep_most(&mut found, SHOWN);
     found
 }
 
@@ -573,7 +573,7 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
         }
         found.push(diagnostic);
     }
-    found.truncate(SHOWN);
+    figure.keep_most(&mut found, SHOWN);
     found
 }
 
@@ -701,7 +701,7 @@ fn hidden(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> 
             .push(figure.subject(None, &series.column.path, series.column.span));
         found.push(diagnostic);
     }
-    found.truncate(SHOWN);
+    figure.keep_most(&mut found, SHOWN);
     found
 }
 

@@ -275,6 +275,38 @@ impl Code {
         }
     }
 
+    /// How many subjects a warning of this code has, and what they are: what an `[[allow]]` of it
+    /// names. `None` for a code that is not a warning's ([accepted warnings RFC]).
+    ///
+    /// [accepted warnings RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-accepted-warnings.md
+    #[must_use]
+    pub fn warning_items(self) -> Option<(usize, &'static str)> {
+        if self.class != Class::Taste {
+            return None;
+        }
+        Some(match self.number {
+            1 => (2, "the two edges that cross"),
+            2 => (1, "the text that is faint"),
+            3 => (3, "the three boxes whose spaces differ"),
+            4 => (1, "the edge that goes the long way"),
+            5 => (1, "`figure`"),
+            6 => (1, "the edge that bends"),
+            7 => (2, "the `y` keys of the two levels"),
+            8 => (2, "the two `color` keys"),
+            9 => (1, "the chart"),
+            10 => (1, "the column of the hidden series"),
+            11 => (1, "the colour"),
+            12 | 13 => (1, "the label"),
+            14 => (1, "`figure.target.width_px`"),
+            15 => (1, "the chart"),
+            16 => (1, "the x column"),
+            17 => (1, "the edge"),
+            18 => (2, "the words and the edge whose line crowds them"),
+            19 => (1, "the column of the total"),
+            _ => return None,
+        })
+    }
+
     /// The class.
     #[must_use]
     pub fn class(self) -> Class {
@@ -1395,6 +1427,36 @@ impl Report {
             self.counts.warning = self.counts.warning.saturating_add(1);
         }
         sort(&mut self.diagnostics);
+    }
+
+    /// Adds what the exceptions excuse in another theme, each entry that none here is about
+    /// already, as [`Report::add_warnings`] does with warnings.
+    pub fn add_excused(&mut self, more: &[Excused], theme: &str) {
+        for entry in more {
+            let (finding, had) = (&entry.finding, &self.excused);
+            let known = had
+                .iter()
+                .any(|d| d.finding.code == finding.code && d.finding.subjects == finding.subjects);
+            if finding.severity() != Severity::Warning || known {
+                continue;
+            }
+            let mut entry = entry.clone();
+            if !entry.finding.message.contains(" theme") {
+                let message = &entry.finding.message;
+                entry.finding.message = format!("In the {theme} theme: {message}");
+            }
+            self.excused.push(entry);
+        }
+        self.excused
+            .sort_by(|a, b| a.finding.order().cmp(&b.finding.order()));
+        self.counts.excused = self.excused.len();
+    }
+
+    /// Takes away each fix that `keep` refuses.
+    pub fn retain_fixes(&mut self, mut keep: impl FnMut(&Fix) -> bool) {
+        for diagnostic in &mut self.diagnostics {
+            diagnostic.fixes.retain(&mut keep);
+        }
     }
 
     /// The stated colours drawn other than written.

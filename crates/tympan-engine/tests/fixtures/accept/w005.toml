@@ -1,0 +1,25 @@
+[figure]
+areas = "b0 b1 b2 b3 b4 b5 b6 b7 b8"
+[box.b0]
+label = "A rather long name"
+[box.b1]
+label = "A rather long name"
+[box.b2]
+label = "A rather long name"
+[box.b3]
+label = "A rather long name"
+[box.b4]
+label = "A rather long name"
+[box.b5]
+label = "A rather long name"
+[box.b6]
+label = "A rather long name"
+[box.b7]
+label = "A rather long name"
+[box.b8]
+label = "A rather long name"
+
+[[allow]]
+code = "W005"
+items = ["figure"]
+reason = "Meant, for this test."
