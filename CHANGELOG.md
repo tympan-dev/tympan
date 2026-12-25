@@ -29,6 +29,14 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- A `trunk` excuses only what its edges run together from a port they share. Routes that part
+  and meet again, or an arrowhead on a trunk mate that does not arrive with it, are now G007,
+  also for routes given by `via` ([#278](https://github.com/tympan-dev/tympan/issues/278),
+  [#304](https://github.com/tympan-dev/tympan/issues/304)). Some figures with a `trunk` that reported `ok`
+  with such a drawing now report G012 (no route) with fixes, or are drawn otherwise.
+- Two edges of one trunk, one to a box and one to what holds it, no longer draw their arrowheads
+  one behind the other on one line: where a line of a trunk runs into another's head, the two are
+  drawn apart, if that draws clean ([#303](https://github.com/tympan-dev/tympan/issues/303)).
 - A chart takes `[figure] target`, as a diagram does, and is judged against it: W014 or G011 where
   its type is too small there, with a tried `size` that fits where one does
   ([#323](https://github.com/tympan-dev/tympan/issues/323)).

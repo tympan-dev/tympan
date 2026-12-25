@@ -727,7 +727,7 @@ theorem overlapped_after_once (s : scene.Scene) (w : WellFormed s) (i : Usize)
     (WP.spec_ok _).mpr ⟨rfl, Keyed.refl _ _ _⟩
   obtain ⟨b, hb, _⟩ := returns (painted_spec other.role)
   obtain ⟨x, hx, _⟩ := returns (same_index_iff other.edge item.edge)
-  obtain ⟨y, hy, _⟩ := returns (share_trunk_spec s item other)
+  obtain ⟨y, hy, _⟩ := returns (share_trunk_spec s w i j item other hit hother)
   obtain ⟨z, hz, _⟩ := returns (is_crossing_spec item other ri ro)
   simp only [hb, Std.bind_ok]
   cases b with

@@ -373,6 +373,44 @@ symbol = "document"
 label = "extraordinarily Internationalisation extraordinarily Internationalisation extraordinarily"
 "#,
     ),
+    (
+        303,
+        None,
+        r#"[figure]
+areas = """
+b0 .
+b2 .
+b3 .
+"""
+
+[box.b0]
+label = "a"
+areas = """
+b0-0
+"""
+
+[box.b0-0]
+table = '''
+—_ÅÉÎ_Feed1: numeric(8, 2)
+'''
+[box.b2]
+table = '''
+extraordinarily_Ship_Übe0: text PK
+'''
+[box.b3]
+label = "a"
+
+[[edge]]
+from = "b2"
+to = "b0"
+trunk = "t"
+
+[[edge]]
+from = "b2"
+to = "b0-0"
+trunk = "t"
+"#,
+    ),
 ];
 
 struct Known {
