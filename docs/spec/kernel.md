@@ -13,7 +13,7 @@ changes only when the facts change.
 | `check`: the box and label rules (G001 to G005), the exceptions (A001) and the report as a whole | **Proved**: for these rules, and for the route and stroke rules (the next rows), there is neither a missed fault nor a false one, the amounts are right and nothing is reported twice (below). Also tested: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
 | `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke, and every finding of theirs is real (T1c, below). Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart reaches it, at its own size and again on the snapped grid. Tested only: that the chart stage hands the kernel every line it draws, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill (the whole outline of an area is handed over as strokes without width, so that no label crosses its edge is proved for the strokes given); and the amounts a G013 message gives |
 | `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported, and every finding the route rules append is real, with the right `dx` and `dy` (T1c, below). Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is proved to return (below); which crossings it lists is tested only |
-| `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
+| `tracks`: `size_tracks` | **Proved** (T4, below). Also tested: unit tests, and its statement for every layout of up to three tracks over a few sizes |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | **Proved** (T5, below). Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
 | `print`: `print_size_holds` | **Proved** (T6, below). Also tested: equality, one sub-unit to either side, and the ends of `i32`. The engine takes its G011 verdict for a printed page from it |
 | `fit`: `fit_lines`, `fit`, `fit_top`, `fit_bottom` | **Proved** (T8, below). Also tested: every height of the kit faces at every size from 4 to 200 pixels of the em. Every exporter draws words through them |
@@ -135,14 +135,6 @@ when the label's rectangle has area and some such point is within the gap.
 The statements are about item indexes and do not mention the code. `is_ancestor_spec` says the
 kernel's ancestor test is the transitive closure of `parent` on a well-formed scene.
 
-`crossings` is not part of the report `check` gives: it returns on every admitted scene (below), and
-which pairs it lists is tested only.
-
-**What the rules do not look at.** A label is one item, the smallest rectangle around the ink of
-its lines: that two lines of one text keep apart is tested, not checked. G007 compares what two
-different edges paint, never one edge with itself: that an edge's head keeps off its own bends and
-legs is tested, not checked (#305).
-
 ### Pixel snapping
 
 For a ratio that `ratio` gives (`ratio_spec`: exactly a positive canvas and a positive width of at
@@ -174,6 +166,21 @@ That this inequality is the one that says "at least `min_pt` points" is arithmet
 point is `254 / 720` of a millimetre), stated in the function's module and not proved. That `em`
 is the smallest type of the figure and `canvas` its width, and that the engine reports G011
 exactly on `false`, are tested only. A screen's `min_px` is judged in the engine.
+
+### Track sizing
+
+For a grid's rows or columns, `size_tracks` from an origin, with a gap between each pair of
+neighbouring tracks (the size a track takes is its fixed one if it has one, else its content's):
+
+| Theorem | Then, where it answers with offsets |
+|---|---|
+| `tracks_fit` | there is one place for each track; each is at least its content's size, which is not negative, and exactly its fixed size where it has one. So a fixed size smaller than the content is never placed |
+| `tracks_tile` | the first starts at the origin; each next starts exactly its gap, which is not negative, after the one before; they are in order, disjoint and within the coordinate limit; and track `i` ends at the origin plus every size up to its own and every gap before it |
+
+`tracks_placed`: it does answer with offsets whenever the origin is within the limit, there is one
+gap between each pair, no size or gap is negative, no fixed size is under its content and no track
+ends beyond the limit. `size_tracks_total`: it returns on every input. Which of the named errors
+it gives otherwise is tested only.
 
 ### Fitted heights
 
@@ -222,9 +229,38 @@ is stated.
 | `stroke_meets_total` | `stroke_meets` returns for every stroke and rectangle, within the admitted limits or not; what it means is `stroke_meets_iff`, within them |
 | `snap_rect_total` | `snap_rect` returns for every rectangle and ratio |
 
-Nothing else is proved: not `size_tracks`. The whole crate does translate, without axioms, so it
-can be claimed as its theorems are written (#33). Derived `Debug`, and `PartialEq`/`Eq` of the types holding an
-`Option`, are left out of the translation (`Cargo.toml`) and are not proved.
+## Not proved
+
+In one place, so that nobody has to collect it from the sections above.
+
+**In the kernel.**
+
+- T7, `decimal_roundtrip`: that printing sub-units as scene units and reading them back is the
+  identity. The kernel RFC has it as later work.
+- Which pairs `crossings` lists (that it returns is proved), and which error `size_tracks` gives.
+- What the rules do not look at. A label is one item, the smallest rectangle around the ink of
+  its lines: that two lines of one text keep apart is tested, not checked. G007 compares what two
+  different edges paint, never one edge with itself: that an edge's head keeps off its own bends
+  and legs is tested, not checked (#305).
+- Derived `Debug`, and `PartialEq`/`Eq` of the types holding an `Option`, which are left out of
+  the translation (`Cargo.toml`).
+
+**Outside the kernel.** Every theorem is about a kernel function and what it is given. That the
+figure's drawing is what the kernel was given is tested only:
+
+- the measured rectangles of text contain its ink, symbols paint inside their declared bounds, and
+  the exporters draw each item inside its checked rectangle;
+- every letter's outline is put through `fit`, and the rectangle checked is the fitted one;
+- the chart stage hands the kernel every line it draws, and the drawn ink stays inside the swept
+  square; G013 for a label over a bar, and the amounts a G013 message gives;
+- every shape of an export is drawn through the snapping functions, and snapping leaves no overlap
+  (the snapped scene is checked again);
+- the layout places rows and columns where `size_tracks` says;
+- for G011 on paper, that `em` is the smallest type of the figure and `canvas` its width, that the
+  engine reports on `false`, and that the inequality is the one that says "at least `min_pt`
+  points" (a point is `254 / 720` of a millimetre); a screen's `min_px`, which the engine judges;
+- the codes some stages report on their own account (a text too large to place, an edge the router
+  could not draw, a chart's own G002, G013 over a bar).
 
 ## Planned
 

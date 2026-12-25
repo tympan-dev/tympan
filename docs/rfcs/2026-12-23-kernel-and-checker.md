@@ -408,3 +408,7 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
   input, not only admitted lengths, with the products in `i128`: a target's lengths are not held
   to the coordinate limit, and their product with 720 does not fit `i64`. Accepted under the
   owner's delegation.
+- 2026-12-25, T4 and the rest of T0 ([#33](https://github.com/tympan-dev/tympan/issues/33)):
+  proved, with `tracks_placed` added (the tracks are placed whenever they can be), so that
+  `tracks_fit` and `tracks_tile` cannot be met by refusing. With it T0 to T6 are proved and T7
+  remains. Accepted under the owner's delegation.
