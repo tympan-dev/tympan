@@ -173,7 +173,8 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   3. the most names centred;
   4. the names nearest the lanes.
 
-  A name with no place is G004, and breaking it in two is tried and offered.
+  A name with no place is G004, and names broken into lines are offered where that was tried and
+  works.
 - **The axis** is at the bottom with calendar ticks, as on a line chart, and a light line up
   from every tick, since here time is what a reader reads off. A light rule parts the lanes.
   Lane names stand at the left, as a lying bar chart names its categories.
