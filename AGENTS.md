@@ -14,8 +14,9 @@ the owner's own decisions); the RFCs in `docs/rfcs/`; `docs/spec/`.
 The pipeline works end to end: a figure with boxes, containers, edges, labels, lanes and symbols
 is checked and drawn as SVG, snapped PNG and GIF in the light and dark themes, embedded in
 Markdown with a staleness check, and a failing report offers fixes that were tried. The ten
-gallery figures (`gallery/tympan/`) draw completely and the owner has said continue. Nothing is
-released. README "Status" says what a user can do today, `docs/spec/kernel.md` what is proved and
+gallery figures (`gallery/tympan/`) draw completely and the owner has said continue. Releases
+are tagged and published by the owner: `CHANGELOG.md` says what each holds and what waits for the
+next. README "Status" says what a user can do today, `docs/spec/kernel.md` what is proved and
 `docs/spec/coverage.md` what is still missing beside D2 and Typst. The order of work is the
 roadmap issue (#103); each milestone description gives its goal, where to start, what can run at
 once and its exit. `Showcase` and `Upkeep` are milestones without a version that run beside the

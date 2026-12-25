@@ -404,3 +404,7 @@ weakening a theorem needs an RFC amendment and a recorded `[[amend]]` in the cla
   that number). "Disjoint rectangles stay disjoint" is stated for rectangles with a line between
   them (`snap_keeps_apart`); a gap under a pixel may close to nothing. Accepted under the owner's
   delegation.
+- 2026-12-25, T6 ([#33](https://github.com/tympan-dev/tympan/issues/33)): proved for every `i32`
+  input, not only admitted lengths, with the products in `i128`: a target's lengths are not held
+  to the coordinate limit, and their product with 720 does not fit `i64`. Accepted under the
+  owner's delegation.
