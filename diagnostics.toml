@@ -252,7 +252,7 @@ description = "An edge goes through a box, or runs along the border of its conta
 [G007]
 slug = "edge-overlap"
 severity = "error"
-description = "Two edges run along each other or touch other than in a clean crossing. Usually fixed with different ports or lanes; if they are meant to run as one line, give them the same trunk. clear_x and clear_y are how far one of the two has to move along that axis alone, the right way, to leave one unit between them. overlap_x and overlap_y are the size of what they share and not a move. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
+description = "Two edges run along each other or touch other than in a clean crossing. Usually fixed with different ports or lanes; if they are meant to run as one line, give them the same trunk, which excuses only what they run together from a port they share, up to where they part. clear_x and clear_y are how far one of the two has to move along that axis alone, the right way, to leave one unit between them. overlap_x and overlap_y are the size of what they share and not a move. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G008]
 slug = "edge-over-label"
