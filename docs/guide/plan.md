@@ -110,8 +110,9 @@ Say what you compared, not that the board is checked. With one scale for everyth
 
 ## Will the text fit in the app's font?
 
-Ask before you draw. If you have the app's font as a file, a small kit sets the figure in it,
-and Tympan makes the boxes as wide as that font needs.
+Ask before you draw. For Arial or Liberation Sans, which nearly every app has, Tympan's repository has
+the folder `kits/arimo` (not in the binary): fetch it and pass `--kit`. If you have the app's font as a file,
+a small kit sets the figure in it, and Tympan makes the boxes as wide as that font needs.
 
 ```toml board/kit.toml
 kit = 1
