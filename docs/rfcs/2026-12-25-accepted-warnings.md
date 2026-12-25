@@ -2,7 +2,7 @@
 rfc: "2026-12-25-accepted-warnings"
 title: "Accepting a warning, and a report that says what was excused"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - claude
 created: 2026-12-25

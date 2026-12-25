@@ -2,7 +2,7 @@
 //! the thing it names, and is unused only when it names no violation at all.
 
 use tympan_engine::fixes::apply;
-use tympan_engine::{Diagnostic, Options, Want, judge, run};
+use tympan_engine::{Diagnostic, Options, Want, judge, judge_excusing, run};
 use tympan_kernel::{Edge, Item, Rect, Role, Scene};
 use tympan_model::diag::Severity;
 use tympan_model::figure::Figure;
@@ -332,4 +332,66 @@ fn an_edge_is_named_by_its_ends() {
         1,
     );
     assert_eq!(ids(&figure(&above)), ["b>a", "a>b", "a>b~2"]);
+}
+
+fn report_of(name: &str, text: &str) -> tympan_engine::Report {
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    run(name, text.as_bytes(), None, &options).report
+}
+
+/// What an exception excuses is listed with what the report would have held, and the exception.
+#[test]
+fn an_excused_finding_is_listed_as_it_would_have_been_reported() {
+    let source = include_str!("../../../examples/overrides/allow.toml");
+    let (without, table) = source.split_once("[[allow]]").expect("its exception");
+    let had = report_of("f.toml", without);
+    let [refused] = had.diagnostics() else {
+        panic!("one finding: {had:?}");
+    };
+
+    let report = report_of("f.toml", source);
+    assert!(report.ok() && report.diagnostics().is_empty(), "{report:?}");
+    let counts = report.counts();
+    assert_eq!((counts.error, counts.warning, counts.excused), (0, 0, 1));
+    let [entry] = report.excused() else {
+        panic!("one excused: {report:?}");
+    };
+    assert_eq!(entry.finding.code().to_string(), "G003");
+    assert_eq!(entry.finding.slug(), refused.slug());
+    assert_eq!(entry.finding.message, refused.message);
+    assert_eq!(entry.finding.subjects, refused.subjects);
+    assert_eq!(entry.finding.measurements, refused.measurements);
+    assert!(entry.finding.fixes.is_empty() && entry.finding.cause.is_none());
+    assert_eq!((entry.allow.index, entry.allow.line), (0, 17));
+    assert!(
+        table.contains(&entry.allow.reason),
+        "{}",
+        entry.allow.reason
+    );
+
+    // Without an exception there is nothing to list, and a second one is A001 and excuses
+    // nothing more.
+    assert!(had.excused().is_empty() && had.counts().excused == 0);
+    let twice = format!("{source}\n[[allow]]{table}");
+    let report = report_of("f.toml", &twice);
+    let [entry] = report.excused() else {
+        panic!("one excused: {report:?}");
+    };
+    assert_eq!(entry.allow.index, 0, "the first that names it");
+}
+
+/// One exception covers every finding about its items, here five of a route, and each is listed
+/// with its amounts, as the report would have held it.
+#[test]
+fn every_finding_an_exception_covers_is_listed() {
+    let (scene, table) = scene();
+    let (found, excused) = judge_excusing(&figure(&[("G006", r#""wire", "b""#)]), &scene, &table);
+    assert!(found.is_empty(), "{found:?}");
+    let listed: Vec<_> = excused.iter().map(|entry| entry.finding.clone()).collect();
+    assert_eq!(listed, judged(&[]));
+    assert_eq!(listed.len(), 5);
 }

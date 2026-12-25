@@ -507,3 +507,34 @@ fn a_command_prints_its_help_and_succeeds() {
     let message = report["diagnostics"][0]["message"].as_str().unwrap();
     assert!(message.contains("an option of render"), "{message}");
 }
+
+/// What an exception excuses is in the text report: in its first line and in its body.
+#[test]
+fn the_text_report_says_what_was_excused() {
+    let arguments = ["check", "examples/overrides/allow.toml", "--format", "text"];
+    let said = text(&root(), &arguments);
+    let first = "examples/overrides/allow.toml: ok, 0 error(s), 0 warning(s), 1 excused, canvas";
+    assert!(said.starts_with(first), "{said}");
+    let entry = "\nexcused G003 box-overlap at examples/overrides/allow.toml:8:10\n  Box 'till'";
+    assert!(said.contains(entry), "{said}");
+    assert!(
+        said.ends_with("\n  reason: The two counters stand close on purpose.\n"),
+        "{said}"
+    );
+
+    let dir = scratch("excused-md");
+    let figure = fs::read_to_string(root().join("examples/overrides/allow.toml")).unwrap();
+    fs::write(dir.join("close.toml"), figure).unwrap();
+    fs::write(dir.join("page.md"), "<!-- tympan: close.toml -->\n").unwrap();
+    text(&dir, &["md", "render", "page.md"]);
+    let said = text(&dir, &["md", "check", "page.md", "--format", "text"]);
+    assert!(
+        said.starts_with("ok, 0 error(s), 0 warning(s), 1 excused\n"),
+        "{said}"
+    );
+    assert!(said.contains("\nexcused G003 box-overlap at "), "{said}");
+    assert!(
+        said.contains("reason: The two counters stand close on purpose."),
+        "{said}"
+    );
+}

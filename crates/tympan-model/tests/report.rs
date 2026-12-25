@@ -23,7 +23,8 @@ const GOLDEN: &str = r#"{
   },
   "counts": {
     "error": 1,
-    "warning": 0
+    "warning": 0,
+    "excused": 0
   },
   "diagnostics": [
     {
@@ -81,6 +82,7 @@ const GOLDEN: &str = r#"{
       ]
     }
   ],
+  "excused": [],
   "artifacts": []
 }"#;
 

@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "f52248c56eaecde8",
+        "item:crates/tympan-model/src/diag.rs": "e93057eef4d46760",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -336,6 +336,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "S029 is a new code; the report's shape and the bytes of every other code are as before"
+        },
+        {
+          "disposition": "identical",
+          "to": "82572232e6638a58",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "The report gains excused and counts.excused and loses no key (P18); reports already written stay as they are and none is read back (#319)"
         }
       ]
     }

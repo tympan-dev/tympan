@@ -14,8 +14,8 @@ use tympan_kernel::{Item, Rect, Role, Scene, admit, check};
 use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
-    Bounds, Code, Comparison, Diagnostic, Geometry, KitInfo, PlacedGrid, PlacedItem, PlacedRoute,
-    Report, RunInfo, SequenceSummary, Severity, Shown, Size, Subject, Units,
+    Bounds, Code, Comparison, Diagnostic, Excused, Geometry, KitInfo, PlacedGrid, PlacedItem,
+    PlacedRoute, Report, RunInfo, SequenceSummary, Severity, Shown, Size, Subject, Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -26,6 +26,7 @@ use tympan_model::span::Located;
 use tympan_text::Fonts;
 
 use crate::allows;
+use crate::catalogue;
 use crate::changes::{self, Laid};
 use crate::colors;
 use crate::contrast;
@@ -396,6 +397,7 @@ fn carried_out(
     let Judged {
         placed,
         mut found,
+        excused,
         work,
     } = judged(&figure, &kit);
     info.canvas = placed.as_ref().map(canvas_of);
@@ -547,6 +549,7 @@ fn carried_out(
     }
     found.extend(also);
     let mut report = build(info, found);
+    report.set_excused(excused, |code| catalogue::slug(code).to_owned());
     if options.want == Want::Plan {
         report.set_plan(drawn);
     }
@@ -583,6 +586,7 @@ fn carried_out(
 struct Judged {
     placed: Option<Placed>,
     found: Vec<Diagnostic>,
+    excused: Vec<Excused>,
     work: u64,
 }
 
@@ -594,6 +598,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
         return Judged {
             placed: None,
             found,
+            excused: Vec::new(),
             work: 0,
         };
     }
@@ -613,6 +618,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
             return Judged {
                 placed: None,
                 found,
+                excused: Vec::new(),
                 work,
             };
         }
@@ -624,12 +630,14 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
         return Judged {
             placed: None,
             found,
+            excused: Vec::new(),
             work,
         };
     }
     found.extend(taste::target(figure, &placed));
     found.extend(taste::screen(figure, kit, &placed));
-    found.extend(judge(figure, placed.scene(), placed.items()));
+    let (checked, excused) = judge_excusing(figure, placed.scene(), placed.items());
+    found.extend(checked);
     found.extend(outlines::findings(figure, &placed));
     if let Some(chart) = figure.chart() {
         found.extend(tympan_chart::findings(
@@ -643,6 +651,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     Judged {
         placed: Some(placed),
         found,
+        excused,
         work,
     }
 }
@@ -751,32 +760,50 @@ fn not_drawn(figure: &Figure, step: usize) -> Diagnostic {
 /// `items` says what each scene item stands for; any exception already in `scene` is replaced.
 #[must_use]
 pub fn judge(figure: &Figure, scene: &Scene, items: &ItemTable) -> Vec<Diagnostic> {
+    judge_excusing(figure, scene, items).0
+}
+
+/// [`judge`], and what the figure's exceptions excuse: the findings that `check` gives without
+/// them and not with them, each described as if it had been reported.
+#[must_use]
+pub fn judge_excusing(
+    figure: &Figure,
+    scene: &Scene,
+    items: &ItemTable,
+) -> (Vec<Diagnostic>, Vec<Excused>) {
     let mut scene = scene.clone();
     scene.allows.clear();
     let admitted = match admit(scene) {
         Ok(admitted) => admitted,
         Err(refusal) => {
-            return vec![of_file(
-                &figure.file,
-                Code::I001,
-                format!("The scene was not admitted by the checker: {refusal:?}."),
-            )];
+            let message = format!("The scene was not admitted by the checker: {refusal:?}.");
+            return (vec![of_file(&figure.file, Code::I001, message)], Vec::new());
         }
     };
     let violations = check(&admitted);
     let resolved = allows::resolve(figure, items, &violations);
     let mut scene = admitted.scene().clone();
     scene.allows = resolved.allows;
-    // The exceptions name the items of violations just found, so the only reason to refuse this
-    // scene is that they are more than the kernel's `ALLOW_LIMIT`. Every violation then stands,
-    // so the figure fails.
-    let findings = match admit(scene.clone()) {
-        Ok(admitted) => check(&admitted),
-        Err(_) => violations,
-    };
+    // Without an exception there is one run of `check`. With exceptions the only reason to
+    // refuse the scene is that they are more than the kernel's `ALLOW_LIMIT`, since they name
+    // items of violations just found. Every violation then stands, so the figure fails.
+    let allowed = (!scene.allows.is_empty())
+        .then(|| admit(scene.clone()).ok().map(|admitted| check(&admitted)));
+    let findings = allowed.flatten().unwrap_or_else(|| violations.clone());
     let mut found = from_findings(&findings, &scene, items, figure);
     found.extend(resolved.unused);
-    found
+    let excused: Vec<_> = violations
+        .iter()
+        .filter(|violation| !findings.contains(violation))
+        .filter_map(|&violation| Some((violation, allows::excuse(figure, items, violation)?)))
+        .collect();
+    let (violations, excuses): (Vec<_>, Vec<_>) = excused.into_iter().unzip();
+    let excused = from_findings(&violations, &scene, items, figure)
+        .into_iter()
+        .zip(excuses)
+        .map(|(finding, allow)| Excused { finding, allow })
+        .collect();
+    (found, excused)
 }
 
 fn run_info(file_name: &str) -> RunInfo {

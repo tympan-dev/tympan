@@ -15,6 +15,11 @@ on Linux x86_64 only.
 
 ### Added
 
+- A report lists what a figure's `[[allow]]` excuse under `excused`, each with the finding's
+  message, subjects and measurements and the exception's `index`, `line` and `reason`, and counts
+  them in `counts.excused`; the text reports say it too. Both keys are always there, in
+  `tympan.report/v1` and in the counts of the Markdown report
+  ([#319](https://github.com/tympan-dev/tympan/issues/319)).
 - Sequence diagrams are drawn: participants, messages, replies and messages to oneself are
   placed, checked and written in every output; the report says what a sequence holds and a kit
   spaces it in `[sequence]`. One with activation bars (which a reply closes), groups, notes or

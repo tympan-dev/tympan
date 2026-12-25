@@ -89,8 +89,10 @@ pub fn carry_out(job: &MdJob) -> Printed {
 fn text(report: &MdReport) -> String {
     let verdict = if report.ok { "ok" } else { "failed" };
     let mut out = format!(
-        "{verdict}, {} error(s), {} warning(s)\n",
-        report.counts.error, report.counts.warning
+        "{verdict}, {} error(s), {} warning(s){}\n",
+        report.counts.error,
+        report.counts.warning,
+        human::excused_count(report.counts.excused)
     );
     for file in &report.files {
         out.push_str(&format!(
@@ -115,6 +117,7 @@ fn text(report: &MdReport) -> String {
             ));
             if let Some(report) = &figure.report {
                 out.extend(report.diagnostics().iter().map(human::described));
+                out.extend(report.excused().iter().map(human::excused_entry));
             }
         }
     }

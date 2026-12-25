@@ -66,11 +66,15 @@
         },
         "warning": {
           "type": "integer"
+        },
+        "excused": {
+          "type": "integer"
         }
       },
       "required": [
         "error",
-        "warning"
+        "warning",
+        "excused"
       ],
       "additionalProperties": false
     },
@@ -78,6 +82,12 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/diagnostic"
+      }
+    },
+    "excused": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/excused"
       }
     },
     "artifacts": {
@@ -736,6 +746,7 @@
     "canvas",
     "counts",
     "diagnostics",
+    "excused",
     "artifacts"
   ],
   "additionalProperties": false,
@@ -919,6 +930,68 @@
         "edits",
         "tried",
         "result"
+      ],
+      "additionalProperties": false
+    },
+    "excused": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "slug": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subject"
+          }
+        },
+        "measurements": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "allow": {
+          "type": "object",
+          "properties": {
+            "index": {
+              "type": "integer"
+            },
+            "line": {
+              "type": "integer"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "index",
+            "line",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "code",
+        "slug",
+        "severity",
+        "message",
+        "subjects",
+        "measurements",
+        "allow"
       ],
       "additionalProperties": false
     },
