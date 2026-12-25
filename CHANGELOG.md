@@ -7,6 +7,8 @@ on Linux x86_64 only.
 
 ### Added
 
+- `tympan guide recipes`: swimlanes, a box that stands out, a heading that keeps its case and an
+  animated GIF ([#325](https://github.com/tympan-dev/tympan/issues/325)).
 - `tympan render --transparent` leaves the theme's paper out of an SVG or a PNG, for a picture on a
   slide or a page of its own colour. The figure is drawn, checked and coloured for its theme as
   before, and the report's entry for the file says `"paper": "none"` with the `theme_paper` its
