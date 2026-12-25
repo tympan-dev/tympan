@@ -3896,8 +3896,10 @@ fn label(
 /// they are joined to, when that costs no crossing and no bend.
 pub(crate) fn place(measured: &Measured<'_>, work: &mut u64) -> Result<Placed, Vec<Diagnostic>> {
     let placed = with_stems(measured, &BTreeSet::new(), work);
-    // The checker lets the lines of a stem meet anywhere. Where they part and meet again, or one
-    // runs into another's head, they are drawn apart instead, if that draws clean.
+    // The checker excuses a stem only as far as its lines run together from their port: where
+    // they part and meet again it refuses the figure. Drawing them apart is better than a
+    // refusal, and so is it where one runs into another's head, so both are looked for, and the
+    // drawing apart is taken if it draws clean.
     let apart = placed.as_ref().map(meeting_again).unwrap_or_default();
     if apart.is_empty() || *work > ROUTING_LIMIT {
         return placed;
