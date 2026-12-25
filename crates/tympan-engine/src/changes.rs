@@ -57,7 +57,14 @@ fn matched(old: &Figure, new: &Figure) -> Vec<Option<usize>> {
 }
 
 fn key(round: u8, edge: &tympan_model::figure::EdgeDecl) -> Option<String> {
-    let ends = format!("{}>{}", edge.from.value, edge.to.value);
+    let end = |name: &Name, row: Option<&str>| {
+        row.map_or_else(|| name.to_string(), |row| format!("{name}.{row}"))
+    };
+    let ends = format!(
+        "{}>{}",
+        end(&edge.from.value, edge.row(false)),
+        end(&edge.to.value, edge.row(true))
+    );
     match round {
         0 => edge.id.as_ref().map(|id| id.value.to_string()),
         1 => Some(format!(
@@ -177,7 +184,7 @@ impl Spoken {
             .iter()
             .enumerate()
             .filter(|(j, was)| {
-                let path = format!("edge[{j}]");
+                let path = new.edge_path(*j);
                 was.is_none() || touched(&path) || moved_edges.contains(path.as_str())
             })
             .map(|(j, _)| j)

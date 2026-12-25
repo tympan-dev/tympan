@@ -67,13 +67,13 @@ lane = "below"
 | Table | Keys |
 |---|---|
 | `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `math` (math between `$`: `tympan guide math`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_px`: the page's pixels, W014 if type is small there; with `min_px`, or on paper `width_mm` and `min_pt`: G011) |
-| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
+| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; `member_id: integer -> member.id` draws the line to that row, with crow's feet; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
-| `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
+| `[[edge]]` | `from`, `to` (equal: a loop; `loan.due`: a row of a table), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
 
 Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`), `from_head` (`"none"`):
 `none`, `triangle`, `open`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`,
-`cf-one`, `cf-many`, `cf-one-required`, `cf-many-required`. Else `style`, `text` name kit roles; no `id` is `edge[n]`.
+`cf-one` (zero or one), `cf-many` (zero or many), `cf-one-required` (one), `cf-many-required` (one or many). Else `style`, `text` name kit roles; no `id` is `edge[n]`.
 
 ## The loop: write, check, fix, look, refine
 
@@ -245,8 +245,8 @@ ids, such as `["badge", "shelf"]`) and `reason`. One that matches nothing is an 
 
 ## Charts and other topics
 
-A figure may be a chart instead of boxes: **line, bar and area charts**, from data in the source or in a `.csv`
-or `.json` file, with series, lines, bands and marks; no scatter charts yet. Read the topic first.
+A figure may be a chart instead of boxes: **line, bar, area and scatter charts**, from data in the source or in a
+`.csv` or `.json` file, with series, lines, bands and marks. Read the topic first.
 
 | Topic | Read it with |
 |---|---|

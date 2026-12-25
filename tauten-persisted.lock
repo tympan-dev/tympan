@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "21f8f9e3862f5485",
+        "item:crates/tympan-model/src/diag.rs": "e483af6160aa1a85",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -315,7 +315,15 @@
         },
         {
           "disposition": "identical",
-          "to": "529621949c74dd32",
+          "to": "bf5b3f7e2d8076f9",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "S028 is one more code of the report"
+        },
+        {
+          "disposition": "identical",
+          "to": "6225dac27159c3ad",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],

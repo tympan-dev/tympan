@@ -13,6 +13,8 @@ Larger invented figures, with their committed renders in `renders/`. `./render.s
 | [Cup of tea](renders/tea.light.png), [source](tea.toml) | measurements beside a fitted curve, with math | [picture](typst/tea.png), [source](typst/tea.typ) |
 | [Snow at the Fennick hut](renders/snow.light.png), [source](snow.toml) | one area from zero over a winter, its deepest week marked | [picture](typst/snow.png), [source](typst/snow.typ) |
 | [Where the island gets its power](renders/island.light.png), [source](island.toml) | five sources stacked over two years, each named in its layer | [picture](typst/island.png), [source](typst/island.typ) |
+| [Larger islands hold more kinds of plant](renders/islands.light.png), [source](islands.toml) | 48 islands as points on a log scale, four of them named | [picture](typst/islands.png), [source](typst/islands.typ) |
+| [After a long eruption, a long wait](renders/geyser.light.png), [source](geyser.toml) | 1,501 points in two crowds, deeper where more lie, one named | [picture](typst/geyser.png), [source](typst/geyser.typ) |
 | [Will the river reach the footpath?](renders/river.light.png), [source](river.toml) | a forecast's likely range between two columns, over it the line and a level | [picture](typst/river.png), [source](typst/river.typ) |
 | [Rain at six stations](renders/rain.light.png), [source](rain.toml) | a plot a station from data with one reading a row, one month missing | [picture](typst/rain.png), [source](typst/rain.typ) |
 

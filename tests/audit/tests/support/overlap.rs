@@ -12,6 +12,8 @@
 //! - so may the branches of a fork from where they leave their box: two edges that the source
 //!   gives no way of their own, alike in style and heads, to targets beyond one side of the
 //!   box, and not labelled in different colours unless the box is a diamond;
+//! - so may rows that refer (`->`) to one row by one head, back from that row; lines at two
+//!   rows of a box never;
 //! - whatever an `[[allow]]` names (figures with one are left out of the smoke test).
 //!
 //! In a sequence an arrow starts on its sender's lifeline, ends on its receiver's and may cross
@@ -1050,7 +1052,9 @@ fn shared_runs(subject: &Subject, parts: &Parts, one: &Way, other: &Way) -> Vec<
     let leaving = a.from.value == b.from.value
         && same(one.start, other.start)
         && (trunked || may_fork(subject, parts, a, b));
-    let arriving = trunked && a.to.value == b.to.value && same(one.end, other.end);
+    let head = |e: &EdgeDecl| e.to_head.as_ref().map(|h| h.value);
+    let refer = a.by_row && b.by_row && a.row(true) == b.row(true) && head(a) == head(b);
+    let arriving = (trunked || refer) && a.to.value == b.to.value && same(one.end, other.end);
     let mut runs = Vec::new();
     if leaving {
         common(&one.pieces, &other.pieces, &mut runs);
@@ -1108,6 +1112,7 @@ fn may_fork(subject: &Subject, parts: &Parts, a: &EdgeDecl, b: &EdgeDecl) -> boo
     let labelled = a.label.is_some() || b.label.is_some();
     !told(a)
         && !told(b)
+        && a.row(false) == b.row(false)
         && drawn(a) == drawn(b)
         && one_side
         && (diamond || !labelled || colour(a) == colour(b))

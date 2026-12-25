@@ -141,6 +141,7 @@ font = "board"
 $ tympan check figure.toml --kit board --plan
 ```
 
-Draw from this plan. Without the font file, compare one text the app has set with its `ink.width`;
-if the app's is a tenth wider, give the kit's text roles a `size` a tenth larger and draw at the
-old size: then every room has that tenth to spare.
+Draw from this plan. Without the font file, measure every text as the app has set it. The factor is
+the largest of app width / `ink.width` over all texts, not that of one text. If it is 1.1, give the
+kit's text roles a `size` a tenth larger and draw at the old size: then every room has that tenth to
+spare.

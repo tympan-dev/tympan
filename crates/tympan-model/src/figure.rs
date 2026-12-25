@@ -434,6 +434,13 @@ pub struct EdgeDecl {
     pub from: Located<Name>,
     /// The box it enters.
     pub to: Located<Name>,
+    /// The row of `from` it leaves, where the end names one.
+    pub from_row: Option<Located<String>>,
+    /// The row of `to` it enters.
+    pub to_row: Option<Located<String>>,
+    /// Whether a row states the edge, by `->`, and not an `[[edge]]` table: every key it has is
+    /// its row's.
+    pub by_row: bool,
     /// The text; lines are separated by `\n`.
     pub label: Option<Located<String>>,
     /// A short text beside the line next to its start.
@@ -475,6 +482,9 @@ impl EdgeDecl {
             id: None,
             from,
             to,
+            from_row: None,
+            to_row: None,
+            by_row: false,
             label: None,
             from_label: None,
             to_label: None,
@@ -491,6 +501,13 @@ impl EdgeDecl {
             label_at: None,
             label_offset: None,
         }
+    }
+
+    /// The row one end names: of `to` when `target`, else of `from`.
+    #[must_use]
+    pub fn row(&self, target: bool) -> Option<&str> {
+        let row = if target { &self.to_row } else { &self.from_row };
+        row.as_ref().map(|row| row.value.as_str())
     }
 }
 
@@ -650,6 +667,8 @@ pub enum FigureError {
     PlacedTwice(Name),
     /// `edges[n]` ends on a box that is not declared.
     UnknownEndpoint(usize),
+    /// An end of `edges[n]` names a row that its box does not have.
+    UnknownRow(usize),
     /// A list of tracks or gaps does not have one entry per track or gap.
     TrackCount(Option<Name>),
 }
@@ -738,6 +757,19 @@ impl Figure {
             if !index.contains_key(&edge.from.value) || !index.contains_key(&edge.to.value) {
                 errors.push(FigureError::UnknownEndpoint(n));
             }
+            let missing = [(&edge.from, &edge.from_row), (&edge.to, &edge.to_row)]
+                .into_iter()
+                .filter_map(|(end, row)| Some((end, row.as_ref()?)))
+                .any(|(end, row)| {
+                    let decl = index.get(&end.value).and_then(|&i| parts.boxes.get(i));
+                    decl.is_some_and(|decl| {
+                        let table = decl.table.as_ref();
+                        table.and_then(|t| t.row(&row.value)).is_none()
+                    })
+                });
+            if missing {
+                errors.push(FigureError::UnknownRow(n));
+            }
         }
 
         if errors.is_empty() {
@@ -806,12 +838,21 @@ impl Figure {
     }
 
     /// The id a report gives an item: its `Display` form, with an edge's own id in place of
-    /// `edge[n]`.
+    /// `edge[n]`, and `loan.member_id.line` for the line of a row that refers to another.
     #[must_use]
     pub fn report_id(&self, item: &ItemRef) -> String {
         let named = |n: &usize, suffix: &str| {
-            let id = self.parts.edges.get(*n).and_then(|e| e.id.as_ref());
-            id.map_or_else(|| item.to_string(), |id| format!("{}{suffix}", id.value))
+            let Some(edge) = self.parts.edges.get(*n) else {
+                return item.to_string();
+            };
+            match (&edge.id, &edge.from_row) {
+                (Some(id), _) => format!("{}{suffix}", id.value),
+                (None, Some(row)) if edge.by_row => {
+                    let row = crate::id::row_id(&row.value);
+                    format!("{}.{row}.line{suffix}", edge.from.value)
+                }
+                (None, _) => item.to_string(),
+            }
         };
         match item {
             ItemRef::Edge(n) => named(n, ""),
@@ -832,6 +873,14 @@ impl Figure {
             | ItemRef::Chart(..)
             | ItemRef::Sequence => item.to_string(),
         }
+    }
+
+    /// Where the source states edge `n`: its table `edge[n]`, or the table of the box whose row
+    /// refers to another.
+    #[must_use]
+    pub fn edge_path(&self, n: usize) -> String {
+        let by_row = self.parts.edges.get(n).filter(|edge| edge.by_row);
+        by_row.map_or_else(|| format!("edge[{n}]"), |edge| edge.from.path.clone())
     }
 
     /// A diagnostic subject pointing at a place in this figure's source

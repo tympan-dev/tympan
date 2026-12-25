@@ -445,6 +445,9 @@ impl Run<'_> {
         let decl = self.figure.edges.get(n)?;
         Some(match &decl.id {
             Some(id) => format!("edge '{}'", id.value),
+            None if decl.by_row => {
+                format!("the line '{}'", self.figure.report_id(&ItemRef::Edge(n)))
+            }
             None => format!("edge[{n}]"),
         })
     }
@@ -452,11 +455,14 @@ impl Run<'_> {
     /// An edge with the boxes it joins.
     fn edge_name(&self, n: usize) -> Option<String> {
         let decl = self.figure.edges.get(n)?;
+        let end = |name: &Name, row: Option<&str>| {
+            row.map_or_else(|| name.to_string(), |row| format!("{name}.{row}"))
+        };
         Some(format!(
             "{} ('{}' to '{}')",
             self.edge_id(n)?,
-            decl.from.value,
-            decl.to.value
+            end(&decl.from.value, decl.row(false)),
+            end(&decl.to.value, decl.row(true))
         ))
     }
 
@@ -548,7 +554,7 @@ impl Run<'_> {
                     ""
                 };
                 let name = format!("{what}{}", self.edge_name(*n)?);
-                let mut party = new(name, &format!("edge[{n}]"), decl.span);
+                let mut party = new(name, &self.figure.edge_path(*n), decl.span);
                 route_override(&mut party, decl, &self.edge_id(*n)?);
                 Some(party)
             }

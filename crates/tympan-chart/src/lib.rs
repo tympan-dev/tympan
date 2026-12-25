@@ -25,7 +25,8 @@ use tympan_model::kit::Rgb8;
 use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 
-pub use place::{Widening, default_size, place, widenings};
+pub use apart::tenths as distance_to_the_eye;
+pub use place::{Widening, default_size, place, tones, widenings};
 
 /// A scene unit; a data line is wider.
 const UNIT: i32 = 1024;
@@ -67,7 +68,11 @@ pub fn findings(
     found.extend(alike(figure, chart, drawing));
     found.extend(hidden(figure, chart, drawing));
     found.extend(unix_like(figure, chart));
-    for (group, over) in leaders::over(&drawing.ops).into_iter().take(SHOWN) {
+    found.extend(covered(figure, chart, drawing));
+    for (group, over) in leaders::over(&drawing.ops, place::scatter::crossed(chart))
+        .into_iter()
+        .take(SHOWN)
+    {
         let mut diagnostic = Diagnostic::new(
             Code::G016,
             format!(
@@ -234,6 +239,8 @@ pub fn stroke_finding(
             };
             let remedy = if moved {
                 "Change or take out its label_offset."
+            } else if place::scatter::is(chart) {
+                "Shorten the label, mark another point, or give the chart a larger `size`."
             } else {
                 "Shorten the label."
             };
@@ -271,7 +278,7 @@ fn bars<'a>(
 ) -> impl Iterator<Item = ((usize, usize), Rect, Rgb8)> + 'a {
     let which = match chart.kind {
         Kind::Bar => place::fills(chart),
-        Kind::Line | Kind::Area => Vec::new(),
+        Kind::Line | Kind::Area | Kind::Scatter => Vec::new(),
     };
     let fills = drawing.ops.iter().filter_map(|op| match &op.kind {
         OpKind::Polygon { points, fill } => {
@@ -508,6 +515,13 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
             | OpKind::Symbol { .. } => None,
         })
     };
+    let drawn = |n: usize| {
+        if place::scatter::is(chart) {
+            place::scatter::color_of(&drawing.ops, n.saturating_add(1))
+        } else {
+            drawn(n)
+        }
+    };
     let filled: Vec<_> = bars(chart, drawing).collect();
     let stated: Vec<_> = chart
         .series
@@ -700,6 +714,10 @@ pub fn crowded(
     drawing: &Drawing,
     pixels: u32,
 ) -> Option<Diagnostic> {
+    // Points hide one another whatever the width: `covered` judges them.
+    if place::scatter::is(chart) {
+        return None;
+    }
     let canvas = u64::try_from(drawing.width).ok().filter(|&w| w > 0)?;
     let column = |x: i32| {
         u64::try_from(x)
@@ -765,6 +783,33 @@ pub fn crowded(
     Some(diagnostic)
 }
 
+/// W009 for a scatter chart: points that others hide.
+fn covered(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Option<Diagnostic> {
+    if !place::scatter::is(chart) {
+        return None;
+    }
+    let points = place::scatter::drawn(chart, &drawing.ops);
+    let hidden = place::scatter::hidden(&points);
+    if hidden == 0 {
+        return None;
+    }
+    let mut diagnostic = Diagnostic::new(
+        Code::W009,
+        format!(
+            "{hidden} of {} points {} under others, with less than a quarter of {} to be seen: \
+             every point is drawn, but not every one can be seen. Give the chart a larger \
+             `size`, or a log scale where the data crowds at one end.",
+            points.len(),
+            if hidden == 1 { "lies" } else { "lie" },
+            if hidden == 1 { "it" } else { "each" },
+        ),
+    );
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &chart.name.path, chart.name.span));
+    Some(diagnostic)
+}
+
 /// The key that would read a column of numbers as Unix time, `"unix"` or `"unix-ms"`, when it
 /// looks like one: whole numbers, rising, within 2001 to 2100. An x with a unit is a number.
 #[must_use]
@@ -775,8 +820,7 @@ pub fn looks_like_unix_time(chart: &Chart) -> Option<&'static str> {
     if chart.kind == Kind::Bar || chart.x_unit.is_some() || all.len() < 2 {
         return None;
     }
-    // A line's x rises, so its ends bound it.
-    let (first, last) = (all.first()?.parts(), all.last()?.parts());
+    let (first, last) = (all.iter().min()?.parts(), all.iter().max()?.parts());
     let one = Number::ONE.parts();
     if all.iter().any(|n| n.parts().rem_euclid(one) != 0) {
         return None;
@@ -908,6 +952,7 @@ pub fn summary(chart: &Chart, placed: &Placed) -> ChartSummary {
             Kind::Line => "line",
             Kind::Bar => "bar",
             Kind::Area => "area",
+            Kind::Scatter => "scatter",
         }
         .to_owned(),
         rows: chart.x.len(),

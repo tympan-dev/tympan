@@ -1,0 +1,58 @@
+[figure]
+title = "An orchard"
+areas = """
+row    tree
+pick   kind
+crate  buyer
+"""
+
+[box.row]
+color = "blue"
+table = '''
+id: integer PK
+kind_id: integer -> kind.id
+first_tree: integer? -> tree.id
+length: numeric
+'''
+
+[box.tree]
+color = "jade"
+table = '''
+id: integer PK
+row_id: integer -> row.id
+kind_id: integer -> kind.id
+last_pick: integer? -> pick.id
+'''
+
+[box.pick]
+color = "orange"
+table = '''
+id: integer PK
+tree_id: integer -> tree.id
+crate_id: integer -> crate.id
+day: date
+'''
+
+[box.kind]
+color = "iris"
+table = '''
+id: integer PK
+name: text unique
+best_buyer: integer? -> buyer.id
+'''
+
+[box.crate]
+color = "pink"
+table = '''
+id: integer PK
+buyer_id: integer -> buyer.id
+kind_id: integer -> kind.id
+weight: numeric
+'''
+
+[box.buyer]
+table = '''
+id: integer PK
+name: text
+last_crate: integer? unique -> crate.id
+'''
