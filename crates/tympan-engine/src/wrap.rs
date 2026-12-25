@@ -2,6 +2,8 @@
 //! breaks that cure a finding. Nothing here runs the figure: the caller says of each candidate
 //! whether it cures (hard rule 8). The words do not change: a space becomes a break.
 
+use std::collections::BTreeSet;
+
 use tympan_model::breaks;
 use tympan_model::figure::{BoxDecl, Figure};
 use tympan_model::kit::{Kit, TextStyle};
@@ -10,9 +12,17 @@ use tympan_model::span::Span;
 use tympan_model::text::Measure;
 
 /// The most lines a fix adds to one label.
-const MORE: usize = 3;
+pub(crate) const MORE: usize = 3;
 /// The most labels, the widest, that one fix looks at.
-const MOST: usize = 16;
+pub(crate) const MOST: usize = 16;
+
+/// A label of the figure as it stands, not yet measured.
+struct Said<'a> {
+    path: &'a str,
+    span: Span,
+    written: Written<'a>,
+    style: &'a TextStyle,
+}
 
 /// A label that can be broken.
 pub(crate) struct Label {
@@ -21,11 +31,10 @@ pub(crate) struct Label {
     pub(crate) span: Span,
     /// What takes their place with one more line, with two more, and so on.
     pub(crate) broken: Vec<String>,
-    /// Its widest line.
-    width: i32,
 }
 
 /// What a label is, as text of the source.
+#[derive(Clone, Copy)]
 enum Written<'a> {
     /// The value of a key.
     Value(&'a str),
@@ -59,81 +68,59 @@ fn with_breaks(text: &str, at: &[usize]) -> String {
         .collect()
 }
 
-/// What measuring a label takes.
-struct Of<'a> {
-    math: bool,
-    fonts: &'a dyn Measure,
-    source: &'a str,
-}
-
-fn label(
-    of: &Of<'_>,
-    path: &str,
-    span: Span,
-    written: &Written<'_>,
-    style: &TextStyle,
-) -> Option<Label> {
-    let Of {
-        math,
-        fonts,
-        source,
-    } = *of;
-    let mut width = |line: &str| fonts.shape(line, style).ok().map(|line| line.advance);
-    let text = match written {
-        Written::Value(text) | Written::Words(text) => *text,
-    };
-    let there = source.get(span.start()..span.end())?;
+/// `said` broken, `None` where it cannot be.
+fn label(said: &Said<'_>, math: bool, fonts: &dyn Measure, source: &str) -> Option<Label> {
+    let mut width = |line: &str| width(fonts, line, said.style);
+    let there = source.get(said.span.start()..said.span.end())?;
     // A line of `steps` ends with its words as written; a value is a string.
-    let head = match written {
-        Written::Value(_) => there.starts_with(['"', '\'']).then_some("")?,
-        Written::Words(words) => there.strip_suffix(&words.replace('\n', "\\n"))?,
+    let (text, head) = match said.written {
+        Written::Value(text) => (text, there.starts_with(['"', '\'']).then_some("")?),
+        Written::Words(words) => (words, there.strip_suffix(&words.replace('\n', "\\n"))?),
     };
-    let mut broken = Vec::new();
-    for more in 1..=MORE {
-        let Some(at) = breaks::balanced(text, math, more, &mut width) else {
-            break;
-        };
-        let new = with_breaks(text, &at);
-        broken.push(match written {
-            Written::Value(_) => quoted(&new),
-            Written::Words(_) => format!("{head}{}", new.replace('\n', "\\n")),
-        });
-    }
-    let widest = text
-        .split('\n')
-        .map(|line| width(line).unwrap_or(0))
-        .max()?;
+    let broken: Vec<String> = breaks::balanced(text, math, MORE, &mut width)
+        .into_iter()
+        .map(|at| {
+            let new = with_breaks(text, &at);
+            match said.written {
+                Written::Value(_) => quoted(&new),
+                Written::Words(_) => format!("{head}{}", new.replace('\n', "\\n")),
+            }
+        })
+        .collect();
     (!broken.is_empty()).then(|| Label {
-        path: path.to_owned(),
-        span,
+        path: said.path.to_owned(),
+        span: said.span,
         broken,
-        width: widest,
     })
 }
 
-/// The labels of `figure` that hold a space to break at, the widest first. A chart's are placed
-/// by Tympan and are not here.
-pub(crate) fn labels(figure: &Figure, kit: &Kit, fonts: &dyn Measure, source: &str) -> Vec<Label> {
+fn width(fonts: &dyn Measure, line: &str, style: &TextStyle) -> Option<i32> {
+    fonts.shape(line, style).ok().map(|line| line.advance)
+}
+
+/// Every label of the figure. A chart's are placed by Tympan and are not here.
+fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
     if figure.chart().is_some() {
         return Vec::new();
     }
-    let of = Of {
-        math: figure.math,
-        fonts,
-        source,
-    };
     let mut out = Vec::new();
-    let mut add = |path: &str, span: Span, written: Written<'_>, style: &TextStyle| {
-        out.extend(label(&of, path, span, &written, style));
+    let mut add = |path: &'a str, span: Span, written: Written<'a>, style: &'a TextStyle| {
+        out.push(Said {
+            path,
+            span,
+            written,
+            style,
+        });
     };
     if let Some(title) = &figure.title {
         let written = Written::Value(&title.value);
         add(&title.path, title.span, written, &kit.text.title);
     }
-    let named =
-        |name: Option<&str>, default| name.and_then(|n| kit.text_style(n)).unwrap_or(default);
+    let named = |name: Option<&str>, default: &'a TextStyle| {
+        name.and_then(|n| kit.text_style(n)).unwrap_or(default)
+    };
     let sequence = figure.sequence();
-    let boxes: &[BoxDecl] = sequence.map_or(&figure.boxes, |s| &s.participants);
+    let boxes: &'a [BoxDecl] = sequence.map_or(&figure.boxes, |s| &s.participants);
     for decl in boxes {
         let default = if decl.container.is_some() {
             &kit.text.group
@@ -179,8 +166,41 @@ pub(crate) fn labels(figure: &Figure, kit: &Kit, fonts: &dyn Measure, source: &s
             &kit.text.edge,
         );
     }
-    out.sort_by(|a, b| b.width.cmp(&a.width).then(a.span.cmp(&b.span)));
     out
+}
+
+/// The labels a fix may break, broken, the widest first as they stand: of those at the paths
+/// `only` names, or of all, the [`MOST`] widest. Only these are broken, so the work is bounded
+/// whatever the figure holds. More than [`MOST`] named are not all reached by one fix, so then
+/// there are none.
+pub(crate) fn labels(
+    figure: &Figure,
+    kit: &Kit,
+    fonts: &dyn Measure,
+    source: &str,
+    only: Option<&BTreeSet<&str>>,
+) -> Vec<Label> {
+    if only.is_some_and(|only| only.len() > MOST) {
+        return Vec::new();
+    }
+    let mut widest: Vec<(i32, Said<'_>)> = said(figure, kit)
+        .into_iter()
+        .filter(|said| only.is_none_or(|only| only.contains(said.path)))
+        .map(|said| {
+            let (Written::Value(text) | Written::Words(text)) = said.written;
+            let lines = text.split('\n');
+            let wide = lines
+                .filter_map(|line| width(fonts, line, said.style))
+                .max();
+            (wide.unwrap_or(0), said)
+        })
+        .collect();
+    widest.sort_by(|(a, x), (b, y)| b.cmp(a).then(x.span.cmp(&y.span)));
+    widest
+        .iter()
+        .take(MOST)
+        .filter_map(|(_, said)| label(said, figure.math, fonts, source))
+        .collect()
 }
 
 /// Labels, and how many lines each gets.

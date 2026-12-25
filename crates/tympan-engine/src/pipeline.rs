@@ -7,7 +7,7 @@
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_export::{SvgOptions, hex_color, svg};
 use tympan_kernel::{Finding, Item, Rect, Role, Scene, admit, check};
@@ -590,7 +590,7 @@ fn evaluated(
         };
         let boxes = placed.as_ref().map(box_sizes).unwrap_or_default();
         let stopped = placed.is_none();
-        let labels = || wrap::labels(&figure, &kit, &fonts, text);
+        let labels = |only: &BTreeSet<&str>| wrap::labels(&figure, &kit, &fonts, text, Some(only));
         let first = fixes::First {
             boxes: &boxes,
             work,
@@ -745,8 +745,9 @@ fn evaluated(
             }
             Err(found) => unplaced(found),
         };
-        let labels = wrap::labels(&figure, &kit, &fonts, text);
-        fixes::offer_wrapped(&figure, text, &pipeline, &labels, found);
+        let labels = || wrap::labels(&figure, &kit, &fonts, text, None);
+        let widest = taste::widest_page(&figure, &placed);
+        fixes::offer_wrapped(&figure, text, &pipeline, &labels, widest, found);
     };
     narrower(None, &mut found);
 

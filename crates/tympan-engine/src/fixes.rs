@@ -23,7 +23,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_layout::ROUTING_LIMIT;
 use tympan_model::chart::{Chart, Kind as ChartKind};
-use tympan_model::diag::{Class, Code, Diagnostic, Edit, EditOp, Fix, Severity, Size, Subject};
+use tympan_model::diag::{
+    Class, Code, Diagnostic, Edit, EditOp, Fix, Severity, Size, Subject, Units,
+};
 use tympan_model::figure::{Figure, Grid, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, Name};
@@ -161,9 +163,14 @@ pub fn apply(source: &str, edits: &[Edit]) -> Option<String> {
 }
 
 impl Trial<'_> {
+    /// Whether no more candidates may be run.
+    fn spent(&self) -> bool {
+        self.runs >= self.limit.min(self.most) || self.work >= ROUTING_LIMIT
+    }
+
     /// Runs the figure with `edits` made; `None` when the budget is spent.
     fn run(&mut self, edits: &[Edit]) -> Option<(Outcome, Ran)> {
-        if self.runs >= self.limit.min(self.most) || self.work >= ROUTING_LIMIT {
+        if self.spent() {
             return None;
         }
         let text = apply(self.source, edits)?;
@@ -1618,17 +1625,19 @@ fn rewrapped(
     trial: &mut Trial<'_>,
     group: &[&Diagnostic],
     target: &[Key],
-    labels: &[wrap::Label],
+    labels: &Broken<'_>,
 ) -> Option<Found> {
     let long: BTreeSet<&str> = group
         .iter()
         .filter(|d| d.code() == Code::G004)
         .flat_map(|d| d.subjects.iter().filter_map(|s| s.path.as_deref()))
         .collect();
-    let labels: Vec<&wrap::Label> = labels
-        .iter()
-        .filter(|l| long.contains(l.path.as_str()))
-        .collect();
+    // Nothing to measure where nothing is too long, or where no candidate may be run.
+    if long.is_empty() || trial.spent() {
+        return None;
+    }
+    let labels = labels(&long);
+    let labels: Vec<&wrap::Label> = labels.iter().collect();
     wrapped(trial, &labels, &|trial, edits| tried(trial, edits, target))
 }
 
@@ -1650,15 +1659,25 @@ pub(crate) fn offer_wrapped(
     figure: &Figure,
     source: &str,
     pipeline: &Pipeline<'_>,
-    labels: &[wrap::Label],
+    labels: &dyn Fn() -> Vec<wrap::Label>,
+    widest: Units,
     found: &mut [Diagnostic],
 ) {
+    let open =
+        |d: &Diagnostic| too_small(d.code()) && d.fixes.len() < MAX_OFFERED && within(d, widest);
+    if !found.iter().any(open) {
+        return;
+    }
     let before = errors(found);
+    let labels = labels();
+    if labels.is_empty() {
+        return;
+    }
     let labels: Vec<&wrap::Label> = labels.iter().collect();
-    for diagnostic in found.iter_mut().filter(|d| too_small(d.code())) {
-        if diagnostic.fixes.len() >= MAX_OFFERED {
-            continue;
-        }
+    // Where each run costs much, the narrowest candidate there is goes first: where that does
+    // not cure, none does, and one run has said so.
+    let large = budget(figure) < MAX_RUNS;
+    for diagnostic in found.iter_mut().filter(|d| open(d)) {
         let target = key(diagnostic);
         let mut trial = Trial {
             source,
@@ -1672,11 +1691,21 @@ pub(crate) fn offer_wrapped(
             stopped: false,
             uncovering: false,
         };
-        let fix = wrapped(&mut trial, &labels, &|trial, edits| {
+        let cured = |trial: &mut Trial<'_>, edits: &[Edit]| {
             let (outcome, ran) = trial.run(edits)?;
             let gone = outcome.clean && ran.found.iter().all(|d| key(d) != target);
             Some(gone.then_some(outcome))
-        });
+        };
+        if large {
+            let narrowest: Vec<Edit> = labels
+                .iter()
+                .filter_map(|l| Some(trial.set(&l.path, l.span, l.broken.last()?.clone())))
+                .collect();
+            if !matches!(cured(&mut trial, &narrowest), Some(Some(_))) {
+                continue;
+            }
+        }
+        let fix = wrapped(&mut trial, &labels, &cured);
         if let Some((edits, outcome)) = fix {
             let name = wrap_title(&edits);
             diagnostic
@@ -1684,6 +1713,17 @@ pub(crate) fn offer_wrapped(
                 .push(Fix::tried(name, edits, outcome.errors, outcome.canvas));
         }
     }
+}
+
+/// Whether breaks could cure `diagnostic` at all. A label of one line with [`wrap::MORE`] breaks
+/// is no narrower than a part in one more than that of what it was, and nothing else of a canvas
+/// shrinks: a canvas that many times too wide stays too wide. `widest` is the widest canvas that
+/// would do where the diagnostic does not say.
+fn within(diagnostic: &Diagnostic, widest: Units) -> bool {
+    let measured = |name| diagnostic.measurements.get(name).map(|u| i64::from(u.0));
+    let widest = measured("widest_canvas").unwrap_or(i64::from(widest.0));
+    let parts = i64::try_from(wrap::MORE).map_or(i64::MAX, |more| more.saturating_add(1));
+    measured("canvas_width").is_none_or(|canvas| canvas <= widest.saturating_mul(parts))
 }
 
 /// Whether `code` says that type is too small for where the figure is shown.
@@ -1694,7 +1734,7 @@ pub(crate) fn too_small(code: Code) -> bool {
 /// What a group's fixes go by besides its errors: each box as placed, and each label.
 struct Sizes<'a> {
     boxes: &'a BTreeMap<Name, (i64, i64)>,
-    labels: &'a [wrap::Label],
+    labels: &'a Broken<'a>,
 }
 
 /// The fixes of one group of errors.
@@ -1811,6 +1851,9 @@ fn name_cause(figure: &Figure, source: &str, knob: &Knob, diagnostic: &mut Diagn
         .push(figure.subject(item.as_ref(), &knob.path, knob.span));
 }
 
+/// [`wrap::labels`] of the figure, for the paths given.
+pub(crate) type Broken<'a> = dyn Fn(&BTreeSet<&str>) -> Vec<wrap::Label> + 'a;
+
 /// What the run of the figure as it stands has found, beside its diagnostics.
 pub(crate) struct First<'a> {
     /// The width and height of each box as placed.
@@ -1819,8 +1862,8 @@ pub(crate) struct First<'a> {
     pub work: u64,
     /// It computed no scene.
     pub stopped: bool,
-    /// The labels that can be broken, measured only where a fix asks for them.
-    pub labels: &'a dyn Fn() -> Vec<wrap::Label>,
+    /// The labels at these paths that can be broken, measured and broken only where a fix asks.
+    pub labels: &'a Broken<'a>,
 }
 
 /// Marks what each error follows from and adds the fixes that work to `found`, the diagnostics
@@ -1869,14 +1912,7 @@ pub(crate) fn offer(
         stopped,
         uncovering: false,
     };
-    let labels = match found.iter().any(|d| d.code() == Code::G004) {
-        true => labels(),
-        false => Vec::new(),
-    };
-    let size = Sizes {
-        boxes,
-        labels: &labels,
-    };
+    let size = Sizes { boxes, labels };
     let knobs = knobs(figure);
     let (mut groups, without) = grouped(&mut trial, figure, &knobs, found, &open);
     let root = |group: &Group| {

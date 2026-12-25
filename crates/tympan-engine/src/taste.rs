@@ -150,6 +150,13 @@ pub(crate) fn screen(figure: &Figure, kit: &Kit, placed: &Placed) -> Option<Diag
     Some(diagnostic)
 }
 
+/// The widest canvas on which `placed` would pass W005 with the type it has.
+pub(crate) fn widest_page(figure: &Figure, placed: &Placed) -> Units {
+    let em = i64::from(smallest(figure, placed, false).unwrap_or(0));
+    let widest = em.saturating_mul(PAGE).checked_div(LEGIBLE).unwrap_or(0);
+    Units(i32::try_from(widest).unwrap_or(i32::MAX))
+}
+
 /// W005: without a stated target, a canvas so wide that labels shown on a page are too small to
 /// read.
 pub(crate) fn small_type(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {

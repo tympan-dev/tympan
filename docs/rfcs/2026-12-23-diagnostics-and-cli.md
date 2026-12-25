@@ -218,7 +218,10 @@ offered is the very bytes that were run.
   measured widths allow. A break changes where words stand, not what they say: no word is cut or
   hyphenated, and a break that is there is kept. It takes the second of the two places a list
   holds, after a fix that keeps the author's lines; for a page finding it has a budget of runs of
-  its own, the figure's. (Accepted under the owner's delegation, 2026-12-25.)
+  its own, the figure's.
+  Only the labels too long, or the 16 widest, are broken, a label of more than 48 places to break
+  or 400 bytes is not, and nothing is tried for a canvas more than four times too wide, so that
+  the work is bounded whatever the figure holds. (Accepted under the owner's delegation, 2026-12-25.)
 - **Never offered**: removing a box or an edge, changing the words a reader sees, an `[[allow]]`,
   or anything else for a warning.
 - **The bound.** At most 64 candidate runs for one report, of which at most 12 look for causes

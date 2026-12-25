@@ -2,8 +2,12 @@
 //! the caller's to measure, so that a line is judged by what it takes and not by its letters. No
 //! word is cut and nothing but a space becomes a break.
 
-/// The most places to break at that [`balanced`] looks at.
-pub const MAX_SPACES: usize = 63;
+/// The most places to break at, and the most bytes, that [`balanced`] looks at. Every line
+/// between two places is measured once, so these bound the work on one text: at most 1225 lines
+/// of at most 400 bytes. A longer one is not broken.
+pub const MAX_SPACES: usize = 48;
+/// See [`MAX_SPACES`].
+pub const MAX_BYTES: usize = 400;
 
 /// The byte offsets of the spaces of `text` where a line may be broken: a single space with a
 /// word on each side and, with `math`, not between dollar signs.
@@ -32,6 +36,9 @@ pub fn spaces(text: &str, math: bool) -> Vec<usize> {
 /// The least cost so far, and the offsets of the breaks it takes.
 type Taken = Option<(i64, Vec<usize>)>;
 
+/// Widths of lines, as [`measured`] gives them.
+type Lines = Vec<Vec<Option<i64>>>;
+
 /// A place where a line ends: an offset, and whether the text already breaks there.
 #[derive(Clone, Copy)]
 struct End {
@@ -39,22 +46,37 @@ struct End {
     kept: bool,
 }
 
-/// The spaces of `text` to turn into breaks so that it has `more` lines than it has, its widest
-/// line as narrow as can be and, among those, its lines as even as can be. The breaks it has are
-/// kept. `width` measures one line.
+/// For one more line than `text` has, then two more, up to `most`: the spaces to turn into
+/// breaks so that its widest line is as narrow as can be and, among those, its lines as even as
+/// can be. The breaks it has are kept. `width` measures one line, and is asked once for each.
 ///
-/// `None`: there are not `more` places to break at, there are more than [`MAX_SPACES`], or a
-/// line cannot be measured.
+/// The list is shorter than `most` where there are not places enough, and empty where there are
+/// more than [`MAX_SPACES`] places or [`MAX_BYTES`] bytes, or a line cannot be measured.
 pub fn balanced(
     text: &str,
     math: bool,
-    more: usize,
+    most: usize,
     width: &mut dyn FnMut(&str) -> Option<i32>,
-) -> Option<Vec<usize>> {
+) -> Vec<Vec<usize>> {
     let spaces = spaces(text, math);
-    if more == 0 || spaces.len() < more || spaces.len() > MAX_SPACES {
-        return None;
+    if spaces.is_empty() || spaces.len() > MAX_SPACES || text.len() > MAX_BYTES {
+        return Vec::new();
     }
+    let Some((ends, lines)) = measured(text, &spaces, width) else {
+        return Vec::new();
+    };
+    (1..=most.min(spaces.len()))
+        .map_while(|more| even(&ends, &lines, more))
+        .collect()
+}
+
+/// The places where a line can end, and the width of the line from after end `i - 1` (0: the
+/// start) to end `j`, as `lines[j][i]`, where no break that is kept stands between.
+fn measured(
+    text: &str,
+    spaces: &[usize],
+    width: &mut dyn FnMut(&str) -> Option<i32>,
+) -> Option<(Vec<End>, Lines)> {
     let mut ends: Vec<End> = spaces.iter().map(|&at| End { at, kept: false }).collect();
     ends.extend(
         text.match_indices('\n')
@@ -66,8 +88,6 @@ pub fn balanced(
         kept: true,
     });
 
-    // The width of the line from after end `i - 1` (0: the start) to end `j`, where no break
-    // that is kept stands between.
     let mut lines = Vec::with_capacity(ends.len());
     for (j, to) in ends.iter().enumerate() {
         // Offsets and counts within the text: none can reach the limit.
@@ -82,12 +102,16 @@ pub fn balanced(
         }
         lines.push(from_each);
     }
+    Some((ends, lines))
+}
 
-    let widest = best(&ends, &lines, more, &|so_far: i64, line| {
+/// The spaces for `more` breaks, as [`balanced`] says.
+fn even(ends: &[End], lines: &[Vec<Option<i64>>], more: usize) -> Option<Vec<usize>> {
+    let widest = best(ends, lines, more, &|so_far: i64, line| {
         Some(so_far.max(line))
     })?
     .0;
-    let even = best(&ends, &lines, more, &|so_far: i64, line| {
+    let even = best(ends, lines, more, &|so_far: i64, line| {
         let short = widest.checked_sub(line).filter(|&short| short >= 0)?;
         Some(so_far.saturating_add(short.saturating_mul(short)))
     })?;
@@ -144,7 +168,9 @@ mod tests {
     }
 
     fn broken(text: &str, math: bool, more: usize) -> Option<String> {
-        let at = balanced(text, math, more, &mut wide)?;
+        let at = balanced(text, math, more, &mut wide)
+            .into_iter()
+            .nth(more.checked_sub(1)?)?;
         let mut bytes = text.as_bytes().to_vec();
         for i in at {
             bytes[i] = b'\n';
@@ -166,6 +192,23 @@ mod tests {
             broken("aa bb cc dd ee ff", false, 2).unwrap(),
             "aa bb\ncc dd\nee ff"
         );
+    }
+
+    #[test]
+    fn each_line_is_measured_once_and_a_text_past_the_bound_not_at_all() {
+        let mut asked = Vec::new();
+        let mut count = |line: &str| {
+            asked.push(line.to_owned());
+            wide(line)
+        };
+        assert_eq!(balanced("a bb ccc dddd", false, 3, &mut count).len(), 3);
+        assert_eq!(asked.len(), 10);
+        let words = "a ".repeat(MAX_SPACES) + "a";
+        assert_eq!(balanced(&words, false, 3, &mut wide).len(), 3);
+        let words = words + " a";
+        assert!(balanced(&words, false, 3, &mut |_| panic!("measured")).is_empty());
+        let long = "a".repeat(MAX_BYTES) + " a";
+        assert!(balanced(&long, false, 3, &mut |_| panic!("measured")).is_empty());
     }
 
     #[test]
