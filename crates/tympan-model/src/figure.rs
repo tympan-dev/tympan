@@ -19,11 +19,12 @@ use crate::chart::Chart;
 use crate::diag::{Code, Diagnostic, Location, Subject};
 use crate::geom::{Insets, Point};
 use crate::head::HeadKind;
-use crate::id::{EdgeId, ItemRef, Name, edge_ids};
+use crate::id::{ChartPart, EdgeId, ItemRef, Name, edge_ids};
 use crate::outline::BoxShape;
 use crate::sequence::Sequence;
 use crate::span::{LineIndex, Located, Span};
 use crate::table::Table;
+use crate::timeline::Timeline;
 
 /// Where one declared name sits in a grid, counted from 0 ([source and kit RFC, "Rules of the
 /// format"]).
@@ -781,6 +782,8 @@ pub struct Figure {
     chart: Option<Chart>,
     /// The sequence of a figure that is one.
     sequence: Option<Sequence>,
+    /// The timeline of a figure that is one: a kind of chart with a place of its own.
+    timeline: Option<Timeline>,
     /// What each edge is called.
     edge_ids: Vec<EdgeId>,
 }
@@ -876,6 +879,7 @@ impl Figure {
                 parents,
                 chart: None,
                 sequence: None,
+                timeline: None,
             })
         } else {
             Err(errors)
@@ -907,6 +911,19 @@ impl Figure {
     #[must_use]
     pub fn sequence(&self) -> Option<&Sequence> {
         self.sequence.as_ref()
+    }
+
+    /// The figure with its timeline: a figure that is one, which has no boxes.
+    #[must_use]
+    pub fn with_timeline(mut self, timeline: Timeline) -> Figure {
+        self.timeline = Some(timeline);
+        self
+    }
+
+    /// The timeline, when the figure is one.
+    #[must_use]
+    pub fn timeline(&self) -> Option<&Timeline> {
+        self.timeline.as_ref()
     }
 
     /// The parts, to change and check again.
@@ -970,7 +987,16 @@ impl Figure {
             Some(id) => format!("{}{suffix}", id.text),
             None => item.to_string(),
         };
+        let timed = |name: &Name, n: &usize, suffix: &str| {
+            let found = self.timeline.as_ref().and_then(|t| t.items.get(*n));
+            found.map_or_else(
+                || item.to_string(),
+                |found| format!("{name}.{}{suffix}", found.id),
+            )
+        };
         match item {
+            ItemRef::Chart(name, ChartPart::Item(n)) => timed(name, n, ""),
+            ItemRef::Chart(name, ChartPart::ItemLabel(n)) => timed(name, n, ".label"),
             ItemRef::Edge(n) => named(n, ""),
             ItemRef::EdgeLabel(n) => named(n, ".label"),
             ItemRef::EndLabel(n, false) => named(n, ".from_label"),

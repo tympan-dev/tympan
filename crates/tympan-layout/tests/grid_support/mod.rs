@@ -229,6 +229,7 @@ pub fn kit_parts() -> KitParts {
         edge_styles: BTreeMap::new(),
         symbols: BTreeMap::from([(name("store"), store)]),
         sequence: Default::default(),
+        timeline: Default::default(),
         spacing: Spacing {
             column_gap: 40 * U,
             row_gap: 32 * U,

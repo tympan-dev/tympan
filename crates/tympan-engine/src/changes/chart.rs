@@ -222,6 +222,9 @@ impl Matched {
             | ChartPart::PanelXTick(..)
             | ChartPart::PanelXPeriod(..)
             | ChartPart::PanelYTick(..)
+            | ChartPart::Item(_)
+            | ChartPart::ItemLabel(_)
+            | ChartPart::Lane(_)
             | ChartPart::Drawn(_) => part,
         })
     }
@@ -292,7 +295,10 @@ pub(super) fn named(
             let mark = format!("{id}.mark[{n}]");
             under(&format!("marks[{n}]")) || data.marks.iter().any(|m| m.id == mark)
         }
-        ChartPart::XTick(_)
+        ChartPart::Item(_)
+        | ChartPart::ItemLabel(_)
+        | ChartPart::Lane(_)
+        | ChartPart::XTick(_)
         | ChartPart::XPeriod(_)
         | ChartPart::YTick(_)
         | ChartPart::PanelXTick(..)

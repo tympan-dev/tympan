@@ -16,6 +16,12 @@ on Linux x86_64 only.
   `tympan guide frames` is the guide
   ([#89](https://github.com/tympan-dev/tympan/issues/89),
   [frames](docs/rfcs/2026-12-25-frames.md)).
+- A timeline, `kind = "timeline"`: lanes, a bar for each stretch of work and a diamond for each
+  milestone on a time axis, with the words inside a bar or beside it, and S031 for an item whose
+  dates, as written, are over before what it comes `after` ends. A kit sizes it in `[timeline]`.
+  Arrows, reference lines and bands are not drawn yet, and a timeline with `after`, `lines` or
+  `bands` is refused (S003)
+  ([#326](https://github.com/tympan-dev/tympan/issues/326)).
 - `check --plan` gives a table as a step, `"draw": "table"`: its place, head and border, and in
   `rows` each row's rectangle, words and keys. Each end of a line has a `row`, the one it is at, or
   `null`. A figure with a table was refused before (X004)

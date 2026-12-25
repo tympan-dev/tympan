@@ -210,6 +210,22 @@ How a sequence diagram is spaced. The table and each key may be left out.
 Words are set in `text.edge`, lines take the stroke, corner and head of `edge.default`, and a
 reply the dash of `edge.dashed`.
 
+### `[timeline]`
+
+The sizes of a timeline (a chart of `kind = "timeline"`). The table and each key may be left out.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `bar_height` | length, above 0 | 26 | The height of a bar with words on one line |
+| `gap` | length, 0 or more | 6 | The least distance between two items of a lane; a bar stops half of it short of each of its dates |
+| `inset` | length, 0 or more | 8 | A lane's room above and below its rows |
+| `diamond` | length, above 0 | 12 | The width and height of a milestone |
+| `radius` | length, 0 or more | 4 | A bar's round corner |
+| `padding` | length, 0 or more | 6 | Between words in a bar and the bar's ends |
+
+Words are set in `text.edge`, lanes' names in the same face in bold, and a bar takes the border
+of `box.plain`.
+
 ### `[table]`
 
 The sizes of a box with `table` ([the figure format, "`table`"](figure.md#table)). Neither the

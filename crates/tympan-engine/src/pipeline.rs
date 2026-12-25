@@ -367,10 +367,14 @@ enum Kind {
     Graph,
     Chart,
     Sequence,
+    Timeline,
 }
 
 impl Kind {
     fn of(figure: &Figure) -> Kind {
+        if figure.timeline().is_some() {
+            return Kind::Timeline;
+        }
         match (figure.chart(), figure.sequence()) {
             (Some(_), _) => Kind::Chart,
             (None, Some(_)) => Kind::Sequence,
@@ -383,6 +387,7 @@ impl Kind {
             Kind::Graph => "a diagram of boxes",
             Kind::Chart => "a chart",
             Kind::Sequence => "a sequence",
+            Kind::Timeline => "a timeline",
         }
     }
 }
@@ -425,6 +430,9 @@ fn earlier<'a>(
     }
     let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
     let fonts = fonts_of(&figure, &kit);
+    if figure.timeline().is_some() {
+        return Err("is a timeline, which is not compared yet.".to_owned());
+    }
     let placed = match (figure.chart(), figure.sequence()) {
         (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts),
         (None, Some(sequence)) => tympan_sequence::place(&figure, sequence, &kit, &fonts),
@@ -832,7 +840,13 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     let (placed, work) = match (figure.chart(), figure.sequence()) {
         (Some(chart), _) => (tympan_chart::place(figure, chart, kit, fonts), 0),
         (None, Some(sequence)) => (tympan_sequence::place(figure, sequence, kit, fonts), 0),
-        (None, None) => tympan_layout::layout_counted(figure, kit, fonts),
+        (None, None) => match figure.timeline() {
+            Some(timeline) => (
+                tympan_chart::place_timeline(figure, timeline, kit, fonts),
+                0,
+            ),
+            None => tympan_layout::layout_counted(figure, kit, fonts),
+        },
     };
     let placed = match placed {
         Ok(placed) => placed,
