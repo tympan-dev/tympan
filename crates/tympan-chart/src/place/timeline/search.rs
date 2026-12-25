@@ -126,7 +126,7 @@ pub(super) fn way(
     drawn: &[Way],
     (from, to): (usize, usize),
     (a, b): (End, End),
-    shape: Shape,
+    shape: Shape<'_>,
     steps: &mut usize,
     judge: &dyn Fn(&[Point]) -> Option<Rect>,
 ) -> Option<Vec<Point>> {
@@ -165,7 +165,7 @@ fn one(
     sheet: &Sheet<'_>,
     others: &[&Way],
     (a, b): (End, End),
-    shape: Shape,
+    shape: Shape<'_>,
     (window, aloof): ((i32, i32), i32),
     closed: &[Rect],
     steps: &mut usize,
@@ -267,6 +267,15 @@ fn one(
             wide(outside.2),
             wide(outside.3),
         ));
+    }
+    for &rule in shape.rules {
+        let at = i64::from(rule);
+        let (from, to) = (i64::from(plot.x0), i64::from(plot.x1));
+        ground.walls.push(((from, at), (to, at)));
+        ys.extend([
+            at.saturating_sub(ground.near),
+            at.saturating_add(ground.near),
+        ]);
     }
     for way in others {
         for leg in way.points.windows(2) {

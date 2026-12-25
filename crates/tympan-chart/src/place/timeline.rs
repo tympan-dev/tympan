@@ -646,17 +646,22 @@ fn placed(
         x1: right,
         y1: bottom,
     };
-    let edges = arrows::draw(&mut sheet, figure, timeline, kit, (&ends, plot)).map_err(|lost| {
-        let lane = |n: usize| timeline.items.get(n).map_or(0, |i| i.lane);
-        let between = |l: &arrows::Lost| {
-            let (a, b) = (lane(l.from), lane(l.to));
-            (a.min(b), a.max(b))
-        };
-        Failed {
-            lanes: lost.iter().map(between).collect(),
-            why: lost.into_iter().map(|l| l.why).collect(),
-        }
-    })?;
+    // Where rules are drawn across the plot: over the first lane, between lanes and at the axis.
+    let mut rules: Vec<i32> = vec![down(top).saturating_add(U >> 1), bottom];
+    let between = lanes.iter().skip(1);
+    rules.extend(between.map(|lane| down(lane.top).saturating_add(U >> 1)));
+    let edges =
+        arrows::draw(&mut sheet, figure, timeline, kit, (&ends, plot, &rules)).map_err(|lost| {
+            let lane = |n: usize| timeline.items.get(n).map_or(0, |i| i.lane);
+            let between = |l: &arrows::Lost| {
+                let (a, b) = (lane(l.from), lane(l.to));
+                (a.min(b), a.max(b))
+            };
+            Failed {
+                lanes: lost.iter().map(between).collect(),
+                why: lost.into_iter().map(|l| l.why).collect(),
+            }
+        })?;
 
     // Gridlines run behind the bars and break only for words that stand on them. A bar with
     // words in it takes a line up to its edge and hides it: what is under it is not drawn, so

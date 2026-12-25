@@ -59,7 +59,7 @@ pub(super) struct Way {
 
 /// The measures of an arrow's line and head.
 #[derive(Clone, Copy)]
-pub(super) struct Shape {
+pub(super) struct Shape<'a> {
     pub width: i32,
     pub length: i32,
     pub across: i32,
@@ -72,6 +72,8 @@ pub(super) struct Shape {
     /// Where an arrow may run: from the axis's beginning to the chart's edge, between the
     /// first lane and the axis.
     pub plot: Rect,
+    /// Where the rules across the plot are: a line may cross one and not run along it.
+    pub rules: &'a [i32],
 }
 
 /// An arrow to be drawn.
@@ -99,7 +101,7 @@ fn lay(
     sheet: &Sheet<'_>,
     all: &[Wanted],
     first: &[usize],
-    shape: Shape,
+    shape: Shape<'_>,
     steps: &mut usize,
 ) -> (Vec<Way>, Vec<(usize, Option<usize>)>) {
     let mut ways: Vec<Way> = Vec::new();
@@ -178,7 +180,7 @@ pub(super) fn draw(
     figure: &Figure,
     timeline: &Timeline,
     kit: &Kit,
-    (ends, plot): (&[Option<End>], Rect),
+    (ends, plot, rules): (&[Option<End>], Rect, &[i32]),
 ) -> Result<Vec<Edge>, Vec<Lost>> {
     let width = kit.timeline.arrow;
     // Four fifths of a diagram's head, its width an even number of units so that the tip is
@@ -194,6 +196,7 @@ pub(super) fn draw(
         last: length.saturating_add(CROSSED),
         corner: kit.edge.corner,
         plot,
+        rules,
     };
     let all: Vec<Wanted> = timeline
         .arrows()
@@ -639,7 +642,7 @@ fn obstacle(
     (from, to): (usize, usize),
     (a, b): (End, End),
     path: &[Point],
-    (shape, forward_only): (Shape, bool),
+    (shape, forward_only): (Shape<'_>, bool),
 ) -> Option<(usize, Rect)> {
     let Shape {
         width,
@@ -774,6 +777,11 @@ fn obstacle(
             return Some((usize::MAX, bounds(&[middle])));
         }
         let ink = strip(*p, *q, width, (i > 0, i.saturating_add(1) < legs));
+        // A line lying along a rule reads as the rule.
+        let near = AIR.saturating_add(width >> 1).unsigned_abs();
+        if p.y == q.y && shape.rules.iter().any(|&rule| p.y.abs_diff(rule) < near) {
+            return Some((usize::MAX, ink));
+        }
         for (n, item) in sheet.items.iter().enumerate().skip(1) {
             let own = (i == 0 && n == a.index) || (i.saturating_add(1) == legs && n == b.index);
             let air = match item.role {
