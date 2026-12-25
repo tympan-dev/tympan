@@ -60,7 +60,7 @@ lane = "below"
   takes the colour of the box it enters, if that box has a `color`, else grey. Own colours:
   `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`.
   A line that would not be seen is drawn lighter or darker. A look of your own: `tympan guide kit`. Symbols: `store`,
-  `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps. Type `'`, `"` and
+  `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps, but a fix offers the breaks. Type `'`, `"` and
   `...`: they are set as ’ “ ” and …, but for `5' 10"` after a digit; hyphens stay. Every key:
 
 | Table | Keys |
@@ -223,7 +223,7 @@ broken.toml: failed, 2 error(s), 0 warning(s), canvas 366 x 128
 error G004 label-overflow at broken.toml:5:9
   The label "Front desk of the library" of box 'desk' is 57.08 units wider than the room reserved for it (195.08 x 16.5 against 138 x 24) and sticks out by 28.11 units on the left and 28.98 units on the right (set here: width = 180 on 'desk').
   fix: Set box.desk.width from 180 to 238 (line 5): tried, ok
-  fix: Remove box.desk.width = 180 (line 5): tried, ok
+  fix: Set box.desk.label to "Front desk\nof the library" (line 4): tried, ok
 
 error G002 outside-parent at broken.toml:5:9
   The label "Front desk of the library" of box 'desk' reaches onto or past the border of its enclosing box 'desk' by 8.11 units on the left and 8.98 units on the right (set here: width = 180 on 'desk').

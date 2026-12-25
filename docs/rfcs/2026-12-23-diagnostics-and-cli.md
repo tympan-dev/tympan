@@ -212,8 +212,18 @@ offered is the very bytes that were run.
   as the second of the two that are listed, after the best fix that keeps the trunk, or alone where
   there is none. The layout never drops one by itself. (Accepted under the
   owner's delegation, 2026-12-25.)
-- **Never offered**: removing a box or an edge, changing a text a reader sees, an `[[allow]]`,
-  or anything for a warning.
+- **Labels broken into lines.** For G004, and for type too small for where the figure is shown
+  (W005, W014, G011), one fix may turn spaces of labels into breaks: the fewest of the widest
+  labels and the fewest lines that cure the finding, each label's lines then as even as its
+  measured widths allow. A break changes where words stand, not what they say: no word is cut or
+  hyphenated, and a break that is there is kept. It takes the second of the two places a list
+  holds, after a fix that keeps the author's lines; for a page finding it has a budget of runs of
+  its own, the figure's.
+  Only the labels too long, or the 16 widest, are broken, a label of more than 48 places to break
+  or 400 bytes is not, and nothing is tried for a canvas more than four times too wide, so that
+  the work is bounded whatever the figure holds. (Accepted under the owner's delegation, 2026-12-25.)
+- **Never offered**: removing a box or an edge, changing the words a reader sees, an `[[allow]]`,
+  or anything else for a warning.
 - **The bound.** At most 64 candidate runs for one report, of which at most 12 look for causes
   and 24 go to one group. A large figure gets `4000 / (boxes + edges)`, never fewer than 10.
   Runs also stop once the routing work they took, the first run included, reaches the routing
@@ -413,3 +423,6 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
   [plan RFC](2026-12-24-drawing-plan.md).
 - 2026-12-25: the report gains `contrast` (#330), by the text measures of W002. Accepted under the
   owner's delegation.
+- 2026-12-25: a fix may break labels into lines (#329), for G004 and for W005, W014 and G011;
+  "changing a text a reader sees" among the fixes never offered now reads "changing the words".
+  Accepted under the owner's delegation.

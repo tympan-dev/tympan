@@ -11,6 +11,11 @@ on Linux x86_64 only.
   `contrast`, and `--format text` in a line after the first: in each theme drawn, the text nearest
   to being too faint on a fill, on the paper and on a solid
   ([#330](https://github.com/tympan-dev/tympan/issues/330)).
+- Where a label is too long for its place (G004), or type is too small for where the figure is
+  shown (W005, W014, G011), the labels broken into lines of even width are offered as a tried fix:
+  the fewest labels and lines that cure it, at spaces only, in boxes, notes, lines' labels, the
+  title and a sequence's words. It is listed after a fix that keeps your lines
+  ([#329](https://github.com/tympan-dev/tympan/issues/329)).
 - A kit's symbol may have round line ends and joins (`stroke-linecap`, `stroke-linejoin`) and say
   `currentColor`, the box's line, so that line icons come over with a small rewrite, shown by
   `tympan guide kit`. What a round end paints counts against the symbol's bounds
