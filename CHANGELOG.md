@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Fixed
+
+- A label of very many lines is refused at once: one of 200,000 lines took some twenty seconds to
+  be told it does not fit, and takes under one
+  ([#353](https://github.com/tympan-dev/tympan/issues/353)).
+
 ## [0.2.1]
 
 Sequence diagrams, pictures without a background, ranges inside one another, and a `trunk` that is
