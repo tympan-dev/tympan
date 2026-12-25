@@ -89,10 +89,47 @@ theorem Nearer.symm {c : Int} {a b : geom.Rect} (h : Nearer c a b) : Nearer c b 
   unfold Close at x ⊢
   omega
 
-theorem SharedTrunk.symm {s : scene.Scene} {x y : scene.Item} (h : SharedTrunk s x y) :
-    SharedTrunk s y x := by
-  obtain ⟨f, g, hf, hg, ⟨t, t1, t2⟩, ends⟩ := h
-  exact ⟨g, f, hg, hf, ⟨t, t2, t1⟩, ends.imp Eq.symm Eq.symm⟩
+theorem SameLeg.symm {a b : Option geom.Rect} (h : SameLeg a b) : SameLeg b a := by
+  obtain ⟨x, p, q⟩ := h
+  exact ⟨x, q, p⟩
+
+theorem CommonLegs.symm {s : scene.Scene} {a b : scene.Edge} {f : Bool} {p : Nat}
+    (h : CommonLegs s a b f p) : CommonLegs s b a f p :=
+  ⟨fun n hn => (h.1 n hn).symm, fun k => h.2 k.symm⟩
+
+theorem OnePort.symm {s : scene.Scene} {a b : scene.Edge} {f : Bool} (h : OnePort s a b f) :
+    OnePort s b a f := Or.symm h
+
+theorem RunPair.symm {s : scene.Scene} {i j : Nat} {a b : scene.Edge} {f : Bool}
+    (h : RunPair s i a j b f) : RunPair s j b i a f := by
+  obtain ⟨p, c, port, pair⟩ := h
+  refine ⟨p, c.symm, fun z => (port z).symm, ?_⟩
+  rcases pair with ⟨x, y⟩ | x | x
+  · exact Or.inl ⟨y, x⟩
+  · exact Or.inr (Or.inr x)
+  · exact Or.inr (Or.inl x)
+
+theorem SharedLegs.symm {s : scene.Scene} {i j : Nat} {a b : scene.Edge}
+    (h : SharedLegs s i a j b) : SharedLegs s j b i a :=
+  h.imp (fun x => ⟨x.1.symm, x.2.symm⟩) (fun x => ⟨x.1.symm, x.2.symm⟩)
+
+theorem SharedHeads.symm {s : scene.Scene} {x y : geom.Rect} {a b : scene.Edge}
+    (h : SharedHeads s x a y b) : SharedHeads s y b x a := by
+  rcases h with ⟨e, port⟩ | ⟨⟨t, port⟩, u, v⟩
+  · exact Or.inl ⟨e.symm, port.imp (fun k => ⟨k.1.symm, k.2.symm⟩)
+      (fun k => ⟨k.1.symm, k.2.symm⟩)⟩
+  · exact Or.inr ⟨⟨t.symm, port.symm⟩, v, u⟩
+
+theorem SharedTrunk.symm {s : scene.Scene} {i j : Nat} {x y : scene.Item}
+    (h : SharedTrunk s i x j y) : SharedTrunk s j y i x := by
+  obtain ⟨f, g, hf, hg, ⟨t, t1, t2⟩, ink⟩ := h
+  refine ⟨g, f, hg, hf, ⟨t, t2, t1⟩, ?_⟩
+  rcases ink with ⟨a, b, k⟩ | ⟨a, b, k⟩ | ⟨a, b, k⟩ | ⟨a, b, n, o, m, q, st, su, r1, r2, r3, r4⟩
+  · exact Or.inl ⟨b, a, k.symm⟩
+  · exact Or.inr (Or.inr (Or.inl ⟨b, a, k⟩))
+  · exact Or.inr (Or.inl ⟨b, a, k⟩)
+  · exact Or.inr (Or.inr (Or.inr ⟨b, a, m, q, n, o, su, st, r1.symm, r3.symm, r2.symm,
+      r4.symm⟩))
 
 theorem Crossing.symm {x y : scene.Item} (h : Crossing x y) : Crossing y x := by
   obtain ⟨hx, hy, c⟩ := h
@@ -701,16 +738,16 @@ theorem check_sound_over_label (i j : Nat) (it label : scene.Item)
     ⟨i, j, it, label, hi, hj, hp, hl, rfl, h⟩))))
 
 /-- T3: segments and marks of different edges are parted, unless they are two segments that cross
-or their edges share a trunk and an end. -/
+or they are where two edges of one trunk run as one line. -/
 theorem check_sound_edges (i j : Nat) (it other : scene.Item) (hij : i ≠ j)
     (hi : s.items.val[i]? = some it) (hj : s.items.val[j]? = some other)
     (hp : Painted it) (hq : Painted other) (hedge : other.edge ≠ it.edge) :
-    Parted 1024 it.rect other.rect ∨ SharedTrunk s it other ∨ Crossing it other ∨
+    Parted 1024 it.rect other.rect ∨ SharedTrunk s i it j other ∨ Crossing it other ∨
     Excused s .EdgeOverlap i (some j) := by
   by_cases h : Nearer 1024 it.rect other.rect
   swap
   · exact Or.inl (parted_of_not_nearer h)
-  by_cases t : SharedTrunk s it other
+  by_cases t : SharedTrunk s i it j other
   · exact Or.inr (Or.inl t)
   by_cases c : Crossing it other
   · exact Or.inr (Or.inr (Or.inl c))

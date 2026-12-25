@@ -173,7 +173,7 @@ Edges are numbered from 0 in the order written.
 | `to_head` | head | `"triangle"` | What the line ends in |
 | `from_head` | head | `"none"` | What it starts with |
 | `lane` | lane | none | Which free gap the route takes; a loop takes a side |
-| `trunk` | name | none | Edges of one trunk run as one line; they share `from` or `to` |
+| `trunk` | name | none | Edges of one trunk run as one line from the box they share; after they part they are judged like any two |
 | `via` | array of `[x, y]` | none | The route's bends; consecutive points differ in one of x and y (S017) |
 | `label_at` | whole number from 1 | chosen | The leg of the route that carries the label |
 | `label_offset` | `[x, y]` | `[0, 0]` | Moves the label alone |

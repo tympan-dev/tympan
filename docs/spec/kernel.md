@@ -112,12 +112,20 @@ one of them has no area or at least `c` lies between them on some axis; a segmen
 | `check_sound_through_box` | a painted item is parted from every box that holds neither end of its edge; the first segment, the last and a mark need only not overlap the box they join |
 | `check_sound_along_border` | a segment is parted from each side of the border of a box that holds an end of its edge, for the sides that run the way it does |
 | `check_sound_over_label` | a painted item is parted from the smallest rectangle around every label's ink and slot |
-| `check_sound_edges` | painted items of different edges are parted, unless they are two segments that cross (`Crossing`) or their edges share a trunk and an end (`SharedTrunk`) |
+| `check_sound_edges` | painted items of different edges are parted, unless they are two segments that cross (`Crossing`) or they are where two edges of one trunk run as one line (`SharedTrunk`, below) |
 
 The words these use (`Joins`, `StartsAt`, `EndsAt`, `RunningSide`, `Crossing`, `SharedTrunk`) are
 defined at the top of [`Route.lean`](../../proofs/Proofs/Route.lean) over items and edges,
 without reference to the code; the theorems that relate each to the kernel's predicate say the
 predicate is exact.
+
+`SharedTrunk` excuses two items only where the two edges ask for one trunk and the items are on
+one line. A segment is excused where it is on the run counted from an end the edges share (the
+same box): the legs the two have in common, one for one from that end, then on the next leg one
+edge running within the other. The first leg has to be at one port. A corner is judged by the
+segments it stands on. A head lies on a segment of the other edge only where both arrive at that
+port, or where the other edge has the same head there. Nothing after the two part is excused, and
+edges with a box and a trunk name in common but different ports are not excused at all.
 
 A stroke's ink is the square of its half width swept along its segment, at rational
 coordinates. `stroke_meets_iff` says the predicate is exact for that shape: it is `true` exactly

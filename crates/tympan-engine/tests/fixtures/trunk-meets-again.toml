@@ -1,0 +1,36 @@
+[figure]
+areas = """
+b0 . b1 b2
+"""
+
+[box.b0]
+label = "W W W gjpqy Rise"
+
+[box.b1]
+label = "Sort a Pack"
+
+[box.b2]
+label = "Sort a Pack"
+
+[[edge]]
+from = "b1"
+to = "b1"
+trunk = "t"
+
+[[edge]]
+from = "b0"
+to = "b0"
+lane = "below"
+trunk = "t"
+
+[[edge]]
+from = "b1"
+to = "b2"
+lane = "above"
+trunk = "t"
+
+[[edge]]
+from = "b1"
+to = "b2"
+lane = "column:1"
+trunk = "t"
