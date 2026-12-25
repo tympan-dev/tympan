@@ -257,7 +257,7 @@ description = "Two boxes overlap or are closer than the clearance of the kit. Us
 [G004]
 slug = "label-overflow"
 severity = "error"
-description = "A label does not fit the room reserved for it. Usually fixed by widening or unfixing the box or gap that holds it, by breaking the text with a newline, or by reducing label_offset. Tympan never shortens a label. overflow_x and overflow_y are how far the ink sticks out of the room reserved for it, on the worse side of each axis, not the sum of the two sides; overflow_left, overflow_right, overflow_top and overflow_bottom give each side. A label too wide for its room sticks out on both sides, and moving it that far does not cure it. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
+description = "A label does not fit the room reserved for it. Usually fixed by widening or unfixing the box or gap that holds it, by breaking the text with a newline, or by reducing label_offset. Where breaks between words make it fit, that is offered as a tried fix. Tympan never shortens a label. overflow_x and overflow_y are how far the ink sticks out of the room reserved for it, on the worse side of each axis, not the sum of the two sides; overflow_left, overflow_right, overflow_top and overflow_bottom give each side. A label too wide for its room sticks out on both sides, and moving it that far does not cure it. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G005]
 slug = "label-collision"
@@ -292,7 +292,7 @@ description = "A fixed track, gap or container size is smaller than what it has 
 [G011]
 slug = "type-size-not-met"
 severity = "error"
-description = "At the declared print width some text is smaller than min_pt. Make the figure narrower, use a larger text role, or change the target."
+description = "At the declared print width some text is smaller than min_pt. Make the figure narrower, use a larger text role, or change the target. Where breaking the widest labels at their spaces narrows the canvas enough, that is offered as a tried fix."
 
 [G012]
 slug = "no-route"
@@ -377,7 +377,7 @@ description = "An image a Markdown file embeds, or the markup around it, is miss
 [X004]
 slug = "no-plan"
 severity = "error"
-description = "A drawing plan was asked for with --plan, and the figure holds something a plan has no step for, which the message names. The figure itself passed its checks. A chart has no plan, since another app shows it as a picture, and a table has none yet: tympan render writes a picture of either. Nothing is ever left out of a plan silently."
+description = "A drawing plan was asked for with --plan, and the figure holds something a plan has no step for, which the message names. The figure itself passed its checks. A chart or a timeline has no plan, since another app shows it as a picture, and a sequence has none yet: tympan render writes a picture of each. Nothing is ever left out of a plan silently."
 
 [M001]
 slug = "bad-marker"
@@ -402,7 +402,7 @@ description = "Tympan could not finish: the command line could not be used, a fi
 [W005]
 slug = "small-on-a-page"
 severity = "warning"
-description = "Shown 1000 pixels wide, the smallest label is under 10 pixels high. Stack boxes that stand side by side, break long labels, or state a target."
+description = "Shown 1000 pixels wide, the smallest label is under 10 pixels high. Stack boxes that stand side by side, break long labels, or state a target. Where breaking the widest labels at their spaces clears it, that is offered as a tried fix."
 
 [W006]
 slug = "needless-bend"
@@ -442,7 +442,7 @@ description = "A label holds a dollar sign followed by a command, and the figure
 [W014]
 slug = "small-type"
 severity = "warning"
-description = "At the width asked for, on the command line or as the figure's width_px, the smallest type is under the kit's floor (min_px, 8 pixels unless the kit says). Make the canvas narrower, as the message says how wide it may be, or show the figure wider. A figure that states no width is not judged."
+description = "At the width asked for, on the command line or as the figure's width_px, the smallest type is under the kit's floor (min_px, 8 pixels unless the kit says). Make the canvas narrower, as the message says how wide it may be, or show the figure wider. A figure that states no width is not judged. Where breaking the widest labels at their spaces narrows the canvas enough, that is offered as a tried fix."
 
 [W015]
 slug = "value-left-out"

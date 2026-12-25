@@ -105,7 +105,9 @@ fn is_of_the_scene(printed: &Value) {
     let mut told: Vec<&str> = Vec::new();
     for step in plan["steps"].as_array().unwrap() {
         told.push(step["id"].as_str().unwrap());
-        for text in step["text"].as_array().into_iter().flatten() {
+        let rows = step["rows"].as_array().into_iter().flatten();
+        let of = std::iter::once(step).chain(rows);
+        for text in of.flat_map(|of| of["text"].as_array().into_iter().flatten()) {
             let id = text["id"].as_str().unwrap();
             told.push(id);
             let item = items.iter().find(|i| i["id"] == id).unwrap();
@@ -123,6 +125,19 @@ fn is_of_the_scene(printed: &Value) {
             if !step[end]["head"].is_null() {
                 told.push(step["id"].as_str().unwrap());
             }
+        }
+        // An edge that is named by its ends is named by their rows, one that a row states by that.
+        let id = step["id"].as_str().unwrap();
+        let mut named = Vec::new();
+        if let Some((from, to)) = id.split_once('>') {
+            named = vec![("from", from), ("to", to.split('~').next().unwrap())];
+        } else if let (true, Some(from)) = (step["draw"] == "line", id.strip_suffix(".line")) {
+            named.push(("from", from));
+        }
+        for (end, named) in named {
+            let (of, row) = (step[end]["id"].as_str().unwrap(), step[end]["row"].as_str());
+            let row = row.map_or(String::new(), |row| format!(".{row}"));
+            assert_eq!(named.replace('"', ""), format!("{of}{row}"), "{id}");
         }
     }
     for item in items {
@@ -146,7 +161,7 @@ fn every_figure_has_a_plan_or_is_refused_by_name() {
     ] {
         figures(&root().join(dir), &mut paths);
     }
-    let (mut plans, mut charts) = (0, 0);
+    let (mut plans, mut charts, mut tables) = (0, 0, 0);
     for path in &paths {
         // Pictures are built from the plans of both themes in tests/audit.
         let dark = path.starts_with(root().join("gallery/tympan"));
@@ -163,6 +178,8 @@ fn every_figure_has_a_plan_or_is_refused_by_name() {
                 assert_eq!(plan["kit"]["theme"], theme);
                 is_of_the_scene(&printed);
                 plans += 1;
+                let steps = plan["steps"].as_array().unwrap();
+                tables += usize::from(steps.iter().any(|step| step["draw"] == "table"));
                 continue;
             }
             // It has no plan because it did not pass, or it passed and the plan is refused.
@@ -182,15 +199,18 @@ fn every_figure_has_a_plan_or_is_refused_by_name() {
                 .collect();
             assert_eq!(refused.len(), usize::from(plain.ok()), "{name}");
             if let Some(refused) = refused.first() {
-                let known = ["is a chart", "is a table", "a sequence is"];
+                let known = ["is a chart", "is a timeline", "a sequence is"];
                 let of = known.iter().position(|k| refused.message.contains(k));
                 assert!(of.is_some(), "{name}: {}", refused.message);
                 charts += usize::from(of == Some(0));
             }
         }
     }
-    println!("{plans} plans, {charts} charts refused");
-    assert!(plans >= 60 && charts >= 6, "{plans}, {charts}");
+    println!("{plans} plans, {tables} with a table, {charts} charts refused");
+    assert!(
+        plans >= 60 && tables >= 6 && charts >= 6,
+        "{plans}, {tables}, {charts}"
+    );
 }
 
 /// Plans as they are printed. To write them anew after a change that was meant:
@@ -204,6 +224,8 @@ fn the_committed_plans_are_what_is_printed() {
         ("gallery/tympan/07-book-loan-states", "light"),
         ("gallery/tympan/10-ferry-terminal", "light"),
         ("gallery/tympan/11-kayak-out", "light"),
+        ("crates/tympan-engine/tests/fixtures/rows-library", "light"),
+        ("examples/vocabulary/borders", "dark"),
     ] {
         let outcome = planned(&root().join(format!("{figure}.toml")), theme);
         let text = String::from_utf8(report::encode(&outcome.report)).unwrap();
@@ -266,7 +288,34 @@ fn a_plan_is_there_only_when_asked_for_and_only_when_ok() {
 #[test]
 fn a_chart_is_refused_and_the_message_says_first_that_the_figure_passed() {
     let source = std::fs::read_to_string(root().join("examples/bars.toml")).unwrap();
-    let (outcome, plan) = of(&source);
+    refused_by_name(&source, "visits", "'visits' is a chart");
+}
+
+#[test]
+fn a_timeline_is_refused_by_name() {
+    let source = r#"[figure]
+alt = "A loaf is mixed and then baked."
+[chart.loaf]
+kind = "timeline"
+lanes = ["Bakers"]
+spans = [
+  { id = "mix", lane = "Bakers", label = "Mix", from = 2027-03-01, to = 2027-03-09 },
+  { id = "bake", lane = "Bakers", label = "Bake", from = 2027-03-10, to = 2027-03-20 },
+]
+"#;
+    refused_by_name(source, "loaf", "'loaf' is a timeline");
+}
+
+/// The figure passes, and a plan of it is X004 and nothing else.
+fn refused_by_name(source: &str, id: &str, said: &str) {
+    let options = Options {
+        theme: "",
+        want: Want::ReportOnly,
+        geometry: false,
+    };
+    let plain = run("figure.toml", source.as_bytes(), None, &options).report;
+    assert!(plain.ok(), "{:?}", plain.diagnostics());
+    let (outcome, plan) = of(source);
     assert!(plan.is_null() && !outcome.report.ok());
     let errors: Vec<_> = outcome
         .report
@@ -278,29 +327,118 @@ fn a_chart_is_refused_and_the_message_says_first_that_the_figure_passed() {
         panic!("{errors:?}")
     };
     assert!(refused.message.starts_with("The figure passed its checks"));
-    assert_eq!(refused.subjects[0].id.as_deref(), Some("visits"));
+    assert!(refused.message.contains(said), "{}", refused.message);
+    assert_eq!(refused.subjects[0].id.as_deref(), Some(id));
 }
 
+const MEMBERS: &str = r#"[figure]
+math = true
+areas = "member loan"
+[box.member]
+label = "Members $x$"
+color = "iris"
+table = """
+id: integer PK
+name: text unique
+label: text
+... 2 more columns
+"""
+[box.loan]
+border = "dashed"
+table = """
+id: integer PK
+member_id: integer PK -> member.id
+fee: $5
+"""
+[[edge]]
+from = "loan"
+to = "member"
+"#;
+
 #[test]
-fn a_table_is_refused_by_name() {
-    let source = LOAN.replace(
-        "label = \"Shelf\"",
-        "label = \"Shelf\"\ntable = \"\"\"\nid: integer PK\nplace: text\n\"\"\"",
-    );
-    let (outcome, plan) = of(&source);
-    assert!(plan.is_null() && !outcome.report.ok());
-    let errors: Vec<_> = outcome.report.diagnostics().iter().collect();
-    let [refused] = errors.as_slice() else {
-        panic!("{errors:?}")
+fn a_table_is_one_step_with_its_head_and_its_rows() {
+    let (outcome, plan) = of(MEMBERS);
+    assert!(outcome.report.ok(), "{:?}", outcome.report.diagnostics());
+    validate_with(SCHEMA, &plan.to_string()).unwrap();
+    let drawn: Vec<&str> = plan["must_know"]["draw"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|draw| draw.as_str().unwrap())
+        .collect();
+    assert_eq!(drawn, ["line", "table"]);
+
+    let step = |id: &str| {
+        let steps = plan["steps"].as_array().unwrap();
+        steps.iter().find(|step| step["id"] == id).unwrap()
     };
-    assert_eq!(refused.code().to_string(), "X004");
-    assert_eq!(refused.subjects[0].id.as_deref(), Some("shelf"));
-    let message = &refused.message;
-    assert!(
-        message.starts_with("The figure passed its checks")
-            && message.contains("'shelf' is a table"),
-        "{message}"
+    let member = step("member");
+    assert_eq!(member["color"], "iris");
+    assert_eq!(member["border"].get("dash"), None);
+    assert_eq!(member["border"].get("solid_to"), None);
+    // The words of the head may hold a formula, and are drawn then; those of a row are data.
+    assert_eq!(member["text"][0]["role"], "heading");
+    assert_eq!(member["text"][0]["type"], "table.head");
+    assert!(member["text"][0]["svg"].is_string());
+
+    let words = |row: &Value| -> Vec<[String; 4]> {
+        let texts = row["text"].as_array().unwrap().iter();
+        let word = |text: &Value, key: &str| text[key].as_str().unwrap().to_owned();
+        texts
+            .map(|text| ["id", "role", "type", "text"].map(|key| word(text, key)))
+            .collect()
+    };
+    let all = |texts: &[[&str; 4]]| {
+        texts
+            .iter()
+            .map(|t| t.map(str::to_owned))
+            .collect::<Vec<_>>()
+    };
+    let rows = member["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 4);
+    assert_eq!(
+        words(&rows[1]),
+        all(&[
+            ["member.name", "name", "table.name", "name"],
+            ["member.name.type", "type", "table.type", "text"],
+            ["member.name.keys", "keys", "table.key", "UQ"],
+        ])
     );
+    // A row that is called as a box's own text keeps its name, and its id tells them apart.
+    assert_eq!(rows[2]["row"], "label");
+    assert_eq!(rows[2]["id"], "member.\"label\"");
+    assert_eq!(rows[2]["keys"], Value::Array(Vec::new()));
+    // Words that say what is left out are a row without a name.
+    assert!(rows[3]["row"].is_null());
+    let rest = "member.\"... 2 more columns\"";
+    assert_eq!(
+        words(&rows[3]),
+        all(&[[rest, "rest", "table.type", "… 2 more columns"]])
+    );
+
+    let loan = step("loan");
+    let foot = number(&loan["head"]["rect"], "y") + number(&loan["head"]["rect"], "height");
+    assert_eq!(loan["border"]["solid_to"].as_f64(), Some(foot));
+    assert_eq!(loan["rows"][1]["keys"], serde_json::json!(["PK", "FK"]));
+    let fee = &loan["rows"][2]["text"][1];
+    assert_eq!(
+        (&fee["text"], &fee["written"]),
+        (&"$5".into(), &Value::Null)
+    );
+    assert!(fee["svg"].is_null());
+
+    // A line names the row it ends at, and one that joins the tables themselves names none.
+    let line = step("loan.member_id.line");
+    assert_eq!(
+        (&line["from"]["id"], &line["from"]["row"]),
+        (&"loan".into(), &"member_id".into())
+    );
+    assert_eq!(
+        (&line["to"]["id"], &line["to"]["row"]),
+        (&"member".into(), &"id".into())
+    );
+    let line = step("loan>member");
+    assert!(line["from"]["row"].is_null() && line["to"]["row"].is_null());
 }
 
 /// One of everything whose place in a plan is a rule of its own.

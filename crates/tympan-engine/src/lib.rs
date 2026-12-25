@@ -35,6 +35,7 @@ mod raster;
 pub mod report;
 pub mod stamp;
 mod taste;
+mod wrap;
 
 pub use pipeline::{
     Bare, Before, Options, Outcome, VERSION, Want, failure, judge, judge_excusing, run,

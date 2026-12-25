@@ -2,7 +2,18 @@
 //! is checked.
 
 use tympan_engine::fixes::apply;
-use tympan_engine::{Before, Options, Report, Want, report, run, run_against};
+use tympan_engine::{
+    Before, DataFiles, Options, Report, Want, report, run, run_against, run_frames,
+};
+
+/// The figures here have their data in them.
+struct Alone;
+
+impl DataFiles for Alone {
+    fn read(&self, _path: &str) -> Option<Vec<u8>> {
+        None
+    }
+}
 
 const LOAF: &str = include_str!("../../../examples/frames.toml");
 
@@ -274,4 +285,70 @@ to = "jug"
         }
     }
     assert!(late.contains(&("text", "remark")), "{late:?}");
+}
+
+/// A table that comes later: its step in the plan and the line to its row say so, and the frames
+/// before have no word of it.
+#[test]
+fn a_table_appears_whole_in_its_frame() {
+    let source = r#"[figure]
+alt = "A loan belongs to a member."
+areas = "member loan"
+[box.member]
+table = """
+id: integer PK
+name: text
+"""
+[box.loan]
+border = "dashed"
+reveal = 2
+table = """
+id: integer PK
+member_id: integer -> member.id
+"""
+"#;
+    assert_eq!(
+        adds(source),
+        [
+            (1, ids(&["member"])),
+            (2, ids(&["loan", "loan.member_id.line"])),
+        ]
+    );
+    let options = |want| Options {
+        theme: "",
+        want,
+        geometry: false,
+    };
+    let report = run("f.toml", source.as_bytes(), None, &options(Want::Plan)).report;
+    let text = String::from_utf8(report::encode(&report)).unwrap();
+    let whole: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let steps = whole["plan"]["steps"].as_array().expect("steps").iter();
+    let shown: Vec<(&str, &str, u64)> = steps
+        .map(|s| {
+            let word = |key: &str| s[key].as_str().unwrap();
+            (word("draw"), word("id"), s["reveal"].as_u64().unwrap())
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("table", "member", 1),
+            ("table", "loan", 2),
+            ("line", "loan.member_id.line", 2),
+        ]
+    );
+    // The picture of frame 1 is the other table and nothing of this one.
+    let run = run_frames(
+        "f.toml",
+        source.as_bytes(),
+        None,
+        &Alone,
+        &options(Want::Svg),
+    );
+    let svg = |file: &[u8]| String::from_utf8(file.to_vec()).unwrap();
+    let (first, last) = (&run.earlier[0], run.artifact.as_ref().unwrap());
+    assert_eq!(run.earlier.len(), 1);
+    let (first, last) = (svg(first), svg(last));
+    let heads = |file: &str| file.matches("height=\"34\"").count();
+    assert_eq!((heads(&first), heads(&last)), (1, 2));
 }

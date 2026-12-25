@@ -7,6 +7,11 @@ on Linux x86_64 only.
 
 ### Added
 
+- Where a label is too long for its place (G004), or type is too small for where the figure is
+  shown (W005, W014, G011), the labels broken into lines of even width are offered as a tried fix:
+  the fewest labels and lines that cure it, at spaces only, in boxes, notes, lines' labels, the
+  title and a sequence's words. It is listed after a fix that keeps your lines
+  ([#329](https://github.com/tympan-dev/tympan/issues/329)).
 - A kit's symbol may have round line ends and joins (`stroke-linecap`, `stroke-linejoin`) and say
   `currentColor`, the box's line, so that line icons come over with a small rewrite, shown by
   `tympan guide kit`. What a round end paints counts against the symbol's bounds
@@ -28,6 +33,10 @@ on Linux x86_64 only.
   them, each named above the lanes: names that would meet stand to either side or in another row,
   and one with no place is G004 with a tried fix. W007 warns of two too close to tell apart
   ([#326](https://github.com/tympan-dev/tympan/issues/326)).
+- `check --plan` gives a table as a step, `"draw": "table"`: its place, head and border, and in
+  `rows` each row's rectangle, words and keys. Each end of a line has a `row`, the one it is at, or
+  `null`. A figure with a table was refused before (X004)
+  ([#327](https://github.com/tympan-dev/tympan/issues/327)).
 
 ### Fixed
 

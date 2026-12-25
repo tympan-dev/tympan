@@ -6,7 +6,7 @@ implementation: partial
 authors:
   - claude
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 issue: https://github.com/tympan-dev/tympan/issues/280
 milestone: "0.3.0"
 supersedes: []
@@ -48,9 +48,9 @@ This RFC decides `--plan`. It outlines [the way back](#the-way-back), which gets
 - **`plan` is `null` unless the report is `ok`.** There is no plan of a figure with an error.
 - **What has no plan is refused by name**, never left out: the error X004 (exit status 1), whose
   message says what the figure holds that a plan cannot, and what to do instead. The report is
-  then not `ok`, as when an export cannot be made (X001). Today that is a chart: a chart in
-  another app is a picture, so the message says to render one. A sequence and a table are refused
-  the same way until each has a kind of step.
+  then not `ok`, as when an export cannot be made (X001). Today that is a chart or a timeline: a chart in
+  another app is a picture, so the message says to render one. A sequence is refused
+  the same way until it has a kind of step.
   Its message begins by saying that the figure passed its checks, so that nobody looks for a fault
   in the figure.
 - A plan is of one theme, that of the run.
@@ -86,8 +86,8 @@ The plan of a small figure, two steps cut:
         "ink": { "x": 71.5, "y": 142.375, "width": 38.75, "height": 12.875 },
         "lines": [ { "text": "Scan", "x": 70.5, "baseline": 155 } ], "svg": null, "on": null } ] },
     { "draw": "line", "step": 5, "id": "shelve", "positional": false,
-      "from": { "id": "scan", "side": "e", "at": 0.5, "fraction": [1, 2], "point": [133, 149], "head": null },
-      "to": { "id": "shelves", "side": "w", "at": 0.5, "fraction": [1, 2], "point": [250, 149],
+      "from": { "id": "scan", "row": null, "side": "e", "at": 0.5, "fraction": [1, 2], "point": [133, 149], "head": null },
+      "to": { "id": "shelves", "row": null, "side": "w", "at": 0.5, "fraction": [1, 2], "point": [250, 149],
               "head": { "kind": "triangle", "color": "#00a887",
                         "box": { "x": 238, "y": 144, "width": 12, "height": 10 },
                         "path": "M250 149L238 144L238 154Z", "line_to": [238, 149] } },
@@ -120,12 +120,22 @@ updated in an app should be given an `id`.
 | `text` | The title | `text` only |
 | `container` | A box with a grid | As `box`, and `heading`: `nw`, `n`, `ne`, `sw`, `s`, `se` |
 | `box` | Any other box, note included | `parent`, `shape`, `rect`, `center`, `in_parent`, `radius`, `color`, `fill`, `border`, `svg`, `text` |
+| `table` | A box with a `table` | As `box`, without `shape`, `heading` and `svg`; and `head`, `rows` |
 | `symbol` | A symbol on a box or heading | `id` (`paper.symbol`), `parent` its box, `name`, `rect`, `center`, `in_parent`, `svg` |
 | `line` | An edge | `from`, `to`, `points`, `legs`, `corner`, `color`, `stroke`, `shared`, `text` |
 
 - **Shapes.** `shape` is one of the eleven names of a box shape. For all but `rectangle`, `radius`
   is `null` and `svg` is the outline, for an app without that shape. The `border` is painted inside
   `rect`, not centred on it.
+- **Tables.** A table is one step, a rounded rectangle in these layers: `fill`; the `head`, a strip
+  across the top with its own `rect` and `fill`, its upper corners round by its `radius` and its
+  lower ones square; the texts; and the `border`, which runs round the head too. Nothing is painted
+  between rows. `text` is the head's words. Each of `rows` has its `id`; `row`, the name the author
+  gave it; its `rect`, as wide as the table; `keys`, of `PK`, `FK` and `UQ` those it has; and in
+  `text` its words, of the roles `name`, `type` and `keys`. A line that says what is left out is a
+  row whose `row` is `null`, with one text of the role `rest`. A dashed border is solid down to
+  `border.solid_to`, the foot of the head. The words are set as the entries `table.head`,
+  `table.name`, `table.type` and `table.key` of `type`; a kit's own names have no dot.
 - **Artwork.** An `svg` is a whole small SVG file, transparent, whose `viewBox` is its place on the
   canvas. It holds paths and gradients only, so it can be handed to an app as an image.
 - **Colours** are the resolved `#rrggbb` of the run's theme. `color` on a step is the kit's name of
@@ -143,6 +153,10 @@ updated in an app should be given an `id`.
   side, and where on that side, from its left or top end: `point`, `fraction` (the simplest that is
   within 1/1024 unit of it) and `at`, the same with four decimals. A lane needs nothing of its own:
   it is in `points`.
+- **Lines at a row.** An end that names a row has it as `row`, `null` for any other end. Its `side`,
+  `at` and `fraction` are of the whole table, so that an app without rows can fix the line too;
+  `point` is the middle of that side of the row. What a foreign key refers to is the other end of
+  its line, and is not said again in the row.
 - **Heads.** The twelve kinds by name, with the box the head lies in, its outline as path data on
   the canvas, and `line_to`, where the line stops so that it does not show through. `null` for none.
 - **Dashes.** `dash` is `[on, off]`, or `null`. Tympan fits the gaps so that ends and bends are solid.
@@ -172,6 +186,9 @@ Bytes as printed, of figures in the gallery:
 | `05-school-timetable`, a middle one | 17 | 1,185 | 421 | 15,358 | 13,814 | 32,616 |
 | `11-kayak-out`, nine shapes | 18 | 1,385 | 413 | 12,836 | 18,041 | 36,297 |
 | `10-ferry-terminal`, the largest | 37 | 2,409 | 2,794 | 41,307 | 30,763 | 74,075 |
+
+A row of a table is three texts, so tables make a plan long: 31,501 bytes for the six tables, 20 rows
+and 6 lines of the fixture `rows-library`.
 
 - **`null` keys are 7 to 9%** of a gallery plan, which is what "every key is always there" costs. It stays:
   a reader never has to ask whether a key is missing or unknown.
@@ -319,6 +336,7 @@ A plan holds figure text, as an SVG does.
 1. The types, the builder, the option, X004, the schema, `tympan guide plan`, goldens for five
    gallery figures, and the rebuilt picture. Every figure of the gallery, the showcase and the
    engine's fixtures gives a plan or is refused by name, and a test says so.
+   Tables came later, with the same proof: the picture rebuilt from their plan is the picture (#327).
 2. An agent draws from it in real apps. What that changes goes into the draft.
 3. The RFC of `--drawn`.
 
@@ -339,3 +357,8 @@ None. The four of the draft are answered in the decision log.
   `--drawn`: it follows from the rectangles. The conditions to freeze are as drafted, and the owner
   has seen a plan drawn on a real board. Added on request: scale, the length of a plan, and the
   app's own font.
+- 2026-12-25: A table is a step of its own (#327), not a `box` with more keys: a reader that does not
+  know tables would draw such a box without its rows, and `must_know.draw` now stops it. Not a step
+  a row either: an app with a table shape makes one call, and one without draws the same step as
+  rectangles and texts. An end at a row says so in `row` and keeps its place on the whole table.
+  `border.solid_to` says what the picture does with a dashed border round a head.
