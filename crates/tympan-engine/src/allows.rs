@@ -11,7 +11,7 @@
 //! [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
 
 use tympan_kernel::{Allow, Finding, Rule};
-use tympan_model::diag::{Code, Diagnostic};
+use tympan_model::diag::{Code, Diagnostic, Excuse};
 use tympan_model::figure::{AllowDecl, Figure};
 use tympan_model::id::{ChartPart, ItemRef, ItemTable};
 
@@ -22,6 +22,20 @@ pub struct Resolved {
     pub allows: Vec<Allow>,
     /// One A001 for each `[[allow]]` that names no violation.
     pub unused: Vec<Diagnostic>,
+}
+
+/// The exception that excuses a violation, the first of them when several name it, as a report
+/// gives it.
+#[must_use]
+pub(crate) fn excuse(figure: &Figure, items: &ItemTable, violation: Finding) -> Option<Excuse> {
+    let mut decls = figure.allows.iter().enumerate();
+    let (index, decl) = decls.find(|(_, decl)| names(figure, decl, items, violation))?;
+    let at = figure.subject(None, "allow", decl.span).location;
+    Some(Excuse {
+        index,
+        line: at.map_or(0, |location| location.line()),
+        reason: decl.reason.value.clone(),
+    })
 }
 
 /// Resolves the figure's exceptions against the violations of its scene, as `check` found them

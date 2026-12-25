@@ -36,14 +36,14 @@ pub mod stamp;
 mod taste;
 
 pub use pipeline::{
-    Bare, Before, Options, Outcome, VERSION, Want, failure, judge, run, run_against,
-    run_against_with, run_with,
+    Bare, Before, Options, Outcome, VERSION, Want, failure, judge, judge_excusing, run,
+    run_against, run_against_with, run_with,
 };
 pub use tympan_kit::KitFiles;
 pub use tympan_model::chart::DataFiles;
 pub use tympan_model::diag::{
     Artifact, AxisChange, AxisEnds, ChangeOp, ChangedRoute, Changes, ChartChanges, Code,
-    Comparison, Diagnostic, Edit, EditOp, Fix, Format, MarkChange, Moved, Report, Resized,
-    RouteChange, SeriesChange, Severity, SourceChange, Units, ValueChange, ValuePoint,
+    Comparison, Diagnostic, Edit, EditOp, Excuse, Excused, Fix, Format, MarkChange, Moved, Report,
+    Resized, RouteChange, SeriesChange, Severity, SourceChange, Units, ValueChange, ValuePoint,
 };
 pub use tympan_model::span::{LineIndex, Span};

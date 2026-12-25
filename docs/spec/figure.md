@@ -193,6 +193,8 @@ a bar).
 ## `[[allow]]`
 
 A finding that is meant. All three keys are required (S015); one that matches nothing is A001.
+A finding that is excused is not dropped: the report lists it under `excused`, with what it would
+have said and the exception's place and `reason`, and counts it in `counts.excused`.
 
 | Key | Type | Meaning |
 |---|---|---|
