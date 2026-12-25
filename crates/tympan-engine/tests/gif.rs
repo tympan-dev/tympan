@@ -1,7 +1,16 @@
 //! The animated GIF of whole figures: the first frame, what a frame may paint, exact colours,
 //! order, size and determinism.
 
-use tympan_engine::{Options, Outcome, Want, run};
+use tympan_engine::{DataFiles, Options, Outcome, Want, run, run_frames};
+
+/// The figures here have their data in them.
+struct Alone;
+
+impl DataFiles for Alone {
+    fn read(&self, _path: &str) -> Option<Vec<u8>> {
+        None
+    }
+}
 
 const PIPELINE: &str = include_str!("../../../examples/pipeline.toml");
 
@@ -143,4 +152,108 @@ fn a_gif_is_refused_as_a_png_is() {
         assert!(outcome.artifact.is_none());
         assert_eq!(outcome.report.diagnostics()[0].code().to_string(), code);
     }
+}
+
+const STEPPED: &str = include_str!("../../../examples/frames.toml");
+
+/// The PNG of each frame, as `render --frames` writes them.
+fn stills(source: &str, width: u32) -> Vec<Image> {
+    let options = Options {
+        theme: "",
+        want: Want::Png {
+            width: Some(width),
+            scale: 1,
+        },
+        geometry: false,
+    };
+    let outcome = run_frames("f.toml", source.as_bytes(), None, &Alone, &options);
+    let last = outcome.artifact.iter();
+    let pixels = |bytes: &Vec<u8>| {
+        let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+            .read_info()
+            .unwrap();
+        let mut data = vec![0; reader.output_buffer_size().unwrap()];
+        reader.next_frame(&mut data).unwrap();
+        data.as_chunks::<3>().0.to_vec()
+    };
+    outcome.earlier.iter().chain(last).map(pixels).collect()
+}
+
+/// A remark in words alone, seen from the second frame, with its line.
+const REMARK: &str = r#"[figure]
+title = "Filling a jug"
+alt = "A tap fills a jug; a remark says the water is cold."
+areas = """
+tap    jug
+.      remark
+"""
+[box.tap]
+label = "Tap"
+[box.jug]
+label = "Jug"
+[box.remark]
+shape = "text"
+symbol = "store"
+label = "Cold water"
+note = "from the well"
+reveal = 2
+[[edge]]
+from = "tap"
+to = "jug"
+[[edge]]
+from = "remark"
+to = "jug"
+"#;
+
+#[test]
+fn a_stepped_figure_holds_each_frame_and_fades_only_what_is_new() {
+    for (source, count) in [(STEPPED, 5), (REMARK, 2)] {
+        held_and_faded(source, count);
+    }
+}
+
+fn held_and_faded(source: &str, count: usize) {
+    let bytes = animation(source, 600);
+    assert_eq!(bytes, animation(source, 600));
+    let (width, seen) = frames(&bytes);
+    let stills = stills(source, 600);
+    assert_eq!(stills.len(), count);
+    // Each frame held, and four blends from each to the next.
+    let delays: Vec<u16> = seen.iter().map(|(_, delay)| *delay).collect();
+    let fade = [150, 10, 10, 10, 10];
+    let faded = fade.iter().cycle().take(5 * (count - 1)).copied();
+    let expected: Vec<u16> = faded.chain([300]).collect();
+    assert_eq!(delays, expected);
+    let paper = stills[0][0];
+    for (k, still) in stills.iter().enumerate() {
+        let (held, _) = &seen[5 * k];
+        for (n, (seen, drawn)) in held.iter().zip(still).enumerate() {
+            let at = (k + 1, n % width, n / width);
+            let far = seen.iter().zip(drawn).map(|(a, b)| a.abs_diff(*b)).max();
+            assert!(far <= Some(16), "{at:?}");
+            assert!(*drawn != paper || *seen == paper, "{at:?}");
+        }
+    }
+    // In a fade, a pixel that the frames on both sides share does not change.
+    for (k, pair) in stills.windows(2).enumerate() {
+        let (held, _) = &seen[5 * k];
+        for (step, (blend, _)) in seen[5 * k + 1..5 * k + 5].iter().enumerate() {
+            let moved = (0..blend.len()).find(|&n| pair[0][n] == pair[1][n] && blend[n] != held[n]);
+            assert_eq!(moved, None, "fade {}, blend {step}", k + 1);
+            assert_ne!(blend, held);
+        }
+    }
+}
+
+#[test]
+fn a_stepped_gif_past_the_limit_of_all_its_frames_is_refused() {
+    let want = Want::Gif {
+        width: Some(10_000),
+        scale: 1,
+    };
+    let outcome = made(STEPPED, want);
+    assert!(outcome.artifact.is_none());
+    let found = &outcome.report.diagnostics()[0];
+    assert_eq!(found.code().to_string(), "X001");
+    assert!(found.message.contains("21 frames"), "{}", found.message);
 }

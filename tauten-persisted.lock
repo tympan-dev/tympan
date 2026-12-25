@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "21e397780304b32f",
+        "item:crates/tympan-model/src/diag.rs": "8309336729abfdfc",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -384,6 +384,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "K010 is a new code in the open list of codes; no field changed (#322)"
+        },
+        {
+          "disposition": "identical",
+          "to": "728e60e7bdbbe908",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "An optional frames key, written only for a figure that states reveal, and S030 in the open list of codes; a report of any other run encodes to the same bytes (#89)"
         }
       ]
     }

@@ -115,8 +115,10 @@ struct Builder<'a> {
 impl Builder<'_> {
     fn whole(mut self, version: &str) -> Result<Plan, Box<Diagnostic>> {
         let ops = &self.placed.drawing().ops;
+        let frames = self.figure.frames();
         let mut at = 0_usize;
         while let Some(op) = ops.get(at) {
+            let made = self.steps.len();
             let rest = ops.get(at..).unwrap_or_default();
             // How many entries went into what was just made: one, or all lines of a text, or a
             // line and its heads.
@@ -124,6 +126,13 @@ impl Builder<'_> {
                 .step(op, rest)
                 .ok_or_else(|| Box::new(self.refused(op.item)))?;
             at = at.saturating_add(taken.max(1));
+            if let Some(frames) = &frames
+                && let Some(what) = self.placed.items().get(op.item)
+            {
+                for step in self.steps.iter_mut().skip(made) {
+                    step.set_reveal(frames.of(what));
+                }
+            }
         }
         let written = |text: Option<&Located<String>>| text.map(|t| t.value.clone());
         let drawing = self.placed.drawing();
@@ -283,6 +292,7 @@ impl Builder<'_> {
         });
         let frame = Frame {
             step: self.next(),
+            reveal: None,
             id: name.to_string(),
             parent: parent.map(|p| p.to_string()),
             shape: shape.name(),
@@ -328,6 +338,7 @@ impl Builder<'_> {
         self.boxes.insert(name.clone(), (self.steps.len(), rect));
         self.steps.push(Step::Text(Words {
             step: self.next(),
+            reveal: None,
             id: name.to_string(),
             text: Vec::new(),
         }));
@@ -347,6 +358,7 @@ impl Builder<'_> {
         let svg = self.art(std::slice::from_ref(op), rect, 0)?;
         self.steps.push(Step::Symbol(Picture {
             step: self.next(),
+            reveal: None,
             id: format!("{name}.symbol"),
             parent: name.to_string(),
             name: symbol.to_string(),
@@ -422,6 +434,7 @@ impl Builder<'_> {
             .or_else(|| entered.and_then(|b| b.color.as_ref()));
         let line = Line {
             step: self.next(),
+            reveal: None,
             id: self.figure.report_id(&ItemRef::Edge(number)),
             positional: self.figure.edge_id(number).is_some_and(|id| id.positional),
             from,
@@ -571,6 +584,7 @@ impl Builder<'_> {
             },
             None => self.steps.push(Step::Text(Words {
                 step: self.next(),
+                reveal: None,
                 id: text.id.clone(),
                 text: vec![text],
             })),

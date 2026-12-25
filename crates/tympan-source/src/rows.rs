@@ -242,6 +242,7 @@ fn twice(
         )
     });
     repairs.push(Repair {
+        keys: Vec::new(),
         code: Code::S011,
         id,
         path: place.path.clone(),

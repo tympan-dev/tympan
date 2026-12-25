@@ -18,6 +18,16 @@ audit_failed() {
     cat "$audit_log"; printf '\nthe audit failed\n'; exit 1
 }
 
+# The tests draw figures, which unoptimised is some ten times slower, so every build here is
+# optimised as tests/audit's manifest already has it. Debug assertions and overflow checks stay on,
+# and panics still name file and line; variables are left out of the debug info, which keeps the
+# build and `target/` small. A plain `cargo test` in the same worktree builds again, without this.
+# A release is tested as cargo builds by default: scripts/release.py sets TYMPAN_GATE_PLAIN.
+if [ -z "${TYMPAN_GATE_PLAIN-}" ]; then
+    export CARGO_PROFILE_DEV_OPT_LEVEL=2
+    export CARGO_PROFILE_DEV_DEBUG=line-tables-only
+fi
+
 # tests/audit is a workspace of its own, so that the root Cargo.toml, part of the proof record,
 # does not change. After a change to the root Cargo.lock, refresh tests/audit/Cargo.lock too
 # (copy the root's over it and run `cargo metadata --offline --manifest-path tests/audit/Cargo.toml`).

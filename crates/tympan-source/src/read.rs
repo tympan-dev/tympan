@@ -218,6 +218,24 @@ impl<'a, 'i> Table<'a, 'i> {
         self.name(sink, &field)
     }
 
+    /// `reveal`: the first frame the thing is in.
+    pub(crate) fn reveal(&self, sink: &mut Sink) -> Option<Located<u8>> {
+        let field = self.get("reveal")?;
+        let Some(written) = field.node.value.as_integer() else {
+            self.wrong_type(sink, &field, "a whole number from 1 to 64");
+            return None;
+        };
+        let value = u8::from_str_radix(written.as_str(), written.radix())
+            .ok()
+            .filter(|n| (1..=64).contains(n));
+        if value.is_none() {
+            self.error(sink, Code::S013, &field, || {
+                format!("{} must be a whole number from 1 to 64.", field.path)
+            });
+        }
+        Some(Located::new(value?, field.node.span, field.path))
+    }
+
     /// `color`: the name of a colour. A value written there is told where values go.
     pub(crate) fn color(&self, sink: &mut Sink) -> Option<Located<Name>> {
         let field = self.get("color")?;

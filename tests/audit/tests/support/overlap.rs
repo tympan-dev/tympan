@@ -122,7 +122,7 @@ pub fn render_in(source: &[u8], want: Want, files: Option<&dyn KitFiles>) -> Out
 }
 
 /// A figure with its data in it reads nothing.
-struct Alone;
+pub struct Alone;
 
 impl DataFiles for Alone {
     fn read(&self, _path: &str) -> Option<Vec<u8>> {

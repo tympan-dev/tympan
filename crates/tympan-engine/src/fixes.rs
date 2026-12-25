@@ -1989,7 +1989,9 @@ pub fn offer_repairs(
         let edits: Vec<Edit> = repair
             .edits
             .iter()
-            .map(|(span, text)| {
+            .enumerate()
+            .map(|(n, (span, text))| {
+                let path = repair.keys.get(n).unwrap_or(&repair.path);
                 let op = if span.start() == span.end() {
                     EditOp::Add
                 } else if text.is_empty() {
@@ -1998,7 +2000,7 @@ pub fn offer_repairs(
                     EditOp::Set
                 };
                 let value = (op != EditOp::Remove).then(|| text.clone());
-                trial.edit(&repair.path, op, *span, value, text.clone())
+                trial.edit(path, op, *span, value, text.clone())
             })
             .collect();
         let target = [key(diagnostic)];

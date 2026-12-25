@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use tympan_export::{SvgOptions, hex_color, svg};
-use tympan_kernel::{Item, Rect, Role, Scene, admit, check};
+use tympan_kernel::{Finding, Item, Rect, Role, Scene, admit, check};
 use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
@@ -19,7 +19,7 @@ use tympan_model::diag::{
     Shown, Size, Subject, Units,
 };
 use tympan_model::drawing::{Drawing, OpKind};
-use tympan_model::figure::Figure;
+use tympan_model::figure::{Figure, Frames};
 use tympan_model::id::{ItemRef, ItemTable, Name};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
@@ -34,6 +34,7 @@ use crate::contrast;
 use crate::corners;
 use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
+use crate::frames;
 use crate::kits;
 use crate::legible;
 use crate::math;
@@ -155,6 +156,9 @@ pub struct Outcome {
     pub shown: Option<Shown>,
     /// What the report says of an artifact that was drawn without its paper.
     pub left_out: Option<LeftOut>,
+    /// The files of the frames before the last, which is `artifact`: only of [`run_frames`] and
+    /// a figure with `reveal`.
+    pub earlier: Vec<Vec<u8>>,
 }
 
 /// A report of a run that could not start, such as for an unreadable file: not `ok`, with one
@@ -188,7 +192,41 @@ pub fn run_with(
     data: &dyn DataFiles,
     options: &Options,
 ) -> Outcome {
-    carried_out(file_name, source, kit_files, data, options, Vec::new()).outcome
+    carried_out(
+        file_name,
+        source,
+        kit_files,
+        data,
+        options,
+        false,
+        Vec::new(),
+    )
+    .outcome
+}
+
+/// [`run_with`], and of a figure with `reveal` also the file of each frame before the last
+/// ([frames RFC]), in order. An SVG, snapped or not, or a PNG; `artifact` is the last frame,
+/// the same bytes as without frames.
+///
+/// [frames RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-frames.md
+#[must_use]
+pub fn run_frames(
+    file_name: &str,
+    source: &[u8],
+    kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
+    options: &Options,
+) -> Outcome {
+    carried_out(
+        file_name,
+        source,
+        kit_files,
+        data,
+        options,
+        true,
+        Vec::new(),
+    )
+    .outcome
 }
 
 /// An earlier version of a figure, to compare with.
@@ -246,7 +284,8 @@ pub fn run_against_with(
             None
         }
     };
-    let Run { mut outcome, laid } = carried_out(file_name, source, kit_files, data, options, also);
+    let Run { mut outcome, laid } =
+        carried_out(file_name, source, kit_files, data, options, false, also);
     let changes = match (earlier, laid, std::str::from_utf8(source)) {
         (Some((figure, placed, text)), Some((now, at)), Ok(source)) => {
             let old = Laid {
@@ -415,9 +454,18 @@ fn carried_out(
     kit_files: Option<&dyn KitFiles>,
     data: &dyn DataFiles,
     options: &Options,
+    every_frame: bool,
     also: Vec<Diagnostic>,
 ) -> Run {
-    let mut run = evaluated(file_name, source, kit_files, data, options, also);
+    let mut run = evaluated(
+        file_name,
+        source,
+        kit_files,
+        data,
+        options,
+        every_frame,
+        also,
+    );
     let report = &mut run.outcome.report;
     let fixes = report.diagnostics().iter().any(|d| !d.fixes.is_empty());
     // A source that does not parse may hold exceptions all the same.
@@ -453,6 +501,7 @@ fn carried_out(
             kit_files,
             data,
             &plain,
+            false,
             Vec::new(),
         );
         unused(&after.outcome.report)
@@ -469,6 +518,7 @@ fn evaluated(
     kit_files: Option<&dyn KitFiles>,
     data: &dyn DataFiles,
     options: &Options,
+    every_frame: bool,
     also: Vec<Diagnostic>,
 ) -> Run {
     let unlaid = |info: RunInfo, mut found: Vec<Diagnostic>, also: Vec<Diagnostic>| {
@@ -693,14 +743,23 @@ fn evaluated(
     narrower(None, &mut found);
 
     let (mut artifact, mut size, mut shown) = (None, None, None);
+    let mut earlier = Vec::new();
     if passed && want.is_file() {
-        match output((want, paper), &figure, &kit, source, &placed, &fonts) {
-            Ok((bytes, of, at)) => {
+        let asked = (want, paper, every_frame);
+        match output(asked, &figure, &kit, source, &placed, &fonts) {
+            Ok(Written {
+                bytes,
+                size: of,
+                shown: at,
+                earlier: before,
+            }) => {
+                earlier = before;
                 (artifact, size, shown) = (Some(bytes), Some(of), at);
                 if let Some(mut warned) =
                     narrow(want, &figure, &kit, &placed, &found, shown.as_ref())
                 {
-                    let width = asked(want).and_then(|w| i32::try_from(w).ok()?.checked_mul(1024));
+                    let width =
+                        asked_width(want).and_then(|w| i32::try_from(w).ok()?.checked_mul(1024));
                     narrower(width, std::slice::from_mut(&mut warned));
                     // What W005 says of a page of 1000 is now said of the width asked for.
                     found.retain(|d| d.code() != Code::W005);
@@ -739,10 +798,14 @@ fn evaluated(
         });
     }
     report.set_colors(colors::moves(&figure, &kit));
+    if let Some(summary) = frames::summary(&figure) {
+        report.set_frames(summary);
+    }
     if options.geometry {
         report.set_geometry(geometry(&figure, &placed));
     }
     let artifact = artifact.filter(|_| report.ok());
+    earlier.truncate(if artifact.is_some() { earlier.len() } else { 0 });
     let size = size.filter(|_| artifact.is_some());
     let shown = shown.filter(|_| artifact.is_some());
     Run {
@@ -752,6 +815,7 @@ fn evaluated(
             size,
             shown,
             left_out,
+            earlier,
         },
         laid: Some((figure, placed)),
     }
@@ -965,6 +1029,7 @@ pub fn judge_excusing(
     let findings = allowed.flatten().unwrap_or_else(|| violations.clone());
     let mut found = from_findings(&findings, &scene, items, figure);
     found.extend(resolved.unused);
+    found.extend(in_frames(figure, &scene, items, &findings));
     let excused: Vec<_> = violations
         .iter()
         .filter(|violation| !findings.contains(violation))
@@ -977,6 +1042,32 @@ pub fn judge_excusing(
         .map(|(finding, allow)| Excused { finding, allow })
         .collect();
     (found, excused)
+}
+
+/// Every earlier frame is checked too: what one of them alone would find.
+fn in_frames(
+    figure: &Figure,
+    scene: &Scene,
+    items: &ItemTable,
+    findings: &[Finding],
+) -> Vec<Diagnostic> {
+    let Some(revealed) = figure.frames() else {
+        return Vec::new();
+    };
+    let of: Vec<u8> = items.iter().map(|item| revealed.of(item)).collect();
+    let mut run = |part: Scene| admit(part).ok().map(|admitted| check(&admitted));
+    let Some(more) = frames::earlier(scene, &of, revealed.count(), findings, &mut run) else {
+        let message = "The scene of a frame was not admitted by the checker.".to_owned();
+        return vec![of_file(&figure.file, Code::I001, message)];
+    };
+    let said = more.into_iter().flat_map(|(frame, finding)| {
+        let found = from_findings(&[finding], scene, items, figure);
+        found.into_iter().map(move |mut diagnostic| {
+            diagnostic.message = format!("In frame {frame}: {}", diagnostic.message);
+            diagnostic
+        })
+    });
+    said.collect()
 }
 
 fn run_info(file_name: &str) -> RunInfo {
@@ -995,6 +1086,7 @@ fn failed(info: RunInfo, found: Vec<Diagnostic>) -> Outcome {
         size: None,
         shown: None,
         left_out: None,
+        earlier: Vec::new(),
     }
 }
 
@@ -1089,7 +1181,7 @@ fn themed(figure: &Figure, mut found: Vec<Diagnostic>) -> Vec<Diagnostic> {
 }
 
 /// The width in pixels the command line asks a file for.
-fn asked(want: Want) -> Option<u32> {
+fn asked_width(want: Want) -> Option<u32> {
     match want {
         Want::Png { width, .. } | Want::Gif { width, .. } => width,
         Want::SnappedSvg { width } => Some(width),
@@ -1106,7 +1198,7 @@ fn narrow(
     found: &[Diagnostic],
     shown: Option<&Shown>,
 ) -> Option<Diagnostic> {
-    let asked = asked(want)?;
+    let asked = asked_width(want)?;
     if found.iter().any(|d| d.code() == Code::W014) {
         return None;
     }
@@ -1118,12 +1210,19 @@ fn narrow(
     Some(small.said(Code::W014, thin))
 }
 
-/// A file, its size, and what a reader of it gets if it is of a size in pixels.
-type Written = (Vec<u8>, Size, Option<Shown>);
+/// A file of a run, and what goes with it.
+struct Written {
+    bytes: Vec<u8>,
+    size: Size,
+    shown: Option<Shown>,
+    /// The files of the frames before the last, when they were asked for.
+    earlier: Vec<Vec<u8>>,
+}
 
-/// The file of a figure that passed, and its size; or why it cannot be had at that size.
+/// The file asked for and, with it, that of each earlier frame: one layout and one snapping
+/// serve them all, so that nothing moves from one to the next.
 fn output(
-    (want, paper): (Want, bool),
+    (want, paper, every_frame): (Want, bool, bool),
     figure: &Figure,
     kit: &Kit,
     source: &[u8],
@@ -1141,39 +1240,86 @@ fn output(
         | Want::ReportOnly
         | Want::Plan => kit.theme.clone(),
     };
-    let svg = |drawing: &Drawing| {
-        draw(figure, kit, source, &ids, (drawing, paper), fonts)
+    let svg = |drawing: &Drawing, ids: &str| {
+        draw(figure, kit, source, ids, (drawing, paper), fonts)
             .map_err(|why| vec![of_file(&figure.file, Code::I001, why)])
+    };
+    // The frames before the last: what of the whole drawing has appeared by each.
+    let stated = figure.frames();
+    let of: Vec<u8> = stated.as_ref().map_or_else(Vec::new, |revealed| {
+        placed
+            .items()
+            .iter()
+            .map(|item| revealed.of(item))
+            .collect()
+    });
+    let count = stated.as_ref().map_or(1, Frames::count);
+    let part = |whole: &Drawing, frame| (frame, frames::drawing_of(whole, &of, frame));
+    let before = |whole: &Drawing| -> Vec<(u8, Drawing)> {
+        let count = if every_frame { count } else { 1 };
+        (1..count).map(|frame| part(whole, frame)).collect()
+    };
+    let drawn = |whole: &Drawing, size: Size, shown| {
+        // Their ids are their own, so that the frames can stand in one page.
+        let earlier = before(whole)
+            .iter()
+            .map(|(frame, part)| svg(part, &format!("{ids}#{frame}")))
+            .collect::<Result<_, _>>()?;
+        Ok(Written {
+            bytes: svg(whole, &ids)?,
+            size,
+            shown,
+            earlier,
+        })
     };
     let canvas = placed.scene().canvas;
     match want {
         Want::Png { width, scale } => {
-            let snapped = raster::snap(figure, placed, width, scale)?;
+            let mut snapped = raster::snap(figure, placed, width, scale)?;
             let bytes = raster::raster(figure, placed, (&snapped, paper), fonts)?;
-            Ok((bytes, snapped.size, shown(&snapped.drawing)))
+            let shown = shown(&snapped.drawing);
+            let mut earlier = Vec::new();
+            for (_, part) in before(&snapped.drawing) {
+                snapped.drawing = part;
+                earlier.push(raster::raster(figure, placed, (&snapped, paper), fonts)?);
+            }
+            Ok(Written {
+                bytes,
+                size: snapped.size,
+                shown,
+                earlier,
+            })
         }
         Want::Gif { width, scale } => {
             let snapped = raster::snap(figure, placed, width, scale)?;
-            let bytes = raster::animation(figure, placed, &snapped, fonts)?;
-            Ok((bytes, snapped.size, shown(&snapped.drawing)))
+            let bytes = if stated.is_some() {
+                let frames: Vec<Drawing> = (1..=count)
+                    .map(|frame| part(&snapped.drawing, frame).1)
+                    .collect();
+                raster::stepped(figure, &frames, fonts)?
+            } else {
+                raster::animation(figure, placed, &snapped, fonts)?
+            };
+            Ok(Written {
+                bytes,
+                size: snapped.size,
+                shown: shown(&snapped.drawing),
+                earlier: Vec::new(),
+            })
         }
         Want::SnappedSvg { width } => {
             let snapped = raster::snap(figure, placed, Some(width), 1)?;
             // The snapped drawing is in pixels, 1024 units to one, so the file is in pixels.
-            Ok((
-                svg(&snapped.drawing)?,
-                snapped.size,
-                shown(&snapped.drawing),
-            ))
+            let at = shown(&snapped.drawing);
+            drawn(&snapped.drawing, snapped.size, at)
         }
-        Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => Ok((
-            svg(placed.drawing())?,
-            Size {
+        Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => {
+            let size = Size {
                 width: Units(canvas.x1),
                 height: Units(canvas.y1),
-            },
-            None,
-        )),
+            };
+            drawn(placed.drawing(), size, None)
+        }
     }
 }
 

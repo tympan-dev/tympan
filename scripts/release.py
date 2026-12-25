@@ -449,7 +449,8 @@ def release(args):
     if args.publish:
         publishable(version, commit)
         say("scripts/gate")
-        subprocess.run([ROOT / "scripts/gate"], cwd=ROOT, check=True)
+        plain = {**os.environ, "TYMPAN_GATE_PLAIN": "1"}
+        subprocess.run([ROOT / "scripts/gate"], cwd=ROOT, env=plain, check=True)
     say(f"tympan {version} at {commit[:12]}")
 
     say("installer tests")
