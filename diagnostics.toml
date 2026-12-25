@@ -202,7 +202,7 @@ description = "The figure says math = true and the kit it uses has no math font.
 [K009]
 slug = "round-corner"
 severity = "error"
-description = "The round corner of a box reaches into its padding, so words, a symbol or a box inside it would be drawn across the border. Write at least the padding the message names, for the box style in the kit or for the container in the figure, or lessen the radius."
+description = "The round corner of a box reaches into its padding, so words, a symbol or a box inside it would be drawn across the border. Write at least the padding the message names, for the box style in the kit or for the container in the figure, or lessen the radius. What a neighbour paints over a corner is reported as the two standing too near each other (G003, G005), and as this only where exceptions let them."
 
 [K010]
 slug = "text-style"
