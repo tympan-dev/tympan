@@ -686,10 +686,20 @@ impl Canvas {
             }
             if let Some(stroke) = shape.stroke.filter(|s| s.width > 0) {
                 let width = pixels(stroke.width);
-                // Butt ends, and for a symbol mitre joins, as an SVG viewer draws by default.
+                // Butt ends, and for a symbol mitre joins, as an SVG viewer draws by default,
+                // unless the symbol says round.
                 let mut style = Stroke::new(width);
-                style.join(join);
-                self.paint(&path, style, &Source::Solid(stroke.color));
+                style.join(if shape.round_joins { Join::Round } else { join });
+                if shape.round_caps {
+                    style.cap(Cap::Round);
+                    let outline: Vec<Command> = dotted(&shape.path)
+                        .iter()
+                        .map(|c| command(*c, place))
+                        .collect();
+                    self.paint(&outline, style, &Source::Solid(stroke.color));
+                } else {
+                    self.paint(&path, style, &Source::Solid(stroke.color));
+                }
             }
         }
     }
@@ -786,6 +796,36 @@ fn flattened(path: &[Command]) -> Vec<Command> {
             )));
         }
         at = to;
+    }
+    out
+}
+
+/// The path with every subpath of no length written as a move and a close. With round ends an
+/// SVG viewer draws such a subpath as a dot however it is written; the rasteriser does only so.
+fn dotted(path: &[PathCommand]) -> Vec<PathCommand> {
+    // A length no file of this size shows: a sixteenth of a unit.
+    const SHORT: i32 = 64;
+    let near = |a: Point, b: Point| a.x.abs_diff(b.x).max(a.y.abs_diff(b.y)) < SHORT.unsigned_abs();
+    let mut out = Vec::with_capacity(path.len());
+    for subpath in path.chunk_by(|_, next| !matches!(next, PathCommand::MoveTo(_))) {
+        let dot = match subpath.split_first() {
+            Some((&PathCommand::MoveTo(from), drawn)) if !drawn.is_empty() => drawn
+                .iter()
+                .all(|command| match *command {
+                    PathCommand::MoveTo(p) | PathCommand::LineTo(p) => near(from, p),
+                    PathCommand::QuadTo(c, p) => near(from, c) && near(from, p),
+                    PathCommand::CubicTo(a, b, p) => {
+                        near(from, a) && near(from, b) && near(from, p)
+                    }
+                    PathCommand::Close => true,
+                })
+                .then_some(from),
+            _ => None,
+        };
+        match dot {
+            Some(at) => out.extend([PathCommand::MoveTo(at), PathCommand::Close]),
+            None => out.extend_from_slice(subpath),
+        }
     }
     out
 }
@@ -998,6 +1038,26 @@ fn route(points: &[Point], turns: &[Option<Bend>], width: i32) -> Vec<Command> {
 
 #[cfg(test)]
 mod tests {
+    /// Every way of writing a subpath of no length becomes the one the rasteriser draws as a
+    /// dot, and no other subpath changes.
+    #[test]
+    fn a_subpath_of_no_length_is_a_move_and_a_close() {
+        use super::{PathCommand, Point, dotted};
+        let at = |x: i32| Point { x, y: 0 };
+        let (to, line) = (
+            |x| PathCommand::MoveTo(at(x)),
+            |x| PathCommand::LineTo(at(x)),
+        );
+        let close = PathCommand::Close;
+        let short = [to(0), line(10), to(5000), line(9000), to(7000), close];
+        let after = [to(0), close, to(5000), line(9000), to(7000), close];
+        assert_eq!(dotted(&short), after);
+        let curve = [to(8), PathCommand::CubicTo(at(8), at(8), at(8))];
+        assert_eq!(dotted(&curve), [to(8), close]);
+        // A move alone draws nothing, written either way.
+        assert_eq!(dotted(&[to(3)]), [to(3)]);
+    }
+
     use super::*;
 
     #[test]

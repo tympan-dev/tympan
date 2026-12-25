@@ -289,11 +289,14 @@ words, and never less than 4.
 A symbol file is a subset of SVG in scene units; anything outside it is K007, never skipped.
 Elements: `svg` with the SVG `xmlns`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`,
 `polyline`, `polygon`, and `defs` holding `linearGradient` with `stop`. Painting: `fill`,
-`stroke`, `stroke-width`, `transform`, `id`. Colours: `var(--fill)`, `var(--line)`,
-`var(--text)` (the box's role), `var(--paper)`, `var(--ink)`, each with an optional `#RRGGBB`
-fallback; `#RRGGBB`; `none`. Gradients fill only, with 2 to 16 stops. Every shape but `line`
-states its `fill`. Caps are butt and joins miter (limit 4). A stroked shape is not stretched. A
-file is at most 64 KiB, 512 elements, 32 deep and 4096 path steps.
+`stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `transform`, `id`. Colours:
+`var(--fill)`, `var(--line)`, `var(--text)` (the box's role), `var(--paper)`, `var(--ink)`, each
+with an optional `#RRGGBB` fallback; `currentColor`, which is the box's line; `#RRGGBB`; `none`.
+Gradients fill only, with 2 to 16 stops. Every shape but `line` states its `fill`. Caps are `butt`
+(the default) or `round`, joins `miter` (the default, limit 4) or `round`; a subpath of no length
+with round caps is a dot. What a round cap or join paints counts against `bounds`, rounded
+outward. A stroked shape is not stretched. A file is at most 64 KiB, 512 elements, 32 deep and
+4096 path steps.
 
 ## `[colors]`
 

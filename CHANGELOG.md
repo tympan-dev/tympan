@@ -7,6 +7,10 @@ on Linux x86_64 only.
 
 ### Added
 
+- A kit's symbol may have round line ends and joins (`stroke-linecap`, `stroke-linejoin`) and say
+  `currentColor`, the box's line, so that line icons come over with a small rewrite, shown by
+  `tympan guide kit`. What a round end paints counts against the symbol's bounds
+  ([#328](https://github.com/tympan-dev/tympan/issues/328)).
 - `reveal = 2` on a box or an edge says in which frame it first appears. The figure is laid out
   once, every frame is checked, and `check` says how many there are, with what each adds under
   `frames`. A number that says less than what holds, or a frame that adds nothing, is S030 with a

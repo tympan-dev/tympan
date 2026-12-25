@@ -295,6 +295,8 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
                 },
                 fill: Some(Paint::Solid(*color)),
                 stroke: None,
+                round_caps: false,
+                round_joins: false,
             });
             OpKind::Symbol {
                 origin: at(*origin),
@@ -371,6 +373,8 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
                         s.width *= ZOOM;
                         s
                     }),
+                    round_caps: false,
+                    round_joins: false,
                 })
                 .collect(),
         },
