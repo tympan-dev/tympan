@@ -27,7 +27,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -180,7 +180,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -328,7 +328,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -932,7 +932,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1076,7 +1076,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1219,7 +1219,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1363,7 +1363,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1507,7 +1507,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1647,7 +1647,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1786,7 +1786,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -1929,7 +1929,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -2645,7 +2645,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -3028,7 +3028,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -4259,7 +4259,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -5024,7 +5024,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -5901,7 +5901,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7051,7 +7051,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7202,7 +7202,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7442,7 +7442,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -7594,7 +7594,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -8245,7 +8245,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -8410,7 +8410,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -8693,7 +8693,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -9041,7 +9041,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -9232,7 +9232,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -9421,7 +9421,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:print.print_size_holds": "fnv1a64:0d94cda72b5269bc",
         "lean:print.times": "fnv1a64:1841ddcd48da3fff",
@@ -9544,7 +9544,7 @@
       ],
       "outcome": "proved",
       "badge": "proved",
-      "fingerprint": "fnv1a64:8232191fcccfef37",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
       "inputs": {
         "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
         "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
@@ -10153,11 +10153,353 @@
           "changed": [
             "Extracted/TympanKernel.lean"
           ],
-          "source": "observed",
+          "source": "carried",
           "observed_at": "c53eaac197f6b0f87945305ecc6e55296d2f4020"
+        }
+      ]
+    },
+    {
+      "crate": "tympan-kernel",
+      "file": "crates/tympan-kernel/src/tracks.rs",
+      "function": "size_tracks",
+      "lean": "tympan_kernel.tracks.size_tracks",
+      "theorems": [
+        "Tympan.Kernel.tracks_fit",
+        "Tympan.Kernel.tracks_tile",
+        "Tympan.Kernel.tracks_placed",
+        "Tympan.Kernel.size_tracks_total",
+        "Tympan.Kernel.size_tracks_spec",
+        "Tympan.Kernel.place_all_spec",
+        "Tympan.Kernel.place_track_spec",
+        "Tympan.Kernel.start_of_spec",
+        "Tympan.Kernel.size_of_track_spec",
+        "Tympan.Kernel.advance_spec"
+      ],
+      "total": "Tympan.Kernel.size_tracks_total",
+      "subsumes": [],
+      "mutants": [
+        "tracks-misfit-is-clipped",
+        "tracks-gap-is-dropped",
+        "tracks-negative-gap-placed",
+        "tracks-limit-is-refused",
+        "tracks-limit-is-not-checked",
+        "tracks-take-the-content-size"
+      ],
+      "outcome": "proved",
+      "badge": "proved",
+      "fingerprint": "fnv1a64:b2d84f4877e3e1d1",
+      "inputs": {
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:tracks.Placed": "fnv1a64:1a3605ad978be53c",
+        "lean:tracks.Track": "fnv1a64:f93a41ab79dfa347",
+        "lean:tracks.TrackError": "fnv1a64:c66c623001efdd09",
+        "lean:tracks.advance": "fnv1a64:96ab8d0bdcaed46f",
+        "lean:tracks.place": "fnv1a64:2f8b94d423513d1a",
+        "lean:tracks.place_all": "fnv1a64:19a61a7ada0b7ee6",
+        "lean:tracks.place_all_loop": "fnv1a64:897068c5cbdb8364",
+        "lean:tracks.place_all_loop.body": "fnv1a64:6f8b47b9416cfd35",
+        "lean:tracks.size_of_track": "fnv1a64:467f9575471e9410",
+        "lean:tracks.size_tracks": "fnv1a64:278a3b94620a2284",
+        "lean:tracks.start_of": "fnv1a64:2f8dc683f6909efd",
+        "mutant:tracks-gap-is-dropped": "fnv1a64:78e7a7135ebac875",
+        "mutant:tracks-limit-is-not-checked": "fnv1a64:68a930656085776c",
+        "mutant:tracks-limit-is-refused": "fnv1a64:46e20c8cffdf6d2f",
+        "mutant:tracks-misfit-is-clipped": "fnv1a64:8b92f4c0983765d1",
+        "mutant:tracks-negative-gap-placed": "fnv1a64:3a8bd2b925a44f0a",
+        "mutant:tracks-take-the-content-size": "fnv1a64:52a97519e53be9c2",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
+        "proof:Proofs/Tracks.lean": "fnv1a64:0322ff96b9c737b6",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "tool:aeneas": "aeneas nightly-2026.11.07-c5eb4a2",
+        "tool:charon": "0.1.313 (8cae8fd1905946de61147a65ecdd7122cc6b491b)",
+        "tool:lean": "Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
+        "tool:proofs-image": "sha256:5c1fd168f399e028db85e4a76c8e742abc7bdf93207e5270e54b36636b40a2d8",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "check_inputs": {
+        "claim": "fnv1a64:f730d3a94117616e",
+        "gate": "fnv1a64:f70dcf0628381499",
+        "lean:CANVAS_LIMIT_UNITS": "fnv1a64:19319556550cd765",
+        "lean:COORD_LIMIT": "fnv1a64:582b60ff009f4d9c",
+        "lean:SUBUNITS_PER_UNIT": "fnv1a64:83d3bd964de371b7",
+        "lean:geom.Rect": "fnv1a64:09b4606a6002fe31",
+        "lean:geom.Rect.new": "fnv1a64:8dcc698f357c667f",
+        "lean:geom.contains": "fnv1a64:8624a7a642db3153",
+        "lean:geom.coord_in_range": "fnv1a64:46c8196888af21a3",
+        "lean:geom.gap_x": "fnv1a64:0c00ea188b7c3d52",
+        "lean:geom.gap_y": "fnv1a64:a6ba987e14921f70",
+        "lean:geom.greater": "fnv1a64:14d473dc3c5d617d",
+        "lean:geom.height": "fnv1a64:f0f9ce04823430cb",
+        "lean:geom.in_range": "fnv1a64:05b7b1ebe0f47938",
+        "lean:geom.intersection": "fnv1a64:b35168c5813544f9",
+        "lean:geom.intersects": "fnv1a64:dcfa69f90442a4df",
+        "lean:geom.lesser": "fnv1a64:ceed5e872a37ec24",
+        "lean:geom.ordered": "fnv1a64:32a5755e3493a351",
+        "lean:geom.width": "fnv1a64:91fc71a85f79e942",
+        "lean:tracks.Placed": "fnv1a64:1a3605ad978be53c",
+        "lean:tracks.Track": "fnv1a64:f93a41ab79dfa347",
+        "lean:tracks.TrackError": "fnv1a64:c66c623001efdd09",
+        "lean:tracks.advance": "fnv1a64:96ab8d0bdcaed46f",
+        "lean:tracks.place": "fnv1a64:2f8b94d423513d1a",
+        "lean:tracks.place_all": "fnv1a64:19a61a7ada0b7ee6",
+        "lean:tracks.place_all_loop": "fnv1a64:897068c5cbdb8364",
+        "lean:tracks.place_all_loop.body": "fnv1a64:6f8b47b9416cfd35",
+        "lean:tracks.size_of_track": "fnv1a64:467f9575471e9410",
+        "lean:tracks.size_tracks": "fnv1a64:278a3b94620a2284",
+        "lean:tracks.start_of": "fnv1a64:2f8dc683f6909efd",
+        "manifest:Cargo.toml": "fnv1a64:579b2dffe29539dd",
+        "manifest:crates/tympan-kernel/Cargo.toml": "fnv1a64:a3f22aea74fcc46c",
+        "manifest:rust-toolchain.toml": "fnv1a64:143da1242998a243",
+        "mutant:tracks-gap-is-dropped": "fnv1a64:78e7a7135ebac875",
+        "mutant:tracks-limit-is-not-checked": "fnv1a64:68a930656085776c",
+        "mutant:tracks-limit-is-refused": "fnv1a64:46e20c8cffdf6d2f",
+        "mutant:tracks-misfit-is-clipped": "fnv1a64:8b92f4c0983765d1",
+        "mutant:tracks-negative-gap-placed": "fnv1a64:3a8bd2b925a44f0a",
+        "mutant:tracks-take-the-content-size": "fnv1a64:52a97519e53be9c2",
+        "proof:Proofs/Geom.lean": "fnv1a64:1b730b3c195f6678",
+        "proof:Proofs/Std.lean": "fnv1a64:23248aa4b2194f1f",
+        "proof:Proofs/Tracks.lean": "fnv1a64:0322ff96b9c737b6",
+        "proofs:proofs/compose.yaml": "fnv1a64:c36c6e887c321f48",
+        "proofs:proofs/container.sh": "fnv1a64:c0d32462f75d6eec",
+        "proofs:proofs/extract.sh": "fnv1a64:8a29e4f4ce18c0f2",
+        "proofs:proofs/gate.py": "fnv1a64:7806297633e2e90a",
+        "proofs:proofs/lake-manifest.json": "fnv1a64:c84d8fe42a37216f",
+        "proofs:proofs/lakefile.toml": "fnv1a64:34f6ec7bb912ed9b",
+        "proofs:proofs/lean-toolchain": "fnv1a64:dfd64b45df854c81",
+        "proofs:proofs/refresh.sh": "fnv1a64:b14fcba061b99eb1",
+        "proofs:proofs/run.sh": "fnv1a64:59792386c2d587bd",
+        "rust:crates/tympan-kernel/src/check.rs": "fnv1a64:f062f3c9c86cfb8c",
+        "rust:crates/tympan-kernel/src/fit.rs": "fnv1a64:0d86ee3404d03068",
+        "rust:crates/tympan-kernel/src/geom.rs": "fnv1a64:2a396661c4711aeb",
+        "rust:crates/tympan-kernel/src/lib.rs": "fnv1a64:9a57c4ae08c263e6",
+        "rust:crates/tympan-kernel/src/print.rs": "fnv1a64:3ea7dd86c8f4debb",
+        "rust:crates/tympan-kernel/src/route.rs": "fnv1a64:e6c0a8236bd7ec8c",
+        "rust:crates/tympan-kernel/src/route/tests.rs": "fnv1a64:be0cfa7def83970b",
+        "rust:crates/tympan-kernel/src/scene.rs": "fnv1a64:df77f738c3ebf21b",
+        "rust:crates/tympan-kernel/src/snap.rs": "fnv1a64:8a111fe1a09a16fd",
+        "rust:crates/tympan-kernel/src/stroke.rs": "fnv1a64:d394a9dda37b7bba",
+        "rust:crates/tympan-kernel/src/stroke/tests.rs": "fnv1a64:a2a9d8a2c41dbbad",
+        "rust:crates/tympan-kernel/src/tracks.rs": "fnv1a64:cd33cbde93b63a21",
+        "toolchain": "fnv1a64:7bc0ed9be0f86bbe"
+      },
+      "mutant_results": [
+        {
+          "mutant": "tracks-misfit-is-clipped",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_of_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "direct": [
+            "Tympan.Kernel.size_of_track_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "ae64d2bb99be254025b9ffed369f3667a4c578d9"
+        },
+        {
+          "mutant": "tracks-gap-is-dropped",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.start_of_spec",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "direct": [
+            "Tympan.Kernel.start_of_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "ae64d2bb99be254025b9ffed369f3667a4c578d9"
+        },
+        {
+          "mutant": "tracks-negative-gap-placed",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.start_of_spec",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "direct": [
+            "Tympan.Kernel.start_of_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "ae64d2bb99be254025b9ffed369f3667a4c578d9"
+        },
+        {
+          "mutant": "tracks-limit-is-refused",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.advance_spec",
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.start_of_spec",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "direct": [
+            "Tympan.Kernel.advance_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.start_of_spec",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "ae64d2bb99be254025b9ffed369f3667a4c578d9"
+        },
+        {
+          "mutant": "tracks-limit-is-not-checked",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.advance_spec",
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.start_of_spec",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "direct": [
+            "Tympan.Kernel.advance_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.start_of_spec",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "ae64d2bb99be254025b9ffed369f3667a4c578d9"
+        },
+        {
+          "mutant": "tracks-take-the-content-size",
+          "status": "killed",
+          "broken": [
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_of_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "direct": [
+            "Tympan.Kernel.size_of_track_spec"
+          ],
+          "dependent": [
+            "Tympan.Kernel.place_all_spec",
+            "Tympan.Kernel.place_track_spec",
+            "Tympan.Kernel.size_tracks_spec",
+            "Tympan.Kernel.size_tracks_total",
+            "Tympan.Kernel.tracks_fit",
+            "Tympan.Kernel.tracks_placed",
+            "Tympan.Kernel.tracks_tile"
+          ],
+          "changed": [
+            "Extracted/TympanKernel.lean"
+          ],
+          "source": "observed",
+          "observed_at": "ae64d2bb99be254025b9ffed369f3667a4c578d9"
         }
       ]
     }
   ],
-  "commit": "c53eaac197f6b0f87945305ecc6e55296d2f4020"
+  "commit": "ae64d2bb99be254025b9ffed369f3667a4c578d9"
 }
