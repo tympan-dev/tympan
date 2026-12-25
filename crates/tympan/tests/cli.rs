@@ -358,6 +358,57 @@ fn a_gif_is_written_and_listed_in_the_report() {
     assert!(fs::read(dir.join("f.gif")).unwrap().starts_with(b"GIF89a"));
 }
 
+/// The same file without the one line that paints the paper, and the report says so.
+#[test]
+fn a_picture_without_its_paper() {
+    let dir = scratch("transparent");
+    let out = dir.join("boxes.svg");
+    let mut arguments = vec!["render", "examples/boxes.toml", "-o", out.to_str().unwrap()];
+    arguments.push("--transparent");
+    let (status, stdout) = tympan(&root(), &arguments);
+    assert_eq!(status, 0);
+    let entry = &report(&stdout)["artifacts"][0];
+    assert_eq!(entry["paper"], "none");
+    assert_eq!(entry["theme_paper"], "#ffffff");
+    let golden = include_str!("golden/boxes.svg");
+    let papers: Vec<&str> = golden
+        .lines()
+        .filter(|line| line.starts_with("<rect width="))
+        .collect();
+    assert_eq!(papers.len(), 1);
+    let without = golden.replace(&format!("{}\n", papers[0]), "");
+    assert_eq!(fs::read_to_string(&out).unwrap(), without);
+
+    // With its paper a file says nothing of it.
+    fs::write(dir.join("f.toml"), GOOD).unwrap();
+    let (_, stdout) = tympan(&dir, &["render", "f.toml", "-o", "f.png"]);
+    assert_eq!(report(&stdout)["artifacts"][0].get("paper"), None);
+    let plain = fs::read(dir.join("f.png")).unwrap();
+
+    // Each theme has its own paper to name. The colour type of a PNG is its byte 25.
+    let themes = ["render", "f.toml", "-o", "f.png", "--themes", "light,dark"];
+    let (status, stdout) = tympan(&dir, &[&themes[..], &["--transparent"]].concat());
+    assert_eq!(status, 0);
+    let artifacts = report(&stdout)["artifacts"].clone();
+    let papers: Vec<_> = artifacts.as_array().unwrap().iter().collect();
+    assert_eq!(papers.len(), 2);
+    assert!(papers.iter().all(|a| a["paper"] == "none"));
+    assert_ne!(papers[0]["theme_paper"], papers[1]["theme_paper"]);
+    let clear = fs::read(dir.join("f.dark.png")).unwrap();
+    assert_eq!((plain[25], clear[25]), (2, 6));
+
+    // A GIF has no soft edges to give, and `md render` and `check` do not take the option.
+    for refused in [
+        &["render", "f.toml", "-o", "f.gif", "--transparent"][..],
+        &["check", "f.toml", "--transparent"],
+        &["md", "render", "f.md", "--transparent"],
+    ] {
+        let (status, found) = codes(&dir, refused);
+        assert_eq!((status, found), (2, vec!["S019".to_owned()]), "{refused:?}");
+    }
+    assert!(!dir.join("f.gif").exists());
+}
+
 #[test]
 fn check_compares_with_an_earlier_version_from_a_file_or_standard_input() {
     let dir = scratch("before");

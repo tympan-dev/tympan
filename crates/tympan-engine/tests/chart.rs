@@ -3,7 +3,7 @@
 mod report_schema_support;
 
 use report_schema_support::validate;
-use tympan_engine::{Options, Want, run, run_with};
+use tympan_engine::{Options, Outcome, Want, run, run_with};
 use tympan_model::drawing::OpKind;
 use tympan_model::id::{ChartPart, ItemRef};
 
@@ -870,4 +870,52 @@ fn unix_time_is_never_taken_silently() {
     assert!(json.contains("unix-ms"), "{json}");
     let (ok, json) = from_file("x = { column = \"t\", time = \"unix\" }", millis);
     assert!(!ok && json.contains("milliseconds are"), "{json}");
+}
+
+/// The garden's visitors, shown where `target` says, with `more` under the chart.
+fn shown_at(target: &str, more: &str) -> Outcome {
+    let source = format!(
+        "[figure]\ntitle = \"Visitors at the garden\"\nalt = \"Monthly visitors.\"\n\
+         target = {target}\n\n[chart.visits]\nx = \"month\"\n\
+         series = [{{ column = \"people\", label = \"Visitors\" }}]\n\
+         data = {{ month = [\"2026-01\", \"2026-02\", \"2026-03\"], people = [310, 340, 500] }}\n{more}"
+    );
+    let options = Options {
+        theme: "light",
+        want: Want::ReportOnly,
+        geometry: false,
+    };
+    run("f.toml", source.as_bytes(), None, &options)
+}
+
+/// Each diagnostic as its code and the fixes it was offered.
+fn judged(outcome: &Outcome) -> Vec<(String, Vec<String>)> {
+    let found = outcome.report.diagnostics();
+    found
+        .iter()
+        .map(|d| {
+            let fixes = d.fixes.iter().map(|f| f.title().to_owned()).collect();
+            (d.code().to_string(), fixes)
+        })
+        .collect()
+}
+
+#[test]
+fn a_chart_is_judged_on_the_page_it_states() {
+    let met = shown_at("{ width_px = 1300 }", "");
+    assert!(
+        met.report.ok() && judged(&met).is_empty(),
+        "{:?}",
+        judged(&met)
+    );
+    let small = shown_at("{ width_px = 450 }", "");
+    let fix = vec!["Set chart.visits.size to [728, 360]".to_owned()];
+    assert!(small.report.ok());
+    assert_eq!(judged(&small), [("W014".to_owned(), fix)]);
+    let refused = shown_at("{ width_px = 400, min_px = 9 }", "size = [774, 360]\n");
+    let fix = vec!["Set chart.visits.size to [564, 360]".to_owned()];
+    assert!(!refused.report.ok());
+    assert_eq!(judged(&refused), [("G011".to_owned(), fix)]);
+    let printed = shown_at("{ width_mm = 90, min_pt = 8 }", "");
+    assert_eq!(judged(&printed), [("G011".to_owned(), Vec::new())]);
 }

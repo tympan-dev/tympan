@@ -408,6 +408,7 @@ impl<'a> Page<'a> {
                         width: size.width,
                         height: size.height,
                         shown,
+                        left_out: None,
                     });
                     debug_assert!(recorded);
                 }

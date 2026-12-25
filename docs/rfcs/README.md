@@ -56,7 +56,7 @@ values and that each index row agrees with its file.
 | [Charts from data](2026-12-23-charts.md) | 2026-12-23 | accepted | partial | [#91](https://github.com/tympan-dev/tympan/issues/91) |
 | [Math in labels](2026-12-23-math.md) | 2026-12-23 | accepted | complete | [#95](https://github.com/tympan-dev/tympan/issues/95) |
 | [Type on the grid: whole baselines, capital centring, fitted heights and light text](2026-12-23-type-on-the-grid.md) | 2026-12-23 | accepted | complete | [#186](https://github.com/tympan-dev/tympan/issues/186) |
-| [Sequence diagrams](2026-12-23-sequence.md) | 2026-12-23 | accepted | in-progress | [#40](https://github.com/tympan-dev/tympan/issues/40) |
+| [Sequence diagrams](2026-12-23-sequence.md) | 2026-12-23 | accepted | complete | [#40](https://github.com/tympan-dev/tympan/issues/40) |
 | [Tables and classes: rows in a box, and lines that end at a row](2026-12-24-tables-and-classes.md) | 2026-12-24 | accepted | in-progress | [#88](https://github.com/tympan-dev/tympan/issues/88) |
 | [The drawing plan: how to draw a checked figure in another app](2026-12-24-drawing-plan.md) | 2026-12-24 | accepted | partial | [#280](https://github.com/tympan-dev/tympan/issues/280) |
 | [Accepting a warning, and a report that says what was excused](2026-12-25-accepted-warnings.md) | 2026-12-25 | accepted | partial | [#319](https://github.com/tympan-dev/tympan/issues/319) |

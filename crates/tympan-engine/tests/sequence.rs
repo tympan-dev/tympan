@@ -1,7 +1,7 @@
 //! A sequence through the whole pipeline: placed, judged, drawn and, where it cannot be drawn
 //! yet, refused.
 
-use tympan_engine::{Options, Outcome, Want, run};
+use tympan_engine::{Before, Options, Outcome, Want, run, run_against};
 
 fn checked(source: &str) -> Outcome {
     let options = Options {
@@ -112,6 +112,31 @@ fn a_picture_of_any_width_is_checked_on_its_pixels() {
     }
 }
 
+/// Two pictures that once did not snap: the line over a branch left its frame, and the lines at
+/// the foot left their area.
+#[test]
+fn lines_at_the_sides_and_the_foot_stay_in_on_whole_pixels() {
+    let lending = include_str!("../../../gallery/showcase/lending.toml");
+    let foot = "[figure]\nalt = \"a\"\n[sequence]\nlifelines = [\"a\", \"b\", \"c\"]\nsteps = '''\n\
+                gap: which are free?\nc -> b: which are free?\n\
+                b --> c: hold a deposit until Monday\n\
+                c -> b: check number seven against the ledger\n\
+                gap: check number seven against the ledger\nb -> c: ask\nb --> c: the answer\n\
+                a ->+ a: the answer\na -->- a: the answer\n'''\n";
+    for (source, asked) in [(lending, 830), (foot, 446)] {
+        let options = Options {
+            theme: "light",
+            want: Want::Png {
+                width: Some(asked),
+                scale: 1,
+            },
+            geometry: false,
+        };
+        let outcome = run("f.toml", source.as_bytes(), None, &options);
+        assert!(outcome.report.ok(), "{asked}: {:?}", said(&outcome));
+    }
+}
+
 #[test]
 fn a_sequence_has_no_drawing_plan_yet() {
     let source = format!("{HEAD}steps = '''\na -> b: x\n'''\n");
@@ -126,20 +151,62 @@ fn a_sequence_has_no_drawing_plan_yet() {
 }
 
 #[test]
-fn what_is_not_drawn_yet_is_never_ok_and_gives_no_picture() {
-    for (source, step) in [
-        ("a -> b: x\nb --> a: y", "a>b.x"),
-        ("a ->+ b: x\nb -->- a: y", "a>b.x"),
-        ("a -> b: x\nloop l\na -> b: y\nend", "loop.l"),
-        ("note over a: n", "note.n"),
-        ("gap: later", "gap.later"),
+fn bars_groups_notes_and_gaps_are_drawn() {
+    for source in [
+        "a -> b: x\nb --> a: y",
+        "a ->+ b: x\nb -->- a: y",
+        "a -> b: x\nloop l\na -> b: y\nend",
+        "alt one\na -> b: y\nelse two\nb -> a: z\nend",
+        "note over a: n",
+        "note over a, b: n",
+        "gap: later",
     ] {
         let outcome = steps(source);
-        assert!(!outcome.report.ok() && outcome.artifact.is_none());
-        let said = said(&outcome);
-        assert_eq!(said.len(), 1, "{said:?}");
-        assert!(said[0].starts_with(&format!("S003 {step}: ")), "{said:?}");
+        assert!(outcome.report.ok(), "{source:?}: {:?}", said(&outcome));
+        assert!(outcome.artifact.is_some(), "{source:?}");
     }
+}
+
+/// The later version of a sequence compared with the earlier one.
+fn changed(before: &str, after: &str) -> serde_json::Value {
+    let source = |steps: &str| format!("{HEAD}steps = '''\n{steps}\n'''\n");
+    let (before, after) = (source(before), source(after));
+    let options = Options {
+        theme: "light",
+        want: Want::ReportOnly,
+        geometry: false,
+    };
+    let earlier = Before {
+        name: "old.toml",
+        source: Ok(before.as_bytes()),
+    };
+    let outcome = run_against("f.toml", after.as_bytes(), earlier, None, &options);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    serde_json::to_value(&outcome.report).expect("a report")["changes"].clone()
+}
+
+#[test]
+fn a_sequence_is_compared_step_by_step() {
+    let changes = changed(
+        "a -> b: one\na -> b: two\nb --> a: three",
+        "a -> b: one\nb -> a: new\nb --> a: three",
+    );
+    assert_eq!(changes["added"], serde_json::json!(["b>a.new"]));
+    assert_eq!(changes["removed"], serde_json::json!(["a>b.two"]));
+}
+
+#[test]
+fn an_arrow_that_only_becomes_a_reply_is_a_difference() {
+    let changes = changed("a -> b: x\nb -> a: y", "a -> b: x\nb --> a: y");
+    assert_eq!(changes["same"], false);
+    let paths: Vec<_> = changes["source"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|c| c["path"].as_str().expect("a path").to_owned())
+        .collect();
+    assert_eq!(paths, ["sequence.steps[1]", "sequence.steps[1]"]);
+    assert_eq!(changed("a -> b: x", "a -> b: x")["same"], true);
 }
 
 #[test]

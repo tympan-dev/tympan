@@ -452,6 +452,7 @@ name = "tympan-engine"
 version = "0.2.0"
 dependencies = [
  "gif",
+ "libm",
  "png",
  "serde",
  "serde_json",

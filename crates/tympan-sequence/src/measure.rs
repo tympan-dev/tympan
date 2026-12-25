@@ -18,6 +18,7 @@ const LEAST_WIDTH: i32 = 72 * 1024;
 const LEAST_SYMBOL_GAP: i32 = 6 * 1024;
 
 /// Lines of one text, set one under another.
+#[derive(Default)]
 pub(crate) struct Words {
     pub lines: Vec<(Line, i32)>,
     pub line_height: i32,
@@ -80,8 +81,10 @@ impl Head<'_> {
 pub(crate) struct Measured<'a> {
     pub title: Words,
     pub heads: Vec<Head<'a>>,
-    /// For each step, its words; none for a step that is not a message.
+    /// For each step, its words; none for an `end`.
     pub words: Vec<Option<Words>>,
+    /// For each step that opens a group, its kind as a word.
+    pub kinds: Vec<Option<Words>>,
 }
 
 fn unknown(
@@ -276,25 +279,30 @@ pub(crate) fn measure<'a>(
         .filter_map(|decl| head(figure, kit, decl, measure, &mut found))
         .collect();
     let mut words = Vec::with_capacity(sequence.steps.len());
+    let mut kinds = Vec::with_capacity(sequence.steps.len());
     for (at, step) in sequence.steps.iter().enumerate() {
-        words.push(match &step.kind {
-            StepKind::Message(message) => {
-                match Words::of(&message.words, &kit.text.edge, measure) {
-                    Ok(set) => Some(set),
-                    Err(error) => {
-                        let item = ItemRef::Step(at);
-                        let path = "sequence.steps";
-                        found.push(text_fault(figure, &item, path, step.span, error));
-                        None
-                    }
-                }
+        let mut set = |text: &str, style: &TextStyle| match Words::of(text, style, measure) {
+            Ok(words) => Some(words),
+            Err(error) => {
+                let item = ItemRef::Step(at);
+                let path = "sequence.steps";
+                found.push(text_fault(figure, &item, path, step.span, error));
+                None
             }
-            StepKind::Open { .. }
-            | StepKind::Else { .. }
-            | StepKind::End
-            | StepKind::Note { .. }
-            | StepKind::Gap { .. } => None,
-        });
+        };
+        let (said, kind) = match &step.kind {
+            StepKind::Message(message) => (set(&message.words, &kit.text.edge), None),
+            StepKind::Open { group, words } => (
+                set(words, &kit.text.edge),
+                set(group.word(), &kit.text.group),
+            ),
+            StepKind::Else { words } | StepKind::Note { words, .. } | StepKind::Gap { words } => {
+                (set(words, &kit.text.edge), None)
+            }
+            StepKind::End => (None, None),
+        };
+        words.push(said);
+        kinds.push(kind);
     }
     if !found.is_empty() {
         return Err(found);
@@ -303,5 +311,6 @@ pub(crate) fn measure<'a>(
         title,
         heads,
         words,
+        kinds,
     })
 }

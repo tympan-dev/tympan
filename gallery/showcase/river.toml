@@ -8,5 +8,8 @@ data = "river.csv"
 x = "time"
 y = { from = 0, unit = "m" }
 series = [{ column = "expected", label = "Expected", color = "blue" }]
-bands = [{ y = ["low", "high"], label = "8 forecasts in 10", color = "blue" }]
+bands = [
+  { y = ["low", "high"], label = "8 forecasts in 10", color = "blue" },
+  { y = ["low5", "high5"], label = "5 in 10", color = "blue" },
+]
 lines = [{ y = 2.4, label = "Footpath, {y}", color = "red" }]

@@ -11,7 +11,7 @@ use super::mix;
 
 /// How much of a hue an area takes, in percent. Quiet text on it keeps 4.5 to 1 with every
 /// hue of the built-in kit in both themes, which a fifth would not.
-const TINT: u32 = 18;
+pub(super) const TINT: u32 = 18;
 
 /// The fill of an area under a line of this hue.
 pub(super) fn tint(kit: &Kit, hue: &ColorRole) -> Rgb8 {
@@ -26,6 +26,7 @@ pub(super) fn under(run: &[Point], zero: i32, fill: Rgb8, group: usize) -> Optio
     let foot = |p: &Point| Point { x: p.x, y: zero };
     Some(Op {
         item: 0,
+        parts: false,
         kind: OpKind::Area {
             upper: run.to_vec(),
             lower: vec![foot(first), foot(last)],

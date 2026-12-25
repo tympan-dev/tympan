@@ -84,6 +84,7 @@ pub fn check(job: &KitJob) -> Printed {
                     width: size.width,
                     height: size.height,
                     shown: image.shown.clone(),
+                    left_out: None,
                 });
                 debug_assert!(recorded);
             }

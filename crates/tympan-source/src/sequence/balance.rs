@@ -375,19 +375,18 @@ impl Resolver<'_> {
 
 type Repaired = (&'static str, Vec<(Span, String)>);
 
-/// Each bar takes the lowest level free of those of its participant that it overlaps.
+/// Each bar stands one level above the highest of its participant's still running where it
+/// begins, so that the latest call is the one on top, whatever order they are answered in.
 fn level(bars: &mut Vec<Bar>) {
     bars.sort_by_key(|b| (b.who, b.from, std::cmp::Reverse(b.to)));
     let mut placed: Vec<Bar> = Vec::with_capacity(bars.len());
     for bar in bars.iter() {
-        let taken: Vec<usize> = placed
+        let level = placed
             .iter()
             .filter(|p| p.who == bar.who && p.to > bar.from && p.from < bar.to)
-            .map(|p| p.level)
-            .collect();
-        let level = (0..=taken.len())
-            .find(|l| !taken.contains(l))
-            .unwrap_or_default();
+            .map(|p| p.level.saturating_add(1))
+            .max()
+            .unwrap_or(0);
         placed.push(Bar { level, ..*bar });
     }
     *bars = placed;

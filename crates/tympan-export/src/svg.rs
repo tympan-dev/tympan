@@ -31,6 +31,7 @@ use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
 use tympan_model::text::{FontInstance, Glyph, Line, Outlines, Part, Run};
 
+use crate::cut;
 use crate::decimal::{decimal, font_scale};
 
 /// What the drawing does not say about the file.
@@ -43,6 +44,8 @@ pub struct SvgOptions<'a> {
     /// Starts every `id` in the file, so that figures inlined in one page stay apart. ASCII
     /// letters, digits and `-` are kept; anything else is encoded.
     pub id_prefix: &'a str,
+    /// Whether the paper is painted under the figure.
+    pub paper: bool,
 }
 
 /// Why a drawing cannot be written. Text is never left out silently.
@@ -89,8 +92,12 @@ pub fn svg(
         glyphs: BTreeMap::new(),
         gradients: Vec::new(),
     };
-    for op in &drawing.ops {
-        writer.op(op)?;
+    if options.paper {
+        for op in &drawing.ops {
+            writer.op(op)?;
+        }
+    } else {
+        writer.cut_out(drawing)?;
     }
     let (w, h) = (decimal(drawing.width), decimal(drawing.height));
     let mut out = format!(
@@ -102,10 +109,12 @@ pub fn svg(
     if !writer.defs.is_empty() {
         out.push_str(&format!("<defs>\n{}</defs>\n", writer.defs));
     }
-    out.push_str(&format!(
-        "<rect width=\"{w}\" height=\"{h}\" fill=\"{}\"/>\n",
-        hex(drawing.background)
-    ));
+    if options.paper {
+        out.push_str(&format!(
+            "<rect width=\"{w}\" height=\"{h}\" fill=\"{}\"/>\n",
+            hex(drawing.background)
+        ));
+    }
     out.push_str(&writer.body);
     out.push_str("</svg>\n");
     Ok(out.into_bytes())
@@ -184,6 +193,36 @@ struct Writer<'a> {
 }
 
 impl Writer<'_> {
+    /// The entries of a drawing whose paper is left out. One that parts what is under it is not
+    /// painted: each entry it lies on is drawn through a mask that is black there. An entry
+    /// nothing parts is written as in any file, so a figure without such paint has no mask.
+    fn cut_out(&mut self, drawing: &Drawing) -> Result<(), SvgError> {
+        let (w, h) = (decimal(drawing.width), decimal(drawing.height));
+        let mut masks = 0_usize;
+        for (op, over) in cut::through(&drawing.ops) {
+            if over.is_empty() {
+                self.op(op)?;
+                continue;
+            }
+            let id = format!("{}-m{masks}", self.prefix);
+            masks = masks.saturating_add(1);
+            let before = std::mem::take(&mut self.body);
+            for parting in over {
+                self.op(&cut::black(parting))?;
+            }
+            let holes = std::mem::replace(&mut self.body, before);
+            self.defs.push_str(&format!(
+                "<mask id=\"{id}\" maskUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"{w}\" \
+                 height=\"{h}\">\n<rect width=\"{w}\" height=\"{h}\" fill=\"#ffffff\"/>\n\
+                 {holes}</mask>\n"
+            ));
+            self.body.push_str(&format!("<g mask=\"url(#{id})\">\n"));
+            self.op(op)?;
+            self.body.push_str("</g>\n");
+        }
+        Ok(())
+    }
+
     fn op(&mut self, op: &Op) -> Result<(), SvgError> {
         match &op.kind {
             OpKind::Rect {
