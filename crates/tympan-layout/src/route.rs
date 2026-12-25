@@ -3967,13 +3967,20 @@ struct Line<'a> {
 /// have, or one at the end where both arrive by one port.
 fn meets_head(placed: &Placed, one: &Line<'_>, other: &Line<'_>) -> bool {
     let scene = placed.scene();
-    let painted = |at: usize, role: Role| {
+    // Every rectangle an edge paints, and whether it is a head's: a bend is a mark too.
+    let painted = |at: usize| {
+        let of_edge = move |(_, item): &(usize, &Item)| item.edge == Some(at);
         scene
             .items
             .iter()
-            .filter(move |item| item.edge == Some(at) && item.role == role)
-            .map(|item| item.rect)
+            .enumerate()
+            .filter(of_edge)
+            .map(|(i, item)| {
+                let head = matches!(placed.items().get(i), Some(ItemRef::EdgeMark(_)));
+                (item.rect, head)
+            })
     };
+    let heads = |at: usize| painted(at).filter(|&(_, head)| head).map(|(rect, _)| rect);
     let near = |a: Rect, b: Rect| {
         let apart = |a0: i32, a1: i32, b0: i32, b1: i32| {
             a1.saturating_add(INK_GAP) <= b0 || b1.saturating_add(INK_GAP) <= a0
@@ -3983,13 +3990,9 @@ fn meets_head(placed: &Placed, one: &Line<'_>, other: &Line<'_>) -> bool {
     let holds = |r: Rect, p: &Point| r.x0 <= p.x && p.x <= r.x1 && r.y0 <= p.y && p.y <= r.y1;
     let ends_at = |line: &Line<'_>, head: Rect| line.points.last().is_some_and(|p| holds(head, p));
     let one_port = one.points.last() == other.points.last();
-    painted(one.at, Role::Mark).any(|head| {
-        let shared = painted(other.at, Role::Mark).any(|mark| mark == head)
-            || one_port && ends_at(one, head);
-        !shared
-            && painted(other.at, Role::Segment)
-                .chain(painted(other.at, Role::Mark))
-                .any(|ink| near(head, ink))
+    heads(one.at).any(|head| {
+        let shared = heads(other.at).any(|h| h == head) || one_port && ends_at(one, head);
+        !shared && painted(other.at).any(|(ink, _)| near(head, ink))
     })
 }
 
