@@ -2,7 +2,7 @@
 //! is checked.
 
 use tympan_engine::fixes::apply;
-use tympan_engine::{Before, Options, Report, Want, run, run_against};
+use tympan_engine::{Before, Options, Report, Want, report, run, run_against};
 
 const LOAF: &str = include_str!("../../../examples/frames.toml");
 
@@ -185,4 +185,38 @@ fn a_reveal_moves_nothing_and_a_comparison_says_it_changed() {
         json.contains("edge[3].reveal") || json.contains("shop>mix.reveal"),
         "{json}"
     );
+}
+
+/// In a plan each step says from which frame it is drawn; a figure without `reveal` says nothing.
+#[test]
+fn a_plan_says_in_which_frame_each_step_is_drawn() {
+    let steps = |source: &str| -> Vec<(String, Option<u64>)> {
+        let options = Options {
+            theme: "",
+            want: Want::Plan,
+            geometry: false,
+        };
+        let report = run("f.toml", source.as_bytes(), None, &options).report;
+        let text = String::from_utf8(report::encode(&report)).unwrap();
+        let whole: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let steps = whole["plan"]["steps"].as_array().expect("steps").iter();
+        steps
+            .map(|s| (s["id"].as_str().unwrap().to_owned(), s["reveal"].as_u64()))
+            .collect()
+    };
+    let shown: Vec<(String, u64)> = steps(LOAF)
+        .into_iter()
+        .map(|(id, frame)| (id, frame.expect("a frame")))
+        .collect();
+    let of = |id: &str| shown.iter().find(|(name, _)| name == id).map(|s| s.1);
+    assert_eq!(of("mix"), Some(1), "{shown:?}");
+    assert_eq!(of("bake"), Some(3), "{shown:?}");
+    assert_eq!(of("shop>mix"), Some(5), "{shown:?}");
+    assert_eq!(shown[0].1, 1, "the title: {shown:?}");
+    let plain: String = LOAF
+        .lines()
+        .filter(|line| !line.starts_with("reveal"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    assert!(steps(&plain).iter().all(|(_, frame)| frame.is_none()));
 }

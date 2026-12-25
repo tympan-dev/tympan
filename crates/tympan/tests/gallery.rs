@@ -485,6 +485,13 @@ fn unstamped(bytes: Vec<u8>) -> Vec<u8> {
         .collect()
 }
 
+/// Whether the figure is built up in steps, and so has a GIF beside its stills.
+fn stepped(source: &[u8]) -> bool {
+    String::from_utf8_lossy(source)
+        .lines()
+        .any(|line| line.starts_with("reveal"))
+}
+
 /// The committed renders of one showcase figure that no longer match its source: both SVGs, which
 /// hold everything drawn, and the small light PNG, which also sees a change of the rasteriser.
 fn outdated(name: &str) -> Vec<String> {
@@ -494,11 +501,18 @@ fn outdated(name: &str) -> Vec<String> {
         width: Some(830),
         scale: 1,
     };
-    let made = [
+    let mut made = vec![
         ("light.svg", "light", Want::Svg),
         ("dark.svg", "dark", Want::Svg),
         ("light.png", "light", small),
     ];
+    if stepped(&source) {
+        let gif = Want::Gif {
+            width: Some(830),
+            scale: 1,
+        };
+        made.push(("light.gif", "light", gif));
+    }
     made.into_iter()
         .filter_map(|(end, theme, want)| {
             let file = format!("{name}.{end}");
@@ -549,8 +563,11 @@ fn the_committed_showcase_is_current() {
     let mut expected: Vec<String> = names
         .iter()
         .flat_map(|name| {
+            let source = fs::read(showcase.join(format!("{name}.toml"))).expect("a source");
+            let gif = stepped(&source).then_some(".gif");
             ["light", "dark"].into_iter().flat_map(move |theme| {
-                [".svg", ".png", "@2x.png"].map(|end| format!("{name}.{theme}{end}"))
+                let ends = [".svg", ".png", "@2x.png"].into_iter().chain(gif);
+                ends.map(move |end| format!("{name}.{theme}{end}"))
             })
         })
         .collect();

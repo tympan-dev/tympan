@@ -9,6 +9,12 @@ Larger invented figures, with their committed renders in `renders/`. `./render.s
 |---|---|
 | [Water for the roof garden](renders/roofgarden.light.png), [source](roofgarden.toml) | what is planned dashed, what is now and then dotted, and the one tank all depends on thick |
 
+## Steps
+
+| Figure | Shows |
+|---|---|
+| [A week at the pottery](renders/kiln.light.gif), [still](renders/kiln.light.png), [source](kiln.toml) | built up in eight steps with `reveal`: nothing moves, only what is new fades in |
+
 ## Sequences
 
 | Figure | Shows |

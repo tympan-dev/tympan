@@ -50,7 +50,8 @@ checks and is refused by name (X004): show a picture of it, from `tympan render`
 
 ## The calls, in the order of the steps
 
-A parent comes before what is in it, and boxes before their lines.
+A parent comes before what is in it, and boxes before their lines. In a figure with `reveal`, each
+step also has the first frame it is in, so slides can be built in the app the same way.
 
 | Step | Make | Take care |
 |---|---|---|
