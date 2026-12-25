@@ -942,3 +942,66 @@ name = "crossings-never-reaches-the-next-edge"
 file = "crates/tympan-kernel/src/route.rs"
 before = "f = f.saturating_add(1);"
 after = "f = f.saturating_add(0);"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/tracks.rs"
+function = "size_tracks"
+lean = "tympan_kernel.tracks.size_tracks"
+theorems = [
+    "Tympan.Kernel.tracks_fit",
+    "Tympan.Kernel.tracks_tile",
+    "Tympan.Kernel.tracks_placed",
+    "Tympan.Kernel.size_tracks_total",
+    "Tympan.Kernel.size_tracks_spec",
+    "Tympan.Kernel.place_all_spec",
+    "Tympan.Kernel.place_track_spec",
+    "Tympan.Kernel.start_of_spec",
+    "Tympan.Kernel.size_of_track_spec",
+    "Tympan.Kernel.advance_spec",
+]
+total = "Tympan.Kernel.size_tracks_total"
+mutants = [
+    "tracks-misfit-is-clipped",
+    "tracks-gap-is-dropped",
+    "tracks-negative-gap-placed",
+    "tracks-limit-is-refused",
+    "tracks-limit-is-not-checked",
+    "tracks-take-the-content-size",
+]
+
+[[mutant]]
+name = "tracks-misfit-is-clipped"
+file = "crates/tympan-kernel/src/tracks.rs"
+before = "} else if fixed < track.content {"
+after = "} else if fixed < 0 {"
+
+[[mutant]]
+name = "tracks-gap-is-dropped"
+file = "crates/tympan-kernel/src/tracks.rs"
+before = "advance(cursor, *gap)"
+after = "advance(cursor, 0)"
+
+[[mutant]]
+name = "tracks-negative-gap-placed"
+file = "crates/tympan-kernel/src/tracks.rs"
+before = "if *gap < 0 {"
+after = "if *gap < -1 {"
+
+[[mutant]]
+name = "tracks-limit-is-refused"
+file = "crates/tympan-kernel/src/tracks.rs"
+before = "if to <= COORD_LIMIT {"
+after = "if to < COORD_LIMIT {"
+
+[[mutant]]
+name = "tracks-limit-is-not-checked"
+file = "crates/tympan-kernel/src/tracks.rs"
+before = "if to <= COORD_LIMIT {"
+after = "if to <= i32::MAX {"
+
+[[mutant]]
+name = "tracks-take-the-content-size"
+file = "crates/tympan-kernel/src/tracks.rs"
+before = "Ok(fixed)\n"
+after = "Ok(track.content)\n"

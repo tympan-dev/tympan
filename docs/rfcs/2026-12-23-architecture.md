@@ -58,7 +58,7 @@ RFC owns the **trust statement**, which every later document must stay consisten
 |---|---|---|
 | A scene the checker passes has no undeclared overlap, nothing outside the canvas, every label inside its slot, every route connected and clear | **Proved** for boxes and labels (T1, T2) in Lean over the Charon/Aeneas translation of `tympan-kernel`; routes (T3) **to be proved** | kernel RFC, T1 to T3 |
 | Kernel functions return for every admitted input (no overflow, no out-of-range index) | **Proved** for `admit`, `check` and the geometry; the rest **to be proved** | kernel RFC, T0 |
-| Track sizing fits content and tiles; snapping is monotone, bounded and lands on pixels | **To be proved** | kernel RFC, T4 and T5 |
+| Track sizing fits content and tiles; snapping is monotone, bounded and lands on pixels | **Proved** | kernel RFC, T4 and T5 |
 | The measured rectangle of a text run contains its ink | **Tested** per kit: rasterise every glyph run in the fixtures and compare ink bounds | `tympan-text` |
 | A symbol's declared bounds contain what it paints | **Tested** per kit by rasterise-and-measure | `tympan-kit` |
 | The drawing shows the same rectangles the checker saw | **Tested** by the pixel audit: every drawn item's ink lies inside its checked rectangle | `tests/audit` |
