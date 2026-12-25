@@ -167,6 +167,9 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   it what it keeps from a bar, and crossing is fine. Arrows are 1.5 units wide (the kit's
   `[timeline] arrow`), with four fifths of a diagram's head, in the lightest mix of the neutral
   line and the paper, from seven tenths up, that keeps 3:1 against the paper, and else the line.
+- **Snapped.** A plan that is `ok` draws as a picture of pixels at its own size and larger, so a
+  head keeps more than 2 units from every leg and bend of its own line but the last: each side of
+  either moves by at most a pixel there. A way that does not is no way, as one through a bar.
 - **Order, and ties.** Arrows are placed in the order their later items are written, and each
   item's `after` as written; all the fixed forms are tried before any search. An arrow that found
   no way is placed before the others and the whole is laid again, at most four times. Among equal

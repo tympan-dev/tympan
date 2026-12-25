@@ -792,3 +792,26 @@ fn the_fixture_of_an_arrow_of_many_corners_is_drawn_and_warned_of() {
     let start = "W021 The arrow from 'i1' to 'i2' turns 5 corners";
     assert!(said[0].starts_with(start), "{said:?}");
 }
+
+/// A plan `check` passes draws as a picture of pixels at its own size and larger. This one did
+/// not: the head of an arrow stood a quarter of a unit from a leg of its own line, which
+/// snapping put under it (X002).
+#[test]
+fn an_arrows_head_keeps_off_its_own_line_when_snapped() {
+    let fixture = include_str!("fixtures/timeline-head-by-its-line.toml");
+    let drawn = |want| {
+        let options = Options {
+            theme: "",
+            want,
+            geometry: false,
+        };
+        run("plan.toml", fixture.as_bytes(), None, &options)
+    };
+    let own = drawn(Want::ReportOnly);
+    assert!(own.report.ok(), "{:?}", said(&own));
+    // Its own width is 830.
+    for width in [830, 900, 1000, 1660] {
+        let outcome = drawn(Want::SnappedSvg { width });
+        assert!(outcome.artifact.is_some(), "{width}: {:?}", said(&outcome));
+    }
+}
