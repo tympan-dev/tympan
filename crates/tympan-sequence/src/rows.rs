@@ -212,6 +212,8 @@ fn runs(sequence: &Sequence, rows: &[Row]) -> Vec<Run> {
                 // Where a message to oneself comes back onto its own new bar.
                 Some(StepKind::Message(m)) if m.from == m.to => sub(from.bottom, BAR_OVER),
                 Some(StepKind::Message(_)) => sub(from.y, BAR_OVER),
+                // In a later branch, from the line over it: its words stand beside the bar.
+                Some(StepKind::Else { .. }) => add(from.y, BAR_CLEAR),
                 _ => add(from.bottom, BAR_CLEAR),
             };
             let to = row(bar.to);

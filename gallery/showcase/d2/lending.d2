@@ -1,0 +1,41 @@
+# The lending figure in D2, with the hues of the Tympan figure. ./render.sh draws it.
+style.fill: "#FFFFFF"
+title: "Borrowing a cello from the music library" {near: top-center; shape: text; style: {font: mono; bold: true; font-size: 22; font-color: "#151C34"}}
+seq: "" {
+  layout: sequence
+  style: {fill: transparent; stroke: transparent}
+  member: "Member" {style: {fill: "#FEF1E8"; stroke: "#F07219"; stroke-width: 1; border-radius: 9; font-color: "#824726"; font-size: 16; bold: true}}
+  desk: "Front desk" {style: {fill: "#E9F1FE"; stroke: "#2470FA"; stroke-width: 1; border-radius: 9; font-color: "#1C4697"; font-size: 16; bold: true}}
+  shelf: "Catalogue" {style: {fill: "#E6F6F3"; stroke: "#00A887"; stroke-width: 1; border-radius: 9; font-color: "#0A625E"; font-size: 16; bold: true}}
+  shop: "Workshop" {style: {fill: "#F2ECFD"; stroke: "#7846ED"; stroke-width: 1; border-radius: 9; font-color: "#463190"; font-size: 16; bold: true}}
+  cover: "Insurer" {style: {fill: "#FBEDF6"; stroke: "#D446A1"; stroke-width: 1; border-radius: 9; font-color: "#7A2A5E"; font-size: 16; bold: true}}
+  courier: "Courier" {style: {fill: "#E5F4F5"; stroke: "#008A99"; stroke-width: 1; border-radius: 9; font-color: "#00525C"; font-size: 16; bold: true}}
+  member -> desk.t1: "may I borrow a cello?" {style: {stroke: "#F07219"; stroke-width: 2; font-color: "#824726"; font-size: 13; italic: true}}
+  desk.t1 -> shelf.t2: "which are free?" {style: {stroke: "#2470FA"; stroke-width: 2; font-color: "#1C4697"; font-size: 13; italic: true}}
+  shelf.t2 -> desk.t1: "two: 3/4 and 4/4" {style: {stroke: "#00A887"; stroke-width: 2; font-color: "#0A625E"; font-size: 13; italic: true; stroke-dash: 4}}
+  desk.t1 -> member: "which size fits?" {style: {stroke: "#2470FA"; stroke-width: 2; font-color: "#1C4697"; font-size: 13; italic: true}}
+  member -> desk.t1: "full size" {style: {stroke: "#F07219"; stroke-width: 2; font-color: "#824726"; font-size: 13; italic: true}}
+  desk.t1 -> shop.t6: "check number 7" {style: {stroke: "#2470FA"; stroke-width: 2; font-color: "#1C4697"; font-size: 13; italic: true}}
+  g7: "loop until in tune" {shape: edge-group; style: {fill: "#F5F6FA"; stroke: "#D9DCE8"; font-color: "#5F6B85"}
+    shop.t6 -> shop.t6: "tune the strings" {style: {stroke: "#7846ED"; stroke-width: 2; font-color: "#463190"; font-size: 13; italic: true}}
+    shop.t6 -> shop.t6: "rest overnight" {style: {stroke: "#7846ED"; stroke-width: 2; font-color: "#463190"; font-size: 13; italic: true}}
+  }
+  shop.t6 -> desk.t1: "ready to lend" {style: {stroke: "#7846ED"; stroke-width: 2; font-color: "#463190"; font-size: 13; italic: true; stroke-dash: 4}}
+  desk.n12: "two days later" {style: {fill: "#F5F6FA"; stroke: "#D9DCE8"; font-color: "#5F6B85"}}
+  desk.t1 -> cover.t13: "insure it for one term" {style: {stroke: "#2470FA"; stroke-width: 2; font-color: "#1C4697"; font-size: 13; italic: true}}
+  g14: "alt the insurer accepts" {shape: edge-group; style: {fill: "#F5F6FA"; stroke: "#D9DCE8"; font-color: "#5F6B85"}
+    cover.t13 -> desk.t1: "certificate" {style: {stroke: "#D446A1"; stroke-width: 2; font-color: "#7A2A5E"; font-size: 13; italic: true; stroke-dash: 4}}
+    desk.t1 -> shelf: "mark it as lent" {style: {stroke: "#2470FA"; stroke-width: 2; font-color: "#1C4697"; font-size: 13; italic: true}}
+    desk.t1 -> courier.t17: "collect on Monday" {style: {stroke: "#2470FA"; stroke-width: 2; font-color: "#1C4697"; font-size: 13; italic: true}}
+    courier.t17 -> member: "deliver the cello" {style: {stroke: "#008A99"; stroke-width: 2; font-color: "#00525C"; font-size: 13; italic: true}}
+    courier.t17 -> desk.t1: "signed for" {style: {stroke: "#008A99"; stroke-width: 2; font-color: "#00525C"; font-size: 13; italic: true; stroke-dash: 4}}
+  }
+  g20: "else it asks for a deposit" {shape: edge-group; style: {fill: "#F5F6FA"; stroke: "#D9DCE8"; font-color: "#5F6B85"}
+    cover -> desk.t1: "deposit needed" {style: {stroke: "#D446A1"; stroke-width: 2; font-color: "#7A2A5E"; font-size: 13; italic: true; stroke-dash: 4}}
+    desk.t1 -> member: "ask for the deposit" {style: {stroke: "#2470FA"; stroke-width: 2; font-color: "#1C4697"; font-size: 13; italic: true}}
+    member -> desk.t1: "paid at the desk" {style: {stroke: "#F07219"; stroke-width: 2; font-color: "#824726"; font-size: 13; italic: true}}
+    desk.t1 -> shelf: "reserve it" {style: {stroke: "#2470FA"; stroke-width: 2; font-color: "#1C4697"; font-size: 13; italic: true}}
+  }
+  desk.n26: "The loan runs to the end of term and\nrenews once" {style: {fill: "#F5F6FA"; stroke: "#D9DCE8"; font-color: "#5F6B85"}}
+  desk.t1 -> member: "enjoy your playing" {style: {stroke: "#2470FA"; stroke-width: 2; font-color: "#1C4697"; font-size: 13; italic: true; stroke-dash: 4}}
+}

@@ -2,10 +2,10 @@
 
 You write a small TOML file that says what the boxes are, how they sit on a grid and what joins
 them. Tympan sizes everything, routes the edges, places the labels, checks the result and draws
-it. You never give coordinates and nothing places boxes for you (no text wrapping yet;
-for line charts see the topics). A report says `ok` only when the checker passed the finished geometry:
-no overlaps, nothing off the canvas, every label inside its room. Heed its `W` warnings too.
-
+it. You never give coordinates and nothing places boxes for you (no text wrapping yet). A report
+says `ok` only when the checker passed the finished geometry: no overlaps, nothing off the canvas,
+every label inside its room. Heed its `W` warnings too. Who calls whom, in order, is a **sequence
+diagram**, written another way: `tympan guide sequence`.
 No `tympan` here? On Linux x86_64, `curl -fsSL https://tympan-dev.github.io/install.sh | sh` installs the newest release, when there is one, without root.
 
 ## A figure
@@ -243,13 +243,13 @@ Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a 
 If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code` (G001 to G009), `items` (one or two
 ids, such as `["badge", "shelf"]`) and `reason`. One that matches nothing is an error (A001), so never add one ahead of time.
 
-## Charts and other topics
+## Sequences, charts and other topics
 
 A figure may be a chart instead of boxes: **line, bar, area and scatter charts**, from data in the source or in a
 `.csv` or `.json` file, with series, lines, bands and marks. Read the topic first.
-
 | Topic | Read it with |
 |---|---|
+| Sequence diagrams | `tympan guide sequence` |
 | Charts | `tympan guide charts` |
 | Math | `tympan guide math` |
 | Drawing it in another app (`check --plan`) | `tympan guide plan` |
