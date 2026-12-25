@@ -670,6 +670,7 @@ pub fn snapped(drawing: &Drawing, canvas_width: i32, pixels: i32) -> Result<Draw
         .enumerate()
         .map(|(n, op)| Op {
             item: op.item,
+            parts: op.parts,
             kind: snapped_op(n, op, &plan, (&shifts, &baselines), &scale),
         })
         .collect();
@@ -1329,8 +1330,13 @@ fn part_rooms(scene: &Scene, items: &mut [Item]) {
     }
 }
 
+/// Gives a line's or a head's item its snapped rectangle. Lines a stage states as strokes, not
+/// items, name the box that holds them, which keeps its own.
 fn put(items: &mut [Item], n: usize, rect: Rect) {
-    if let Some(item) = items.get_mut(n) {
+    if let Some(item) = items
+        .get_mut(n)
+        .filter(|item| matches!(item.role, Role::Segment | Role::Mark))
+    {
         item.rect = rect;
         item.slot = rect;
     }

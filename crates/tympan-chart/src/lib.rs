@@ -25,7 +25,8 @@ use tympan_model::kit::Rgb8;
 use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 
-pub use place::{Widening, default_size, place, widenings};
+pub use apart::tenths as distance_to_the_eye;
+pub use place::{Widening, default_size, place, tints, tones, widenings};
 
 /// A scene unit; a data line is wider.
 const UNIT: i32 = 1024;
@@ -67,7 +68,11 @@ pub fn findings(
     found.extend(alike(figure, chart, drawing));
     found.extend(hidden(figure, chart, drawing));
     found.extend(unix_like(figure, chart));
-    for (group, over) in leaders::over(&drawing.ops).into_iter().take(SHOWN) {
+    found.extend(covered(figure, chart, drawing));
+    for (group, over) in leaders::over(&drawing.ops, place::scatter::crossed(chart))
+        .into_iter()
+        .take(SHOWN)
+    {
         let mut diagnostic = Diagnostic::new(
             Code::G016,
             format!(
@@ -98,6 +103,7 @@ pub fn findings(
     found.extend(on_bars(figure, chart, scene, items, drawing));
     found.extend(left_out(figure, chart, scene, items));
     found.extend(counted_twice(figure, chart));
+    found.extend(unnamed(figure, chart));
     found
 }
 
@@ -228,10 +234,14 @@ pub fn stroke_finding(
                 | ItemRef::Edge(_)
                 | ItemRef::EdgeLabel(_)
                 | ItemRef::EndLabel(..)
-                | ItemRef::EdgeMark(_) => false,
+                | ItemRef::EdgeMark(_)
+                | ItemRef::Step(_)
+                | ItemRef::Sequence => false,
             };
             let remedy = if moved {
                 "Change or take out its label_offset."
+            } else if place::scatter::is(chart) {
+                "Shorten the label, mark another point, or give the chart a larger `size`."
             } else {
                 "Shorten the label."
             };
@@ -269,7 +279,7 @@ fn bars<'a>(
 ) -> impl Iterator<Item = ((usize, usize), Rect, Rgb8)> + 'a {
     let which = match chart.kind {
         Kind::Bar => place::fills(chart),
-        Kind::Line | Kind::Area => Vec::new(),
+        Kind::Line | Kind::Area | Kind::Scatter => Vec::new(),
     };
     let fills = drawing.ops.iter().filter_map(|op| match &op.kind {
         OpKind::Polygon { points, fill } => {
@@ -327,7 +337,9 @@ fn on_bars(
             | ItemRef::Edge(_)
             | ItemRef::EdgeLabel(_)
             | ItemRef::EndLabel(..)
-            | ItemRef::EdgeMark(_) => None,
+            | ItemRef::EdgeMark(_)
+            | ItemRef::Step(_)
+            | ItemRef::Sequence => None,
         };
         let touched = fills.iter().find(|(of, f, _)| {
             let gap = stroke::INK_GAP;
@@ -503,6 +515,13 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
             | OpKind::Outline { .. }
             | OpKind::Symbol { .. } => None,
         })
+    };
+    let drawn = |n: usize| {
+        if place::scatter::is(chart) {
+            place::scatter::color_of(&drawing.ops, n.saturating_add(1))
+        } else {
+            drawn(n)
+        }
     };
     let filled: Vec<_> = bars(chart, drawing).collect();
     let stated: Vec<_> = chart
@@ -696,6 +715,10 @@ pub fn crowded(
     drawing: &Drawing,
     pixels: u32,
 ) -> Option<Diagnostic> {
+    // Points hide one another whatever the width: `covered` judges them.
+    if place::scatter::is(chart) {
+        return None;
+    }
     let canvas = u64::try_from(drawing.width).ok().filter(|&w| w > 0)?;
     let column = |x: i32| {
         u64::try_from(x)
@@ -761,6 +784,33 @@ pub fn crowded(
     Some(diagnostic)
 }
 
+/// W009 for a scatter chart: points that others hide.
+fn covered(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Option<Diagnostic> {
+    if !place::scatter::is(chart) {
+        return None;
+    }
+    let points = place::scatter::drawn(chart, &drawing.ops);
+    let hidden = place::scatter::hidden(&points);
+    if hidden == 0 {
+        return None;
+    }
+    let mut diagnostic = Diagnostic::new(
+        Code::W009,
+        format!(
+            "{hidden} of {} points {} under others, with less than a quarter of {} to be seen: \
+             every point is drawn, but not every one can be seen. Give the chart a larger \
+             `size`, or a log scale where the data crowds at one end.",
+            points.len(),
+            if hidden == 1 { "lies" } else { "lie" },
+            if hidden == 1 { "it" } else { "each" },
+        ),
+    );
+    diagnostic
+        .subjects
+        .push(figure.subject(None, &chart.name.path, chart.name.span));
+    Some(diagnostic)
+}
+
 /// The key that would read a column of numbers as Unix time, `"unix"` or `"unix-ms"`, when it
 /// looks like one: whole numbers, rising, within 2001 to 2100. An x with a unit is a number.
 #[must_use]
@@ -771,8 +821,7 @@ pub fn looks_like_unix_time(chart: &Chart) -> Option<&'static str> {
     if chart.kind == Kind::Bar || chart.x_unit.is_some() || all.len() < 2 {
         return None;
     }
-    // A line's x rises, so its ends bound it.
-    let (first, last) = (all.first()?.parts(), all.last()?.parts());
+    let (first, last) = (all.iter().min()?.parts(), all.iter().max()?.parts());
     let one = Number::ONE.parts();
     if all.iter().any(|n| n.parts().rem_euclid(one) != 0) {
         return None;
@@ -861,6 +910,30 @@ fn counted_twice(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
     Some(diagnostic)
 }
 
+/// W020: the ranges inside another or round one that have no name, so that nobody can tell what
+/// each step of the tint stands for.
+fn unnamed(figure: &Figure, chart: &Chart) -> Vec<Diagnostic> {
+    let holds = |n: usize| chart.ranges.iter().any(|r| r.inside == Some(n));
+    let ranges = chart.ranges.iter().enumerate();
+    ranges
+        .filter(|(n, r)| r.label.is_none() && (r.inside.is_some() || holds(*n)))
+        .map(|(_, range)| {
+            let mut diagnostic = Diagnostic::new(
+                Code::W020,
+                format!(
+                    "{}: the range `{}` to `{}` is one of several inside one another and has no \
+                     `label`, so nobody can tell what its tint stands for. Give it one.",
+                    range.low.path, range.low.value, range.high.value
+                ),
+            );
+            diagnostic
+                .subjects
+                .push(figure.subject(None, &range.low.path, range.low.span));
+            diagnostic
+        })
+        .collect()
+}
+
 /// The columns of a stack of areas whose names are not in their layers but at the right.
 fn named_at_right(chart: &Chart, placed: &Placed) -> Vec<String> {
     if !place::stack::is(chart) {
@@ -904,6 +977,7 @@ pub fn summary(chart: &Chart, placed: &Placed) -> ChartSummary {
             Kind::Line => "line",
             Kind::Bar => "bar",
             Kind::Area => "area",
+            Kind::Scatter => "scatter",
         }
         .to_owned(),
         rows: chart.x.len(),
@@ -930,6 +1004,13 @@ pub fn summary(chart: &Chart, placed: &Placed) -> ChartSummary {
         .chain((chart.kind == Kind::Bar).then_some(Code::W015))
         .chain((chart.kind != Kind::Bar).then_some(Code::W016))
         .chain((chart.bars.stack && chart.kind != Kind::Line).then_some(Code::W019))
+        .chain(
+            chart
+                .ranges
+                .iter()
+                .any(|r| r.inside.is_some())
+                .then_some(Code::W020),
+        )
         .collect(),
     }
 }

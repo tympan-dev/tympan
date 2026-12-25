@@ -175,6 +175,23 @@ All required: `column_gap`, `row_gap` (lengths, 0 or more; labels and routes wid
 between two routes in one channel), `margin` (insets, between drawing and canvas edge),
 `title_gap` (0 or more).
 
+### `[sequence]`
+
+How a sequence diagram is spaced. The table and each key may be left out.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `gap` | length, 0 or more | 112 | The least distance between two lifelines |
+| `box_gap` | length, 0 or more | 28 | The least distance between two participants' boxes; `clearance` if that is more |
+| `margin` | length, above 0 | 14 | Between words and the lifelines beside them, and under the last step |
+| `loop_width`, `loop_height` | length, above 0 | 30, 20 | The loop of a message to oneself |
+| `bar_width` | an even whole number above 0 | 10 | The width of an activation bar |
+| `frame_inset` | length, above 0 | 14 | Between a group's frame and the outermost lifeline it holds |
+| `lifeline` | whole number, 1 to 100 | 50 | Percent of the participant's line colour a lifeline has; the rest is paper |
+
+Words are set in `text.edge`, lines take the stroke, corner and head of `edge.default`, and a
+reply the dash of `edge.dashed`.
+
 ### `[table]`
 
 The sizes of a box with `table` ([the figure format, "`table`"](figure.md#table)). Neither the
@@ -342,3 +359,7 @@ The built-in kit gains no colour role within `kit = 1`: a figure or kit may give
 colour of its own, and a later release must not take it. Its roles are `blue`, `iris`, `jade`,
 `orange`, `red`, `green`, `pink`, `cyan`, `slate` and `panel`, and a test holds the list. Its
 look may change between releases; a kit that extends it changes with it, and its digest says so.
+
+Until 1.0, a kit that is `ok` in one release is read in the next with the same meaning, or gets a
+named diagnostic that gives the rewrite as a tried fix, and the release notes list it (decision
+P18 in the [decision log](decisions.md)).

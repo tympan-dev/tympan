@@ -11,12 +11,14 @@ pub enum Flag {
     Kit,
     Format,
     Geometry,
+    Plan,
     Before,
     DenyWarnings,
     Width,
     Scale,
     SnapWidth,
     Themes,
+    Transparent,
 }
 
 /// One option of a command.
@@ -91,6 +93,12 @@ const GEOMETRY: Opt = opt(
     "",
     "add where every item was placed (json only)",
 );
+const PLAN: Opt = opt(
+    Flag::Plan,
+    "--plan",
+    "",
+    "check: add how to draw it in another app (json only)",
+);
 const BEFORE: Opt = opt(
     Flag::Before,
     "--before",
@@ -128,6 +136,13 @@ const THEMES: Opt = opt(
     "render: a file to each theme, as OUT.light.svg",
 );
 
+const TRANSPARENT: Opt = opt(
+    Flag::Transparent,
+    "--transparent",
+    "",
+    "svg, png: leave the theme's paper out",
+);
+
 const JUDGED: [&str; 3] = [
     "the figure passed",
     "it has findings",
@@ -139,7 +154,7 @@ pub const CHECK: Cmd = Cmd {
     usage: "check FIGURE [options]",
     short: "report only",
     about: "Lay out a figure and report on it; nothing is written.",
-    options: &[THEME, KIT, FORMAT, GEOMETRY, BEFORE, DENY_WARNINGS],
+    options: &[THEME, KIT, FORMAT, GEOMETRY, PLAN, BEFORE, DENY_WARNINGS],
     example: "check figure.toml --format text",
     exit: JUDGED,
 };
@@ -160,6 +175,7 @@ pub const RENDER: Cmd = Cmd {
         SCALE,
         SNAP_WIDTH,
         THEMES,
+        TRANSPARENT,
     ],
     example: "render figure.toml -o figure.png --width 830",
     exit: JUDGED,
@@ -233,9 +249,9 @@ pub const KIT_CHECK: Cmd = Cmd {
 
 pub const SCHEMA: Cmd = Cmd {
     name: "schema",
-    usage: "schema figure|kit",
-    short: "the JSON Schema of a figure or a kit",
-    about: "Print the JSON Schema of a figure or of a kit's kit.toml.",
+    usage: "schema figure|kit|plan",
+    short: "the JSON Schema of each format",
+    about: "Print the JSON Schema of a figure, a kit's kit.toml or a drawing plan.",
     options: &[],
     example: "schema figure",
     exit: ["the schema is printed", "", "there is no such schema"],
@@ -473,7 +489,7 @@ mod tests {
                     Flag::Before => "old.toml",
                     Flag::Width | Flag::Scale | Flag::SnapWidth => "2",
                     Flag::Themes => "light,dark",
-                    Flag::Geometry | Flag::DenyWarnings => "",
+                    Flag::Transparent | Flag::Geometry | Flag::Plan | Flag::DenyWarnings => "",
                 };
                 let mut without = vec![command.name, "a.toml"];
                 if command.name == RENDER.name && option.flag != Flag::Out {

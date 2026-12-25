@@ -202,6 +202,44 @@
         "additionalProperties": false
       }
     },
+    "sequence": {
+      "type": "object",
+      "properties": {
+        "gap": {
+          "description": "The least distance between two lifelines; scene units, a multiple of 0.125",
+          "type": "number"
+        },
+        "box_gap": {
+          "description": "The least distance between two participants' boxes",
+          "type": "number"
+        },
+        "margin": {
+          "description": "Between words and the lifelines beside them; above 0",
+          "type": "number"
+        },
+        "loop_width": {
+          "description": "How far a message to oneself goes out; above 0",
+          "type": "number"
+        },
+        "loop_height": {
+          "description": "How far it goes down; above 0",
+          "type": "number"
+        },
+        "lifeline": {
+          "description": "Percent of the participant's line colour a lifeline has, 1 to 100",
+          "type": "integer"
+        },
+        "bar_width": {
+          "description": "The width of an activation bar; an even number of whole units",
+          "type": "number"
+        },
+        "frame_inset": {
+          "description": "Between a group's frame and the outermost lifeline it holds; above 0",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
     "spacing": {
       "type": "object",
       "properties": {

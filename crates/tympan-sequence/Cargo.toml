@@ -1,0 +1,18 @@
+[package]
+name = "tympan-sequence"
+description = "Sequence diagrams: the distances between lifelines, the rows of the steps and the drawing."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.tauten]
+tier = "core"
+layer = "sequence"
+
+[dependencies]
+tympan-kernel = { workspace = true }
+tympan-model = { workspace = true }
+

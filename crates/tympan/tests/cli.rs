@@ -260,6 +260,42 @@ fn an_edge_is_drawn_and_its_route_listed() {
     assert_eq!(x(1), rect("b", "x"));
 }
 
+/// A route is reported from border to border, whatever heads its line has: one straight, one
+/// with bends, one from below, and one with a head only where it leaves.
+#[test]
+fn a_route_with_a_head_at_each_end_is_listed_from_border_to_border() {
+    let fixture = "crates/tympan-engine/tests/fixtures/heads-at-both-ends.toml";
+    let (status, out) = tympan(&root(), &["check", fixture, "--geometry"]);
+    let report = report(&out);
+    assert_eq!(status, 0, "{report}");
+    let geometry = &report["geometry"];
+    let number = |v: &serde_json::Value| v.as_f64().unwrap();
+    let on_border = |id: &str, point: &serde_json::Value| {
+        let items = geometry["items"].as_array().unwrap();
+        let rect = &items.iter().find(|i| i["id"] == id).unwrap()["rect"];
+        let (x, y) = (number(&point[0]), number(&point[1]));
+        let (x0, y0) = (number(&rect["x"]), number(&rect["y"]));
+        let (x1, y1) = (x0 + number(&rect["width"]), y0 + number(&rect["height"]));
+        let across = x0 <= x && x <= x1 && (y == y0 || y == y1);
+        across || y0 <= y && y <= y1 && (x == x0 || x == x1)
+    };
+    let ends = [
+        ("straight", "desk", "shelf"),
+        ("bent", "desk", "store"),
+        ("upright", "store", "shelf"),
+        ("leaving", "desk", "hall"),
+    ];
+    let routes = geometry["routes"].as_array().unwrap();
+    assert_eq!(routes.len(), ends.len());
+    for (id, from, to) in ends {
+        let route = routes.iter().find(|r| r["id"] == id).unwrap();
+        let points = route["points"].as_array().unwrap();
+        assert!(on_border(from, &points[0]), "{id} leaves at {}", points[0]);
+        let last = points.last().unwrap();
+        assert!(on_border(to, last), "{id} arrives at {last}");
+    }
+}
+
 /// The gallery figures draw completely, and no route steps by less than its bends can show.
 #[test]
 fn every_gallery_figure_is_drawn_without_tiny_jogs() {
@@ -320,6 +356,57 @@ fn a_gif_is_written_and_listed_in_the_report() {
     assert_eq!(artifacts[0]["path"], "f.gif");
     assert_eq!(artifacts[0]["format"], "gif");
     assert!(fs::read(dir.join("f.gif")).unwrap().starts_with(b"GIF89a"));
+}
+
+/// The same file without the one line that paints the paper, and the report says so.
+#[test]
+fn a_picture_without_its_paper() {
+    let dir = scratch("transparent");
+    let out = dir.join("boxes.svg");
+    let mut arguments = vec!["render", "examples/boxes.toml", "-o", out.to_str().unwrap()];
+    arguments.push("--transparent");
+    let (status, stdout) = tympan(&root(), &arguments);
+    assert_eq!(status, 0);
+    let entry = &report(&stdout)["artifacts"][0];
+    assert_eq!(entry["paper"], "none");
+    assert_eq!(entry["theme_paper"], "#ffffff");
+    let golden = include_str!("golden/boxes.svg");
+    let papers: Vec<&str> = golden
+        .lines()
+        .filter(|line| line.starts_with("<rect width="))
+        .collect();
+    assert_eq!(papers.len(), 1);
+    let without = golden.replace(&format!("{}\n", papers[0]), "");
+    assert_eq!(fs::read_to_string(&out).unwrap(), without);
+
+    // With its paper a file says nothing of it.
+    fs::write(dir.join("f.toml"), GOOD).unwrap();
+    let (_, stdout) = tympan(&dir, &["render", "f.toml", "-o", "f.png"]);
+    assert_eq!(report(&stdout)["artifacts"][0].get("paper"), None);
+    let plain = fs::read(dir.join("f.png")).unwrap();
+
+    // Each theme has its own paper to name. The colour type of a PNG is its byte 25.
+    let themes = ["render", "f.toml", "-o", "f.png", "--themes", "light,dark"];
+    let (status, stdout) = tympan(&dir, &[&themes[..], &["--transparent"]].concat());
+    assert_eq!(status, 0);
+    let artifacts = report(&stdout)["artifacts"].clone();
+    let papers: Vec<_> = artifacts.as_array().unwrap().iter().collect();
+    assert_eq!(papers.len(), 2);
+    assert!(papers.iter().all(|a| a["paper"] == "none"));
+    assert_ne!(papers[0]["theme_paper"], papers[1]["theme_paper"]);
+    let clear = fs::read(dir.join("f.dark.png")).unwrap();
+    assert_eq!((plain[25], clear[25]), (2, 6));
+
+    // A GIF has no soft edges to give, and `md render` and `check` do not take the option.
+    for refused in [
+        &["render", "f.toml", "-o", "f.gif", "--transparent"][..],
+        &["check", "f.toml", "--transparent"],
+        &["md", "render", "f.md", "--transparent"],
+    ] {
+        let (status, found) = codes(&dir, refused);
+        assert_eq!((status, found), (2, vec!["S019".to_owned()]), "{refused:?}");
+    }
+    assert!(!dir.join("f.gif").exists());
 }
 
 #[test]

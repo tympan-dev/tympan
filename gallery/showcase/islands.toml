@@ -1,0 +1,18 @@
+[figure]
+title = "Larger islands hold more kinds of plant"
+alt = "Forty-eight islands: the kinds of plant rise steadily as the area grows from a few hectares to 840 square kilometres. Cinder has far fewer than its size suggests, Old Garden far more."
+
+[chart.islands]
+kind = "scatter"
+subtitle = "The 48 islands of the Sallow Sea, an invented archipelago"
+data = "islands.csv"
+x = { column = "area", scale = "log", title = "Area, square kilometres" }
+y = { title = "Kinds of plant" }
+series = [{ column = "species" }]
+names = "island"
+marks = [
+  { name = "Cinder", label = "{name}", note = "erupted 60 years ago" },
+  { name = "Old Garden", label = "{name}", note = "monks planted it" },
+  { name = "Great Sallow", label = "{name}", note = "{y} kinds" },
+  { name = "Gull Stack", label = "{name}", note = "{y} kinds" },
+]

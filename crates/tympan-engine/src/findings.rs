@@ -289,7 +289,9 @@ fn own_label(item: &ItemRef) -> ItemRef {
         | ItemRef::BoxLabel(_)
         | ItemRef::BoxNote(_)
         | ItemRef::Row(..)
-        | ItemRef::Chart(..) => item.clone(),
+        | ItemRef::Chart(..)
+        | ItemRef::Step(_)
+        | ItemRef::Sequence => item.clone(),
     }
 }
 
@@ -443,6 +445,9 @@ impl Run<'_> {
         let decl = self.figure.edges.get(n)?;
         Some(match &decl.id {
             Some(id) => format!("edge '{}'", id.value),
+            None if decl.by_row => {
+                format!("the line '{}'", self.figure.report_id(&ItemRef::Edge(n)))
+            }
             None => format!("edge[{n}]"),
         })
     }
@@ -450,11 +455,14 @@ impl Run<'_> {
     /// An edge with the boxes it joins.
     fn edge_name(&self, n: usize) -> Option<String> {
         let decl = self.figure.edges.get(n)?;
+        let end = |name: &Name, row: Option<&str>| {
+            row.map_or_else(|| name.to_string(), |row| format!("{name}.{row}"))
+        };
         Some(format!(
             "{} ('{}' to '{}')",
             self.edge_id(n)?,
-            decl.from.value,
-            decl.to.value
+            end(&decl.from.value, decl.row(false)),
+            end(&decl.to.value, decl.row(true))
         ))
     }
 
@@ -478,6 +486,16 @@ impl Run<'_> {
                 let name = format!("the title {}", quoted(&title.value));
                 Some(new(name, &title.path, title.span))
             }
+            ItemRef::Step(n) => {
+                let step = self.figure.sequence()?.steps.get(*n)?;
+                let name = format!("the words of {}", step.id);
+                Some(new(name, "sequence.steps", step.span))
+            }
+            ItemRef::Sequence => Some(new(
+                "the sequence".to_owned(),
+                "sequence.steps",
+                Span::default(),
+            )),
             ItemRef::Chart(..) => {
                 let chart = self.figure.chart()?;
                 let name = format!("the label {}", self.figure.report_id(item));
@@ -536,7 +554,7 @@ impl Run<'_> {
                     ""
                 };
                 let name = format!("{what}{}", self.edge_name(*n)?);
-                let mut party = new(name, &format!("edge[{n}]"), decl.span);
+                let mut party = new(name, &self.figure.edge_path(*n), decl.span);
                 route_override(&mut party, decl, &self.edge_id(*n)?);
                 Some(party)
             }
@@ -654,6 +672,15 @@ impl Run<'_> {
             Rule::RouteBroken => self.route_broken(finding),
             // Strokes are a chart's, and the chart stage words what they break.
             Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent | Rule::LabelOnStroke => {
+                if let Some(sequence) = self.figure.sequence() {
+                    return tympan_sequence::stroke_finding(
+                        self.figure,
+                        sequence,
+                        self.scene,
+                        self.items,
+                        finding,
+                    );
+                }
                 self.figure.chart().and_then(|chart| {
                     tympan_chart::stroke_finding(
                         self.figure,

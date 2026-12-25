@@ -13,6 +13,7 @@ use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Serialize, Serializer};
 use tympan_kernel::{Rect, Rule, SUBUNITS_PER_UNIT};
 
+use crate::plan::Plan;
 use crate::span::{LineIndex, Span};
 
 /// The schema name of the report ([diagnostics RFC, "The report"]).
@@ -174,6 +175,7 @@ codes! {
     S025 = Source 25 "A line of a sequence's steps that cannot be read.";
     S026 = Source 26 "Groups or bars of a sequence that do not balance.";
     S027 = Source 27 "A line of a table that cannot be read.";
+    S028 = Source 28 "Unknown row.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -226,9 +228,11 @@ codes! {
     W017 = Taste 17 "A straight line off the middle of a box.";
     W018 = Taste 18 "A line crowds words that are not its own.";
     W019 = Taste 19 "A total stacked on its own parts.";
+    W020 = Taste 20 "A range inside another, or round one, without a name.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
+    X004 = Export 4 "A figure that has no drawing plan.";
     M001 = Markdown 1 "A Markdown marker that cannot be used.";
     M002 = Markdown 2 "A figure path that cannot be used.";
     M003 = Markdown 3 "Writing would overwrite what Tympan did not write.";
@@ -674,6 +678,29 @@ pub struct Artifact {
     /// For a file whose size is in pixels: what a reader of it gets.
     #[serde(flatten)]
     pub shown: Option<Shown>,
+    /// For a file drawn without its paper.
+    #[serde(flatten)]
+    pub left_out: Option<LeftOut>,
+}
+
+/// What an [`Artifact`] says of the paper that was left out of it ([export RFC, "Without the
+/// paper"]).
+///
+/// [export RFC, "Without the paper"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#without-the-paper
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct LeftOut {
+    /// What is under the figure.
+    pub paper: NoPaper,
+    /// The paper of its theme, as `#rrggbb`, which its colours and its contrast are for.
+    pub theme_paper: String,
+}
+
+/// That there is no paper.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+pub enum NoPaper {
+    /// The only word for it.
+    #[serde(rename = "none")]
+    None,
 }
 
 /// The sizes drawn in a file of a stated size in pixels, in its device pixels.
@@ -813,6 +840,19 @@ pub struct ChartSummary {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub named_at_right: Vec<String>,
     /// The codes of this chart that no theorem stands behind yet.
+    pub tested_only: Vec<Code>,
+}
+
+/// What a report says of a sequence ([sequence RFC, "Report, codes and ids"]).
+///
+/// [sequence RFC, "Report, codes and ids"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-sequence.md#report-codes-and-ids
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct SequenceSummary {
+    /// Its lifelines.
+    pub participants: usize,
+    /// Its lines of `steps`.
+    pub steps: usize,
+    /// The codes of a sequence that no theorem stands behind.
     pub tested_only: Vec<Code>,
 }
 
@@ -1128,10 +1168,14 @@ pub struct Report {
     geometry: Option<Geometry>,
     #[serde(skip_serializing_if = "Option::is_none")]
     charts: Option<Vec<ChartSummary>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sequence: Option<SequenceSummary>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     colors: Vec<ColorMove>,
     #[serde(skip_serializing_if = "Comparison::not_asked")]
     changes: Comparison,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    plan: Option<Option<Box<Plan>>>,
 }
 
 /// A colour of `[colors]` whose line is drawn other than written, because it would not be seen
@@ -1213,8 +1257,10 @@ impl Report {
             artifacts: Vec::new(),
             geometry: None,
             charts: None,
+            sequence: None,
             colors: Vec::new(),
             changes: Comparison::NotAsked,
+            plan: None,
         }
     }
 
@@ -1281,6 +1327,11 @@ impl Report {
         self.charts = Some(charts);
     }
 
+    /// Says what the figure's sequence holds.
+    pub fn set_sequence(&mut self, sequence: SequenceSummary) {
+        self.sequence = Some(sequence);
+    }
+
     /// Drops the warnings that `keep` does not; errors stay.
     pub fn retain_warnings(&mut self, keep: impl Fn(&Diagnostic) -> bool) {
         self.diagnostics
@@ -1332,6 +1383,20 @@ impl Report {
     /// counts and the diagnostics stay as they are.
     pub fn set_changes(&mut self, changes: Comparison) {
         self.changes = changes;
+    }
+
+    /// The drawing plan: `None` when none was asked for, `Some(None)` when there is none.
+    #[must_use]
+    pub fn plan(&self) -> Option<Option<&Plan>> {
+        self.plan.as_ref().map(Option::as_deref)
+    }
+
+    /// Records the drawing plan that was asked for ([plan RFC]). A report that is not `ok`
+    /// takes none and says `null`.
+    ///
+    /// [plan RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-drawing-plan.md
+    pub fn set_plan(&mut self, plan: Option<Plan>) {
+        self.plan = Some(plan.filter(|_| self.ok).map(Box::new));
     }
 
     /// Adds the geometry an author asked for.

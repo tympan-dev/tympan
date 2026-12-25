@@ -32,14 +32,14 @@ its SHA-256:
 curl -fsSL https://tympan-dev.github.io/install.sh | sh
 ```
 
-For a stated version add `-s -- --version 0.1.0` after `sh`; to remove Tympan, delete the file.
+For a stated version add `-s -- --version 0.2.0` after `sh`; to remove Tympan, delete the file.
 While the releases page is empty, or to build it yourself (Rust 1.98.0):
 `cargo build --release -p tympan`, which leaves `target/release/tympan`.
 
 ## Status
 
-**Diagrams draw end to end.** What version 0.1.0 does and does not do is in its
-[notes](docs/releases/0.1.0.md). `tympan render figure.toml -o
+**Diagrams draw end to end.** What version 0.2.0 does and does not do is in its
+[notes](docs/releases/0.2.0.md). `tympan render figure.toml -o
 figure.svg` lays out a grid of boxes and containers with the built-in kit's fonts, routes the
 edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
 `tympan check figure.toml` prints the JSON report alone. `-o figure.png --width 830` writes a PNG
@@ -50,11 +50,12 @@ and offsets, ports, lanes, waypoints and label nudges, each still checked. With
 tried, as bytes of the source to replace, and says which errors follow from which.
 The checker is proved sound for boxes, labels, routes and the lines of charts: when it reports
 nothing, the geometry it was given breaks none of their rules, apart from what an `[[allow]]`
-names. Line, bar and area charts, with bands over a span of x, are drawn from data written in the
-figure or in a file (`tympan guide charts`). Colours of your own go in `[colors]`, and several figures can share a
+names. Line, bar, area and scatter charts, with bands over a span of x, are drawn from data written
+in the figure or in a file (`tympan guide charts`). Colours of your own go in `[colors]`, and several figures can share a
 look of their own, a kit (`tympan guide kit`). With `math = true` a label may hold formulas
-(`tympan guide math`). There are no sequence diagrams or PDF yet, and Tympan does not arrange
-boxes for you.
+(`tympan guide math`). Sequence diagrams are written one message to a line, with replies, loops,
+alternatives and notes; activation bars follow from the replies (`tympan guide sequence`).
+There is no PDF yet, and Tympan does not arrange boxes for you.
 The order of work is in the [roadmap](https://github.com/tympan-dev/tympan/issues/103), and
 where Tympan stands beside D2 and Typst in [coverage](docs/spec/coverage.md). Website:
 <https://tympan-dev.github.io>.

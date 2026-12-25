@@ -430,7 +430,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tympan"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dlmalloc",
  "png",
@@ -441,7 +441,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-chart"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "tympan-kernel",
  "tympan-model",
@@ -449,9 +449,10 @@ dependencies = [
 
 [[package]]
 name = "tympan-engine"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gif",
+ "libm",
  "png",
  "serde",
  "serde_json",
@@ -461,13 +462,14 @@ dependencies = [
  "tympan-kit",
  "tympan-layout",
  "tympan-model",
+ "tympan-sequence",
  "tympan-source",
  "tympan-text",
 ]
 
 [[package]]
 name = "tympan-export"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gif",
  "png",
@@ -478,11 +480,11 @@ dependencies = [
 
 [[package]]
 name = "tympan-kernel"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "tympan-kit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "libm",
  "tiny-skia",
@@ -492,7 +494,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-layout"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "tympan-kernel",
  "tympan-model",
@@ -500,7 +502,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-model"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -508,8 +510,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tympan-sequence"
+version = "0.2.0"
+dependencies = [
+ "tympan-kernel",
+ "tympan-model",
+]
+
+[[package]]
 name = "tympan-source"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -520,7 +530,7 @@ dependencies = [
 
 [[package]]
 name = "tympan-text"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "harfrust",
  "skrifa",

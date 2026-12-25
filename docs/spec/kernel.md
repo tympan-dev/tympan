@@ -10,8 +10,8 @@ changes only when the facts change.
 | Constants `SUBUNITS_PER_UNIT`, `CANVAS_LIMIT_UNITS`, `COORD_LIMIT`, `SCALE_LIMIT` and the overflow bounds between them | Checked by the compiler (constant assertions in `src/lib.rs`) |
 | `geom`: `Rect` and its predicates | **Proved** (below). Also tested: unit tests, and every predicate against its point-wise definition for all pairs of rectangles on a small grid |
 | `scene`: the types and `admit` | **Proved** (below). Also tested: one case per refusal |
-| `check`: the box and label rules (G001 to G005) and exceptions (A001) | **Proved** sound: no violation goes unreported (below). The findings of G001 to G005 for items, and of the route and stroke rules (the next rows), are also proved **real**, with the right `dx` and `dy` (T1c, below); that no exception covers a finding, that none is reported twice and that A001 is right are tested only: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
-| `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke, and every finding the stroke rules append is real (T1c, below). Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart reaches it, at its own size and again on the snapped grid. Tested only: that the chart stage hands the kernel every line it draws, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill (the whole outline of an area is handed over as strokes without width, so that no label crosses its edge is proved for the strokes given); and the amounts a G013 message gives |
+| `check`: the box and label rules (G001 to G005), the exceptions (A001) and the report as a whole | **Proved**: for these rules, and for the route and stroke rules (the next rows), there is neither a missed fault nor a false one, the amounts are right and nothing is reported twice (below). Also tested: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
+| `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke, and every finding of theirs is real (T1c, below). Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart reaches it, at its own size and again on the snapped grid. Tested only: that the chart stage hands the kernel every line it draws, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill (the whole outline of an area is handed over as strokes without width, so that no label crosses its edge is proved for the strokes given); and the amounts a G013 message gives |
 | `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported, and every finding the route rules append is real, with the right `dx` and `dy` (T1c, below). Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is tested only |
 | `tracks`: `size_tracks` | Tested: unit tests, and its statement for every layout of up to three tracks over a few sizes. T4 is not proved |
 | `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | **Proved** (T5, below). Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
@@ -56,7 +56,15 @@ order; a group and an item in the order the rule reports them):
 | `check_sound_stroke_canvas` | every point of a stroke's ink is inside the canvas |
 | `check_sound_stroke_parent` | every point of the ink of a stroke that belongs to a box is inside the box's `slot` |
 
-**And the findings of the box, label, route and stroke rules are real** (T1c). For a
+**Neither a missed fault nor a false one** (T1c). For an admitted scene, and for the rules
+G001 to G009, G013 over strokes and A001:
+
+| Theorem | Then |
+|---|---|
+| `check_complete` | every violation that no `Allow` excuses is among the findings, also when there are others |
+| `check_exact` | every finding makes the claim of its rule, no `Allow` excuses it, and no rule with the same item or pair is reported twice; an A001 names an `Allow` that names no violation |
+
+**The findings of each rule.** For a
 well-formed scene, every finding that the rule function appends makes the claim of its rule in
 [`Exact.lean`](../../proofs/Proofs/Exact.lean): the fault it names is there, and `dx` and `dy`
 are its amounts.
@@ -78,8 +86,12 @@ are its amounts.
 `check_routes_exact` and `check_strokes_exact` say the same of everything `check_routes` and
 `check_strokes` append.
 
-These speak of the rule functions, before the exceptions are applied: the step from them to the
-findings of `check` (`CheckExact`) waits for the other families.
+These speak of the rule functions, before the exceptions are applied; `check_exact` carries them
+to the findings of `check`.
+
+The theorems are about `check` and the scene it is given. Some stages report the same codes on
+their own account (a text too large to place, an edge the router could not draw, a chart's own
+G002, G013 over a bar); those reports are tested, not proved.
 
 **What a real finding is real of.** All theorems speak of the scene as it is given to the kernel,
 whose ink is rounded outward to whole sub-units. A finding is real there. On paper it can be too
@@ -115,6 +127,11 @@ The statements are about item indexes and do not mention the code. `is_ancestor_
 kernel's ancestor test is the transitive closure of `parent` on a well-formed scene.
 
 Not covered: `crossings`.
+
+**What the rules do not look at.** A label is one item, the smallest rectangle around the ink of
+its lines: that two lines of one text keep apart is tested, not checked. G007 compares what two
+different edges paint, never one edge with itself: that an edge's head keeps off its own bends and
+legs is tested, not checked (#305).
 
 ### Pixel snapping
 

@@ -1,11 +1,10 @@
 # Tympan: a guide for agents
 
-You write a small TOML file that says what the boxes are, how they sit on a grid and what joins
-them. Tympan sizes everything, routes the edges, places the labels, checks the result and draws
-it. You never give coordinates and nothing places boxes for you (no sequence diagrams or text
-wrapping yet; for line charts see the topics). A report says `ok` only when the checker passed the finished geometry:
-no overlaps, nothing off the canvas, every label inside its room. Heed its `W` warnings too.
-
+You write a small TOML file that says what the boxes are, how they sit on a grid and what joins them. Tympan
+sizes everything, routes the edges, places the labels, checks the result and draws it. You never give coordinates
+and nothing places boxes for you (no text wrapping yet). A report says `ok` only when the checker passed the finished
+geometry: no overlaps, nothing off the canvas, every label inside its room. Heed its `W` warnings too. Who calls
+whom, in order, is a **sequence diagram**, written another way: `tympan guide sequence`.
 No `tympan` here? On Linux x86_64, `curl -fsSL https://tympan-dev.github.io/install.sh | sh` installs the newest release, when there is one, without root.
 
 ## A figure
@@ -67,13 +66,13 @@ lane = "below"
 | Table | Keys |
 |---|---|
 | `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `math` (math between `$`: `tympan guide math`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_px`: the page's pixels, W014 if type is small there; with `min_px`, or on paper `width_mm` and `min_pt`: G011) |
-| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
+| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; `member_id: integer -> member.id` draws the line to that row, with crow's feet; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
-| `[[edge]]` | `from`, `to` (equal: a loop), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
+| `[[edge]]` | `from`, `to` (equal: a loop; `loan.due`: a row of a table), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text` |
 
 Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`), `from_head` (`"none"`):
 `none`, `triangle`, `open`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`,
-`cf-one`, `cf-many`, `cf-one-required`, `cf-many-required`. Else `style`, `text` name kit roles; no `id` is `edge[n]`.
+`cf-one` (zero or one), `cf-many` (zero or many), `cf-one-required` (one), `cf-many-required` (one or many). Else `style`, `text` name kit roles; no `id` is `edge[n]`.
 
 ## The loop: write, check, fix, look, refine
 
@@ -87,10 +86,11 @@ State the page first: `target = { width_px = 830 }` (a README). Without `--forma
 not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. `--theme dark`
 draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
+`--transparent` leaves the paper out, for a slide: use the theme nearest its ground (contrast is judged on the theme's paper), and PNG for a chart.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004), small
-type (W005), a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math
-without its key (W013), small type at that width (W014), a bar value left out (W015), Unix time as numbers
-(W016), a line off a box's middle (W017), crowded words (W018) or a doubled total (W019). Do **open the PNG**.
+type (W005), a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math without
+its key (W013), small type at that width (W014), a bar value left out (W015), Unix times (W016), a line off a
+box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020). Do **open the PNG**.
 
 ## Choosing an arrangement
 
@@ -240,19 +240,19 @@ diagnostic with `cause` follows from another: fix that one. See `tympan explain 
 Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004, G005, a wider box or gap,
 `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or neighbouring cells; G010, a larger size or `"fit"`.
 
-If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code`
-(G001 to G009), `items` (one or two ids, such as `["badge", "shelf"]`) and `reason`. One that
-matches nothing is an error (A001), so never add one ahead of time.
+If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code` (G001 to G009), `items` (one or two
+ids, such as `["badge", "shelf"]`) and `reason`. One that matches nothing is an error (A001), so never add one ahead of time.
 
-## Charts and other topics
+## Sequences, charts and other topics
 
-A figure may be a chart instead of boxes: **line, bar and area charts**, from data written in the source or in a `.csv` or `.json`
-file, with series, reference lines, bands and marks. Scatter charts are not here yet. Read the topic before you write one.
-
+A figure may be a chart instead of boxes: **line, bar, area and scatter charts**, from data in the source or in a
+`.csv` or `.json` file, with series, lines, bands and marks. Read the topic first.
 | Topic | Read it with |
 |---|---|
+| Sequence diagrams | `tympan guide sequence` |
 | Charts | `tympan guide charts` |
 | Math | `tympan guide math` |
+| Drawing it in another app (`check --plan`) | `tympan guide plan` |
 | Trees and decisions | `tympan guide trees` |
 
 ## In Markdown

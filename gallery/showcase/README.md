@@ -3,6 +3,18 @@
 Larger invented figures, with their committed renders in `renders/`. `./render.sh` draws them and
 `cargo test` fails when one is out of date. A chart's numbers are in the `.csv` file beside it.
 
+## Sequences
+
+| Figure | Shows |
+|---|---|
+| [A cello from the music library](renders/lending.light.png), [source](lending.toml) | six participants over two days: activation bars, a loop, two branches, a note and a gap |
+| [A seat on the morning ferry](renders/ferry-seat.light.png), [source](ferry-seat.toml) | numbered requests, a bar opened and closed by hand, two branches |
+| [A parcel waits in a locker](renders/parcel.light.png), [source](parcel.toml) | messages to oneself, an option, a repeat and two days passing |
+
+The first is also written for D2 ([picture](d2/lending.png), [source](d2/lending.d2), drawn by
+`d2/render.sh`) and for Typst with chronos ([picture](typst/lending.png),
+[source](typst/lending.typ), drawn by `typst/render.sh lending`).
+
 ## Charts
 
 | Figure | Shows | The same in Typst with Lilaq |
@@ -13,7 +25,9 @@ Larger invented figures, with their committed renders in `renders/`. `./render.s
 | [Cup of tea](renders/tea.light.png), [source](tea.toml) | measurements beside a fitted curve, with math | [picture](typst/tea.png), [source](typst/tea.typ) |
 | [Snow at the Fennick hut](renders/snow.light.png), [source](snow.toml) | one area from zero over a winter, its deepest week marked | [picture](typst/snow.png), [source](typst/snow.typ) |
 | [Where the island gets its power](renders/island.light.png), [source](island.toml) | five sources stacked over two years, each named in its layer | [picture](typst/island.png), [source](typst/island.typ) |
-| [Will the river reach the footpath?](renders/river.light.png), [source](river.toml) | a forecast's likely range between two columns, over it the line and a level | [picture](typst/river.png), [source](typst/river.typ) |
+| [Larger islands hold more kinds of plant](renders/islands.light.png), [source](islands.toml) | 48 islands as points on a log scale, four of them named | [picture](typst/islands.png), [source](typst/islands.typ) |
+| [After a long eruption, a long wait](renders/geyser.light.png), [source](geyser.toml) | 1,501 points in two crowds, deeper where more lie, one named | [picture](typst/geyser.png), [source](typst/geyser.typ) |
+| [Will the river reach the footpath?](renders/river.light.png), [source](river.toml) | a forecast's likely range inside a wider one, over them the line and a level | [picture](typst/river.png), [source](typst/river.typ) |
 | [Rain at six stations](renders/rain.light.png), [source](rain.toml) | a plot a station from data with one reading a row, one month missing | [picture](typst/rain.png), [source](typst/rain.typ) |
 
 In the Typst sources every name and note in the plot is placed by hand, in data coordinates.

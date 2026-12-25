@@ -56,6 +56,7 @@ is never written at a `color` (S005). A label breaks at `\n`; nothing wraps.
 | `theme` | name | `"light"` | A theme of the kit; `--theme` comes first |
 | `kit` | path or `"tympan"` | `"tympan"` | [Which kit draws a figure](kit.md#which-kit-draws-a-figure) |
 | `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
+| `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's; a chart is made to fit by its `size`. On paper and on a screen alike, a line of math counts at the size of its words: scripts are not counted |
 
 A figure of boxes has these too. A chart or a sequence takes none of them.
 
@@ -66,7 +67,6 @@ A figure of boxes has these too. A chart or a sequence takes none of them.
 | `gap` | `"fit"` or size | the kit's | Every gap |
 | `column_gap`, `row_gap` | `"fit"`, size, or array of one per gap | `gap` | Gaps of one direction |
 | `padding` | size, or `[v, h]`, or `[top, right, bottom, left]` | the kit's margin | Room inside the edge |
-| `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's. On paper and on a screen alike, a line of math counts at the size of its words: scripts are not counted |
 
 ### `areas`
 
@@ -114,6 +114,7 @@ color = "orange"
 table = '''
 # a comment
 id: integer PK
+member_id: integer -> member.id
 code: text unique
 taken: timestamp with time zone
 ... 3 more columns
@@ -121,14 +122,19 @@ taken: timestamp with time zone
 ```
 
 ```ebnf
-row  = name, ":", type, [ "PK" ], [ "unique" ] ;
+row  = name, ":", type, [ "PK" ], [ "unique" ], [ "->", box, ".", name ] ;
 rest = "...", words ;
 ```
 
 - The first colon ends the name, which is one word without a dot, quotation mark or space. The
   type is the words after it. Indentation and blank lines mean nothing; a line that starts with
   `#` is a comment.
-- `PK` is drawn as PK and `unique` as UQ, in a column of their own.
+- `PK` is drawn as PK, `->` as FK and `unique` as UQ, in a column of their own.
+- `-> box.row` says which row this one refers to, and draws the line, so no `[[edge]]` does (S011).
+  The line has the colour of the box referred to. This end is `cf-many`, or `cf-one` where the
+  row is `unique` or its table's only `PK`; the other is `cf-one-required`, or `cf-one` where the
+  type ends in `?`. Lines to one row with one head there run as one. For anything else, a label or
+  a lane, leave `->` out and write an `[[edge]]`.
 - A line that starts with `...` is drawn quietly, as written, and says what is left out. A bare
   `...` is refused.
 - The head is the `label`, which is one line, or else the id. `color` and the keys that size and
@@ -139,11 +145,16 @@ rest = "...", words ;
   most 60 lines, comments not counted (S016).
 - A line that cannot be read is S027 with the line to write: SQL's `PRIMARY KEY` and `NOT NULL`,
   Mermaid's `int id PK`, D2's `{constraint: primary_key}`. A row named twice is S011.
-- Edges join whole boxes. A reference from a row (`-> box.row`) and an edge end `box.row` are not
-  drawn yet and are refused, saying so; join the boxes with `from_head = "cf-many"` and
-  `to_head = "cf-one-required"`.
+- A line at a row ends at the left or the right side of the box, at the middle of the row, and
+  never elsewhere: a port or a waypoint that asks for more is refused (S014, S017). Between boxes
+  of one column, and within one box, it leaves and enters by the same side.
+- A box moves up or down within its cell so that a row stands level with the one it is joined to,
+  where no box is in the way; the first line written decides. A box with `align` or `offset`
+  stays.
+- A row that is not there is S028, with the rows there are.
 - The report names the words of a row `loan.due`, `loan.due.type` and `loan.due.keys`. A row
-  called `label` or `note`, and a line `...`, stand between quotation marks: `loan."label"`.
+  called `label` or `note`, and a line `...`, stand between quotation marks: `loan."label"`. The
+  line that a row states is `loan.member_id.line`.
 
 ## `[[edge]]`
 
@@ -151,7 +162,7 @@ Edges are numbered from 0 in the order written.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `from`, `to` | box id | required | The ends; equal for a loop |
+| `from`, `to` | box id, or `box.row` | required | The ends; equal for a loop. `loan.due` is a row of a [table](#table) |
 | `id` | name | `edge[n]` | A name of its own, not a box's (S010) |
 | `label` | string | none | Beside the line |
 | `from_label`, `to_label` | string | none | Small text next to an end |
@@ -169,7 +180,9 @@ Edges are numbered from 0 in the order written.
 
 `label_at` and `label_offset` need a `label`. A head is `none`, `triangle`, `open`,
 `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`,
-`cf-many`, `cf-one-required` or `cf-many-required`.
+`cf-many`, `cf-one-required` or `cf-many-required`. The last four are crow's feet: zero or one (a
+bar and a ring), zero or many (a foot and a ring), exactly one (two bars), one or many (a foot and
+a bar).
 
 ## `[[allow]]`
 
@@ -197,9 +210,9 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `kind` | `"line"`, `"bar"` or `"area"` | `"line"` | What is drawn |
+| `kind` | `"line"`, `"bar"`, `"area"` or `"scatter"` | `"line"` | What is drawn |
 | `data` | table of columns, or a `.csv` or `.json` file name | required | [Data](#data) |
-| `x` | column name, or `{ column, title, unit, time }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"` |
+| `x` | column name, or `{ column, title, unit, time, scale }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"`; `scale`, for the numbers of a scatter chart, is `"linear"` or `"log"` |
 | `separator` | `","`, `";"` or `"\t"` | `","` | What separates the fields of a `.csv` file; never guessed |
 | `decimal` | `"."` or `","` | `"."` | The decimal mark of a `.csv` file's numbers |
 | `series` | 1 to 8 of `{ column, label, color, end_label }` | required | What is drawn; `column` is required, `label` names it, `end_label` (true) writes the name at the line's end. With `by`, entries `{ value, label, color, end_label }` follow the one that names the column |
@@ -212,6 +225,7 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 | `lines` | up to 16 of `{ y, label, color, label_offset }` | none | Reference levels |
 | `bands` | up to 16 of `{ y = [low, high] }`, `{ y = ["column", "column"] }` or `{ x = [from, to] }`, with `label`, `color`, and on a `y` of numbers `label_offset` | none | A range of values, a range between two columns, or a span of x |
 | `marks` | up to 16 of `{ x, series, label, note, label_offset }` | none | A point called out: `x` is a value of the x column, `"max"` or `"min"`; `series` is needed with several |
+| `names` | a column | none | Scatter charts: what each row is called. A mark may then give `name` in place of `x` |
 
 `label_offset = [dx, dy]` moves a name (and a mark's note) from where it was placed, in canvas
 units; it is checked where it lands, and a mark moved far from its point gets a leader.
@@ -224,12 +238,23 @@ chart takes `stack`.
 
 A range between two columns is drawn in a line chart without `panels` or `by`, and its columns
 are part of what the y axis holds. A row without both ends is a gap, a low end above its high one
-is S021, and two ranges that lie over one another are S013. Two numbers in quotes are numbers.
+is S021. Ranges may lie over one another only where one holds the other at every row; both then
+have one `color`, and up to three inside one another (S016) are drawn widest first, each a step
+deeper. Ranges that cross are S013, which names the row. One of several inside one another without
+a `label` is W020. Two numbers in quotes are numbers.
 
 An area chart draws one series, filled to zero, or with `stack = true` several, each on the sum of
 those before it. A stack has no `marks` (S013), and a value that is missing or below zero is S021:
 an empty cell may mean zero, and only the author knows. An area takes no `bands` (S013), which the fill would
 hide, and its axis holds zero: a `from` above it, a `to` below it and a log scale are G015.
+
+A scatter chart draws a point for each value and joins none. Its x is in any order and may repeat,
+its y need not hold zero, and a missing value is no point. A mark finds its point by `x`, or by
+`name` in the column that `names` says, and `{name}` in its label or note writes that name; a name
+or an x that several rows have, or none, is S021. A log scale takes no value at or below zero
+(G014). Several series are named in a line of keys. Up to 20,000 points are drawn (S016). A point
+of which less than a quarter shows from under the others is counted in W009. No label lies on a
+point (G013); the leader of a mark may cross points no mark names, and the fewer the better.
 
 The x of a line or an area chart is numbers or dates of one form, rising. The forms are `2026`, `2026-03`,
 `2026-03-01` and a time, `2026-03-01T14:00`, with a space allowed for the `T`, seconds, and a
@@ -257,9 +282,23 @@ Or a file beside the figure, named by a relative path without `..` (S020), at mo
 
 ## `[sequence]`
 
-One sequence is the whole figure. It is read and its lines are checked; it is not drawn yet, so
-it is never `ok` ([#40](https://github.com/tympan-dev/tympan/issues/40)). The whole of the
-format is in [the sequence RFC](../rfcs/2026-12-23-sequence.md).
+One sequence is the whole figure. The format of a line, and how activation bars follow from
+calls and replies, is in [the sequence RFC](../rfcs/2026-12-23-sequence.md). What is drawn:
+
+- A message ends on its receiver's lifeline, or on the side of a bar there. It is broken where it
+  passes a bar it does not end at.
+- The latest call is the bar on top. One that outlasts the bar under it stands where it was.
+  Where each branch of an `alt` answers one call, its bar ends at each reply and starts again at
+  the top of the next branch.
+- A bar is closed only where it begins and ends. It runs on behind a note, and stops short of the
+  words at the top of a frame.
+- A group is a frame with its kind and words at the top, clear of a lifeline where there is room
+  for them; the branches of an `alt` are parted by a dashed line. A frame's sides, and a note's,
+  stand the kit's margin clear of every lifeline and bar outside them; the lifelines are set
+  further apart where needed.
+- A `gap` is a row where the lifelines are dotted.
+
+`--before` compares two versions step by step, and a GIF draws one message at a time.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -274,3 +313,8 @@ A participant needs no table. `[box.<id>]` of a participant takes `label`, `note
 A later Tympan may add an optional key, table or value whose absence means what it meant before;
 an older one refuses it by name. A key that is removed, renamed or given another meaning or
 default makes a new version of the format.
+
+Until 1.0 the format is not frozen, but it does not break in silence: a figure that is `ok` in one
+release is read in the next with the same meaning, or gets a named diagnostic that gives the
+rewrite as a tried fix, and the release notes list it. Drawings may improve between releases. At
+1.0 the syntax freezes (decision P18 in the [decision log](decisions.md)).

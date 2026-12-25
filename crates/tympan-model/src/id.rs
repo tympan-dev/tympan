@@ -39,7 +39,8 @@ impl fmt::Display for Name {
 /// Edges are numbered from 0 in source order. `Display` gives the form used in reports and in
 /// `[[allow]]`: `badge`, `badge.label`, `badge.note`, `edge[3]`, `edge[3].label`,
 /// `edge[3].mark`, `figure.title`, and of a table `loan.due`, `loan.due.type`, `loan.due.keys`. An
-/// edge with an id is reported by its id instead.
+/// edge with an id is reported by its id instead, and the line of a row that refers to another as
+/// `loan.member_id.line`.
 ///
 /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
 /// [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
@@ -66,6 +67,10 @@ pub enum ItemRef {
     EdgeMark(usize),
     /// A label of a chart; the chart's box is [`ItemRef::Box`].
     Chart(Name, ChartPart),
+    /// The words of a step of a sequence, by its place in the steps.
+    Step(usize),
+    /// The area of a sequence: its lifelines and everything on them. It is not drawn.
+    Sequence,
 }
 
 /// Which word of a row of a table.
@@ -81,7 +86,7 @@ pub enum RowPart {
 
 /// How a report names a row after its box: the row's name; in quotation marks where it is the
 /// words of a line without one, or would read as the box's own label or note.
-fn row_id(row: &str) -> String {
+pub(crate) fn row_id(row: &str) -> String {
     if row.starts_with("...") || matches!(row, "label" | "note") {
         format!("\"{row}\"")
     } else {
@@ -149,6 +154,8 @@ impl fmt::Display for ItemRef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ItemRef::Figure => f.write_str("figure.title"),
+            ItemRef::Step(n) => write!(f, "step[{n}]"),
+            ItemRef::Sequence => f.write_str("sequence"),
             ItemRef::Box(name) => write!(f, "{name}"),
             ItemRef::BoxLabel(name) => write!(f, "{name}.label"),
             ItemRef::BoxNote(name) => write!(f, "{name}.note"),

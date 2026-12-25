@@ -374,6 +374,7 @@ pub fn alone(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<Stri
             background: NOTHING,
             ops: vec![Op {
                 item: op.item,
+                parts: false,
                 kind: zoomed(op, from, fonts),
             }],
         };
@@ -571,6 +572,7 @@ fn words(name: &str, on_grid: &Drawing, scene: &Scene, fonts: &Fonts, faults: &m
             background: NOTHING,
             ops: vec![Op {
                 item: op.item,
+                parts: false,
                 kind: OpKind::Glyphs {
                     line: line.clone(),
                     origin: Point {
@@ -647,6 +649,7 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
         })
         .map(|op| Op {
             item: op.item,
+            parts: false,
             kind: zoomed(op, (0, 0), fonts),
         })
         .collect();
@@ -683,6 +686,10 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
     if matches!(chart.kind, Kind::Bar) {
         let tinted = chart.bands.len() + chart.spans.len();
         of_bars(name, subject, tinted, values, faults);
+        return;
+    }
+    if matches!(chart.kind, Kind::Scatter) {
+        of_points(name, subject, values, faults);
         return;
     }
     let stacked = matches!(chart.kind, Kind::Area) && chart.bars.stack;
@@ -727,6 +734,71 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
                 "{name}: {} lines of an area and {} fills that do not follow them",
                 lines.len(),
                 fills.len()
+            ));
+        }
+    }
+}
+
+/// A scatter chart's own promises: a point for every value the report counts and each where its
+/// row says, no line that joins them, and paper round a point only under it.
+fn of_points(name: &str, subject: &Subject, values: usize, faults: &mut Vec<String>) {
+    let drawing = subject.placed.drawing();
+    let mut points: Vec<Point> = Vec::new();
+    let mut paper: Option<(Point, i32)> = None;
+    for op in &drawing.ops {
+        match &op.kind {
+            // The points of the keys are of the gridlines' group.
+            OpKind::Dot { group: 0, .. } => {}
+            OpKind::Dot {
+                centre,
+                radius,
+                color,
+                ..
+            } => {
+                if let Some((under, wide)) = paper.take()
+                    && (under != *centre || wide <= *radius || *color == drawing.background)
+                {
+                    faults.push(format!("{name}: paper at {under:?} is round no point"));
+                }
+                if *color == drawing.background {
+                    paper = Some((*centre, *radius));
+                } else {
+                    points.push(*centre);
+                }
+            }
+            OpKind::Line { width, .. } if *width > PIXEL => {
+                faults.push(format!("{name}: a line joins points"));
+            }
+            _ => {}
+        }
+    }
+    if points.len() != values {
+        faults.push(format!(
+            "{name}: {values} values and {} points",
+            points.len()
+        ));
+    }
+    // From left to right the points rise and fall as the rows do, by x.
+    let chart = subject.figure.chart().expect("a chart");
+    let x = tympan_chart::scale::points(&chart.x);
+    let mut rows: Vec<(i128, i128)> = Vec::new();
+    for series in &chart.series {
+        let held = series.values.iter().zip(&x);
+        rows.extend(held.filter_map(|(v, x)| Some((*x, (*v)?.parts()))));
+    }
+    rows.sort_unstable();
+    points.sort_unstable_by_key(|p| (p.x, std::cmp::Reverse(p.y)));
+    let pairs: Vec<_> = rows.iter().zip(&points).collect();
+    for (i, two) in pairs.windows(2).enumerate() {
+        let ((a, p), (b, q)) = (two[0], two[1]);
+        // Rows whose x are too near to part may stand in either order.
+        let shared = |i: usize| i > 0 && points.get(i).map(|p| p.x) == Some(points[i - 1].x);
+        if (i..=i + 2).any(shared) {
+            continue;
+        }
+        if a.0 == b.0 || (a.1 < b.1 && p.y < q.y) || (a.1 > b.1 && p.y > q.y) {
+            faults.push(format!(
+                "{name}: the points at {p:?} and {q:?} are not where their rows say"
             ));
         }
     }

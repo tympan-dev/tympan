@@ -20,11 +20,14 @@ tympan-kit = { workspace = true }
 tympan-text = { workspace = true }
 tympan-layout = { workspace = true }
 tympan-chart = { workspace = true }
+tympan-sequence = { workspace = true }
 tympan-export = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+# The contrast of colours in a test, the same everywhere; as tympan-kit reckons it.
+libm = { workspace = true }
 # Reads the PNGs back; the same version as tympan-export writes them with.
 png = "0.18"
 # Reads the GIFs back; the same version as tympan-export writes them with.

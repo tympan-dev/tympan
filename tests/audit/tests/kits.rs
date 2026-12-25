@@ -276,19 +276,35 @@ fn odd_kits_that_say_ok_draw_what_was_checked() {
     );
 }
 
-/// Figures a generated kit drew with a finding, cut to the least that shows it.
+/// Figures a generated kit drew with a finding, cut to the least that shows it: the issue, what
+/// the kit says on top of the built-in one, and the figure.
+const FIXED: &[(u32, &str, &str)] = &[
+    // With no gap under a heading, a symbol ended on the line its container's box began.
+    (
+        288,
+        "[box.container]\nheading_gap = 0\n",
+        "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Depot\"\nsymbol = \"store\"\nareas = \"b\"\n\
+         [box.b]\nlabel = \"Bay\"\n",
+    ),
+    // Lines less than a unit apart closed up when each baseline went to the grid.
+    (
+        301,
+        "[text.box]\nsize = 4.375\nline_height = 3.5\n",
+        "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"f\u{30c}\\nOrchard\\nJar\"\n",
+    ),
+];
+
 #[test]
 fn the_fixed_bugs_of_odd_kits_stay_fixed() {
-    // #288: with no gap under a heading, a symbol ended on the line its container's box began.
-    let odd = Odd(
-        "kit = 1\nname = \"odd\"\nextends = \"tympan\"\n[box.container]\nheading_gap = 0\n".into(),
-    );
-    let source =
-        b"[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Depot\"\nsymbol = \"store\"\nareas = \"b\"\n\
-                   [box.b]\nlabel = \"Bay\"\n";
-    let file = render_in(source, Want::Svg, Some(&odd))
-        .artifact
-        .expect("a file");
-    let subject = Subject::in_kit(source, &odd).expect("an ok figure");
-    assert_eq!(detect(&subject, &file), Vec::<String>::new());
+    for (issue, lines, source) in FIXED {
+        let kit = "kit = 1\nname = \"odd\"\nextends = \"tympan\"\n";
+        let odd = Odd(format!("{kit}{lines}"));
+        let source = source.as_bytes();
+        let file = render_in(source, Want::Svg, Some(&odd))
+            .artifact
+            .expect("a file");
+        let subject = Subject::in_kit(source, &odd).expect("an ok figure");
+        let found = detect(&subject, &file);
+        assert!(found.is_empty(), "#{issue} shows again: {found:?}");
+    }
 }

@@ -115,6 +115,29 @@
       ],
       "additionalProperties": false
     },
+    "sequence": {
+      "type": "object",
+      "properties": {
+        "participants": {
+          "type": "integer"
+        },
+        "steps": {
+          "type": "integer"
+        },
+        "tested_only": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "participants",
+        "steps",
+        "tested_only"
+      ],
+      "additionalProperties": false
+    },
     "charts": {
       "type": "array",
       "items": {
@@ -207,6 +230,21 @@
         ],
         "additionalProperties": false
       }
+    },
+    "plan": {
+      "description": "Asked for with --plan: null unless the report is ok. What is inside is described by the schema it names, a draft until that says otherwise.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "schema": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema"
+      ]
     },
     "changes": {
       "type": [
@@ -987,6 +1025,12 @@
         },
         "route_px": {
           "type": "number"
+        },
+        "paper": {
+          "const": "none"
+        },
+        "theme_paper": {
+          "type": "string"
         }
       },
       "required": [

@@ -2,13 +2,13 @@
 rfc: "2026-12-23-source-and-kit"
 title: "The source format and the kit format"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - claude
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-24
 issue: https://github.com/tympan-dev/tympan/issues/3
-milestone: "0.4.0"
+milestone: "0.2.0"
 supersedes: []
 superseded_by: []
 blocked_on: []
@@ -328,8 +328,10 @@ and track sizing is a kernel function (T4 in the [kernel RFC](2026-12-23-kernel-
 
 ## Compatibility and reversibility
 
-The syntax above is the working design, not yet a frozen contract: it becomes one at 0.1.0, and
-changes after that need an RFC amendment. Before 1.0 a figure file carries no format version;
+Until 1.0 the format is not frozen, but it does not break in silence: a figure or kit that is
+`ok` in one release is read in the next with the same meaning, or gets a named diagnostic that
+gives the rewrite as a tried fix, and the release notes list it. Drawings may improve between
+releases. At 1.0 the syntax freezes, and changes after that need an RFC amendment (decision P18). Before 1.0 a figure file carries no format version;
 whether to require one at 1.0 is an open question below.
 
 ## Alternatives
@@ -367,7 +369,8 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
 - 2026-12-23: Exceptions are declared in the source with a reason. Accepted by the owner (D4).
 - 2026-12-23: The key names, the override table, ports and lanes syntax, the role-only rule for
   figures, the kit layout and the built-in kit's contents were accepted under the owner's
-  delegation, 2026-12-23. Open to the owner's revision; the syntax freezes at 0.1.0.
+  delegation, 2026-12-23. Open to the owner's revision; the syntax freezes at 1.0, and until then
+  decision P18 of 2026-12-24 says what may change.
 - 2026-12-23: Added inner-gap lanes, self-loops (`from` equal to `to`), `trunk` and `heading`,
   because the gallery briefs (#15) could not be written without them or without absolute `via`
   points. Accepted under the owner's delegation.
@@ -386,3 +389,6 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
   (#175, #39, #178).
 - 2026-12-23: Forks: bare edges from one box to a row of boxes share a stem, as under a `trunk`
   nobody wrote. Accepted under the owner's delegation (#174).
+- 2026-12-24: Implementation complete: `[figure.target]` (#35) and a figure's own kit (#39) were
+  the last parts. What the format gains from here is decided in the RFCs of the kinds that add to
+  it (charts, sequences, tables).

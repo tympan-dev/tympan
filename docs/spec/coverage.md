@@ -8,27 +8,32 @@ is updated with every change that moves a row. D2's list is from its documentati
 | Capability | D2 | Typst | Tympan |
 |---|---|---|---|
 | Boxes, nested containers, titles, notes | yes | yes | **yes** |
-| Orthogonal routes, lanes, self-loops, shared trunks | yes | by hand | **yes** |
+| Orthogonal routes, lanes, self-loops, shared trunks, trees | yes | by hand | **yes** |
 | Placement by hand | partly | yes | **yes**, each change checked |
 | Overlap and fit errors with exact distances, as JSON | `d2 validate`, partly | no | **yes** |
 | Repairs tried before they are suggested | no | no | **yes** |
+| Exceptions stated in the source with a reason, and refused when stale | no | no | geometry findings **yes**; warnings wanted (#319) |
 | Checker proved for boxes and labels | no | no | **yes** |
 | Light and dark | yes | by hand | **yes** |
-| SVG, PNG | yes | yes | **yes**, PNG snapped to pixels |
+| SVG, PNG | yes | yes | **yes**, PNG snapped to pixels; `--transparent` leaves the paper out |
 | GIF | yes | no | **yes**, edges in order |
 | Embedding in Markdown with a staleness check | no | no | **yes** |
-| Icons | yes | yes | five symbols; more through a kit (#39) |
-| Box shapes | about 18 | about 13 and custom | eleven: rectangle, cylinder, document, hexagon, queue, diamond, pill, oval, circle, person, cloud; more wanted (#92) |
+| A checked plan for drawing the figure in another app | no | no | **yes**, a draft format; not charts or tables |
+| Icons | yes | yes | five symbols; more through a kit (`tympan guide kit`); line icons with round ends wanted (#328) |
+| Box shapes | about 18 | about 13 and custom | eleven: rectangle, cylinder, document, hexagon, queue, diamond, pill, oval, circle, person, cloud; a parallelogram later (#233) |
 | Dashed and two-way lines, arrowhead kinds | yes | yes | **yes**: dashed, dotted, thick; twelve heads at either end |
+| Dashed and heavier box borders | yes | yes | wanted: `border` (#321); a heavier border through a kit style today |
+| Words without a box: footnotes, captions, remarks | yes | yes | wanted: `shape = "text"` (#322) |
 | Labels at the ends of a line | yes | yes | **yes** |
 | Hues | themes and any colour | any colour | **eight** and slate, contrast and distinctness tested; a kit adds more |
-| Sequence diagrams | yes | by package | wanted (#40) |
-| Entity-relation tables, UML classes | yes | by hand | tables joined as whole boxes; lines from row to row and classes wanted (#88) |
+| Sequence diagrams | yes | by package | **yes** (#40); compared in [the showcase](../../gallery/showcase/README.md#sequences) |
+| Entity-relation tables, UML classes | yes | by hand | tables with **lines from row to row**, keys and crow's feet from the rows; classes wanted (#88) |
 | Emphasis, code, lists in boxes | Markdown and code | yes | wanted (#87) |
-| Charts from data (line, bar, area, scatter) | lines, partly | by package | **line, bar, area, stacked area and ranges between columns** ([compared](../../gallery/showcase/README.md)); scatter wanted (#230, #231) |
-| Steps and scenarios | yes | by hand | wanted (#89) |
+| Charts from data (line, bar, area, scatter) | lines, partly | by package | **line, bar, area, stacked area, ranges between columns, scatter and small multiples** ([compared](../../gallery/showcase/README.md)) |
+| Steps and scenarios | yes | by hand | steps wanted: `reveal` and `--frames` (#89); a GIF traces the edges today |
+| Timelines: lanes, spans, milestones | no | by package | wanted (#326); lanes of boxes without a time axis **yes**, as containers |
 | Reuse across figures | classes, vars, imports | functions | wanted (#90) |
-| PDF | yes | yes | wanted (#46) |
+| PDF | yes | yes | later, when asked for (#46); the SVG embeds in Typst and in pages |
 | Links | yes | yes | wanted, with text (#87, #36) |
 | Math | LaTeX by MathJax | native | a LaTeX subset between dollars: scripts, symbols, fractions, roots, limits, delimiters, accents; no matrices or environments (#95) |
 | Placing boxes without being told where | yes, three engines | no | not by default; a helper that proposes a grid later (#42) |

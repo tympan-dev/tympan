@@ -57,7 +57,14 @@ fn matched(old: &Figure, new: &Figure) -> Vec<Option<usize>> {
 }
 
 fn key(round: u8, edge: &tympan_model::figure::EdgeDecl) -> Option<String> {
-    let ends = format!("{}>{}", edge.from.value, edge.to.value);
+    let end = |name: &Name, row: Option<&str>| {
+        row.map_or_else(|| name.to_string(), |row| format!("{name}.{row}"))
+    };
+    let ends = format!(
+        "{}>{}",
+        end(&edge.from.value, edge.row(false)),
+        end(&edge.to.value, edge.row(true))
+    );
     match round {
         0 => edge.id.as_ref().map(|id| id.value.to_string()),
         1 => Some(format!(
@@ -66,6 +73,25 @@ fn key(round: u8, edge: &tympan_model::figure::EdgeDecl) -> Option<String> {
         )),
         _ => Some(ends),
     }
+}
+
+/// Which step of the later version each step of the earlier one is: the one with its id, which
+/// follows from its ends and its words.
+fn matched_steps(old: &Figure, new: &Figure) -> BTreeMap<usize, usize> {
+    let (Some(was), Some(is)) = (old.sequence(), new.sequence()) else {
+        return BTreeMap::new();
+    };
+    let by: BTreeMap<String, usize> = is
+        .steps
+        .iter()
+        .enumerate()
+        .map(|(j, step)| (step.id.to_string(), j))
+        .collect();
+    was.steps
+        .iter()
+        .enumerate()
+        .filter_map(|(i, step)| Some((i, *by.get(&step.id.to_string())?)))
+        .collect()
 }
 
 /// Something with a rectangle. An edge is named by its index in the later version, or in the
@@ -84,7 +110,8 @@ fn rects(placed: &Placed, named: impl Fn(&ItemRef) -> Thing) -> Vec<(Thing, Rect
         if matches!(what, ItemRef::Edge(_) | ItemRef::EdgeMark(_)) {
             continue;
         }
-        if chart::counted_apart(what) {
+        // The area of a sequence is as large as what is in it.
+        if chart::counted_apart(what) || matches!(what, ItemRef::Sequence) {
             continue;
         }
         let thing = named(what);
@@ -149,6 +176,8 @@ struct Spoken {
     boxes: BTreeSet<Name>,
     /// By index in the later version.
     edges: BTreeSet<usize>,
+    /// The steps of the later version that the earlier one has not.
+    steps: BTreeSet<usize>,
     title: bool,
 }
 
@@ -177,12 +206,15 @@ impl Spoken {
             .iter()
             .enumerate()
             .filter(|(j, was)| {
-                let path = format!("edge[{j}]");
+                let path = new.edge_path(*j);
                 was.is_none() || touched(&path) || moved_edges.contains(path.as_str())
             })
             .map(|(j, _)| j)
             .collect();
+        let kept: BTreeSet<usize> = matched_steps(old, new).into_values().collect();
+        let steps = new.sequence().map_or(0, |s| s.steps.len());
         Spoken {
+            steps: (0..steps).filter(|j| !kept.contains(j)).collect(),
             boxes,
             edges,
             title: source.iter().any(|c| c.path == "figure.title"),
@@ -201,6 +233,8 @@ impl Spoken {
             | ItemRef::EdgeLabel(n)
             | ItemRef::EndLabel(n, _)
             | ItemRef::EdgeMark(n) => self.edges.contains(n),
+            ItemRef::Step(n) => self.steps.contains(n),
+            ItemRef::Sequence => false,
         }
     }
 }
@@ -407,6 +441,8 @@ struct Comparer<'a> {
     pairs: Vec<Option<usize>>,
     /// The later edge of each earlier one.
     back: BTreeMap<usize, usize>,
+    /// The later step of each earlier one.
+    steps: BTreeMap<usize, usize>,
     spoken: Spoken,
     groups: Groups,
     added: Vec<String>,
@@ -444,7 +480,12 @@ impl Comparer<'_> {
             | ItemRef::Box(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
-            | ItemRef::Row(..) => Thing::Item(item.clone()),
+            | ItemRef::Row(..)
+            | ItemRef::Sequence => Thing::Item(item.clone()),
+            ItemRef::Step(n) => self.steps.get(n).map_or_else(
+                || Thing::Gone(item.clone()),
+                |&j| Thing::Item(ItemRef::Step(j)),
+            ),
             ItemRef::Chart(name, part) => {
                 let as_now = self.chart.as_ref().and_then(|(m, _)| m.part(*part));
                 let now = self.new.figure.chart().map(|c| c.name.value.clone());
@@ -691,6 +732,7 @@ pub(crate) fn compare(
         new,
         pairs,
         back,
+        steps: matched_steps(old.figure, new.figure),
         spoken,
         groups: Groups::default(),
         added: Vec::new(),

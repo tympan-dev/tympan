@@ -12,7 +12,7 @@ use tympan_model::geom::{Insets, Point, Rect};
 use tympan_model::id::Name;
 use tympan_model::kit::{
     ArrowHead, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit, KitParts, MathFace,
-    Moved, Ports, Rgb8, Spacing, Symbol, TableStyle, TextRoles, TextStyle,
+    Moved, Ports, Rgb8, SequenceStyle, Spacing, Symbol, TableStyle, TextRoles, TextStyle,
 };
 use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
@@ -873,6 +873,64 @@ fn spacing(faults: &mut Faults, node: Node<'_>) -> Option<Spacing> {
     })
 }
 
+/// `[sequence]`: each key may be left out.
+fn sequence_style(faults: &mut Faults, node: Node<'_>) -> Option<SequenceStyle> {
+    node.only(
+        faults,
+        &[
+            "gap",
+            "box_gap",
+            "margin",
+            "loop_width",
+            "loop_height",
+            "lifeline",
+            "bar_width",
+            "frame_inset",
+        ],
+    );
+    let as_is = SequenceStyle::default();
+    let gap = node.length_or(faults, "gap", 0, as_is.gap);
+    let box_gap = node.length_or(faults, "box_gap", 0, as_is.box_gap);
+    let margin = node.length_or(faults, "margin", 1, as_is.margin);
+    let loop_width = node.length_or(faults, "loop_width", 1, as_is.loop_width);
+    let loop_height = node.length_or(faults, "loop_height", 1, as_is.loop_height);
+    let lifeline = match node.table.get("lifeline") {
+        None => Some(as_is.lifeline),
+        Some(value) => {
+            let percent = value
+                .as_integer()
+                .and_then(|w| i32::try_from(w).ok())
+                .filter(|p| (1..=100).contains(p));
+            if percent.is_none() {
+                faults.shape(
+                    &node.path_of("lifeline"),
+                    "`lifeline` must be a whole number from 1 to 100".to_owned(),
+                );
+            }
+            percent
+        }
+    };
+    // Even, so that its sides are whole units of a lifeline's middle.
+    let bar_width = node.length_or(faults, "bar_width", 2048, as_is.bar_width);
+    if bar_width.is_some_and(|w| w.checked_rem(2048) != Some(0)) {
+        faults.shape(
+            &node.path_of("bar_width"),
+            "`bar_width` must be an even number of whole units".to_owned(),
+        );
+    }
+    let frame_inset = node.length_or(faults, "frame_inset", 1, as_is.frame_inset);
+    Some(SequenceStyle {
+        bar_width: bar_width?,
+        frame_inset: frame_inset?,
+        gap: gap?,
+        box_gap: box_gap?,
+        margin: margin?,
+        loop_width: loop_width?,
+        loop_height: loop_height?,
+        lifeline: lifeline?,
+    })
+}
+
 /// The text roles every kit has.
 const TEXT_ROLES: [&str; 5] = ["title", "box", "note", "group", "edge"];
 
@@ -1617,6 +1675,7 @@ fn parts(
             "box",
             "edge",
             "spacing",
+            "sequence",
             "table",
             "theme",
             "symbol",
@@ -1650,6 +1709,18 @@ fn parts(
         )
     });
 
+    let sequence = match root.table.get("sequence") {
+        None => Some(SequenceStyle::default()),
+        Some(_) => root.child(faults, "sequence").and_then(|table| {
+            sequence_style(
+                faults,
+                Node {
+                    table,
+                    path: "sequence",
+                },
+            )
+        }),
+    };
     let required = text.as_ref().and_then(text_roles);
     let table_look = required.as_ref().zip(spacing).and_then(|(text, spacing)| {
         if root.table.get("table").is_none() {
@@ -1762,6 +1833,7 @@ fn parts(
         edge_styles: named(edges),
         symbols: symbols?,
         spacing: spacing?,
+        sequence: sequence?,
         table: table_look?,
         math: math?,
         min_px: min_px?,

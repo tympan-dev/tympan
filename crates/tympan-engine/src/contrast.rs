@@ -145,7 +145,11 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
         | ItemRef::EdgeLabel(n)
         | ItemRef::EdgeMark(n)
         | ItemRef::EndLabel(n, _) => figure.edges.get(*n).map(|e| e.span),
-        ItemRef::Figure | ItemRef::Chart(..) => None,
+        ItemRef::Step(n) => figure
+            .sequence()
+            .and_then(|s| s.steps.get(*n))
+            .map(|step| step.span),
+        ItemRef::Figure | ItemRef::Chart(..) | ItemRef::Sequence => None,
     };
     span.unwrap_or_else(|| Span::new(0, 0))
 }
@@ -206,6 +210,7 @@ mod tests {
         // Over zero, which is at 50, and then under it.
         let ops = [Op {
             item: 0,
+            parts: false,
             kind: OpKind::Area {
                 upper: vec![at(0, 10), at(40, 10), at(60, 90), at(100, 90)],
                 lower: vec![at(0, 50), at(100, 50)],

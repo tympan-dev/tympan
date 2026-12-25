@@ -165,6 +165,7 @@ fn artifact() -> Artifact {
         width: units(1184),
         height: units(412),
         shown: None,
+        left_out: None,
     }
 }
 
