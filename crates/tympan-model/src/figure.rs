@@ -19,7 +19,7 @@ use crate::chart::Chart;
 use crate::diag::{Code, Diagnostic, Location, Subject};
 use crate::geom::{Insets, Point};
 use crate::head::HeadKind;
-use crate::id::{EdgeId, ItemRef, Name, edge_ids};
+use crate::id::{ChartPart, EdgeId, ItemRef, Name, edge_ids};
 use crate::outline::BoxShape;
 use crate::sequence::Sequence;
 use crate::span::{LineIndex, Located, Span};
@@ -987,7 +987,16 @@ impl Figure {
             Some(id) => format!("{}{suffix}", id.text),
             None => item.to_string(),
         };
+        let timed = |name: &Name, n: &usize, suffix: &str| {
+            let found = self.timeline.as_ref().and_then(|t| t.items.get(*n));
+            found.map_or_else(
+                || item.to_string(),
+                |found| format!("{name}.{}{suffix}", found.id),
+            )
+        };
         match item {
+            ItemRef::Chart(name, ChartPart::Item(n)) => timed(name, n, ""),
+            ItemRef::Chart(name, ChartPart::ItemLabel(n)) => timed(name, n, ".label"),
             ItemRef::Edge(n) => named(n, ""),
             ItemRef::EdgeLabel(n) => named(n, ".label"),
             ItemRef::EndLabel(n, false) => named(n, ".from_label"),

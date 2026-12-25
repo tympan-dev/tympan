@@ -367,8 +367,9 @@ Or a file beside the figure, named by a relative path without `..` (S020), at mo
 ## A timeline: `[chart.<id>]` with `kind = "timeline"`
 
 Lanes down the left, time along the bottom, a span for each stretch of work and a point for each
-milestone ([the timelines RFC](../rfcs/2026-12-25-timelines.md)). It is read and checked, and not
-drawn yet.
+milestone ([the timelines RFC](../rfcs/2026-12-25-timelines.md)). `after`, `lines` and `bands` are
+read and checked, and not drawn yet: a timeline that has one is refused (S003), so that no
+picture says less than its source.
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -398,6 +399,15 @@ allowed. An id of no item is S012; an item after itself, or a ring of items, is 
 
 An item's `id` is as a box's, each once. A report names an item with none by its lane and its
 words, as `<chart>.shop.sell-off-the-old-stock`.
+
+**What is drawn.** A span is a bar and a point a diamond, in the colour of its lane, or its own.
+Lanes that state no colour take blue, orange, jade, iris, cyan, pink, green and red in order, as
+far as the kit has them. Each item, in the order written, takes the first row of its lane where
+it and its words are clear of what is there. A bar stops half the gap short of each of its dates
+and is at least 8 units wide; its words stand inside it when they fit with the kit's padding, else
+right of it, else left of it, and words that find no place are G004. `size` gives the width of the
+lanes' names and the plot, and a height that must hold the lanes. The sizes are the kit's
+[`[timeline]`](kit.md#timeline).
 
 ## `[sequence]`
 
