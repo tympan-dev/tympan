@@ -612,6 +612,39 @@ fn large_and_deep_inputs_end_within_limits() {
     assert!(faults.is_empty(), "{}", faults.join("\n"));
 }
 
+/// Many long labels that a fix might break into lines (#329): 400 boxes, so that each run costs
+/// much. Choosing what to break has to cost little, whether the figure fails, with one label in
+/// a box too narrow for it, or passes and is only warned of small type. The limit is far under
+/// what breaking every label took, and far over what it takes.
+#[test]
+fn many_long_labels_are_answered_soon() {
+    let boxes = |words: usize| {
+        let label = format!("label = \"{}x\"", "lorem ".repeat(words));
+        crowded(400, 0).replace("label = \"x\"", &label)
+    };
+    let narrow = |words| boxes(words).replacen("[box.b1]", "width = 120\n[box.b1]", 1);
+    // Sixty spaces are past what is broken, forty within it.
+    let inputs = [
+        ("one too narrow", narrow(60)),
+        ("one too narrow, shorter", narrow(40)),
+        ("small on a page", boxes(60)),
+        ("small on a page, shorter", boxes(40)),
+        ("small on a page, within reach", boxes(8)),
+    ];
+    for (i, (name, source)) in inputs.iter().enumerate() {
+        let limit = Duration::from_secs(20);
+        let (_, faults) = feed(
+            &format!("labels-{i}"),
+            source.as_bytes(),
+            None,
+            &[],
+            false,
+            limit,
+        );
+        assert!(faults.is_empty(), "{name}: {}", faults.join("\n"));
+    }
+}
+
 /// Paths that are not a figure or a place to write one.
 #[test]
 fn odd_paths_and_arguments_are_reported() {
