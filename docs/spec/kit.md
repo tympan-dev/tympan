@@ -154,6 +154,19 @@ for with `text = "<name>"`.
 | `heading_gap` | length, 0 or more | no | 0 | Between a container's heading and its grid; at least 4 where the heading has a symbol |
 | `shape` | `rectangle`, `cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud` | no | `rectangle` | The outline. A container is a rectangle |
 
+### `[border.<name>]`
+
+A border a figure gives any box with `border = "<name>"`. The table is optional, and so is each key.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `stroke` | length, above 0 | the box style's | Border width, inside the box |
+| `dash` | two lengths above 0 | solid | Dash and gap, fitted to each side |
+
+The built-in kit has `dashed` (`[6, 4]`), `dotted` (`[2, 3]`) and `thick` (`stroke = 2.5`). The
+padding of a style is judged under its own `stroke`. Under a thinner border the round corner reaches
+further in, and a figure in which something is then drawn across it is K009.
+
 ### `[edge.<name>]`
 
 `default` is required. Further names are styles a figure asks for with `style = "<name>"`.
@@ -334,8 +347,8 @@ that reads too faintly, in every theme:
 | Paper on each role's `solid` | as text |
 | Each role's `line` on paper | 3 to 1; `panel`, which draws gridlines, is not measured |
 
-It also draws a specimen: a figure with a box in every colour, every box style, text role and
-symbol, a container, a table, and an edge in every edge style, checked like any figure. With
+It also draws a specimen: a figure with a box in every colour, every box style, border, text role
+and symbol, a container, a table, and an edge in every edge style, checked like any figure. With
 `-o OUT.svg` or `-o OUT.png` it writes `OUT.toml`, the specimen, which the report's lines point
 into, and one picture to a theme, `OUT.light.png` and so on. `ok` is false, and no picture is
 written, when the kit has a fault or cannot draw its specimen; `--deny-warnings` makes a warning

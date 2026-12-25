@@ -1,5 +1,7 @@
 //! The invariants the constructors hold.
 
+use std::collections::BTreeSet;
+
 use tympan_kernel::{Item, Rect, Role, Rule, Scene};
 use tympan_model::diag::Code;
 use tympan_model::drawing::{Dash, Drawing, Op, OpKind, Stem, Stretch, bends, dashes, parted};
@@ -8,7 +10,7 @@ use tympan_model::figure::{
     Fraction, Grid, TrackSpec,
 };
 use tympan_model::geom::{PathCommand, Point};
-use tympan_model::id::{ItemRef, ItemTable, Name};
+use tympan_model::id::{ItemRef, ItemTable, Name, edge_ids};
 use tympan_model::kit::{Feature, Rgb8, Stroke};
 use tympan_model::outline::{BoxShape, Edge, Span as Reach};
 use tympan_model::placed::{Placed, PlacedError};
@@ -60,6 +62,7 @@ fn parts(rows: &str, boxes: Vec<BoxDecl>, edges: Vec<EdgeDecl>) -> FigureParts {
         boxes,
         edges,
         allows: Vec::new(),
+        warning_allows: Vec::new(),
         target: None,
         math: false,
         colors: Vec::new(),
@@ -147,7 +150,7 @@ fn a_figure_places_every_box_once() {
     assert_eq!(figure.parent_of(&name("outer")), None);
     assert_eq!(figure.box_named(&name("mid")).unwrap().label.value, "mid");
     assert_eq!(figure.report_id(&ItemRef::EdgeLabel(0)), "again.label");
-    assert_eq!(figure.report_id(&ItemRef::Edge(1)), "edge[1]");
+    assert_eq!(figure.report_id(&ItemRef::Edge(1)), "lone>outer");
     assert_eq!(
         figure.report_id(&ItemRef::BoxNote(name("leaf"))),
         "leaf.note"
@@ -558,4 +561,61 @@ fn a_stem_keeps_the_dashes_of_the_whole_line() {
         assert_eq!(painted(&shared, y), had && y < 53, "the stem at {y}");
         assert_eq!(painted(&own, y), had && y >= 51, "the line at {y}");
     }
+}
+
+/// A figure's edges made at random: among three boxes, some with an `id`.
+fn some_edges(state: &mut u64) -> Vec<EdgeDecl> {
+    let mut below = |n: u64| {
+        *state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+        (*state >> 33) % n
+    };
+    let boxes = ["a", "b", "c"];
+    let count = below(12);
+    (0..count)
+        .map(|i| {
+            let (from, to) = (boxes[below(3) as usize], boxes[below(3) as usize]);
+            let id = (below(4) == 0).then(|| format!("e{i}"));
+            edge(from, to, id.as_deref())
+        })
+        .collect()
+}
+
+#[test]
+fn edge_ids_are_all_different_and_keep_to_their_ends() {
+    let mut state = 28;
+    for _ in 0..2000 {
+        let edges = some_edges(&mut state);
+        let ids = edge_ids(&edges);
+        let texts: BTreeSet<&str> = ids.iter().map(|id| id.text.as_str()).collect();
+        assert_eq!(texts.len(), edges.len(), "{ids:?}");
+        for (decl, id) in edges.iter().zip(&ids) {
+            match &decl.id {
+                Some(stated) => assert_eq!(id.text, stated.value.as_str()),
+                None => {
+                    let ends = format!("{}>{}", decl.from.value, decl.to.value);
+                    assert!(id.text.starts_with(&ends), "{}", id.text);
+                    assert_eq!(id.positional, id.text.contains('~'));
+                    assert!(Name::new(&id.text).is_none(), "taken for a stated id");
+                }
+            }
+        }
+        // An edge with other ends, written anywhere, renames none.
+        let at = edges.len() / 2;
+        let mut more = edges.clone();
+        more.insert(at, edge("d", "a", None));
+        let mut after = edge_ids(&more);
+        assert_eq!(after.remove(at).text, "d>a");
+        assert_eq!(after, ids);
+    }
+}
+
+#[test]
+fn an_end_at_a_row_is_named_as_written() {
+    let mut at_row = edge("loan", "member", None);
+    at_row.from_row = Some(at("member_id".to_owned()));
+    at_row.to_row = Some(at("id".to_owned()));
+    let ids = edge_ids(&[at_row.clone()]);
+    assert_eq!(ids[0].text, "loan.member_id>member.id");
+    at_row.by_row = true;
+    assert_eq!(edge_ids(&[at_row])[0].text, "loan.member_id.line");
 }

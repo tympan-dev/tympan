@@ -1,8 +1,8 @@
 //! `--format text`: the report for a person.
 
 use tympan_engine::{
-    ChangeOp, Changes, ChartChanges, Comparison, Diagnostic, Fix, Report, RouteChange, Severity,
-    Units,
+    ChangeOp, Changes, ChartChanges, Comparison, Diagnostic, Excused, Fix, Report, RouteChange,
+    Severity, Units,
 };
 
 pub fn render(report: &Report) -> String {
@@ -13,8 +13,9 @@ pub fn render(report: &Report) -> String {
         let (width, height) = (units(canvas.width.0), units(canvas.height.0));
         format!(", canvas {width} x {height}")
     });
+    let excused = excused_count(counts.excused);
     let head = format!(
-        "{}: {verdict}, {} error(s), {} warning(s){canvas}\n",
+        "{}: {verdict}, {} error(s), {} warning(s){excused}{canvas}\n",
         report.figure(),
         counts.error,
         counts.warning
@@ -49,10 +50,38 @@ pub fn render(report: &Report) -> String {
     });
     std::iter::once(head)
         .chain(found)
+        .chain(report.excused().iter().map(excused_entry))
         .chain(moved)
         .chain(std::iter::once(changed))
         .chain(written)
         .collect()
+}
+
+/// `, 2 excused` for the first line, or nothing.
+pub fn excused_count(excused: usize) -> String {
+    if excused == 0 {
+        return String::new();
+    }
+    format!(", {excused} excused")
+}
+
+/// What an `[[allow]]` excuses, with the reason its author gave.
+pub fn excused_entry(entry: &Excused) -> String {
+    let finding = &entry.finding;
+    let place = finding.subjects.first().map_or_else(String::new, |s| {
+        let at = s
+            .location
+            .map_or_else(String::new, |l| format!(":{}:{}", l.line(), l.column()));
+        format!(" at {}{at}", s.file)
+    });
+    let reason = entry.allow.reason.split_whitespace().collect::<Vec<_>>();
+    format!(
+        "\nexcused {} {}{place}\n  {}\n  reason: {}\n",
+        finding.code(),
+        finding.slug(),
+        finding.message,
+        reason.join(" ")
+    )
 }
 
 /// An exact number of 1024ths, for reading: at most two decimals.

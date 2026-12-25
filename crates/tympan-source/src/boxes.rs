@@ -30,7 +30,7 @@ const GRID_KEYS: [&str; 7] = [
     "padding",
 ];
 const FIGURE_KEYS: [&str; 6] = ["title", "alt", "kit", "theme", "target", "math"];
-const BOX_KEYS: [&str; 15] = [
+const BOX_KEYS: [&str; 16] = [
     "label",
     "table",
     "note",
@@ -38,6 +38,7 @@ const BOX_KEYS: [&str; 15] = [
     "color",
     "style",
     "shape",
+    "border",
     "text",
     "width",
     "height",
@@ -416,6 +417,7 @@ pub(crate) fn declared(
     decl.color = table.color(sink);
     decl.style = table.optional_name(sink, "style");
     shape(sink, table, &mut decl);
+    decl.border = table.optional_name(sink, "border");
     decl.text = table.optional_name(sink, "text");
     decl.width = table.optional_length(sink, "width", Least::Above0);
     decl.height = table.optional_length(sink, "height", Least::Above0);

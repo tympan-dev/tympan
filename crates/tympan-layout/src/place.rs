@@ -84,7 +84,8 @@ impl Sides {
 /// One box with its roles looked up and its text shaped.
 pub(crate) struct MeasuredBox<'a> {
     pub decl: &'a BoxDecl,
-    pub style: &'a BoxStyle,
+    /// The style, with the box's own `border`.
+    pub style: BoxStyle,
     pub color: ColorRole,
     /// Whether the box or its style names a colour.
     pub coloured: bool,
@@ -807,7 +808,7 @@ impl<'a> Measured<'a> {
 
         let style = container
             .and_then(|name| self.boxes.get(name))
-            .map(|b| b.style);
+            .map(|b| &b.style);
         let padding = grid
             .padding
             .as_ref()
@@ -1303,6 +1304,14 @@ fn measured_box<'a>(
         }),
         None => Some(default_style),
     };
+    let border = match &decl.border {
+        Some(name) => kit.border(name.value.as_str()).map(Some).or_else(|| {
+            let ending = near::ending(name.value.as_str(), kit.border_names());
+            unknown("border", name, ending);
+            None
+        }),
+        None => Some(None),
+    };
     let color = match &decl.color {
         Some(name) => match kit.colors.get(&name.value) {
             Some(color) => Some(Some(*color)),
@@ -1339,7 +1348,8 @@ fn measured_box<'a>(
         },
         None => Some(None),
     };
-    let (style, color, text, symbol) = (style?, color?, text?, symbol?);
+    let (style, border, color, text, symbol) = (style?, border?, color?, text?, symbol?);
+    let style = border.map_or_else(|| style.clone(), |border| border.on(style));
 
     let flush = match decl.container.as_ref().and_then(|c| c.heading.as_ref()) {
         // Beside a symbol, two texts centred on each other would leave it a ragged edge.

@@ -1,0 +1,20 @@
+[figure]
+alt = "A service writes to its store."
+areas = "api store"
+
+[colors]
+brand = "#FFD500"
+
+[box]
+api = { label = "Service", color = "brand" }
+store = { label = "Store" }
+
+[[edge]]
+from = "api"
+to = "store"
+color = "brand"
+
+[[allow]]
+code = "W011"
+items = ["colors.brand"]
+reason = "Meant, for this test."

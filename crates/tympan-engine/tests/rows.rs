@@ -156,8 +156,8 @@ fn an_end_at_a_row_is_at_the_middle_of_its_row() {
     }
     // And one that an `[[edge]]` names.
     let drawn = drawn(MIXED);
-    stands_at(&drawn, drawn.routes["edge[0]"][1], "loan.due");
-    stands_at(&drawn, drawn.routes["edge[2]"][0], "loan.back");
+    stands_at(&drawn, drawn.routes["app>loan.due"][1], "loan.due");
+    stands_at(&drawn, drawn.routes["loan.back>audit"][0], "loan.back");
 }
 
 /// On whole pixels too: a line without a head starts on the pixel nearest the middle of its row.
@@ -349,7 +349,11 @@ fn only_lines_at_one_row_share_its_port() {
     };
     let start = |source: &str| {
         let drawn = drawn(source);
-        (drawn.routes["edge[0]"][0], drawn.routes["edge[1]"][0])
+        let of = |end: &str| {
+            let found = drawn.routes.iter().find(|(id, _)| id.ends_with(end));
+            found.expect("an edge").1[0]
+        };
+        (of(">book"), of(">reader"))
     };
     for trunk in ["", "trunk = \"t\"\n"] {
         let (one, two) = start(&figure("one", "two", trunk));
@@ -461,7 +465,10 @@ fn a_table_and_a_row_of_it_may_be_the_source_of_a_fork() {
     let beside = ".     book\nshelf .\n.     reader";
     let routes = |source: &str| {
         let mut drawn = drawn(source);
-        ["edge[0]", "edge[1]"].map(|id| drawn.routes.remove(id).expect("a route"))
+        [">book", ">reader"].map(|end| {
+            let id = drawn.routes.keys().find(|id| id.ends_with(end)).cloned();
+            drawn.routes.remove(&id.expect("an edge")).expect("a route")
+        })
     };
     // From the box, below and beside: one port, and one turn.
     for areas in [below, beside] {

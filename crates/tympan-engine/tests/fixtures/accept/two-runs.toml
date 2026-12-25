@@ -1,0 +1,28 @@
+[figure]
+areas = """
+a b c
+d e f
+g h i
+"""
+[box.a]
+label = "Desk"
+[box.b]
+label = "Ledger"
+[box.c]
+label = "Shelf"
+[box.d]
+label = "Desk"
+[box.e]
+label = "Ledger"
+[box.f]
+label = "Shelf"
+[box.g]
+label = "Desk"
+[box.h]
+label = "Ledger"
+[box.i]
+label = "Shelf"
+[[edge]]
+from = "d"
+to = "e"
+label = "yes"

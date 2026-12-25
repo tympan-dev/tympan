@@ -7,6 +7,7 @@ mod svg_support;
 
 use svg_support::*;
 use tympan_kernel::geom::contains;
+use tympan_model::border::Broken;
 use tympan_model::drawing::{Op, OpKind, bends};
 use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::Stroke;
@@ -282,13 +283,16 @@ fn route(points: Vec<Point>, radius: i32, width: i32) -> Op {
     op
 }
 
+/// Dash and gap.
+const DASHED: Option<(i32, i32)> = Some((6 * U, 4 * U));
+
 #[test]
 fn a_box_paints_only_inside_its_rectangle() {
     let outer = rect(3 * U + 1, 5 * U, 43 * U, 26 * U + 3);
     let base = a_box();
     for radius in [-1, 0, 1, U, 8 * U, 11 * U, 500 * U] {
         for width in [0, 1, 1535, 9 * U, 10 * U + 513, 500 * U] {
-            for filled in [false, true] {
+            for (filled, dash) in [(false, None), (true, None), (false, DASHED), (true, DASHED)] {
                 let mut op = base.clone();
                 if let OpKind::Rect { fill, stroke, .. } = &base.kind {
                     op.kind = OpKind::Rect {
@@ -296,6 +300,7 @@ fn a_box_paints_only_inside_its_rectangle() {
                         radius,
                         fill: fill.filter(|_| filled),
                         stroke: stroke.map(|s| Stroke { width, ..s }),
+                        dash: Broken::of(dash),
                     };
                 }
                 if width > 0 || filled {

@@ -440,21 +440,22 @@ impl Run<'_> {
         self.items.get(index)
     }
 
-    /// `edge 'replay'` or `edge[3]`.
+    /// `edge 'replay'`, `edge 'desk>shelf'`, or of a row `the line 'loan.member_id.line'`.
     fn edge_id(&self, n: usize) -> Option<String> {
         let decl = self.figure.edges.get(n)?;
+        let id = self.figure.report_id(&ItemRef::Edge(n));
         Some(match &decl.id {
-            Some(id) => format!("edge '{}'", id.value),
-            None if decl.by_row => {
-                format!("the line '{}'", self.figure.report_id(&ItemRef::Edge(n)))
-            }
-            None => format!("edge[{n}]"),
+            None if decl.by_row => format!("the line '{id}'"),
+            Some(_) | None => format!("edge '{id}'"),
         })
     }
 
-    /// An edge with the boxes it joins.
+    /// An edge with the boxes it joins, which an id made from them already says.
     fn edge_name(&self, n: usize) -> Option<String> {
         let decl = self.figure.edges.get(n)?;
+        if decl.id.is_none() && !decl.by_row {
+            return self.edge_id(n);
+        }
         let end = |name: &Name, row: Option<&str>| {
             row.map_or_else(|| name.to_string(), |row| format!("{name}.{row}"))
         };

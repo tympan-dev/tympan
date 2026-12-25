@@ -352,16 +352,16 @@ color = "iris"
     assert_eq!(formula["text"], "Copy $x_1$");
     assert!(formula["written"].is_null() && formula["svg"].is_string());
 
-    let (one, two) = (step("one"), step("edge[1]"));
+    let (one, two) = (step("one"), step("desk>loan"));
     assert_eq!(
         (&one["positional"], &two["positional"]),
-        (&false.into(), &true.into())
+        (&false.into(), &false.into())
     );
     assert_eq!(one["from"]["side"], "e");
     assert_eq!(one["from"]["fraction"], serde_json::json!([1, 2]));
     let shared = &one["shared"][0];
     assert_eq!(shared["end"], "from");
-    assert_eq!(shared["with"], serde_json::json!(["edge[1]"]));
+    assert_eq!(shared["with"], serde_json::json!(["desk>loan"]));
     // The two colours part, so the stretch before has one of its own.
     assert!(shared["until"].is_array() && shared["color"].is_string());
     assert!(two["to"]["head"].is_null() && one["to"]["head"].is_object());
@@ -439,4 +439,29 @@ reason = "they stand together"
     for crossing in crossings {
         assert!(!crossing["at"].as_array().unwrap().is_empty());
     }
+}
+
+/// An id another edge can shift is that of a second edge with the same ends, and no other.
+#[test]
+fn only_a_twins_id_is_positional() {
+    let source = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n\
+                  [[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n";
+    let options = Options {
+        theme: "light",
+        want: Want::Plan,
+        geometry: false,
+    };
+    let report = tympan_engine::run("f.toml", source.as_bytes(), None, &options).report;
+    let printed: Value = serde_json::from_slice(&report::encode(&report)).unwrap();
+    let lines: Vec<_> = printed["plan"]["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|step| !step["positional"].is_null())
+        .map(|step| (step["id"].as_str(), step["positional"].as_bool()))
+        .collect();
+    assert_eq!(
+        lines,
+        [(Some("a>b"), Some(false)), (Some("a>b~2"), Some(true))]
+    );
 }

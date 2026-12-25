@@ -7,6 +7,7 @@
 //! [tables RFC, "What is measured"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-tables-and-classes.md#what-is-measured
 
 use tympan_kernel::Rect;
+use tympan_model::border::Broken;
 use tympan_model::diag::Diagnostic;
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::figure::{BoxDecl, Figure};
@@ -307,7 +308,19 @@ fn frame(kit: &Kit, b: &MeasuredBox<'_>, outer: Rect, item: usize, out: &mut Out
         color: b.color.line,
         width: b.style.stroke,
     });
+    let head = Rect {
+        y1: outer.y0.saturating_add(kit.table.head).min(outer.y1),
+        ..outer
+    };
+    // A dashed one is solid round the head: its gaps would be nicks in the solid colour.
+    let dash = Broken::of(b.style.dash).map(|broken| Broken {
+        solid_to: Some(head.y1),
+        ..broken
+    });
+    // Under a dashed border there is no solid one to see through its gaps.
+    let under = stroke.filter(|_| dash.is_none());
     let mut paint = |rect: Rect, radius: i32, fill: Option<Rgb8>, stroke: Option<Stroke<Rgb8>>| {
+        let dash = dash.clone().filter(|_| stroke.is_some());
         out.ops.push(Op {
             item,
             parts: false,
@@ -316,14 +329,11 @@ fn frame(kit: &Kit, b: &MeasuredBox<'_>, outer: Rect, item: usize, out: &mut Out
                 radius,
                 fill,
                 stroke,
+                dash,
             },
         });
     };
-    paint(outer, radius, Some(kit.paper), stroke);
-    let head = Rect {
-        y1: outer.y0.saturating_add(kit.table.head).min(outer.y1),
-        ..outer
-    };
+    paint(outer, radius, Some(kit.paper), under);
     let round = radius.min(kit.table.head >> 1);
     paint(head, round, Some(b.color.solid), None);
     // The head is round above and square below.

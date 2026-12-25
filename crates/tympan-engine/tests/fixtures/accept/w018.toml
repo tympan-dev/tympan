@@ -1,0 +1,30 @@
+[figure]
+areas = "a b"
+column_gap = 160
+
+[box.a]
+label = "A"
+min_height = 160
+
+[box.b]
+label = "B"
+min_height = 160
+
+[[edge]]
+from = "a"
+to = "b"
+from_port = "e:-20"
+to_port = "w:-20"
+
+[[edge]]
+from = "a"
+to = "b"
+label = "berth"
+from_port = "e:+20"
+to_port = "w:+20"
+label_offset = [0, -6]
+
+[[allow]]
+code = "W018"
+items = ["a>b~2.label", "a>b"]
+reason = "Meant, for this test."
