@@ -152,7 +152,7 @@ pub(crate) fn screen(figure: &Figure, kit: &Kit, placed: &Placed) -> Option<Diag
 
 /// W005: without a stated target, a canvas so wide that labels shown on a page are too small to
 /// read.
-fn small_type(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
+pub(crate) fn small_type(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
     if figure.target.is_some() {
         return None;
     }

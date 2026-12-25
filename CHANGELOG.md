@@ -5,6 +5,14 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- Where a label is too long for its place (G004), or type is too small for where the figure is
+  shown (W005, W014, G011), the labels broken into lines of even width are offered as a tried fix:
+  the fewest labels and lines that cure it, at spaces only, in boxes, notes, lines' labels, the
+  title and a sequence's words. It is listed after a fix that keeps your lines
+  ([#329](https://github.com/tympan-dev/tympan/issues/329)).
+
 ## [0.3.0]
 
 Words without a box, borders that say something, warnings that can be accepted, and lines named by
