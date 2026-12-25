@@ -688,7 +688,7 @@ fn ringed(sink: &mut Sink, table: &Table<'_, '_>, items: &[Item]) -> bool {
     true
 }
 
-/// S030: an item said to come after another begins before that one ends, so the figure says
+/// S031: an item said to come after another begins before that one ends, so the figure says
 /// what its dates deny. Whether that refuses the figure is decided here and nowhere else.
 fn after_but_earlier(sink: &mut Sink, table: &Table<'_, '_>, items: &[Item]) {
     for later in items {
@@ -720,7 +720,7 @@ fn after_but_earlier(sink: &mut Sink, table: &Table<'_, '_>, items: &[Item]) {
                 later.id, earlier.id, earlier.id, earlier.id
             );
             sink.error(
-                Code::S030,
+                Code::S031,
                 Some(&format!(
                     "{}.{}",
                     table.id.as_deref().unwrap_or_default(),

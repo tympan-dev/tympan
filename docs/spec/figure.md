@@ -307,7 +307,7 @@ dates, all or none. Times have one UTC offset or none, as a chart's. A span that
 is S013.
 
 **`after`** is an id or an array of ids: the item comes after those. One that begins before the
-earlier item ends is S030; a point after a point on the same day is allowed. An id of no item is
+earlier item ends is S031; a point after a point on the same day is allowed. An id of no item is
 S012; an item after itself, or a ring of items, is S013.
 
 An item's `id` is as a box's, each once. A report names an item with none by its lane and its

@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "6ef8acdfbee24376",
+        "item:crates/tympan-model/src/diag.rs": "2328a99cacf23d4e",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -347,11 +347,11 @@
         },
         {
           "disposition": "identical",
-          "to": "1ff5a59237889985",
+          "to": "ec6747407d890ff1",
           "moved": [
             "item:crates/tympan-model/src/diag.rs"
           ],
-          "reason": "S030 joins the diagnostic codes for timelines; no report that could be written before reads or is written differently"
+          "reason": "S031 joins the diagnostic codes for timelines; no report that could be written before reads or is written differently"
         }
       ]
     }

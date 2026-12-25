@@ -8,7 +8,7 @@ on Linux x86_64 only.
 ### Added
 
 - A timeline, `kind = "timeline"`, is read and checked: lanes, spans, milestones and `after`, with
-  S030 for an item that begins before what it comes after ends. It is not drawn yet
+  S031 for an item that begins before what it comes after ends. It is not drawn yet
   ([#326](https://github.com/tympan-dev/tympan/issues/326)).
 
 ## [0.2.1]

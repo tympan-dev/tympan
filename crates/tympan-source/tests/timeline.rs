@@ -108,13 +108,13 @@ fn an_item_earlier_than_what_it_comes_after_is_refused() {
     assert_eq!(timeline(&next("2027-02-13")).items.len(), 2);
     let found = errors(&next("2027-02-12"));
     let said = found.first().expect("a finding");
-    assert_eq!(said.code().to_string(), "S030");
+    assert_eq!(said.code().to_string(), "S031");
     assert_eq!(
         said.message,
         "'second' is said to come after 'first', but it begins on 2027-02-12 and 'first' runs \
          to the end of 2027-02-12. Move a date, or take 'first' out of `after`."
     );
-    assert_eq!(codes(&next("2027-02")), ["S030"]);
+    assert_eq!(codes(&next("2027-02")), ["S031"]);
     // A point may stand on the day of the point it comes after, and not before it.
     let points = |at: &str| {
         figure(&format!(
@@ -123,7 +123,7 @@ fn an_item_earlier_than_what_it_comes_after_is_refused() {
         ))
     };
     assert_eq!(timeline(&points("2027-04-02")).items.len(), 2);
-    assert_eq!(codes(&points("2027-04-01")), ["S030"]);
+    assert_eq!(codes(&points("2027-04-01")), ["S031"]);
 }
 
 #[test]
