@@ -1,14 +1,16 @@
 //! A timeline to a placed figure: lanes, rows, bars, diamonds, their words and the time axis
 //! ([timelines RFC]).
 //!
-//! Nothing is searched. Each item, in the order written, takes the first row of its lane where
+//! Each item, in the order written, takes the first row of its lane where
 //! it and its words are clear of what is there, and its words stand inside its bar, else right
-//! of it, else left.
+//! of it, else left. Where an arrow finds no way, the lanes it passes are given more room and
+//! the plan is placed again.
 //!
 //! [timelines RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-timelines.md#what-tympan-places
 
 mod arrows;
 mod axis;
+mod search;
 
 use tympan_kernel::{Item, Role, Scene};
 use tympan_model::diag::{Code, Diagnostic};
@@ -36,6 +38,10 @@ const NAMES: i32 = 20 * U;
 const ABOUT: i32 = 6 * U;
 /// The least width of a bar, so that a span too short for the axis is still seen.
 const LEAST_BAR: i32 = 8 * U;
+/// Between an item and words beside it that an arrow passes between.
+const ARROW_ROOM: i32 = 10 * U;
+/// How many times a lane may be given more room for its arrows.
+const MOST_ROOM: u8 = 2;
 /// The colours of lanes that state none, in order. Red says late or wrong in a plan, so it is the
 /// last.
 const HUES: [&str; 8] = [
@@ -58,6 +64,8 @@ struct Laid {
     point: bool,
     words: Vec<Set>,
     side: Side,
+    /// How far its words stand from it, where they are beside it.
+    off: i32,
     row: usize,
     /// How high its bar or diamond is.
     tall: i32,
@@ -70,6 +78,9 @@ struct Lane {
     taken: Vec<Vec<(i32, i32)>>,
     top: i32,
     bottom: i32,
+    /// Between its rows, and above the first and below the last.
+    gap: i32,
+    inset: i32,
 }
 
 /// Places a timeline.
@@ -87,7 +98,51 @@ pub fn place(
     if !left_out.is_empty() {
         return Err(left_out);
     }
-    let one = |d: Diagnostic| vec![d];
+    let mut room = vec![0_u8; timeline.lanes.len()];
+    loop {
+        let failed = match placed(figure, timeline, kit, measure, &room) {
+            Ok(placed) => return Ok(placed),
+            Err(failed) => failed,
+        };
+        let mut grown = false;
+        for &(from, to) in &failed.lanes {
+            for level in room.iter_mut().take(to.saturating_add(1)).skip(from) {
+                if *level < MOST_ROOM {
+                    *level = level.saturating_add(1);
+                    grown = true;
+                }
+            }
+        }
+        if !grown {
+            return Err(failed.why);
+        }
+    }
+}
+
+/// Why a plan was not placed, and the lanes between which its arrows found no way.
+struct Failed {
+    why: Vec<Diagnostic>,
+    lanes: Vec<(usize, usize)>,
+}
+
+impl From<Vec<Diagnostic>> for Failed {
+    fn from(why: Vec<Diagnostic>) -> Failed {
+        Failed {
+            why,
+            lanes: Vec::new(),
+        }
+    }
+}
+
+/// The plan placed with as much room in each lane as `room` says.
+fn placed(
+    figure: &Figure,
+    timeline: &Timeline,
+    kit: &Kit,
+    measure: &dyn Measure,
+    room: &[u8],
+) -> Result<Placed, Failed> {
+    let one = |d: Diagnostic| Failed::from(vec![d]);
     let mut sheet = Sheet {
         figure,
         measure,
@@ -143,6 +198,8 @@ pub fn place(
             taken: Vec::new(),
             top: 0,
             bottom: 0,
+            gap: look.gap,
+            inset: look.inset,
         });
     }
 
@@ -189,6 +246,7 @@ pub fn place(
 
     // Each item in the order written: its bar, its words and the first row that holds both.
     let mut laid = Vec::new();
+    let arrows_of = timeline.arrows();
     let mut unplaced = Vec::new();
     for (n, item) in timeline.items.iter().enumerate() {
         let point = matches!(item.extent, Extent::Point { .. });
@@ -235,8 +293,19 @@ pub fn place(
         // The padding is paper beside the ink, which is what a reader sees.
         let fits =
             !point && inked.saturating_add(look.padding.saturating_mul(2)) <= x1.saturating_sub(x0);
-        let after = x1.saturating_add(look.gap);
-        let before = x0.saturating_sub(look.gap);
+        // Words beside an item that an arrow leaves or comes to on that side stand off far
+        // enough for it to pass between.
+        let out = arrows_of.iter().any(|&(from, _)| from == n);
+        let into = arrows_of.iter().any(|&(_, to)| to == n);
+        let off = |arrow: bool| {
+            if arrow {
+                look.gap.max(ARROW_ROOM)
+            } else {
+                look.gap
+            }
+        };
+        let after = x1.saturating_add(off(out));
+        let before = x0.saturating_sub(off(into));
         let mut sides = Vec::new();
         if fits {
             sides.push((Side::Inside, (x0, x1)));
@@ -299,6 +368,7 @@ pub fn place(
                 x1,
                 point,
                 words: sets,
+                off: off(if side == Side::Left { into } else { out }),
                 side,
                 row,
                 tall,
@@ -307,19 +377,20 @@ pub fn place(
         ));
     }
     if !unplaced.is_empty() {
-        return Err(unplaced);
+        return Err(unplaced.into());
     }
 
     // The lanes, one under another.
     let top = up(head.saturating_add(4 * U));
     let mut y = top;
-    for lane in &mut lanes {
+    for (lane, &level) in lanes.iter_mut().zip(room) {
+        (lane.gap, lane.inset) = spacing(look.gap, look.inset, level);
         if lane.rows.is_empty() {
             lane.rows.push(look.bar_height);
         }
         let gaps = i32::try_from(lane.rows.len().saturating_sub(1)).unwrap_or(0);
         let rows: i32 = lane.rows.iter().sum();
-        let content = rows.saturating_add(look.gap.saturating_mul(gaps));
+        let content = rows.saturating_add(lane.gap.saturating_mul(gaps));
         let names = lane
             .name
             .iter()
@@ -328,7 +399,7 @@ pub fn place(
         lane.top = y;
         y = y
             .saturating_add(inner)
-            .saturating_add(look.inset.saturating_mul(2));
+            .saturating_add(lane.inset.saturating_mul(2));
         lane.bottom = y;
     }
     let bottom = y.saturating_add(U >> 1);
@@ -362,7 +433,7 @@ pub fn place(
         found
             .subjects
             .push(figure.subject(None, &size.path, size.span));
-        return Err(vec![found]);
+        return Err(vec![found].into());
     }
     let frame = Rect {
         x0: left,
@@ -396,9 +467,9 @@ pub fn place(
         let gaps = i32::try_from(one.row).unwrap_or(0);
         let row = lane
             .top
-            .saturating_add(look.inset)
+            .saturating_add(lane.inset)
             .saturating_add(above)
-            .saturating_add(look.gap.saturating_mul(gaps));
+            .saturating_add(lane.gap.saturating_mul(gaps));
         let high = lane.rows.get(one.row).copied().unwrap_or(one.tall);
         let y0 = row.saturating_add(down(high.saturating_sub(one.tall) >> 1));
         let rect = Rect {
@@ -467,8 +538,8 @@ pub fn place(
         };
         let (at, x) = match one.side {
             Side::Inside => (At::Centre, rect.x0.midpoint(rect.x1)),
-            Side::Right => (At::Ink, rect.x1.saturating_add(look.gap)),
-            Side::Left => (At::Right, rect.x0.saturating_sub(look.gap)),
+            Side::Right => (At::Ink, rect.x1.saturating_add(one.off)),
+            Side::Left => (At::Right, rect.x0.saturating_sub(one.off)),
         };
         let what = ItemRef::Chart(name.clone(), ChartPart::ItemLabel(*n));
         // Words claim their ink and no room about it: a gridline runs up to their bar, and in
@@ -569,7 +640,17 @@ pub fn place(
             *slot = Some(arrows::End { index, rect, point });
         }
     }
-    let edges = arrows::draw(&mut sheet, figure, timeline, kit, &ends)?;
+    let edges = arrows::draw(&mut sheet, figure, timeline, kit, &ends).map_err(|lost| {
+        let lane = |n: usize| timeline.items.get(n).map_or(0, |i| i.lane);
+        let between = |l: &arrows::Lost| {
+            let (a, b) = (lane(l.from), lane(l.to));
+            (a.min(b), a.max(b))
+        };
+        Failed {
+            lanes: lost.iter().map(between).collect(),
+            why: lost.into_iter().map(|l| l.why).collect(),
+        }
+    })?;
 
     // Gridlines run behind the bars and break only for words that stand on them. A bar with
     // words in it takes a line up to its edge and hides it: what is under it is not drawn, so
@@ -650,8 +731,17 @@ pub fn place(
             found
                 .subjects
                 .push(figure.subject(None, &timeline.name.path, timeline.span));
-            vec![found]
+            vec![found].into()
         })
+}
+
+/// The room between the rows of a lane and at its edges, `level` steps up from a kit's.
+fn spacing(gap: i32, inset: i32, level: u8) -> (i32, i32) {
+    match level {
+        0 => (gap, inset),
+        1 => (gap.max(16 * U), inset.saturating_add(2 * U)),
+        _ => (gap.max(24 * U), inset.saturating_add(8 * U)),
+    }
 }
 
 /// S003: what is read and not drawn yet. A picture that left it out would say less than its

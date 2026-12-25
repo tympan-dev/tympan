@@ -14,8 +14,8 @@ pub type Point = (i64, i64);
 /// What a turn costs, and a crossing, in sub-units of length.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Costs {
-    turn: i64,
-    crossing: i64,
+    pub turn: i64,
+    pub crossing: i64,
 }
 
 impl Costs {
