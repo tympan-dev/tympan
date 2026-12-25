@@ -88,9 +88,9 @@ draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg`
 In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
 `--transparent` leaves the paper out, for a slide: use the theme nearest its ground (contrast is judged on the theme's paper), and PNG for a chart.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004), small
-type (W005), a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math
-without its key (W013), small type at that width (W014), a bar value left out (W015), Unix time as numbers
-(W016), a line off a box's middle (W017), crowded words (W018) or a doubled total (W019). Do **open the PNG**.
+type (W005), a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math without
+its key (W013), small type at that width (W014), a bar value left out (W015), Unix times (W016), a line off a
+box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020). Do **open the PNG**.
 
 ## Choosing an arrangement
 

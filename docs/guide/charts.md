@@ -143,7 +143,8 @@ or two categories, both included. Its name stands over it (beside it for lying b
 named once. Two spans may not cross.
 
 `bands = [{ y = ["low", "high"], label = "8 in 10" }]` names two columns and draws the range between them, as of a
-forecast, in a line chart. Give it its line's `color`. A row without both is a gap; ranges may not overlap.
+forecast, in a line chart. Give it its line's `color`. A row without both is a gap. Up to three may lie inside one
+another at every row, in one colour: each is a step deeper, so `label` each (W020). Ranges that cross are refused.
 
 In a figure with `math = true` the title, subtitle, axis title and unit, series names and the labels and notes of
 lines, bands and marks take math between `$`; data does not.

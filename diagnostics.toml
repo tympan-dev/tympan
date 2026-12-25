@@ -82,7 +82,7 @@ description = "An allow without a reason, or with a code that cannot be excused.
 [S016]
 slug = "input-too-large"
 severity = "error"
-description = "The source is over 1 MiB or declares more than 4096 items, or finding its routes takes more than the routing limit. Split the figure, or give long edges a lane or waypoints. A sequence takes at most 32 participants, 400 steps and groups 4 deep; a table at most 60 lines, a scatter chart at most 20000 points."
+description = "The source is over 1 MiB or declares more than 4096 items, or finding its routes takes more than the routing limit. Split the figure, or give long edges a lane or waypoints. A sequence takes at most 32 participants, 400 steps and groups 4 deep; a table at most 60 lines, a scatter chart at most 20000 points, and at most 3 ranges between columns lie inside one another."
 
 [S017]
 slug = "bad-via"
@@ -443,3 +443,8 @@ description = "A line crowds words that are not its own. The title and the headi
 slug = "counted-twice"
 severity = "warning"
 description = "In every row of a stack of three series or more, one series is exactly the sum of all the others. It is most likely their total, which a stack counts twice: its top is then twice the total. Take the series out, since the top of the stack is the total already. Nothing is said where fewer than two of the others are ever other than zero, or where a value is missing."
+
+[W020]
+slug = "range-without-name"
+severity = "warning"
+description = "A range between two columns lies inside another, or holds one, and has no label, so nobody can tell what its step of the tint stands for. Give it a label such as 8 in 10."

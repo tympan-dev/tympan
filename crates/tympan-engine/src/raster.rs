@@ -703,7 +703,12 @@ most = [10, 20, 20, 20, 20]
 
     /// Charts with marks: a mark's label is tied to its point, so it stands the nearest to
     /// lines of anything a chart writes.
-    const MARKED: [(&str, &str); 15] = [
+    const MARKED: [(&str, &str); 17] = [
+        (include_str!("../../../examples/ranges.toml"), ""),
+        (
+            include_str!("../../../gallery/showcase/river.toml"),
+            include_str!("../../../gallery/showcase/river.csv"),
+        ),
         (include_str!("../../../examples/scatter.toml"), ""),
         (
             include_str!("../../../gallery/showcase/islands.toml"),

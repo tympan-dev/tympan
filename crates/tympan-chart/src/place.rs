@@ -33,6 +33,7 @@ mod span;
 pub(crate) mod stack;
 
 pub use panels::default_size;
+pub use range::tints;
 pub use scatter::tones;
 
 pub(crate) use bar::{fills, totalled};
@@ -2245,16 +2246,33 @@ fn drawn(
     }
 
     let mut ranges = Vec::new();
+    let mut painted = Vec::new();
     for (n, asked) in chart.ranges.iter().enumerate() {
         let color = role(figure, chart, kit, asked.color.as_ref()).map_err(one)?;
         let runs = range::runs(&points, asked, place_x, place_y);
         let at = first_range.saturating_add(chart.spans.len());
         let group = band_group(chart, at.saturating_add(n));
-        let fill = area::tint(kit, &color);
-        let ops = runs.iter().map(|run| run.op(fill, color.line, group));
-        sheet.ops.extend(ops);
+        let (step, steps) = range::step(&chart.ranges, n);
+        let fills = range::tints(kit.paper, color, steps);
+        let fill = fills.get(step).copied().unwrap_or(kit.paper);
+        let ops: Vec<Op> = runs
+            .iter()
+            .map(|run| run.op(fill, color.line, group, step))
+            .collect();
+        painted.push((step, ops));
         ranges.push((runs, group));
     }
+    // Of ranges inside one another the widest is painted first.
+    painted.sort_by_key(|&(step, _)| step);
+    sheet.ops.extend(painted.into_iter().flat_map(|p| p.1));
+    // The runs of the ranges that range `n` holds.
+    let held_by = |n: usize| -> Vec<&range::Run> {
+        let inner = ranges.iter().enumerate();
+        inner
+            .filter(|(m, _)| range::holders(&chart.ranges, *m).any(|h| h == n))
+            .flat_map(|(_, (runs, _))| runs)
+            .collect()
+    };
 
     // An area lies under the gridlines, so that its values can be read off them. A stack is
     // solid, and they stop at it.
@@ -2266,7 +2284,7 @@ fn drawn(
     for ((n, layer), hue) in layers.iter().enumerate().zip(&hues) {
         sheet
             .ops
-            .push(layer.op(hue.solid, hue.line, series_group(n)));
+            .push(layer.op(hue.solid, hue.line, series_group(n), 0));
     }
     if chart.kind == Kind::Area && !stacked {
         for ((n, series), hue) in chart.series.iter().enumerate().zip(&hues) {
@@ -2440,6 +2458,7 @@ fn drawn(
     // End dots, all of one size: small enough that the closest two stay apart. Ends closer
     // than the smallest dots are one place, and neither is marked.
     let ends: Vec<Point> = traces.iter().map(Trace::last).collect();
+    let line_ends = ends.clone();
     let apart = |n: usize, m: usize| {
         let (a, b) = (ends.get(n)?, ends.get(m)?);
         let (dx, dy) = (a.x.saturating_sub(b.x), a.y.saturating_sub(b.y));
@@ -2543,7 +2562,15 @@ fn drawn(
         let past = n.checked_sub(first_range).filter(|_| band);
         let ended = past.and_then(|n| {
             let (runs, group) = ranges.get(n)?;
-            Some((runs.last()?.end()?, *group))
+            // A range by itself is pointed at in its middle.
+            let one = held_by(n).is_empty() && chart.ranges.get(n)?.inside.is_none();
+            let end = runs.last()?.end()?;
+            let at_end = line_ends
+                .iter()
+                .filter(|p| !one && p.x == end.x)
+                .map(|p| p.y);
+            let crossed: Vec<i32> = at_end.collect();
+            Some((runs.last()?.open_end(&held_by(n), &crossed)?, *group))
         });
         let (y, group) = if let Some((end, group)) = ended {
             (end.y, group)
@@ -2748,10 +2775,14 @@ fn drawn(
             ..plot.inner
         };
         let early = |r: &range::Run| r.end().is_some_and(|e| x1.saturating_sub(e.x) > SHORT);
-        let found = range::name_place(&sheet, &lines, &set, runs, area, clearance).or_else(|| {
-            runs.last().filter(|r| early(r))?;
-            range::beside(&sheet, &lines, &set, runs, area, clearance)
-        });
+        let within = (runs.as_slice(), &*held_by(n));
+        let found =
+            range::name_place(&sheet, &lines, &set, within, area, clearance).or_else(|| {
+                runs.last().filter(|r| early(r))?;
+                let others = ranges.iter().enumerate().filter(|(m, _)| *m != n);
+                let others: Vec<&range::Run> = others.flat_map(|(_, (runs, _))| runs).collect();
+                range::beside(&sheet, &lines, &set, (runs, &others), area, clearance)
+            });
         let Some((x, y)) = found else {
             short.outside.push(level.key);
             continue;
