@@ -481,6 +481,65 @@ fn marks_of_two_edges_may_not_meet() {
     assert_eq!(run(upright), [hit(Rule::EdgeOverlap, 4, 6, 13, 13)]);
 }
 
+/// Two edges of one trunk among four boxes, with their legs and marks, as G007 sees them: the
+/// pairs of items it reports. Box 0 is left of the lines and box 1 right of them.
+fn trunk_pairs(
+    ends: [(usize, usize); 2],
+    first: &[Rect],
+    second: &[Rect],
+    marks: &[(usize, Rect)],
+) -> Vec<(usize, usize)> {
+    let mut items = vec![
+        boxed(r(0, 0, 10, 20)),
+        boxed(r(40, 0, 50, 20)),
+        boxed(r(0, -40, 10, -20)),
+        boxed(r(60, 0, 70, 20)),
+    ];
+    let mut edges = Vec::new();
+    for (e, legs) in [first, second].into_iter().enumerate() {
+        let (from, to) = ends[e];
+        let mut joined = edge(from, to, items.len(), legs.len());
+        joined.trunk = Some(1);
+        edges.push(joined);
+        items.extend(legs.iter().map(|&rect| seg(e, rect)));
+    }
+    items.extend(marks.iter().map(|&(e, rect)| mark(e, rect)));
+    run(scene(items, edges))
+        .into_iter()
+        .filter(|f| f.rule == Rule::EdgeOverlap)
+        .filter_map(|f| f.b.map(|b| (f.a, b)))
+        .collect()
+}
+
+#[test]
+fn a_trunk_is_one_line_only_until_it_parts() {
+    let straight = [r(10, 9, 40, 11)];
+    let turns = [r(10, 9, 22, 11), r(20, 9, 22, 31), r(20, 29, 42, 31)];
+    let fork = |second: &[Rect]| trunk_pairs([(0, 1), (0, 3)], &straight, second, &[]);
+    assert_eq!(fork(&turns), []);
+    // The branch comes back up and ends on the line it left.
+    let back = [turns[0], turns[1], turns[2], r(40, 9, 42, 31)];
+    assert_eq!(fork(&back), [(4, 8)]);
+    // One trunk name and one box, but two ports.
+    let beside = [r(10, 11, 22, 13), r(20, 11, 22, 31), r(20, 29, 42, 31)];
+    assert_eq!(fork(&beside), [(4, 5), (4, 6)]);
+}
+
+#[test]
+fn a_head_lies_on_a_trunk_mate_only_where_both_arrive() {
+    let first = [r(10, 9, 40, 11)];
+    let joining = [r(24, -20, 26, 11), r(24, 9, 40, 11)];
+    let head = [(0, r(36, 8, 40, 12))];
+    let pairs = |to| trunk_pairs([(0, 1), (2, to)], &first, &joining, &head);
+    assert_eq!(pairs(1), []);
+    // The second edge goes on to another box: the head reads as its own.
+    assert_eq!(pairs(3), [(4, 5), (4, 6), (6, 7)]);
+    // Both leave one port and run on: the head of the one that arrives is on the other.
+    let further = [r(10, 9, 60, 11)];
+    let under = trunk_pairs([(0, 1), (0, 3)], &first, &further, &head);
+    assert_eq!(under, [(5, 6)]);
+}
+
 #[test]
 fn only_a_trunk_with_a_shared_box_may_share_a_line() {
     // Two edges from box 0 that run together.

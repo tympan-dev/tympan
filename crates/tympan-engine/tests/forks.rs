@@ -1,7 +1,7 @@
 //! A box's edges to the row of boxes under it leave as one stem, with no key saying so (#174).
 
 use serde_json::Value;
-use tympan_engine::{Options, Want, run};
+use tympan_engine::{KitFiles, Options, Want, run};
 
 const TREE: &str = include_str!("fixtures/fork-tree.toml");
 const DECISION: &str = include_str!("fixtures/fork-decision.toml");
@@ -113,10 +113,100 @@ fn a_trunk_whose_lines_would_meet_again_is_drawn_apart() {
     assert_eq!(stems(&found)[5], "-");
 }
 
+/// Routes placed by hand: the second leaves its trunk mate, comes back and runs under its
+/// arrowhead. The trunk excuses only what they run together before they part (#278).
+#[test]
+fn a_hand_placed_route_back_onto_its_trunk_mate_is_refused() {
+    let source = include_str!("fixtures/trunk-returns.toml");
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let report = run("figure.toml", source.as_bytes(), None, &options).report;
+    let json = serde_json::to_value(&report).unwrap_or_default();
+    let codes: Vec<&str> = json["diagnostics"]
+        .as_array()
+        .map(|all| all.iter().filter_map(|d| d["code"].as_str()).collect())
+        .unwrap_or_default();
+    assert!(!codes.is_empty());
+    assert!(codes.iter().all(|&code| code == "G007"), "{codes:?}");
+}
+
 /// A line of a trunk that ran on through another's head is drawn apart from it (#303).
 #[test]
 fn lines_of_a_trunk_keep_off_one_anothers_heads() {
     let found = routes(include_str!("fixtures/trunk-heads.toml"));
     assert_eq!(stems(&found), ["-", "-"]);
     assert!(!leave_as_one(&found, 0, 1));
+}
+
+/// A self-loop and another edge of its trunk leave one port, and the second goes round the
+/// other side: nothing comes back beside the loop's head (#302).
+#[test]
+fn a_loop_and_its_trunk_mate_part_and_stay_apart() {
+    let found = routes(include_str!("fixtures/trunk-loop-head.toml"));
+    let xs = |route: usize| -> Vec<f64> {
+        let points = found.get(route).and_then(|r| r.1.as_array());
+        points
+            .into_iter()
+            .flatten()
+            .filter_map(|p| p[0].as_f64())
+            .collect()
+    };
+    let (other, looped) = (xs(1), xs(2));
+    assert!(leave_as_one(&found, 1, 2));
+    let port = other.first().copied().unwrap_or_default();
+    assert!(other.iter().all(|&x| x <= port), "{other:?}");
+    assert!(looped.iter().all(|&x| x >= port), "{looped:?}");
+}
+
+/// The built-in kit with strokes of 12 and a corner of 25.75.
+struct Heavy;
+
+impl KitFiles for Heavy {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let kit = "kit = 1\nname = \"odd\"\nextends = \"tympan\"\n\n\
+                   [edge.default]\nstroke = 12\ncorner = 25.75\n";
+        (path == "kit.toml").then(|| kit.as_bytes().to_vec())
+    }
+}
+
+/// Two edges of one trunk on two lanes, under a heavy kit, could only be drawn with one head on
+/// the other line's leg. That is refused now: there is no route for the second (#304).
+#[test]
+fn a_head_on_a_trunk_mates_leg_is_no_route() {
+    let source = include_str!("fixtures/trunk-odd-lanes.toml");
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let report = run("figure.toml", source.as_bytes(), Some(&Heavy), &options).report;
+    let json = serde_json::to_value(&report).unwrap_or_default();
+    let codes: Vec<&str> = json["diagnostics"]
+        .as_array()
+        .map(|all| all.iter().filter_map(|d| d["code"].as_str()).collect())
+        .unwrap_or_default();
+    assert_eq!(codes, ["G012"]);
+}
+
+/// A stem whose lines meet again and cannot be drawn apart: the layout used to fall back to
+/// the drawing with the meeting in it, and the checker passed it. It refuses it now, so the
+/// figure has no route for its last edge (#278).
+#[test]
+fn a_stem_that_meets_again_and_cannot_be_drawn_apart_is_refused() {
+    let source = include_str!("fixtures/trunk-meets-again.toml");
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let report = run("figure.toml", source.as_bytes(), None, &options).report;
+    let json = serde_json::to_value(&report).unwrap_or_default();
+    let codes: Vec<&str> = json["diagnostics"]
+        .as_array()
+        .map(|all| all.iter().filter_map(|d| d["code"].as_str()).collect())
+        .unwrap_or_default();
+    assert_eq!(codes, ["G012"]);
 }

@@ -193,7 +193,7 @@ Take the first row that can say it.
 | "Go round the other way" | `lane = "above"`, `"below"`, `"left"`, `"right"`, `"row:1"` (the gap after row 1), `"column:2"` |
 | "Leave from that side" | `from_port = "s"`, `to_port = "w:1/3"` or `"n:+12"` |
 | "Not on the shared stem" | a `from_port` on that edge |
-| "Two edges as one line" | the same `trunk = "name"` on both, which share a `from` or a `to`; if their colours differ, the shared stretch is grey |
+| "Two edges as one line" | the same `trunk = "name"` on both, which share a `from` or a `to`; they are one line until they part, and if their colours differ, the shared stretch is grey |
 | "Label on the other stretch / a bit lower" | `label_at = 2` (leg, from 1), `label_offset = [0, -4]` |
 | "Just nudge it" | `offset = [dx, dy]` on a box |
 | "Route exactly here" | `via = [[x, y], ...]`, last resort: it does not follow later edits |

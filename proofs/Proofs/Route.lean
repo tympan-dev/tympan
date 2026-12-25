@@ -59,11 +59,131 @@ def Painted (it : scene.Item) : Prop := it.role = .Segment ∨ it.role = .Mark
 def edgeOf (s : scene.Scene) (it : scene.Item) : Option scene.Edge :=
   it.edge.bind (fun e => s.edges.val[e.val]?)
 
-/-- Two items of edges that share a trunk and an end. -/
-def SharedTrunk (s : scene.Scene) (a b : scene.Item) : Prop :=
+/-! ### One trunk (G007)
+
+A leg of an edge is one of its segments, counted from the end two edges share: from `from`
+(`fromStart`) or from `to`. -/
+
+/-- A count from that end as a count from `from`, and back. -/
+def Place (edge : scene.Edge) (fromStart : Bool) (n : Nat) : Nat :=
+  if fromStart then n else edge.count.val - 1 - n
+
+/-- The rectangle of leg `n`, if the edge has one. -/
+def legAt (s : scene.Scene) (edge : scene.Edge) (fromStart : Bool) (n : Nat) :
+    Option geom.Rect :=
+  if n < edge.count.val then
+    (s.items.val[edge.first.val + Place edge fromStart n]?).map (·.rect)
+  else none
+
+/-- Both legs are there, and are one rectangle. -/
+def SameLeg (a b : Option geom.Rect) : Prop := ∃ x, a = some x ∧ b = some x
+
+/-- Both legs are there, and the second is all on the first. -/
+def Holds (a b : Option geom.Rect) : Prop := ∃ x y, a = some x ∧ b = some y ∧ Within x y
+
+/-- The two edges use one port at that end: one of their first legs is all on the other. -/
+def OnePort (s : scene.Scene) (a b : scene.Edge) (fromStart : Bool) : Prop :=
+  Holds (legAt s a fromStart 0) (legAt s b fromStart 0) ∨
+  Holds (legAt s b fromStart 0) (legAt s a fromStart 0)
+
+/-- The first `p` legs of the two are the same, one for one, and the next ones are not. -/
+def CommonLegs (s : scene.Scene) (a b : scene.Edge) (fromStart : Bool) (p : Nat) : Prop :=
+  (∀ n < p, SameLeg (legAt s a fromStart n) (legAt s b fromStart n)) ∧
+  ¬SameLeg (legAt s a fromStart p) (legAt s b fromStart p)
+
+/-- Segment `i` of one edge and segment `j` of another are on the run from that end: legs up to
+the parting ones, or the next leg of the one that turns off against the one that goes on. -/
+def RunPair (s : scene.Scene) (i : Nat) (first : scene.Edge) (j : Nat) (second : scene.Edge)
+    (fromStart : Bool) : Prop :=
+  ∃ p, CommonLegs s first second fromStart p ∧ (p = 0 → OnePort s first second fromStart) ∧
+    ((Place first fromStart (i - first.first.val) ≤ p ∧
+        Place second fromStart (j - second.first.val) ≤ p) ∨
+      (Place second fromStart (j - second.first.val) = p ∧
+        Place first fromStart (i - first.first.val) = p + 1 ∧
+        Holds (legAt s second fromStart p) (legAt s first fromStart p)) ∨
+      (Place first fromStart (i - first.first.val) = p ∧
+        Place second fromStart (j - second.first.val) = p + 1 ∧
+        Holds (legAt s first fromStart p) (legAt s second fromStart p)))
+
+/-- Two segments on a run from an end their edges share. -/
+def SharedLegs (s : scene.Scene) (i : Nat) (first : scene.Edge) (j : Nat)
+    (second : scene.Edge) : Prop :=
+  (first.«from» = second.«from» ∧ RunPair s i first j second true) ∨
+  (first.to = second.to ∧ RunPair s i first j second false)
+
+/-- The mark is on the last leg of the edge, at the box it goes to. -/
+def Arrives (s : scene.Scene) (mark : geom.Rect) (edge : scene.Edge) : Prop :=
+  ∃ last box, legAt s edge false 0 = some last ∧ s.items.val[edge.to.val]? = some box ∧
+    Meet mark last ∧ Nearer 1024 mark box.rect
+
+/-- The mark is on the first leg of the edge, at the box it comes from. -/
+def Leaves (s : scene.Scene) (mark : geom.Rect) (edge : scene.Edge) : Prop :=
+  ∃ first box, legAt s edge true 0 = some first ∧ s.items.val[edge.«from».val]? = some box ∧
+    Meet mark first ∧ Nearer 1024 mark box.rect
+
+/-- A head: a mark at one of the boxes of its edge. Any other mark is a corner. -/
+def IsHead (s : scene.Scene) (it : scene.Item) (edge : scene.Edge) : Prop :=
+  it.role = .Mark ∧ (Arrives s it.rect edge ∨ Leaves s it.rect edge)
+
+/-- Two heads that are one, at a shared port, or that both arrive by one port. -/
+def SharedHeads (s : scene.Scene) (x : geom.Rect) (first : scene.Edge) (y : geom.Rect)
+    (second : scene.Edge) : Prop :=
+  (x = y ∧ ((first.«from» = second.«from» ∧ OnePort s first second true) ∨
+      (first.to = second.to ∧ OnePort s first second false))) ∨
+  ((first.to = second.to ∧ OnePort s first second false) ∧ Arrives s x first ∧
+    Arrives s y second)
+
+/-- Segment `j` of `edge` is on the run it has in common with `mate` from that end. -/
+def OnRun (s : scene.Scene) (j : Nat) (edge mate : scene.Edge) (fromStart : Bool) : Prop :=
+  ∃ p, CommonLegs s edge mate fromStart p ∧ OnePort s edge mate fromStart ∧
+    Place edge fromStart (j - edge.first.val) ≤ p
+
+/-- The edge has a mark in this place. -/
+def HasMark (s : scene.Scene) (edge : Option Usize) (mark : geom.Rect) : Prop :=
+  ∃ it ∈ s.items.val, it.role = .Mark ∧ it.edge = edge ∧ it.rect = mark
+
+/-- A head of `first` may lie on what stands on segments `low` to `high` of `second`. -/
+def SharedHead (s : scene.Scene) (mark : geom.Rect) (first : scene.Edge) (low high : Nat)
+    (second : scene.Edge) (other : Option Usize) : Prop :=
+  (first.to = second.to ∧ Arrives s mark first ∧ OnRun s low second first false ∧
+    OnRun s high second first false) ∨
+  (first.«from» = second.«from» ∧ HasMark s other mark ∧ OnRun s low second first true ∧
+    OnRun s high second first true)
+
+/-- Segment `k` of the edge meets the rectangle. -/
+def Touches (s : scene.Scene) (r : geom.Rect) (edge : scene.Edge) (k : Nat) : Prop :=
+  edge.first.val ≤ k ∧ k < edge.first.val + edge.count.val ∧
+  ∃ segment, s.items.val[k]? = some segment ∧ Meet r segment.rect
+
+/-- The first and last segment item `i` stands on: a segment stands on itself, a mark on the
+segments of its edge that it meets. -/
+def StandsOn (s : scene.Scene) (i : Nat) (it : scene.Item) (edge : scene.Edge)
+    (low high : Nat) : Prop :=
+  (it.role = .Segment ∧ low = i ∧ high = i) ∨
+  (it.role ≠ .Segment ∧ Touches s it.rect edge low ∧ Touches s it.rect edge high ∧
+    ∀ k, Touches s it.rect edge k → low ≤ k ∧ k ≤ high)
+
+/-- What two edges of one trunk may have in one place. -/
+def SharedInk (s : scene.Scene) (i : Nat) (a : scene.Item) (first : scene.Edge) (j : Nat)
+    (b : scene.Item) (second : scene.Edge) : Prop :=
+  (IsHead s a first ∧ IsHead s b second ∧ SharedHeads s a.rect first b.rect second) ∨
+  (IsHead s a first ∧ ¬IsHead s b second ∧
+    ∃ low high, StandsOn s j b second low high ∧
+      SharedHead s a.rect first low high second b.edge) ∨
+  (¬IsHead s a first ∧ IsHead s b second ∧
+    ∃ low high, StandsOn s i a first low high ∧
+      SharedHead s b.rect second low high first a.edge) ∨
+  (¬IsHead s a first ∧ ¬IsHead s b second ∧
+    ∃ n o m q, StandsOn s i a first n o ∧ StandsOn s j b second m q ∧
+      SharedLegs s n first m second ∧ SharedLegs s n first q second ∧
+      SharedLegs s o first m second ∧ SharedLegs s o first q second)
+
+/-- Items `i` and `j` are where two edges of one trunk run as one line. -/
+def SharedTrunk (s : scene.Scene) (i : Nat) (a : scene.Item) (j : Nat) (b : scene.Item) :
+    Prop :=
   ∃ first second, edgeOf s a = some first ∧ edgeOf s b = some second ∧
     (∃ t, first.trunk = some t ∧ second.trunk = some t) ∧
-    (first.«from» = second.«from» ∨ first.to = second.to)
+    SharedInk s i a first j b second
 
 /-- Box `j` holds an end of the edge. -/
 def HoldsEnd (s : scene.Scene) (j : Nat) (edge : scene.Edge) : Prop :=
@@ -156,7 +276,7 @@ def ThroughBox (s : scene.Scene) (i j : Nat) (v : Subject) : Prop :=
 trunk. -/
 def Overlapping (s : scene.Scene) (i j : Nat) (v : Subject) : Prop :=
   ∃ it other, i < j ∧ s.items.val[i]? = some it ∧ s.items.val[j]? = some other ∧ Painted it ∧
-    Painted other ∧ other.edge ≠ it.edge ∧ ¬SharedTrunk s it other ∧ ¬Crossing it other ∧
+    Painted other ∧ other.edge ≠ it.edge ∧ ¬SharedTrunk s i it j other ∧ ¬Crossing it other ∧
     v = (.EdgeOverlap, i, some j) ∧ Nearer 1024 it.rect other.rect
 
 /-- G008: a segment or mark is too near a label's room. -/
@@ -715,12 +835,907 @@ theorem is_crossing_spec (a b : scene.Item) (ha : InRange a.rect) (hb : InRange 
   simp only [hx, hy, hc, hd, Std.bind_ok, ← hx', ← hy', ← hc', ← hd']
   cases x <;> cases y <;> cases c <;> simp [WP.spec_ok]
 
-theorem share_trunk_spec (s : scene.Scene) (a b : scene.Item) :
-    route.share_trunk s a b ⦃ r => (r = true ↔ SharedTrunk s a b) ⦄ := by
+/-! ### The trunk exemption, proved -/
+
+/-- Whether the run is counted from `from`. -/
+def fromStartOf : route.Run → Bool
+  | .From => true
+  | .To => false
+
+theorem place_spec (edge : scene.Edge) (n : Usize) (run : route.Run) :
+    route.place edge n run ⦃ r => r.val = Place edge (fromStartOf run) n.val ⦄ := by
+  unfold route.place Place fromStartOf
+  cases run with
+  | From => simp [WP.spec_ok]
+  | To =>
+    simp only [lift, Std.bind_ok, WP.spec_ok, Bool.false_eq_true, ite_false]
+    rw [sat_sub_val, sat_sub_val]
+    have : (1#usize).val = 1 := by simp
+    omega
+
+theorem leg_spec (s : scene.Scene) (edge : scene.Edge)
+    (inItems : edge.first.val + edge.count.val ≤ s.items.val.length) (n : Usize)
+    (run : route.Run) :
+    route.leg s edge n run ⦃ o => o = legAt s edge (fromStartOf run) n.val ⦄ := by
+  have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
+  unfold route.leg legAt
+  apply WP.spec_bind (place_spec edge n run)
+  intro p hp
+  simp only [lift, Std.bind_ok, slice_get_eq, vec_deref_val]
+  by_cases below : n.val < edge.count.val
+  swap
+  · have : ¬n < edge.count := by scalar_tac
+    simp [WP.spec_ok, this, below]
+  have below' : n < edge.count := by scalar_tac
+  have small : p.val < edge.count.val := by
+    rw [hp]; unfold Place; split <;> omega
+  have index : (core.num.Usize.saturating_add edge.first p).val = edge.first.val + p.val := by
+    rw [sat_add_val]; omega
+  rw [index, hp, if_pos below']
+  rw [if_pos below]
+  have at_ : edge.first.val + Place edge (fromStartOf run) n.val < s.items.val.length := by
+    rw [← hp]; omega
+  simp [List.getElem?_eq_getElem at_, WP.spec_ok]
+
+theorem within_antisymm {x y : geom.Rect} (h : Within x y) (k : Within y x) : x = y := by
+  obtain ⟨x0, y0, x1, y1⟩ := x
+  obtain ⟨u0, v0, u1, v1⟩ := y
+  unfold Within at h k
+  dsimp only at h k
+  have a : x0 = u0 := by scalar_tac
+  have b : y0 = v0 := by scalar_tac
+  have c : x1 = u1 := by scalar_tac
+  have d : y1 = v1 := by scalar_tac
+  rw [a, b, c, d]
+
+theorem within_refl (x : geom.Rect) : Within x x := by unfold Within; omega
+
+theorem same_leg_spec (a b : Option geom.Rect) :
+    route.same_leg a b ⦃ r => (r = true ↔ SameLeg a b) ⦄ := by
+  unfold route.same_leg SameLeg
+  cases a with
+  | none => simp [WP.spec_ok]
+  | some x =>
+    cases b with
+    | none => simp [WP.spec_ok]
+    | some y =>
+      apply WP.spec_bind (contains_spec x y)
+      intro c hc
+      split
+      · have h : Within x y := hc.mp (by assumption)
+        refine WP.spec_mono (contains_spec y x) (fun r hr => ?_)
+        rw [hr]
+        constructor
+        · intro k
+          exact ⟨x, rfl, by rw [within_antisymm h k]⟩
+        · rintro ⟨z, p, q⟩
+          cases p; cases q
+          exact within_refl _
+      · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+        rintro ⟨z, p, q⟩
+        cases p; cases q
+        exact absurd (hc.mpr (within_refl _)) (by assumption)
+
+theorem holds_spec (a b : Option geom.Rect) :
+    route.holds a b ⦃ r => (r = true ↔ Holds a b) ⦄ := by
+  unfold route.holds Holds
+  cases a with
+  | none => simp [WP.spec_ok]
+  | some x =>
+    cases b with
+    | none => simp [WP.spec_ok]
+    | some y =>
+      refine WP.spec_mono (contains_spec x y) (fun r hr => ?_)
+      rw [hr]
+      simp
+
+theorem one_port_spec (s : scene.Scene) (a b : scene.Edge)
+    (ha : a.first.val + a.count.val ≤ s.items.val.length)
+    (hb : b.first.val + b.count.val ≤ s.items.val.length) (run : route.Run) :
+    route.one_port s a b run ⦃ r => (r = true ↔ OnePort s a b (fromStartOf run)) ⦄ := by
+  unfold route.one_port OnePort
+  have zero : (0#usize).val = 0 := by simp
+  apply WP.spec_bind (leg_spec s a ha 0#usize run)
+  intro x hx
+  apply WP.spec_bind (leg_spec s b hb 0#usize run)
+  intro y hy
+  rw [zero] at hx hy
+  rw [← hx, ← hy]
+  apply WP.spec_bind (holds_spec x y)
+  intro c hc
+  split
+  · simp only [WP.spec_ok, true_iff]
+    exact Or.inl (hc.mp (by assumption))
+  · refine WP.spec_mono (holds_spec y x) (fun r hr => ?_)
+    rw [hr]
+    exact ⟨Or.inr, fun h => h.resolve_left (fun k => absurd (hc.mpr k) (by assumption))⟩
+
+theorem CommonLegs.unique {s : scene.Scene} {a b : scene.Edge} {f : Bool} {p q : Nat}
+    (h : CommonLegs s a b f p) (k : CommonLegs s a b f q) : p = q := by
+  rcases Nat.lt_trichotomy p q with x | x | x
+  · exact absurd (k.1 p x) h.2
+  · exact x
+  · exact absurd (h.1 q x) k.2
+
+theorem common_legs_spec (s : scene.Scene) (a b : scene.Edge)
+    (ha : a.first.val + a.count.val ≤ s.items.val.length)
+    (hb : b.first.val + b.count.val ≤ s.items.val.length) (run : route.Run) :
+    route.common_legs s a b run ⦃ p =>
+      CommonLegs s a b (fromStartOf run) p.val ∧ p.val ≤ a.count.val ⦄ := by
+  have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
+  unfold route.common_legs route.common_legs_loop
+  apply loop.spec_decr_nat (measure := fun (n : Usize) => a.count.val - n.val)
+    (inv := fun (n : Usize) => n.val ≤ a.count.val ∧ ∀ m < n.val,
+      SameLeg (legAt s a (fromStartOf run) m) (legAt s b (fromStartOf run) m))
+  · rintro n ⟨le, seen⟩
+    unfold route.common_legs_loop.body
+    split
+    swap
+    · have e : n.val = a.count.val := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨⟨seen, ?_⟩, le⟩
+      rintro ⟨x, p, _⟩
+      unfold legAt at p
+      rw [if_neg (by omega)] at p
+      simp at p
+    have below : n.val < a.count.val := by scalar_tac
+    apply WP.spec_bind (leg_spec s a ha n run)
+    intro x hx
+    apply WP.spec_bind (leg_spec s b hb n run)
+    intro y hy
+    apply WP.spec_bind (same_leg_spec x y)
+    intro c hc
+    split
+    · apply WP.spec_bind (sat_add_spec n 1#usize)
+      intro n' hn'
+      have e : n'.val = n.val + 1 := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨⟨by omega, fun m hm => ?_⟩, by omega⟩
+      by_cases h : m = n.val
+      · rw [h, ← hx, ← hy]
+        exact hc.mp (by assumption)
+      · exact seen m (by omega)
+    · simp only [WP.spec_ok]
+      refine ⟨⟨seen, fun h => ?_⟩, le⟩
+      rw [← hx, ← hy] at h
+      exact absurd (hc.mpr h) (by assumption)
+  · exact ⟨by simp, fun m hm => by simp at hm⟩
+
+set_option maxHeartbeats 3200000 in
+theorem legs_on_run_spec (s : scene.Scene) (i j : Usize) (first second : scene.Edge)
+    (ha : first.first.val + first.count.val ≤ s.items.val.length)
+    (hb : second.first.val + second.count.val ≤ s.items.val.length)
+    (small : first.count.val ≤ 4096) (run : route.Run) :
+    route.legs_on_run s (i, first) (j, second) run
+      ⦃ r => (r = true ↔ RunPair s i.val first j.val second (fromStartOf run)) ⦄ := by
+  unfold route.legs_on_run
+  apply WP.spec_bind (common_legs_spec s first second ha hb run)
+  rintro p ⟨common, ple⟩
+  have next : (core.num.Usize.saturating_add p 1#usize).val = p.val + 1 := by
+    rw [sat_add_val]
+    have : (1#usize).val = 1 := by simp
+    have : (4097 : Nat) ≤ Usize.max := by scalar_tac
+    omega
+  simp only [lift, Std.bind_ok]
+  apply WP.spec_bind (place_spec first _ run)
+  intro k hk
+  apply WP.spec_bind (place_spec second _ run)
+  intro l hl
+  rw [sat_sub_val] at hk hl
+  obtain ⟨x, hx, hx'⟩ := returns (leg_spec s second hb p run)
+  obtain ⟨y, hy, hy'⟩ := returns (leg_spec s first ha p run)
+  obtain ⟨u, hu, u'⟩ := returns (holds_spec x y)
+  obtain ⟨v, hv, v'⟩ := returns (holds_spec y x)
+  obtain ⟨o, ho, o'⟩ := returns (one_port_spec s first second ha hb run)
+  have unfolded : RunPair s i.val first j.val second (fromStartOf run) ↔
+      ((p.val = 0 → o = true) ∧
+        ((k.val ≤ p.val ∧ l.val ≤ p.val) ∨ (l.val = p.val ∧ k.val = p.val + 1 ∧ u = true) ∨
+          (k.val = p.val ∧ l.val = p.val + 1 ∧ v = true))) := by
+    unfold RunPair
+    rw [← hk, ← hl]
+    constructor
+    · rintro ⟨q, cq, port, h⟩
+      obtain rfl : q = p.val := cq.unique common
+      rw [← hx', ← hy', ← u', ← v'] at h
+      exact ⟨fun z => o'.mpr (port z), h⟩
+    · rintro ⟨port, h⟩
+      refine ⟨p.val, common, fun z => o'.mp (port z), ?_⟩
+      rw [← hx', ← hy', ← u', ← v']
+      exact h
+  rw [unfolded]
+  have zero : p = 0#usize ↔ p.val = 0 := by
+    constructor <;> intro h <;> scalar_tac
+  have le1 : k ≤ p ↔ k.val ≤ p.val := by scalar_tac
+  have le2 : l ≤ p ↔ l.val ≤ p.val := by scalar_tac
+  have eq1 : l = p ↔ l.val = p.val := by
+    constructor <;> intro h <;> scalar_tac
+  have eq2 : k = p ↔ k.val = p.val := by
+    constructor <;> intro h <;> scalar_tac
+  have eq3 : k = core.num.Usize.saturating_add p 1#usize ↔ k.val = p.val + 1 := by
+    rw [← next]; constructor <;> intro h <;> scalar_tac
+  have eq4 : l = core.num.Usize.saturating_add p 1#usize ↔ l.val = p.val + 1 := by
+    rw [← next]; constructor <;> intro h <;> scalar_tac
+  simp only [zero, le1, le2, eq1, eq2, eq3, eq4, hx, hy, hu, hv, ho, Std.bind_ok]
+  split_ifs
+  all_goals simp only [WP.spec_ok]
+  all_goals cases u <;> cases v <;> simp_all <;> omega
+
+theorem shared_legs_spec (s : scene.Scene) (i j : Usize) (first second : scene.Edge)
+    (ha : first.first.val + first.count.val ≤ s.items.val.length)
+    (hb : second.first.val + second.count.val ≤ s.items.val.length)
+    (small : first.count.val ≤ 4096) :
+    route.shared_legs s (i, first) (j, second)
+      ⦃ r => (r = true ↔ SharedLegs s i.val first j.val second) ⦄ := by
+  unfold route.shared_legs SharedLegs
+  have leaving : (if first.«from» = second.«from» then
+        route.legs_on_run s (i, first) (j, second) route.Run.From else ok false)
+      ⦃ r => (r = true ↔ first.«from» = second.«from» ∧
+        RunPair s i.val first j.val second true) ⦄ := by
+    split
+    · refine WP.spec_mono (legs_on_run_spec s i j first second ha hb small .From) (fun r hr => ?_)
+      rw [hr]; exact ⟨fun h => ⟨by assumption, h⟩, fun h => h.2⟩
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_and]
+      intro h; exact absurd h (by assumption)
+  apply WP.spec_bind leaving
+  intro x hx
+  have arriving : (if first.to = second.to then
+        route.legs_on_run s (i, first) (j, second) route.Run.To else ok false)
+      ⦃ r => (r = true ↔ first.to = second.to ∧ RunPair s i.val first j.val second false) ⦄ := by
+    split
+    · refine WP.spec_mono (legs_on_run_spec s i j first second ha hb small .To) (fun r hr => ?_)
+      rw [hr]; exact ⟨fun h => ⟨by assumption, h⟩, fun h => h.2⟩
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_and]
+      intro h; exact absurd h (by assumption)
+  apply WP.spec_bind arriving
+  intro y hy
+  rw [← hx, ← hy]
+  cases x <;> simp [WP.spec_ok]
+
+/-- An edge of an admitted scene: its legs are items, and its boxes are too. -/
+structure GoodEdge (s : scene.Scene) (edge : scene.Edge) : Prop where
+  inItems : edge.first.val + edge.count.val ≤ s.items.val.length
+  small : edge.count.val ≤ 4096
+  fromBox : ∃ box, s.items.val[edge.«from».val]? = some box ∧ InRange box.rect
+  toBox : ∃ box, s.items.val[edge.to.val]? = some box ∧ InRange box.rect
+
+theorem good_edge (s : scene.Scene) (w : WellFormed s) (it : scene.Item) (edge : scene.Edge)
+    (h : edgeOf s it = some edge) : GoodEdge s edge := by
+  obtain ⟨e, _, he⟩ := Option.bind_eq_some_iff.mp h
+  have ok_ := w.edges _ _ he
+  have count := w.itemCount
+  have box : ∀ n, IsBox s n → ∃ box, s.items.val[n]? = some box ∧ InRange box.rect := by
+    rintro n ⟨b, hb, -⟩
+    exact ⟨b, hb, (w.items _ _ hb).rectInRange⟩
+  exact ⟨ok_.inItems, by have := ok_.inItems; omega, box _ ok_.fromBox, box _ ok_.toBox⟩
+
+theorem arrives_spec (s : scene.Scene) (edge : scene.Edge) (g : GoodEdge s edge)
+    (mark : geom.Rect) (hm : InRange mark) :
+    route.arrives s mark edge ⦃ r => (r = true ↔ Arrives s mark edge) ⦄ := by
+  unfold route.arrives Arrives
+  obtain ⟨box, hbox, range⟩ := g.toBox
+  have zero : (0#usize).val = 0 := by simp
+  apply WP.spec_bind (leg_spec s edge g.inItems 0#usize .To)
+  intro o ho
+  rw [zero] at ho
+  change o = legAt s edge false 0 at ho
+  rw [← ho]
+  simp only [slice_get_eq, Std.bind_ok, vec_deref_val, hbox]
+  cases o with
+  | none => simp [WP.spec_ok]
+  | some last =>
+    apply WP.spec_bind (intersects_iff mark last)
+    intro c hc
+    split
+    · have meet : Meet mark last := hc.mp (by assumption)
+      refine WP.spec_mono (near_spec mark box.rect hm range) (fun r hr => ?_)
+      rw [hr]
+      constructor
+      · exact fun h => ⟨last, box, rfl, rfl, meet, h⟩
+      · rintro ⟨l, b, p, q, -, h⟩
+        cases p; cases q; exact h
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      rintro ⟨l, b, p, -, h, -⟩
+      cases p
+      exact absurd (hc.mpr h) (by assumption)
+
+theorem leaves_spec (s : scene.Scene) (edge : scene.Edge) (g : GoodEdge s edge)
+    (mark : geom.Rect) (hm : InRange mark) :
+    route.leaves s mark edge ⦃ r => (r = true ↔ Leaves s mark edge) ⦄ := by
+  unfold route.leaves Leaves
+  obtain ⟨box, hbox, range⟩ := g.fromBox
+  have zero : (0#usize).val = 0 := by simp
+  apply WP.spec_bind (leg_spec s edge g.inItems 0#usize .From)
+  intro o ho
+  rw [zero] at ho
+  change o = legAt s edge true 0 at ho
+  rw [← ho]
+  simp only [slice_get_eq, Std.bind_ok, vec_deref_val, hbox]
+  cases o with
+  | none => simp [WP.spec_ok]
+  | some first =>
+    apply WP.spec_bind (intersects_iff mark first)
+    intro c hc
+    split
+    · have meet : Meet mark first := hc.mp (by assumption)
+      refine WP.spec_mono (near_spec mark box.rect hm range) (fun r hr => ?_)
+      rw [hr]
+      constructor
+      · exact fun h => ⟨first, box, rfl, rfl, meet, h⟩
+      · rintro ⟨l, b, p, q, -, h⟩
+        cases p; cases q; exact h
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      rintro ⟨l, b, p, -, h, -⟩
+      cases p
+      exact absurd (hc.mpr h) (by assumption)
+
+theorem is_head_spec (s : scene.Scene) (edge : scene.Edge) (g : GoodEdge s edge)
+    (it : scene.Item) (hm : InRange it.rect) :
+    route.is_head s it edge ⦃ r => (r = true ↔ IsHead s it edge) ⦄ := by
+  unfold route.is_head IsHead
+  apply WP.spec_bind (role_eq_spec it.role .Mark)
+  intro c hc
+  split
+  · have mark : it.role = .Mark := hc.mp (by assumption)
+    apply WP.spec_bind (arrives_spec s edge g it.rect hm)
+    intro a ha
+    split
+    · simp only [WP.spec_ok, true_iff]
+      exact ⟨mark, Or.inl (ha.mp (by assumption))⟩
+    · refine WP.spec_mono (leaves_spec s edge g it.rect hm) (fun r hr => ?_)
+      rw [hr]
+      exact ⟨fun h => ⟨mark, Or.inr h⟩,
+        fun h => h.2.resolve_left (fun k => absurd (ha.mpr k) (by assumption))⟩
+  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+    exact fun h => absurd (hc.mpr h.1) (by assumption)
+
+theorem on_run_spec (s : scene.Scene) (j : Usize) (edge mate : scene.Edge)
+    (ha : edge.first.val + edge.count.val ≤ s.items.val.length)
+    (hb : mate.first.val + mate.count.val ≤ s.items.val.length) (run : route.Run) :
+    route.on_run s (j, edge) mate run
+      ⦃ r => (r = true ↔ OnRun s j.val edge mate (fromStartOf run)) ⦄ := by
+  unfold route.on_run OnRun
+  apply WP.spec_bind (common_legs_spec s edge mate ha hb run)
+  rintro p ⟨common, -⟩
+  apply WP.spec_bind (one_port_spec s edge mate ha hb run)
+  intro c hc
+  split
+  · have port := hc.mp (by assumption)
+    simp only [lift, Std.bind_ok]
+    apply WP.spec_bind (place_spec edge _ run)
+    intro k hk
+    rw [sat_sub_val] at hk
+    simp only [WP.spec_ok, decide_eq_true_eq]
+    rw [← hk]
+    constructor
+    · exact fun h => ⟨p.val, common, port, by scalar_tac⟩
+    · rintro ⟨q, cq, -, h⟩
+      obtain rfl : q = p.val := cq.unique common
+      scalar_tac
+  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+    rintro ⟨q, -, h, -⟩
+    exact absurd (hc.mpr h) (by assumption)
+
+theorem has_mark_spec (s : scene.Scene) (edge : Option Usize) (mark : geom.Rect) :
+    route.has_mark s edge mark ⦃ r => (r = true ↔ HasMark s edge mark) ⦄ := by
+  have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
+  unfold route.has_mark route.has_mark_loop
+  apply loop.spec_decr_nat (measure := fun (k : Usize) => s.items.val.length - k.val)
+    (inv := fun (k : Usize) => ∀ (n : Nat) it, n < k.val → s.items.val[n]? = some it →
+      ¬(it.role = .Mark ∧ it.edge = edge ∧ it.rect = mark))
+  · intro k seen
+    unfold route.has_mark_loop.body
+    dsimp only
+    split
+    case isFalse =>
+      have past : s.items.val.length ≤ k.val := by scalar_tac
+      simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      rintro ⟨it, hit, h⟩
+      obtain ⟨n, hn⟩ := List.mem_iff_getElem?.mp hit
+      have := (List.getElem?_eq_some_iff.mp hn).1
+      exact seen n it (by omega) hn h
+    have hlt : k.val < s.items.val.length := by scalar_tac
+    simp only [slice_get_eq, Std.bind_ok, vec_deref_val, List.getElem?_eq_getElem hlt]
+    have next : ¬(s.items.val[k.val].role = .Mark ∧ s.items.val[k.val].edge = edge ∧
+          s.items.val[k.val].rect = mark) →
+        (do
+          let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+          ok (cont k1 : ControlFlow Usize Bool))
+          ⦃ r => match r with
+            | .done y => (y = true ↔ HasMark s edge mark)
+            | .cont k' => (∀ (n : Nat) it, n < k'.val → s.items.val[n]? = some it →
+                ¬(it.role = .Mark ∧ it.edge = edge ∧ it.rect = mark)) ∧
+              s.items.val.length - k'.val < s.items.val.length - k.val ⦄ := by
+      intro no
+      apply WP.spec_bind (sat_add_spec k 1#usize)
+      intro k' hk'
+      have e : k'.val = k.val + 1 := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨fun n it h1 h2 => ?_, by omega⟩
+      by_cases h : n = k.val
+      · subst h
+        rw [List.getElem?_eq_getElem hlt] at h2
+        cases h2
+        exact no
+      · exact seen n it (by omega) h2
+    apply WP.spec_bind (role_eq_spec _ .Mark)
+    intro b hb
+    split
+    swap
+    · exact WP.spec_mono (next (fun h => absurd (hb.mpr h.1) (by assumption))) (fun r hr => by cases r <;> exact hr)
+    apply WP.spec_bind (same_index_spec _ edge)
+    intro c hc
+    split
+    swap
+    · exact WP.spec_mono (next (fun h => absurd (hc.mpr h.2.1) (by assumption))) (fun r hr => by cases r <;> exact hr)
+    apply WP.spec_bind (same_leg_spec (some s.items.val[k.val].rect) (some mark))
+    intro d hd
+    split
+    · simp only [WP.spec_ok, true_iff]
+      obtain ⟨x, p, q⟩ := hd.mp (by assumption)
+      exact ⟨_, List.getElem_mem hlt, hb.mp (by assumption), hc.mp (by assumption),
+        by rw [← q] at p; exact Option.some.inj p⟩
+    · exact WP.spec_mono (next (fun h => absurd (hd.mpr ⟨mark, by rw [h.2.2], rfl⟩) (by assumption))) (fun r hr => by cases r <;> exact hr)
+  · intro n it h
+    simp at h
+
+theorem shared_heads_spec (s : scene.Scene) (x y : geom.Rect) (first second : scene.Edge)
+    (g : GoodEdge s first) (h : GoodEdge s second) (hx : InRange x) (hy : InRange y) :
+    route.shared_heads s (x, first) (y, second)
+      ⦃ r => (r = true ↔ SharedHeads s x first y second) ⦄ := by
+  unfold route.shared_heads SharedHeads
+  have port : ∀ (run : route.Run) (c : Prop) [Decidable c],
+      (if c then route.one_port s first second run else ok false)
+        ⦃ r => (r = true ↔ c ∧ OnePort s first second (fromStartOf run)) ⦄ := by
+    intro run c _
+    split
+    · refine WP.spec_mono (one_port_spec s first second g.inItems h.inItems run) (fun r hr => ?_)
+      rw [hr]; exact ⟨fun k => ⟨by assumption, k⟩, fun k => k.2⟩
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_and]
+      intro k; exact absurd k (by assumption)
+  apply WP.spec_bind (port .From _)
+  intro leaving hl
+  apply WP.spec_bind (port .To _)
+  intro arriving ha
+  change (arriving = true ↔ first.to = second.to ∧ OnePort s first second false) at ha
+  change (leaving = true ↔ first.«from» = second.«from» ∧ OnePort s first second true) at hl
+  apply WP.spec_bind (same_leg_spec (some x) (some y))
+  intro b hb
+  have same : SameLeg (some x) (some y) ↔ x = y := by
+    unfold SameLeg
+    constructor
+    · rintro ⟨z, p, q⟩
+      cases p; cases q; rfl
+    · rintro rfl; exact ⟨x, rfl, rfl⟩
+  rw [same] at hb
+  have one : (if b = true then if leaving = true then ok true else ok arriving else ok false)
+      ⦃ r => (r = true ↔ x = y ∧ (leaving = true ∨ arriving = true)) ⦄ := by
+    rw [← hb]
+    cases b <;> cases leaving <;> simp [WP.spec_ok]
+  apply WP.spec_bind one
+  intro o1 ho1
+  have both : (if arriving = true then do
+        let b1 ← route.arrives s x first
+        if b1 = true then route.arrives s y second else ok false
+      else ok false)
+      ⦃ r => (r = true ↔ arriving = true ∧ Arrives s x first ∧ Arrives s y second) ⦄ := by
+    split
+    swap
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff, not_and]
+      intro k; exact absurd k (by assumption)
+    apply WP.spec_bind (arrives_spec s first g x hx)
+    intro c hc
+    split
+    · refine WP.spec_mono (arrives_spec s second h y hy) (fun r hr => ?_)
+      rw [hr]
+      exact ⟨fun k => ⟨by assumption, hc.mp (by assumption), k⟩, fun k => k.2.2⟩
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      intro k; exact absurd (hc.mpr k.2.1) (by assumption)
+  apply WP.spec_bind both
+  intro o2 ho2
+  rw [← hl, ← ha, ← ho1, ← ho2]
+  cases o1 <;> simp [WP.spec_ok]
+
+theorem shared_head_spec (s : scene.Scene) (mark : geom.Rect) (first second : scene.Edge)
+    (low high : Usize) (other : Option Usize) (g : GoodEdge s first) (h : GoodEdge s second)
+    (hm : InRange mark) :
+    route.shared_head s (mark, first) ((low, high), second) other
+      ⦃ r => (r = true ↔ SharedHead s mark first low.val high.val second other) ⦄ := by
+  unfold route.shared_head SharedHead
+  have run : ∀ (r : route.Run),
+      (do
+        let b1 ← route.on_run s (low, second) first r
+        if b1 = true then route.on_run s (high, second) first r else ok false)
+        ⦃ x => (x = true ↔ OnRun s low.val second first (fromStartOf r) ∧
+          OnRun s high.val second first (fromStartOf r)) ⦄ := by
+    intro r
+    apply WP.spec_bind (on_run_spec s low second first h.inItems g.inItems r)
+    intro c hc
+    split
+    · refine WP.spec_mono (on_run_spec s high second first h.inItems g.inItems r) (fun x hx => ?_)
+      rw [hx]
+      exact ⟨fun k => ⟨hc.mp (by assumption), k⟩, fun k => k.2⟩
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      intro k; exact absurd (hc.mpr k.1) (by assumption)
+  have arriving : (if first.to = second.to then do
+        let b ← route.arrives s mark first
+        if b = true then do
+            let b1 ← route.on_run s (low, second) first route.Run.To
+            if b1 = true then route.on_run s (high, second) first route.Run.To else ok false
+          else ok false
+      else ok false)
+      ⦃ r => (r = true ↔ first.to = second.to ∧ Arrives s mark first ∧
+        OnRun s low.val second first false ∧ OnRun s high.val second first false) ⦄ := by
+    split
+    swap
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      intro k; exact absurd k.1 (by assumption)
+    apply WP.spec_bind (arrives_spec s first g mark hm)
+    intro c hc
+    split
+    · refine WP.spec_mono (run .To) (fun x hx => ?_)
+      rw [hx]
+      exact ⟨fun k => ⟨by assumption, hc.mp (by assumption), k⟩, fun k => k.2.2⟩
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      intro k; exact absurd (hc.mpr k.2.1) (by assumption)
+  apply WP.spec_bind arriving
+  intro a ha
+  have leaving : (if first.«from» = second.«from» then do
+        let b ← route.has_mark s other mark
+        if b = true then do
+            let b1 ← route.on_run s (low, second) first route.Run.From
+            if b1 = true then route.on_run s (high, second) first route.Run.From else ok false
+          else ok false
+      else ok false)
+      ⦃ r => (r = true ↔ first.«from» = second.«from» ∧ HasMark s other mark ∧
+        OnRun s low.val second first true ∧ OnRun s high.val second first true) ⦄ := by
+    split
+    swap
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      intro k; exact absurd k.1 (by assumption)
+    apply WP.spec_bind (has_mark_spec s other mark)
+    intro c hc
+    split
+    · refine WP.spec_mono (run .From) (fun x hx => ?_)
+      rw [hx]
+      exact ⟨fun k => ⟨by assumption, hc.mp (by assumption), k⟩, fun k => k.2.2⟩
+    · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      intro k; exact absurd (hc.mpr k.2.1) (by assumption)
+  apply WP.spec_bind leaving
+  intro b hb
+  rw [← ha, ← hb]
+  cases a <;> simp [WP.spec_ok]
+
+theorem stands_on_spec (s : scene.Scene) (i : Usize) (it : scene.Item) (edge : scene.Edge)
+    (g : GoodEdge s edge) :
+    route.stands_on s i it edge ⦃ o => ∀ lo hi, StandsOn s i.val it edge lo hi ↔
+      ∃ l h : Usize, o = some (l, h) ∧ l.val = lo ∧ h.val = hi ⦄ := by
+  have hmax : s.items.val.length ≤ Usize.max := by scalar_tac
+  have inItems := g.inItems
+  unfold route.stands_on StandsOn
+  apply WP.spec_bind (role_eq_spec it.role .Segment)
+  intro c hc
+  split
+  · have seg : it.role = .Segment := hc.mp (by assumption)
+    simp only [WP.spec_ok]
+    intro lo hi
+    constructor
+    · rintro (⟨-, a, b⟩ | ⟨n, -⟩)
+      · exact ⟨i, i, rfl, a.symm, b.symm⟩
+      · exact absurd seg n
+    · rintro ⟨l, h, p, a, b⟩
+      cases p
+      exact Or.inl ⟨seg, a.symm, b.symm⟩
+  have nseg : it.role ≠ .Segment := fun h => absurd (hc.mpr h) (by assumption)
+  simp only [lift, Std.bind_ok]
+  have last : (core.num.Usize.saturating_add edge.first edge.count).val =
+      edge.first.val + edge.count.val := by
+    rw [sat_add_val]; omega
+  generalize core.num.Usize.saturating_add edge.first edge.count = stop at last
+  unfold route.stands_on_loop
+  -- What `found` says about the segments before `k`.
+  let Seen : Option (Usize × Usize) → Nat → Prop := fun found k =>
+    match found with
+    | none => ∀ n, n < k → ¬Touches s it.rect edge n
+    | some (l, h) => Touches s it.rect edge l.val ∧ Touches s it.rect edge h.val ∧
+        l.val < k ∧ h.val < k ∧ ∀ n, n < k → Touches s it.rect edge n → l.val ≤ n ∧ n ≤ h.val
+  apply loop.spec_decr_nat
+    (measure := fun (p : Option (Usize × Usize) × Usize) => stop.val - p.2.val)
+    (inv := fun (p : Option (Usize × Usize) × Usize) =>
+      edge.first.val ≤ p.2.val ∧ p.2.val ≤ stop.val ∧ Seen p.1 p.2.val)
+  · rintro ⟨found, k⟩ ⟨low, high, seen⟩
+    dsimp only at low high seen ⊢
+    unfold route.stands_on_loop.body
+    split
+    swap
+    · have e : k.val = stop.val := by scalar_tac
+      simp only [WP.spec_ok]
+      intro lo hi
+      have past : ∀ n, Touches s it.rect edge n → n < k.val := by
+        intro n t
+        have := t.2.1
+        omega
+      cases found with
+      | none =>
+        constructor
+        · rintro (⟨n, -⟩ | ⟨-, t, -⟩)
+          · exact absurd n nseg
+          · exact absurd t (seen lo (past lo t))
+        · rintro ⟨l, h, p, -⟩
+          cases p
+      | some f =>
+        obtain ⟨l, h⟩ := f
+        obtain ⟨tl, th, -, -, all⟩ := seen
+        constructor
+        · rintro (⟨n, -⟩ | ⟨-, a, b, ends⟩)
+          · exact absurd n nseg
+          have x := all lo (past lo a) a
+          have y := all hi (past hi b) b
+          have u := ends _ tl
+          have v := ends _ th
+          exact ⟨l, h, rfl, by omega, by omega⟩
+        · rintro ⟨l', h', p, a, b⟩
+          cases p
+          subst a; subst b
+          exact Or.inr ⟨nseg, tl, th, fun n t => all n (past n t) t⟩
+    have below : k.val < stop.val := by scalar_tac
+    have hlt : k.val < s.items.val.length := by omega
+    simp only [slice_get_eq, Std.bind_ok, vec_deref_val, List.getElem?_eq_getElem hlt]
+    have next : ∀ f : Option (Usize × Usize), Seen f (k.val + 1) →
+        (do
+          let k1 ← lift (core.num.Usize.saturating_add k 1#usize)
+          ok (cont (f, k1) : ControlFlow (Option (Usize × Usize) × Usize)
+            (Option (Usize × Usize))))
+          ⦃ r => match r with
+            | .done o => ∀ lo hi,
+                (it.role = .Segment ∧ lo = i.val ∧ hi = i.val) ∨
+                  (it.role ≠ .Segment ∧ Touches s it.rect edge lo ∧ Touches s it.rect edge hi ∧
+                    ∀ n, Touches s it.rect edge n → lo ≤ n ∧ n ≤ hi) ↔
+                ∃ l h : Usize, o = some (l, h) ∧ l.val = lo ∧ h.val = hi
+            | .cont p' => (edge.first.val ≤ p'.2.val ∧ p'.2.val ≤ stop.val ∧
+                Seen p'.1 p'.2.val) ∧ stop.val - p'.2.val < stop.val - k.val ⦄ := by
+      intro f hf
+      apply WP.spec_bind (sat_add_spec k 1#usize)
+      intro k' hk'
+      have e : k'.val = k.val + 1 := by scalar_tac
+      simp only [WP.spec_ok]
+      exact ⟨⟨by omega, by omega, by rw [e]; exact hf⟩, by omega⟩
+    obtain ⟨b, hb, hb'⟩ := returns (intersects_iff it.rect s.items.val[k.val].rect)
+    simp only [hb, Std.bind_ok]
+    cases b with
+    | false =>
+      have no : ¬Touches s it.rect edge k.val := by
+        rintro ⟨-, -, sg, hsg, meet⟩
+        rw [List.getElem?_eq_getElem hlt] at hsg
+        cases hsg
+        exact absurd (hb'.mpr meet) Bool.false_ne_true
+      simp only [Bool.false_eq_true, ite_false, Std.bind_ok]
+      refine WP.spec_mono (next found ?_) (fun r hr => by cases r <;> exact hr)
+      cases found with
+      | none =>
+        intro n hn
+        by_cases h : n = k.val
+        · rw [h]; exact no
+        · exact seen n (by omega)
+      | some f =>
+        obtain ⟨l, h⟩ := f
+        obtain ⟨tl, th, a, b', all⟩ := seen
+        refine ⟨tl, th, by omega, by omega, fun n hn t => ?_⟩
+        by_cases e : n = k.val
+        · rw [e] at t; exact absurd t no
+        · exact all n (by omega) t
+    | true =>
+      have yes : Touches s it.rect edge k.val :=
+        ⟨low, by omega, _, List.getElem?_eq_getElem hlt, hb'.mp rfl⟩
+      simp only [ite_true]
+      cases found with
+      | none =>
+        simp only [Std.bind_ok]
+        refine WP.spec_mono (next (some (k, k)) ?_) (fun r hr => by cases r <;> exact hr)
+        refine ⟨yes, yes, by omega, by omega, fun n hn t => ?_⟩
+        by_cases e : n = k.val
+        · omega
+        · exact absurd t (seen n (by omega))
+      | some f =>
+        obtain ⟨l, h⟩ := f
+        obtain ⟨tl, th, a, b', all⟩ := seen
+        refine WP.spec_bind (?_ : WP.spec _ (fun f => f = some (l, k))) (fun f hf => ?_)
+        · refine WP.spec_bind (?_ : WP.spec _ (fun x => x = l)) (fun x hx => by
+            simp [WP.spec_ok, hx])
+          simp [WP.spec_ok]
+        subst hf
+        refine WP.spec_mono (next (some (l, k)) ?_) (fun r hr => by cases r <;> exact hr)
+        refine ⟨tl, yes, by omega, by omega, fun n hn t => ?_⟩
+        by_cases e : n = k.val
+        · omega
+        · have := all n (by omega) t
+          omega
+  · refine ⟨le_rfl, by dsimp only; omega, fun n hn t => ?_⟩
+    have := t.1
+    dsimp only at hn
+    omega
+
+theorem shared_ink_spec (s : scene.Scene) (i j : Usize) (a b : scene.Item)
+    (first second : scene.Edge) (g : GoodEdge s first) (h : GoodEdge s second)
+    (ha : InRange a.rect) (hb : InRange b.rect) :
+    route.shared_ink s (i, a, first) (j, b, second)
+      ⦃ r => (r = true ↔ SharedInk s i.val a first j.val b second) ⦄ := by
+  unfold route.shared_ink SharedInk
+  apply WP.spec_bind (is_head_spec s first g a ha)
+  intro head hh
+  apply WP.spec_bind (is_head_spec s second h b hb)
+  intro mate hm
+  rw [← hh, ← hm]
+  obtain ⟨oa, hoa, sa⟩ := returns (stands_on_spec s i a first g)
+  obtain ⟨ob, hob, sb⟩ := returns (stands_on_spec s j b second h)
+  cases head with
+  | true =>
+    cases mate with
+    | true =>
+      simp only [ite_true]
+      refine WP.spec_mono (shared_heads_spec s _ _ first second g h ha hb) (fun r hr => ?_)
+      rw [hr]; simp
+    | false =>
+      simp only [ite_true, Bool.false_eq_true, ite_false, hob, Std.bind_ok]
+      cases ob with
+      | none =>
+        simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+        rintro (⟨-, x, -⟩ | ⟨-, -, lo, hi, st, -⟩ | ⟨x, -⟩ | ⟨x, -⟩)
+        · exact x
+        · obtain ⟨l, h', p, -⟩ := (sb lo hi).mp st
+          cases p
+        · exact x trivial
+        · exact x trivial
+      | some legs =>
+        obtain ⟨l, h'⟩ := legs
+        refine WP.spec_mono (shared_head_spec s a.rect first second l h' b.edge g h ha)
+          (fun r hr => ?_)
+        rw [hr]
+        constructor
+        · intro k
+          exact Or.inr (Or.inl ⟨trivial, not_false, l.val, h'.val,
+            (sb _ _).mpr ⟨l, h', rfl, rfl, rfl⟩, k⟩)
+        · rintro (⟨-, x, -⟩ | ⟨-, -, lo, hi, st, k⟩ | ⟨x, -⟩ | ⟨x, -⟩)
+          · exact x.elim
+          · obtain ⟨l2, h2, p, e1, e2⟩ := (sb lo hi).mp st
+            cases p
+            rw [← e1, ← e2] at k
+            exact k
+          · exact absurd trivial x
+          · exact absurd trivial x
+  | false =>
+    cases mate with
+    | true =>
+      simp only [ite_true, Bool.false_eq_true, ite_false, hoa, Std.bind_ok]
+      cases oa with
+      | none =>
+        simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+        rintro (⟨x, -⟩ | ⟨x, -⟩ | ⟨-, -, lo, hi, st, -⟩ | ⟨-, x, -⟩)
+        · exact x
+        · exact x
+        · obtain ⟨l, h', p, -⟩ := (sa lo hi).mp st
+          cases p
+        · exact x trivial
+      | some legs =>
+        obtain ⟨l, h'⟩ := legs
+        refine WP.spec_mono (shared_head_spec s b.rect second first l h' a.edge h g hb)
+          (fun r hr => ?_)
+        rw [hr]
+        constructor
+        · intro k
+          exact Or.inr (Or.inr (Or.inl ⟨not_false, trivial, l.val, h'.val,
+            (sa _ _).mpr ⟨l, h', rfl, rfl, rfl⟩, k⟩))
+        · rintro (⟨x, -⟩ | ⟨x, -⟩ | ⟨-, -, lo, hi, st, k⟩ | ⟨-, x, -⟩)
+          · exact x.elim
+          · exact x.elim
+          · obtain ⟨l2, h2, p, e1, e2⟩ := (sa lo hi).mp st
+            cases p
+            rw [← e1, ← e2] at k
+            exact k
+          · exact absurd trivial x
+    | false =>
+      simp only [Bool.false_eq_true, ite_false, hoa, hob, Std.bind_ok]
+      have none_ : (oa = none ∨ ob = none) →
+          ¬((False ∧ False ∧ SharedHeads s a.rect first b.rect second) ∨
+            (False ∧ ¬False ∧ ∃ low high, StandsOn s j.val b second low high ∧
+              SharedHead s a.rect first low high second b.edge) ∨
+            (¬False ∧ False ∧ ∃ low high, StandsOn s i.val a first low high ∧
+              SharedHead s b.rect second low high first a.edge) ∨
+            (¬False ∧ ¬False ∧ ∃ n o m q, StandsOn s i.val a first n o ∧
+              StandsOn s j.val b second m q ∧ SharedLegs s n first m second ∧
+              SharedLegs s n first q second ∧ SharedLegs s o first m second ∧
+              SharedLegs s o first q second)) := by
+        intro none_
+        rintro (⟨x, -⟩ | ⟨x, -⟩ | ⟨-, x, -⟩ | ⟨-, -, n, o, m, q, st, su, -⟩)
+        · exact x.elim
+        · exact x.elim
+        · exact x.elim
+        obtain ⟨l1, h1, p, -⟩ := (sa n o).mp st
+        obtain ⟨l2, h2, q', -⟩ := (sb m q).mp su
+        rcases none_ with e | e
+        · rw [e] at p; cases p
+        · rw [e] at q'; cases q'
+      cases oa with
+      | none =>
+        simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+        exact none_ (Or.inl rfl)
+      | some p =>
+        cases ob with
+        | none =>
+          simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+          exact none_ (Or.inr rfl)
+        | some p1 =>
+          obtain ⟨n, o⟩ := p
+          obtain ⟨m, q⟩ := p1
+          dsimp only
+          have legs : ∀ (x y : Usize), route.shared_legs s (x, first) (y, second)
+              ⦃ r => (r = true ↔ SharedLegs s x.val first y.val second) ⦄ :=
+            fun x y => shared_legs_spec s x y first second g.inItems h.inItems g.small
+          apply WP.spec_bind (legs n m)
+          intro b1 hb1
+          have low : (if b1 = true then route.shared_legs s (n, first) (q, second) else ok false)
+              ⦃ r => (r = true ↔ SharedLegs s n.val first m.val second ∧
+                SharedLegs s n.val first q.val second) ⦄ := by
+            split
+            · refine WP.spec_mono (legs n q) (fun r hr => ?_)
+              rw [hr]
+              exact ⟨fun k => ⟨hb1.mp (by assumption), k⟩, fun k => k.2⟩
+            · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+              intro k; exact absurd (hb1.mpr k.1) (by assumption)
+          apply WP.spec_bind low
+          intro lo_ hlo
+          apply WP.spec_bind (legs o m)
+          intro b2 hb2
+          have high : (if b2 = true then route.shared_legs s (o, first) (q, second) else ok false)
+              ⦃ r => (r = true ↔ SharedLegs s o.val first m.val second ∧
+                SharedLegs s o.val first q.val second) ⦄ := by
+            split
+            · refine WP.spec_mono (legs o q) (fun r hr => ?_)
+              rw [hr]
+              exact ⟨fun k => ⟨hb2.mp (by assumption), k⟩, fun k => k.2⟩
+            · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+              intro k; exact absurd (hb2.mpr k.1) (by assumption)
+          apply WP.spec_bind high
+          intro hi_ hhi
+          have whole : ((False ∧ False ∧ SharedHeads s a.rect first b.rect second) ∨
+              (False ∧ ¬False ∧ ∃ low high, StandsOn s j.val b second low high ∧
+                SharedHead s a.rect first low high second b.edge) ∨
+              (¬False ∧ False ∧ ∃ low high, StandsOn s i.val a first low high ∧
+                SharedHead s b.rect second low high first a.edge) ∨
+              (¬False ∧ ¬False ∧ ∃ n o m q, StandsOn s i.val a first n o ∧
+                StandsOn s j.val b second m q ∧ SharedLegs s n first m second ∧
+                SharedLegs s n first q second ∧ SharedLegs s o first m second ∧
+                SharedLegs s o first q second)) ↔ (lo_ = true ∧ hi_ = true) := by
+            rw [hlo, hhi]
+            constructor
+            · rintro (⟨x, -⟩ | ⟨x, -⟩ | ⟨-, x, -⟩ | ⟨-, -, n', o', m', q', st, su, r1, r2, r3, r4⟩)
+              · exact x.elim
+              · exact x.elim
+              · exact x.elim
+              obtain ⟨l1, h1, e, e1, e2⟩ := (sa n' o').mp st
+              obtain ⟨l2, h2, e', e3, e4⟩ := (sb m' q').mp su
+              cases e; cases e'
+              rw [← e1, ← e3] at r1
+              rw [← e1, ← e4] at r2
+              rw [← e2, ← e3] at r3
+              rw [← e2, ← e4] at r4
+              exact ⟨⟨r1, r2⟩, r3, r4⟩
+            · rintro ⟨⟨r1, r2⟩, r3, r4⟩
+              exact Or.inr (Or.inr (Or.inr ⟨not_false, not_false, _, _, _, _,
+                (sa _ _).mpr ⟨n, o, rfl, rfl, rfl⟩, (sb _ _).mpr ⟨m, q, rfl, rfl, rfl⟩,
+                r1, r2, r3, r4⟩))
+          rw [whole]
+          cases lo_ <;> simp [WP.spec_ok]
+
+theorem share_trunk_spec (s : scene.Scene) (w : WellFormed s) (i j : Usize) (a b : scene.Item)
+    (hi : s.items.val[i.val]? = some a) (hj : s.items.val[j.val]? = some b) :
+    route.share_trunk s (i, a) (j, b)
+      ⦃ r => (r = true ↔ SharedTrunk s i.val a j.val b) ⦄ := by
   unfold route.share_trunk SharedTrunk
-  obtain ⟨x, hx, hx'⟩ := returns (edge_of_spec s a)
-  obtain ⟨y, hy, hy'⟩ := returns (edge_of_spec s b)
-  simp only [hx, hy, Std.bind_ok, ← hx', ← hy']
+  apply WP.spec_bind (edge_of_spec s a)
+  intro x hx'
+  apply WP.spec_bind (edge_of_spec s b)
+  intro y hy'
+  rw [← hx', ← hy']
   cases x with
   | none => simp [WP.spec_ok]
   | some first =>
@@ -740,25 +1755,23 @@ theorem share_trunk_spec (s : scene.Scene) (a b : scene.Item) :
             constructor
             · intro t; exact ⟨p, rfl, t.symm⟩
             · rintro ⟨k, rfl, rfl⟩; rfl
-      obtain ⟨z, hz, hz'⟩ := returns trunk
-      have both : (∃ f g, some first = some f ∧ some second = some g ∧
-          (∃ t, f.trunk = some t ∧ g.trunk = some t) ∧ (f.«from» = g.«from» ∨ f.to = g.to)) ↔
-          (z = true ∧ (first.«from» = second.«from» ∨ first.to = second.to)) := by
-        rw [hz']
+      apply WP.spec_bind trunk
+      intro t ht
+      split
+      · have both := ht.mp (by assumption)
+        refine WP.spec_mono (shared_ink_spec s i j a b first second
+          (good_edge s w a first hx'.symm) (good_edge s w b second hy'.symm)
+          (w.items _ _ hi).rectInRange (w.items _ _ hj).rectInRange) (fun r hr => ?_)
+        rw [hr]
         constructor
-        · rintro ⟨f, g, e, e', h⟩
-          cases e
-          cases e'
-          exact h
-        · intro h
-          exact ⟨_, _, rfl, rfl, h⟩
-      rw [both]
-      simp only [hz, Std.bind_ok]
-      cases z with
-      | false => simp [WP.spec_ok]
-      | true =>
-        simp only [ite_true, true_and]
-        split <;> simp_all [WP.spec_ok]
+        · exact fun k => ⟨first, second, rfl, rfl, both, k⟩
+        · rintro ⟨f, g, p, q, -, k⟩
+          cases p; cases q; exact k
+      · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+        rintro ⟨f, g, p, q, k, -⟩
+        cases p; cases q
+        exact absurd (ht.mpr k) (by assumption)
+
 
 theorem overlapped_after_spec (s : scene.Scene) (w : WellFormed s) (i : Usize)
     (item : scene.Item) (hit : s.items.val[i.val]? = some item) (painted : Painted item)
@@ -790,7 +1803,7 @@ theorem overlapped_after_spec (s : scene.Scene) (w : WellFormed s) (i : Usize)
   simp only [hget, Std.bind_ok]
   apply turn_tail_carry item _ _ _ _ _ _ hlt hmax
   have ro := (w.items _ _ hother).rectInRange
-  have none : (¬Painted other ∨ other.edge = item.edge ∨ SharedTrunk s item other ∨
+  have none : (¬Painted other ∨ other.edge = item.edge ∨ SharedTrunk s i.val item j.val other ∨
       Crossing item other) →
       (ok (item, o) : Result (scene.Item × alloc.vec.Vec scene.Finding))
         ⦃ r => r.1 = item ∧ Appends o.val r.2.val 1 (Overlapping s i.val j.val) ⦄ := by
@@ -805,7 +1818,7 @@ theorem overlapped_after_spec (s : scene.Scene) (w : WellFormed s) (i : Usize)
     · exact hc h
   obtain ⟨b, hb, hb'⟩ := returns (painted_spec other.role)
   obtain ⟨x, hx, hx'⟩ := returns (same_index_iff other.edge item.edge)
-  obtain ⟨y, hy, hy'⟩ := returns (share_trunk_spec s item other)
+  obtain ⟨y, hy, hy'⟩ := returns (share_trunk_spec s w i j item other hit hother)
   obtain ⟨z, hz, hz'⟩ := returns (is_crossing_spec item other ri ro)
   simp only [hb, Std.bind_ok]
   cases b with
