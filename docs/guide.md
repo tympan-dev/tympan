@@ -79,6 +79,7 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 ```console
 $ tympan check figure.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
+contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 $ tympan render figure.toml -o figure.png
 ```
 
@@ -129,6 +130,7 @@ label = "signed off by the client"
 ```console
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 858 x 281
+contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 
 changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
@@ -164,6 +166,7 @@ label = "signed off\nby the client"
 ```console
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
+contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 
 changes against before.toml:
   source: figure.column_gap added ["fit", 104, "fit"]
@@ -233,9 +236,8 @@ error G002 outside-parent at broken.toml:5:9
     "edits": [ { "path": "box.desk.width", "op": "set", "line": 5, "text": "238" } ] } ] } ] }
 ```
 
-**Apply the first fix** unless you have a reason not to (`edits` give `span`, the bytes, and
-`text`; no command applies them). It was run, but `ok` is not the same as good: look. A
-diagnostic with `cause` follows from another: fix that one. See `tympan explain CODE`, `COMMAND --help`.
+**Apply the first fix** unless you have a reason not to (`edits` give `span`, the bytes, and `text`; no command applies them). It was run, but
+`ok` is not the same as good: look. A diagnostic with `cause` follows from another: fix that one. See `tympan explain CODE`, `COMMAND --help`.
 Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004, G005, a wider box or gap,
 `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or neighbouring cells; G010, a larger size or `"fit"`.
 
@@ -244,8 +246,7 @@ If a finding is intended, say so in the source with a reason: an `[[allow]]` tab
 
 ## Sequences, charts and other topics
 
-A figure may be a chart instead of boxes: **line, bar, area and scatter charts**, from data in the source or in a
-`.csv` or `.json` file, with series, lines, bands and marks. Read the topic first.
+A figure may be a chart instead of boxes: **line, bar, area and scatter charts**, from data in the source or in a `.csv` or `.json` file, with series, lines, bands and marks. Read the topic first.
 | Topic | Read it with |
 |---|---|
 | Sequence diagrams | `tympan guide sequence` |
@@ -257,9 +258,7 @@ A figure may be a chart instead of boxes: **line, bar, area and scatter charts**
 
 ## In Markdown
 
-Name a figure's source in a comment on its own line. `md render` draws it light and dark with
-its `alt`; `md check` exits 1 when an image is stale.
-
+Name a figure's source in a comment on its own line. `md render` draws it light and dark with its `alt`; `md check` exits 1 when an image is stale. 
 ```markdown page.md
 <!-- tympan: figure.toml -->
 ```

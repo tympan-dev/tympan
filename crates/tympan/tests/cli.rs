@@ -228,7 +228,9 @@ fn explain_version_geometry_and_text() {
     assert_eq!(status, 0);
     assert_eq!(
         String::from_utf8(out).unwrap(),
-        "examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 670 x 309\n"
+        "examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 670 x 309\n\
+         contrast, light: text on a fill 5.34 to 1 at the least ('swaps.note'; needs 4.5), \
+         text on the paper 16.48 to 1 ('figure.title'; needs 3)\n"
     );
 }
 

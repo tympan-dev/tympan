@@ -7,6 +7,10 @@ on Linux x86_64 only.
 
 ### Added
 
+- The report of a figure without an error says what contrast was measured on its text, under
+  `contrast`, and `--format text` in a line after the first: in each theme drawn, the text nearest
+  to being too faint on a fill, on the paper and on a solid
+  ([#330](https://github.com/tympan-dev/tympan/issues/330)).
 - Where a label is too long for its place (G004), or type is too small for where the figure is
   shown (W005, W014, G011), the labels broken into lines of even width are offered as a tried fix:
   the fewest labels and lines that cure it, at spaces only, in boxes, notes, lines' labels, the
@@ -33,6 +37,9 @@ on Linux x86_64 only.
   them, each named above the lanes: names that would meet stand to either side or in another row,
   and one with no place is G004 with a tried fix. W007 warns of two too close to tell apart
   ([#326](https://github.com/tympan-dev/tympan/issues/326)).
+- Proved: the test behind G011 for a printed page is now in the kernel, and `print_size_exact`
+  says it decides `em * width_mm * 720 >= min_pt * canvas * 254` exactly, for every input. No
+  verdict changes ([#33](https://github.com/tympan-dev/tympan/issues/33)).
 - `check --plan` gives a table as a step, `"draw": "table"`: its place, head and border, and in
   `rows` each row's rectangle, words and keys. Each end of a line has a `row`, the one it is at, or
   `null`. A figure with a table was refused before (X004)

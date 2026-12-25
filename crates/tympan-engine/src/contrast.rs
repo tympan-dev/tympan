@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use tympan_model::diag::{Code, Diagnostic};
+use tympan_model::diag::{Code, Contrast, Diagnostic, Nearest, Ratio};
 use tympan_model::drawing::{Op, OpKind, area_outline};
 use tympan_model::figure::Figure;
 use tympan_model::geom::Point;
@@ -154,32 +154,104 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
     span.unwrap_or_else(|| Span::new(0, 0))
 }
 
-/// W002 for the figure as placed in one theme: one for each pair of colours, at the first
-/// text set in them.
-pub(crate) fn findings(figure: &Figure, placed: &Placed, theme: &str) -> Vec<Diagnostic> {
+/// One text of a figure as it is judged.
+struct Judged {
+    /// The item it is, by its place among those placed.
+    item: usize,
+    color: Rgb8,
+    under: Rgb8,
+    have: u64,
+    /// What text of its size needs.
+    least: u64,
+}
+
+/// Every text of the figure as placed, against what is painted behind it: what W002 and the
+/// report's `contrast` both go by.
+fn texts(placed: &Placed) -> impl Iterator<Item = Judged> + '_ {
     let drawing = placed.drawing();
-    // The pairs of colours said, the texts an exception excuses, and how many are not excused.
-    let (mut said, mut excused) = (BTreeSet::new(), BTreeSet::new());
-    let mut open = 0_usize;
-    let mut found = Vec::new();
-    for (at, op) in drawing.ops.iter().enumerate() {
+    drawing.ops.iter().enumerate().filter_map(|(at, op)| {
         let OpKind::Glyphs { line, color, .. } = &op.kind else {
-            continue;
+            return None;
         };
-        let Some(ink) = placed.scene().items.get(op.item).map(|i| i.rect) else {
-            continue;
-        };
+        let ink = placed.scene().items.get(op.item)?.rect;
         let centre = (i32::midpoint(ink.x0, ink.x1), i32::midpoint(ink.y0, ink.y1));
         let under = behind(&drawing.ops, at, centre, drawing.background);
         // The smallest glyphs decide: a script is small print.
         let size = line.runs().map(|run| run.size).min().unwrap_or(0);
-        let least = if size >= LARGE { 300 } else { 450 };
-        let have = ratio(*color, under);
-        let pair = (hex(*color), hex(under));
+        Some(Judged {
+            item: op.item,
+            color: *color,
+            under,
+            have: ratio(*color, under),
+            least: if size >= LARGE { 300 } else { 450 },
+        })
+    })
+}
+
+/// Makes `text` the nearest if it has less to spare than what is: its ratio is a smaller part of
+/// what it needs, or the same part and a smaller ratio.
+fn nearer(nearest: &mut Option<(u64, u64, usize)>, text: &Judged) {
+    let closer = nearest.is_none_or(|(have, least, _)| {
+        let this = text.have.saturating_mul(least);
+        let that = have.saturating_mul(text.least);
+        this < that || (this == that && text.have < have)
+    });
+    if closer {
+        *nearest = Some((text.have, text.least, text.item));
+    }
+}
+
+/// The text of each measure that is nearest to being too faint, in one theme.
+pub(crate) fn measured(figure: &Figure, placed: &Placed, theme: &str) -> Contrast {
+    let paper = placed.drawing().background;
+    let (mut on_fill, mut on_paper, mut on_solid) = (None, None, None);
+    for text in texts(placed) {
+        let nearest = if text.under == paper {
+            &mut on_paper
+        } else if text.color == paper {
+            &mut on_solid
+        } else {
+            &mut on_fill
+        };
+        nearer(nearest, &text);
+    }
+    let said = |nearest: Option<(u64, u64, usize)>| {
+        let (have, least, item) = nearest?;
+        let ratio = |v: u64| Ratio(u32::try_from(v).unwrap_or(u32::MAX));
+        Some(Nearest {
+            ratio: ratio(have),
+            needs: ratio(least),
+            id: figure.report_id(placed.items().get(item)?),
+        })
+    };
+    Contrast {
+        theme: theme.to_owned(),
+        text_on_fill: said(on_fill),
+        text_on_paper: said(on_paper),
+        paper_on_solid: said(on_solid),
+    }
+}
+
+/// W002 for the figure as placed in one theme: one for each pair of colours, at the first
+/// text set in them.
+pub(crate) fn findings(figure: &Figure, placed: &Placed, theme: &str) -> Vec<Diagnostic> {
+    // The pairs of colours said, the texts an exception excuses, and how many are not excused.
+    let (mut said, mut excused) = (BTreeSet::new(), BTreeSet::new());
+    let mut open = 0_usize;
+    let mut found = Vec::new();
+    for Judged {
+        item,
+        color,
+        under,
+        have,
+        least,
+    } in texts(placed)
+    {
         if have >= least {
             continue;
         }
-        let Some(item) = placed.items().get(op.item) else {
+        let pair = (hex(color), hex(under));
+        let Some(item) = placed.items().get(item) else {
             continue;
         };
         let name = figure.report_id(item);
@@ -212,6 +284,9 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, theme: &str) -> Vec<Dia
 
 #[cfg(test)]
 mod tests {
+    use tympan_model::chart::NoData;
+    use tympan_text::Fonts;
+
     use super::*;
 
     #[test]
@@ -241,6 +316,43 @@ mod tests {
             let paper = shade(1);
             let wanted = if inside { shade(9) } else { paper };
             assert_eq!(behind(&ops, 1, point, paper), wanted, "{point:?}");
+        }
+    }
+
+    #[test]
+    fn what_is_reported_is_the_least_over_the_texts_of_every_gallery_figure() {
+        let gallery = [
+            include_str!("../../../gallery/tympan/01-bakery-bread.toml"),
+            include_str!("../../../gallery/tympan/02-library-return.toml"),
+            include_str!("../../../gallery/tympan/03-museum-ticket.toml"),
+            include_str!("../../../gallery/tympan/04-parcel-lockers.toml"),
+            include_str!("../../../gallery/tympan/05-school-timetable.toml"),
+            include_str!("../../../gallery/tympan/06-greenhouse.toml"),
+            include_str!("../../../gallery/tympan/07-book-loan-states.toml"),
+            include_str!("../../../gallery/tympan/08-bike-hub.toml"),
+            include_str!("../../../gallery/tympan/09-seed-library.toml"),
+            include_str!("../../../gallery/tympan/10-ferry-terminal.toml"),
+            include_str!("../../../gallery/tympan/11-kayak-out.toml"),
+        ];
+        for (source, theme) in gallery.iter().flat_map(|g| [(g, "light"), (g, "dark")]) {
+            let figure = tympan_source::parse_with("f.toml", source.as_bytes(), &NoData).unwrap();
+            let kit = tympan_kit::builtin(theme).unwrap();
+            let fonts = Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
+            let placed = tympan_layout::layout(&figure, &kit, &fonts).unwrap();
+            let drawing = placed.drawing();
+            let least = drawing.ops.iter().enumerate().filter_map(|(at, op)| {
+                let OpKind::Glyphs { color, .. } = &op.kind else {
+                    return None;
+                };
+                let ink = placed.scene().items[op.item].rect;
+                let centre = (i32::midpoint(ink.x0, ink.x1), i32::midpoint(ink.y0, ink.y1));
+                let under = behind(&drawing.ops, at, centre, drawing.background);
+                Some(ratio(*color, under))
+            });
+            let said = measured(&figure, &placed, theme);
+            let reported = [said.text_on_fill, said.text_on_paper, said.paper_on_solid];
+            let reported = reported.into_iter().flatten().map(|n| u64::from(n.ratio.0));
+            assert_eq!(reported.min(), least.min(), "{theme}: {source}");
         }
     }
 }
