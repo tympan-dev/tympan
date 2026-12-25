@@ -112,11 +112,13 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
     fs::write(dir.join("line.toml"), chart.replace("KIND", "line")).unwrap();
     fs::write(dir.join("bar.toml"), chart.replace("KIND", "bar")).unwrap();
     fs::write(dir.join("area.toml"), chart.replace("KIND", "area")).unwrap();
+    fs::write(dir.join("scatter.toml"), chart.replace("KIND", "scatter")).unwrap();
     let sequence =
         "zz = 1\n[figure]\nzz = 1\n[sequence]\nlifelines = [\"a\"]\nsteps = \"\"\nzz = 1\n";
     fs::write(dir.join("sequence.toml"), sequence).unwrap();
-    let [boxes, line, bar, area, sequence] = ["boxes", "line", "bar", "area", "sequence"]
-        .map(|f| tympan(&dir, &["check", &format!("{f}.toml")]));
+    let [boxes, line, bar, area, scatter, sequence] =
+        ["boxes", "line", "bar", "area", "scatter", "sequence"]
+            .map(|f| tympan(&dir, &["check", &format!("{f}.toml")]));
     let schema: Value = serde_json::from_str(FIGURE).unwrap();
     let keys = |pointer: &str| schema_keys(&schema, pointer);
 
@@ -154,6 +156,18 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
         };
         assert_eq!(note, said, "{only_bars}");
     }
+    let points = read_keys(&scatter, "chart.c");
+    let only: Vec<_> = points.difference(&chart).collect();
+    assert_eq!(only, ["names"]);
+    let note = |pointer: &str| schema.pointer(pointer).unwrap()["description"].clone();
+    for only_points in [
+        "/$defs/chart/properties/names",
+        "/$defs/chart/properties/x/properties/scale",
+        "/$defs/chart/properties/marks/items/properties/name",
+    ] {
+        assert_eq!(note(only_points), "Scatter charts only", "{only_points}");
+    }
+    chart.extend(points);
     chart.extend(bars);
     assert_eq!(chart, keys("/$defs/chart"));
     let inner = [
@@ -165,7 +179,10 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
         ("chart.c.marks[0]", "/$defs/chart/properties/marks/items"),
     ];
     for (path, pointer) in inner {
-        assert_eq!(read_keys(&line, path), keys(pointer), "{path}");
+        // A scatter chart takes a key more in x and in a mark, and none less.
+        let mut read = read_keys(&line, path);
+        read.extend(read_keys(&scatter, path));
+        assert_eq!(read, keys(pointer), "{path}");
     }
 
     let mut asked: BTreeSet<String> = inner.iter().map(|(_, p)| (*p).to_owned()).collect();

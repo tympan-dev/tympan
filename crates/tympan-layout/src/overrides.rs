@@ -217,6 +217,50 @@ pub(crate) fn met(
     }
 }
 
+/// Where a waypoint meets the row `name` of a box, whose middle is at `row`: on the side it is
+/// beside, and level with the row.
+pub(crate) fn met_row(
+    name: &str,
+    r: Rect,
+    point: (i64, i64),
+    row: i64,
+    port: Option<Port>,
+) -> Result<Met, (String, i64)> {
+    let at_point = format!("[{}, {}]", written(point.0), written(point.1));
+    let side = if point.0 < i64::from(r.x0) {
+        Side::W
+    } else if point.0 > i64::from(r.x1) {
+        Side::E
+    } else {
+        return Err((
+            format!("the waypoint {at_point} is not beside '{name}', which a line meets there"),
+            0,
+        ));
+    };
+    if let Some(port) = port.filter(|port| port.side != side) {
+        return Err((
+            format!(
+                "the waypoint {at_point} is on the other side of '{name}' than its port \"{}\"",
+                side_name(port.side)
+            ),
+            0,
+        ));
+    }
+    let off = sub(point.1, row).saturating_abs();
+    if off > 0 {
+        return Err((
+            format!(
+                "the waypoint {at_point} is {} units above or below the middle of '{name}', \
+                 which is at {}",
+                needed(off),
+                written(row)
+            ),
+            off,
+        ));
+    }
+    Ok(Met { side, at: row })
+}
+
 /// The corners of a route through `points`, without repeats and without the points a straight
 /// run merely passes. A run that doubles back is kept, for the checker to refuse.
 pub(crate) fn corners(points: &[(i64, i64)]) -> Vec<(i64, i64)> {

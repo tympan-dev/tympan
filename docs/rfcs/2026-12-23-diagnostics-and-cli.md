@@ -8,7 +8,7 @@ authors:
 created: 2026-12-23
 updated: 2026-12-23
 issue: https://github.com/tympan-dev/tympan/issues/4
-milestone: "0.2.0"
+milestone: "0.6.0"
 supersedes: []
 superseded_by: []
 blocked_on: []
@@ -101,7 +101,7 @@ $ tympan md check|render FILE.md... [--format json|text]          # Markdown emb
   | `G` | Geometry: the checker's rules G001 to G009, track misfit G010, declared type size not met G011, no route without a lane G012 | error, exit 1 |
   | `A` | Exceptions: an `[[allow]]` that matches nothing (A001) | error, exit 1 |
   | `W` | Taste: crossings W001, low contrast W002, uneven gaps W003, long detours W004, type too small on a page W005, a bend that a move removes W006, a straight line off the middle of a box W017, a line crowding words not its own W018, a total stacked on its own parts W019 | warning |
-  | `X` | Export: output too large, snapping made a finding at this size, an embedded image out of date (X003) | error, exit 1 |
+  | `X` | Export: output too large, snapping made a finding at this size, an embedded image out of date (X003), a figure that has no drawing plan (X004) | error, exit 1 |
   | `M` | Markdown embedding: a marker, a path or a file that cannot be used (M001 to M003) | error, exit 2 |
   | `I` | Internal: Tympan could not finish. Never treat a missing report as clean | error, exit 2 |
 
@@ -158,13 +158,16 @@ it is set in: the scripts and fraction parts of math are not counted.
 - **Geometry on request.** `--geometry` adds every placed item's rectangle, route and label slot
   with its id, and every grid's column widths, row heights and gaps, so an agent can reason about
   positions without rendering. It is off by default to
-  keep reports small, and the one key that is absent unless asked for:
+  keep reports small, and is absent unless asked for:
   `"geometry": { "items": [ { "id", "role", "rect", "slot" } ], "routes": [ { "id", "points", "stem" } ], "grids": [ { "id", "columns", "column_gaps", "rows", "row_gaps" } ] }`,
   where a rectangle is `{ "x", "y", "width", "height" }`, a point `[x, y]`, `role` one of `box`,
   `label`, `segment`, `mark`, and `slot` is `null` for all but labels. A grid's `id` is its
   container's, or `null` for the figure's; its sizes are what the keys of the same kind fix.
   A route's `stem` is there only where it runs as one line with others (a `trunk` or a fork)
   and names the first of them.
+- **A drawing plan on request.** `check --plan` adds `plan`, how to draw the figure in another app:
+  absent unless asked for, `null` unless the report is `ok`, and otherwise an object with a
+  `schema` of its own ([plan RFC](2026-12-24-drawing-plan.md)).
 - Diagnostics are sorted by severity, then source position, then code, so reports diff cleanly.
   Those that follow from another come right after it.
 
@@ -317,8 +320,9 @@ tested with one fixture per code.
 
 ## Compatibility and reversibility
 
-`tympan.report/v1` freezes at 0.1.0. After that, fields may be added; removing or changing one
-needs `v2`. Codes are never reused.
+The schema `tympan.report/v1` only gains keys, from 0.1.0 on: removing or changing one needs
+`v2`. Codes are never reused. A release that no longer reads a figure or kit that was `ok` says so
+with a diagnostic of its own that gives the rewrite as a tried fix (decision P18).
 
 ## Alternatives
 
@@ -374,7 +378,7 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
 - 2026-12-23: Geometry problems are errors, taste issues are warnings. Accepted by the owner (D4).
 - 2026-12-23: The command set, exit statuses, the report shape, the code classes and the
   ordering rule were accepted under the owner's delegation, 2026-12-23. Open to the owner's
-  revision; the report freezes at 0.1.0.
+  revision; from 0.1.0 the report only gains keys (decision P18, 2026-12-24).
 - 2026-12-23: With the model (#7): absent values are `null`; `ok` needs a computed scene; the
   shapes of an `artifacts` entry and of `geometry` are fixed; a diagnostic's slug is filled in
   from the catalogue when the report is built. Accepted under the owner's delegation.
@@ -390,3 +394,5 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
 - 2026-12-23: The report section says which measurements are moves and which are sizes, code by
   code, and `tympan explain` says the same. G005 stays a size: changing it would break readers of
   the report. Accepted under the owner's delegation.
+- 2026-12-24: `check --plan`, the report's `plan` and the code X004 (#280), by the
+  [plan RFC](2026-12-24-drawing-plan.md).

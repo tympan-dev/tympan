@@ -1,0 +1,44 @@
+[figure]
+title = "Rows and plain boxes"
+areas = """
+app    loan   member
+.      audit  .
+"""
+
+[box.app]
+label = "Counter app"
+color = "blue"
+
+[box.loan]
+color = "orange"
+table = '''
+id: integer PK
+member_id: integer -> member.id
+taken: date
+due: date
+back: date?
+'''
+
+[box.member]
+color = "iris"
+table = '''
+id: integer PK
+name: text
+'''
+
+[box.audit]
+label = "Audit log"
+
+[[edge]]
+from = "app"
+to = "loan.due"
+label = "reminds"
+
+[[edge]]
+from = "loan"
+to = "audit"
+
+[[edge]]
+from = "loan.back"
+to = "audit"
+style = "dashed"

@@ -6,9 +6,9 @@ implementation: in-progress
 authors:
   - claude
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-25
 issue: https://github.com/tympan-dev/tympan/issues/5
-milestone: "0.4.0"
+milestone: "0.6.0"
 supersedes: []
 superseded_by: []
 blocked_on: []
@@ -150,6 +150,34 @@ neither is written. Plain SVGs and PNGs carry the digest described below, so the
 that `md render` writes; snapped SVGs and GIFs take the same names and carry no digest. The one report is
 that of the first theme that fails, else of the first, with every warning the others have and the
 first lacks, so that what one theme hides is said whichever order the themes are written in.
+
+### Without the paper
+
+`tympan render f.toml -o f.png --transparent` leaves the paper out, for a picture that is set on
+a ground that is not Tympan's: a slide, a page with its own colour. Added 2026-12-25 from the
+first report of real use, whose author had made a kit with the slide's own black as its paper to
+hide the edge of the picture.
+
+- **SVG**: no background rectangle. **PNG**: 8-bit RGBA; a pixel that nothing paints has alpha
+  0, and the soft edge of ink that stands on the paper carries its coverage as alpha.
+- **Only the paper of the canvas is left out.** Whatever else is painted in the paper's colour is
+  painted as before: the rows of a table, words on a solid bar, a symbol's `var(--paper)`.
+- **The figure is still drawn for its theme.** Colours and contrast are those measured against
+  the theme's `paper`, so the picture is right on a ground like that paper and nothing is claimed
+  for another. The report says so: the artifact's entry has `"paper": "none"` beside the theme's
+  paper colour, for a gate to compare with the ground it knows.
+- **Type that stands on the paper** is mixed with the ground by the viewer, not by Tympan, so its
+  weight there is the viewer's (the decision log on light text on a dark ground, #187). Type on a box's
+  fill is mixed as before.
+- **Everything else is unchanged**: the layout, the check, snapping, `--themes`, the digest. Laid
+  over its theme's paper, the picture is the opaque one; the pull request states the largest
+  difference found, which is in the soft edges of type on the paper.
+- **GIF**: `--transparent` with a `.gif` is S019. A GIF pixel is opaque or clear, so every soft
+  edge would be fringed in one colour.
+- It is an option of `render`, like `--width`, and not a key of a figure or a kit: where a
+  picture is shown is not part of what it says, and a kit's `paper` is what its colours are
+  measured against. `md render` does not take it; its pictures are for pages whose two grounds
+  the theme pair already serves.
 
 ### Markdown (0.2.0)
 
@@ -305,3 +333,7 @@ assertions above, and the pixel audit that ties the drawing to the checked scene
   shows the source on GitHub, and `tympan check` and editors want a `.toml` file. The marker is
   invisible on GitHub, names exactly one file, and leaves the source a checkable file of its own.
   Accepted under the owner's delegation, 2026-12-23 (#37).
+- 2026-12-25: `--transparent` leaves the paper out of an SVG or a PNG, and is refused for a GIF.
+  The figure is drawn and measured for its theme as before, and the report says that the paper
+  was left out. Asked for by the first report of real use of 0.2.0. Accepted under the owner's
+  delegation, 2026-12-25.

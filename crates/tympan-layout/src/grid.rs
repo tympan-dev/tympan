@@ -22,6 +22,8 @@ pub struct GridDemand {
     pub column_gaps: BTreeMap<usize, i32>,
     /// The gap after row `n` (from 0), by `n`.
     pub row_gaps: BTreeMap<usize, i32>,
+    /// The least height of row `n` (from 0), by `n`, for boxes that stand apart in it.
+    pub rows: BTreeMap<usize, i32>,
     /// Room kept free on each side of the grid, inside the padding, for outer lanes.
     pub lanes: Insets,
 }
@@ -51,6 +53,12 @@ impl Demand {
         *gap = (*gap).max(size);
     }
 
+    /// Raises the least height of row `row` of a grid. A height the figure fixes stays as fixed.
+    pub fn require_row(&mut self, grid: Option<&Name>, row: usize, size: i32) {
+        let least = self.grid(grid).rows.entry(row).or_insert(0);
+        *least = (*least).max(size);
+    }
+
     /// Raises the least size of a box.
     pub fn require_box(&mut self, name: &Name, width: i32, height: i32) {
         let size = self.boxes.entry(name.clone()).or_insert((0, 0));
@@ -74,6 +82,9 @@ impl Demand {
             }
             for (&row, &size) in &of.row_gaps {
                 self.require_row_gap(key.as_ref(), row, size);
+            }
+            for (&row, &size) in &of.rows {
+                self.require_row(key.as_ref(), row, size);
             }
             self.require_lanes(key.as_ref(), of.lanes);
         }

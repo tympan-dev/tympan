@@ -1,0 +1,442 @@
+//! The drawing plan ([plan RFC]): what is refused, what is never left out, the schema, the
+//! committed plans, and the numbers that are not painted, held to the scene that was checked.
+//! That the painted ones are right is tested in `tests/audit`.
+//!
+//! [plan RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-drawing-plan.md
+
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+use tympan_engine::{Options, Outcome, Want, report, run, run_with};
+use tympan_model::chart::DataFiles;
+
+#[path = "report_schema_support/mod.rs"]
+mod support;
+use support::{validate, validate_with};
+
+const SCHEMA: &str = include_str!("../../../schema/plan-v1-draft.json");
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The files beside a figure.
+struct Beside(PathBuf);
+
+impl DataFiles for Beside {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.0.join(path)).ok()
+    }
+
+    fn kit(&self, directory: &str) -> Result<(), String> {
+        let found = self.0.join(directory).is_dir();
+        found.then_some(()).ok_or_else(|| "no such kit".to_owned())
+    }
+
+    fn kit_file(&self, directory: &str, path: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.0.join(directory).join(path)).ok()
+    }
+}
+
+/// Every figure under a directory of the repository.
+fn figures(under: &Path, found: &mut Vec<PathBuf>) {
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(under)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            figures(&path, found);
+        } else if path.extension().is_some_and(|e| e == "toml") {
+            found.push(path);
+        }
+    }
+}
+
+fn planned(path: &Path, theme: &str) -> Outcome {
+    let source = std::fs::read(path).unwrap();
+    let name = path.strip_prefix(root()).unwrap().display().to_string();
+    let options = Options {
+        theme,
+        want: Want::Plan,
+        geometry: true,
+    };
+    let data = Beside(path.parent().unwrap().to_path_buf());
+    run_with(&name, &source, None, &data, &options)
+}
+
+fn of(source: &str) -> (Outcome, Value) {
+    let options = Options {
+        theme: "",
+        want: Want::Plan,
+        geometry: false,
+    };
+    let outcome = run("figure.toml", source.as_bytes(), None, &options);
+    let printed = report::encode(&outcome.report);
+    let mut value: Value = serde_json::from_slice(&printed).unwrap();
+    (outcome, value["plan"].take())
+}
+
+fn number(at: &Value, key: &str) -> f64 {
+    at[key].as_f64().unwrap()
+}
+
+fn sides(r: &Value) -> [f64; 4] {
+    let (x, y) = (number(r, "x"), number(r, "y"));
+    [x, y, x + number(r, "width"), y + number(r, "height")]
+}
+
+/// Whether the first holds the second, by less than an eighth of a unit on each side.
+fn just_holds(outer: [f64; 4], inner: [f64; 4]) -> bool {
+    let over = [
+        inner[0] - outer[0],
+        inner[1] - outer[1],
+        outer[2] - inner[2],
+        outer[3] - inner[3],
+    ];
+    over.iter().all(|o| (0.0..0.125).contains(o))
+}
+
+/// Rooms and ink against the items the checker judged, and everything it judged in a step.
+fn is_of_the_scene(printed: &Value) {
+    let plan = &printed["plan"];
+    let items = printed["geometry"]["items"].as_array().unwrap();
+    let mut told: Vec<&str> = Vec::new();
+    for step in plan["steps"].as_array().unwrap() {
+        told.push(step["id"].as_str().unwrap());
+        for text in step["text"].as_array().into_iter().flatten() {
+            let id = text["id"].as_str().unwrap();
+            told.push(id);
+            let item = items.iter().find(|i| i["id"] == id).unwrap();
+            let (ink, slot) = (sides(&item["rect"]), sides(&item["slot"]));
+            let room = [
+                ink[0].min(slot[0]),
+                ink[1].min(slot[1]),
+                ink[2].max(slot[2]),
+                ink[3].max(slot[3]),
+            ];
+            assert!(just_holds(sides(&text["ink"]), ink), "{id}");
+            assert!(just_holds(room, sides(&text["room"])), "{id}");
+        }
+        for end in ["from", "to"] {
+            if !step[end]["head"].is_null() {
+                told.push(step["id"].as_str().unwrap());
+            }
+        }
+    }
+    for item in items {
+        let id = item["id"].as_str().unwrap();
+        let id = id.strip_suffix(".mark").unwrap_or(id);
+        // A text of nothing but spaces is not painted.
+        let drawn = item["role"] != "label" || number(&item["rect"], "width") > 0.0;
+        assert!(told.contains(&id) || !drawn, "{id} is in no step");
+    }
+}
+
+#[test]
+fn every_figure_has_a_plan_or_is_refused_by_name() {
+    let mut paths = Vec::new();
+    for dir in [
+        "gallery/tympan",
+        "gallery/showcase",
+        "examples",
+        "crates/tympan-engine/tests/fixtures",
+        "crates/tympan-engine/tests/pinned_figures",
+    ] {
+        figures(&root().join(dir), &mut paths);
+    }
+    let (mut plans, mut charts) = (0, 0);
+    for path in &paths {
+        // Pictures are built from the plans of both themes in tests/audit.
+        let dark = path.starts_with(root().join("gallery/tympan"));
+        for theme in ["light", "dark"].into_iter().take(1 + usize::from(dark)) {
+            let name = path.display();
+            let outcome = planned(path, theme);
+            let text = String::from_utf8(report::encode(&outcome.report)).unwrap();
+            validate(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let printed: Value = serde_json::from_str(&text).unwrap();
+            let plan = &printed["plan"];
+            assert_eq!(outcome.report.ok(), !plan.is_null(), "{name}");
+            if outcome.report.ok() {
+                validate_with(SCHEMA, &plan.to_string()).unwrap_or_else(|e| panic!("{name}: {e}"));
+                assert_eq!(plan["kit"]["theme"], theme);
+                is_of_the_scene(&printed);
+                plans += 1;
+                continue;
+            }
+            // It has no plan because it did not pass, or it passed and the plan is refused.
+            let source = std::fs::read(path).unwrap();
+            let options = Options {
+                theme,
+                want: Want::ReportOnly,
+                geometry: false,
+            };
+            let data = Beside(path.parent().unwrap().to_path_buf());
+            let plain = run_with("f.toml", &source, None, &data, &options).report;
+            let refused: Vec<_> = outcome
+                .report
+                .diagnostics()
+                .iter()
+                .filter(|d| d.code().to_string() == "X004")
+                .collect();
+            assert_eq!(refused.len(), usize::from(plain.ok()), "{name}");
+            if let Some(refused) = refused.first() {
+                let known = ["is a chart", "is a table"];
+                let of = known.iter().position(|k| refused.message.contains(k));
+                assert!(of.is_some(), "{name}: {}", refused.message);
+                charts += usize::from(of == Some(0));
+            }
+        }
+    }
+    println!("{plans} plans, {charts} charts refused");
+    assert!(plans >= 60 && charts >= 6, "{plans}, {charts}");
+}
+
+/// Plans as they are printed. To write them anew after a change that was meant:
+/// `UPDATE_PLANS=1 cargo test -p tympan-engine --test plan`.
+#[test]
+fn the_committed_plans_are_what_is_printed() {
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/plan_golden");
+    for (figure, theme) in [
+        ("gallery/tympan/02-library-return", "light"),
+        ("gallery/tympan/03-museum-ticket", "dark"),
+        ("gallery/tympan/07-book-loan-states", "light"),
+        ("gallery/tympan/10-ferry-terminal", "light"),
+        ("gallery/tympan/11-kayak-out", "light"),
+    ] {
+        let outcome = planned(&root().join(format!("{figure}.toml")), theme);
+        let text = String::from_utf8(report::encode(&outcome.report)).unwrap();
+        let (_, plan) = text.split_once("\n  \"plan\": ").unwrap();
+        let name = Path::new(figure).file_name().unwrap().to_string_lossy();
+        let file = golden.join(format!("{name}-{theme}.json"));
+        let plan = plan.strip_suffix("\n}\n").unwrap();
+        if std::env::var_os("UPDATE_PLANS").is_some() {
+            std::fs::create_dir_all(&golden).unwrap();
+            std::fs::write(&file, format!("{plan}\n")).unwrap();
+        }
+        let committed = std::fs::read_to_string(&file).unwrap();
+        assert!(committed.trim_end() == plan, "{name} in {theme} differs");
+    }
+}
+
+const LOAN: &str = r#"[figure]
+title = "A loan"
+areas = "desk shelf"
+[box.desk]
+label = "Desk"
+[box.shelf]
+label = "Shelf"
+[[edge]]
+from = "desk"
+to = "shelf"
+label = "sends back"
+"#;
+
+#[test]
+fn a_plan_is_there_only_when_asked_for_and_only_when_ok() {
+    let (outcome, plan) = of(LOAN);
+    assert!(outcome.report.ok() && plan["steps"].as_array().unwrap().len() == 4);
+    assert!(outcome.artifact.is_none());
+
+    // One that fails its checks, one that does not parse, and one of another kit.
+    for broken in [
+        LOAN.replace("label = \"Desk\"", "label = \"Desk\"\nwidth = 20"),
+        LOAN.replace("[figure]", "[figure"),
+        LOAN.replace("areas =", "kit = \"none\"\nareas ="),
+    ] {
+        let (outcome, plan) = of(&broken);
+        assert!(!outcome.report.ok() && plan.is_null());
+        assert_eq!(outcome.report.plan(), Some(None));
+        let codes = outcome.report.diagnostics().iter().map(|d| d.code());
+        assert!(!codes.map(|c| c.to_string()).any(|c| c == "X004"));
+    }
+
+    let options = Options {
+        theme: "",
+        want: Want::ReportOnly,
+        geometry: false,
+    };
+    let report = run("figure.toml", LOAN.as_bytes(), None, &options).report;
+    assert_eq!(report.plan(), None);
+    let text = String::from_utf8(report::encode(&report)).unwrap();
+    assert!(!text.contains("\"plan\""));
+}
+
+#[test]
+fn a_chart_is_refused_and_the_message_says_first_that_the_figure_passed() {
+    let source = std::fs::read_to_string(root().join("examples/bars.toml")).unwrap();
+    let (outcome, plan) = of(&source);
+    assert!(plan.is_null() && !outcome.report.ok());
+    let errors: Vec<_> = outcome
+        .report
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code().to_string() == "X004")
+        .collect();
+    let [refused] = errors.as_slice() else {
+        panic!("{errors:?}")
+    };
+    assert!(refused.message.starts_with("The figure passed its checks"));
+    assert_eq!(refused.subjects[0].id.as_deref(), Some("visits"));
+}
+
+#[test]
+fn a_table_is_refused_by_name() {
+    let source = LOAN.replace(
+        "label = \"Shelf\"",
+        "label = \"Shelf\"\ntable = \"\"\"\nid: integer PK\nplace: text\n\"\"\"",
+    );
+    let (outcome, plan) = of(&source);
+    assert!(plan.is_null() && !outcome.report.ok());
+    let errors: Vec<_> = outcome.report.diagnostics().iter().collect();
+    let [refused] = errors.as_slice() else {
+        panic!("{errors:?}")
+    };
+    assert_eq!(refused.code().to_string(), "X004");
+    assert_eq!(refused.subjects[0].id.as_deref(), Some("shelf"));
+    let message = &refused.message;
+    assert!(
+        message.starts_with("The figure passed its checks")
+            && message.contains("'shelf' is a table"),
+        "{message}"
+    );
+}
+
+/// One of everything whose place in a plan is a rule of its own.
+#[test]
+fn what_a_step_says_of_its_line_and_its_text() {
+    let (_, plan) = of(r#"[figure]
+math = true
+areas = """
+.    copy
+desk .
+.    loan
+"""
+[box.desk]
+label = "Front \"desk\"\n\nopen"
+note = "costs \\$5"
+symbol = "document"
+[box.copy]
+label = "Copy $x_1$"
+[box.loan]
+label = "Loan"
+[[edge]]
+id = "one"
+from = "desk"
+to = "copy"
+trunk = "out"
+from_port = "e"
+color = "jade"
+[[edge]]
+from = "desk"
+to = "loan"
+trunk = "out"
+from_port = "e"
+to_head = "none"
+color = "iris"
+"#);
+    let steps = plan["steps"].as_array().unwrap();
+    let step = |id: &str| steps.iter().find(|s| s["id"] == id).unwrap();
+    let desk = step("desk");
+    let label = &desk["text"][0];
+    assert_eq!(label["text"], "Front \u{201c}desk\u{201d}\n\nopen");
+    assert_eq!(label["written"], "Front \"desk\"\n\nopen");
+    assert_eq!(label["lines"].as_array().unwrap().len(), 2);
+    assert_eq!(label["align"], "start");
+    assert_eq!(desk["text"][1]["text"], "costs $5");
+    assert!(desk["text"][1]["svg"].is_null());
+    assert_eq!(step("desk.symbol")["parent"], "desk");
+
+    let formula = &step("copy")["text"][0];
+    assert_eq!(formula["text"], "Copy $x_1$");
+    assert!(formula["written"].is_null() && formula["svg"].is_string());
+
+    let (one, two) = (step("one"), step("edge[1]"));
+    assert_eq!(
+        (&one["positional"], &two["positional"]),
+        (&false.into(), &true.into())
+    );
+    assert_eq!(one["from"]["side"], "e");
+    assert_eq!(one["from"]["fraction"], serde_json::json!([1, 2]));
+    let shared = &one["shared"][0];
+    assert_eq!(shared["end"], "from");
+    assert_eq!(shared["with"], serde_json::json!(["edge[1]"]));
+    // The two colours part, so the stretch before has one of its own.
+    assert!(shared["until"].is_array() && shared["color"].is_string());
+    assert!(two["to"]["head"].is_null() && one["to"]["head"].is_object());
+    assert_eq!(plan["must_know"]["head"], serde_json::json!(["triangle"]));
+}
+
+/// Lines that leave one box as one share it without a `trunk` in the source.
+#[test]
+fn a_fork_is_shared_like_a_trunk() {
+    let (outcome, plan) = of(r#"[figure]
+areas = """
+.     desk   .
+shelf repair sale
+"""
+[box]
+desk = { label = "Desk" }
+shelf = { label = "Shelf" }
+repair = { label = "Repair", color = "jade" }
+sale = { label = "Sale" }
+[[edge]]
+from = "desk"
+to = "shelf"
+[[edge]]
+from = "desk"
+to = "repair"
+[[edge]]
+from = "desk"
+to = "sale"
+"#);
+    assert!(outcome.report.ok());
+    let steps = plan["steps"].as_array().unwrap();
+    let lines: Vec<_> = steps.iter().filter(|s| s["draw"] == "line").collect();
+    assert_eq!(lines.len(), 3);
+    for line in lines {
+        let shared = line["shared"].as_array().unwrap();
+        assert_eq!(shared.len(), 1);
+        assert_eq!(shared[0]["end"], "from");
+        assert_eq!(shared[0]["with"].as_array().unwrap().len(), 2);
+        assert!(shared[0]["until"].is_array() && shared[0]["color"].is_string());
+    }
+}
+
+#[test]
+fn exceptions_and_crossings_are_named() {
+    let (outcome, plan) = of(r#"[figure]
+areas = """
+a b
+c d
+"""
+[box]
+a = { label = "Ash" }
+b = { label = "Birch" }
+c = { label = "Cedar" }
+d = { label = "Dogwood", offset = [-60, 0] }
+[[edge]]
+from = "a"
+to = "b"
+[[allow]]
+code = "G003"
+items = ["c", "d"]
+reason = "they stand together"
+"#);
+    let codes: Vec<_> = outcome.report.diagnostics().iter().collect();
+    assert!(outcome.report.ok(), "{codes:?}");
+    assert_eq!(
+        plan["checked"]["allowed"],
+        serde_json::json!([{ "rule": "G003", "ids": ["c", "d"], "reason": "they stand together" }])
+    );
+    let crossing = std::fs::read_to_string(root().join("gallery/tympan/10-ferry-terminal.toml"));
+    let (outcome, plan) = of(&crossing.unwrap());
+    let warned = outcome.report.diagnostics().iter();
+    let warned = warned.filter(|d| d.code().to_string() == "W001").count();
+    let crossings = plan["checked"]["crossings"].as_array().unwrap();
+    assert_eq!(crossings.is_empty(), warned == 0);
+    for crossing in crossings {
+        assert!(!crossing["at"].as_array().unwrap().is_empty());
+    }
+}

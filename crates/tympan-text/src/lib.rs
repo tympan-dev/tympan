@@ -40,6 +40,12 @@ use crate::figures::Figures;
 use crate::marks::Set;
 use crate::outline::Bounds;
 
+/// The family a font file says it is of: the name that takes in all its weights, where it has one.
+#[must_use]
+pub fn family(bytes: &[u8]) -> Option<String> {
+    face::family(bytes)
+}
+
 /// The fonts of one kit, ready to measure and to outline.
 #[derive(Clone)]
 pub struct Fonts {
