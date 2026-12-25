@@ -22,6 +22,9 @@ use tympan_text::Fonts;
 
 type Built<T> = Result<T, String>;
 
+/// Writes the source of the figure of a number.
+type Maker = fn(u64) -> Vec<u8>;
+
 /// The committed figures that pass: of the corpus and the showcase.
 fn committed() -> Vec<(String, Vec<u8>)> {
     let mut found = passing();
@@ -865,11 +868,12 @@ fn a_picture_built_from_the_plan_alone_is_the_picture() {
         }
     }
     let count = crate::support::setting("AUDIT_PLANS", 1500) as usize;
-    let borders = |i| bordered(&generate::tabled(327, i));
-    let makers: [(&str, &(dyn Fn(u64) -> Vec<u8> + Sync)); 3] = [
-        ("plain", &|i| generate::numbered(282, i).into_bytes()),
-        ("with tables", &|i| generate::tabled(327, i).into_bytes()),
-        ("with broken borders", &borders),
+    let makers: [(&str, Maker); 3] = [
+        ("plain", |i| generate::numbered(282, i).into_bytes()),
+        ("with tables", |i| generate::tabled(327, i).into_bytes()),
+        ("with broken borders", |i| {
+            bordered(&generate::tabled(327, i))
+        }),
     ];
     for (what, make) in makers {
         let found = parallel(count, |i| {
