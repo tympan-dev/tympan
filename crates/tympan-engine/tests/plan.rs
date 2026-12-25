@@ -199,7 +199,7 @@ fn every_figure_has_a_plan_or_is_refused_by_name() {
                 .collect();
             assert_eq!(refused.len(), usize::from(plain.ok()), "{name}");
             if let Some(refused) = refused.first() {
-                let known = ["is a chart", "a sequence is"];
+                let known = ["is a chart", "is a timeline", "a sequence is"];
                 let of = known.iter().position(|k| refused.message.contains(k));
                 assert!(of.is_some(), "{name}: {}", refused.message);
                 charts += usize::from(of == Some(0));
@@ -288,7 +288,34 @@ fn a_plan_is_there_only_when_asked_for_and_only_when_ok() {
 #[test]
 fn a_chart_is_refused_and_the_message_says_first_that_the_figure_passed() {
     let source = std::fs::read_to_string(root().join("examples/bars.toml")).unwrap();
-    let (outcome, plan) = of(&source);
+    refused_by_name(&source, "visits", "'visits' is a chart");
+}
+
+#[test]
+fn a_timeline_is_refused_by_name() {
+    let source = r#"[figure]
+alt = "A loaf is mixed and then baked."
+[chart.loaf]
+kind = "timeline"
+lanes = ["Bakers"]
+spans = [
+  { id = "mix", lane = "Bakers", label = "Mix", from = 2027-03-01, to = 2027-03-09 },
+  { id = "bake", lane = "Bakers", label = "Bake", from = 2027-03-10, to = 2027-03-20 },
+]
+"#;
+    refused_by_name(source, "loaf", "'loaf' is a timeline");
+}
+
+/// The figure passes, and a plan of it is X004 and nothing else.
+fn refused_by_name(source: &str, id: &str, said: &str) {
+    let options = Options {
+        theme: "",
+        want: Want::ReportOnly,
+        geometry: false,
+    };
+    let plain = run("figure.toml", source.as_bytes(), None, &options).report;
+    assert!(plain.ok(), "{:?}", plain.diagnostics());
+    let (outcome, plan) = of(source);
     assert!(plan.is_null() && !outcome.report.ok());
     let errors: Vec<_> = outcome
         .report
@@ -300,7 +327,8 @@ fn a_chart_is_refused_and_the_message_says_first_that_the_figure_passed() {
         panic!("{errors:?}")
     };
     assert!(refused.message.starts_with("The figure passed its checks"));
-    assert_eq!(refused.subjects[0].id.as_deref(), Some("visits"));
+    assert!(refused.message.contains(said), "{}", refused.message);
+    assert_eq!(refused.subjects[0].id.as_deref(), Some(id));
 }
 
 const MEMBERS: &str = r#"[figure]

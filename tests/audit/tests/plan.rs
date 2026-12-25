@@ -841,7 +841,8 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
             .collect();
         let refused = run.report.plan() == Some(None)
             && said.iter().any(|s| {
-                s.starts_with("X004") && (s.contains("is a chart") || s.contains("a sequence is"))
+                let known = ["is a chart", "is a timeline", "a sequence is"];
+                s.starts_with("X004") && known.iter().any(|k| s.contains(k))
             });
         return (!refused).then(|| Err(format!("no plan and no refusal: {said:?}")));
     }

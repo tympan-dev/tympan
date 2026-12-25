@@ -59,19 +59,22 @@ pub(crate) fn build(
     if figure.sequence().is_some() {
         return Err(Box::new(refusal("a sequence is")));
     }
-    if let Some(chart) = figure.chart() {
+    let chart = figure.chart().map(|c| (&c.name, c.span, "a chart"));
+    let timeline = figure.timeline();
+    let timeline = timeline.map(|t| (&t.name, t.span, "a timeline"));
+    if let Some((name, span, kind)) = chart.or(timeline) {
         let mut diagnostic = Diagnostic::new(
             Code::X004,
             format!(
-                "The figure passed its checks, but it has no drawing plan: '{}' is a chart, \
+                "The figure passed its checks, but it has no drawing plan: '{}' is {kind}, \
                  which an app shows as a picture. Write that with tympan render.",
-                chart.name.value
+                name.value
             ),
         );
-        let item = ItemRef::Box(chart.name.value.clone());
+        let item = ItemRef::Box(name.value.clone());
         diagnostic
             .subjects
-            .push(figure.subject(Some(&item), "chart", chart.span));
+            .push(figure.subject(Some(&item), "chart", span));
         return Err(Box::new(diagnostic));
     }
     let builder = Builder {

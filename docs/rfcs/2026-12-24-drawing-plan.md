@@ -48,7 +48,7 @@ This RFC decides `--plan`. It outlines [the way back](#the-way-back), which gets
 - **`plan` is `null` unless the report is `ok`.** There is no plan of a figure with an error.
 - **What has no plan is refused by name**, never left out: the error X004 (exit status 1), whose
   message says what the figure holds that a plan cannot, and what to do instead. The report is
-  then not `ok`, as when an export cannot be made (X001). Today that is a chart: a chart in
+  then not `ok`, as when an export cannot be made (X001). Today that is a chart or a timeline: a chart in
   another app is a picture, so the message says to render one. A sequence is refused
   the same way until it has a kind of step.
   Its message begins by saying that the figure passed its checks, so that nobody looks for a fault
