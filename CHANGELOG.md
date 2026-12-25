@@ -7,6 +7,12 @@ on Linux x86_64 only.
 
 ### Added
 
+- A box takes `border = "dashed"`, `"dotted"` or `"thick"`, whatever its shape, also a container or a
+  table: for what is planned, a looser grouping, or the one box that matters. Dashes are fitted to
+  each side, corners are solid, and a line never ends in a gap. A kit restates them or adds its own
+  in `[border.<name>]`; `--geometry` and the plan give the border. Figures without the key are drawn
+  as before, but the built-in kit has a new digest, so `tympan md check` asks for one `md render`
+  ([#321](https://github.com/tympan-dev/tympan/issues/321)).
 - An `[[allow]]` may name a warning: it is then listed under `excused` with its reason, no longer
   counts for `--deny-warnings`, and is A001 once the warning is gone. `items` names all the
   subjects of the warning, three for W003; a wrong number, or a warning that depends on a size

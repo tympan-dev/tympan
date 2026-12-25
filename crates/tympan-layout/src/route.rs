@@ -4554,7 +4554,7 @@ fn steer(
         let pen = plan.pen;
         let ends = [(&decl.from, &decl.from_port), (&decl.to, &decl.to_port)];
         let inset = |name: &Name| {
-            let style = measured.boxes.get(name).map(|b| b.style);
+            let style = measured.boxes.get(name).map(|b| &b.style);
             up_whole(style.map_or(0, |s| i64::from(s.radius.max(s.stroke)))).max(2 * UNIT)
         };
         // A port the figure places must be on its side, clear of the corners.

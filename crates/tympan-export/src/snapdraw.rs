@@ -27,6 +27,7 @@ use std::fmt;
 use tympan_kernel::geom::intersects;
 use tympan_kernel::snap::{Ratio, ratio, snap, snap_rect, snap_span, snap_width};
 use tympan_kernel::{Item, Role, Scene};
+use tympan_model::border::{Broken, join};
 use tympan_model::drawing::{Bend, Dash, Drawing, Op, OpKind, Stem, bends};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::head::{HeadKind, HeadSize};
@@ -185,6 +186,15 @@ impl Scale {
     /// A stroke's width: whole pixels, at least one.
     fn stroke(&self, width: i32) -> i32 {
         snap_width(width, &self.ratio).saturating_mul(PIXEL)
+    }
+
+    /// A dash and its gap: whole pixels each, at least one, with ends on pixel edges.
+    fn dash(&self, dash: Dash) -> Dash {
+        Dash {
+            on: self.stroke(dash.on),
+            off: self.stroke(dash.off),
+            grid: PIXEL,
+        }
     }
 
     /// A radius: whole pixels, at least one if there was one.
@@ -664,7 +674,7 @@ pub fn snapped(drawing: &Drawing, canvas_width: i32, pixels: i32) -> Result<Draw
     let plan = plan(drawing, &scale)?;
     let shifts = shifts(drawing, &scale);
     let baselines = baselines(drawing, &scale);
-    let ops = drawing
+    let mut ops: Vec<Op> = drawing
         .ops
         .iter()
         .enumerate()
@@ -674,6 +684,8 @@ pub fn snapped(drawing: &Drawing, canvas_width: i32, pixels: i32) -> Result<Draw
             kind: snapped_op(n, op, &plan, (&shifts, &baselines), &scale),
         })
         .collect();
+    // Lines end where they do on the grid.
+    join(&mut ops);
     Ok(Drawing {
         width: scale.edge(drawing.width),
         height: scale.edge(drawing.height),
@@ -820,6 +832,7 @@ fn snapped_op(
             radius,
             fill,
             stroke,
+            dash,
         } => OpKind::Rect {
             rect: scale.rect(*rect),
             radius: scale.radius(*radius),
@@ -828,6 +841,10 @@ fn snapped_op(
                 color: s.color,
                 width: scale.stroke(s.width),
             }),
+            dash: dash.as_ref().map(|b| Broken {
+                solid_to: b.solid_to.map(|y| scale.edge(y)),
+                ..Broken::new(scale.dash(b.dash))
+            }),
         },
         OpKind::Outline {
             rect,
@@ -835,6 +852,7 @@ fn snapped_op(
             unit,
             fill,
             stroke,
+            dash,
         } => OpKind::Outline {
             rect: scale.rect(*rect),
             shape: *shape,
@@ -844,6 +862,7 @@ fn snapped_op(
                 color: s.color,
                 width: scale.stroke(s.width),
             }),
+            dash: dash.as_ref().map(|b| Broken::new(scale.dash(b.dash))),
         },
         OpKind::Route {
             points,
@@ -863,11 +882,7 @@ fn snapped_op(
                 width: line.map_or_else(|| scale.stroke(*width), |l| l.width),
                 color: *color,
                 // Dashes and gaps are whole pixels, and at least one.
-                dash: dash.map(|d| Dash {
-                    on: scale.stroke(d.on),
-                    off: scale.stroke(d.off),
-                    grid: PIXEL,
-                }),
+                dash: dash.map(|d| scale.dash(d)),
                 // On a pixel edge along the line, and on the line across it.
                 stem: stem.map(|stem| Stem {
                     until: line.map_or_else(

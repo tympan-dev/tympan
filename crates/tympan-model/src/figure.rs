@@ -284,6 +284,8 @@ pub struct BoxDecl {
     pub color: Option<Located<Name>>,
     /// A kit box style.
     pub style: Option<Located<Name>>,
+    /// A border of the kit.
+    pub border: Option<Located<Name>>,
     /// A kit text role for the label.
     pub text: Option<Located<Name>>,
     /// Present exactly when the box has `areas`.
@@ -315,6 +317,7 @@ impl BoxDecl {
             symbol: None,
             color: None,
             style: None,
+            border: None,
             text: None,
             container: None,
             table: None,

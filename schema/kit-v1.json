@@ -155,6 +155,27 @@
         "additionalProperties": false
       }
     },
+    "border": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "stroke": {
+            "description": "Scene units, a multiple of 0.125",
+            "type": "number"
+          },
+          "dash": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "edge": {
       "type": "object",
       "additionalProperties": {

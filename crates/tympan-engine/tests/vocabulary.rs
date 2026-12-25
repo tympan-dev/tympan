@@ -3,7 +3,11 @@
 
 use tympan_engine::{Options, Want, run};
 
-const FIGURES: [(&str, &str); 9] = [
+const FIGURES: [(&str, &str); 10] = [
+    (
+        "borders",
+        include_str!("../../../examples/vocabulary/borders.toml"),
+    ),
     (
         "shapes",
         include_str!("../../../examples/vocabulary/shapes.toml"),

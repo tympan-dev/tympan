@@ -134,6 +134,7 @@ fn color(n: u8) -> ColorRole {
 
 pub fn kit_parts() -> KitParts {
     let plain = BoxStyle {
+        dash: None,
         shape: Default::default(),
         radius: 8 * U,
         stroke: U,
@@ -147,6 +148,7 @@ pub fn kit_parts() -> KitParts {
         heading_gap: 0,
     };
     let container = BoxStyle {
+        dash: None,
         shape: Default::default(),
         padding: all_round(20 * U),
         heading_gap: 10 * U,
@@ -189,6 +191,7 @@ pub fn kit_parts() -> KitParts {
         edge: style(12, 16),
     };
     KitParts {
+        borders: BTreeMap::new(),
         min_px: 8 * 1024,
         name: "test".to_owned(),
         theme: "light".to_owned(),

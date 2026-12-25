@@ -89,6 +89,7 @@ The id is a name (S005).
 | `symbol` | name of a kit symbol | none | Drawn beside the label: `store`, `queue`, `service`, `document`, `screen` |
 | `shape` | `"circle"`, `"cloud"`, `"cylinder"`, `"diamond"`, `"document"`, `"hexagon"`, `"oval"`, `"person"`, `"pill"`, `"queue"`, `"rectangle"` | `"rectangle"` | The outline; not with `style` or on a container |
 | `style` | name of a kit box style | `plain` or `container` | How it is drawn |
+| `border` | name of a kit border: `"dashed"`, `"dotted"`, `"thick"` | the style's own | Its border; see below |
 | `text` | name of a kit text role | `box` | The type of its label |
 | `width`, `height` | size above 0 | fit | A size, which may be too small (G004); see below for diamonds and ovals |
 | `min_width`, `min_height` | size | none | At least this; not above `width`, `height` |
@@ -101,6 +102,14 @@ than the widest of them was, the height goes up until none is. A stated `height`
 others take it if each can hold its words at it within that quarter and no two stated heights
 differ; otherwise they go by the rule among themselves. A stated `width` is kept, and the one
 height goes up until that box holds its words at it.
+
+A `border` goes on any box: of any `shape`, with a `style`, a container, a `table`. By habit a dashed
+box is planned or outside the system, a dotted one a looser grouping, and a thick one the box that
+matters. It is inside the box, in the box's line colour; a thick one makes the box larger, so that
+the words keep their room. Dashes are fitted: every corner is solid and every straight side begins
+and ends with a dash, a whole number of them goes round a curve, and where a line ends the gap is
+closed. Round the heading of a table it is solid, and dashed beside and under the rows. A word the
+kit lacks is K003.
 
 A box with `areas` is a **container**. It takes the grid keys of `[figure]` (`areas`, `columns`,
 `rows`, `gap`, `column_gap`, `row_gap`, `padding`) and `heading`: `"nw"`, `"n"`, `"ne"`,

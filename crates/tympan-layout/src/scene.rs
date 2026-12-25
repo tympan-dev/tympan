@@ -170,7 +170,7 @@ pub(crate) fn boxes<'a>(
                 continue;
             }
             out.ops
-                .push(draw::frame(index, frame.rect, b.style, b.color));
+                .push(draw::frame(index, frame.rect, &b.style, b.color));
             contents(measured, b, frame, index, &mut out);
         }
     }
