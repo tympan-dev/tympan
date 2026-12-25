@@ -119,6 +119,14 @@ defined at the top of [`Route.lean`](../../proofs/Proofs/Route.lean) over items 
 without reference to the code; the theorems that relate each to the kernel's predicate say the
 predicate is exact.
 
+`SharedTrunk` excuses two items only where the two edges ask for one trunk and the items are on
+one line. A segment is excused where it is on the run counted from an end the edges share (the
+same box): the legs the two have in common, one for one from that end, then on the next leg one
+edge running within the other. The first leg has to be at one port. A corner is judged by the
+segments it stands on. A head lies on a segment of the other edge only where both arrive at that
+port, or where the other edge has the same head there. Nothing after the two part is excused, and
+edges with a box and a trunk name in common but different ports are not excused at all.
+
 A stroke's ink is the square of its half width swept along its segment, at rational
 coordinates. `stroke_meets_iff` says the predicate is exact for that shape: it is `true` exactly
 when the label's rectangle has area and some such point is within the gap.
