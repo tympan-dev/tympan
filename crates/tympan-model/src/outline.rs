@@ -8,6 +8,7 @@
 
 use tympan_kernel::Rect;
 
+use crate::border::{Broken, along};
 use crate::cloud;
 use crate::geom::{Insets, PathCommand, Point};
 use crate::kit::{Paint, Rgb8, Shape, Stroke};
@@ -163,7 +164,7 @@ fn diagonal(w: i64, h: i64) -> i64 {
 
 /// A quarter of an ellipse from `from` to `to` as one cubic curve, both its controls towards
 /// `corner`.
-fn quarter(from: (i64, i64), corner: (i64, i64), to: (i64, i64)) -> PathCommand {
+pub(crate) fn quarter(from: (i64, i64), corner: (i64, i64), to: (i64, i64)) -> PathCommand {
     // 0.5523 of the way, which is 9049 in 16384.
     let towards = |a: i64, c: i64| plus(a, less(c, a).saturating_mul(9049) >> 14);
     PathCommand::CubicTo(
@@ -381,6 +382,30 @@ impl BoxShape {
             }
             Span::Nothing => false,
         }
+    }
+
+    /// As [`BoxShape::paint`], with a border that may be dashed: the inside reaches to `rect`, so
+    /// that a gap shows it, and the dashes are painted over it with butt ends and round joins.
+    #[must_use]
+    pub fn painted(
+        self,
+        rect: Rect,
+        unit: i32,
+        fill: Rgb8,
+        stroke: Option<Stroke<Rgb8>>,
+        dash: Option<&Broken>,
+    ) -> Vec<Shape<Rgb8>> {
+        let whole = self.paint(rect, unit, fill, stroke);
+        let Some(broken) = dash.filter(|_| stroke.is_some()) else {
+            return whole;
+        };
+        let mut shapes = self.paint(rect, unit, fill, None);
+        shapes.extend(whole.into_iter().map(|shape| Shape {
+            path: along(&shape.path, broken),
+            fill: None,
+            stroke: shape.stroke,
+        }));
+        shapes
     }
 
     /// The paths that draw the shape in `rect`: its inside and border, both inside `rect`, and

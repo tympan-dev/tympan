@@ -2259,6 +2259,13 @@ fn around(
             continue;
         }
         let [a, b] = at;
+        ground.heads = [
+            (on(from, way.leave, a), way.leave, pen.tail_length),
+            (on(to, way.enter, b), way.enter, pen.head_length),
+        ]
+        .into_iter()
+        .filter_map(|(port, side, length)| head_zone(port, side, length, pen, clear))
+        .collect();
         let found = ground
             .route(
                 (on(from, way.leave, a), way.leave, stubs.0),
@@ -2286,6 +2293,29 @@ fn around(
             *slot = Some(found);
         }
     }
+}
+
+/// What a head covers beside the line it ends, where that is more than a route keeps from the
+/// box it ends on: a leg of the same edge that turned there would lie under it.
+fn head_zone(
+    (x, y): (i64, i64),
+    side: Side,
+    length: i64,
+    pen: Pen,
+    clear: i64,
+) -> Option<(i64, i64, i64, i64)> {
+    let across = up_whole(add(half(pen.head_width), pen.width));
+    if length <= 0 || across <= clear {
+        return None;
+    }
+    let (left, right) = (sub(x, across), add(x, across));
+    let (top, bottom) = (sub(y, across), add(y, across));
+    Some(match side {
+        Side::N => (left, sub(y, length), right, y),
+        Side::E => (x, top, add(x, length), bottom),
+        Side::S => (left, y, right, add(y, length)),
+        Side::W => (sub(x, length), top, x, bottom),
+    })
 }
 
 /// How far a self-loop reaches out of its box: up or down with its label, or sideways.
@@ -4554,7 +4584,7 @@ fn steer(
         let pen = plan.pen;
         let ends = [(&decl.from, &decl.from_port), (&decl.to, &decl.to_port)];
         let inset = |name: &Name| {
-            let style = measured.boxes.get(name).map(|b| b.style);
+            let style = measured.boxes.get(name).map(|b| &b.style);
             up_whole(style.map_or(0, |s| i64::from(s.radius.max(s.stroke)))).max(2 * UNIT)
         };
         // A port the figure places must be on its side, clear of the corners.

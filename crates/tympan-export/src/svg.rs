@@ -24,6 +24,7 @@ use std::fmt;
 
 use tympan_kernel::fit;
 use tympan_kernel::geom::{height, width};
+use tympan_model::border::dashed;
 use tympan_model::drawing::{
     Bend, Drawing, Op, OpKind, Stretch, area_outline, bends, dashes, parted,
 };
@@ -230,7 +231,14 @@ impl Writer<'_> {
                 radius,
                 fill,
                 stroke,
-            } => self.rect(*rect, *radius, *fill, *stroke),
+                dash,
+            } => match dashed(*rect, *radius, *stroke, dash.as_ref()) {
+                None => self.rect(*rect, *radius, *fill, *stroke),
+                Some(dashes) => {
+                    self.rect(*rect, *radius, *fill, None);
+                    self.symbol(Point { x: 0, y: 0 }, &[dashes], "");
+                }
+            },
             OpKind::Route {
                 points,
                 radius,
@@ -325,8 +333,9 @@ impl Writer<'_> {
                 unit,
                 fill,
                 stroke,
+                dash,
             } => {
-                let shapes = shape.paint(*rect, *unit, *fill, *stroke);
+                let shapes = shape.painted(*rect, *unit, *fill, *stroke, dash.as_ref());
                 // Round, so that a sharp corner inks no further than half the border.
                 let joins = " stroke-linejoin=\"round\"";
                 self.symbol(Point { x: 0, y: 0 }, &shapes, joins);

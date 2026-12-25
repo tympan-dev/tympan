@@ -264,6 +264,9 @@ pub struct Border {
     pub color: String,
     /// Its width.
     pub width: Units,
+    /// Dash and gap, before they are fitted to the sides; absent where it is solid.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dash: Option<[Units; 2]>,
 }
 
 /// A symbol.

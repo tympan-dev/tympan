@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use tympan_export::{artwork, hex_color, outline_data};
 use tympan_kernel::{INK_GAP, Item, Rect, Role};
 use tympan_kit::font_digest;
+use tympan_model::border::Broken;
 use tympan_model::diag::{Bounds, Code, Diagnostic, KitInfo, Units};
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::figure::{Figure, Heading};
@@ -178,13 +179,14 @@ impl Builder<'_> {
                     radius,
                     fill,
                     stroke,
+                    dash,
                 },
                 ItemRef::Box(name),
             ) => {
                 let least = width(*rect).min(height(*rect));
                 let radius = (*radius).min(least >> 1).max(0);
                 let shape = (BoxShape::Rectangle, Some(Units(radius)), None);
-                self.frame(name, *rect, shape, *fill, *stroke)?;
+                self.frame(name, *rect, shape, *fill, (*stroke, dash.as_ref()))?;
                 Some(1)
             }
             (
@@ -193,12 +195,14 @@ impl Builder<'_> {
                     shape,
                     fill,
                     stroke,
+                    dash,
                     ..
                 },
                 ItemRef::Box(name),
             ) => {
                 let svg = self.art(std::slice::from_ref(op), *rect, 0)?;
-                self.frame(name, *rect, (*shape, None, Some(svg)), Some(*fill), *stroke)?;
+                let shape = (*shape, None, Some(svg));
+                self.frame(name, *rect, shape, Some(*fill), (*stroke, dash.as_ref()))?;
                 Some(1)
             }
             (OpKind::Symbol { origin, .. }, ItemRef::Box(name)) => {
@@ -258,7 +262,7 @@ impl Builder<'_> {
         rect: Rect,
         (shape, radius, svg): (BoxShape, Option<Units>, Option<String>),
         fill: Option<Rgb8>,
-        stroke: Option<Stroke<Rgb8>>,
+        (stroke, dash): (Option<Stroke<Rgb8>>, Option<&Broken>),
     ) -> Option<()> {
         let decl = self.figure.box_named(name)?;
         let parent = self.figure.parent_of(name).cloned();
@@ -289,6 +293,7 @@ impl Builder<'_> {
             border: stroke.map(|s| Border {
                 color: hex_color(s.color),
                 width: Units(s.width),
+                dash: dash.map(|b| [Units(b.dash.on), Units(b.dash.off)]),
             }),
             heading: heading.map(corner),
             svg,

@@ -191,7 +191,7 @@ fn row(areas: &mut String, cells: &[String]) {
     areas.push('\n');
 }
 
-/// A figure that uses every colour, box style, text role, symbol and edge style of the kit.
+/// A figure that uses every colour, box style, border, text role, symbol and edge style of the kit.
 fn specimen(kit: &Kit) -> String {
     // Each box: its id and its keys.
     let mut boxes: Vec<(String, String)> = Vec::new();
@@ -211,6 +211,10 @@ fn specimen(kit: &Kit) -> String {
         .filter(|n| !matches!(n.as_str(), "plain" | "container"));
     for (n, name) in styles.enumerate() {
         add("s", n, format!("label = \"{name}\"\nstyle = \"{name}\"\n"));
+    }
+    for (n, name) in kit.border_names().enumerate() {
+        let keys = format!("label = \"{name}\"\nborder = \"{name}\"\n");
+        add("d", n, keys);
     }
     for (n, name) in kit.text_styles.keys().enumerate() {
         add("t", n, format!("label = \"{name}\"\ntext = \"{name}\"\n"));

@@ -534,6 +534,18 @@ fn stroked(d: &str, own: B, half: f64) -> B {
     ink
 }
 
+/// The dashes of a border: what holds their ink, and how wide they are.
+fn dashes(element: &str) -> (B, f64) {
+    let mut ink = B::NONE;
+    let mut width = 0.0;
+    for path in element.split("<path").skip(1) {
+        width = number(path, "stroke-width");
+        assert_eq!(attribute(path, "fill"), Some("none"), "{path}");
+        ink.union(outline_bounds(attribute(path, "d").expect("d")).grown(width / 2.0));
+    }
+    (ink, width)
+}
+
 fn symbol(element: &str) -> Shape {
     let origin = argument(
         attribute(element, "transform").expect("a transform"),
@@ -585,6 +597,24 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
     let mut shapes = Vec::new();
     for op in &drawing.ops {
         let shape = match &op.kind {
+            // An inside, if it has one, and the dashes over it.
+            OpKind::Rect {
+                fill,
+                dash: Some(_),
+                ..
+            } => {
+                let inside = fill.map(|_| body.next().expect("a dashed box"));
+                let (ink, border) = dashes(body.next().expect("its dashes"));
+                let radius = inside.and_then(|i| attribute(i, "rx"));
+                if let Some(inside) = inside.map(frame_of) {
+                    assert!(inside.holds(ink, 1.0 / 512.0), "{ink:?} outside {inside:?}");
+                }
+                Shape::Frame {
+                    rect: inside.map_or(ink, frame_of),
+                    border,
+                    radius: radius.map_or(0.0, |r| r.parse().expect("a radius")),
+                }
+            }
             OpKind::Rect { fill, stroke, .. } => {
                 let outer = body.next().expect("a box");
                 if outer.starts_with("<path") {
@@ -615,6 +645,27 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
                         border,
                         radius,
                     }
+                }
+            }
+            OpKind::Outline { dash: Some(_), .. } => {
+                let element = body.next().expect("a shaped box");
+                let (inside, over) = element.split_at(element.find("/>").expect("an outline") + 2);
+                let (ink, width) = dashes(over);
+                let Shape::Shaped {
+                    mut rect,
+                    outline,
+                    tips,
+                    ..
+                } = shaped(inside)
+                else {
+                    panic!("an outline")
+                };
+                rect.union(ink);
+                Shape::Shaped {
+                    rect,
+                    border: width,
+                    outline,
+                    tips,
                 }
             }
             OpKind::Outline { .. } => shaped(body.next().expect("a shaped box")),
