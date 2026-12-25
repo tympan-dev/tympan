@@ -251,6 +251,7 @@ A figure may be a chart instead of boxes: **line, bar, area and scatter charts**
 |---|---|
 | Sequence diagrams | `tympan guide sequence` |
 | Charts | `tympan guide charts` |
+| Timelines: a plan with dates, in lanes | `tympan guide timelines` |
 | Math | `tympan guide math` |
 | Drawing it in another app (`check --plan`) | `tympan guide plan` |
 | Trees and decisions | `tympan guide trees` |
