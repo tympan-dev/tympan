@@ -548,6 +548,26 @@ fn agrees(plan: &Value) -> Built<()> {
                 boxes.insert(word(&step["id"])?, own);
             }
         }
+        // Words without a box have no rectangle of their own: it is their room and the padding of
+        // the built-in kit.
+        if draw == "text" && id != "figure.title" {
+            let rooms = list(&step["text"]).iter().map(|text| rect(&text["room"]));
+            let rooms = rooms.collect::<Result<Vec<Rect>, _>>()?;
+            let all = rooms.into_iter().reduce(|a, b| Rect {
+                x0: a.x0.min(b.x0),
+                y0: a.y0.min(b.y0),
+                x1: a.x1.max(b.x1),
+                y1: a.y1.max(b.y1),
+            });
+            let all = all.ok_or("words without a word")?;
+            let own = Rect {
+                x0: all.x0 - 4 * 1024,
+                y0: all.y0 - 2 * 1024,
+                x1: all.x1 + 4 * 1024,
+                y1: all.y1 + 2 * 1024,
+            };
+            boxes.insert(id, own);
+        }
         if draw == "line" {
             line_agrees(step, &boxes)?;
             for end in ["from", "to"] {

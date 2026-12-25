@@ -61,6 +61,6 @@ values and that each index row agrees with its file.
 | [The drawing plan: how to draw a checked figure in another app](2026-12-24-drawing-plan.md) | 2026-12-24 | accepted | partial | [#280](https://github.com/tympan-dev/tympan/issues/280) |
 | [Accepting a warning, and a report that says what was excused](2026-12-25-accepted-warnings.md) | 2026-12-25 | accepted | complete | [#319](https://github.com/tympan-dev/tympan/issues/319) |
 | [An edge is named by its ends](2026-12-25-edge-ids.md) | 2026-12-25 | accepted | complete | [#318](https://github.com/tympan-dev/tympan/issues/318) |
-| [Box borders, and words without a box](2026-12-25-borders-and-words.md) | 2026-12-25 | accepted | in-progress | [#321](https://github.com/tympan-dev/tympan/issues/321) |
+| [Box borders, and words without a box](2026-12-25-borders-and-words.md) | 2026-12-25 | accepted | complete | [#321](https://github.com/tympan-dev/tympan/issues/321) |
 | [Timelines: spans and milestones in lanes on a time axis](2026-12-25-timelines.md) | 2026-12-25 | accepted | not-started | [#326](https://github.com/tympan-dev/tympan/issues/326) |
 | [Frames: a figure revealed in steps](2026-12-25-frames.md) | 2026-12-25 | accepted | not-started | [#89](https://github.com/tympan-dev/tympan/issues/89) |

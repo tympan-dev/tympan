@@ -287,6 +287,7 @@ pub(crate) fn shape(sink: &mut Sink, table: &Table<'_, '_>, decl: &mut BoxDecl) 
         });
     } else if value != BoxShape::Rectangle.name() {
         decl.style = Some(name);
+        decl.by_shape = true;
     }
 }
 
@@ -418,6 +419,23 @@ pub(crate) fn declared(
     decl.style = table.optional_name(sink, "style");
     shape(sink, table, &mut decl);
     decl.border = table.optional_name(sink, "border");
+    if decl.asks_words()
+        && decl.label.value.trim().is_empty()
+        && decl.note.as_ref().is_none_or(|n| n.value.trim().is_empty())
+        && decl.symbol.is_none()
+        && let Some(field) = table.get("label")
+    {
+        table.error(sink, Code::S013, &field, || {
+            "`shape = \"text\"` is only words, and this has none.".to_owned()
+        });
+    }
+    if decl.asks_words()
+        && let Some(field) = table.get("border")
+    {
+        table.error(sink, Code::S013, &field, || {
+            "`border` does not go with `shape = \"text\"`, which is only words.".to_owned()
+        });
+    }
     decl.text = table.optional_name(sink, "text");
     decl.width = table.optional_length(sink, "width", Least::Above0);
     decl.height = table.optional_length(sink, "height", Least::Above0);

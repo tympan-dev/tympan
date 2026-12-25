@@ -2119,6 +2119,10 @@ fn suggestions(
                 trial.set(&path, span, value)
             })
             .collect();
+        // A style that was a box before `text` was a shape stays one.
+        if diagnostic.code() == Code::K010 {
+            edits.extend(trial.add(&path, span.end(), "\"rectangle\"".to_owned()));
+        }
         if !choices.is_empty() {
             edits.extend(trial.remove(&path, span));
         }
