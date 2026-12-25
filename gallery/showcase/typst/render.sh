@@ -1,10 +1,10 @@
 #!/bin/sh
-# Draws the Typst counterparts of the showcase charts, 830 pixels wide, beside their sources.
+# Draws the Typst counterparts of the showcase figures, 830 pixels wide, beside their sources.
 #
 #   gallery/showcase/typst/render.sh            # all figures
 #   gallery/showcase/typst/render.sh tides ...
 #
-# Needs Typst 0.15.1, @preview/lilaq:0.6.0, and the static font instances that
+# Needs Typst 0.15.1, @preview/lilaq:0.6.0 (charts), @preview/chronos:0.3.0 (lending), and the static font instances that
 # gallery/render-baselines.sh writes on its first run.
 set -eu
 cd "$(dirname "$0")"

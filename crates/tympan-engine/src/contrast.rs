@@ -210,6 +210,7 @@ mod tests {
         // Over zero, which is at 50, and then under it.
         let ops = [Op {
             item: 0,
+            parts: false,
             kind: OpKind::Area {
                 upper: vec![at(0, 10), at(40, 10), at(60, 90), at(100, 90)],
                 lower: vec![at(0, 50), at(100, 50)],

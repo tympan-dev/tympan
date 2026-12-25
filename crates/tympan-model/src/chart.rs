@@ -18,6 +18,9 @@ pub const MAX_POINTS: usize = 20_000;
 pub const MAX_SERIES: usize = 8;
 /// With a panel a series, a chart takes more.
 pub const MAX_PANELS: usize = 16;
+/// The most ranges inside one another: each is a deeper tint, and with more of them two that are
+/// next to one another would look alike.
+pub const MAX_NESTED: usize = 3;
 /// The most bytes of one data file.
 pub const MAX_DATA_BYTES: usize = 8 << 20;
 /// The most significant digits of a number.
@@ -360,6 +363,8 @@ pub struct Ranged {
     pub high: Located<String>,
     /// Both ends at each row, the lower first; `None` where either is missing.
     pub rows: Vec<Option<(Number, Number)>>,
+    /// The narrowest other range that holds this one at every row, by its number.
+    pub inside: Option<usize>,
     /// Its name.
     pub label: Option<Located<String>>,
     /// A kit colour role.

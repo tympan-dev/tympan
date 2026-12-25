@@ -310,6 +310,7 @@ fn frame(kit: &Kit, b: &MeasuredBox<'_>, outer: Rect, item: usize, out: &mut Out
     let mut paint = |rect: Rect, radius: i32, fill: Option<Rgb8>, stroke: Option<Stroke<Rgb8>>| {
         out.ops.push(Op {
             item,
+            parts: false,
             kind: OpKind::Rect {
                 rect,
                 radius,

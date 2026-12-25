@@ -433,7 +433,9 @@ pub fn gif(
                 base.op(&op.kind, outlines)?;
             }
         }
-        for n in &step.lines {
+        // What is traced stays while the next line of the same step is.
+        for (place, n) in step.lines.iter().enumerate() {
+            let last = place.saturating_add(1) == step.lines.len();
             let Some((points, line_width)) = line(n) else {
                 continue;
             };
@@ -446,14 +448,23 @@ pub fn gif(
                 if let Some(op) = drawing_px.ops.get(*n) {
                     canvas.op(&op.kind, outlines)?;
                 }
+                // What the still paints over the line stays over it.
+                for op in drawing_px.ops.iter().skip(n.saturating_add(1)) {
+                    if matches!(op.kind, OpKind::Rect { .. }) {
+                        canvas.op(&op.kind, outlines)?;
+                    }
+                }
                 canvas.clip = None;
-                if shot == shots {
+                if shot < shots {
+                    film.shoot(&canvas, TRACE);
+                } else if last {
                     for op in step.heads.iter().filter_map(|h| drawing_px.ops.get(*h)) {
                         canvas.op(&op.kind, outlines)?;
                     }
                     film.shoot(&canvas, HELD);
                 } else {
                     film.shoot(&canvas, TRACE);
+                    base = canvas;
                 }
             }
         }

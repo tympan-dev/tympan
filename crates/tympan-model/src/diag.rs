@@ -229,6 +229,7 @@ codes! {
     W017 = Taste 17 "A straight line off the middle of a box.";
     W018 = Taste 18 "A line crowds words that are not its own.";
     W019 = Taste 19 "A total stacked on its own parts.";
+    W020 = Taste 20 "A range inside another, or round one, without a name.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -678,6 +679,29 @@ pub struct Artifact {
     /// For a file whose size is in pixels: what a reader of it gets.
     #[serde(flatten)]
     pub shown: Option<Shown>,
+    /// For a file drawn without its paper.
+    #[serde(flatten)]
+    pub left_out: Option<LeftOut>,
+}
+
+/// What an [`Artifact`] says of the paper that was left out of it ([export RFC, "Without the
+/// paper"]).
+///
+/// [export RFC, "Without the paper"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#without-the-paper
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct LeftOut {
+    /// What is under the figure.
+    pub paper: NoPaper,
+    /// The paper of its theme, as `#rrggbb`, which its colours and its contrast are for.
+    pub theme_paper: String,
+}
+
+/// That there is no paper.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+pub enum NoPaper {
+    /// The only word for it.
+    #[serde(rename = "none")]
+    None,
 }
 
 /// The sizes drawn in a file of a stated size in pixels, in its device pixels.

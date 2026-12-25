@@ -1025,6 +1025,12 @@
         },
         "route_px": {
           "type": "number"
+        },
+        "paper": {
+          "const": "none"
+        },
+        "theme_paper": {
+          "type": "string"
         }
       },
       "required": [

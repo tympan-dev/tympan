@@ -53,8 +53,9 @@ nothing, the geometry it was given breaks none of their rules, apart from what a
 names. Line, bar, area and scatter charts, with bands over a span of x, are drawn from data written
 in the figure or in a file (`tympan guide charts`). Colours of your own go in `[colors]`, and several figures can share a
 look of their own, a kit (`tympan guide kit`). With `math = true` a label may hold formulas
-(`tympan guide math`). There are no sequence diagrams or PDF yet, and Tympan does not arrange
-boxes for you.
+(`tympan guide math`). Sequence diagrams are written one message to a line, with replies, loops,
+alternatives and notes; activation bars follow from the replies (`tympan guide sequence`).
+There is no PDF yet, and Tympan does not arrange boxes for you.
 The order of work is in the [roadmap](https://github.com/tympan-dev/tympan/issues/103), and
 where Tympan stands beside D2 and Typst in [coverage](docs/spec/coverage.md). Website:
 <https://tympan-dev.github.io>.

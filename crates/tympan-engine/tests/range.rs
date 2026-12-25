@@ -4,10 +4,25 @@ mod report_schema_support;
 
 use report_schema_support::validate;
 use tympan_engine::{Options, Want, run};
+use tympan_model::chart::DataFiles;
 use tympan_model::drawing::{Op, OpKind};
+use tympan_model::figure::Figure;
 use tympan_model::geom::Point;
 use tympan_model::id::{ChartPart, ItemRef};
+use tympan_model::kit::Rgb8;
 use tympan_model::placed::Placed;
+
+const EXAMPLE: &str = include_str!("../../../examples/ranges.toml");
+const RIVER: &str = include_str!("../../../gallery/showcase/river.toml");
+
+/// The data beside [`RIVER`].
+struct River;
+
+impl DataFiles for River {
+    fn read(&self, _: &str) -> Option<Vec<u8>> {
+        Some(include_bytes!("../../../gallery/showcase/river.csv").to_vec())
+    }
+}
 
 /// A line of `v` with a range from `lo` to `hi`, and `keys` on the chart.
 fn figure(keys: &str, band: &str, [v, lo, hi]: [&str; 3]) -> String {
@@ -45,11 +60,14 @@ fn refused(source: &str, code: &str, said: &str) {
 }
 
 fn placed(source: &str) -> Placed {
-    let figure = tympan_source::parse("c.toml", source.as_bytes()).expect("parses");
+    draw(&tympan_source::parse("c.toml", source.as_bytes()).expect("parses"))
+}
+
+fn draw(figure: &Figure) -> Placed {
     let kit = tympan_kit::builtin("light").expect("a kit");
     let fonts = tympan_text::Fonts::new(&kit.fonts);
     let chart = figure.chart().expect("a chart");
-    tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed")
+    tympan_chart::place(figure, chart, &kit, &fonts).expect("placed")
 }
 
 fn areas(ops: &[Op]) -> Vec<(&[Point], &[Point])> {
@@ -212,20 +230,279 @@ fn a_range_that_cannot_be_drawn_is_refused_at_its_row() {
     );
 }
 
-/// Two ranges may meet, and may not lie over one another at a row or change places between two.
+/// The figure with a second range, `other` as its low ends and its high ones.
+fn with(other: &str, keys: &str) -> String {
+    let (low, high) = other.split_once('/').expect("two");
+    figure("", "", ["5, 5, 5", "1, 1, 1", "9, 9, 9"]).replace(
+        "\"hi\"] }]",
+        &format!("\"hi\"] }}, {{ y = [\"a\", \"b\"]{keys} }}]"),
+    ) + &format!("a = [{low}]\nb = [{high}]\n")
+}
+
+/// Two ranges may meet or lie one inside the other, and may not cross.
 #[test]
-fn ranges_that_would_hide_one_another_are_refused() {
-    let two = |other: &str| {
-        let (low, high) = other.split_once('/').expect("two");
-        figure("", "", ["5, 5, 5", "1, 1, 1", "4, 4, 4"])
-            .replace("\"hi\"] }]", "\"hi\"] }, { y = [\"a\", \"b\"] }]")
-            + &format!("a = [{low}]\nb = [{high}]\n")
+fn ranges_that_cross_are_refused_at_the_row() {
+    // Over the edge at one row; the wider at one row and the narrower at another; from inside to
+    // outside; past the other in a row where that has a gap.
+    refused(
+        &with("3, 5, 5/6, 10, 6", ""),
+        "S013",
+        "not inside the second",
+    );
+    refused(
+        &with("0, 3, 3/5, 6, 6", ""),
+        "S013",
+        "at row 1 of the inline data neither",
+    );
+    refused(
+        &with("3, 0, 3/6, 10, 6", ""),
+        "S013",
+        "nor the second inside the first at row 1",
+    );
+    refused(&with("10, 0, 0/12, 1, 1", ""), "S013", "at row 1");
+    let gap = with("3, 3, 3/6, 6, 6", "").replace("lo = [1, 1, 1]", "lo = [1, nan, 1]");
+    refused(&gap, "S013", "at row 2");
+    refused(
+        &with("1, 1, 1/9, 9, 9", ""),
+        "S013",
+        "the same at every row",
+    );
+    refused(
+        &with("3, 3, 3/6, 6, 6", ", color = \"red\""),
+        "S013",
+        "the same `color`",
+    );
+    for fine in [
+        "9, 10, 9/12, 12, 12",
+        "10, nan, 0/12, nan, 1",
+        "3, 1, 4/6, 9, 4",
+        "3, nan, 3/6, nan, 6",
+        "0, 1, 0/9, 9, 10",
+    ] {
+        let (ok, json) = report(&with(fine, ""), "");
+        assert!(ok, "{fine}: {json}");
+    }
+}
+
+/// `steps` ranges inside one another, written narrowest first, in one hue.
+fn fan(steps: usize, color: &str, name: &str) -> String {
+    let bands: Vec<String> = (0..steps)
+        .map(|n| {
+            let label = name.replace('#', &(n + 1).to_string());
+            format!("{{ y = [\"l{n}\", \"h{n}\"], color = \"{color}\"{label} }}")
+        })
+        .collect();
+    let mut source = format!(
+        "[figure]\ntitle = \"Frost\"\nalt = \"Frost.\"\n\n[chart.c]\nx = \"t\"\nseries = [{{ \
+         column = \"v\", color = \"{color}\" }}]\nbands = [{}]\n[chart.c.data]\nt = [1, 2, 3, 4]\n\
+         v = [50, 50, 52, 50]\n",
+        bands.join(", ")
+    );
+    for n in 0..steps {
+        let by = 10 * (n + 1);
+        source += &format!(
+            "l{n} = [50, {}, {}, {}]\nh{n} = [50, {}, {}, {}]\n",
+            50 - by,
+            48 - by,
+            49 - by,
+            50 + by,
+            53 + by,
+            52 + by
+        );
+    }
+    source
+}
+
+const STEP: &str = ", label = \"Step #\"";
+
+#[test]
+fn ranges_inside_one_another_are_painted_widest_first_each_deeper() {
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let blue = kit.colors.iter().find(|(n, _)| n.as_str() == "blue");
+    let blue = *blue.expect("blue").1;
+    for steps in 1..=3 {
+        let placed = placed(&fan(steps, "blue", STEP));
+        let ops = placed.drawing().ops.iter();
+        let fills: Vec<_> = ops
+            .filter_map(|op| match &op.kind {
+                OpKind::Area {
+                    upper, lower, fill, ..
+                } => Some((lower[1].y - upper[1].y, *fill)),
+                _ => None,
+            })
+            .collect();
+        assert!(fills.windows(2).all(|w| w[0].0 > w[1].0), "widest first");
+        let drawn: Vec<_> = fills.iter().map(|f| f.1).collect();
+        assert_eq!(drawn, tympan_chart::tints(kit.paper, blue, steps));
+    }
+    refused(&fan(4, "blue", STEP), "S016", "inside 3 other ranges");
+}
+
+/// The WCAG 2 contrast ratio.
+fn contrast(a: Rgb8, b: Rgb8) -> f64 {
+    let light = |c: Rgb8| {
+        let channel = |v: u8| {
+            let v = f64::from(v) / 255.0;
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                libm::pow((v + 0.055) / 1.055, 2.4)
+            }
+        };
+        0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b)
     };
-    refused(&two("3, 5, 5/6, 6, 6"), "S013", "would hide the other");
-    refused(&two("5, 0, 0/6, 1, 1"), "S013", "would hide the other");
-    for fine in ["4, 5, 4/6, 6, 6", "5, nan, 0/6, nan, 1"] {
-        let (ok, json) = report(&two(fine), "");
-        assert!(ok, "{json}");
+    let (a, b) = (light(a), light(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// `panel`, the faint grey of a panel's border, is no hue: its steps are hard to tell apart.
+#[test]
+fn quiet_text_reads_on_every_step_and_the_steps_are_apart() {
+    for theme in ["light", "dark"] {
+        let kit = tympan_kit::builtin(theme).expect("a kit");
+        for (name, hue) in &kit.colors {
+            for steps in 1..=3 {
+                let mut fills = vec![kit.paper];
+                fills.extend(tympan_chart::tints(kit.paper, *hue, steps));
+                for fill in &fills {
+                    for text in [kit.muted, hue.text] {
+                        let ratio = contrast(text, *fill);
+                        assert!(ratio >= 4.5, "{theme} {name}: {ratio}");
+                    }
+                }
+                for pair in fills.windows(2).filter(|_| name.as_str() != "panel") {
+                    let apart = tympan_chart::distance_to_the_eye(pair[0], pair[1]);
+                    assert!(apart >= 22, "{theme} {name}, {steps} steps: {apart}");
+                }
+            }
+        }
+    }
+}
+
+/// Every name is on the tint of its own range alone, or at the right with a leader to it.
+#[test]
+fn a_name_lies_across_no_edge_of_another_range() {
+    let long = ", label = \"The usual range, step #\"";
+    let mut inside = 0;
+    for source in [
+        fan(2, "blue", STEP),
+        fan(3, "blue", STEP),
+        fan(2, "jade", long),
+        fan(3, "jade", long),
+        RIVER.to_owned(),
+    ] {
+        let placed = if source == RIVER {
+            let figure = tympan_source::parse_with("c.toml", source.as_bytes(), &River);
+            draw(&figure.expect("parses"))
+        } else {
+            placed(&source)
+        };
+        let ops = &placed.drawing().ops;
+        let edges = areas(ops);
+        let end = edges[0].0.last().expect("a point").x;
+        for n in 0..edges.len() {
+            let name = rect(&placed, ChartPart::Band(n));
+            if name.x0 > end {
+                continue;
+            }
+            inside += 1;
+            for (upper, lower) in &edges {
+                for edge in [upper, lower] {
+                    for p in edge.windows(2) {
+                        // The edge at 33 places of the step from one row to the next.
+                        let at = |k: i32| p[0].x + (p[1].x - p[0].x) / 32 * k;
+                        let up = |k: i32| p[0].y + (p[1].y - p[0].y) / 32 * k;
+                        let on = |k: &i32| {
+                            (name.x0..=name.x1).contains(&at(*k))
+                                && (name.y0..=name.y1).contains(&up(*k))
+                        };
+                        assert!(!(0..=32).any(|k| on(&k)), "an edge through {name:?}");
+                    }
+                }
+            }
+            // Of the ranges its middle is in, its own is the narrowest.
+            let (x, y) = (name.x0.midpoint(name.x1), name.y0.midpoint(name.y1));
+            let holds = |(upper, lower): &&(&[Point], &[Point])| {
+                let i = upper.partition_point(|p| p.x < x).max(1);
+                let on = |e: &[Point]| {
+                    let (a, b) = (e[i - 1], e[i]);
+                    a.y + (b.y - a.y) / 64 * ((x - a.x) / ((b.x - a.x) / 64))
+                };
+                on(upper) < y && y < on(lower)
+            };
+            let around = edges.iter().filter(holds).count();
+            assert!(around >= 1);
+            let widest_first = edges.len() - n;
+            let own = if source == RIVER { n + 1 } else { widest_first };
+            assert_eq!(around, own, "the name of range {n}");
+        }
+    }
+    assert!(inside >= 3, "{inside} names in their ranges");
+}
+
+#[test]
+fn a_range_among_others_without_a_name_is_told() {
+    let (ok, json) = report(&fan(2, "blue", ""), "");
+    assert!(ok, "{json}");
+    assert_eq!(json.matches("\"code\": \"W020\"").count(), 2, "{json}");
+    assert!(json.contains("`l1` to `h1`"), "{json}");
+    for quiet in [
+        fan(1, "blue", ""),
+        fan(3, "blue", STEP),
+        with("9, 9, 9/12, 12, 12", ""),
+    ] {
+        let (ok, json) = report(&quiet, "");
+        assert!(ok && !json.contains("\"code\": \"W020\""), "{json}");
+    }
+}
+
+/// The names of ranges and of the line stand at the right in the order of what they point at.
+#[test]
+fn a_range_with_no_room_is_pointed_at_where_nothing_else_is() {
+    let source = RIVER;
+    let figure = tympan_source::parse_with("c.toml", source.as_bytes(), &River);
+    let placed = draw(&figure.expect("parses"));
+    let (outer, inner) = (
+        rect(&placed, ChartPart::Band(0)),
+        rect(&placed, ChartPart::Band(1)),
+    );
+    let line = rect(&placed, ChartPart::SeriesName(0));
+    assert!(outer.y1 < inner.y0 && inner.y1 < line.y0);
+    // Of three, each a little taller under the line than over it.
+    let placed = self::placed(EXAMPLE);
+    let rects = [0, 1, 2].map(|n| rect(&placed, ChartPart::Band(n)));
+    let line = rect(&placed, ChartPart::SeriesName(0));
+    assert!(rects.windows(2).all(|w| w[0].y1 < w[1].y0) && rects[2].y1 < line.y0);
+}
+
+fn golden(name: &str, theme: &str, want: Want) {
+    let options = Options {
+        theme,
+        want,
+        geometry: false,
+    };
+    let outcome = run("ranges.toml", EXAMPLE.as_bytes(), None, &options);
+    assert!(outcome.report.ok(), "{:?}", outcome.report);
+    let drawn = outcome.artifact.expect("a drawing");
+    let path = format!("{}/tests/chart_golden/{name}", env!("CARGO_MANIFEST_DIR"));
+    if std::env::var_os("BLESS").is_some() {
+        std::fs::write(&path, &drawn).expect("writes");
+    }
+    assert!(
+        std::fs::read(&path).expect("a golden") == drawn,
+        "{name} has changed"
+    );
+}
+
+#[test]
+fn golden_in_both_themes() {
+    let png = Want::Png {
+        width: None,
+        scale: 1,
+    };
+    for theme in ["light", "dark"] {
+        golden(&format!("ranges-{theme}.svg"), theme, Want::Svg);
+        golden(&format!("ranges-{theme}.png"), theme, png);
     }
 }
 
