@@ -2,7 +2,7 @@
 rfc: "2026-12-25-borders-and-words"
 title: "Box borders, and words without a box"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - claude
 created: 2026-12-25
@@ -113,9 +113,13 @@ style = "dashed"
   outline (an oval, the ends of a pill, a cylinder's rims) a whole number of dashes goes round.
 - **A line meets ink.** Where an edge ends on a dashed border, the gap it would end in is closed:
   the dashes on either side of it are joined. A line never points into a hole.
+- **Round the heading of a table** a dashed border is solid, down to the foot of the heading: gaps
+  on its solid fill look like damage. Beside and under the rows it is dashed.
 - **Colour** is the box's `line`, as now.
-- **A report** gives the border in `--geometry` and in the plan's step for the box (`"border":
-  { "stroke": 2.5, "dash": null }`), so a figure drawn again elsewhere keeps it.
+- **A report** gives the border of a box that names one in `--geometry` (`"border": { "stroke":
+  2.5, "dash": null }`). The plan's step for a box has a `border` already, with colour and width; a
+  dashed one adds `dash`. So a figure drawn again elsewhere keeps it, and no other report or plan
+  changes.
 
 **In a kit**, `[border.<name>]` is a new optional table. Both keys are optional.
 
@@ -250,3 +254,6 @@ look may change between releases.
   delegation the same day. Decided at acceptance: a key of its own, `border`, with the words an
   edge's `style` has; `thick` is the emphasis and a glow is declined; `shape = "text"` and not a
   caption key; a text box's lines follow its `align`; a line's end closes the gap it meets.
+- 2026-12-25: `border` built (#321). The plan keeps its names for a border, `color` and `width`, and
+  adds `dash` to a dashed one; `--geometry` gives a border only for a box that names one. So the
+  reports and plans of other figures stay as they were.

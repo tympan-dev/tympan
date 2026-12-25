@@ -948,6 +948,7 @@ most = [10, 20, 20, 20, 20]
                     radius,
                     fill: None,
                     stroke: None,
+                    dash: None,
                 },
             };
             let drawing = Drawing {
@@ -1008,6 +1009,7 @@ most = [10, 20, 20, 20, 20]
                             radius: 40 * 1024,
                             fill: None,
                             stroke: None,
+                            dash: None,
                         },
                     },
                     Op {
@@ -1024,6 +1026,7 @@ most = [10, 20, 20, 20, 20]
             radius: 0,
             fill: None,
             stroke: None,
+            dash: None,
         };
         assert_eq!(found(square), [(1, 0)]);
         for shape in [BoxShape::Pill, BoxShape::Oval, BoxShape::Person] {
@@ -1033,6 +1036,7 @@ most = [10, 20, 20, 20, 20]
                 unit: 1024,
                 fill: black,
                 stroke: None,
+                dash: None,
             };
             assert_eq!(found(outline), [], "{shape:?}");
         }

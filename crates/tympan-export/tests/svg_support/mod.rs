@@ -157,6 +157,7 @@ pub fn a_box() -> Op {
                 color: TEAL,
                 width: 1536,
             }),
+            dash: None,
         },
     }
 }

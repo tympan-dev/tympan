@@ -1,0 +1,83 @@
+[figure]
+title = "Water for the roof garden, today and next spring"
+alt = "Rain runs from the gutters through a leaf filter into one rain tank, which waters the herb and bean beds. A glasshouse with seedlings and a mist line is planned for next spring and will draw on the same tank. In dry weeks the street tap tops the tank up."
+target = { width_px = 830 }
+column_gap = 56
+areas = """
+gutters  filter  tank  beds
+.        tap     .     glass
+"""
+
+[box.gutters]
+label = "Gutters"
+note = "two roofs"
+color = "blue"
+
+[box.filter]
+label = "Leaf filter"
+color = "blue"
+
+[box.tank]
+label = "Rain tank"
+note = "1,200 litres"
+shape = "cylinder"
+color = "blue"
+border = "thick"
+
+[box.tap]
+label = "Street tap"
+note = "dry weeks only"
+border = "dotted"
+
+[box.beds]
+label = "Beds"
+color = "jade"
+areas = "herbs beans"
+column_gap = 24
+
+[box.herbs]
+label = "Herbs"
+color = "jade"
+
+[box.beans]
+label = "Beans"
+color = "jade"
+
+[box.glass]
+label = "Glasshouse, next spring"
+color = "orange"
+border = "dashed"
+areas = "seedlings mist"
+column_gap = 24
+
+[box.seedlings]
+label = "Seedlings"
+color = "orange"
+border = "dashed"
+
+[box.mist]
+label = "Mist line"
+color = "orange"
+border = "dashed"
+
+[[edge]]
+from = "gutters"
+to = "filter"
+
+[[edge]]
+from = "filter"
+to = "tank"
+
+[[edge]]
+from = "tap"
+to = "tank"
+style = "dotted"
+
+[[edge]]
+from = "tank"
+to = "beds"
+
+[[edge]]
+from = "tank"
+to = "glass"
+style = "dashed"

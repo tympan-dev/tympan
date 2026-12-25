@@ -33,9 +33,11 @@ pub(crate) fn crossed(figure: &Figure, kit: &Kit, placed: &Placed) -> Vec<Diagno
                 Some(name) => kit.box_style(name.value.as_str()),
                 None => Some(&kit.container),
             });
-            let least = own
-                .zip(style)
-                .and_then(|(padding, style)| padding.value.past_corner(style.radius, style.stroke));
+            let border = decl.and_then(|b| kit.border(b.border.as_ref()?.value.as_str()));
+            let least = own.zip(style).and_then(|(padding, style)| {
+                let stroke = border.and_then(|b| b.stroke).unwrap_or(style.stroke);
+                padding.value.past_corner(style.radius, stroke)
+            });
             let mut message =
                 format!("What '{name}' holds is drawn across the round corner of its border");
             match least {

@@ -157,6 +157,9 @@ pub struct BoxStyle {
     pub radius: i32,
     /// Border width, drawn inside the box; 0 for none.
     pub stroke: i32,
+    /// The dash and the gap of a border that is not solid: a box has them from its `border`, and
+    /// no style of a kit states them.
+    pub dash: Option<(i32, i32)>,
     /// Between the border and the content.
     pub padding: Insets,
     /// The colours of a box that names none; absent, the kit's neutral.
@@ -165,6 +168,29 @@ pub struct BoxStyle {
     pub heading_gap: i32,
     /// The outline; a container is a rectangle.
     pub shape: BoxShape,
+}
+
+/// What a box's `border` makes of the border of its style ([borders RFC, "`border`"]).
+///
+/// [borders RFC, "`border`"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-borders-and-words.md#border
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct BorderStyle {
+    /// Its width; absent, the style's own.
+    pub stroke: Option<i32>,
+    /// Dash and gap; absent, solid.
+    pub dash: Option<(i32, i32)>,
+}
+
+impl BorderStyle {
+    /// A box style with this border.
+    #[must_use]
+    pub fn on(self, style: &BoxStyle) -> BoxStyle {
+        BoxStyle {
+            stroke: self.stroke.unwrap_or(style.stroke),
+            dash: self.dash,
+            ..style.clone()
+        }
+    }
 }
 
 /// An arrowhead, already scaled for its style's stroke ([source and kit RFC, "A kit"]).
@@ -505,6 +531,8 @@ pub struct KitParts {
     pub container: BoxStyle,
     /// Further box styles.
     pub box_styles: BTreeMap<Name, BoxStyle>,
+    /// `[border.<name>]`.
+    pub borders: BTreeMap<Name, BorderStyle>,
     /// `[table]`.
     pub table: TableStyle,
     /// `edge.default`.
@@ -676,6 +704,17 @@ impl Kit {
             "container" => Some(&self.parts.container),
             _ => Name::new(name).and_then(|n| self.parts.box_styles.get(&n)),
         }
+    }
+
+    /// The border of this name.
+    #[must_use]
+    pub fn border(&self, name: &str) -> Option<BorderStyle> {
+        Name::new(name).and_then(|n| self.parts.borders.get(&n).copied())
+    }
+
+    /// Every border's name.
+    pub fn border_names(&self) -> impl Iterator<Item = &str> {
+        self.parts.borders.keys().map(Name::as_str)
     }
 
     /// The edge style of this name.
