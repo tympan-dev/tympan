@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "b6f31989c0970829",
+        "item:crates/tympan-model/src/diag.rs": "4af92a52fd4ea418",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -419,6 +419,14 @@
           "evidence": [
             "schema/report-v1.json"
           ]
+        },
+        {
+          "disposition": "identical",
+          "to": "9d895946c73f4f4b",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "What an [[allow]] of W007 is told to name gains a timeline's x keys, and W021 is named by its arrow: a message's words, no report field moves"
         }
       ]
     }

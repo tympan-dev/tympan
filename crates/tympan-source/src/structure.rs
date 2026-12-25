@@ -705,40 +705,49 @@ fn chart_figure(
     if let Some((table, name)) = &only
         && crate::timeline::is_one(table)
     {
-        if let Some((_, _, node)) = top.iter().find(|(k, _, _)| *k == "allow") {
-            sink.error(Code::S003, None, Some("allow"), node.span, || {
-                "A timeline takes no [[allow]] yet; take this out.".to_owned()
-            });
-        }
         let read = crate::timeline::timeline(&mut sink, table, name.clone());
+        if read.is_some() {
+            excused(&mut sink, &mut parts, &top, edges::Named::Timeline, false);
+        }
         return of_one_kind(sink, parts, read, Figure::with_timeline);
     }
     let chart = only.and_then(|(table, name)| crate::chart::chart(&mut sink, &table, name, data));
     if let Some(name) = chart.as_ref().map(|c| &c.name.value) {
-        let excused = top.iter().find(|(k, _, _)| *k == "allow");
-        let tables = excused
-            .map(|(_, _, node)| tables(&mut sink, "allow", *node))
-            .unwrap_or_default();
-        if tables.len() > MAX_ITEMS {
-            sink.whole_file(
-                Code::S016,
-                format!(
-                    "The figure has {} exceptions; at most {MAX_ITEMS} are accepted.",
-                    tables.len()
-                ),
-            );
-        } else {
-            for (n, table, span) in tables {
-                let table = Table::new(table, format!("allow[{n}]"), None, span);
-                let named = edges::Named::Chart(name);
-                let scatter = chart.as_ref().is_some_and(|c| c.kind == Kind::Scatter);
-                let cannot = |code| cannot_be_accepted(code, parts.target.as_ref(), scatter);
-                let read = edges::allow(&mut sink, &table, n, named, &cannot);
-                take(&mut parts.allows, &mut parts.warning_allows, read);
-            }
-        }
+        let named = edges::Named::Chart(name);
+        let scatter = chart.as_ref().is_some_and(|c| c.kind == Kind::Scatter);
+        excused(&mut sink, &mut parts, &top, named, scatter);
     }
     of_one_kind(sink, parts, chart, Figure::with_chart)
+}
+
+/// The `[[allow]]` tables of a figure that is one chart.
+fn excused(
+    sink: &mut Sink,
+    parts: &mut FigureParts,
+    top: &[(&str, Span, Node<'_, '_>)],
+    named: edges::Named<'_>,
+    scatter: bool,
+) {
+    let stated = top.iter().find(|(k, _, _)| *k == "allow");
+    let tables = stated
+        .map(|(_, _, node)| tables(sink, "allow", *node))
+        .unwrap_or_default();
+    if tables.len() > MAX_ITEMS {
+        sink.whole_file(
+            Code::S016,
+            format!(
+                "The figure has {} exceptions; at most {MAX_ITEMS} are accepted.",
+                tables.len()
+            ),
+        );
+        return;
+    }
+    for (n, table, span) in tables {
+        let table = Table::new(table, format!("allow[{n}]"), None, span);
+        let cannot = |code| cannot_be_accepted(code, parts.target.as_ref(), scatter);
+        let read = edges::allow(sink, &table, n, named, &cannot);
+        take(&mut parts.allows, &mut parts.warning_allows, read);
+    }
 }
 
 /// The figure that is what was read, if it was and nothing was refused.

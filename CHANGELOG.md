@@ -36,6 +36,8 @@ on Linux x86_64 only.
   `lines` marks a day down all lanes with a dashed line and `bands` tints a stretch of time behind
   them, each named above the lanes: names that would meet stand to either side or in another row,
   and one with no place is G004 with a tried fix. W007 warns of two too close to tell apart.
+  `[[allow]]` accepts a warning of a timeline as of a diagram or a chart; an error of one is not
+  accepted.
   `tympan guide timelines` is the guide
   ([#326](https://github.com/tympan-dev/tympan/issues/326)).
 - Proved: the test behind G011 for a printed page is now in the kernel, and `print_size_exact`

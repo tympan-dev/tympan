@@ -296,7 +296,10 @@ impl Code {
             4 => (1, "the edge that goes the long way"),
             5 => (1, "`figure`"),
             6 => (1, "the edge that bends"),
-            7 => (2, "the `y` keys of the two levels"),
+            7 => (
+                2,
+                "the `y` keys of the two levels, or the `x` keys of a timeline",
+            ),
             8 => (2, "the two `color` keys"),
             9 => (1, "the chart"),
             10 => (1, "the column of the hidden series"),
@@ -309,6 +312,7 @@ impl Code {
             18 => (2, "the words and the edge whose line crowds them"),
             19 => (1, "the column of the total"),
             20 => (1, "the low column of the range"),
+            21 => (1, "the arrow"),
             _ => return None,
         })
     }

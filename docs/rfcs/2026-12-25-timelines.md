@@ -197,8 +197,9 @@ its number of rows, and `"labels_outside"`, the items whose words did not fit th
 `--before` matches items by id and says what moved in time (`second: to 2027-03-12 ->
 2027-03-19`), then what followed on the page, as it does for a chart's values.
 
-`[[allow]]` names an item by its id (`move.second`), its label (`move.second.label`) and an
-arrow by both ends (`move.first>move.second`).
+`[[allow]]` accepts a warning, with the subjects the report gives it: an arrow by both ends
+(`move.first>move.second`), a line or an end of a band by its key (`chart.move.lines[0].x`,
+`chart.move.bands[0].x[1]`). An error is not accepted (S015).
 
 New codes: the S code and the G code above. S016 past 24 lanes, 400 items or 400 arrows, which keeps a scene
 inside the kernel's 4,096 items. Warnings: the size warnings W005 and W014 as for any figure;
@@ -337,3 +338,6 @@ None.
   their words stay the easiest thing to read. A line on the very date a band begins or ends is
   not warned of, unlike in a chart: there it is a level that happens to be near, here it says that
   the day begins the stretch. S003 for a timeline with lines or bands is gone.
+- 2026-12-25: `[[allow]]` in a timeline accepts warnings, of every code by the subjects the report
+  names, and no error: a bar, its words or an arrow in another's way is a plan that cannot be read,
+  and the search has already tried the other places. The draft let it name items and labels too.

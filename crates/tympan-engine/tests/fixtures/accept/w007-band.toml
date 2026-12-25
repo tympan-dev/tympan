@@ -1,0 +1,16 @@
+[figure]
+title = "Opening the stall"
+alt = "The insurance begins a day after the season."
+
+[chart.stall]
+kind = "timeline"
+lanes = ["Bakers"]
+x = { from = "2027", to = "2029" }
+spans = [{ lane = "Bakers", label = "Recipes", from = "2027-02", to = "2027-08" }]
+lines = [{ x = "2027-06-02" }]
+bands = [{ x = ["2027-06", "2027-09"] }]
+
+[[allow]]
+code = "W007"
+items = ["chart.stall.lines[0].x", "chart.stall.bands[0].x[0]"]
+reason = "Meant, for this test."

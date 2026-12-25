@@ -104,5 +104,6 @@ A wrong date is what S031 is for. After a span to 26 March, 26 March itself is a
 is not.
 
 A report names an item by its `id`, `market.pave`, and an arrow by both ends,
-`market.licence>market.pave`. `check --plan` gives no plan for a timeline (X004): give another app
+`market.licence>market.pave`. A warning that is meant, never an error, is accepted by an `[[allow]]` with
+its `code`, `items` as the report names them and a `reason`. `check --plan` gives no plan for a timeline (X004): give another app
 the picture.
