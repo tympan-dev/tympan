@@ -420,8 +420,9 @@ impl BoxShape {
     }
 
     /// The paths that draw the shape in `rect`: its inside and border, both inside `rect`, and
-    /// any line within it. A rectangle has none: it is drawn as a rectangle. Words alone have none. `unit` is one unit
-    /// of the figure in the sub-units of `rect`, which snapping changes.
+    /// any line within it. A rectangle has none, since it is drawn as a rectangle, and nor have
+    /// words alone. `unit` is one unit of the figure in the sub-units of `rect`, which snapping
+    /// changes.
     #[must_use]
     pub fn paint(
         self,

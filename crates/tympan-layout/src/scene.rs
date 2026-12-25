@@ -65,7 +65,8 @@ impl Out {
             run.x0 < run.x1 && run.y0 < run.y1
         };
         let x_of = |line: &Line| match spot.edge {
-            Some(edge) if inked(line) => sub(edge, i64::from(line.shaped.unfitted.x0)),
+            Some(Side::Left(edge)) if inked(line) => sub(edge, i64::from(line.shaped.unfitted.x0)),
+            Some(Side::Right(edge)) if inked(line) => sub(edge, i64::from(line.shaped.unfitted.x1)),
             _ => add(spot.anchor, line.x),
         };
         let nearest = |line: &Line| i64::from(whole(to_i32(add(spot.top, line.baseline))));
@@ -134,9 +135,18 @@ pub(crate) struct Spot {
     pub top: i64,
     /// The same, where its reserved room puts it.
     pub room: i64,
-    /// Where the ink of each line starts, for text set flush left: its ink, and not its side
+    /// Where the ink of each line starts or ends, for text set flush: its ink, and not its side
     /// bearing, is on the edge.
-    pub edge: Option<i64>,
+    pub edge: Option<Side>,
+}
+
+/// The edge that the ink of every line of a text is on.
+#[derive(Clone, Copy)]
+pub(crate) enum Side {
+    /// Its left end is here.
+    Left(i64),
+    /// Its right end is here.
+    Right(i64),
 }
 
 /// The boxes and their captions, and the index of every box's item.
@@ -278,7 +288,7 @@ fn title(measured: &Measured<'_>, out: &mut Out) {
         anchor: add(x, caption.left),
         top: add(caption.on_whole(y), caption.label_top),
         room: add(y, caption.label_top),
-        edge: Some(x),
+        edge: Some(Side::Left(x)),
     };
     out.text(block, spot, slot, None, ItemRef::Figure, measured.kit.ink);
 }
@@ -406,9 +416,16 @@ fn contents(
 
     let text_left = add(group_left, symbol_room);
     let anchor = add(text_left, caption.left);
-    // A heading set flush left, with no symbol before it, starts with its ink on the edge.
+    // A heading set flush left, with no symbol before it, starts with its ink on the edge;
+    // so do words without a box, and set flush right they end with it there.
     let flush_left = (b.decl.container.is_some() || words) && caption.flush == Flush::Left;
-    let edge = (flush_left && b.symbol.is_none()).then_some(text_left);
+    let edge = if flush_left && b.symbol.is_none() {
+        Some(Side::Left(text_left))
+    } else if words && caption.flush == Flush::Right {
+        Some(Side::Right(right))
+    } else {
+        None
+    };
     let spot = |down: i64| Spot {
         anchor,
         top: add(caption_top, down),

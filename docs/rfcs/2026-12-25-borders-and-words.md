@@ -147,6 +147,13 @@ is measured and checked like any box.
   Its lines are flush with the side it is aligned to: `start` left, `end` right, `center`
   centred. So a footnote of three lines with `align = "start"` stands at the left of its cell
   with its lines flush left.
+- **Flush words line up with the boxes of their column.** The ink of a `start` text begins on the
+  left edge of its cell and that of an `end` text ends on the right edge, as the title's ink begins
+  on the margin. The padding is air for a line that ends there and is kept, so on that side the
+  text box hangs out of its cell by its side padding. What hangs out is part of its rectangle: the
+  checker judges it against neighbours, containers and the canvas, and the plan and lines use the
+  same rectangle. With no room for it, as in a container with
+  `padding = 0`, the figure is refused.
 - **Lines** may end at it, on the sides of its rectangle, as at any box: a remark with a line to
   what it is about.
 - **In a kit** it is the box style `[box.text]`, with `shape = "text"`, `stroke = 0`, `radius =
@@ -186,7 +193,8 @@ ink; that the lines of a text box are flush with the stated side.
 
 Mutants, each to be killed by a fixture or a property test: a thick border drawn outwards; the
 slot computed from the plain stroke under a thick border; a dash phase that leaves a corner open;
-a gap left under a line's end; a text box that fills its cell.
+a gap left under a line's end; a text box that fills its cell; flush words that stand their padding
+inside the edge of their column.
 
 ## Design and boundaries
 
@@ -262,3 +270,5 @@ look may change between releases.
   nor gives it one; a text without a word is S013; a sequence's participant is always a box (S013);
   a kit's `plain`, and its styles named after another shape, cannot be a text. In a plan its
   `text` step holds the label and the note.
+- 2026-12-25: Flush words hang out of their cell by the side padding, on the review of #356. Standing
+  inside it, a footnote began 4 units right of the boxes above it, which could be seen.

@@ -100,6 +100,18 @@ pub(crate) struct MeasuredBox<'a> {
 }
 
 impl MeasuredBox<'_> {
+    /// How far words without a box hang out of their cell at the side they are flush with, left
+    /// and right: their side padding, so that the words and not the air round them line up with
+    /// the boxes of the column. That air is still theirs: the checker judges the whole frame.
+    fn hang(&self) -> (i64, i64) {
+        if self.style.shape == BoxShape::Text {
+            let padding = self.style.padding;
+            (i64::from(padding.left), i64::from(padding.right))
+        } else {
+            (0, 0)
+        }
+    }
+
     /// The symbol and caption side by side, or a whole table.
     fn head(&self) -> (i64, i64) {
         if let Some(table) = &self.table {
@@ -1023,9 +1035,10 @@ impl<'a> Measured<'a> {
                 } else {
                     size.height
                 };
+                let (before, after) = b.hang();
                 let x = match across {
-                    Some(Align::Start) => left,
-                    Some(Align::End) => sub(right, w),
+                    Some(Align::Start) => sub(left, before),
+                    Some(Align::End) => add(sub(right, w), after),
                     Some(Align::Center | Align::Stretch) | None => {
                         add(left, floor_whole(half(sub(sub(right, left), w))))
                     }

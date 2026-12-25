@@ -116,7 +116,9 @@ round them or under them. It stands in `areas` and is checked as any box is, and
 `label`, `note`, `color`, `text`, `symbol`, `align`, `offset` and the sizes; `border`, `style`, `areas`
 (S013) and `table` (S003) are refused beside it, and so is a text without words (S013). It is as large
 as its words and does not fill its cell or take its row's height. `align` places it, `"center"`
-unless stated, and its lines are flush with that side: `"start"` left, `"end"` right. The label is in
+unless stated, and its lines are flush with that side: `"start"` left, `"end"` right. There the ink is on the edge of
+the cell, in line with the boxes above and below, and the padding round the words, 4 units in the
+built-in kit, hangs out of the cell; it is checked too, so it needs that room. The label is in
 the theme's `ink` and the note in `muted`; `text = "note"` makes the label as small and quiet as a
 note, and with a `color` both are in that colour. A participant of a sequence is always a box (S013).
 

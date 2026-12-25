@@ -5,7 +5,7 @@
 //! [borders RFC, "`shape = "text"`"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-borders-and-words.md#shape--text
 
 use serde_json::Value;
-use tympan_engine::{Options, Outcome, Want, report, run};
+use tympan_engine::{KitFiles, Options, Outcome, Want, report, run};
 
 fn drawn(source: &str, theme: &str, want: Want) -> (Outcome, Value) {
     let options = Options {
@@ -66,18 +66,18 @@ fn it_is_as_large_as_its_words_and_stands_where_align_says() {
     };
     let natural = size(&checked(&beside(LINES)));
     assert!(natural.0 < 200.0 && natural.1 < 60.0, "{natural:?}");
-    for (align, left) in [
-        ("start", 0.0),
-        ("center", 0.5),
-        ("end", 1.0),
-        ("stretch", 0.5),
+    for (align, left, hang) in [
+        ("start", 0.0, -4.0),
+        ("center", 0.5, 0.0),
+        ("end", 1.0, 4.0),
+        ("stretch", 0.5, 0.0),
     ] {
         let report = checked(&beside(&format!("{LINES}align = \"{align}\"\n")));
         assert_eq!(report["ok"], true, "{report}");
         // Neither the width of its column nor the height of its row.
         assert_eq!(size(&report), natural, "{align}");
         let (cell, own) = (rect(&report, "wide"), rect(&report, "said"));
-        let at = cell[0] + left * (cell[2] - own[2]);
+        let at = cell[0] + left * (cell[2] - own[2]) + hang;
         assert!((own[0] - at).abs() <= 1.0, "{align}: {own:?} in {cell:?}");
     }
     // A box beside words is no taller for them either.
@@ -229,7 +229,7 @@ fn what_it_does_not_take_is_refused_by_name() {
 #[test]
 fn a_text_over_its_neighbour_is_g003() {
     let report = checked(&beside(&format!(
-        "{LINES}align = \"end\"\noffset = [90, 0]\n"
+        "{LINES}align = \"end\"\noffset = [110, 0]\n"
     )));
     assert_eq!(report["ok"], false);
     assert!(codes(&report).iter().any(|c| c.0 == "G003"), "{report}");
@@ -238,4 +238,123 @@ fn a_text_over_its_neighbour_is_g003() {
     assert_eq!(checked(held)["ok"], true);
     let out = checked(&format!("{held}offset = [0, 60]\n"));
     assert_eq!(out["ok"], false, "{out}");
+}
+
+/// A kit of the repository.
+struct Shelf(&'static str);
+
+impl KitFiles for Shelf {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let kits = concat!(env!("CARGO_MANIFEST_DIR"), "/../../kits");
+        std::fs::read(format!("{kits}/{}/{path}", self.0)).ok()
+    }
+}
+
+/// The words line up with the boxes of their column, not the air round them: under a box, their
+/// ink starts or ends where it does, also in a container, whose heading and rows are above.
+#[test]
+fn flush_words_line_up_with_the_box_above_them() {
+    let figure = |align: &str| {
+        let pair = |id: &str| {
+            format!(
+                "[box.{id}]\nlabel = \"Wide enough\"\nwidth = 300\n[box.{id}-said]\nshape = \"text\"\n\
+                 label = \"Just words\\nand more words\"\nnote = \"Oven, jar, wall\"\nalign = \"{align}\"\n"
+            )
+        };
+        format!(
+            "[figure]\nalt = \"x\"\nareas = \"\"\"\nouter group\nouter-said group\n\"\"\"\n\
+             [box.group]\nlabel = \"Held\"\nareas = \"\"\"\ninner\ninner-said\n\"\"\"\n{}{}",
+            pair("outer"),
+            pair("inner")
+        )
+    };
+    for kit in ["tympan", "drafting", "arimo"] {
+        for theme in ["light", "dark"] {
+            for (align, side) in [("start", 0.0), ("end", 1.0)] {
+                let options = Options {
+                    theme,
+                    want: Want::ReportOnly,
+                    geometry: true,
+                };
+                let source = figure(align);
+                let outcome = run("f.toml", source.as_bytes(), Some(&Shelf(kit)), &options);
+                let report: Value =
+                    serde_json::from_slice(&report::encode(&outcome.report)).expect("JSON");
+                assert_eq!(report["ok"], true, "{kit} {theme} {align}: {report}");
+                for id in ["outer", "inner"] {
+                    let edge = |id: &str| {
+                        let [x, _, width, _] = rect(&report, id);
+                        x + side * width
+                    };
+                    let above = edge(id);
+                    for part in ["label", "note"] {
+                        let ink = edge(&format!("{id}-said.{part}"));
+                        assert!(
+                            (ink - above).abs() <= 0.125,
+                            "{kit} {theme} {align}: {part} of {id} at {ink}, not {above}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A line that arrives at the flush side ends the padding away from the words.
+#[test]
+fn a_line_at_the_flush_side_keeps_its_air() {
+    for (areas, align, side, sign) in [
+        ("jar said", "start", "w", 1.0),
+        ("said jar", "end", "e", -1.0),
+    ] {
+        let source = format!(
+            "[figure]\nalt = \"x\"\nareas = \"{areas}\"\n[box.jar]\nlabel = \"Jar\"\n[box.said]\n\
+             shape = \"text\"\nlabel = \"Hhh\"\nalign = \"{align}\"\n[[edge]]\nfrom = \"jar\"\n\
+             to = \"said\"\nstyle = \"dotted\"\n"
+        );
+        let (_, report) = drawn(&source, "light", Want::Plan);
+        assert_eq!(report["ok"], true, "{report}");
+        let steps = report["plan"]["steps"].as_array().unwrap();
+        let line = steps.iter().find(|s| s["draw"] == "line").unwrap();
+        assert_eq!(line["to"]["side"], side);
+        let at = line["to"]["point"][0].as_f64().unwrap();
+        let [x, _, width, _] = rect(&report, "said.label");
+        let ink = if side == "w" { x } else { x + width };
+        assert!(
+            ((ink - at) * sign - 4.0).abs() <= 0.125,
+            "{side}: {at} and {ink}"
+        );
+    }
+}
+
+/// The part that hangs out of the cell is judged as the rest is: against the canvas, the border
+/// of its container and its neighbour.
+#[test]
+fn what_hangs_out_of_the_cell_is_judged() {
+    let said = "shape = \"text\"\nlabel = \"held\"\n";
+    let ok = |source: &str| checked(source)["ok"] == true;
+    for place in ["center", "start", "end"] {
+        let fits = place == "center";
+        // As far as the margin of 28 lets the cell itself go.
+        let out = if place == "end" { 28 } else { -28 };
+        let canvas = format!(
+            "[figure]\nalt = \"x\"\nareas = \"said\"\n[box.said]\n{said}offset = [{out}, 0]\nalign = \"{place}\"\n"
+        );
+        assert_eq!(ok(&canvas), fits, "{place} {}", checked(&canvas));
+        let container = format!(
+            "[figure]\nalt = \"x\"\nareas = \"g\"\n[box.g]\nlabel = \"\"\nareas = \"said\"\npadding = 3\n\
+             [box.said]\n{said}align = \"{place}\"\n"
+        );
+        assert_eq!(ok(&container), fits, "{place} {}", checked(&container));
+    }
+    // The clearance is 12.
+    let beside = |gap: u32| {
+        checked(&format!(
+            "[figure]\nalt = \"x\"\nareas = \"jar said\"\ncolumn_gap = {gap}\n[box.jar]\nlabel = \"Jar\"\n\
+             [box.said]\n{said}align = \"start\"\n"
+        ))
+    };
+    assert_eq!(beside(16)["ok"], true, "{}", beside(16));
+    let near = beside(15);
+    assert!(codes(&near).iter().any(|c| c.0 == "G003"), "{near}");
 }

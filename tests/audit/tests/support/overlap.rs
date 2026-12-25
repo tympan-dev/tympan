@@ -132,6 +132,8 @@ impl DataFiles for Alone {
 
 struct Framed<'a> {
     name: &'a Name,
+    /// Whether a frame is painted: words without a box have none.
+    painted: bool,
     rect: B,
     border: f64,
     radius: f64,
@@ -312,6 +314,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
             let unit = |v: i32| f64::from(v) / 1024.0;
             parts.boxes.push(Framed {
                 name,
+                painted: false,
                 rect: B {
                     x0: unit(item.rect.x0),
                     y0: unit(item.rect.y0),
@@ -367,6 +370,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 }
                 parts.boxes.push(Framed {
                     name,
+                    painted: true,
                     rect: *rect,
                     border: *border,
                     radius: *radius,
@@ -385,6 +389,7 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 };
                 parts.boxes.push(Framed {
                     name,
+                    painted: true,
                     rect: *rect,
                     border: *border,
                     radius: 0.0,
@@ -673,7 +678,8 @@ fn corners(parts: &Parts, found: &mut Vec<String>) {
             }
         }
         for other in &parts.boxes {
-            if other.name != b.name && crosses(other.rect, other.radius) {
+            // What paints no frame has only its words and symbol to cross with, seen above.
+            if other.painted && other.name != b.name && crosses(other.rect, other.radius) {
                 found.push(format!(
                     "corner: {} crosses the corner of {name}",
                     other.name.as_str()
