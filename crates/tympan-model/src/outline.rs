@@ -415,6 +415,8 @@ impl BoxShape {
             path: along(&shape.path, broken),
             fill: None,
             stroke: shape.stroke,
+            round_caps: false,
+            round_joins: false,
         }));
         shapes
     }
@@ -607,12 +609,16 @@ impl BoxShape {
             path: outline,
             fill: Some(Paint::Solid(fill)),
             stroke,
+            round_caps: false,
+            round_joins: false,
         }];
         if let Some(stroke) = stroke.filter(|_| !rim.is_empty()) {
             shapes.push(Shape {
                 path: rim,
                 fill: None,
                 stroke: Some(stroke),
+                round_caps: false,
+                round_joins: false,
             });
         }
         shapes

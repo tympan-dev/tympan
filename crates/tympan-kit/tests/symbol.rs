@@ -84,7 +84,8 @@ fn what_is_outside_the_subset_is_refused_by_name() {
         ("<rect xlink:href=\"#a\"/>", "`xlink:href`"),
         ("<rect opacity=\"0.5\"/>", "`opacity`"),
         ("<path fill-rule=\"evenodd\"/>", "`fill-rule`"),
-        ("<path stroke-linecap=\"round\"/>", "`stroke-linecap`"),
+        ("<path stroke-linecap=\"square\"/>", "`stroke-linecap`"),
+        ("<path stroke-linejoin=\"bevel\"/>", "`stroke-linejoin`"),
         ("<rect width=\"2\" height=\"2\"/>", "no `fill`"),
         ("<rect width=\"2\" height=\"2\" fill=\"red\"/>", "`fill`"),
         (
@@ -378,4 +379,90 @@ fn the_builtin_symbols_are_one_set() {
             );
         }
     }
+}
+
+/// `butt` or `round` ends and `miter` or `round` corners, stated on the shape or inherited; and
+/// `currentColor` is the box's line.
+#[test]
+fn ends_and_corners_may_be_round() {
+    let line = |attributes: &str| {
+        let body =
+            format!("<path d=\"M0 0H5V5\" fill=\"none\" stroke=\"currentColor\" {attributes}/>");
+        let shape = one(&body);
+        assert_eq!(shape.stroke.unwrap().color, Tone::Line);
+        (shape.round_caps, shape.round_joins)
+    };
+    assert_eq!(line(""), (false, false));
+    assert_eq!(line("stroke-linecap=\"round\""), (true, false));
+    assert_eq!(line("stroke-linejoin=\"round\""), (false, true));
+    let inherited = "<g stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke=\"#000000\">\
+                     <path d=\"M0 0H5\" fill=\"none\"/>\
+                     <path d=\"M0 0H5\" fill=\"none\" stroke-linecap=\"butt\" \
+                     stroke-linejoin=\"miter\"/></g>";
+    let ends: Vec<_> = shapes(inherited)
+        .iter()
+        .map(|s| (s.round_caps, s.round_joins))
+        .collect();
+    assert_eq!(ends, [(true, true), (false, false)]);
+    // Without an outline there are no ends.
+    let filled = one("<path d=\"M0 0H5V5Z\" fill=\"currentColor\" stroke-linecap=\"round\"/>");
+    assert!(!filled.round_caps && filled.fill == Some(Paint::Solid(Tone::Line)));
+}
+
+/// A round end reaches half the width past the last point, and a round corner to every side its
+/// arc passes; what that puts outside the bounds is refused by the amount.
+#[test]
+fn what_round_ends_paint_counts_against_the_bounds() {
+    let stroked = |d: &str, attributes: &str| {
+        format!(
+            "<path d=\"{d}\" fill=\"none\" stroke=\"#000000\" stroke-width=\"4\" {attributes}/>"
+        )
+    };
+    let round = "stroke-linecap=\"round\"";
+    // A line to the side of the square: cut square it stays in, with a round end it does not.
+    one(&stroked("M0 0H20", ""));
+    one(&stroked("M0 0H18", round));
+    for d in [
+        "M0 0H20", "M20 0H0", "M0 0V20", "M0 -20V0", "M20 0h0", "M20 0Z",
+    ] {
+        let said = refused(&stroked(d, round));
+        assert!(said.contains("2.000 units outside"), "{d}: {said}");
+    }
+    // A slanted end reaches as far as the circle, not as far as the square round it.
+    one(&stroked("M0 0L18 18", round));
+    let said = refused(&stroked("M0 0L19 19", round));
+    assert!(said.contains("1.000 units outside"), "{said}");
+    // A sharp corner mitred reaches far past its point; round, only half the width.
+    let sharp = "M0 -6L18 0L0 6";
+    let said = refused(&stroked(sharp, ""));
+    assert!(said.contains("outside"), "{said}");
+    one(&stroked(sharp, "stroke-linejoin=\"round\""));
+    let said = refused(&stroked("M0 -6L19 0L0 6", "stroke-linejoin=\"round\""));
+    assert!(said.contains("1.000 units outside"), "{said}");
+    // The corner that closes a path is one too.
+    one(&stroked("M18 0L0 6V-6Z", "stroke-linejoin=\"round\""));
+}
+
+#[test]
+fn a_fixture_whose_round_end_paints_outside_is_refused_with_the_amount() {
+    struct Dir(PathBuf);
+    impl KitFiles for Dir {
+        fn read(&self, path: &str) -> Option<Vec<u8>> {
+            std::fs::read(self.0.join(path)).ok()
+        }
+    }
+    let at = |name: &str| {
+        Dir(PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(name))
+    };
+    resolve(&at("round-ends"), "light").expect("three icons");
+    let faults = resolve(&at("k007-round-end"), "light").expect_err("an end outside");
+    assert_eq!(faults.len(), 1, "{faults:#?}");
+    assert_eq!(faults[0].code(), Code::K007);
+    assert!(
+        faults[0].message.contains("1.000 units outside"),
+        "{}",
+        faults[0].message
+    );
 }

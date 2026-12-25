@@ -63,21 +63,17 @@ $ tympan check shared.toml
 $ tympan check shared.toml --theme dark
 ```
 
-`tympan kit check house` reads a kit by itself: its faults, every colour that reads too faintly in
-a theme, and with `-o specimen.png` a figure that uses all of it, to look at.
+`tympan kit check house` reads a kit by itself: its faults, every colour that reads too faintly in a theme, and with `-o specimen.png` a figure that uses all of it, to look at.
 
 ```console
 $ tympan kit check house
 ```
 
-`--kit DIR` draws any figure with that kit, whatever the figure says. A fault of a kit is reported
-with its file and line, and where the change is certain the fix edits `kit.toml`: each of its
-edits names the `file`.
+`--kit DIR` draws any figure with that kit, whatever the figure says. A fault of a kit is reported with its file and line, and where the change is certain the fix edits `kit.toml`: each of its edits names the `file`.
 
 ## Type
 
-Five text roles: `title`, `box`, `note`, `group` (a container's heading) and `edge`. A box or an
-edge takes another of yours with `text = "name"`.
+Five text roles: `title`, `box`, `note`, `group` (a container's heading) and `edge`. A box or an edge takes another of yours with `text = "name"`.
 
     [text.box]
     font = "display"         # a [font.<name>]; the built-in kit has "sans" and "display"
@@ -95,8 +91,7 @@ A font of your own is a file in the kit, stated with its SHA-256. Leave `sha256`
     file = "fonts/MySerif.ttf"
     sha256 = "<64 hex digits>"
 
-Math (`math = true` in a figure) is set with the font `[math]` names, which needs a `MATH` table;
-a kit that extends the built-in one has it already. Without it such a figure is K008.
+Math (`math = true` in a figure) is set with the font `[math]` names, which needs a `MATH` table; a kit that extends the built-in one has it already. Without it such a figure is K008.
 
     [math]
     font = "math"            # a [font.<name>]
@@ -104,9 +99,7 @@ a kit that extends the built-in one has it already. Without it such a figure is 
 
 ## Colour roles and tints
 
-A role is a `base`, and each theme says how `fill`, `line` and `text` are made of it:
-`derive.fill` and the like give an OKLCH `lightness` and a multiple of the base's `chroma`. State
-a tone on a role to take it as written.
+A role is a `base`, and each theme says how `fill`, `line` and `text` are made of it: `derive.fill` and the like give an OKLCH `lightness` and a multiple of the base's `chroma`. State a tone on a role to take it as written.
 
     [theme.light.color.moss]
     base = "#4A7A3A"
@@ -115,8 +108,7 @@ a tone on a role to take it as written.
     base = "#4A7A3A"
     line = "#9BD486"
 
-`paper`, `ink`, `muted` and `neutral` are the theme's own. Give a role to both `light` and
-`dark`, and look at both.
+`paper`, `ink`, `muted` and `neutral` are the theme's own. Give a role to both `light` and `dark`, and look at both.
 
 ## Boxes, edges and gaps
 
@@ -139,11 +131,19 @@ A symbol is a small SVG file in the kit, of paths and basic shapes, painted with
     bounds = [-11, -11, 22, 22]      # x, y, width, height, about the centre
     ports = { n = [0, -11], e = [11, 0], s = [0, 11], w = [-11, 0] }
 
-Painting outside `bounds` is refused. 22 units is a label's line height, so a symbol of that size
-makes no box taller.
+Painting outside `bounds` is refused. 22 units is a label's line height, so a symbol of that size makes no box taller.
+
+A line icon drawn on 24 units comes over with two changes: take out `viewBox`, `width` and `height`, and move its middle to the origin. `currentColor` is the box's line, and round ends and joins are kept.
+
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round">
+      <g transform="translate(-12 -12)">
+        <path d="M12 21V11 M7 21H17 M12 13C12 8 8 6 3 6C3 11 7 13 12 13"/>
+      </g>
+    </svg>
+
+A round end reaches half the stroke past its point: an icon that keeps 2 units clear of the edge of its 24 fits the bounds above.
 
 ## Two kits to read
 
-`kits/tympan/kit.toml` in Tympan's repository is the built-in kit, with every table written out.
-`kits/drafting/kit.toml` is a second, unlike it: square corners, heavy rules, capitals, cream
-paper by day and a blueprint by night.
+`kits/tympan/kit.toml` in Tympan's repository is the built-in kit, with every table written out. `kits/drafting/kit.toml` is a second, unlike it: square corners, heavy rules, capitals, cream paper by day and a blueprint by night.

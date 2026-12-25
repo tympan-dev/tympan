@@ -12,6 +12,7 @@ mod xml;
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stop, Stroke, Tone};
 
+use ink::Ends;
 use path::{Affine, MOST_STEPS, Numbers, P, Step, p};
 use xml::Element;
 
@@ -26,7 +27,15 @@ const MOST_STOPS: usize = 16;
 
 const SVG_NAMESPACE: &str = "http://www.w3.org/2000/svg";
 /// What any element that paints or groups may state.
-const PRESENTATION: &[&str] = &["id", "transform", "fill", "stroke", "stroke-width"];
+const PRESENTATION: &[&str] = &[
+    "id",
+    "transform",
+    "fill",
+    "stroke",
+    "stroke-width",
+    "stroke-linecap",
+    "stroke-linejoin",
+];
 
 /// A `fill` or `stroke` value.
 #[derive(Clone, Debug)]
@@ -43,6 +52,7 @@ struct State {
     fill: Option<Brush>,
     stroke: Brush,
     width: f64,
+    ends: Ends,
 }
 
 /// A `linearGradient`, in the user space of whatever uses it.
@@ -67,10 +77,12 @@ pub(crate) fn read(bytes: &[u8], bounds: Rect) -> Result<Vec<Shape<Tone>>, Strin
     if root.name != "svg" {
         return Err(format!("the root element is `{}`, not `svg`", root.name));
     }
-    only(
-        &root,
-        &["xmlns", "viewBox", "fill", "stroke", "stroke-width"],
-    )?;
+    let known: Vec<&str> = ["xmlns", "viewBox"]
+        .into_iter()
+        .chain(PRESENTATION.iter().copied())
+        .filter(|&key| key != "id" && key != "transform")
+        .collect();
+    only(&root, &known)?;
     if root.attribute("xmlns") != Some(SVG_NAMESPACE) {
         return Err(format!("`svg` must state xmlns=\"{SVG_NAMESPACE}\""));
     }
@@ -99,6 +111,7 @@ pub(crate) fn read(bytes: &[u8], bounds: Rect) -> Result<Vec<Shape<Tone>>, Strin
         fill: None,
         stroke: Brush::None,
         width: 1.0,
+        ends: Ends::default(),
     };
     let state = inherit(&root, state)?;
     for child in &root.children {
@@ -164,8 +177,12 @@ fn hex(text: &str) -> Option<Rgb8> {
     })
 }
 
-/// `#RRGGBB`, or `var(--tone)` with an optional `#RRGGBB` for viewers of the file itself.
+/// `#RRGGBB`, `var(--tone)` with an optional `#RRGGBB` for viewers of the file itself, or
+/// `currentColor`, which is the box's line.
 fn tone(text: &str) -> Option<Tone> {
+    if text == "currentColor" {
+        return Some(Tone::Line);
+    }
     if let Some(colour) = hex(text) {
         return Some(Tone::Fixed(colour));
     }
@@ -220,7 +237,23 @@ fn inherit(element: &Element, mut state: State) -> Result<State, String> {
     if state.width < 0.0 {
         return Err(bad(element, "stroke-width"));
     }
+    if let Some(round) = one_of(element, "stroke-linecap", "butt")? {
+        state.ends.caps = round;
+    }
+    if let Some(round) = one_of(element, "stroke-linejoin", "miter")? {
+        state.ends.joins = round;
+    }
     Ok(state)
+}
+
+/// Whether an attribute says `round`, not `other`; `None` where it is not stated.
+fn one_of(element: &Element, key: &str, other: &str) -> Result<Option<bool>, String> {
+    match element.attribute(key) {
+        None => Ok(None),
+        Some("round") => Ok(Some(true)),
+        Some(value) if value == other => Ok(Some(false)),
+        Some(_) => Err(bad(element, key)),
+    }
 }
 
 /// The nearest sub-unit, when it is one a figure can have.
@@ -421,7 +454,9 @@ impl Reader {
         }
         let half = stroke.map_or(0.0, |s| f64::from(s.width) / 2.0);
         let drawn: Vec<Step> = path.iter().copied().map(rounded).collect();
-        let ink = ink::extent(&drawn, half);
+        // Ends and corners are of the outline: without one there are none.
+        let ends = stroke.map_or_else(Ends::default, |_| state.ends);
+        let ink = ink::extent(&drawn, half, ends);
         let [x0, y0, x1, y1] = self.bounds;
         let over = (x0 - ink.min.x)
             .max(y0 - ink.min.y)
@@ -433,7 +468,13 @@ impl Reader {
                 over / SUBUNITS
             ));
         }
-        self.shapes.push(Shape { path, fill, stroke });
+        self.shapes.push(Shape {
+            path,
+            fill,
+            stroke,
+            round_caps: ends.caps,
+            round_joins: ends.joins,
+        });
         Ok(())
     }
 

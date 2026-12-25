@@ -43,6 +43,18 @@ pub struct Timeline {
     pub size: Option<Located<(i32, i32)>>,
 }
 
+impl Timeline {
+    /// The arrows of `after`, each from the earlier item to the later, in the order of the
+    /// items: an arrow's number in reports and in the scene is its place here.
+    #[must_use]
+    pub fn arrows(&self) -> Vec<(usize, usize)> {
+        let items = self.items.iter().enumerate();
+        items
+            .flat_map(|(later, item)| item.after.iter().map(move |&(earlier, _)| (earlier, later)))
+            .collect()
+    }
+}
+
 /// One lane.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Lane {

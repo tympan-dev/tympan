@@ -324,6 +324,11 @@ slug = "off-outline"
 severity = "error"
 description = "A line would end on the rectangle of a shaped box at a place where the outline is not, so it would stop in the air, or the outlines leave it no place to end. Set from_port or to_port to the middle of a side, such as n:1/2, or to another side."
 
+[G018]
+slug = "arrow-has-no-way"
+severity = "error"
+description = "An arrow of a timeline's after finds no way: at every place it may leave the earlier item and come into the later one, a bar, words or another arrow stands in it. Put the lanes or the items in another order, or take the earlier item out of after. Tympan does not search for a way round."
+
 [A001]
 slug = "unused-allow"
 severity = "error"

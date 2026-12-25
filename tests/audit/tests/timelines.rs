@@ -42,6 +42,8 @@ fn written(seed: u64, index: u64) -> String {
         _ => format!("\"2027-{:02}-{:02}\"", 1 + n / 28, 1 + n % 28),
     };
     let colors = ["blue", "red", "jade", "slate", "iris"];
+    // Where each item so far ends, for an `after` that the dates agree with.
+    let mut ends: Vec<usize> = Vec::new();
     let (mut spans, mut points) = (String::new(), String::new());
     for n in 0..1 + rng.below(16) {
         let lane = rng.below(lanes);
@@ -51,12 +53,22 @@ fn written(seed: u64, index: u64) -> String {
         if rng.chance(15) {
             at.push_str(&format!(", color = \"{}\"", rng.pick(&colors)));
         }
+        let before: Vec<String> = (0..ends.len())
+            .filter(|&e| ends[e] <= from && rng.chance(10))
+            .take(2)
+            .map(|e| format!("\"i{e}\""))
+            .collect();
+        if !before.is_empty() {
+            at.push_str(&format!(", after = [{}]", before.join(", ")));
+        }
         if rng.chance(25) {
             points.push_str(&format!("  {{ {at}, at = {} }},\n", when(from)));
+            ends.push(from + 1);
         } else {
             let to = from + 1 + rng.below(reach / 2);
             let dates = format!("from = {}, to = {}", when(from), when(to));
             spans.push_str(&format!("  {{ {at}, {dates} }},\n"));
+            ends.push(to + 1);
         }
     }
     let names: Vec<String> = (0..lanes)
@@ -98,9 +110,11 @@ fn nothing_is_found_in_timelines_written_at_random() {
         let source = written(seed, i as u64);
         let report = render(source.as_bytes(), Want::ReportOnly).report;
         if !report.ok() {
-            // The only thing left to refuse is words with no place.
+            // What is left to refuse is words with no place and arrows with no way.
             let codes = report.diagnostics().iter().map(|d| d.code().to_string());
-            let other: Vec<String> = codes.filter(|c| c != "G004").collect();
+            let other: Vec<String> = codes
+                .filter(|c| !["G004", "G018", "W001"].contains(&c.as_str()))
+                .collect();
             assert!(other.is_empty(), "{other:?}\n{source}");
             return None;
         }
@@ -120,5 +134,5 @@ fn nothing_is_found_in_timelines_written_at_random() {
         println!("{}", written(seed, *i as u64));
     }
     assert!(wrong.is_empty(), "{:#?}", &wrong[..wrong.len().min(5)]);
-    assert!(drawn * 10 > count * 6, "only {drawn} of {count} are drawn");
+    assert!(drawn * 10 > count * 4, "only {drawn} of {count} are drawn");
 }

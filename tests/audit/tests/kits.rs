@@ -316,3 +316,62 @@ fn the_fixed_bugs_of_odd_kits_stay_fixed() {
         assert!(found.is_empty(), "#{issue} shows again: {found:?}");
     }
 }
+
+/// A kit of a directory of the kit reader's fixtures.
+struct Fixture(&'static str);
+
+impl KitFiles for Fixture {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let fixtures = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../crates/tympan-kit/tests/fixtures"
+        );
+        std::fs::read(format!("{fixtures}/{}/{path}", self.0)).ok()
+    }
+}
+
+/// Symbols with round ends and corners, on leaf boxes and on a container, at several widths:
+/// what they paint is inside what was checked, in the SVG, in the PNG and snapped.
+#[test]
+fn round_ends_of_a_symbol_are_inside_what_was_checked() {
+    let source = br#"[figure]
+alt = "A seedling, a kite and a bell."
+areas = "a b"
+[box.a]
+label = "Shed"
+symbol = "sprout"
+areas = "kite"
+[box.kite]
+label = "Kite"
+symbol = "kite"
+[box.b]
+label = "Bell"
+symbol = "bell"
+"#;
+    let kit = Fixture("round-ends");
+    let subject = Subject::in_kit(source, &kit).expect("placed");
+    let fonts = Fonts::new(&tympan_kit::resolve(&kit, "light").expect("a kit").fonts);
+    let drawn = render_in(source, Want::Svg, Some(&kit));
+    assert!(drawn.report.ok(), "{:?}", drawn.report);
+    let file = drawn.artifact.expect("drawn");
+    let mut faults = detect(&subject, &file);
+    alone("round", &subject, &fonts, &mut faults);
+    let (drawing, scene) = (subject.placed.drawing(), subject.placed.scene());
+    in_the_svg("round", drawing, scene, &file, &mut faults);
+    for width in [None, Some(137), Some(400), Some(1900)] {
+        let painted = at_width(
+            "round",
+            source,
+            Some(&kit),
+            &subject,
+            &fonts,
+            width,
+            &mut faults,
+        );
+        assert!(painted.is_some() || width == Some(137), "{width:?}");
+        if let Some(width) = width {
+            faults.extend(detect_snapped_in(source, width, &kit).unwrap_or_default());
+        }
+    }
+    assert!(faults.is_empty(), "{faults:?}");
+}

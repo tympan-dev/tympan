@@ -203,6 +203,8 @@ pub fn dashed(
         path: ring(rect, radius, stroke.width, broken),
         fill: None,
         stroke: Some(stroke),
+        round_caps: false,
+        round_joins: false,
     })
 }
 
