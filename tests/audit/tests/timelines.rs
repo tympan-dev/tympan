@@ -29,7 +29,7 @@ const WORDS: &[&str] = &[
 ];
 
 /// A plan that reads: lanes, spans and milestones over some hours, weeks or years, or over
-/// plain numbers; some with their axis, size and colours stated.
+/// plain numbers; some with lines and bands, and with their axis, size and colours stated.
 fn written(seed: u64, index: u64) -> String {
     let mut rng = Rng(seed ^ index.wrapping_mul(0x2545_f491_4f6c_dd1d));
     let lanes = 1 + rng.below(5);
@@ -91,6 +91,33 @@ fn written(seed: u64, index: u64) -> String {
             "x = {{ from = {from}, to = {to}, title = \"when\" }}\n"
         ));
     }
+    for (key, share) in [("lines", 50), ("bands", 50)] {
+        if !rng.chance(share) {
+            continue;
+        }
+        let mut all = String::new();
+        for _ in 0..1 + rng.below(5) {
+            let from = rng.below(reach);
+            let x = if key == "lines" {
+                when(from)
+            } else {
+                format!(
+                    "[{}, {}]",
+                    when(from),
+                    when(from + 1 + rng.below(reach / 3))
+                )
+            };
+            all.push_str(&format!("  {{ x = {x}"));
+            if rng.chance(80) {
+                all.push_str(&format!(", label = \"{}\"", rng.pick(WORDS)));
+            }
+            if rng.chance(40) {
+                all.push_str(&format!(", color = \"{}\"", rng.pick(&colors)));
+            }
+            all.push_str(" },\n");
+        }
+        keys.push_str(&format!("{key} = [\n{all}]\n"));
+    }
     if rng.chance(30) {
         let width = *rng.pick(&[420, 600, 774, 1100]);
         keys.push_str(&format!("size = [{width}, 900]\n"));
@@ -113,7 +140,7 @@ fn nothing_is_found_in_timelines_written_at_random() {
             // What is left to refuse is words with no place and arrows with no way.
             let codes = report.diagnostics().iter().map(|d| d.code().to_string());
             let other: Vec<String> = codes
-                .filter(|c| !["G004", "G018", "W001"].contains(&c.as_str()))
+                .filter(|c| !["G004", "G018", "W001", "W007"].contains(&c.as_str()))
                 .collect();
             assert!(other.is_empty(), "{other:?}\n{source}");
             return None;

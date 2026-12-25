@@ -169,6 +169,28 @@ fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
     out
 }
 
+/// The labels of a timeline. They are broken only where one is too long for its place: they
+/// decide nothing of how wide it is drawn.
+fn timed<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
+    let Some(timeline) = figure.timeline() else {
+        return Vec::new();
+    };
+    let items = timeline.items.iter().map(|item| &item.label);
+    let lines = timeline.lines.iter().filter_map(|l| l.label.as_ref());
+    let bands = timeline.bands.iter().filter_map(|b| b.label.as_ref());
+    items
+        .chain(lines)
+        .chain(bands)
+        .map(|label| Said {
+            path: &label.path,
+            span: label.span,
+            written: Written::Value(&label.value),
+            // The names of lines and bands are bold, which moves no break worth the name.
+            style: &kit.text.edge,
+        })
+        .collect()
+}
+
 /// The labels a fix may break, broken, the widest first as they stand: of those at the paths
 /// `only` names, or of all, the [`MOST`] widest. Only these are broken, so the work is bounded
 /// whatever the figure holds. More than [`MOST`] named are not all reached by one fix, so then
@@ -183,8 +205,10 @@ pub(crate) fn labels(
     if only.is_some_and(|only| only.len() > MOST) {
         return Vec::new();
     }
+    let timed = only.map_or_else(Vec::new, |_| timed(figure, kit));
     let mut widest: Vec<(i32, Said<'_>)> = said(figure, kit)
         .into_iter()
+        .chain(timed)
         .filter(|said| only.is_none_or(|only| only.contains(said.path)))
         .map(|said| {
             let (Written::Value(text) | Written::Words(text)) = said.written;

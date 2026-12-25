@@ -686,6 +686,15 @@ impl Run<'_> {
                         finding,
                     );
                 }
+                if let Some(timeline) = self.figure.timeline() {
+                    let what = self.items.get(finding.a)?;
+                    return tympan_chart::timeline_stroke_finding(
+                        self.figure,
+                        timeline,
+                        what,
+                        finding.b?,
+                    );
+                }
                 self.figure.chart().and_then(|chart| {
                     tympan_chart::stroke_finding(
                         self.figure,
@@ -1363,6 +1372,16 @@ pub(crate) fn timed(figure: &Figure, item: &ItemRef) -> Option<(String, String, 
                 &lane.path,
                 lane.span,
             )
+        }
+        ItemRef::Chart(_, ChartPart::Line(n)) => {
+            let label = timeline.lines.get(*n)?.label.as_ref()?;
+            let name = format!("the name of a line, {}", quoted(&label.value));
+            (name, &label.path, label.span)
+        }
+        ItemRef::Chart(_, ChartPart::Band(n)) => {
+            let label = timeline.bands.get(*n)?.label.as_ref()?;
+            let name = format!("the name of a band, {}", quoted(&label.value));
+            (name, &label.path, label.span)
         }
         ItemRef::Chart(..) => (
             format!("the label {}", figure.report_id(item)),

@@ -77,9 +77,9 @@ lines = [{ x = "2027-03-01", label = "The old lease ends" }]
 | `lanes` | array of names, or of `{ name, color }` | The lanes, top to bottom. A name is the words drawn; each once |
 | `spans` | array of `{ lane, label, from, to, id, color, after }` | A stretch from `from` to `to`. `lane`, `label`, `from` and `to` are required |
 | `points` | array of `{ lane, label, at, id, color, after }` | A milestone at `at`. `lane`, `label` and `at` are required |
-| `x` | `{ from, to, title }` | The axis. Absent, it fits the items and runs to whole ticks |
+| `x` | `{ from, to, title }` | The axis. Absent, it fits the items, the lines and the bands, and runs to whole ticks |
 | `lines` | array of `{ x, label, color, label_offset }` | A day that matters, drawn down all lanes and named at the top |
-| `bands` | array of `{ x = [from, to], label }` | A stretch of time behind all lanes, as in any chart |
+| `bands` | array of `{ x = [from, to], label, color }` | A stretch of time behind all lanes, as in any chart |
 | `subtitle`, `size` | | As in any chart |
 
 Any other key of a chart (`series`, `y`, `data`, `marks`, `stack`, `panels`, `horizontal`,
@@ -185,6 +185,22 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   An arrow of more than four corners is drawn and warned of, W021: at five the eye loses it. For
   both, and for words with no place, a figure of at most 60 items is tried a quarter and a half
   wider and with neighbouring lanes swapped, and the first that clears them is offered.
+- **Lines and bands.** A band is a tint behind all lanes, a line runs from its name down to the
+  axis. Painted first are the bands, then the gridlines, the lines, the bars, the arrows and the
+  words. A line breaks where words stand, as a gridline does, and takes the place of a gridline at
+  its own date.
+- **The names of lines and bands** have rows of their own above the lanes and stay inside the
+  chart. A name stands centred over its day or stretch, else right of its line or from the
+  beginning of its band, else left of its line or up to the end of its band. Two names never meet
+  and no line runs through the name of another on its way up to its own. Of the arrangements tried,
+  in a set order that the axis alone decides, the one taken has, in this order of preference:
+  1. every name placed;
+  2. the fewest rows;
+  3. the most names centred;
+  4. the names nearest the lanes.
+
+  A name with no place is G004, and names broken into lines are offered where that was tried and
+  works.
 - **The axis** is at the bottom with calendar ticks, as on a line chart, and a light line up
   from every tick, since here time is what a reader reads off. A light rule parts the lanes.
   Lane names stand at the left, as a lying bar chart names its categories.
@@ -195,7 +211,8 @@ A span is drawn as a box is: its role's `fill` inside a border of its `line`, wi
 `text`, and round corners. A point is a diamond in its role's `line`. An item takes its lane's
 colour unless it states one; lanes that state none take blue, orange, jade, iris, cyan, pink,
 green and red, in order, passing over those stated: red says late or wrong in a plan. Arrows are the kit's default edge in the theme's neutral. Reference lines are
-dashed, as in every chart. The year under the axis is bold. The axis ends early enough for the
+dashed, a band is a tint of 14 percent of its hue, and both are slate unless they state a colour,
+as in every chart; their names are bold, in the hue's text colour. The year under the axis is bold. The axis ends early enough for the
 last tick's words to stand centred under their tick.
 
 ### Report, codes and limits
@@ -211,7 +228,8 @@ arrow by both ends (`move.first>move.second`).
 
 New codes: the S code, the G code and W021 above. S016 past 24 lanes, 400 items or 400 arrows, which keeps a scene
 inside the kernel's 4,096 items. Warnings: the size warnings W005 and W014 as for any figure;
-W001 where two arrows cross.
+W001 where two arrows cross; W007 where two lines, or a line and the end of a band at another
+date, are too close to tell apart. More than 16 lines or 16 bands is S013, as in any chart.
 
 `check --plan` refuses a timeline by name (X004), as it refuses every chart. A GIF of a timeline
 is its still, as for every chart.
@@ -348,6 +366,10 @@ None.
   (S003): a report never says `ok` for a picture that leaves part of its source out.
 - 2026-12-25: Arrows. The Z is a third form beside the L and the entry from above or below, for
   an earlier item whose own words stand in the way. Arrows are lighter than a diagram's edges.
+- 2026-12-25: Lines and bands. Names stand above the lanes and not in them, so that the bars and
+  their words stay the easiest thing to read. A line on the very date a band begins or ends is
+  not warned of, unlike in a chart: there it is a level that happens to be near, here it says that
+  the day begins the stretch. S003 for a timeline with lines or bands is gone.
 - 2026-12-25: The search, accepted under the owner's delegation. "Tympan does not search further"
   is withdrawn: fixed forms first, then the lattice search, room, words turned and W021, as
   above. Measured on 200 random plans of 10 to 30 items in 3 to 6 lanes, at three densities (a

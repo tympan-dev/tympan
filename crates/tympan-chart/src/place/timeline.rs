@@ -10,6 +10,9 @@
 
 mod arrows;
 mod axis;
+mod marks;
+
+pub use marks::{timeline_findings, timeline_stroke_finding};
 mod search;
 
 use tympan_kernel::{Item, Role, Scene};
@@ -96,10 +99,6 @@ pub fn place(
     kit: &Kit,
     measure: &dyn Measure,
 ) -> Result<Placed, Vec<Diagnostic>> {
-    let left_out = not_drawn(figure, timeline);
-    if !left_out.is_empty() {
-        return Err(left_out);
-    }
     let mut steps = search::STEPS;
     let (mut best, mut looks) = roomy(figure, timeline, kit, measure, &[], &mut steps)?;
     // Words an arrow goes round try their other side, one item after another, and stay there
@@ -302,6 +301,13 @@ fn placed(
     };
     let place_x = |v: i128| start.saturating_add(scale.along(v, plot));
     let whole = |x: i32| down(x.saturating_add(U >> 1));
+    let mut marks = marks::Marks::of(
+        &sheet,
+        (figure, timeline, kit),
+        &strong,
+        |v| whole(place_x(v)),
+        (left, right),
+    )?;
 
     // Each item in the order written: its bar, its words and the first row that holds both.
     let mut laid = Vec::new();
@@ -443,7 +449,7 @@ fn placed(
     }
 
     // The lanes, one under another.
-    let top = up(head.saturating_add(4 * U));
+    let top = up(head.saturating_add(4 * U)).saturating_add(marks.height());
     let mut y = top;
     for (lane, &level) in lanes.iter_mut().zip(room) {
         (lane.gap, lane.inset) = spacing(look.gap, look.inset, level);
@@ -665,12 +671,16 @@ fn placed(
         let half = set.width() >> 1;
         let (anchor, x) = if at.saturating_add(half) > frame.x1 {
             (At::Right, frame.x1)
+        } else if at.saturating_sub(half) < frame.x0.saturating_add(U) {
+            // Under a lane with a short name.
+            (At::Ink, frame.x0)
         } else {
             (At::Centre, at)
         };
         let from = match anchor {
             At::Right => x.saturating_sub(set.width()),
-            At::Ink | At::Left | At::Centre => x.saturating_sub(half),
+            At::Ink | At::Left => x,
+            At::Centre => x.saturating_sub(half),
         };
         if from < last_end.saturating_add(8 * U) {
             continue;
@@ -690,6 +700,8 @@ fn placed(
         let middle = start.midpoint(end);
         sheet.label(set, At::Centre, middle, y, kit.muted, Some(0), what);
     }
+
+    marks.name(&mut sheet, &name, &strong, top);
 
     // The arrows, round everything that is placed.
     let mut ends: Vec<Option<arrows::End>> = vec![None; timeline.items.len()];
@@ -762,8 +774,12 @@ fn placed(
             }
         })
         .collect();
+    marks.tint(&mut sheet, kit, (top, bottom));
     for tick in &scale.ticks {
         let x = down(place_x(tick.at)).saturating_add(U >> 1);
+        if marks.cover(x) {
+            continue;
+        }
         let across = taken.iter().filter(|r| r.x0 < x && x < r.x1);
         let spans = across.map(|r| (r.y0, r.y1)).collect();
         for (from, to) in Sheet::open(top, bottom, spans) {
@@ -784,6 +800,7 @@ fn placed(
         grid,
     );
     sheet.rule((start, bottom), (end, bottom), base);
+    marks.rule(&mut sheet, &taken, (top, bottom));
     let lines = sheet.ops.split_off(drawn);
     sheet.ops.splice(0..0, lines);
 
@@ -823,28 +840,6 @@ fn spacing(gap: i32, inset: i32, level: u8) -> (i32, i32) {
         1 => (gap.max(16 * U), inset.saturating_add(2 * U)),
         _ => (gap.max(24 * U), inset.saturating_add(8 * U)),
     }
-}
-
-/// S003: what is read and not drawn yet. A picture that left it out would say less than its
-/// source, so no picture is made.
-fn not_drawn(figure: &Figure, timeline: &Timeline) -> Vec<Diagnostic> {
-    let name = &timeline.name.value;
-    let lines = timeline.lines.first();
-    let lines = lines.map(|l| (format!("chart.{name}.lines"), l.x.written.span));
-    let bands = timeline.bands.first();
-    let bands = bands.map(|b| (format!("chart.{name}.bands"), b.from.written.span));
-    [("lines", lines), ("bands", bands)]
-        .into_iter()
-        .filter_map(|(key, found)| {
-            let (path, span) = found?;
-            let message = format!(
-                "`{key}` of a timeline is read and checked, and not drawn yet. Take it out."
-            );
-            let mut diagnostic = Diagnostic::new(Code::S003, message);
-            diagnostic.subjects.push(figure.subject(None, &path, span));
-            Some(diagnostic)
-        })
-        .collect()
 }
 
 /// The colours of the role `name`.
