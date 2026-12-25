@@ -27,7 +27,7 @@ const OFF: i32 = 5 * U;
 const CORNER: i32 = 4 * U;
 /// The line left before the head of an arrow that has turned.
 const LAST: i32 = 6 * U;
-/// How many orders the arrows that are searched for are tried in.
+/// How many orders the arrows are placed in before a plan is refused.
 const ROUNDS: u32 = 4;
 /// The head of an edge that states none.
 const HEAD: (i32, i32) = (6 * U, 6 * U);
@@ -65,11 +65,98 @@ pub(super) struct Shape {
     pub corner: i32,
 }
 
+/// An arrow to be drawn.
+#[derive(Clone, Copy)]
+struct Wanted {
+    /// Which of the plan's arrows it is.
+    n: usize,
+    from: usize,
+    to: usize,
+    a: End,
+    b: End,
+}
+
 /// An arrow with no way, and why.
 pub(super) struct Lost {
     pub from: usize,
     pub to: usize,
     pub why: Diagnostic,
+}
+
+/// Finds ways for `all`: those of `first` before the others, each by its own forms or a search;
+/// then, of the others, every one a form leaves clear and last those that are searched for.
+/// Returns the ways and, of each arrow without one, the item in its most direct way.
+fn lay(
+    sheet: &Sheet<'_>,
+    all: &[Wanted],
+    first: &[usize],
+    shape: Shape,
+    steps: &mut usize,
+) -> (Vec<Way>, Vec<(usize, Option<usize>)>) {
+    let mut ways: Vec<Way> = Vec::new();
+    let mut lost = Vec::new();
+    let formed = |ways: &[Way], w: &Wanted| {
+        let mut blocked = None;
+        let found = paths(w.a, w.b).into_iter().find(|path| {
+            match obstacle(sheet, ways, (w.from, w.to), (w.a, w.b), path, (shape, true)) {
+                None => true,
+                Some((by, _)) => {
+                    blocked.get_or_insert(by);
+                    false
+                }
+            }
+        });
+        (found, blocked)
+    };
+    let searched = |ways: &[Way], w: &Wanted, steps: &mut usize| {
+        let judge = |path: &[Point]| {
+            obstacle(
+                sheet,
+                ways,
+                (w.from, w.to),
+                (w.a, w.b),
+                path,
+                (shape, false),
+            )
+            .map(|(_, spot)| spot)
+        };
+        search::way(
+            sheet,
+            ways,
+            (w.from, w.to),
+            (w.a, w.b),
+            shape,
+            steps,
+            &judge,
+        )
+    };
+    let way = |w: &Wanted, points| Way {
+        n: w.n,
+        from: w.from,
+        to: w.to,
+        points,
+    };
+    for w in first.iter().filter_map(|&n| all.iter().find(|w| w.n == n)) {
+        let (found, blocked) = formed(&ways, w);
+        match found.or_else(|| searched(&ways, w, steps)) {
+            Some(points) => ways.push(way(w, points)),
+            None => lost.push((w.n, blocked)),
+        }
+    }
+    let mut rest = Vec::new();
+    for w in all.iter().filter(|w| !first.contains(&w.n)) {
+        match formed(&ways, w) {
+            (Some(points), _) => ways.push(way(w, points)),
+            (None, blocked) => rest.push((w, blocked)),
+        }
+    }
+    for (w, blocked) in rest {
+        match searched(&ways, w, steps) {
+            Some(points) => ways.push(way(w, points)),
+            None => lost.push((w.n, blocked)),
+        }
+    }
+    (ways, lost)
 }
 
 /// Draws every arrow and returns the kernel's edges.
@@ -98,74 +185,46 @@ pub(super) fn draw(
         last: length.saturating_add(CROSSED),
         corner: kit.edge.corner,
     };
-    let mut ways: Vec<Way> = Vec::new();
-    let mut rest = Vec::new();
-    for (n, (from, to)) in timeline.arrows().into_iter().enumerate() {
-        let (Some(&Some(a)), Some(&Some(b))) = (ends.get(from), ends.get(to)) else {
-            continue;
-        };
-        let mut blocked = None;
-        let found = paths(a, b).into_iter().find(|path| {
-            match obstacle(sheet, &ways, (from, to), (a, b), path, (shape, true)) {
-                None => true,
-                Some((by, _)) => {
-                    blocked.get_or_insert(by);
-                    false
-                }
-            }
-        });
-        match found {
-            Some(points) => ways.push(Way {
-                n,
-                from,
-                to,
-                points,
-            }),
-            None => rest.push((n, (from, to), (a, b), blocked)),
-        }
-    }
-    // Those with no way go first the next time, so that they choose before the others close
-    // their ports.
+    let all: Vec<Wanted> = timeline
+        .arrows()
+        .into_iter()
+        .enumerate()
+        .filter_map(|(n, (from, to))| {
+            let (a, b) = ((*ends.get(from)?)?, (*ends.get(to)?)?);
+            Some(Wanted { n, from, to, a, b })
+        })
+        .collect();
+    // In the order written; then, while some have no way, again with those placed before all
+    // the others, so that they choose first. A plan whose arrows all find a way at once is
+    // never placed any other way.
+    let mut first: Vec<usize> = Vec::new();
     let mut steps = search::STEPS;
-    let formed = ways.len();
     let mut turns: u32 = 0;
-    loop {
-        ways.truncate(formed);
-        let mut lost = Vec::new();
-        for &(n, (from, to), (a, b), blocked) in &rest {
-            let judge = |path: &[Point]| {
-                obstacle(sheet, &ways, (from, to), (a, b), path, (shape, false))
-                    .map(|(_, spot)| spot)
-            };
-            let found = search::way(sheet, &ways, (from, to), (a, b), shape, &mut steps, &judge);
-            match found {
-                Some(points) => ways.push(Way {
-                    n,
-                    from,
-                    to,
-                    points,
-                }),
-                None => lost.push((n, (from, to), blocked)),
-            }
-        }
+    let mut ways = loop {
+        let (ways, lost) = lay(sheet, &all, &first, shape, &mut steps);
         if lost.is_empty() {
-            break;
+            break ways;
         }
         turns = turns.saturating_add(1);
-        if turns >= ROUNDS {
-            let lost = lost.into_iter().map(|(_, (from, to), blocked)| {
+        let again = lost.iter().any(|(n, _)| !first.contains(n));
+        if turns >= ROUNDS || !again {
+            let lost = lost.into_iter().filter_map(|(n, blocked)| {
+                let wanted = all.iter().find(|w| w.n == n)?;
                 let by = blocked.and_then(|at| sheet.items.get(at).map(|_| at));
                 let by = by.and_then(|at| sheet.table.get(at));
-                Lost {
-                    from,
-                    to,
-                    why: no_way(figure, timeline, (from, to), by),
-                }
+                Some(Lost {
+                    from: wanted.from,
+                    to: wanted.to,
+                    why: no_way(figure, timeline, (wanted.from, wanted.to), by),
+                })
             });
             return Err(lost.collect());
         }
-        rest.sort_by_key(|&(n, ..)| !lost.iter().any(|l| l.0 == n));
-    }
+        // The latest lost go to the front.
+        let mut next: Vec<usize> = lost.iter().map(|&(n, _)| n).collect();
+        next.extend(first.iter().filter(|n| !lost.iter().any(|l| l.0 == **n)));
+        first = next;
+    };
     ways.sort_by_key(|way| way.n);
 
     let trunks = shared(&ways);

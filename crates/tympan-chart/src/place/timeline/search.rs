@@ -19,7 +19,7 @@ const COSTS: Costs = Costs {
     crossing: 1 << 28,
 };
 /// How often one search is asked again with a faulty spot closed.
-const TRIES: usize = 8;
+const TRIES: usize = 16;
 /// How far above and below a bar an arrow runs where there is room.
 const ALOOF: i32 = 8 * U;
 /// How many places are taken from each end of a bar's side.
