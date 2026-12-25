@@ -103,6 +103,25 @@ fn what_has_gone_wrong_or_would_is_not_found() {
     }
 }
 
+/// The words at the top of a frame push its right side on: at some length just past the next
+/// lifeline, which the frame does not hold.
+#[test]
+fn a_frame_widened_by_its_words_stops_clear_of_lifelines() {
+    let mut wrong = Vec::new();
+    for length in 1..60 {
+        let words = "i".repeat(length);
+        let source = figure(
+            r#""a", "b""#,
+            &format!("loop {words}\n  a -> a: x\nend\na -> b: y\n"),
+        );
+        let found = found(&words, &source);
+        if !found.is_empty() {
+            wrong.push((length, found));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 const WORDS: &[&str] = &[
     "ok",
     "which are free?",

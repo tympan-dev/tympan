@@ -418,6 +418,7 @@ pub(crate) fn lay(
             let steps = (laid.frames.get(opened.frame).map_or(step, |f| f.open), step);
             let lanes_at = columns(&laid, sequence, style.bar_width, steps);
             let (x0, x1) = grown(&lanes_at, (x0, x1), style.margin);
+            // Lifelines stand on even units, so this passes none.
             let x1 = even_up(x1);
             if let Some(frame) = laid.frames.get_mut(opened.frame) {
                 frame.end = step;
@@ -473,13 +474,19 @@ fn columns(laid: &Laid, sequence: &Sequence, bar: i32, (from, to): (usize, usize
         .collect()
 }
 
-/// The sides of a frame or a note, moved out until they stand `margin` from every lifeline they
-/// hold.
+/// The sides of a frame or a note, moved out until every lifeline strictly between them stands
+/// `margin` inside: with [`crowded`], which sees to those on a side or beyond it, no lifeline is
+/// left near a side. The right side moves out over the lifelines from the left and the left side
+/// from the right, so that one a moved side has passed is still looked at.
 fn grown(columns: &[Column], (mut x0, mut x1): (i32, i32), margin: i32) -> (i32, i32) {
     for column in columns {
         if column.x > x0 && column.x < x1 {
-            x0 = x0.min(near(sub(column.low, margin)));
             x1 = x1.max(near(add(column.high, margin)));
+        }
+    }
+    for column in columns.iter().rev() {
+        if column.x > x0 && column.x < x1 {
+            x0 = x0.min(near(sub(column.low, margin)));
         }
     }
     (x0, x1)
@@ -619,4 +626,37 @@ pub(crate) fn clear(
         stretches.push((from, bottom));
     }
     stretches
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Column, grown};
+
+    fn column(x: i32) -> Column {
+        Column {
+            x: x * 1024,
+            low: x * 1024,
+            high: x * 1024,
+        }
+    }
+
+    #[test]
+    fn a_side_just_past_a_lifeline_moves_on() {
+        let lanes = [column(100), column(112), column(300)];
+        // Past the first by a unit, which takes it past the second by too little as well.
+        assert_eq!(
+            grown(&lanes, (20 * 1024, 101 * 1024), 14 * 1024),
+            (20 * 1024, 126 * 1024)
+        );
+        // And to the left, past two in turn.
+        assert_eq!(
+            grown(&lanes, (111 * 1024, 200 * 1024), 14 * 1024),
+            (86 * 1024, 200 * 1024)
+        );
+        // One on a side is for the gaps to move.
+        assert_eq!(
+            grown(&lanes, (20 * 1024, 100 * 1024), 14 * 1024),
+            (20 * 1024, 100 * 1024)
+        );
+    }
 }

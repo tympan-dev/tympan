@@ -661,6 +661,28 @@ fn too_large(figure: &Figure) -> Vec<Diagnostic> {
     vec![diagnostic]
 }
 
+/// Lays out with `lay`, which also says how much wider each gap must be, until none has to,
+/// widening at most `rounds` times. Widening a gap moves everything right of it, so this settles
+/// in a few; `None` if it has not, and then nothing may be drawn.
+fn settle<T>(
+    spaced: &mut Spaced,
+    rounds: usize,
+    mut lay: impl FnMut(&Spaced) -> (T, Vec<i32>),
+) -> Option<T> {
+    for round in 0..=rounds {
+        let (laid, more) = lay(spaced);
+        if more.iter().all(|&by| by <= 0) {
+            return Some(laid);
+        }
+        if round < rounds {
+            for (gap, by) in spaced.gaps.iter_mut().zip(more) {
+                *gap = even_up(add(*gap, by.max(0)));
+            }
+        }
+    }
+    None
+}
+
 pub(crate) fn paint(
     figure: &Figure,
     sequence: &Sequence,
@@ -702,18 +724,18 @@ pub(crate) fn paint(
     }
     let tallest = measured.heads.iter().map(|h| h.height).max().unwrap_or(0);
     let below = near(add(top, tallest));
-    let mut laid = lay(sequence, &measured, kit, &spaced, below);
-    // Widening a gap moves everything right of it, so this settles in a few rounds.
-    for _ in 0..ROUNDS {
+    let settled = settle(&mut spaced, ROUNDS, |spaced| {
+        let laid = lay(sequence, &measured, kit, spaced, below);
         let more = crowded(&laid, sequence, kit);
-        if more.iter().all(|&by| by <= 0) {
-            break;
-        }
-        for (gap, by) in spaced.gaps.iter_mut().zip(more) {
-            *gap = even_up(add(*gap, by.max(0)));
-        }
-        laid = lay(sequence, &measured, kit, &spaced, below);
-    }
+        (laid, more)
+    });
+    let Some(mut laid) = settled else {
+        // The checker has no rule between a lifeline and a frame it does not belong to.
+        return Err(internal(
+            figure,
+            "A side of a frame or a note stays by a lifeline it does not hold.".to_owned(),
+        ));
+    };
     let across = near(sub(margin.left, laid.left));
     shift(&mut laid, across);
     let far = laid.right.max(titled);
@@ -930,4 +952,28 @@ fn shift(laid: &mut Laid, by: i32) {
 /// Up to a whole unit.
 fn up_to(a: i32) -> i32 {
     near(add(a, 511))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Spaced, settle};
+
+    /// Lifelines that must be 10 sub-units further apart, or forever more.
+    #[test]
+    fn what_is_still_crowded_after_the_rounds_is_not_drawn() {
+        let spaced = || Spaced {
+            gaps: vec![0],
+            words: Vec::new(),
+        };
+        let until = |gap: i32| {
+            move |spaced: &Spaced| {
+                let now = spaced.gaps.first().copied().unwrap_or(0);
+                (now, vec![gap.saturating_sub(now)])
+            }
+        };
+        assert_eq!(settle(&mut spaced(), 1, until(10)), Some(2048));
+        assert_eq!(settle(&mut spaced(), 0, until(10)), None);
+        assert_eq!(settle(&mut spaced(), 16, |_| ((), vec![1])), None);
+        assert_eq!(settle(&mut spaced(), 0, until(0)), Some(0));
+    }
 }
