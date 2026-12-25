@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "15a461627e1dcf27",
+        "item:crates/tympan-model/src/diag.rs": "4d7424da4cd88a16",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -427,6 +427,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "W021 joins the diagnostic codes, for a timeline's arrow of many corners; no report that could be written before reads or is written differently"
+        },
+        {
+          "disposition": "identical",
+          "to": "84a1e8631f067821",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "What an [[allow]] of W007 is told to name gains a timeline's x keys, and W021 is named by its arrow: a message's words, no report field moves"
         }
       ]
     }

@@ -7,7 +7,7 @@ use tympan_engine::fixes::apply;
 use tympan_engine::{Bare, KitFiles, Options, Report, Want, run};
 
 /// Each code with a figure whose one warning of that code is excused.
-const ACCEPTED: [(&str, &str); 21] = [
+const ACCEPTED: [(&str, &str); 26] = [
     ("W001", include_str!("fixtures/accept/w001.toml")),
     ("W002", include_str!("fixtures/accept/w002.toml")),
     ("W003", include_str!("fixtures/accept/w003.toml")),
@@ -29,6 +29,11 @@ const ACCEPTED: [(&str, &str); 21] = [
     ("W019", include_str!("fixtures/accept/w019.toml")),
     ("W020", include_str!("fixtures/accept/w020.toml")),
     ("W014", include_str!("fixtures/accept/w014-chart.toml")),
+    ("W001", include_str!("fixtures/accept/w001-timeline.toml")),
+    ("W007", include_str!("fixtures/accept/w007-timeline.toml")),
+    ("W007", include_str!("fixtures/accept/w007-band.toml")),
+    ("W014", include_str!("fixtures/accept/w014-timeline.toml")),
+    ("W021", include_str!("fixtures/accept/w021.toml")),
 ];
 
 /// The kit `w002.toml` names: the built-in one with a text too faint in its dark theme.
@@ -255,6 +260,19 @@ fn a_chart_accepts_the_w014_of_its_own_page() {
     let narrow = report(chart, "", want);
     assert_eq!(excused(&narrow), ["W014"]);
     assert_eq!(codes(&narrow), ["W014"]);
+}
+
+/// A timeline accepts its warnings only: an error that is excused is refused with the exception.
+#[test]
+fn a_timeline_accepts_no_error() {
+    let source = ACCEPTED[21].1.replace("code = \"W001\"", "code = \"G007\"");
+    let found = checked(&source);
+    assert_eq!(codes(&found), ["S015"], "{found:?}");
+    let said = &found.diagnostics()[0].message;
+    assert!(
+        said.contains("an error of a timeline is not excused"),
+        "{said}"
+    );
 }
 
 /// What depends on a width given on the command line cannot be accepted.

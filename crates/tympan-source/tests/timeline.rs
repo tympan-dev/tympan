@@ -222,7 +222,16 @@ fn what_a_timeline_does_not_take_is_refused() {
     ] {
         assert_eq!(codes(&with(keys)), [code], "{keys}");
     }
-    assert_eq!(codes(&with("[[allow]]\ncode = \"G001\"")), ["S003"]);
+    // A warning of a timeline can be accepted, an error cannot.
+    let allow = |code: &str| {
+        with(&format!(
+            "[[allow]]\ncode = \"{code}\"\nitems = [\"c.a\", \"c.b\"]\nreason = \"r\""
+        ))
+    };
+    assert_eq!(timeline(&allow("W001")).items.len(), 1);
+    for code in ["G004", "G018", "S031", "nonsense"] {
+        assert_eq!(codes(&allow(code)), ["S015"], "{code}");
+    }
     for (keys, code) in [
         ("", "S004"),
         (

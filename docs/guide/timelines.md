@@ -94,16 +94,17 @@ Do first what the `fixes` of the report say: each was tried.
 |---|---|---|
 | G004 on an item | Its words have no room right or left of the bar | Shorten the label or break it with `\n`; end the axis later with `x`; a wider `size` |
 | G004 on a line or band | Its name and those beside it stand in each other's way | The same, or take out a name that says little |
-| G018 | No way is found for an arrow past bars and words | Another order of lanes or items, the two lanes nearer each other; a longer axis or a wider `size`; or take the id out of `after` where the order is plain without it |
+| G018 | No way is found for an arrow past bars and words | Another order of the lanes, which cures the most; a wider `size`; a shorter label on an item near the arrow; or take the id out of `after` where the order is plain without it |
 | S031 | An item said to come `after` another is over before that one ends | One of the two dates is wrong, or the `after` is. Find out which: never move a date only to make it pass |
 | S013 | A date outside a stated axis, or a span that ends before it begins | Correct the date, or widen `x` |
 | W001 | Two arrows cross | Another order of the lanes or the items |
-| W021 | An arrow turns more than four corners, too many to follow | As for G018, or a shorter label where one stands in its way |
+| W021 | An arrow turns more than four corners, too many to follow | As for G018, the order of the lanes first |
 | W007 | Two lines, or a line and the end of a band, look like one | Keep one, or show less time on a wider chart |
 
 A wrong date is what S031 is for. After a span to 26 March, 26 March itself is allowed, 25 March
 is not.
 
 A report names an item by its `id`, `market.pave`, and an arrow by both ends,
-`market.licence>market.pave`. `check --plan` gives no plan for a timeline (X004): give another app
+`market.licence>market.pave`. A warning that is meant, never an error, is accepted by an `[[allow]]` with
+its `code`, `items` as the report names them and a `reason`. `check --plan` gives no plan for a timeline (X004): give another app
 the picture.

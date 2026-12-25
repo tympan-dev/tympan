@@ -1,0 +1,18 @@
+[figure]
+title = "Opening the stall"
+alt = "The market is paved after the licence; the stall opens after the recipes; the two arrows cross."
+
+[chart.stall]
+kind = "timeline"
+lanes = ["Bakers", "Town", "Shop"]
+spans = [
+  { lane = "Bakers", label = "Recipes", id = "recipes", from = "2027-02", to = "2027-05" },
+  { lane = "Town", label = "Licence", id = "licence", from = "2027-01", to = "2027-03" },
+  { lane = "Town", label = "Paving", id = "pave", from = "2027-08", to = "2027-10", after = "licence" },
+  { lane = "Shop", label = "Opening", id = "opening", from = "2027-07", to = "2027-10", after = "recipes" },
+]
+
+[[allow]]
+code = "W001"
+items = ["stall.licence>stall.pave", "stall.recipes>stall.opening"]
+reason = "Meant, for this test."

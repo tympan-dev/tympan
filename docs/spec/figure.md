@@ -13,9 +13,9 @@ the near name. A figure is one of three things:
 | A figure of | Top-level tables |
 |---|---|
 | boxes | `[figure]`, `[box.<id>]`, `[[edge]]`, `[[allow]]`, `[colors]` |
-| one chart | `[figure]`, `[chart.<id>]`, `[colors]` |
+| one chart | `[figure]`, `[chart.<id>]`, `[[allow]]`, `[colors]` |
 | one sequence | `[figure]`, `[sequence]`, `[box.<id>]`, `[colors]` |
-| one timeline | `[figure]`, `[chart.<id>]` with `kind = "timeline"`, `[colors]` |
+| one timeline | `[figure]`, `[chart.<id>]` with `kind = "timeline"`, `[[allow]]`, `[colors]` |
 
 It holds at most 4096 boxes, edges and exceptions together, 16384 cells of `areas`, containers
 32 deep, and 4096 waypoints of `via`.
@@ -238,7 +238,7 @@ have said and the exception's place and `reason`, and counts it in `counts.excus
 
 | Key | Type | Meaning |
 |---|---|---|
-| `code` | `"G001"` to `"G009"`; with a chart `"G001"`, `"G002"`, `"G004"`, `"G005"` or `"G013"`; or a `W` code | The finding |
+| `code` | `"G001"` to `"G009"`; with a chart `"G001"`, `"G002"`, `"G004"`, `"G005"` or `"G013"`; or a `W` code, in a timeline only that | The finding |
 | `items` | array of one or two items; for a `W` code, all the subjects of the warning | What it is about |
 | `reason` | string, not empty | Why it is right |
 
@@ -246,6 +246,8 @@ In a figure with a chart an item is a label as the report names it (`c.y[2]`,
 `c.mark[0].label`), the chart's id, `figure.title`, or a line: `c.series[0]`, `c.line[0]`,
 `c.band[0]`, `c.mark[0]` (its point and leader) or `c.y` (the gridlines and axes). G013 names a
 label and a line. It excuses lines only: a label on the fill of a bar is not excused.
+
+In a figure with a timeline a warning is excused and an error is not: another code is S015.
 
 ### Accepted warnings
 
@@ -255,13 +257,13 @@ any order; another number of them is S015.
 
 | Code | Items | For example |
 |---|---|---|
-| W001 | the two lines that cross | `"flour>mixer", "water>oven"` |
+| W001 | the two lines that cross | `"flour>mixer", "water>oven"`; in a timeline `"c.licence>c.pave", "c.recipes>c.opening"` |
 | W002 | the faint text | `"a.label"` |
 | W003 | the three boxes of the two spaces | `"a", "b", "c"` |
 | W004 | the line that goes the long way | `"desk>shelf"` |
 | W005 | `figure` | `"figure"` |
 | W006 | the line that bends | `"rain>water"` |
-| W007 | the `y` keys of the two levels | `"chart.c.lines[0].y", "chart.c.lines[1].y"` |
+| W007 | the `y` keys of the two levels; in a timeline the `x` keys | `"chart.c.lines[0].y", "chart.c.lines[1].y"`; `"chart.c.lines[0].x", "chart.c.bands[0].x[1]"` |
 | W008 | the two `color` keys | `"chart.c.series[0].color", "chart.c.series[1].color"` |
 | W009 | the chart; a scatter chart only | `"chart.c"` |
 | W010 | the column of the hidden series | `"chart.c.series[0].column"` |
@@ -275,6 +277,7 @@ any order; another number of them is S015.
 | W018 | the crowded words and the line | `"a>b~2.label", "a>b"` |
 | W019 | the column of the total | `"chart.c.series[2].column"` |
 | W020 | the low column of the range without a name | `"chart.c.bands[0].y[0]"` |
+| W021 | the arrow of many corners | `"c.licence>c.pave"` |
 
 Whether such an exception is used is judged by what the figure says by itself: the sizes given
 on a command line do not enter it, and a warning of colour (W002, W008, W011) that arises in any
