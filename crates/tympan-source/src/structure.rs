@@ -8,7 +8,7 @@ use toml::de::{DeTable, DeValue};
 use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{EdgeDecl, Figure, FigureError, FigureParts, Grid, Lane, StatedColor};
-use tympan_model::id::{EdgeId, Name, edge_ids};
+use tympan_model::id::{Name, edge_ids};
 use tympan_model::span::{LineIndex, Located, Span};
 
 use crate::areas::{self, Picture};
@@ -336,12 +336,20 @@ pub(crate) fn figure(
         );
         return Err(sink.finish());
     }
+    let read = numbers.len();
     let next = numbers.last().map_or(0, |n: &usize| n.saturating_add(1));
     numbers.extend(next..next.saturating_add(stated.len()));
     parts.edges.append(&mut stated);
     let numbered: Vec<(usize, &EdgeDecl)> = numbers.iter().copied().zip(&parts.edges).collect();
     refs::check(&mut sink, &mut Vec::new(), source, &rows, &numbered);
     let edge_names = edge_ids(&parts.edges);
+    let written: Vec<&EdgeDecl> = parts.edges.iter().take(read).collect();
+    let by_number = edges::by_number(
+        count(section("edge").as_ref()),
+        numbers.get(..read).unwrap_or_default(),
+        &written,
+        &edge_names,
+    );
     let places_of: BTreeMap<String, usize> = edge_names
         .iter()
         .enumerate()
@@ -352,7 +360,7 @@ pub(crate) fn figure(
         .unwrap_or_default()
     {
         let table = Table::new(table, format!("allow[{n}]"), None, span);
-        let named = edges::Named::Diagram(&edge_names, &places_of, &parts.boxes);
+        let named = edges::Named::Diagram(&by_number, &places_of, &parts.boxes);
         parts.allows.extend(edges::allow(&mut sink, &table, named));
     }
 
@@ -502,6 +510,7 @@ pub(crate) fn repairs(
         let edge = edges::edge(&mut sink, &table, &BTreeSet::new(), &mut budget);
         edges.extend(edge.map(|edge| (n, edge)));
     }
+    let written = edges.len();
     let stated = tables
         .iter()
         .filter_map(|(name, table)| Some(refs::stated(name, (*table)?)));
@@ -509,15 +518,22 @@ pub(crate) fn repairs(
     let edges: Vec<(usize, &EdgeDecl)> = edges.iter().map(|(n, edge)| (*n, edge)).collect();
     refs::check(&mut sink, &mut repairs, source, &tables, &edges);
     let ids = edge_ids(edges.iter().map(|&(_, edge)| edge));
+    let (numbers, read): (Vec<usize>, Vec<&EdgeDecl>) = edges.iter().take(written).copied().unzip();
+    let by_number = edges::by_number(count(section("edge").as_ref()), &numbers, &read, &ids);
     let allows = section("allow").map(|node| self::tables(&mut sink, "allow", node));
     for (n, table, _) in allows.unwrap_or_default() {
-        by_position(&mut repairs, &ids, n, table);
+        by_position(&mut repairs, &by_number, n, table);
     }
     repairs
 }
 
 /// The rewrites of the items of `allow[n]` that name an edge by its place.
-fn by_position(repairs: &mut Vec<Repair>, ids: &[EdgeId], n: usize, table: &DeTable<'_>) {
+fn by_position(
+    repairs: &mut Vec<Repair>,
+    by_number: &[Option<String>],
+    n: usize,
+    table: &DeTable<'_>,
+) {
     let items = entries(table)
         .into_iter()
         .find(|(key, _, _)| *key == "items");
@@ -531,10 +547,10 @@ fn by_position(repairs: &mut Vec<Repair>, ids: &[EdgeId], n: usize, table: &DeTa
         let Some((place, part)) = edges::by_position(text) else {
             continue;
         };
-        let Some(id) = ids.get(place) else {
+        let Some(id) = by_number.get(place).and_then(Option::as_ref) else {
             continue;
         };
-        let id = format!("{}{part}", id.text);
+        let id = format!("{id}{part}");
         let path = format!("allow[{n}].items[{i}]");
         let written = id.replace('\\', "\\\\").replace('"', "\\\"");
         repairs.push(Repair {

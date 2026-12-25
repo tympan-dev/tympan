@@ -246,6 +246,73 @@ fn an_edge_named_by_its_place_is_refused_with_its_id() {
     assert!(check(&fixed).ok(), "{:?}", check(&fixed));
 }
 
+/// S029 gives an edge's id only where it is certain. A table above that was not read shifts the
+/// places of the edges read, and may be a twin of one of them.
+#[test]
+fn a_table_that_was_not_read_never_names_the_wrong_edge() {
+    let source = |broken: usize, stated: &str| {
+        let mut text = "[figure]\nareas = \"a b c d\"\n[box.a]\nlabel = \"A\"\n[box.b]\n\
+                        label = \"B\"\n[box.c]\nlabel = \"C\"\n[box.d]\nlabel = \"D\"\n"
+            .to_owned();
+        for (n, (from, to)) in [("a", "b"), ("b", "c"), ("c", "d"), ("d", "a")]
+            .iter()
+            .enumerate()
+        {
+            let from = if n == broken {
+                "1".to_owned()
+            } else {
+                format!("\"{from}\"")
+            };
+            let id = if n == 2 { stated } else { "" };
+            text.push_str(&format!("[[edge]]\n{id}from = {from}\nto = \"{to}\"\n"));
+        }
+        text.push_str("[[allow]]\ncode = \"G007\"\nitems = [\"edge[2].label\"]\nreason = \"r\"\n");
+        text
+    };
+    let s029 = |text: String| {
+        let options = Options {
+            theme: "",
+            want: Want::Svg,
+            geometry: false,
+        };
+        let report = run("f.toml", text.as_bytes(), None, &options).report;
+        let found = report
+            .diagnostics()
+            .iter()
+            .find(|d| d.code().to_string() == "S029");
+        let found = found.expect("S029").clone();
+        let fixes: Vec<_> = found.fixes.iter().map(|f| f.title().to_owned()).collect();
+        (found.message, found.subjects[0].id.clone(), fixes)
+    };
+    // The table above, or the one named, was not read: nothing says which edge it is.
+    for broken in [0, 1, 2] {
+        let (message, id, fixes) = s029(source(broken, ""));
+        assert_eq!(
+            message,
+            "`edge[2].label` names an edge by its place in the file: name it by its id, or by \
+             its ends as `from>to`."
+        );
+        assert_eq!((id, fixes), (None, Vec::new()), "broken {broken}");
+    }
+    // A broken table below changes nothing, and nor does one above an edge that states its id.
+    for (text, id) in [
+        (source(3, ""), "c>d.label"),
+        (source(0, "id = \"last\"\n"), "last.label"),
+    ] {
+        let (message, subject, fixes) = s029(text);
+        assert!(
+            message.ends_with(&format!("this edge is '{id}'.")),
+            "{message}"
+        );
+        assert_eq!(subject.as_deref(), Some(id));
+        assert!(
+            fixes.iter().all(|f| f.ends_with(&format!("to \"{id}\""))),
+            "{fixes:?}"
+        );
+        assert_eq!(fixes.len(), 1);
+    }
+}
+
 /// Reports name an edge without an `id` by its ends, and a second with the same ends by its
 /// order; an edge written above renames neither.
 #[test]

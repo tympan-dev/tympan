@@ -390,12 +390,36 @@ fn word_of_a_table(text: &str, boxes: &[BoxDecl]) -> Option<ItemRef> {
         .find(|item| item.to_string() == text)
 }
 
+/// The `[[edge]]` tables by their number in the file, each with its id where that is certain: the
+/// table was read, and either states an id or had every table above it read, since a table that was
+/// not read may be a twin of it. `numbers` are those of `edges`, the ones read, and `ids` theirs.
+pub(crate) fn by_number(
+    tables: usize,
+    numbers: &[usize],
+    edges: &[&EdgeDecl],
+    ids: &[EdgeId],
+) -> Vec<Option<String>> {
+    let mut known = vec![None; tables];
+    for (at, ((&n, edge), id)) in numbers.iter().zip(edges).zip(ids).enumerate() {
+        if let Some(slot) = known.get_mut(n)
+            && (at == n || edge.id.is_some())
+        {
+            *slot = Some(id.text.clone());
+        }
+    }
+    known
+}
+
 /// The things a figure's exceptions can name.
 #[derive(Clone, Copy)]
 pub(crate) enum Named<'a> {
-    /// A diagram's: the ids of its edges, with those that rows state, in their order; the same
-    /// ids with their places; and the boxes.
-    Diagram(&'a [EdgeId], &'a BTreeMap<String, usize>, &'a [BoxDecl]),
+    /// A diagram's: its `[[edge]]` tables, as [`by_number`] gives them; the ids of its edges,
+    /// with those that rows state, with their places; and the boxes.
+    Diagram(
+        &'a [Option<String>],
+        &'a BTreeMap<String, usize>,
+        &'a [BoxDecl],
+    ),
     /// A chart figure's, by the chart's id.
     Chart(&'a Name),
 }
@@ -421,14 +445,18 @@ fn allowed_items(
         .iter()
         .map(|element: &Field<'_, '_>| {
             let text = table.text(sink, element)?;
-            if let Named::Diagram(ids, ..) = named
+            if let Named::Diagram(tables, ..) = named
                 && let Some((n, part)) = by_position(text)
             {
-                let is = ids.get(n).map_or_else(
-                    || "there is no edge in that place".to_owned(),
-                    |id| format!("this edge is '{}{part}'", id.text),
-                );
-                let id = ids.get(n).map(|id| format!("{}{part}", id.text));
+                let id = tables.get(n).and_then(|id| id.as_deref());
+                let id = id.map(|id| format!("{id}{part}"));
+                let is = match (&id, tables.get(n)) {
+                    (Some(id), _) => format!("; this edge is '{id}'"),
+                    (None, Some(_)) => {
+                        ": name it by its id, or by its ends as `from>to`".to_owned()
+                    }
+                    (None, None) => "; there is no edge in that place".to_owned(),
+                };
                 let id = id.as_deref();
                 sink.error(
                     Code::S029,
@@ -437,7 +465,7 @@ fn allowed_items(
                     element.node.span,
                     || {
                         format!(
-                            "{} names an edge by its place in the file; {is}.",
+                            "{} names an edge by its place in the file{is}.",
                             quote(text)
                         )
                     },
