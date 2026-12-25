@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
-use tympan_model::chart::DataFiles;
 use tympan_model::chart::Kind;
+use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{
     AllowDecl, EdgeDecl, Figure, FigureError, FigureParts, Grid, Lane, StatedColor, Target,
@@ -116,6 +116,7 @@ pub(crate) fn figure(
     root: &Spanned<DeTable<'_>>,
     file: &str,
     data: &dyn DataFiles,
+    revealed: &mut Vec<Repair>,
 ) -> Result<Figure, Vec<Diagnostic>> {
     let Some(mut parts) = blank(source, file) else {
         sink.whole_file(
@@ -370,7 +371,7 @@ pub(crate) fn figure(
         take(&mut parts.allows, &mut parts.warning_allows, read);
     }
 
-    check(sink, parts, &numbers, &places, hidden, no_boxes)
+    check(sink, parts, &numbers, &places, hidden, no_boxes, revealed)
 }
 
 /// The most entries of `[colors]`.
@@ -531,6 +532,11 @@ pub(crate) fn repairs(
     for (n, table, _) in allows.unwrap_or_default() {
         by_position(&mut repairs, &by_number, n, table);
     }
+    // What `reveal` asks of one another is known of the whole figure only.
+    if source.contains("reveal") {
+        let sink = Sink::new(file, source);
+        drop(figure(sink, source, root, file, &NoData, &mut repairs));
+    }
     repairs
 }
 
@@ -561,6 +567,7 @@ fn by_position(
         let path = format!("allow[{n}].items[{i}]");
         let written = id.replace('\\', "\\\\").replace('"', "\\\"");
         repairs.push(Repair {
+            keys: Vec::new(),
             code: Code::S029,
             title: format!("Set {path} from \"{text}\" to \"{id}\""),
             edits: vec![(span_of(item), format!("\"{written}\""))],
@@ -755,6 +762,7 @@ fn check(
     places: &Places,
     hidden: bool,
     no_boxes: bool,
+    revealed: &mut Vec<Repair>,
 ) -> Result<Figure, Vec<Diagnostic>> {
     let declared: BTreeSet<Name> = parts.boxes.iter().map(|d| d.name.value.clone()).collect();
     // What is needed of the parts once `Figure::new` has refused and taken them.
@@ -865,6 +873,10 @@ fn check(
     };
     depth(&mut sink, &figure);
     lanes(&mut sink, &figure, numbers);
+    // Frames are read from a figure whose structure holds.
+    if sink.is_empty() {
+        crate::reveal::check(&mut sink, &figure, revealed);
+    }
     if sink.is_empty() {
         Ok(figure)
     } else {

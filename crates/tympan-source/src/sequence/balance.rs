@@ -89,6 +89,7 @@ impl Resolver<'_> {
         self.found.error(Code::S026, &id, span, message);
         if let Some((title, edits)) = repair {
             self.found.repairs.push(Repair {
+                keys: Vec::new(),
                 path: "sequence.steps".to_owned(),
                 code: Code::S026,
                 id,

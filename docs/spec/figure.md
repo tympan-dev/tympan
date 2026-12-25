@@ -95,6 +95,7 @@ The id is a name (S005).
 | `min_width`, `min_height` | size | none | At least this; not above `width`, `height` |
 | `align` | `"start"`, `"center"`, `"end"`, `"stretch"`, or `[x, y]` of them | fills the column, level in its row | Where it stands in its cells |
 | `offset` | `[x, y]` | `[0, 0]` | Moves the box, what it holds and the lines that end on it |
+| `reveal` | whole number 1 to 64 | 1, or what holds it says | The first [frame](#frames) it is in |
 
 Diamonds, and likewise ovals, that stand alone in cells of one column take **one height**, the
 lowest of theirs, each growing wider instead; where one would then be more than a quarter wider
@@ -203,12 +204,26 @@ from 0, is in a finding's `path`; in an `[[allow]]` it is S029, with a fix that 
 | `via` | array of `[x, y]` | none | The route's bends; consecutive points differ in one of x and y (S017) |
 | `label_at` | whole number from 1 | chosen | The leg of the route that carries the label |
 | `label_offset` | `[x, y]` | `[0, 0]` | Moves the label alone |
+| `reveal` | whole number 1 to 64 | the later of its ends' | The first [frame](#frames) it is in |
 
 `label_at` and `label_offset` need a `label`. A head is `none`, `triangle`, `open`,
 `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`,
 `cf-many`, `cf-one-required` or `cf-many-required`. The last four are crow's feet: zero or one (a
 bar and a ring), zero or many (a foot and a ring), exactly one (two bars), one or many (a foot and
 a bar).
+
+## Frames
+
+A figure may be built up in steps ([frames RFC](../rfcs/2026-12-25-frames.md)). `reveal = 2` on a
+box or an edge is the first frame the thing is in; it stays from then on. What a container holds
+appears no earlier than the container, and an edge no earlier than both its ends, so most things
+need to state nothing. A box's words and an edge's labels and heads appear with them; the title is
+in every frame.
+
+The figure is laid out once, so nothing moves from one frame to the next, and every frame is
+checked. An exception is judged on the whole figure. A `reveal` that says less than what follows,
+or numbers that leave a frame with nothing new, are S030; the fix writes the least numbers that
+hold. The report gives each frame and what first appears in it under `frames`.
 
 ## `[[allow]]`
 

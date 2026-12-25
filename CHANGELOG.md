@@ -5,6 +5,15 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- `reveal = 2` on a box or an edge says in which frame it first appears. The figure is laid out
+  once, every frame is checked, and `check` says how many there are, with what each adds under
+  `frames`. A number that says less than what holds, or a frame that adds nothing, is S030 with a
+  tried fix. Writing the frames out is not there yet
+  ([#89](https://github.com/tympan-dev/tympan/issues/89),
+  [frames](docs/rfcs/2026-12-25-frames.md)).
+
 ## [0.3.0]
 
 Words without a box, borders that say something, warnings that can be accepted, and lines named by
