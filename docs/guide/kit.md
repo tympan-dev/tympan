@@ -89,7 +89,7 @@ edge takes another of yours with `text = "name"`.
     line_height = 20
     uppercase = true
 
-A font of your own is a file in the kit, stated with its SHA-256 (`sha256sum` prints it):
+A font of your own is a file in the kit, stated with its SHA-256. Leave `sha256` out and `kit check` offers it:
 
     [font.serif]
     file = "fonts/MySerif.ttf"
