@@ -1,0 +1,786 @@
+//! A timeline to a placed figure: lanes, rows, bars, diamonds, their words and the time axis
+//! ([timelines RFC]).
+//!
+//! Nothing is searched. Each item, in the order written, takes the first row of its lane where
+//! it and its words are clear of what is there, and its words stand inside its bar, else right
+//! of it, else left.
+//!
+//! [timelines RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-timelines.md#what-tympan-places
+
+mod axis;
+
+use tympan_kernel::{Item, Role, Scene};
+use tympan_model::diag::{Code, Diagnostic};
+use tympan_model::drawing::{Drawing, Op, OpKind};
+use tympan_model::figure::Figure;
+use tympan_model::geom::{Point, Rect};
+use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
+use tympan_model::kit::{ColorRole, Kit, Rgb8, Stroke, TextStyle};
+use tympan_model::placed::Placed;
+use tympan_model::span::Span;
+use tympan_model::text::Measure;
+use tympan_model::timeline::{Extent, Timeline};
+
+use super::{
+    At, NOWHERE, SIZE, Set, Sheet, U, baseline, boxed, down, line_box, mix, no_colour, origin,
+    tabular, titles, up,
+};
+use crate::stroke;
+
+/// The paper left between a gridline and the words or the bar it stops at.
+const AIR: i32 = 4 * U;
+/// Between the names of the lanes and the plot.
+const NAMES: i32 = 20 * U;
+/// Words on two lines stand in a bar this much taller than they are.
+const ABOUT: i32 = 6 * U;
+/// The least width of a bar, so that a span too short for the axis is still seen.
+const LEAST_BAR: i32 = 8 * U;
+/// The colours of lanes that state none, in order. Red says late or wrong in a plan, so it is the
+/// last.
+const HUES: [&str; 8] = [
+    "blue", "orange", "jade", "iris", "cyan", "pink", "green", "red",
+];
+
+/// Where an item's words stand.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Side {
+    Inside,
+    Right,
+    Left,
+}
+
+/// One item as measured and placed.
+struct Laid {
+    /// The bar, or the square round the diamond: its sides.
+    x0: i32,
+    x1: i32,
+    point: bool,
+    words: Vec<Set>,
+    side: Side,
+    row: usize,
+    /// How high its bar or diamond is.
+    tall: i32,
+    color: ColorRole,
+}
+
+struct Lane {
+    name: Vec<Set>,
+    rows: Vec<i32>,
+    taken: Vec<Vec<(i32, i32)>>,
+    top: i32,
+    bottom: i32,
+}
+
+/// Places a timeline.
+///
+/// # Errors
+///
+/// A colour the kit lacks (K003), words that find no place (G004) or text that cannot be set.
+pub fn place(
+    figure: &Figure,
+    timeline: &Timeline,
+    kit: &Kit,
+    measure: &dyn Measure,
+) -> Result<Placed, Vec<Diagnostic>> {
+    let one = |d: Diagnostic| vec![d];
+    let mut sheet = Sheet {
+        figure,
+        measure,
+        items: Vec::new(),
+        table: ItemTable::default(),
+        ops: Vec::new(),
+    };
+    let look = kit.timeline;
+    let text = &kit.text;
+    let margin = kit.spacing.margin;
+    let note = tabular(&text.note);
+    let words = text.edge.clone();
+    let mut strong = text.edge.clone();
+    strong.weight = 700;
+    let panel = kit.colors.iter().find(|(n, _)| n.as_str() == "panel");
+    let panel = panel.map_or(kit.muted, |(_, role)| role.line);
+    let grid = mix(kit.paper, panel, 55);
+    let base = mix(kit.paper, kit.muted, 60);
+
+    let name = timeline.name.value.clone();
+    sheet.table.push(ItemRef::Box(name.clone()));
+    sheet.items.push(Item {
+        role: Role::Box,
+        rect: NOWHERE,
+        slot: NOWHERE,
+        parent: None,
+        edge: None,
+    });
+    let (head, title_width) = titles(
+        &mut sheet,
+        figure,
+        (&name, timeline.subtitle.as_ref()),
+        kit,
+        &note,
+    )?;
+
+    // The names of the lanes, which set where the plot begins.
+    let colors = lane_colors(figure, timeline, kit).map_err(one)?;
+    let mut lanes = Vec::new();
+    let mut names_wide = 0;
+    for lane in &timeline.lanes {
+        let mut sets = Vec::new();
+        for part in lane.name.value.split('\n') {
+            let set = sheet
+                .set(part, &strong, &lane.name.path, lane.name.span)
+                .map_err(one)?;
+            names_wide = names_wide.max(set.width());
+            sets.push(set);
+        }
+        lanes.push(Lane {
+            name: sets,
+            rows: Vec::new(),
+            taken: Vec::new(),
+            top: 0,
+            bottom: 0,
+        });
+    }
+
+    let left = margin.left;
+    let across = timeline.size.as_ref().map_or(SIZE.0, |s| up(s.value.0));
+    let right = left.saturating_add(across);
+    let start = down(left.saturating_add(names_wide).saturating_add(NAMES)).saturating_add(U >> 1);
+    // A milestone at the end of the axis keeps half its diamond inside the chart.
+    let mut end = down(right.saturating_sub(look.diamond >> 1)).saturating_sub(U >> 1);
+    // It also ends early enough for the last tick's words to stand centred under their tick.
+    // Fewer ticks may fit a shorter axis, so this is asked again until nothing overhangs.
+    let mut turns: i32 = 0;
+    let (scale, plot) = loop {
+        let plot = end.saturating_sub(start);
+        if plot < 120 * U {
+            return Err(one(no_room(figure, timeline)));
+        }
+        let scale = axis::of(timeline, plot);
+        let mut over = 0;
+        if let Some(tick) = scale.ticks.last() {
+            let at = start.saturating_add(scale.along(tick.at, plot));
+            let mut half = 0;
+            for (words, style) in [(Some(&tick.label), &note), (tick.period.as_ref(), &strong)] {
+                if let Some(words) = words {
+                    let set = sheet
+                        .set(words, style, &timeline.name.path, timeline.span)
+                        .map_err(one)?;
+                    half = half.max(set.width() >> 1);
+                }
+            }
+            over = at
+                .saturating_add(half)
+                .saturating_add(U)
+                .saturating_sub(right);
+        }
+        turns = turns.saturating_add(1);
+        if over <= 0 || turns > 4 {
+            break (scale, plot);
+        }
+        end = down(end.saturating_sub(up(over))).saturating_sub(U >> 1);
+    };
+    let place_x = |v: i128| start.saturating_add(scale.along(v, plot));
+    let whole = |x: i32| down(x.saturating_add(U >> 1));
+
+    // Each item in the order written: its bar, its words and the first row that holds both.
+    let mut laid = Vec::new();
+    let mut unplaced = Vec::new();
+    for (n, item) in timeline.items.iter().enumerate() {
+        let point = matches!(item.extent, Extent::Point { .. });
+        let color = match &item.color {
+            Some(c) => role_of(figure, kit, &c.value, &c.path, c.span).map_err(one)?,
+            None => colors.get(item.lane).copied().unwrap_or(kit.neutral),
+        };
+        let mut sets = Vec::new();
+        let (mut wide, mut inked) = (0, 0);
+        for part in item.label.value.split('\n') {
+            let set = sheet
+                .set(part, &words, &item.label.path, item.label.span)
+                .map_err(one)?;
+            wide = wide.max(set.width());
+            let ink = set.line.unfitted;
+            inked = inked.max(ink.x1.saturating_sub(ink.x0));
+            sets.push(set);
+        }
+        let high = sets
+            .iter()
+            .fold(0_i32, |sum, set| sum.saturating_add(line_box(set, &words)));
+        let (x0, x1) = if point {
+            let middle = whole(place_x(item.begins()));
+            let half = look.diamond >> 1;
+            (middle.saturating_sub(half), middle.saturating_add(half))
+        } else {
+            // A bar stops half the gap short of each of its dates, so that one stretch of work
+            // and the next stand in one row with the gap between them.
+            let inset = look.gap >> 1;
+            let a = whole(place_x(item.begins())).saturating_add(inset);
+            let b = whole(place_x(item.ends())).saturating_sub(inset);
+            if b.saturating_sub(a) < LEAST_BAR {
+                let middle = whole(a.saturating_add(b) >> 1);
+                (
+                    middle.saturating_sub(LEAST_BAR >> 1),
+                    middle.saturating_add(LEAST_BAR >> 1),
+                )
+            } else {
+                (a, b)
+            }
+        };
+        // The padding is paper beside the ink, which is what a reader sees.
+        let fits =
+            !point && inked.saturating_add(look.padding.saturating_mul(2)) <= x1.saturating_sub(x0);
+        let after = x1.saturating_add(look.gap);
+        let before = x0.saturating_sub(look.gap);
+        let mut sides = Vec::new();
+        if fits {
+            sides.push((Side::Inside, (x0, x1)));
+        }
+        if after.saturating_add(wide) <= right {
+            sides.push((Side::Right, (x0, after.saturating_add(wide))));
+        }
+        if before.saturating_sub(wide) >= start {
+            sides.push((Side::Left, (before.saturating_sub(wide), x1)));
+        }
+        let Some(lane) = lanes.get_mut(item.lane) else {
+            continue;
+        };
+        if sides.is_empty() {
+            let room = right
+                .saturating_sub(after)
+                .max(before.saturating_sub(start));
+            unplaced.push(no_place(figure, timeline, n, wide.saturating_sub(room)));
+            continue;
+        }
+        let clear = |taken: &[(i32, i32)], (a, b): (i32, i32)| {
+            taken
+                .iter()
+                .all(|&(c, d)| a >= d.saturating_add(look.gap) || c >= b.saturating_add(look.gap))
+        };
+        let found = (0..lane.taken.len()).find_map(|row| {
+            let taken = lane.taken.get(row)?;
+            sides
+                .iter()
+                .find(|(_, span)| clear(taken, *span))
+                .map(|&(side, span)| (row, side, span))
+        });
+        let (row, side, span) = match (found, sides.first()) {
+            (Some(found), _) => found,
+            (None, Some(&(side, span))) => {
+                lane.taken.push(Vec::new());
+                lane.rows.push(0);
+                (lane.taken.len().saturating_sub(1), side, span)
+            }
+            (None, None) => continue,
+        };
+        let tall = if point {
+            look.diamond
+        } else if side == Side::Inside {
+            look.bar_height.max(up(high.saturating_add(ABOUT)))
+        } else {
+            look.bar_height
+        };
+        if let Some(taken) = lane.taken.get_mut(row) {
+            taken.push(span);
+        }
+        if let Some(had) = lane.rows.get_mut(row) {
+            let needs = if point { look.bar_height } else { tall };
+            *had = (*had).max(needs).max(up(high));
+        }
+        laid.push((
+            n,
+            Laid {
+                x0,
+                x1,
+                point,
+                words: sets,
+                side,
+                row,
+                tall,
+                color,
+            },
+        ));
+    }
+    if !unplaced.is_empty() {
+        return Err(unplaced);
+    }
+
+    // The lanes, one under another.
+    let top = up(head.saturating_add(4 * U));
+    let mut y = top;
+    for lane in &mut lanes {
+        if lane.rows.is_empty() {
+            lane.rows.push(look.bar_height);
+        }
+        let gaps = i32::try_from(lane.rows.len().saturating_sub(1)).unwrap_or(0);
+        let rows: i32 = lane.rows.iter().sum();
+        let content = rows.saturating_add(look.gap.saturating_mul(gaps));
+        let names = lane
+            .name
+            .iter()
+            .fold(0_i32, |sum, set| sum.saturating_add(line_box(set, &strong)));
+        let inner = content.max(up(names));
+        lane.top = y;
+        y = y
+            .saturating_add(inner)
+            .saturating_add(look.inset.saturating_mul(2));
+        lane.bottom = y;
+    }
+    let bottom = y.saturating_add(U >> 1);
+
+    let periods = scale.ticks.iter().any(|t| t.period.is_some());
+    let mut below = if periods { 44 * U } else { 26 * U };
+    let title = match &timeline.axis.title {
+        Some(title) => Some(
+            sheet
+                .set(&title.value, &note, &title.path, title.span)
+                .map_err(one)?,
+        ),
+        None => None,
+    };
+    if let Some(set) = &title {
+        below = below
+            .saturating_add(up(line_box(set, &note)))
+            .saturating_add(4 * U);
+    }
+    let foot = up(bottom.saturating_add(below));
+    if let Some(size) = &timeline.size
+        && foot.saturating_sub(head) > up(size.value.1)
+    {
+        let needs = units(foot.saturating_sub(head));
+        let message = format!(
+            "{} gives the chart less height than its lanes need: {needs} units. Make it that \
+             or more, or take it out.",
+            size.path
+        );
+        let mut found = Diagnostic::new(Code::S013, message);
+        found
+            .subjects
+            .push(figure.subject(None, &size.path, size.span));
+        return Err(vec![found]);
+    }
+    let frame = Rect {
+        x0: left,
+        y0: head,
+        x1: right,
+        y1: foot,
+    };
+    let canvas = Rect {
+        x0: 0,
+        y0: 0,
+        x1: up(right
+            .max(left.saturating_add(title_width))
+            .saturating_add(margin.right)),
+        y1: up(foot.saturating_add(margin.bottom)),
+    };
+    if let Some(item) = sheet.items.first_mut() {
+        item.rect = boxed(frame, canvas, margin);
+        item.slot = item.rect;
+    }
+
+    // Bars and diamonds, then every word, then the lines under them.
+    let mut bars = Vec::new();
+    for (n, one) in &mut laid {
+        let Some(item) = timeline.items.get(*n) else {
+            continue;
+        };
+        let Some(lane) = lanes.get(item.lane) else {
+            continue;
+        };
+        let above: i32 = lane.rows.iter().take(one.row).sum();
+        let gaps = i32::try_from(one.row).unwrap_or(0);
+        let row = lane
+            .top
+            .saturating_add(look.inset)
+            .saturating_add(above)
+            .saturating_add(look.gap.saturating_mul(gaps));
+        let high = lane.rows.get(one.row).copied().unwrap_or(one.tall);
+        let y0 = row.saturating_add(down(high.saturating_sub(one.tall) >> 1));
+        let rect = Rect {
+            x0: one.x0,
+            y0,
+            x1: one.x1,
+            y1: y0.saturating_add(one.tall),
+        };
+        let border = kit.plain.stroke;
+        let inner = Rect {
+            x0: rect.x0.saturating_add(border),
+            y0: rect.y0.saturating_add(border),
+            x1: rect.x1.saturating_sub(border),
+            y1: rect.y1.saturating_sub(border),
+        };
+        let index = sheet
+            .table
+            .push(ItemRef::Chart(name.clone(), ChartPart::Item(*n)));
+        sheet.items.push(Item {
+            role: Role::Box,
+            rect,
+            slot: if one.point { rect } else { inner },
+            parent: Some(0),
+            edge: None,
+        });
+        let kind = if one.point {
+            let (x, y) = (rect.x0.midpoint(rect.x1), rect.y0.midpoint(rect.y1));
+            let at = |x, y| Point { x, y };
+            OpKind::Polygon {
+                points: vec![
+                    at(x, rect.y0),
+                    at(rect.x1, y),
+                    at(x, rect.y1),
+                    at(rect.x0, y),
+                ],
+                fill: one.color.line,
+            }
+        } else {
+            OpKind::Rect {
+                rect,
+                radius: look.radius.min(one.tall >> 1),
+                fill: Some(one.color.fill),
+                stroke: (border > 0).then_some(Stroke {
+                    color: one.color.line,
+                    width: border,
+                }),
+                dash: None,
+            }
+        };
+        sheet.ops.push(Op {
+            item: index,
+            parts: false,
+            kind,
+        });
+        bars.push((*n, index, rect, high, row));
+    }
+
+    for ((n, one), &(_, bar, rect, high, row)) in laid.iter_mut().zip(&bars) {
+        let sets = std::mem::take(&mut one.words);
+        let tall: i32 = sets.iter().map(|set| line_box(set, &words)).sum();
+        let top = if one.side == Side::Inside {
+            rect.y0
+                .saturating_add(rect.y1.saturating_sub(rect.y0).saturating_sub(tall) >> 1)
+        } else {
+            row.saturating_add(high.saturating_sub(tall) >> 1)
+        };
+        let (at, x) = match one.side {
+            Side::Inside => (At::Centre, rect.x0.midpoint(rect.x1)),
+            Side::Right => (At::Ink, rect.x1.saturating_add(look.gap)),
+            Side::Left => (At::Right, rect.x0.saturating_sub(look.gap)),
+        };
+        let what = ItemRef::Chart(name.clone(), ChartPart::ItemLabel(*n));
+        // Words claim their ink and no room about it: a gridline runs up to their bar, and in
+        // whole pixels a claim of the whole inside would meet it.
+        let parent = if one.side == Side::Inside { bar } else { 0 };
+        block(
+            &mut sheet,
+            sets,
+            &words,
+            (at, x, top),
+            one.color.text,
+            parent,
+            what,
+        );
+    }
+
+    for (n, lane) in lanes.iter_mut().enumerate() {
+        let sets = std::mem::take(&mut lane.name);
+        let tall: i32 = sets.iter().map(|set| line_box(set, &strong)).sum();
+        let line = lane
+            .top
+            .saturating_add(lane.bottom.saturating_sub(lane.top).saturating_sub(tall) >> 1);
+        let what = ItemRef::Chart(name.clone(), ChartPart::Lane(n));
+        block(
+            &mut sheet,
+            sets,
+            &strong,
+            (At::Ink, left, line),
+            kit.ink,
+            0,
+            what,
+        );
+    }
+
+    // The ticks' names, then the gridlines and rules, broken under all that stands on them.
+    let mut last_end = i32::MIN;
+    for (n, tick) in scale.ticks.iter().enumerate() {
+        let at = down(place_x(tick.at)).saturating_add(U >> 1);
+        sheet.rule((at, bottom), (at, bottom.saturating_add(5 * U)), base);
+        let set = sheet
+            .set(&tick.label, &note, &timeline.name.path, timeline.span)
+            .map_err(one)?;
+        let half = set.width() >> 1;
+        let (anchor, x) = if at.saturating_add(half) > frame.x1 {
+            (At::Right, frame.x1)
+        } else {
+            (At::Centre, at)
+        };
+        let from = match anchor {
+            At::Right => x.saturating_sub(set.width()),
+            At::Ink | At::Left | At::Centre => x.saturating_sub(half),
+        };
+        if from < last_end.saturating_add(8 * U) {
+            continue;
+        }
+        last_end = from.saturating_add(set.width());
+        let y = bottom
+            .saturating_add(8 * U)
+            .saturating_add(baseline(&set, &note));
+        let what = ItemRef::Chart(name.clone(), ChartPart::XTick(n));
+        sheet.label(set, anchor, x, y, kit.muted, Some(0), what);
+        if let Some(period) = &tick.period {
+            let set = sheet
+                .set(period, &strong, &timeline.name.path, timeline.span)
+                .map_err(one)?;
+            let y = bottom
+                .saturating_add(26 * U)
+                .saturating_add(baseline(&set, &note));
+            let (anchor, x) = if at.saturating_add(set.width() >> 1) > frame.x1 {
+                (At::Right, frame.x1)
+            } else {
+                (At::Centre, at)
+            };
+            let what = ItemRef::Chart(name.clone(), ChartPart::XPeriod(n));
+            sheet.label(set, anchor, x, y, kit.ink, Some(0), what);
+        }
+    }
+    if let Some(set) = title {
+        let y = foot
+            .saturating_sub(up(line_box(&set, &note)))
+            .saturating_add(baseline(&set, &note));
+        let what = ItemRef::Chart(name.clone(), ChartPart::XTitle);
+        let middle = start.midpoint(end);
+        sheet.label(set, At::Centre, middle, y, kit.muted, Some(0), what);
+    }
+
+    // Gridlines run behind the bars and break only for words that stand on them. A bar with
+    // words in it takes a line up to its edge and hides it: what is under it is not drawn, so
+    // that the check finds no line under the words.
+    let drawn = sheet.ops.len();
+    let held: Vec<usize> = sheet
+        .items
+        .iter()
+        .filter(|item| item.role == Role::Label)
+        .filter_map(|item| item.parent.filter(|&p| p > 0))
+        .collect();
+    let taken: Vec<Rect> = sheet
+        .items
+        .iter()
+        .enumerate()
+        .filter_map(|(at, item)| {
+            let r = item.rect;
+            if held.contains(&at) {
+                Some(r)
+            } else if item.role == Role::Label && item.parent.is_none_or(|p| p == 0) {
+                Some(Rect {
+                    x0: r.x0.saturating_sub(AIR),
+                    y0: r.y0.saturating_sub(AIR),
+                    x1: r.x1.saturating_add(AIR),
+                    y1: r.y1.saturating_add(AIR),
+                })
+            } else {
+                None
+            }
+        })
+        .collect();
+    for tick in &scale.ticks {
+        let x = down(place_x(tick.at)).saturating_add(U >> 1);
+        let across = taken.iter().filter(|r| r.x0 < x && x < r.x1);
+        let spans = across.map(|r| (r.y0, r.y1)).collect();
+        for (from, to) in Sheet::open(top, bottom, spans) {
+            sheet.rule((x, from), (x, to), grid);
+        }
+    }
+    for lane in lanes.iter().skip(1) {
+        let y = down(lane.top).saturating_add(U >> 1);
+        let across = taken.iter().filter(|r| r.y0 < y && y < r.y1);
+        let spans = across.map(|r| (r.x0, r.x1)).collect();
+        for (from, to) in Sheet::open(left, end, spans) {
+            sheet.rule((from, y), (to, y), grid);
+        }
+    }
+    sheet.rule(
+        (left, down(top).saturating_add(U >> 1)),
+        (end, down(top).saturating_add(U >> 1)),
+        grid,
+    );
+    sheet.rule((start, bottom), (end, bottom), base);
+    let lines = sheet.ops.split_off(drawn);
+    sheet.ops.splice(0..0, lines);
+
+    let drawing = Drawing {
+        width: canvas.x1,
+        height: canvas.y1,
+        background: kit.paper,
+        ops: sheet.ops,
+    };
+    let scene = Scene {
+        canvas,
+        clearance: look.gap,
+        items: sheet.items,
+        edges: Vec::new(),
+        allows: Vec::new(),
+        strokes: stroke::of_scene(&drawing),
+    };
+    Placed::new(scene, sheet.table, drawing)
+        .map(|placed| placed.with_axis(scale.ticks.iter().map(|t| t.label.clone()).collect()))
+        .map_err(|why| {
+            let mut found = Diagnostic::new(
+                Code::I001,
+                format!("The timeline's scene and drawing do not fit: {why:?}."),
+            );
+            found
+                .subjects
+                .push(figure.subject(None, &timeline.name.path, timeline.span));
+            vec![found]
+        })
+}
+
+/// The colours of the role `name`.
+#[expect(
+    clippy::result_large_err,
+    reason = "a diagnostic is what a run returns"
+)]
+fn role_of(
+    figure: &Figure,
+    kit: &Kit,
+    name: &Name,
+    path: &str,
+    span: Span,
+) -> Result<ColorRole, Diagnostic> {
+    let found = kit.colors.iter().find(|(n, _)| *n == name);
+    found.map(|(_, role)| *role).ok_or_else(|| {
+        let message = no_colour(kit, path, name.as_str());
+        let mut diagnostic = Diagnostic::new(Code::K003, message);
+        diagnostic.subjects.push(figure.subject(None, path, span));
+        diagnostic
+    })
+}
+
+/// Each lane's colour: its own, or the next a chart gives an unnamed series.
+#[expect(
+    clippy::result_large_err,
+    reason = "a diagnostic is what a run returns"
+)]
+fn lane_colors(
+    figure: &Figure,
+    timeline: &Timeline,
+    kit: &Kit,
+) -> Result<Vec<ColorRole>, Diagnostic> {
+    let stated: Vec<&str> = timeline
+        .lanes
+        .iter()
+        .filter_map(|l| l.color.as_ref().map(|c| c.value.as_str()))
+        .collect();
+    let free: Vec<&str> = HUES
+        .iter()
+        .copied()
+        // A kit that lacks a hue passes it by, so that two lanes still differ.
+        .filter(|h| {
+            !stated.contains(h) && Name::new(h).is_some_and(|h| kit.colors.contains_key(&h))
+        })
+        .collect();
+    let mut next = free.iter().copied().cycle();
+    timeline
+        .lanes
+        .iter()
+        .map(|lane| match &lane.color {
+            Some(c) => role_of(figure, kit, &c.value, &c.path, c.span),
+            None => {
+                let hue = next.next().and_then(Name::new);
+                Ok(hue
+                    .and_then(|hue| kit.colors.get(&hue).copied())
+                    .unwrap_or(kit.neutral))
+            }
+        })
+        .collect()
+}
+
+/// The whole units that hold `length`.
+fn units(length: i32) -> i32 {
+    up(length).div_euclid(U)
+}
+
+/// G004: an item whose words find no place.
+fn no_place(figure: &Figure, timeline: &Timeline, n: usize, short: i32) -> Diagnostic {
+    let item = timeline.items.get(n);
+    let id = item.map_or("", |i| i.id.as_str());
+    let message = format!(
+        "The words of '{id}' find no place: they are {} units wider than the room right or left \
+         of it. Make the chart wider with `size`, or break the label with `\\n`.",
+        units(short)
+    );
+    let mut diagnostic = Diagnostic::new(Code::G004, message);
+    if let Some(item) = item {
+        let what = ItemRef::Chart(timeline.name.value.clone(), ChartPart::ItemLabel(n));
+        diagnostic
+            .subjects
+            .push(figure.subject(Some(&what), &item.label.path, item.label.span));
+    }
+    diagnostic
+}
+
+/// G004: names so long, or a chart so narrow, that no plot is left.
+fn no_room(figure: &Figure, timeline: &Timeline) -> Diagnostic {
+    let message = "The names of the lanes leave no room for the time axis. Make the chart wider \
+                   with `size`, or break a name with `\\n`."
+        .to_owned();
+    let mut diagnostic = Diagnostic::new(Code::G004, message);
+    let what = ItemRef::Box(timeline.name.value.clone());
+    diagnostic
+        .subjects
+        .push(figure.subject(Some(&what), &timeline.name.path, timeline.span));
+    diagnostic
+}
+
+/// The lines of one text from `top` down, as one item held by `parent`.
+fn block(
+    sheet: &mut Sheet<'_>,
+    sets: Vec<Set>,
+    style: &TextStyle,
+    (at, x, top): (At, i32, i32),
+    color: Rgb8,
+    parent: usize,
+    what: ItemRef,
+) {
+    let mut all: Option<Rect> = None;
+    let mut set_down = Vec::new();
+    let mut line = top;
+    for set in sets {
+        let y = line.saturating_add(baseline(&set, style));
+        line = line.saturating_add(line_box(&set, style));
+        let origin = origin(&set, at, x, y);
+        let ink = set.line.unfitted;
+        if ink.x0 >= ink.x1 || ink.y0 >= ink.y1 {
+            continue;
+        }
+        let rect = Rect {
+            x0: origin.x.saturating_add(ink.x0),
+            y0: origin.y.saturating_add(ink.y0),
+            x1: origin.x.saturating_add(ink.x1),
+            y1: origin.y.saturating_add(ink.y1),
+        };
+        all = Some(all.map_or(rect, |a: Rect| Rect {
+            x0: a.x0.min(rect.x0),
+            y0: a.y0.min(rect.y0),
+            x1: a.x1.max(rect.x1),
+            y1: a.y1.max(rect.y1),
+        }));
+        set_down.push((set.line, origin));
+    }
+    let Some(rect) = all else { return };
+    let item = sheet.table.push(what);
+    sheet.items.push(Item {
+        role: Role::Label,
+        rect,
+        slot: rect,
+        parent: Some(parent),
+        edge: None,
+    });
+    for (line, origin) in set_down {
+        sheet.ops.push(Op {
+            item,
+            parts: false,
+            kind: OpKind::Glyphs {
+                line,
+                origin,
+                color,
+            },
+        });
+    }
+}

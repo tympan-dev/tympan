@@ -396,6 +396,38 @@ pub struct Ports {
     pub w: Point,
 }
 
+/// How a timeline is spaced ([timelines RFC]). Lengths in sub-units.
+///
+/// [timelines RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-timelines.md
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct TimelineStyle {
+    /// How high a bar is.
+    pub bar_height: i32,
+    /// The least distance between two bars, and between words and a bar that is not theirs.
+    pub gap: i32,
+    /// Between a lane's edge and its first and last rows.
+    pub inset: i32,
+    /// How wide and high the diamond of a point is.
+    pub diamond: i32,
+    /// The radius of a bar's corners.
+    pub radius: i32,
+    /// Between a bar's ends and the words in it.
+    pub padding: i32,
+}
+
+impl Default for TimelineStyle {
+    fn default() -> TimelineStyle {
+        TimelineStyle {
+            bar_height: 26 * 1024,
+            gap: 6 * 1024,
+            inset: 8 * 1024,
+            diamond: 12 * 1024,
+            radius: 4 * 1024,
+            padding: 6 * 1024,
+        }
+    }
+}
+
 /// How a sequence diagram is spaced ([sequence RFC, "Design and boundaries"]). A kit states it
 /// in `[sequence]`; what it does not state is as [`Default`] has it.
 ///
@@ -545,6 +577,8 @@ pub struct KitParts {
     pub spacing: Spacing,
     /// How a sequence is spaced.
     pub sequence: SequenceStyle,
+    /// How a timeline is spaced.
+    pub timeline: TimelineStyle,
     /// The smallest type that reads where a figure is shown, in pixels, 1024 to one (W014).
     pub min_px: i32,
     /// What sets the math of a figure that has it; a kit without one refuses math.

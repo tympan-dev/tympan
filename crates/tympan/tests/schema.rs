@@ -275,7 +275,7 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
                [spacing]\nzz = 1\n[theme.light]\nzz = 1\n[theme.light.derive]\nzz = 1\n\
                [theme.light.derive.fill]\nzz = 1\n[theme.light.color.blue]\nzz = 1\n\
                [symbol.store]\nzz = 1\nports = { zz = 1 }\n\
-               [math]\nzz = 1\n[sequence]\nzz = 1\n[table]\nzz = 1\n";
+               [math]\nzz = 1\n[sequence]\nzz = 1\n[timeline]\nzz = 1\n[table]\nzz = 1\n";
     fs::create_dir_all(dir.join("k")).unwrap();
     fs::write(dir.join("k/kit.toml"), kit).unwrap();
     fs::write(
@@ -296,6 +296,7 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
         ("math", "/properties/math"),
         ("sequence", "/properties/sequence"),
         ("table", "/properties/table"),
+        ("timeline", "/properties/timeline"),
         ("theme.light", "/properties/theme/additionalProperties"),
         (
             "theme.light.derive",

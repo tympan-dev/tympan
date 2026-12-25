@@ -549,6 +549,9 @@ fn happened(rule: Rule, a: &str, b: &str, of: &str) -> String {
 fn named(figure: &Figure, item: &ItemRef) -> String {
     let id = figure.report_id(item);
     match item {
+        ItemRef::Box(_) | ItemRef::Chart(..) if figure.timeline().is_some() => {
+            crate::findings::timed(figure, item).map_or_else(|| item.to_string(), |t| t.0)
+        }
         ItemRef::Chart(..) => format!("the label {id}"),
         ItemRef::Step(_) => format!("the words of {id}"),
         ItemRef::Sequence => "the sequence".to_owned(),
@@ -582,6 +585,10 @@ fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subjec
         ItemRef::Figure => {
             let title = figure.title.as_ref()?;
             (title.path.clone(), title.span)
+        }
+        ItemRef::Box(_) | ItemRef::Chart(..) if figure.timeline().is_some() => {
+            let (_, path, span) = crate::findings::timed(figure, item)?;
+            (path, span)
         }
         ItemRef::Box(_) | ItemRef::Chart(..) if figure.chart().is_some() => {
             let name = &figure.chart()?.name;
