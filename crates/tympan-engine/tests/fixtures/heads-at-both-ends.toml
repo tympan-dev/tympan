@@ -1,0 +1,37 @@
+[figure]
+title = "Books that go both ways"
+areas = """
+desk  shelf
+hall  store
+"""
+
+[box]
+desk = { label = "Desk" }
+shelf = { label = "Shelf" }
+hall = { label = "Hall" }
+store = { label = "Store" }
+
+[[edge]]
+id = "straight"
+from = "desk"
+to = "shelf"
+from_head = "triangle"
+
+[[edge]]
+id = "bent"
+from = "desk"
+to = "store"
+from_head = "hollow-diamond"
+
+[[edge]]
+id = "upright"
+from = "store"
+to = "shelf"
+from_head = "circle"
+
+[[edge]]
+id = "leaving"
+from = "desk"
+to = "hall"
+from_head = "open"
+to_head = "none"

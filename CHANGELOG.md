@@ -5,6 +5,11 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.2.0]
+
+Charts that hold more, tables joined row to row, math in labels, trees, and a plan for drawing a figure in
+another app. What it does and does not do is in the [release notes](docs/releases/0.2.0.md).
+
 ### Added
 
 - The checker's kernel is proved to miss no fault and to report no false one for G001 to G009,
@@ -16,11 +21,21 @@ on Linux x86_64 only.
   none and is refused by name (X004). Its format, `tympan.plan/v1-draft`, may change until it has been
   tried on real apps. `tympan guide plan` says how to use it, `tympan schema plan` prints its
   schema ([#280](https://github.com/tympan-dev/tympan/issues/280)).
+- `kind = "scatter"` draws a point for each value over an `x` in any order, which may be on a log
+  scale. `names` says which column names the rows, a mark finds its point by `name`, and `{name}`
+  writes it. Points have paper round them, which gives way to deeper tones where many crowd, and
+  W009 counts those that others hide. More than 20,000 points are refused (S016)
+  ([#231](https://github.com/tympan-dev/tympan/issues/231)).
 - A box holds a table: `table`, one string with a row to a line, `id: integer PK`, drawn under a
   head in the box's colour with the names, types and keys (PK, UQ) in columns. `... 12 more
   columns` says openly what is left out. Lines written as in SQL, Mermaid or D2 are refused with
-  the line to write, as a tried fix where one is certain (S027). Tables are joined as whole boxes
-  by `[[edge]]`; lines from row to row come later. A kit may size them under `[table]`
+  the line to write, as a tried fix where one is certain (S027). A kit may size them under
+  `[table]`
+  ([#88](https://github.com/tympan-dev/tympan/issues/88)).
+- Lines go from row to row: `member_id: integer -> member.id` in a table marks the row FK and
+  draws the line, with the crow's feet that the keys and a `?` after the type say; an `[[edge]]`
+  may end at `loan.due`. Tables move within their cells until joined rows stand level, lines
+  within a column run beside it, and a row that is not there is S028
   ([#88](https://github.com/tympan-dev/tympan/issues/88)).
 - `[sequence]` is read: participants in `lifelines`, one step to a line of `steps`, with the
   bars a reply closes. Its lines are checked (S025, S026), Mermaid's spellings are answered
@@ -111,6 +126,10 @@ on Linux x86_64 only.
 
 ### Changed
 
+- The heads `cf-one` and `cf-many` have the ring that crow's foot notation gives them, zero or one
+  and zero or many. Without it an optional end read as a required one. Both are longer for it, so a
+  figure that uses them may grow by a few units
+  ([#88](https://github.com/tympan-dev/tympan/issues/88)).
 - What a new release owes a figure you have: until 1.0 the format is not frozen, but a figure or
   kit that is `ok` in one release is read in the next with the same meaning, or gets a diagnostic
   that gives the rewrite as a tried fix, listed in the release notes
@@ -175,6 +194,12 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- `--geometry` lists the route of an edge with a `from_head` from the border of the box it leaves,
+  and no longer from the base of that head
+  ([#309](https://github.com/tympan-dev/tympan/issues/309)).
+- In a kit whose lines are thick against their heads, a crow's foot or a hollow triangle stays
+  within the space that was checked for it
+  ([#88](https://github.com/tympan-dev/tympan/issues/88)).
 - Two lines of one label, title or note could overlap by a fraction of a unit where marks
   stacked over a capital stood under a stroke reaching below the line: lines were kept apart by
   the ink the font draws, not as painted with heights fitted to the grid

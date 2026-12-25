@@ -1,0 +1,58 @@
+[figure]
+title = "A tool library"
+alt = "Members take tools on loan from branches, and tools carry tags."
+areas = """
+loan      member  branch
+.         tool    branch
+tool_tag  tag     .
+"""
+
+[box.loan]
+color = "orange"
+table = '''
+id: integer PK
+member_id: integer -> member.id
+tool_id: integer -> tool.id
+taken: date
+due: date
+'''
+
+[box.member]
+color = "iris"
+table = '''
+id: integer PK
+name: text
+joined: date
+branch_id: integer -> branch.id
+'''
+
+[box.tool]
+color = "jade"
+table = '''
+id: integer PK
+branch_id: integer -> branch.id
+name: text
+condition: text
+'''
+
+[box.tool_tag]
+color = "blue"
+table = '''
+tool_id: integer PK -> tool.id
+tag_id: integer PK -> tag.id
+'''
+
+[box.tag]
+color = "pink"
+table = '''
+id: integer PK
+word: text unique
+'''
+
+[box.branch]
+table = '''
+id: integer PK
+name: text
+town: text
+'''
+

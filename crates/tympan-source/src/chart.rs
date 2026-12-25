@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use toml::de::{DeTable, DeValue};
 use tympan_model::chart::{
-    Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_PANELS, MAX_SERIES, MAX_VALUES,
-    Mark, Number, NumberError, Ranged, Series, Stretch, TimeForm, ValueAxis, XColumn,
+    Band, Bars, Chart, DataFiles, Kind, Level, MAX_DATA_BYTES, MAX_PANELS, MAX_POINTS, MAX_SERIES,
+    MAX_VALUES, Mark, Number, NumberError, Ranged, Series, Stretch, TimeForm, ValueAxis, XColumn,
     civil_from_days, days_from_civil,
 };
 use tympan_model::diag::Code;
@@ -164,6 +164,9 @@ pub(crate) fn chart(
     if kind == Some(Kind::Line) {
         keys.extend(["by", "panels", "columns"]);
     }
+    if kind == Some(Kind::Scatter) {
+        keys.push("names");
+    }
     table.known_keys(sink, &keys, |_, _| None);
     let mut bars = Bars::default();
     if kind == Some(Kind::Bar) {
@@ -178,14 +181,16 @@ pub(crate) fn chart(
     let data = data(sink, &table, files);
     let by = match kind {
         Some(Kind::Line) => table.string(sink, "by"),
-        Some(Kind::Bar | Kind::Area) | None => None,
+        Some(Kind::Bar | Kind::Area | Kind::Scatter) | None => None,
     };
+    let names = table.string(sink, "names");
     let XKey {
         column: x_name,
         title: x_title,
         unit: x_unit,
         time,
-    } = x_column(sink, &table);
+        log: x_log,
+    } = x_column(sink, &table, kind);
     let y = value_axis(sink, &table);
     let size = size(sink, &table);
     let panels = kind == Some(Kind::Line) && flag(sink, &table, "panels").unwrap_or(false);
@@ -206,7 +211,7 @@ pub(crate) fn chart(
     }
     let lines = lines(sink, &table);
     let bands = bands(sink, &table);
-    let marks = marks(sink, &table);
+    let marks = marks(sink, &table, kind);
     let data = data?;
     let x_name = x_name?;
     let kind = kind?;
@@ -220,10 +225,13 @@ pub(crate) fn chart(
         None => (data, series),
     };
     let x = column(sink, &table, &data, &x_name).and_then(|cells| match kind {
-        Kind::Line | Kind::Area => match time {
-            Some(unix) => unix_times(sink, &table, &data, &x_name, cells, unix),
-            None => x_values(sink, &table, &data, &x_name, cells),
-        },
+        Kind::Line | Kind::Area | Kind::Scatter => {
+            let rising = kind != Kind::Scatter;
+            match time {
+                Some(unix) => unix_times(sink, &table, &data, &x_name, (cells, rising), unix),
+                None => x_values(sink, &table, &data, &x_name, (cells, rising)),
+            }
+        }
         Kind::Bar => {
             if time.is_some() {
                 let message = format!(
@@ -266,6 +274,20 @@ pub(crate) fn chart(
         });
         return None;
     }
+    let points: usize = drawn
+        .iter()
+        .map(|s| s.values.iter().flatten().count())
+        .sum();
+    if kind == Kind::Scatter && points > MAX_POINTS {
+        sink.error(Code::S016, Some(key), Some(&path), node.span, || {
+            format!(
+                "The chart has {points} points; at most {MAX_POINTS} are drawn, since past that \
+                 nearly all lie under others. Draw every n-th row, or count the rows in steps \
+                 of x and draw a bar chart."
+            )
+        });
+        return None;
+    }
     if drawn.len().saturating_mul(x.len()) > MAX_VALUES {
         sink.error(Code::S016, Some(key), Some(&path), node.span, || {
             format!(
@@ -276,8 +298,42 @@ pub(crate) fn chart(
         });
         return None;
     }
+    if let Some(scale) = &x_log
+        && !matches!(x, XColumn::Numbers(_))
+    {
+        let message = format!(
+            "{} is for an x of numbers: dates and times are on a linear scale.",
+            scale.path
+        );
+        sink.error(Code::S013, Some(key), Some(&scale.path), scale.span, || {
+            message
+        });
+        return None;
+    }
+    let names = match &names {
+        Some(named) => Some(row_names(column(sink, &table, &data, named)?)),
+        None => None,
+    };
+    if kind == Kind::Scatter && names.is_none() {
+        let asked = marks
+            .iter()
+            .flatten()
+            .flat_map(|m| [Some(&m.label), m.note.as_ref()]);
+        if let Some(text) = asked.flatten().find(|t| t.value.contains("{name}")) {
+            let message = format!(
+                "{} says {{name}}, and the chart does not say which column holds the names of \
+                 its rows. Give it `names`.",
+                text.path
+            );
+            sink.error(Code::S013, Some(key), Some(&text.path), text.span, || {
+                message
+            });
+            return None;
+        }
+    }
     let marks = if whole {
-        placed_marks(sink, &table, &data, (&x, time), &drawn, marks?)
+        let rows = (&x, time, names.as_deref());
+        placed_marks(sink, &table, &data, rows, &drawn, marks?)
     } else {
         None
     };
@@ -321,6 +377,8 @@ pub(crate) fn chart(
         span: node.span,
         subtitle,
         x,
+        x_log: x_log.is_some(),
+        names,
         x_title,
         x_unit,
         y,
@@ -430,9 +488,10 @@ fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
         "line" => Some(Kind::Line),
         "bar" => Some(Kind::Bar),
         "area" => Some(Kind::Area),
+        "scatter" => Some(Kind::Scatter),
         other => {
             let message = format!(
-                "{} is {}; it is \"line\", \"bar\" or \"area\".",
+                "{} is {}; it is \"line\", \"bar\", \"area\" or \"scatter\".",
                 field.path,
                 quote(other)
             );
@@ -538,22 +597,29 @@ struct XKey {
     title: Option<Located<String>>,
     unit: Option<Located<String>>,
     time: Option<Unix>,
+    log: Option<Located<()>>,
 }
 
 /// `x = "month"`, or `x = { column = "month", title = "Month" }`.
-fn x_column(sink: &mut Sink, table: &Table<'_, '_>) -> XKey {
+fn x_column(sink: &mut Sink, table: &Table<'_, '_>, chart: Option<Kind>) -> XKey {
     let mut x = XKey {
         column: None,
         title: None,
         unit: None,
         time: None,
+        log: None,
     };
     let Some(field) = table.require(sink, "x", "the column along the x axis") else {
         return x;
     };
     if let Some(inner) = field.node.value.as_table() {
         let inner = Table::new(inner, field.path.clone(), table.id.clone(), field.node.span);
-        inner.known_keys(sink, &["column", "title", "unit", "time"], |_, _| None);
+        let mut keys = vec!["column", "title", "unit", "time"];
+        if chart == Some(Kind::Scatter) {
+            keys.push("scale");
+            x.log = log_scale(sink, &inner);
+        }
+        inner.known_keys(sink, &keys, |_, _| None);
         x.column = inner
             .require(sink, "column", "the column's name")
             .and_then(|_| inner.string(sink, "column"));
@@ -585,6 +651,33 @@ fn x_column(sink: &mut Sink, table: &Table<'_, '_>) -> XKey {
     x
 }
 
+/// Where an axis says `scale = "log"`.
+fn log_scale(sink: &mut Sink, axis: &Table<'_, '_>) -> Option<Located<()>> {
+    let field = axis.get("scale")?;
+    match axis.text(sink, &field)? {
+        "log" => Some(Located::new((), field.node.span, field.path)),
+        "linear" => None,
+        other => {
+            let message = format!(
+                "{} is {}; it is \"linear\" or \"log\".",
+                field.path,
+                quote(other)
+            );
+            axis.error(sink, Code::S013, &field, || message);
+            None
+        }
+    }
+}
+
+/// What each row is called; an empty cell is no name.
+fn row_names(cells: &[Option<String>]) -> Vec<Option<String>> {
+    let name = |cell: &Option<String>| {
+        let text = cell.as_deref().map(str::trim)?;
+        (!text.is_empty()).then(|| text.to_owned())
+    };
+    cells.iter().map(name).collect()
+}
+
 fn value_axis(sink: &mut Sink, table: &Table<'_, '_>) -> ValueAxis {
     let mut axis = ValueAxis::default();
     let Some(field) = table.get("y") else {
@@ -596,22 +689,7 @@ fn value_axis(sink: &mut Sink, table: &Table<'_, '_>) -> ValueAxis {
     };
     let inner = Table::new(inner, field.path.clone(), table.id.clone(), field.node.span);
     inner.known_keys(sink, &["title", "unit", "from", "to", "scale"], |_, _| None);
-    if let Some(field) = inner.get("scale")
-        && let Some(text) = inner.text(sink, &field)
-    {
-        match text {
-            "log" => axis.log = true,
-            "linear" => {}
-            other => {
-                let message = format!(
-                    "{} is {}; it is \"linear\" or \"log\".",
-                    field.path,
-                    quote(other)
-                );
-                inner.error(sink, Code::S013, &field, || message);
-            }
-        }
-    }
+    axis.log = log_scale(sink, &inner).is_some();
     axis.title = inner.string(sink, "title");
     axis.unit = inner.string(sink, "unit");
     let mut bound = |key: &str| {
@@ -1007,12 +1085,12 @@ fn placed_spans(
     };
     let (first, last) = match x {
         XColumn::Numbers(all) => (
-            all.first().map(|n| n.parts()),
-            all.last().map(|n| n.parts()),
+            all.iter().min().map(|n| n.parts()),
+            all.iter().max().map(|n| n.parts()),
         ),
         XColumn::Times { at, .. } => (
-            at.first().map(|&p| i128::from(p)),
-            at.last().map(|&p| i128::from(p)),
+            at.iter().min().map(|&p| i128::from(p)),
+            at.iter().max().map(|&p| i128::from(p)),
         ),
         // Every category found is one of them.
         XColumn::Names(_) => (None, None),
@@ -1074,31 +1152,48 @@ fn placed_spans(
 /// A mark as written, before its row is found.
 struct AskedMark {
     x: Located<String>,
+    /// `x` is the name of a row.
+    named: bool,
     series: Option<Located<String>>,
     label: Located<String>,
     note: Option<Located<String>>,
     offset: Option<Located<Point>>,
 }
 
-fn marks(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Vec<AskedMark>> {
+fn marks(sink: &mut Sink, table: &Table<'_, '_>, chart: Option<Kind>) -> Option<Vec<AskedMark>> {
     let mut all = Vec::new();
-    for inner in each(
-        sink,
-        table,
-        "marks",
-        &["x", "series", "label", "note", "label_offset"],
-    )? {
+    let mut keys = vec!["x", "series", "label", "note", "label_offset"];
+    if chart == Some(Kind::Scatter) {
+        keys.push("name");
+    }
+    for inner in each(sink, table, "marks", &keys)? {
         let series = inner.string(sink, "series");
         let note = inner.string(sink, "note");
         inner.require(sink, "label", "what the point is called")?;
         let label = inner.string(sink, "label");
-        let field = inner.require(sink, "x", "a value of the x column, \"max\" or \"min\"")?;
+        let name = (chart == Some(Kind::Scatter))
+            .then(|| inner.get("name"))
+            .flatten();
+        let named = name.is_some();
+        if let (Some(name), Some(_)) = (&name, inner.get("x")) {
+            let message = format!(
+                "{}: a mark is found by `name` or by `x`, not both.",
+                name.path
+            );
+            inner.error(sink, Code::S013, name, || message);
+            return None;
+        }
+        let field = match name {
+            Some(name) => name,
+            None => inner.require(sink, "x", "a value of the x column, \"max\" or \"min\"")?,
+        };
         let Some(text) = written(field.node.value) else {
             inner.wrong_type(sink, &field, "a number, a date, \"max\" or \"min\"");
             return None;
         };
         all.push(AskedMark {
             x: Located::new(text, field.node.span, field.path),
+            named,
             series,
             label: label?,
             note,
@@ -1113,7 +1208,7 @@ fn placed_marks(
     sink: &mut Sink,
     table: &Table<'_, '_>,
     data: &Data,
-    (x, unix): (&XColumn, Option<Unix>),
+    (x, unix, names): (&XColumn, Option<Unix>, Option<&[Option<String>]>),
     drawn: &[Series],
     asked: Vec<AskedMark>,
 ) -> Option<Vec<Mark>> {
@@ -1151,11 +1246,41 @@ fn placed_marks(
             }
         };
         let values = &drawn.get(series)?.values;
+        let has = |row: usize| values.get(row).copied().flatten().is_some();
         let held = values
             .iter()
             .enumerate()
             .filter_map(|(row, v)| Some((row, (*v)?)));
+        // Every row that is asked for: more than one is no answer.
+        let mut rows = Vec::new();
         let row = match mark.x.value.as_str() {
+            text if mark.named => {
+                let Some(names) = names else {
+                    let message = format!(
+                        "{}: the chart does not say which column holds the names of its rows. \
+                         Give it `names`.",
+                        mark.x.path
+                    );
+                    refuse(Code::S013, &mark.x, message);
+                    return None;
+                };
+                let all = names.iter().enumerate();
+                let same = all.filter(|(_, name)| name.as_deref() == Some(text.trim()));
+                rows.extend(same.map(|(row, _)| row));
+                if rows.is_empty() {
+                    let known = names.iter().flatten().map(String::as_str);
+                    let message = format!(
+                        "{} = {}: {} has no row of that name{}.",
+                        mark.x.path,
+                        quote(text),
+                        data.place,
+                        meant(text, known)
+                    );
+                    refuse(Code::S021, &mark.x, message);
+                    return None;
+                }
+                rows.first().copied().filter(|&row| has(row))
+            }
             // The first row that has it.
             "max" => held
                 .reduce(|a, b| if b.1 > a.1 { b } else { a })
@@ -1164,17 +1289,40 @@ fn placed_marks(
                 .reduce(|a, b| if b.1 < a.1 { b } else { a })
                 .map(|p| p.0),
             text => {
-                let row = match x {
-                    XColumn::Numbers(all) => Number::parse(text)
-                        .ok()
-                        .and_then(|n| all.iter().position(|v| *v == n)),
-                    XColumn::Names(all) => all.iter().position(|v| v == text),
-                    XColumn::Times { form, offset, at } => on_the_axis(text, *form, *offset, unix)
-                        .and_then(|p| at.iter().position(|v| *v == p)),
-                };
-                row.filter(|&row| values.get(row).copied().flatten().is_some())
+                match x {
+                    XColumn::Numbers(all) => {
+                        if let Ok(n) = Number::parse(text) {
+                            rows.extend(places_of(all, &n));
+                        }
+                    }
+                    XColumn::Names(all) => rows.extend(all.iter().position(|v| v == text)),
+                    XColumn::Times { form, offset, at } => {
+                        if let Some(p) = on_the_axis(text, *form, *offset, unix) {
+                            rows.extend(places_of(at, &p));
+                        }
+                    }
+                }
+                rows.retain(|&row| has(row));
+                rows.first().copied()
             }
         };
+        if let [one, two, ..] = *rows.as_slice() {
+            let message = format!(
+                "{} = {}: rows {} and {} of {} both have it. {}",
+                mark.x.path,
+                quote(&mark.x.value),
+                data.row_number(one),
+                data.row_number(two),
+                data.place,
+                if mark.named {
+                    "Find the point by its `x`, or give the rows names of their own."
+                } else {
+                    "Give the chart `names`, and find the point by its `name`."
+                }
+            );
+            refuse(Code::S021, &mark.x, message);
+            return None;
+        }
         let Some(row) = row else {
             let message = format!(
                 "{} = {}: {} has no value of that series there.",
@@ -1185,6 +1333,21 @@ fn placed_marks(
             refuse(Code::S021, &mark.x, message);
             return None;
         };
+        let texts = [Some(&mark.label), mark.note.as_ref()];
+        for text in texts.into_iter().flatten() {
+            let asks = names.is_some() && text.value.contains("{name}");
+            let name = names.and_then(|n| n.get(row)).and_then(Option::as_deref);
+            if asks && name.is_none() {
+                let message = format!(
+                    "{} says {{name}}, and row {} of {} has none.",
+                    text.path,
+                    data.row_number(row),
+                    data.place
+                );
+                refuse(Code::S021, text, message);
+                return None;
+            }
+        }
         all.push(Mark {
             series,
             row,
@@ -1195,6 +1358,12 @@ fn placed_marks(
         });
     }
     Some(all)
+}
+
+/// The places in a column that hold `value`.
+fn places_of<T: PartialEq>(all: &[T], value: &T) -> impl Iterator<Item = usize> {
+    let held = all.iter().enumerate();
+    held.filter(move |(_, v)| *v == value).map(|(row, _)| row)
 }
 
 type Asked = (
@@ -1948,7 +2117,7 @@ fn unix_times(
     table: &Table<'_, '_>,
     data: &Data,
     named: &Located<String>,
-    cells: &[Option<String>],
+    (cells, rising): (&[Option<String>], bool),
     unix: Unix,
 ) -> Option<XColumn> {
     let mut at: Vec<i64> = Vec::with_capacity(cells.len());
@@ -1959,7 +2128,7 @@ fn unix_times(
             Some(_) => data.number(text).and_then(|n| unix.micros(n)),
         };
         let why = match found {
-            Ok(micro) if at.last().is_none_or(|last| *last < micro) => {
+            Ok(micro) if !rising || at.last().is_none_or(|last| *last < micro) => {
                 at.push(micro);
                 continue;
             }
@@ -1995,7 +2164,7 @@ fn x_values(
     table: &Table<'_, '_>,
     data: &Data,
     named: &Located<String>,
-    cells: &[Option<String>],
+    (cells, rising): (&[Option<String>], bool),
 ) -> Option<XColumn> {
     let first = cells.first().and_then(Option::as_deref).map(str::trim);
     // A date with a `-` says its form; four digits alone are years only if every cell is.
@@ -2077,7 +2246,7 @@ fn x_values(
                 }
             },
         };
-        if !rises {
+        if rising && !rises {
             bad_cell(
                 sink,
                 table,

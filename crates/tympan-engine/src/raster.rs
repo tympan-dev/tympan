@@ -535,7 +535,7 @@ fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subjec
         ItemRef::Edge(n)
         | ItemRef::EdgeLabel(n)
         | ItemRef::EndLabel(n, _)
-        | ItemRef::EdgeMark(n) => (format!("edge[{n}]"), figure.edges.get(*n)?.span),
+        | ItemRef::EdgeMark(n) => (figure.edge_path(*n), figure.edges.get(*n)?.span),
     };
     Some(figure.subject(Some(item), &path, span))
 }
@@ -634,7 +634,16 @@ most = [10, 20, 20, 20, 20]
 
     /// Charts with marks: a mark's label is tied to its point, so it stands the nearest to
     /// lines of anything a chart writes.
-    const MARKED: [(&str, &str); 12] = [
+    const MARKED: [(&str, &str); 15] = [
+        (include_str!("../../../examples/scatter.toml"), ""),
+        (
+            include_str!("../../../gallery/showcase/islands.toml"),
+            include_str!("../../../gallery/showcase/islands.csv"),
+        ),
+        (
+            include_str!("../../../gallery/showcase/geyser.toml"),
+            include_str!("../../../gallery/showcase/geyser.csv"),
+        ),
         (LAYERS, ""),
         (
             include_str!("../../../gallery/showcase/island.toml"),

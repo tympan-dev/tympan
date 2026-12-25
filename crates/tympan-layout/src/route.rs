@@ -41,7 +41,7 @@ use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
 
 use crate::block::{add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
-use crate::channel::{Run, tracks};
+use crate::channel::{Leg, Run, tracks};
 use crate::fork::{self, Fork};
 use crate::grid::Demand;
 use crate::labels;
@@ -143,8 +143,9 @@ impl Pen {
         } else {
             (None, None)
         };
-        let head_length = head.map_or(0, |_| size.0);
-        let tail_length = tail.map_or(0, |_| size.0);
+        let length = |kind: HeadKind| i64::from(kind.length(to_i32(size.0)));
+        let head_length = head.map_or(0, length);
+        let tail_length = tail.map_or(0, length);
         let head_width = head.or(tail).map_or(0, |_| size.1);
         let apart = up_whole(add(head_width.max(add(width, width)), 4 * UNIT));
         let pitch = i64::from(lane_pitch)
@@ -204,21 +205,51 @@ struct Plan<'a> {
     met: Option<(overrides::Met, overrides::Met)>,
     number: usize,
     decl: &'a EdgeDecl,
-    /// The line this one leaves or arrives as: the trunk the figure names, or (true) the
-    /// fork it is a branch of, named after the box the fork leaves.
-    trunk: Option<(bool, Name)>,
+    /// The line this one leaves or arrives as.
+    trunk: Option<Trunk>,
     grid: Option<&'a Name>,
     /// The boxes of that grid that are or hold the two ends.
     outer: (&'a Area, &'a Area),
     pen: Pen,
     color: ColorRole,
+    /// For an end that names a row, `from` first: how far below the top of the box its middle is.
+    /// The end stands there and never moves.
+    rows: [Option<i64>; 2],
     ways: Vec<Way>,
     chosen: usize,
+}
+
+/// What lines have in common that may run as one.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum Trunk {
+    /// The trunk that the figure names.
+    Named(Name),
+    /// A fork: the box it leaves, and the row if it leaves one.
+    Fork(Name, Option<String>),
+    /// Rows that refer to one row, and end in one head there: whether that allows none.
+    Row(Name, String, bool),
 }
 
 impl Plan<'_> {
     fn way(&self) -> Option<Way> {
         self.ways.get(self.chosen).copied()
+    }
+
+    /// Where on `rect`, the frame of the box at one end, the row is that the end names.
+    fn row_on(&self, target: bool, rect: Rect) -> Option<i64> {
+        let row = if target { self.rows[1] } else { self.rows[0] };
+        row.map(|row| add(i64::from(rect.y0), row))
+    }
+
+    /// Whether an end names a row.
+    fn at_rows(&self) -> bool {
+        self.rows.iter().any(Option::is_some)
+    }
+
+    /// Whether the line goes back to the side it comes from, as a C.
+    fn returns(&self) -> bool {
+        self.way()
+            .is_some_and(|w| w.leave == w.enter && matches!(w.shape, Shape::Channel(_)))
     }
 
     /// The gap between the two boxes, when they are neighbours: by rows or columns, and which.
@@ -316,6 +347,41 @@ fn ways(a: &Area, b: &Area, fork: bool, claimed: &dyn Fn(Side, Side) -> usize) -
         }
     }
     found
+}
+
+/// The ways of a line with an end at a row, between boxes above one another or in one box: a C on
+/// the side towards the edge of the grid where their column is the first or the last, else on
+/// the side whose gap `lines` counts fewer in, the right on a tie; then on the other.
+fn row_ways(
+    measured: &Measured<'_>,
+    grid: Option<&Name>,
+    (a, b): (&Area, &Area),
+    lines: &dyn Fn(usize) -> usize,
+) -> Vec<Way> {
+    let way = |lane: Lane, side: Side| {
+        let shape = match near_lane(measured, grid, [a, b], lane) {
+            Some(Lane::Column(n)) => Shape::Channel(n.get().saturating_sub(1)),
+            _ => Shape::Lane(lane),
+        };
+        Way {
+            shape,
+            leave: side,
+            enter: side,
+        }
+    };
+    let (left, right) = (way(Lane::Left, Side::W), way(Lane::Right, Side::E));
+    // Nothing runs in a margin but such lines.
+    let busy = |way: Way| {
+        let Shape::Channel(gap) = way.shape else {
+            return None;
+        };
+        Some(lines(gap))
+    };
+    if busy(left) < busy(right) {
+        vec![left, right]
+    } else {
+        vec![right, left]
+    }
 }
 
 /// A box's grid and its area there.
@@ -667,7 +733,7 @@ fn diagnostic(
     let mut diagnostic = Diagnostic::new(code, message);
     diagnostic.subjects.push(measured.figure.subject(
         Some(&ItemRef::Edge(number)),
-        &format!("edge[{number}]"),
+        &measured.figure.edge_path(number),
         decl.span,
     ));
     diagnostic
@@ -682,8 +748,32 @@ fn names(outer: (&Area, &Area)) -> &'static str {
     }
 }
 
+/// An end as the source writes it: `loan`, or `loan.due` for a row.
+fn end_name(decl: &EdgeDecl, target: bool) -> String {
+    let name = if target { &decl.to } else { &decl.from };
+    decl.row(target).map_or_else(
+        || name.value.to_string(),
+        |row| format!("{}.{row}", name.value),
+    )
+}
+
+/// No way for a line that a row states: it has no key that could name another.
+fn no_way_by_row(measured: &Measured<'_>, plan: &Plan<'_>) -> Diagnostic {
+    let message = format!(
+        "No route from '{}' to '{}': every way out of the sides of the two rows meets a box, a \
+         heading or another edge. Arrange the areas so that the two boxes are neighbours, or \
+         take the `->` off the row and write an [[edge]], which can have a lane.",
+        end_name(plan.decl, false),
+        end_name(plan.decl, true),
+    );
+    diagnostic(measured, plan.number, plan.decl, Code::G012, message)
+}
+
 fn no_route(measured: &Measured<'_>, plan: &Plan<'_>, blocked: bool) -> Diagnostic {
-    let (from, to) = (&plan.decl.from.value, &plan.decl.to.value);
+    if plan.decl.by_row {
+        return no_way_by_row(measured, plan);
+    }
+    let (from, to) = (end_name(plan.decl, false), end_name(plan.decl, true));
     let ports = plan.decl.from_port.is_some() || plan.decl.to_port.is_some();
     if let Some(lane) = &plan.decl.lane {
         let why = if ports {
@@ -778,6 +868,31 @@ fn plans<'a>(
             straight.insert((&edge.to.value, side_key(opposite(side))));
         }
     }
+    // How many edges run through or into a gap between columns of a grid.
+    let lines = |grid: Option<&Name>, gap: usize| {
+        let over = |edge: &&EdgeDecl| {
+            common(measured, edge).is_some_and(|(g, a, b)| {
+                let reach = |x: &Area| (x.column, x.column.saturating_add(x.columns));
+                let (a, b) = (reach(a), reach(b));
+                g == grid && a.0.min(b.0) <= gap && gap.saturating_add(1) < a.1.max(b.1)
+            })
+        };
+        edges.iter().filter(over).count()
+    };
+    // How many rows refer to one row by one head: more than one run as one line at that end.
+    let to_row = |edge: &EdgeDecl| {
+        let none = edge
+            .to_head
+            .as_ref()
+            .is_some_and(|h| h.value == Some(HeadKind::One));
+        let row = edge.row(true).filter(|_| edge.by_row)?;
+        Some(Trunk::Row(edge.to.value.clone(), row.to_owned(), none))
+    };
+    let mut joined: BTreeMap<Trunk, usize> = BTreeMap::new();
+    for trunk in edges.iter().filter_map(to_row) {
+        let n = joined.entry(trunk).or_insert(0);
+        *n = n.saturating_add(1);
+    }
     let (lane_loops, mut taken) = loop_corners(measured);
     let mut found = Vec::new();
     let mut plans = Vec::new();
@@ -864,8 +979,20 @@ fn plans<'a>(
             ));
             continue;
         }
+        // A row takes a line at its left and its right side.
+        let rows = [false, true].map(|target| {
+            let end = if target { to } else { from };
+            measured.row_of(end, decl.row(target)?)
+        });
+        let at_rows = rows.iter().any(Option::is_some);
+        let level = |row: Option<i64>, side: Side| row.is_none() || sideways(side);
+        let asked = |w: &Way| {
+            fits(&decl.from_port, w.leave)
+                && fits(&decl.to_port, w.enter)
+                && level(rows[0], w.leave)
+                && level(rows[1], w.enter)
+        };
         let fork_of = forks.iter().find(|f| f.edges.contains(&number));
-        let asked = |w: &Way| fits(&decl.from_port, w.leave) && fits(&decl.to_port, w.enter);
         let ways: Vec<Way> = if decl.via.is_some() {
             // The sides follow from where the boxes are; see `steer`.
             vec![Way {
@@ -873,6 +1000,15 @@ fn plans<'a>(
                 leave: Side::N,
                 enter: Side::N,
             }]
+        } else if at_rows && (from == to || lane.is_none() && facing(a, b).0.is_none()) {
+            let mut ways = row_ways(measured, grid, (a, b), &|gap| lines(grid, gap));
+            match lane {
+                Some(Lane::Left) => ways.retain(|w| w.leave == Side::W),
+                Some(Lane::Right) => ways.retain(|w| w.leave == Side::E),
+                Some(_) => ways.clear(),
+                None => ways.extend(detour_ways(a, b)),
+            }
+            ways.into_iter().filter(asked).collect()
         } else if from == to {
             match lane {
                 Some(_) => lane_loops.get(&number).copied().into_iter().collect(),
@@ -909,7 +1045,12 @@ fn plans<'a>(
                 let lanes = near_lane(measured, grid, [a, b], side)
                     .into_iter()
                     .chain([side]);
-                ways.extend(lanes.filter_map(|lane| lane_ways(a, b, lane).into_iter().next()));
+                // The first of a lane's ways, or for a row the first that a row allows.
+                ways.extend(lanes.filter_map(|lane| {
+                    lane_ways(a, b, lane)
+                        .into_iter()
+                        .find(|w| !at_rows || asked(w))
+                }));
             }
             ways.extend(detour_ways(a, b));
             // A trunk leaves one side as one line, so it turns in the gap, not at a corner.
@@ -934,7 +1075,7 @@ fn plans<'a>(
         ways.retain(|w| {
             if decl.via.is_some() {
                 true
-            } else if from == to {
+            } else if from == to && !at_rows {
                 outline::spread(measured, from, w.leave) && outline::spread(measured, from, w.enter)
             } else {
                 outline::open(measured, from, w.leave) && outline::open(measured, to, w.enter)
@@ -949,15 +1090,16 @@ fn plans<'a>(
             number,
             decl,
             trunk: match (&decl.trunk, fork_of) {
-                (Some(_), _) if apart.contains(&number) => None,
-                (Some(t), _) => Some((false, t.value.clone())),
-                (None, Some(fork)) => Some((true, fork.from.clone())),
-                (None, None) => None,
+                _ if apart.contains(&number) => None,
+                (Some(t), _) => Some(Trunk::Named(t.value.clone())),
+                (None, Some(fork)) => Some(Trunk::Fork(fork.from.clone(), fork.row.clone())),
+                (None, None) => to_row(decl).filter(|t| joined.get(t).is_some_and(|&n| n > 1)),
             },
             grid,
             outer: (a, b),
             pen: Pen::new(style, kit.spacing.lane_pitch, decl, &kit.edge),
             color,
+            rows,
             ways,
             chosen: 0,
         };
@@ -1539,30 +1681,42 @@ fn sides(
         } else {
             apart
         };
-        // Edges of one trunk share a port: those that leave by it one, those that arrive
-        // another. A head on the port a line leaves by would read as that line's own.
-        let mut shared: BTreeMap<(&(bool, Name), bool), usize> = BTreeMap::new();
+        // Edges of one trunk share a port, but for ends at different rows: those that leave by
+        // it one, those that arrive another. A head on the port a line leaves by would read as
+        // that line's own.
+        let box_frame = frame(arrangement, name);
+        let row = |end: &End| plans.get(end.plan)?.row_on(end.target, box_frame);
+        let mut shared: BTreeMap<(&Trunk, bool, Option<i64>), usize> = BTreeMap::new();
         let mut at = Vec::with_capacity(ends.len());
         let mut single = Vec::with_capacity(ends.len());
         for end in &ends {
             let trunk = plans.get(end.plan).and_then(|p| p.trunk.as_ref());
-            let known = trunk.and_then(|t| shared.get(&(t, end.target)).copied());
+            let key = trunk.map(|trunk| (trunk, end.target, row(end)));
+            let known = key.and_then(|key| shared.get(&key).copied());
             let i = known.unwrap_or(single.len());
             if known.is_none() {
                 single.push(*end);
-                if let Some(t) = trunk {
-                    shared.insert((t, end.target), i);
+                if let Some(key) = key {
+                    shared.insert(key, i);
                 }
             }
             at.push(i);
         }
-        let wanted: Vec<_> = single
+        // An end at a row stands at the row; the others share the side out among themselves.
+        let rows: Vec<Option<i64>> = single.iter().map(row).collect();
+        let free: Vec<End> = single
+            .iter()
+            .zip(&rows)
+            .filter(|(_, row)| row.is_none())
+            .map(|(end, _)| *end)
+            .collect();
+        let wanted: Vec<_> = free
             .iter()
             .map(|e| {
                 let plan = plans.get(e.plan)?;
                 if let Some((from, to)) = plan.met {
                     let at = if e.target { to.at } else { from.at };
-                    let (start, end) = extent(frame(arrangement, name), side);
+                    let (start, end) = extent(box_frame, side);
                     let middle = floor_whole(add(start, half(sub(end, start))));
                     return Some(PortAt::Offset(to_i32(sub(at, middle))));
                 }
@@ -1574,14 +1728,14 @@ fn sides(
                 port.as_ref().map(|p| p.value.at)
             })
             .collect();
-        let gaps = i64::try_from(single.len().saturating_sub(1)).unwrap_or(0);
-        let side_of = extent(frame(arrangement, name), side);
-        let within = outline::within(measured, name, side, frame(arrangement, name));
+        let gaps = i64::try_from(free.len().saturating_sub(1)).unwrap_or(0);
+        let side_of = extent(box_frame, side);
+        let within = outline::within(measured, name, side, box_frame);
         // What the outline keeps from lines is room the box needs beside them.
         let kept = sub(sub(side_of.1, side_of.0), sub(within.1, within.0)).max(0);
         let room = add(add(inset, inset), apart.saturating_mul(gaps));
         let length = to_i32(even_up(add(room, kept)));
-        if single.len() > 1 {
+        if free.len() > 1 {
             let (w, h) = if sideways(side) {
                 (0, length)
             } else {
@@ -1591,7 +1745,19 @@ fn sides(
         }
         let mut ports = SidePorts::spread((side_of, within), inset, apart, &wanted);
         if sideways(side) {
-            spare_straight(plans, &single, &wanted, &mut ports, inset);
+            spare_straight(plans, &free, &wanted, &mut ports, inset);
+        }
+        if rows.iter().any(Option::is_some) {
+            let pitch = ends
+                .iter()
+                .filter_map(|e| plans.get(e.plan))
+                .map(|p| p.pen.pitch)
+                .max()
+                .unwrap_or(0);
+            let places = ports.with_rows(&rows, pitch);
+            for i in &mut at {
+                *i = places.get(*i).copied().unwrap_or(*i);
+            }
         }
         for (&i, end) in at.iter().zip(&ends) {
             if let Some(slot) = made
@@ -1687,7 +1853,7 @@ fn part_mirrored(plans: &[Plan<'_>], sides: &mut Sides) {
         .iter()
         .enumerate()
         .filter_map(|(p, plan)| Some((p, plan, plan.way()?)))
-        .filter(|(_, _, way)| matches!(way.shape, Shape::Channel(_)))
+        .filter(|(_, _, way)| matches!(way.shape, Shape::Channel(_)) && way.leave != way.enter)
         .collect();
     for (n, &(p, plan, way)) in turning.iter().enumerate() {
         for &(q, other, otherwise) in turning.iter().skip(n.saturating_add(1)) {
@@ -1758,6 +1924,7 @@ fn part_jogs(plans: &[Plan<'_>], sides: &mut Sides) {
         if !plan
             .way()
             .is_some_and(|w| matches!(w.shape, Shape::Channel(_)))
+            || plan.returns()
         {
             continue;
         }
@@ -1898,7 +2065,35 @@ fn around(
             });
     }
     let mut lines: BTreeMap<usize, (bool, i64)> = BTreeMap::new();
-    for ((grid, _), (lane, members)) in groups {
+    for ((grid, _), (lane, mut members)) in groups {
+        // Lines that go out of one side and back at rows nest, the shortest inside.
+        let returns = |p: usize| {
+            let plan = plans.get(p)?;
+            let way = plan
+                .way()
+                .filter(|w| w.leave == w.enter && plan.at_rows())?;
+            let reach = sub(sides.at(p, false)?, sides.at(p, true)?).saturating_abs();
+            sideways(way.leave).then_some(reach)
+        };
+        if members.iter().all(|m| returns(m.plan).is_some()) {
+            members.sort_by_key(|m| returns(m.plan));
+        }
+        // What refers to one row has the track of the furthest of them.
+        let join = |p: usize| {
+            let plan = plans.get(p)?;
+            let trunk = plan
+                .trunk
+                .as_ref()
+                .filter(|t| matches!(t, Trunk::Row(..)))?;
+            returns(p).map(|_| trunk)
+        };
+        let last: BTreeMap<&Trunk, usize> = members
+            .iter()
+            .filter_map(|m| Some((join(m.plan)?, m.plan)))
+            .collect();
+        let after = |p: usize| join(p).and_then(|t| last.get(&t).copied()).unwrap_or(p);
+        let all: Vec<usize> = members.iter().map(|m| m.plan).collect();
+        members.retain(|m| after(m.plan) == m.plan);
         // How far the self-loops on the boxes along that edge of the grid reach out of it.
         let loops = plans
             .iter()
@@ -1924,8 +2119,14 @@ fn around(
             .map(|plan| loop_reach(measured, plan, lanes::level(lane)))
             .max()
             .unwrap_or(0);
-        for (p, at) in lanes::tracks(arrangement, need, grid, lane, (&members, loops)) {
-            lines.insert(p, (lanes::level(lane), at));
+        let tracks: BTreeMap<usize, i64> =
+            lanes::tracks(arrangement, need, grid, lane, (&members, loops))
+                .into_iter()
+                .collect();
+        for p in all {
+            if let Some(&at) = tracks.get(&after(p)) {
+                lines.insert(p, (lanes::level(lane), at));
+            }
         }
     }
 
@@ -1980,6 +2181,22 @@ fn around(
             }
             continue;
         }
+        // A C at rows in a margin has nothing in its way but what the checker finds.
+        if matches!(way.shape, Shape::Lane(Lane::Left | Lane::Right))
+            && way.leave == way.enter
+            && plan.at_rows()
+            && let Some(&(_, x)) = lines.get(&p)
+        {
+            let (a, b) = (on(from, way.leave, a), on(to, way.enter, b));
+            if let Some(slot) = points.get_mut(p) {
+                *slot = long_enough(pen, way, vec![a, (x, a.1), (x, b.1), b])
+                    .filter(|points| ends_apart(plan, way, points));
+            }
+            if measured.labels.contains_key(&plan.number) {
+                homes.insert(p, (1, None));
+            }
+            continue;
+        }
         let clear = up_whole(add(pen.radius, add(pen.width, pen.width)));
         let near = up_whole(add(pen.radius, pen.width)).max(half(pen.pitch));
         let Some(mut ground) = lanes::Around::new(measured, arrangement, from, to, clear, near)
@@ -2010,9 +2227,11 @@ fn around(
             } else {
                 &plan.decl.to_port
             };
+            let at_row = plan.rows.get(i).is_some_and(Option::is_some);
             let inset = add(pen.head_width, pen.radius);
             if let Some(at) = at.get_mut(i)
                 && asked.is_none()
+                && !at_row
                 && let Some(moved) = ground.clear_port(
                     narrowed(measured, arrangement, name, side),
                     side,
@@ -2049,7 +2268,8 @@ fn around(
                 work,
             )
             .filter(|c| c.len() <= CORNERS)
-            .and_then(|c| long_enough(pen, way, c));
+            .and_then(|c| long_enough(pen, way, c))
+            .filter(|points| ends_apart(plan, way, points));
         if let (Some(found), Some(slot)) = (found, points.get_mut(p)) {
             if let Some((level, line)) = via
                 && measured.labels.contains_key(&plan.number)
@@ -2411,7 +2631,7 @@ fn geometry(
             way.shape,
             Shape::Straight | Shape::Elbow | Shape::Channel(_)
         );
-        for (columns, gap) in plan.boundaries().filter(|_| simple) {
+        for (columns, gap) in plan.boundaries().filter(|_| simple && !plan.returns()) {
             require_gap(&mut need, plan.grid, columns, gap, plan.pen.lead());
             let (start, end) = gap_size(arrangement, plan.grid, columns, gap);
             let size = sub(end, start);
@@ -2428,15 +2648,21 @@ fn geometry(
             && let (Some(from), Some(to)) = (sides.at(p, false), sides.at(p, true))
             && from != to
         {
-            let (low, high) = if matches!(way.leave, Side::E | Side::S) {
-                (from, to)
-            } else {
-                (to, from)
-            };
+            let high = |side: Side| matches!(side, Side::W | Side::N);
+            let legs = vec![
+                Leg {
+                    at: from,
+                    high: high(way.leave),
+                },
+                Leg {
+                    at: to,
+                    high: high(way.enter),
+                },
+            ];
             channels
                 .entry((plan.grid, sideways(way.leave), gap))
                 .or_default()
-                .push((p, Run { low, high }));
+                .push((p, Run { legs }));
         }
     }
     let mut turns: BTreeMap<usize, i64> = BTreeMap::new();
@@ -2456,8 +2682,31 @@ fn geometry(
             .map(|p| add(p.head_leg(2), p.tail_leg()))
             .max()
             .unwrap_or(0);
-        let runs: Vec<Run> = routes.iter().map(|(_, run)| *run).collect();
-        let (track, count) = tracks(&runs, near);
+        // What refers to one row turns on one line, and is one run.
+        let mut runs: Vec<Run> = Vec::new();
+        let mut group = Vec::with_capacity(routes.len());
+        let mut together: BTreeMap<(&Trunk, u8), usize> = BTreeMap::new();
+        for (p, run) in &routes {
+            let plan = plans.get(*p);
+            let join = plan.and_then(|plan| match &plan.trunk {
+                Some(trunk @ Trunk::Row(..)) => Some((trunk, side_key(plan.way()?.enter))),
+                _ => None,
+            });
+            let known = join.and_then(|join| together.get(&join).copied());
+            if let Some(joined) = known.and_then(|i| runs.get_mut(i)) {
+                joined.legs.extend(&run.legs);
+            } else {
+                if let Some(join) = join {
+                    together.insert(join, runs.len());
+                }
+                runs.push(run.clone());
+            }
+            group.push(known.unwrap_or(runs.len().saturating_sub(1)));
+        }
+        let at_rows = routes
+            .iter()
+            .any(|(p, _)| plans.get(*p).is_some_and(Plan::at_rows));
+        let (track, count) = tracks(&runs, near, at_rows);
         let span = pitch.saturating_mul(i64::try_from(count.saturating_sub(1)).unwrap_or(0));
         let (start, end) = gap_size(arrangement, grid, columns, gap);
 
@@ -2474,7 +2723,12 @@ fn geometry(
                 && gap_between(plan, columns) == Some(gap);
             here.then_some((p, None))
         });
-        for (p, run) in routes.iter().map(|&(p, run)| (p, Some(run))).chain(through) {
+        let reach = |run: &Run| match run.legs.as_slice() {
+            [a, b] => sub(a.at, b.at).saturating_abs(),
+            _ => 0,
+        };
+        let turning = routes.iter().map(|(p, run)| (*p, Some(reach(run))));
+        for (p, run) in turning.chain(through) {
             let Some((plan, way)) = plans.get(p).and_then(|plan| Some((plan, plan.way()?))) else {
                 continue;
             };
@@ -2484,16 +2738,15 @@ fn geometry(
             let count = sides.counts.get(p).copied().unwrap_or_default();
             // A straight line has its label at the end a Z would.
             // A branch of a fork is labelled on its drop, where it is by itself.
-            let branch = plan.trunk.as_ref().is_some_and(|(fork, _)| *fork);
+            let branch = matches!(plan.trunk, Some(Trunk::Fork(..)));
             let target = branch || label_end(way, count).unwrap_or(count[0] > count[1]);
             let pen = plan.pen;
             // The source is on the low side when the route leaves east or south.
-            let low = target != matches!(way.leave, Side::E | Side::S);
+            let side = if target { way.enter } else { way.leave };
+            let low = matches!(side, Side::E | Side::S);
             let level_middle = !columns
                 && !branch
-                && run.is_some_and(|run| {
-                    sub(run.low, run.high).saturating_abs() >= label_need(pen, text, true, false)
-                });
+                && run.is_some_and(|reach| reach >= label_need(pen, text, true, false));
             if level_middle {
                 let above = add(add(pen.label_gap, pen.label_gap), pen.width);
                 leads.0 = leads.0.max(add(text.height(), above));
@@ -2556,8 +2809,9 @@ fn geometry(
             homes.insert(p, (leg, Some(home)));
         }
         // Edges of one trunk that share an end turn on one line.
-        let mut trunks: BTreeMap<(&(bool, Name), &Name, bool), i64> = BTreeMap::new();
-        for ((p, _), t) in routes.iter().zip(track) {
+        let mut trunks: BTreeMap<(&Trunk, &Name, bool), i64> = BTreeMap::new();
+        for ((p, _), run) in routes.iter().zip(group) {
+            let t = track.get(run).copied().unwrap_or(0);
             let t = i64::try_from(t).unwrap_or(0);
             let mut turn = floor_whole(add(first, pitch.saturating_mul(t)));
             if let Some(plan) = plans.get(*p)
@@ -2727,7 +2981,24 @@ fn route(
             return Some(overrides::corners(&all));
         }
     };
-    long_enough(plan.pen, way, points)
+    long_enough(plan.pen, way, points).filter(|points| ends_apart(plan, way, points))
+}
+
+/// Whether the two ends of a line that comes back to the side it left keep clear of one another,
+/// each with its head. Rows are close, and the checker does not hold a line against itself.
+fn ends_apart(plan: &Plan<'_>, way: Way, points: &[(i64, i64)]) -> bool {
+    let (Some(a), Some(b)) = (points.first(), points.last()) else {
+        return false;
+    };
+    let across = |head: Option<HeadKind>| {
+        let width = if head.is_some() { plan.pen.size.1 } else { 0 };
+        half(width.max(plan.pen.width))
+    };
+    let need = add(add(across(plan.pen.head), across(plan.pen.tail)), UNIT);
+    way.leave != way.enter
+        || !plan.at_rows()
+        || !sideways(way.leave)
+        || sub(a.1, b.1).saturating_abs() >= need
 }
 
 /// The corners, if every leg is long enough for what it carries.
@@ -2844,8 +3115,8 @@ fn draw(
         }
         // The line stops short of each head; its segment runs on to the border.
         let mut drawn: Vec<Point> = points.iter().map(|&p| point(p)).collect();
-        let size = HeadSize {
-            length: to_i32(pen.size.0),
+        let size = |kind: HeadKind| HeadSize {
+            length: kind.length(to_i32(pen.size.0)),
             width: to_i32(pen.size.1),
             stroke: to_i32(pen.width),
         };
@@ -2864,7 +3135,7 @@ fn draw(
             let (Some(kind), Some(tip)) = (kind, tip) else {
                 continue;
             };
-            let inset = i64::from(kind.inset(size));
+            let inset = i64::from(kind.inset(size(kind)));
             let stop = (
                 sub(tip.0, inset.saturating_mul(i64::from(dx))),
                 sub(tip.1, inset.saturating_mul(i64::from(dy))),
@@ -2909,7 +3180,7 @@ fn draw(
                 continue;
             };
             // The mark is the head's box, whatever the head.
-            let (length, reach) = (pen.size.0, half(pen.size.1));
+            let (length, reach) = (i64::from(size(kind).length), half(pen.size.1));
             let back = (
                 sub(tip.0, length.saturating_mul(i64::from(dx))),
                 sub(tip.1, length.saturating_mul(i64::from(dy))),
@@ -2946,7 +3217,7 @@ fn draw(
                         kind,
                         tip: point(tip),
                         direction: (dx, dy),
-                        size,
+                        size: size(kind),
                         color: plan.color.line,
                     }
                 },
@@ -2980,7 +3251,7 @@ fn draw(
 /// Where an edge of a trunk begins and ends.
 struct Ported<'a> {
     edge: usize,
-    trunk: &'a (bool, Name),
+    trunk: &'a Trunk,
     /// The boxes it leaves and enters.
     ends: [&'a Name; 2],
     ports: [Option<(i64, i64)>; 2],
@@ -3014,7 +3285,7 @@ fn one_line(ported: &[Ported<'_>]) -> Vec<(usize, u32)> {
 
 /// A route of a trunk, as drawn.
 struct Branch<'a> {
-    trunk: &'a (bool, Name),
+    trunk: &'a Trunk,
     /// The boxes it leaves and enters.
     ends: [&'a Name; 2],
     /// Its entry in the drawing; its heads follow it.
@@ -3910,7 +4181,8 @@ fn no_worse(a: &Placed, b: &Placed) -> bool {
 /// A line that was to run straight between two boxes which are level no longer, one well
 /// above the other, turns once instead: it leaves sideways and enters from below or above.
 fn turn_up(arrangement: &Arrangement, plans: &mut [Plan<'_>]) {
-    for plan in plans {
+    // A row takes no line from above or below.
+    for plan in plans.iter_mut().filter(|plan| plan.rows[1].is_none()) {
         let straight = plan
             .ways
             .iter()
@@ -3989,16 +4261,19 @@ fn place_as(
                 .iter()
                 .find(|w| w.shape == Shape::Straight && sideways(w.leave))?;
             Some([
-                (&plan.decl.from.value, side_key(way.leave)),
-                (&plan.decl.to.value, side_key(way.enter)),
+                (&plan.decl.from.value, side_key(way.leave), plan.rows[0]),
+                (&plan.decl.to.value, side_key(way.enter), plan.rows[1]),
             ])
         })
         .collect();
     let mut moved = false;
     let settles = level.is_some();
     let arrange = |demand: &Demand, held| measured.arrange(demand, held);
+    let mut least = Demand::default();
     if settles {
-        let (mut arrangement, _) = measured.arrange_grown(&Demand::default(), false)?;
+        let (natural, _) = measured.arrange_grown(&least, false)?;
+        least = settle::room(measured, &natural, &level_lines);
+        let (mut arrangement, _) = measured.arrange_grown(&least, false)?;
         if settle::settle(measured, &mut arrangement, &level_lines) {
             turn_up(&arrangement, &mut plans);
         }
@@ -4020,7 +4295,7 @@ fn place_as(
             let found = geometry(measured, &arrangement, &plans, work);
             (arrangement, found, demand.clone(), Vec::new())
         } else {
-            let mut demand = Demand::default();
+            let mut demand = least.clone();
             let mut round = 0_usize;
             loop {
                 // What the ways tried here ask for may be more than a pinned size has. They
@@ -4304,15 +4579,16 @@ fn steer(
             continue;
         };
         let at = (via.path.as_str(), via.span);
-        let mut meet = |(end, port): (
-            &tympan_model::span::Located<Name>,
-            &Option<tympan_model::span::Located<Port>>,
-        ),
-                        point: &Point| {
+        let mut meet = |target: bool, point: &Point| {
+            let (end, port) = if target { ends[1] } else { ends[0] };
             let r = frame(arrangement, &end.value);
             let point = (i64::from(point.x), i64::from(point.y));
             let port = port.as_ref().map(|p| p.value);
-            match overrides::met(&end.value, r, point, port) {
+            let met = match plan.row_on(target, r) {
+                Some(row) => overrides::met_row(&end_name(decl, target), r, point, row, port),
+                None => overrides::met(&end.value, r, point, port),
+            };
+            match met {
                 Ok(met) => match overrides::on_side(r, met.side, inset(&end.value), met.at) {
                     Ok(()) => Some(met),
                     Err(beyond) => {
@@ -4339,7 +4615,7 @@ fn steer(
                 }
             }
         };
-        let (from, to) = (meet(ends[0], first), meet(ends[1], last));
+        let (from, to) = (meet(false, first), meet(true, last));
         // Placeholders keep the plan routed while the gaps settle without offsets. A plan
         // that has been given up stays so: only the offsets coming in bring it back.
         let (Some(from), Some(to)) = (from, to) else {
@@ -4413,20 +4689,22 @@ fn crowded<'a>(
     measured: &Measured<'_>,
     plans: &[Plan<'a>],
 ) -> Option<(usize, usize, &'a Name, Side)> {
-    let mut taken: BTreeMap<(&Name, u8), (usize, bool)> = BTreeMap::new();
+    let mut taken: BTreeMap<(&Name, u8, Option<i64>), (usize, bool)> = BTreeMap::new();
     for (p, plan) in plans.iter().enumerate() {
         let Some(way) = plan.way().filter(|w| w.shape != Shape::Via) else {
             continue;
         };
-        for (name, side, arrives) in [
-            (&plan.decl.from.value, way.leave, false),
-            (&plan.decl.to.value, way.enter, true),
+        for (name, side, arrives, row) in [
+            (&plan.decl.from.value, way.leave, false, plan.rows[0]),
+            (&plan.decl.to.value, way.enter, true, plan.rows[1]),
         ] {
-            if !outline::single(measured, name, side) {
+            // A row takes one line on each side.
+            if row.is_none() && !outline::single(measured, name, side) {
                 continue;
             }
-            let (first, first_arrives) =
-                *taken.entry((name, side_key(side))).or_insert((p, arrives));
+            let (first, first_arrives) = *taken
+                .entry((name, side_key(side), row))
+                .or_insert((p, arrives));
             let trunk = |q: usize| plans.get(q).and_then(|plan| plan.trunk.as_ref());
             let shared = matches!((trunk(first), trunk(p)), (Some(a), Some(b)) if a == b);
             // One end of one edge is no second line; both ends of a self-loop are.
@@ -4502,14 +4780,22 @@ fn no_place(measured: &Measured<'_>, plan: &Plan<'_>, why: &Full<'_>) -> Diagnos
     } else {
         &plan.decl.to
     };
-    let shape = outline::shape_of(measured, name).name();
+    let target = *name != plan.decl.from.value;
+    let row = plan.decl.row(target);
+    let shape = if row.is_some() {
+        "row"
+    } else {
+        outline::shape_of(measured, name).name()
+    };
+    let id = |n: usize| measured.figure.report_id(&ItemRef::Edge(n));
     let (reason, trunk) = match why {
         Full::Held { side, holder, .. } => (
             format!(
-                "its {} side takes one line, edge[{holder}] has it, and no other side is left",
-                worded(*side)
+                "its {} side takes one line, {} has it, and no other side is left",
+                worded(*side),
+                id(*holder)
             ),
-            format!(" share a trunk with edge[{holder}],"),
+            format!(" share a trunk with {},", id(*holder)),
         ),
         Full::Shut { sides, .. } => {
             let named: Vec<&str> = sides.iter().map(|&side| worded(side)).collect();
@@ -4520,7 +4806,11 @@ fn no_place(measured: &Measured<'_>, plan: &Plan<'_>, why: &Full<'_>) -> Diagnos
             (format!("{what} no such line"), String::new())
         }
     };
-    let advice = if plan.decl.from.value == plan.decl.to.value {
+    let advice = if plan.decl.by_row {
+        "Arrange the areas so that another side faces the other box, or take the `->` off the \
+         row and write an [[edge]], which can have a trunk."
+            .to_owned()
+    } else if plan.decl.from.value == plan.decl.to.value {
         "A loop's ends stand by a corner: give the box another shape, or leave the loop out."
             .to_owned()
     } else {
@@ -4530,8 +4820,9 @@ fn no_place(measured: &Measured<'_>, plan: &Plan<'_>, why: &Full<'_>) -> Diagnos
         )
     };
     let message = format!(
-        "No place for edge[{}] on the {shape} '{name}': {reason}. {advice}",
-        plan.number
+        "No place for {} on the {shape} '{}': {reason}. {advice}",
+        id(plan.number),
+        end_name(plan.decl, target)
     );
     let mut diagnostic = Diagnostic::new(Code::G017, message);
     let item = ItemRef::Edge(plan.number);
