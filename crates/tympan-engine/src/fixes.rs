@@ -28,6 +28,7 @@ use tympan_model::figure::{Figure, Grid, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::span::{LineIndex, Located, Span};
+use tympan_model::timeline::Timeline;
 
 use crate::findings::number;
 use crate::math::Repair;
@@ -1685,6 +1686,89 @@ fn name_cause(figure: &Figure, source: &str, knob: &Knob, diagnostic: &mut Diagn
         .push(figure.subject(item.as_ref(), &knob.path, knob.span));
 }
 
+/// The most items of a plan that is run again to try a fix: each run of a large one takes
+/// seconds, and there its message says what to change.
+const MOST_TRIED_ITEMS: usize = 60;
+/// The most candidates tried for one plan.
+const MOST_PLAN_RUNS: usize = 8;
+
+/// A plan with an arrow that finds no way, or words that find no place, is tried a quarter and a
+/// half wider, then with each two neighbouring lanes the other way about, and the first that
+/// clears them all is offered.
+fn offer_timeline(
+    source: &str,
+    pipeline: &Pipeline<'_>,
+    timeline: &Timeline,
+    found: &mut [Diagnostic],
+) {
+    let crowded = |d: &Diagnostic| matches!(d.code(), Code::G004 | Code::G018);
+    let target: Vec<Key> = found.iter().filter(|d| crowded(d)).map(key).collect();
+    if target.is_empty() || timeline.items.len() > MOST_TRIED_ITEMS {
+        return;
+    }
+    let mut trial = Trial {
+        source,
+        pipeline,
+        before: errors(found),
+        lines: LineIndex::new(source),
+        runs: 0,
+        limit: MOST_PLAN_RUNS,
+        most: MOST_PLAN_RUNS,
+        work: 0,
+        stopped: false,
+        uncovering: false,
+    };
+    let name = &timeline.name.value;
+    let mut candidates = Vec::new();
+    let path = format!("chart.{name}.size");
+    let units = |v: i32| v >> 10;
+    // Without a stated size any height that holds the lanes will do.
+    let (width, height) = timeline
+        .size
+        .as_ref()
+        .map_or((830, 2000), |s| (units(s.value.0), units(s.value.1)));
+    for quarters in [5, 6] {
+        let larger = width.saturating_mul(quarters) >> 2;
+        let value = format!("[{larger}, {height}]");
+        let edit = match &timeline.size {
+            Some(stated) => Some(trial.set(&path, stated.span, value.clone())),
+            None => trial.add(&path, timeline.name.span.end(), value.clone()),
+        };
+        if let Some(edit) = edit {
+            candidates.push((format!("Set {path} to {value}"), vec![edit]));
+        }
+    }
+    for (i, pair) in timeline.lanes.windows(2).enumerate() {
+        let [a, b] = pair else { continue };
+        // A lane with a colour of its own is a table, which is not moved by its name.
+        if a.color.is_some() || b.color.is_some() {
+            continue;
+        }
+        let written = |span: Span| source.get(span.start()..span.end());
+        let (Some(first), Some(second)) = (written(a.name.span), written(b.name.span)) else {
+            continue;
+        };
+        let lane = |n: usize| format!("chart.{name}.lanes[{n}]");
+        let next = i.saturating_add(1);
+        let edits = vec![
+            trial.set(&lane(i), a.name.span, second.to_owned()),
+            trial.set(&lane(next), b.name.span, first.to_owned()),
+        ];
+        let what = format!("Swap the lanes {first} and {second}");
+        candidates.push((what, edits));
+    }
+    for (what, edits) in candidates {
+        let Some(outcome) = trial.solved(&edits, &target) else {
+            continue;
+        };
+        if let Some(diagnostic) = found.iter_mut().find(|d| crowded(d)) {
+            let fix = Fix::tried(what, edits, outcome.errors, outcome.canvas);
+            diagnostic.fixes.push(fix);
+        }
+        return;
+    }
+}
+
 /// Marks what each error follows from and adds the fixes that work to `found`, the diagnostics
 /// of `source`.
 pub fn offer(
@@ -1697,6 +1781,10 @@ pub fn offer(
     found: &mut [Diagnostic],
 ) {
     suggestions(source, None, pipeline, stopped, found);
+    if let Some(timeline) = figure.timeline() {
+        offer_timeline(source, pipeline, timeline, found);
+        return;
+    }
     if let Some(chart) = figure.chart() {
         widen(source, pipeline, &tympan_chart::widenings(chart), found);
         from_zero(source, pipeline, chart, found);
