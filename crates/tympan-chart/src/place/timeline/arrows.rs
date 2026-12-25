@@ -1,0 +1,547 @@
+//! The arrows of `after`: straight along a row, else with one bend into the later item's side,
+//! else straight into its top or bottom. A few places are tried in a set order and nothing is
+//! searched, so the same plan gives the same arrows.
+
+use tympan_kernel::{Edge, Item, Role};
+use tympan_model::diag::{Code, Diagnostic};
+use tympan_model::drawing::{Op, OpKind, bends};
+use tympan_model::figure::Figure;
+use tympan_model::geom::{Point, Rect};
+use tympan_model::id::{ChartPart, ItemRef};
+use tympan_model::kit::Kit;
+use tympan_model::timeline::Timeline;
+
+use super::super::{Sheet, U, mix, up};
+
+/// The paper an arrow keeps from a bar or words it passes.
+const AIR: i32 = 3 * U;
+/// How far in from an end of a bar an arrow leaves it, or comes into it.
+const IN: i32 = 8 * U;
+/// How far off a bar an arrow runs along, where it cannot go straight down.
+const OFF: i32 = 5 * U;
+/// The radius a bar's corner takes off each end of its side.
+const CORNER: i32 = 4 * U;
+/// The line left before the head of an arrow that has turned.
+const LAST: i32 = 6 * U;
+/// The head of an edge that states none.
+const HEAD: (i32, i32) = (6 * U, 6 * U);
+
+/// An item as an arrow sees it.
+#[derive(Clone, Copy)]
+pub(super) struct End {
+    /// Its bar or diamond among the scene's items.
+    pub index: usize,
+    pub rect: Rect,
+    /// A diamond, which a line meets at its tips only.
+    pub point: bool,
+}
+
+/// An arrow that has found its way.
+struct Way {
+    from: usize,
+    to: usize,
+    points: Vec<Point>,
+}
+
+/// Draws every arrow and returns the kernel's edges.
+///
+/// # Errors
+///
+/// G018 for each arrow that none of the places leaves clear.
+pub(super) fn draw(
+    sheet: &mut Sheet<'_>,
+    figure: &Figure,
+    timeline: &Timeline,
+    kit: &Kit,
+    ends: &[Option<End>],
+) -> Result<Vec<Edge>, Vec<Diagnostic>> {
+    let width = kit.timeline.arrow;
+    // Four fifths of a diagram's head, its width an even number of units so that the tip is
+    // on the line's middle.
+    let (length, across) = kit.edge.head.map_or(HEAD, |h| (h.length, h.width));
+    let length = four_fifths(length);
+    let across = four_fifths(across >> 1).saturating_mul(2);
+    let mut ways: Vec<Way> = Vec::new();
+    let mut lost = Vec::new();
+    for (from, to) in timeline.arrows() {
+        let (Some(&Some(a)), Some(&Some(b))) = (ends.get(from), ends.get(to)) else {
+            continue;
+        };
+        let mut blocked = None;
+        let found = paths(a, b).into_iter().find(|path| {
+            match obstacle(
+                sheet,
+                &ways,
+                (from, to),
+                (a, b),
+                path,
+                (width, length, across),
+            ) {
+                None => true,
+                Some(by) => {
+                    blocked.get_or_insert(by);
+                    false
+                }
+            }
+        });
+        match found {
+            Some(points) => ways.push(Way { from, to, points }),
+            None => {
+                let by = blocked.and_then(|n| sheet.items.get(n).map(|_| n));
+                let by = by.map(|n| (n, sheet.table.get(n)));
+                lost.push(no_way(figure, timeline, (from, to), by.and_then(|b| b.1)));
+            }
+        }
+    }
+    if !lost.is_empty() {
+        return Err(lost);
+    }
+
+    let trunks = shared(&ways);
+    // Lighter than a line of a diagram: the bars are what is read, the arrows their order.
+    let color = mix(kit.paper, kit.neutral.line, 70);
+    let mut edges = Vec::new();
+    for (n, way) in ways.iter().enumerate() {
+        let (Some(&Some(a)), Some(&Some(b))) = (ends.get(way.from), ends.get(way.to)) else {
+            continue;
+        };
+        let item = |role, rect| Item {
+            role,
+            rect,
+            slot: rect,
+            parent: None,
+            edge: Some(edges.len()),
+        };
+        let first = sheet.items.len();
+        let legs = way.points.len().saturating_sub(1);
+        for (i, pair) in way.points.windows(2).enumerate() {
+            let [p, q] = pair else { continue };
+            let turns = (i > 0, i.saturating_add(1) < legs);
+            sheet.table.push(ItemRef::Edge(n));
+            sheet
+                .items
+                .push(item(Role::Segment, strip(*p, *q, width, turns)));
+        }
+        // The line stops at the base of its head; its segment runs on to the border.
+        let mut drawn = way.points.clone();
+        let (Some(&tip), Some(&before)) = (way.points.last(), way.points.iter().rev().nth(1))
+        else {
+            continue;
+        };
+        let (dx, dy) = (
+            tip.x.saturating_sub(before.x).signum(),
+            tip.y.saturating_sub(before.y).signum(),
+        );
+        let back = Point {
+            x: tip.x.saturating_sub(length.saturating_mul(dx)),
+            y: tip.y.saturating_sub(length.saturating_mul(dy)),
+        };
+        if let Some(last) = drawn.last_mut() {
+            *last = back;
+        }
+        // One radius for every corner of an arrow: what its shortest leg allows.
+        let shortest = drawn
+            .windows(2)
+            .filter_map(|leg| match leg {
+                [p, q] => Some(p.x.abs_diff(q.x).max(p.y.abs_diff(q.y))),
+                _ => None,
+            })
+            .min();
+        let half = shortest.and_then(|s| i32::try_from(s >> 1).ok());
+        let radius = half.map_or(kit.edge.corner, |half| half.min(kit.edge.corner));
+        for bend in bends(&drawn, radius, width).into_iter().flatten() {
+            sheet.table.push(ItemRef::Edge(n));
+            sheet.items.push(item(Role::Mark, bend.ink));
+        }
+        sheet.ops.push(Op {
+            item: first,
+            parts: false,
+            kind: OpKind::Route {
+                points: drawn,
+                radius,
+                width,
+                color,
+                dash: None,
+                stem: None,
+            },
+        });
+        let half = across >> 1;
+        let wing = |sign: i32| Point {
+            x: back
+                .x
+                .saturating_add(half.saturating_mul(sign).saturating_mul(dy)),
+            y: back
+                .y
+                .saturating_add(half.saturating_mul(sign).saturating_mul(dx)),
+        };
+        let corners = [tip, wing(1), wing(-1)];
+        let mark = sheet.table.push(ItemRef::EdgeMark(n));
+        sheet.items.push(item(Role::Mark, bounds(&corners)));
+        sheet.ops.push(Op {
+            item: mark,
+            parts: false,
+            kind: OpKind::Polygon {
+                points: corners.to_vec(),
+                fill: color,
+            },
+        });
+        edges.push(Edge {
+            from: a.index,
+            to: b.index,
+            first,
+            count: legs,
+            trunk: trunks.get(n).copied().flatten(),
+        });
+    }
+    Ok(edges)
+}
+
+/// Four fifths of a length, to the next whole unit.
+fn four_fifths(length: i32) -> i32 {
+    up(length.saturating_mul(4).div_euclid(5))
+}
+
+fn middle(a: i32, b: i32) -> i32 {
+    a.midpoint(b)
+}
+
+/// The places to try, the most natural first.
+fn paths(a: End, b: End) -> Vec<Vec<Point>> {
+    let (e, l) = (a.rect, b.rect);
+    let (ey, ly) = (middle(e.y0, e.y1), middle(l.y0, l.y1));
+    let at = |x, y| Point { x, y };
+    let mut all = Vec::new();
+    if ey == ly {
+        all.push(vec![at(e.x1, ey), at(l.x0, ly)]);
+        return all;
+    }
+    let below = ly > ey;
+    let leave = if below { e.y1 } else { e.y0 };
+    let arrive = if below { l.y0 } else { l.y1 };
+    let centre = middle(e.x0, e.x1);
+    // Where a line may stand on a side of `r`: clear of its round corners.
+    let on = |x: i32, r: Rect| x >= r.x0.saturating_add(CORNER) && x <= r.x1.saturating_sub(CORNER);
+    let from: Vec<i32> = if a.point {
+        vec![centre]
+    } else {
+        let places = [e.x1.saturating_sub(IN), centre, e.x0.saturating_add(IN)];
+        places.into_iter().filter(|&x| on(x, e)).collect()
+    };
+    // Down or up from the earlier item, then level into the later one.
+    for &x in &from {
+        all.push(vec![at(x, leave), at(x, ly), at(l.x0, ly)]);
+    }
+    // Straight down or up, where one stands over the other.
+    let low = e.x0.max(l.x0).saturating_add(IN);
+    let high = e.x1.min(l.x1).saturating_sub(IN);
+    let straight = match (a.point, b.point) {
+        (true, _) => vec![centre],
+        (false, true) => vec![middle(l.x0, l.x1)],
+        (false, false) => vec![middle(low, high), high, low],
+    };
+    for x in straight {
+        let within = |r: Rect, point: bool| {
+            if point {
+                x == middle(r.x0, r.x1)
+            } else {
+                x >= r.x0.saturating_add(IN) && x <= r.x1.saturating_sub(IN)
+            }
+        };
+        if within(e, a.point) && within(l, b.point) {
+            all.push(vec![at(x, leave), at(x, arrive)]);
+        }
+    }
+    // Level out of the earlier item, then down or up into the later one.
+    let turn: Vec<i32> = if b.point {
+        vec![middle(l.x0, l.x1)]
+    } else {
+        let least = e.x1.max(l.x0).saturating_add(IN);
+        let places = [least, middle(l.x0, l.x1).max(least)];
+        places.into_iter().filter(|&x| on(x, l)).collect()
+    };
+    for &x in &turn {
+        if x > e.x1 {
+            all.push(vec![at(e.x1, ey), at(x, ey), at(x, arrive)]);
+        }
+    }
+    // Where the earlier item's own words stand in that way: just off its row, along, and into
+    // the later item from above or below.
+    let by = if below {
+        leave.saturating_add(OFF)
+    } else {
+        leave.saturating_sub(OFF)
+    };
+    let between = if below { by < arrive } else { by > arrive };
+    if between {
+        for &x in &from {
+            for &into in &turn {
+                if into > x {
+                    all.push(vec![
+                        at(x, leave),
+                        at(x, by),
+                        at(into, by),
+                        at(into, arrive),
+                    ]);
+                }
+            }
+        }
+    }
+    all
+}
+
+/// The ink of one leg: the line widened by its stroke, and half a stroke past a turn.
+fn strip(p: Point, q: Point, width: i32, turns: (bool, bool)) -> Rect {
+    let low = width >> 1;
+    let high = width.saturating_sub(low);
+    let along = |a: i32, b: i32, turns: (bool, bool)| {
+        let ((start, first), (end, second)) = if a <= b {
+            ((a, turns.0), (b, turns.1))
+        } else {
+            ((b, turns.1), (a, turns.0))
+        };
+        (
+            if first {
+                start.saturating_sub(low)
+            } else {
+                start
+            },
+            if second {
+                end.saturating_add(high)
+            } else {
+                end
+            },
+        )
+    };
+    if p.y == q.y {
+        let (x0, x1) = along(p.x, q.x, turns);
+        Rect {
+            x0,
+            y0: p.y.saturating_sub(low),
+            x1,
+            y1: p.y.saturating_add(high),
+        }
+    } else {
+        let (y0, y1) = along(p.y, q.y, turns);
+        Rect {
+            x0: p.x.saturating_sub(low),
+            y0,
+            x1: p.x.saturating_add(high),
+            y1,
+        }
+    }
+}
+
+fn bounds(points: &[Point]) -> Rect {
+    let mut all = Rect {
+        x0: i32::MAX,
+        y0: i32::MAX,
+        x1: i32::MIN,
+        y1: i32::MIN,
+    };
+    for p in points {
+        all = Rect {
+            x0: all.x0.min(p.x),
+            y0: all.y0.min(p.y),
+            x1: all.x1.max(p.x),
+            y1: all.y1.max(p.y),
+        };
+    }
+    all
+}
+
+fn meets(a: Rect, b: Rect, air: i32) -> bool {
+    a.x0 < b.x1.saturating_add(air)
+        && b.x0 < a.x1.saturating_add(air)
+        && a.y0 < b.y1.saturating_add(air)
+        && b.y0 < a.y1.saturating_add(air)
+}
+
+/// The box of the head an arrow along `path` ends in.
+fn head(path: &[Point], length: i32, across: i32) -> Option<Rect> {
+    let (&tip, &before) = (path.last()?, path.iter().rev().nth(1)?);
+    let back = |from: i32, to: i32| {
+        from.saturating_sub(length.saturating_mul(from.saturating_sub(to).signum()))
+    };
+    let base = Point {
+        x: back(tip.x, before.x),
+        y: back(tip.y, before.y),
+    };
+    let wide = across >> 1;
+    let (dx, dy) = if tip.y == before.y {
+        (0, wide)
+    } else {
+        (wide, 0)
+    };
+    Some(bounds(&[
+        tip,
+        Point {
+            x: base.x.saturating_add(dx),
+            y: base.y.saturating_add(dy),
+        },
+        Point {
+            x: base.x.saturating_sub(dx),
+            y: base.y.saturating_sub(dy),
+        },
+    ]))
+}
+
+/// What stands in the way of `path`, as the index of a scene item; `usize::MAX` where the path
+/// itself is too short or turns back.
+fn obstacle(
+    sheet: &Sheet<'_>,
+    ways: &[Way],
+    (from, to): (usize, usize),
+    (a, b): (End, End),
+    path: &[Point],
+    (width, length, across): (i32, i32, i32),
+) -> Option<usize> {
+    // A head is wider than its line, so it is kept off the other arrows as they are off it.
+    let mine = head(path, length, across);
+    for way in ways {
+        // Into one item at one place, two arrows have one head.
+        if way.to == to && way.points.last() == path.last() {
+            continue;
+        }
+        let theirs = head(&way.points, length, across);
+        let near = |points: &[Point], head: Option<Rect>| {
+            head.is_some_and(|head| {
+                points.windows(2).any(|leg| match leg {
+                    [p, q] => meets(strip(*p, *q, width, (false, false)), head, U),
+                    _ => false,
+                })
+            })
+        };
+        if near(path, theirs) || near(&way.points, mine) {
+            return Some(usize::MAX);
+        }
+    }
+    let legs = path.len().saturating_sub(1);
+    for (i, pair) in path.windows(2).enumerate() {
+        let [p, q] = pair else { continue };
+        // Each leg is long enough to be seen, the last to carry its head, and none turns back
+        // into the item it leaves. A last leg after a corner also holds the corner: where two
+        // arrows come into one item, the one that turns does so well before the head.
+        let run = p.x.abs_diff(q.x).max(p.y.abs_diff(q.y));
+        let least = if i.saturating_add(1) == legs {
+            if legs == 1 {
+                length
+            } else {
+                length.saturating_add(LAST)
+            }
+        } else {
+            2 * U
+        };
+        let forward = p.y != q.y || q.x > p.x;
+        if run < least.unsigned_abs() || !forward {
+            return Some(usize::MAX);
+        }
+        let ink = strip(*p, *q, width, (i > 0, i.saturating_add(1) < legs));
+        for (n, item) in sheet.items.iter().enumerate().skip(1) {
+            let own = (i == 0 && n == a.index) || (i.saturating_add(1) == legs && n == b.index);
+            let air = match item.role {
+                Role::Box | Role::Label => AIR,
+                Role::Segment | Role::Mark => continue,
+            };
+            if !own && meets(ink, item.rect, air) {
+                return Some(n);
+            }
+        }
+        for way in ways {
+            let theirs = way.points.len().saturating_sub(1);
+            for (j, other) in way.points.windows(2).enumerate() {
+                let [r, s] = other else { continue };
+                let other = strip(*r, *s, width, (j > 0, j.saturating_add(1) < theirs));
+                if !meets(ink, other, AIR) {
+                    continue;
+                }
+                let level = p.y == q.y;
+                if level == (r.y == s.y) {
+                    // Two arrows out of one place, or into one, are one line there.
+                    let out = way.from == from && i == 0 && j == 0 && p == r;
+                    let into = way.to == to
+                        && i.saturating_add(1) == legs
+                        && j.saturating_add(1) == theirs
+                        && q == s;
+                    if !out && !into {
+                        return Some(usize::MAX);
+                    }
+                } else {
+                    // A crossing goes well past on both sides, or it reads as a joint.
+                    let (h, v) = if level {
+                        ((*p, *q), (*r, *s))
+                    } else {
+                        ((*r, *s), (*p, *q))
+                    };
+                    let past = |low: i32, high: i32, at: i32| {
+                        at > low.min(high).saturating_add(IN)
+                            && at < low.max(high).saturating_sub(IN)
+                    };
+                    let crosses = past(h.0.x, h.1.x, v.0.x) && past(v.0.y, v.1.y, h.0.y);
+                    let joined = (way.from == from && i == 0)
+                        || (way.to == to && i.saturating_add(1) == legs);
+                    if !crosses && !joined {
+                        return Some(usize::MAX);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+/// A trunk for each set of arrows that leave by one place or arrive by one.
+fn shared(ways: &[Way]) -> Vec<Option<u32>> {
+    let mut group: Vec<usize> = (0..ways.len()).collect();
+    for (n, way) in ways.iter().enumerate() {
+        for (m, other) in ways.iter().enumerate().take(n) {
+            let out = way.from == other.from && way.points.first() == other.points.first();
+            let into = way.to == other.to && way.points.last() == other.points.last();
+            if out || into {
+                let (old, new) = (group.get(n).copied(), group.get(m).copied());
+                for slot in &mut group {
+                    if Some(*slot) == old {
+                        *slot = new.unwrap_or(*slot);
+                    }
+                }
+            }
+        }
+    }
+    group
+        .iter()
+        .map(|&g| {
+            let many = group.iter().filter(|&&other| other == g).count() > 1;
+            u32::try_from(g).ok().filter(|_| many)
+        })
+        .collect()
+}
+
+/// G018: an arrow that none of the places leaves clear.
+fn no_way(
+    figure: &Figure,
+    timeline: &Timeline,
+    (from, to): (usize, usize),
+    by: Option<&ItemRef>,
+) -> Diagnostic {
+    let id = |n: usize| timeline.items.get(n).map_or("", |i| i.id.as_str());
+    let what = match by {
+        Some(ItemRef::Chart(_, ChartPart::Item(n))) => format!("'{}'", id(*n)),
+        Some(ItemRef::Chart(_, ChartPart::ItemLabel(n))) => format!("the words of '{}'", id(*n)),
+        Some(ItemRef::Chart(_, ChartPart::Lane(_))) => "the name of a lane".to_owned(),
+        _ => "too little room between them".to_owned(),
+    };
+    let message = format!(
+        "No way is found for the arrow from '{}' to '{}': the most direct one runs into {what}, \
+         and each other place it may leave by is taken too. Put the lanes or the items in \
+         another order, give the axis more room with `x`, or take '{}' out of `after`.",
+        id(from),
+        id(to),
+        id(from)
+    );
+    let mut diagnostic = Diagnostic::new(Code::G018, message);
+    if let Some(item) = timeline.items.get(to) {
+        diagnostic
+            .subjects
+            .push(figure.subject(None, &item.label.path, item.label.span));
+    }
+    diagnostic
+}

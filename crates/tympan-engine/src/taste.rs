@@ -186,14 +186,34 @@ fn crossings(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
         .into_iter()
         .map(|(a, b)| {
             let name = |n| figure.report_id(&ItemRef::Edge(n));
+            let parting = if figure.timeline().is_some() {
+                "Another order of the lanes or the items"
+            } else {
+                "Another order in `areas`, or a lane,"
+            };
             let mut diagnostic = Diagnostic::new(
                 Code::W001,
                 format!(
-                    "'{}' and '{}' cross. Another order in `areas`, or a lane, may part them.",
+                    "'{}' and '{}' cross. {parting} may part them.",
                     name(a),
                     name(b)
                 ),
             );
+            if let Some(timeline) = figure.timeline() {
+                let arrows = timeline.arrows();
+                for n in [a, b] {
+                    let later = arrows.get(n).and_then(|&(_, l)| timeline.items.get(l));
+                    if let Some(later) = later {
+                        let item = ItemRef::Edge(n);
+                        let label = &later.label;
+                        diagnostic.subjects.push(figure.subject(
+                            Some(&item),
+                            &label.path,
+                            label.span,
+                        ));
+                    }
+                }
+            }
             for n in [a, b] {
                 if let Some(edge) = figure.edges.get(n) {
                     let item = ItemRef::Edge(n);

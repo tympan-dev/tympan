@@ -144,13 +144,21 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   dates, so that one stretch of work and the next stand in one row with the gap between them.
   A span too short for the axis to show keeps a bar 8 units wide, centred on the stretch. The
   dates are exact in the report; a diamond is centred on its date.
-- **Arrows.** In one row, straight from end to beginning. Otherwise an L: the line leaves the
-  lower or upper side of the earlier item and runs level into the beginning of the later one.
-  It leaves at the first of three places that is clear of every other bar and label: eight units
-  before the earlier item's end, its middle, eight units after its beginning. If none is clear
-  the arrow has no route: an error, a new G code (G012 speaks of lanes, which a timeline has
-  not), naming what stands in the way. Tympan does not search further;
-  another order of lanes or of items usually opens a way.
+- **Arrows.** In one row, straight from end to beginning. Otherwise the first of these that is
+  clear of every other bar, label and arrow, in this order:
+  1. An L: from the lower or upper side of the earlier item, at eight units before its end, its
+     middle, or eight units after its beginning, then level into the beginning of the later one.
+  2. Straight down or up, where one item stands over the other.
+  3. Level out of the earlier item's end, then down or up into the later one's top or bottom.
+  4. A Z: just off the earlier item's row, level along it, then into the later item from above or
+     below. Without it this RFC's own figure has no way from "learn" to the first sale: the words
+     of "learn" stand right of its bar, in the way of the only L that could reach.
+
+  All the corners of one arrow have one radius, what its shortest leg allows. A leg after a
+  corner holds the corner and the head, so that two arrows into one item join well before the
+  head. Arrows are 1.5 units wide (the kit's `[timeline] arrow`), with four fifths of a
+  diagram's head, in the neutral colour mixed with the paper. If no form is clear the arrow has
+  no way: G018, naming what stands in the most direct one.
 - **The axis** is at the bottom with calendar ticks, as on a line chart, and a light line up
   from every tick, since here time is what a reader reads off. A light rule parts the lanes.
   Lane names stand at the left, as a lying bar chart names its categories.
@@ -305,3 +313,5 @@ None.
   chart writes it. The axis ends early enough for the last tick's words to stand centred.
 - 2026-12-25: Until the arrows, lines and bands are drawn, a timeline that states one is refused
   (S003): a report never says `ok` for a picture that leaves part of its source out.
+- 2026-12-25: Arrows. The Z is a third form beside the L and the entry from above or below, for
+  an earlier item whose own words stand in the way. Arrows are lighter than a diagram's edges.

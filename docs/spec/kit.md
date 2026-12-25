@@ -222,6 +222,7 @@ The sizes of a timeline (a chart of `kind = "timeline"`). The table and each key
 | `diamond` | length, above 0 | 12 | The width and height of a milestone |
 | `radius` | length, 0 or more | 4 | A bar's round corner |
 | `padding` | length, 0 or more | 6 | Between words in a bar and the bar's ends |
+| `arrow` | length, above 0 | 1.5 | The width of an arrow's line; its head is four fifths of `edge.default`'s |
 
 Words are set in `text.edge`, lanes' names in the same face in bold, and a bar takes the border
 of `box.plain`.

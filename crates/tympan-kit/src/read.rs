@@ -927,7 +927,15 @@ fn spacing(faults: &mut Faults, node: Node<'_>) -> Option<Spacing> {
 fn timeline_style(faults: &mut Faults, node: Node<'_>) -> Option<TimelineStyle> {
     node.only(
         faults,
-        &["bar_height", "gap", "inset", "diamond", "radius", "padding"],
+        &[
+            "bar_height",
+            "gap",
+            "inset",
+            "diamond",
+            "radius",
+            "padding",
+            "arrow",
+        ],
     );
     let as_is = TimelineStyle::default();
     let bar_height = node.length_or(faults, "bar_height", 4096, as_is.bar_height);
@@ -936,6 +944,7 @@ fn timeline_style(faults: &mut Faults, node: Node<'_>) -> Option<TimelineStyle> 
     let diamond = node.length_or(faults, "diamond", 4096, as_is.diamond);
     let radius = node.length_or(faults, "radius", 0, as_is.radius);
     let padding = node.length_or(faults, "padding", 0, as_is.padding);
+    let arrow = node.length_or(faults, "arrow", 1, as_is.arrow);
     Some(TimelineStyle {
         bar_height: bar_height?,
         gap: gap?,
@@ -943,6 +952,7 @@ fn timeline_style(faults: &mut Faults, node: Node<'_>) -> Option<TimelineStyle> 
         diamond: diamond?,
         radius: radius?,
         padding: padding?,
+        arrow: arrow?,
     })
 }
 

@@ -367,9 +367,9 @@ Or a file beside the figure, named by a relative path without `..` (S020), at mo
 ## A timeline: `[chart.<id>]` with `kind = "timeline"`
 
 Lanes down the left, time along the bottom, a span for each stretch of work and a point for each
-milestone ([the timelines RFC](../rfcs/2026-12-25-timelines.md)). `after`, `lines` and `bands` are
-read and checked, and not drawn yet: a timeline that has one is refused (S003), so that no
-picture says less than its source.
+milestone ([the timelines RFC](../rfcs/2026-12-25-timelines.md)). `lines` and `bands` are read and
+checked, and not drawn yet: a timeline that has one is refused (S003), so that no picture says
+less than its source.
 
 | Key | Type | Meaning |
 |---|---|---|
@@ -408,6 +408,13 @@ and is at least 8 units wide; its words stand inside it when they fit with the k
 right of it, else left of it, and words that find no place are G004. `size` gives the width of the
 lanes' names and the plot, and a height that must hold the lanes. The sizes are the kit's
 [`[timeline]`](kit.md#timeline).
+
+**Arrows.** Each id in `after` draws one arrow to this item: straight along a row; else down or up
+out of the earlier item and level into the later one, leaving near its end, its middle or its
+beginning; else straight down or up into the later item; else level out and then into its top or
+bottom; else just off the earlier item's row, along, and into the later one from above or below.
+The first of these that passes no bar, no words and no other arrow is taken, and where none does
+the figure is refused (G018). Arrows out of one place or into one place run as one line there.
 
 ## `[sequence]`
 
