@@ -20,6 +20,7 @@ import Proofs.Route
 import Proofs.Scan
 import Proofs.Snap
 import Proofs.Sound
+import Proofs.Total
 import Proofs.Std
 import Proofs.Stroke
 import Proofs.StrokeGeom
