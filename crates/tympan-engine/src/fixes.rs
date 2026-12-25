@@ -1692,16 +1692,23 @@ const MOST_TRIED_ITEMS: usize = 60;
 /// The most candidates tried for one plan.
 const MOST_PLAN_RUNS: usize = 8;
 
-/// A plan with an arrow that finds no way, or words that find no place, is tried a quarter and a
-/// half wider, then with each two neighbouring lanes the other way about, and the first that
-/// clears them all is offered.
-fn offer_timeline(
+/// A plan with an arrow that finds no way, words that find no place, or an arrow of too many
+/// corners is tried a quarter and a half wider, then with each two neighbouring lanes the other
+/// way about, and the first that clears them all is offered.
+pub fn offer_timeline(
     source: &str,
     pipeline: &Pipeline<'_>,
     timeline: &Timeline,
     found: &mut [Diagnostic],
 ) {
-    let crowded = |d: &Diagnostic| matches!(d.code(), Code::G004 | Code::G018);
+    let failed = found.iter().any(|d| d.severity() == Severity::Error);
+    let crowded = |d: &Diagnostic| {
+        if failed {
+            matches!(d.code(), Code::G004 | Code::G018)
+        } else {
+            d.code() == Code::W021
+        }
+    };
     let target: Vec<Key> = found.iter().filter(|d| crowded(d)).map(key).collect();
     if target.is_empty() || timeline.items.len() > MOST_TRIED_ITEMS {
         return;
@@ -1758,9 +1765,17 @@ fn offer_timeline(
         candidates.push((what, edits));
     }
     for (what, edits) in candidates {
-        let Some(outcome) = trial.solved(&edits, &target) else {
-            continue;
+        let Some((outcome, ran)) = trial.run(&edits) else {
+            return;
         };
+        let cleared = if failed {
+            outcome.solves(&target)
+        } else {
+            outcome.clean && !ran.found.iter().any(&crowded)
+        };
+        if !cleared {
+            continue;
+        }
         if let Some(diagnostic) = found.iter_mut().find(|d| crowded(d)) {
             let fix = Fix::tried(what, edits, outcome.errors, outcome.canvas);
             diagnostic.fixes.push(fix);
