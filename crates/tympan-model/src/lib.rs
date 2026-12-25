@@ -39,6 +39,7 @@ pub mod id;
 pub mod kit;
 pub mod near;
 pub mod outline;
+pub mod path;
 pub mod placed;
 pub mod plan;
 pub mod sequence;
