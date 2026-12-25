@@ -645,6 +645,59 @@ fn many_long_labels_are_answered_soon() {
     }
 }
 
+/// A plan with the most arrows there may be (#326), far too tangled to draw: 400 items in 24
+/// lanes, each after two that ended long ago. All the searching of a figure comes out of one
+/// budget, so the answer is a refusal in a bounded time.
+#[test]
+fn a_tangled_timeline_of_400_arrows_is_answered() {
+    let rng = &mut Rng(1);
+    let day = |n: usize| format!("2027-{:02}-{:02}", 1 + n / 28, 1 + n % 28);
+    let mut spans = String::new();
+    let (mut free, mut ends) = ([0_usize; 24], Vec::new());
+    let mut arrows = 0;
+    for i in 0..400 {
+        let from = free[i % 24] + rng.below(3);
+        let to = from + 1 + rng.below(3);
+        let before: Vec<String> = (0..2)
+            .map(|_| rng.below(ends.len().max(1)))
+            .filter(|&e| arrows < 400 && ends.get(e).is_some_and(|&end| end <= from))
+            .map(|e| format!("\"i{e}\""))
+            .collect();
+        let before = if before.len() == 2 && before[0] == before[1] {
+            &before[..1]
+        } else {
+            &before[..]
+        };
+        arrows += before.len();
+        spans.push_str(&format!(
+            "  {{ id = \"i{i}\", lane = \"lane {}\", label = \"x\", from = \"{}\", to = \"{}\", \
+             after = [{}] }},\n",
+            i % 24,
+            day(from),
+            day(to - 1),
+            before.join(", ")
+        ));
+        free[i % 24] = to;
+        ends.push(to);
+    }
+    let lanes: Vec<String> = (0..24).map(|n| format!("\"lane {n}\"")).collect();
+    let source = format!(
+        "[figure]\ntitle = \"Plan\"\nalt = \"a\"\n[chart.c]\nkind = \"timeline\"\n\
+         lanes = [{}]\nsize = [2000, 8000]\nspans = [\n{spans}]\n",
+        lanes.join(", ")
+    );
+    let limit = Duration::from_secs(120);
+    let (_, faults) = feed(
+        "tangled-timeline",
+        source.as_bytes(),
+        None,
+        &[],
+        false,
+        limit,
+    );
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
+}
+
 /// Paths that are not a figure or a place to write one.
 #[test]
 fn odd_paths_and_arguments_are_reported() {
