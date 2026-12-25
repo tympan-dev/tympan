@@ -220,3 +220,58 @@ fn a_plan_says_in_which_frame_each_step_is_drawn() {
         .collect();
     assert!(steps(&plain).iter().all(|(_, frame)| frame.is_none()));
 }
+
+/// Words without a box are a box to `reveal`: in the frames, and in the plan, whose step for
+/// them is made when their symbol or first line comes.
+#[test]
+fn words_without_a_box_appear_in_their_frame() {
+    let source = r#"[figure]
+title = "Filling a jug"
+alt = "A tap fills a jug; a remark says the water is cold."
+areas = """
+tap    jug
+.      remark
+"""
+[box.tap]
+label = "Tap"
+[box.jug]
+label = "Jug"
+[box.remark]
+shape = "text"
+symbol = "store"
+label = "Cold water"
+note = "from the well"
+reveal = 2
+[[edge]]
+from = "tap"
+to = "jug"
+[[edge]]
+from = "remark"
+to = "jug"
+"#;
+    assert_eq!(
+        adds(source),
+        [
+            (1, ids(&["tap", "jug", "tap>jug"])),
+            (2, ids(&["remark", "remark>jug"])),
+        ]
+    );
+    let options = Options {
+        theme: "",
+        want: Want::Plan,
+        geometry: false,
+    };
+    let report = run("f.toml", source.as_bytes(), None, &options).report;
+    let text = String::from_utf8(report::encode(&report)).unwrap();
+    let whole: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let mut late = Vec::new();
+    for step in whole["plan"]["steps"].as_array().expect("steps") {
+        let id = step["id"].as_str().unwrap();
+        let frame = if id.starts_with("remark") { 2 } else { 1 };
+        assert_eq!(step["reveal"].as_u64(), Some(frame), "{step}");
+        if frame == 2 {
+            late.push((step["draw"].as_str().unwrap(), id));
+        }
+    }
+    assert!(late.contains(&("text", "remark")), "{late:?}");
+}

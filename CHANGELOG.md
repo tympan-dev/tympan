@@ -16,6 +16,23 @@ on Linux x86_64 only.
   `tympan guide frames` is the guide
   ([#89](https://github.com/tympan-dev/tympan/issues/89),
   [frames](docs/rfcs/2026-12-25-frames.md)).
+
+## [0.3.0]
+
+Words without a box, borders that say something, warnings that can be accepted, and lines named by
+their ends. What it does and does not do is in the [release notes](docs/releases/0.3.0.md).
+
+### Added
+
+- Where edges of one `trunk` find no way, or meet, and the figure draws with no error as separate
+  lines, taking that `trunk`'s keys out is offered as a tried fix, after the best fix that keeps it
+  ([#350](https://github.com/tympan-dev/tympan/issues/350)).
+- `shape = "text"` is a box of words alone, without outline or fill: a footnote, a caption, a remark
+  with a line to what it is about. It is as large as its words, `align` places it and its lines are
+  flush with that side; it is checked as every box is
+  ([#322](https://github.com/tympan-dev/tympan/issues/322)). **A kit that extends the built-in one
+  and has a `[box.text]` of its own** is refused until the style says `shape = "rectangle"`, which
+  keeps what it drew: K010, with that as a tried fix.
 - A box takes `border = "dashed"`, `"dotted"` or `"thick"`, whatever its shape, also a container or a
   table: for what is planned, a looser grouping, or the one box that matters. Dashes are fitted to
   each side, corners are solid, and a line never ends in a gap. A kit restates them or adds its own
@@ -50,6 +67,9 @@ on Linux x86_64 only.
 
 - Under a kit with arrowheads wider than a route's distance from its boxes, a route no longer turns
   where its own head lies over it ([#305](https://github.com/tympan-dev/tympan/issues/305)).
+- A label of very many lines is refused at once: one of 200,000 lines took some twenty seconds to
+  be told it does not fit, and takes under one
+  ([#353](https://github.com/tympan-dev/tympan/issues/353)).
 
 ## [0.2.1]
 

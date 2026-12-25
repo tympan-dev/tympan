@@ -179,16 +179,50 @@ fn stills(source: &str, width: u32) -> Vec<Image> {
     outcome.earlier.iter().chain(last).map(pixels).collect()
 }
 
+/// A remark in words alone, seen from the second frame, with its line.
+const REMARK: &str = r#"[figure]
+title = "Filling a jug"
+alt = "A tap fills a jug; a remark says the water is cold."
+areas = """
+tap    jug
+.      remark
+"""
+[box.tap]
+label = "Tap"
+[box.jug]
+label = "Jug"
+[box.remark]
+shape = "text"
+symbol = "store"
+label = "Cold water"
+note = "from the well"
+reveal = 2
+[[edge]]
+from = "tap"
+to = "jug"
+[[edge]]
+from = "remark"
+to = "jug"
+"#;
+
 #[test]
 fn a_stepped_figure_holds_each_frame_and_fades_only_what_is_new() {
-    let bytes = animation(STEPPED, 600);
-    assert_eq!(bytes, animation(STEPPED, 600));
+    for (source, count) in [(STEPPED, 5), (REMARK, 2)] {
+        held_and_faded(source, count);
+    }
+}
+
+fn held_and_faded(source: &str, count: usize) {
+    let bytes = animation(source, 600);
+    assert_eq!(bytes, animation(source, 600));
     let (width, seen) = frames(&bytes);
-    let stills = stills(STEPPED, 600);
-    // Five frames, held, and four blends from each to the next.
+    let stills = stills(source, 600);
+    assert_eq!(stills.len(), count);
+    // Each frame held, and four blends from each to the next.
     let delays: Vec<u16> = seen.iter().map(|(_, delay)| *delay).collect();
     let fade = [150, 10, 10, 10, 10];
-    let expected: Vec<u16> = fade.iter().cycle().take(20).copied().chain([300]).collect();
+    let faded = fade.iter().cycle().take(5 * (count - 1)).copied();
+    let expected: Vec<u16> = faded.chain([300]).collect();
     assert_eq!(delays, expected);
     let paper = stills[0][0];
     for (k, still) in stills.iter().enumerate() {

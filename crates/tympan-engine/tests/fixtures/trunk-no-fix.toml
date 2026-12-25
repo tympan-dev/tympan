@@ -1,0 +1,34 @@
+[figure]
+areas = """
+b0 b1 b2
+"""
+
+[box.b0]
+label = "W W W gjpqy Rise"
+
+[box.b1]
+label = "W W W gjpqy Rise"
+
+[box.b2]
+label = "extraordinarily Bake\nQueue"
+
+[[edge]]
+from = "b0"
+to = "b0"
+lane = "above"
+
+[[edge]]
+from = "b0"
+to = "b0"
+trunk = "t"
+
+[[edge]]
+from = "b0"
+to = "b2"
+trunk = "t"
+
+[[edge]]
+from = "b1"
+to = "b1"
+lane = "left"
+trunk = "t"

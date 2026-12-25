@@ -14,7 +14,7 @@ use tympan_kit::font_digest;
 use tympan_model::border::Broken;
 use tympan_model::diag::{Bounds, Code, Diagnostic, KitInfo, Units};
 use tympan_model::drawing::{Op, OpKind};
-use tympan_model::figure::{Figure, Heading};
+use tympan_model::figure::{Align, BoxDecl, Figure, Heading};
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::head::HeadKind;
 use tympan_model::id::{ItemRef, Name};
@@ -318,7 +318,35 @@ impl Builder<'_> {
         Some(())
     }
 
+    /// Whether the kit draws nothing round a box's words.
+    fn only_words(&self, decl: &BoxDecl) -> bool {
+        let style = decl.style.as_ref();
+        style
+            .and_then(|name| self.kit.box_style(name.value.as_str()))
+            .is_some_and(|style| style.shape == BoxShape::Text)
+    }
+
+    /// The step of words without a box, which no frame opened: made when the first of its
+    /// symbol, label and note comes.
+    fn words(&mut self, name: &Name) -> Option<()> {
+        if self.boxes.contains_key(name) || !self.only_words(self.figure.box_named(name)?) {
+            return Some(());
+        }
+        let item = ItemRef::Box(name.clone());
+        let at = self.placed.items().iter().position(|what| *what == item)?;
+        let rect = self.placed.scene().items.get(at)?.rect;
+        self.boxes.insert(name.clone(), (self.steps.len(), rect));
+        self.steps.push(Step::Text(Words {
+            step: self.next(),
+            reveal: None,
+            id: name.to_string(),
+            text: Vec::new(),
+        }));
+        Some(())
+    }
+
     fn symbol(&mut self, op: &Op, name: &Name, origin: Point) -> Option<()> {
+        self.words(name)?;
         let symbol = &self.figure.box_named(name)?.symbol.as_ref()?.value;
         let bounds = self.kit.symbols.get(symbol)?.bounds;
         let rect = Rect {
@@ -511,6 +539,9 @@ impl Builder<'_> {
         if item.role != Role::Label {
             return None;
         }
+        if let ItemRef::BoxLabel(name) | ItemRef::BoxNote(name) = what {
+            self.words(name)?;
+        }
         let (source, kind, step) = self.said(what)?;
         let source = source.to_owned();
         let kind = kind.to_owned();
@@ -548,7 +579,8 @@ impl Builder<'_> {
             Some(step) => match self.steps.get_mut(step)? {
                 Step::Container(frame) | Step::Box(frame) => frame.text.push(text),
                 Step::Line(line) => line.text.push(text),
-                Step::Text(_) | Step::Symbol(_) => return None,
+                Step::Text(words) => words.text.push(text),
+                Step::Symbol(_) => return None,
             },
             None => self.steps.push(Step::Text(Words {
                 step: self.next(),
@@ -617,6 +649,7 @@ impl Builder<'_> {
     ) -> Option<(&'static str, &'static str, Option<OnLine>)> {
         let of_box = |name: &Name| {
             let decl = self.figure.box_named(name)?;
+            let across = decl.align.as_ref().map(|a| a.value.x);
             let noted = decl.note.as_ref().is_some_and(|n| !n.value.is_empty());
             Some(match &decl.container {
                 Some(container) => match container.heading.as_ref().map(|h| h.value) {
@@ -624,6 +657,8 @@ impl Builder<'_> {
                     Some(Heading::Ne | Heading::Se) => "end",
                     Some(Heading::Nw | Heading::Sw) | None => "start",
                 },
+                None if self.only_words(decl) && across == Some(Align::End) => "end",
+                None if self.only_words(decl) && across == Some(Align::Start) => "start",
                 None if decl.symbol.is_some() && noted && !decl.label.value.is_empty() => "start",
                 None => "center",
             })
