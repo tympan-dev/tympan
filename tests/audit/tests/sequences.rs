@@ -73,6 +73,21 @@ fn what_has_gone_wrong_or_would_is_not_found() {
             .replace("gap a week", "gap: a week"),
         ),
         (
+            "long words before anything has widened the gaps",
+            figure(
+                r#""a", "b""#,
+                "a -> b: may the whole of the second year borrow the big telescope on Friday?\n",
+            ),
+        ),
+        (
+            "long words over two gaps before anything has widened them",
+            figure(
+                r#""a", "b", "c""#,
+                "a -> c: may the whole of the second year borrow the big telescope on Friday \
+                 and keep it over the weekend if the sky is clear?\n",
+            ),
+        ),
+        (
             "one lifeline",
             figure(
                 r#""a""#,
