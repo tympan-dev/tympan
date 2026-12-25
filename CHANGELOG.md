@@ -5,6 +5,8 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.4.0]
+
 ### Added
 
 - The report of a figure without an error says what contrast was measured on its text, under

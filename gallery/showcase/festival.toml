@@ -1,0 +1,24 @@
+[figure]
+title = "Festival week at the harbour"
+alt = "A week in June in four lanes. The crew builds the stage from Monday to Wednesday, checks the sound on Thursday and has three evenings of music from Friday. Stalls order stock, set up on Thursday and are open Friday to Sunday. Volunteers sign up, keep the gates and clear up. The first boat sails on Friday and extra sailings end on Monday."
+target = { width_px = 830 }
+
+[chart.week]
+kind = "timeline"
+subtitle = "Who does what, day by day"
+lanes = ["Stage crew", "Food stalls\nand bar", "Volunteers", "Ferry"]
+spans = [
+  { lane = "Stage crew", label = "Build the stage", from = "2027-06-07", to = "2027-06-09" },
+  { lane = "Stage crew", label = "Sound check", from = "2027-06-10", to = "2027-06-10" },
+  { lane = "Stage crew", label = "Three evenings of music", from = "2027-06-11", to = "2027-06-13" },
+  { lane = "Food stalls\nand bar", label = "Order stock", from = "2027-06-07", to = "2027-06-08" },
+  { lane = "Food stalls\nand bar", label = "Set up", from = "2027-06-10", to = "2027-06-10" },
+  { lane = "Food stalls\nand bar", label = "Open to the public,\nnoon to midnight", from = "2027-06-11", to = "2027-06-13" },
+  { lane = "Volunteers", label = "Sign up and briefing", from = "2027-06-07", to = "2027-06-10" },
+  { lane = "Volunteers", label = "Gates", from = "2027-06-11", to = "2027-06-13" },
+  { lane = "Volunteers", label = "Clear up", from = "2027-06-14", to = "2027-06-15" },
+]
+points = [
+  { lane = "Ferry", label = "First boat", at = "2027-06-11" },
+  { lane = "Ferry", label = "Extra sailings end", at = "2027-06-14" },
+]

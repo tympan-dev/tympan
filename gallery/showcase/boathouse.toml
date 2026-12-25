@@ -1,0 +1,33 @@
+[figure]
+title = "Opening the community boathouse"
+alt = "Five groups prepare a boathouse from March to June: the builders repair the roof and the slip, the painters follow, volunteers collect boats and oars, the club writes its rules and trains coaches, and the town gives its permits. The plan is seen on a day early in May; Easter week is marked."
+target = { width_px = 830 }
+
+[chart.boathouse]
+kind = "timeline"
+lanes = ["Town hall", "Builders", "Painters", "Volunteers", "Club"]
+x = { from = "2027-03-01", to = "2027-07-18" }
+spans = [
+  { id = "survey", lane = "Builders", label = "Survey", from = "2027-03-01", to = "2027-03-12" },
+  { id = "roof", lane = "Builders", label = "Repair the roof", from = "2027-03-22", to = "2027-04-16", after = "permit" },
+  { id = "slip", lane = "Builders", label = "Rebuild the slipway", from = "2027-04-19", to = "2027-05-14", after = "roof" },
+  { id = "doors", lane = "Builders", label = "Hang doors", from = "2027-05-17", to = "2027-05-28", after = "slip" },
+  { id = "scrape", lane = "Painters", label = "Scrape", from = "2027-04-19", to = "2027-04-30", after = "roof" },
+  { id = "prime", lane = "Painters", label = "Prime", from = "2027-05-03", to = "2027-05-14", after = "scrape" },
+  { id = "paint", lane = "Painters", label = "Paint the hall", from = "2027-05-31", to = "2027-06-18", after = "doors" },
+  { id = "boats", lane = "Volunteers", label = "Collect old boats", from = "2027-03-08", to = "2027-04-09" },
+  { id = "mend", lane = "Volunteers", label = "Mend hulls and oars", from = "2027-04-12", to = "2027-05-21", after = "boats" },
+  { id = "racks", lane = "Volunteers", label = "Build racks", from = "2027-05-24", to = "2027-06-11", after = "mend" },
+  { id = "rules", lane = "Club", label = "Write the rules", from = "2027-03-01", to = "2027-03-26" },
+  { id = "coaches", lane = "Club", label = "Train coaches", from = "2027-04-05", to = "2027-05-07", after = "rules" },
+  { id = "signup", lane = "Club", label = "Members sign up", from = "2027-05-10", to = "2027-06-11" },
+  { id = "safety", lane = "Town hall", label = "Safety visit", from = "2027-06-07", to = "2027-06-11" },
+]
+points = [
+  { id = "plans", lane = "Town hall", label = "Plans filed", at = "2027-03-15", after = "survey" },
+  { id = "permit", lane = "Town hall", label = "Permit", at = "2027-03-22", after = "plans" },
+  { id = "keys", lane = "Club", label = "Keys handed over", at = "2027-06-14" },
+  { id = "open", lane = "Town hall", label = "Opening day", at = "2027-06-21", after = ["paint", "safety"] },
+]
+lines = [{ x = "2027-05-07", label = "Today", color = "red" }]
+bands = [{ x = ["2027-03-29", "2027-04-04"], label = "Easter week" }]
