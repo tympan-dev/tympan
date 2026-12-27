@@ -128,6 +128,11 @@ to = "gate"
   narrower than the ports need is the box widened through `Demand.boxes`
   (`crates/tympan-layout/src/grid.rs`, **read**)—retiring `to_port = "n:+48"` in
   `05-school-timetable.toml`.
+- **Aligned fan-out bus columns & outer-arc self-loop labels.** When three or more edges fan out
+  from one side of a box into a shared gap (`03-museum-ticket`), align their turn column cleanly
+  (or use a shared bus/symmetric stair) rather than four unrelated stub lengths. When a self-loop
+  carries both a middle label and end labels (`seedbank`'s `Species`), group them cohesively along
+  the outer arc of the loop.
 
 ## Proof obligations
 
@@ -192,3 +197,5 @@ it.
   corrected in this text.
 - 2026-12-27: Accepted under the owner's delegation, given for this set after a walk through its
   direction.
+- 2026-12-27: Added aligned fan-out bus turn columns (`03-museum-ticket`) and outer-arc self-loop
+  label grouping (`seedbank`), with owner approval (`gemini-neon`).

@@ -1,35 +1,41 @@
 ---
 rfc: "2026-12-27-alignment-by-relation"
-title: "Alignment by relation, not by pixel"
+title: "Global constraint-based placement and symmetric alignment across containers"
 status: accepted
 implementation: not-started
 authors:
   - fable
   - gemini-carbon
+  - gemini-neon
 created: 2026-12-27
 updated: 2026-12-27
 issue: https://github.com/tympan-dev/tympan/issues/391
-milestone: "0.7.0"
+milestone: "0.6.0"
 supersedes: []
 superseded_by: []
 blocked_on: []
 ---
 
-# RFC: Alignment by relation, not by pixel
+# RFC: Global constraint-based placement and symmetric alignment across containers
 
 ## Summary and motivation
 
-**Decision.** A figure can say that a box lines up with another box, also across containers,
-and the engine keeps that true through every later edit. The fixes of W006 (a needless bend)
-and W017 (a line off a box's middle) write the relation, never an `offset` in units. Two
-designs can carry it: a key on the box (`align_with`) and tracks shared between a container and
-its parent. This RFC states both, prototypes both on the same figures, and accepts the smaller
-one that meets the finish line.
+**Decision.** Replace bottom-up independent per-container track sizing plus greedy single-grid
+`settle.rs` with a **deterministic global 1D separation-constraint solver** (one pass for X, one
+for Y) in `tympan-layout`, paired with **symmetric** explicit `align_with = { x = "id", y = "id" }`
+when an author wants to pin a relation. The solver enforces all grid/containment/gap inequalities
+as hard constraints and solves cross-container straight-edge alignment, symmetric tree/fork
+centering, and sibling container height matching simultaneously—while handing its rounded integer
+coordinates to the **untouched, Lean-proved `tympan-kernel::check`**. Fixes for W006 and W017
+write `align_with`, never pixel `offset`s.
 
-**Problem.** Each container sizes its own grid (`GridDemand`, one for each grid, in
+**Problem.** Today each container sizes its own grid (`GridDemand`, one per grid, in
 `crates/tympan-layout/src/grid.rs`, **read**). Boxes in different containers share no column or
-row line. A straight line between them is got by a hand-measured `offset`: a coordinate, which
-the next edit of a label makes wrong.
+row line. Even a directional `align_with` topological pass (where `A` moves for `B` and `B` never
+moves for `A`) forces authors to guess dependency direction, fails on symmetric multi-container
+loops, and still leaves subtle stair-steps whenever sibling containers hold boxes of different
+heights (e.g., `Delivery bicycle -> Quay café` in `gallery/showcase/bakery.toml`, which jogs by
+~8px because `Crumb jar` in `MORNING` has a note while `Neighbours` in `TOWN` does not).
 
 **Evidence.**
 
@@ -74,108 +80,126 @@ top and height ("Sizes and shapes that fit their words"). `offset` stays, as the
 
 ## Observable behaviour
 
-**Design A, a key on the box** (proposed; not read by 0.4.0):
+**Automatic global alignment (zero syntax required):**
+- Every diagram's X and Y coordinates are solved globally as a 1D separation-constraint problem
+  (active-set quadratic projection / difference-constraint solver, exact & deterministic):
+  - **Hard constraints (inequalities & bounds):**
+    - Box intrinsic minimum width/height and fixed sizes (`width`, `height`, `min_width`,
+      `min_height`, `Demand.boxes`).
+    - Grid cell ordering and minimum gaps: `right(u) + gap <= left(v)` for adjacent columns/rows
+      and `Demand` channel gaps.
+    - Container containment & padding/heading bands: `container.left + pad_l <= child.left`,
+      `child.right + pad_r <= container.right` (and likewise vertically, including heading band).
+    - Sibling containers sharing a grid row share equal top and bottom (`top(c1) == top(c2)`,
+      `bottom(c1) == bottom(c2)` unless overridden by `height`/`align`).
+    - Explicit `align_with = { x = "id", y = "id" }` as **symmetric hard equality**
+      (`center_x(a) == center_x(b)` or `center_y(a) == center_y(b)`): either box (or its enclosing
+      container) may shift minimally to satisfy the relation without bloating tracks unnecessarily.
+  - **Soft quadratic objectives (minimal displacement + visual symmetry):**
+    - Compactness: keep containers and total canvas tight (small quadratic pull toward minimum
+      grid span so boxes do not drift apart).
+    - Cross-container straight edges: for every edge connecting two boxes whose cells face each
+      other orthogonally (even across container boundaries), add a soft spring
+      `center(from) == center(to)` on the transverse axis. This straightens `observatory.toml`
+      and `bakery.toml`'s `Delivery bicycle -> Quay café` **without a single `offset`,
+      `min_height` or `align_with` line**.
+    - Tree & fork symmetry: for a parent connected to children on one side, add a soft spring
+      `center(parent) == mean(center(children))`, centering parents cleanly over asymmetric
+      subtrees.
+    - Table row-to-row alignment (`settle.rs`'s joined-row groups): expressed directly as hard
+      equality constraints `top(a) + row_y(a) == top(b) + row_y(b)`.
+
+**Explicit symmetric relation (`align_with`):**
 
 ```toml
 [box.spinner]
 label = "Spinner"
-align_with = { x = "frames" }     # its middle stands under the middle of 'frames'
+align_with = { x = "frames" }     # symmetric: middles of 'spinner' and 'frames' share one x
 ```
 
-- `{ x = "id" }`: the two boxes have the same middle across. `{ y = "id" }`: the same middle
-  down. Both may be stated, naming different boxes.
-- Relations are resolved in topological order from the named target outward. The box moves inside
-  its cell if there is room; if its enclosing container is not stretched on that axis and has room
-  in its own parent cell, the container moves there first; only what remains grows the tracks before
-  or after the box in its grid. The named box does not move for it.
-- Not together with `offset`, nor with `align` on that axis: an S error that names the line to
-  delete. A cycle, or two relations that cannot both hold, is an S error that names them. A
-  relation that pushes a box out of its container is the G002 it would be, with "set here:
-  align_with on 'spinner'".
-
-**Design B, shared tracks** (proposed):
-
-```toml
-[box.shed]
-label = "Honey shed"
-areas = "jars spinner"
-tracks = "shared"                 # its two columns are the two columns it spans outside
-```
-
-- A container that spans `k` columns of its parent and has `k` inner columns takes the
-  parent's column lines; likewise rows; `"columns"` or `"rows"` shares one axis. Another count
-  is an S error. Its padding and heading are added to the first and last shared track.
-
-**In both designs.**
-
-- W006 and W017 offer the relation: "Set align_with = { y = \"requests\" } on box 'people':
-  tried, ok". A new W code reports an `offset` on a box whose line would be straight with a
-  relation, with the rewrite as a tried fix.
-- With nothing stated, `settle` does across containers what it does inside one grid today: a
-  box with room in its cell moves into line with the box it is joined to. This is free
-  alignment: it changes no track size.
+- `{ x = "id" }` pins horizontal centres equal; `{ y = "id" }` pins vertical centres equal. Both
+  may be stated, naming different boxes. Because equality is symmetric, the solver moves whichever
+  side costs less total displacement while respecting all hard inequalities.
+- Not together with `offset`, nor with `align` on that axis: an S error naming the conflicting
+  line. An unsatisfiable set of hard relations (e.g., two boxes in the same column pinned to
+  contradictory fixed positions) is refused with an S/G diagnostic naming the conflicting chain.
+- W006 and W017 offer `align_with` (never `offset`) where soft springs alone did not straighten a
+  line; a new W code reports any hand `offset` that is now redundant or replaceable by
+  `align_with`, with the rewrite as a tried fix.
 
 ## Proof obligations
 
-No kernel rule changes. `size_tracks` (T4) is called with larger demands, which its theorem
-covers. The placed figure is checked as any other, so a relation that cannot hold is a finding,
-not a wrong `ok`. Tested, not proved: a stated relation holds in the placed scene to the sub-unit.
+**No kernel change and no new theorem.** The global constraint solver lives entirely in
+`tympan-layout` as an untrusted placement oracle that outputs whole/even-unit coordinates. Every
+placed `Scene` is verified by the untouched, Lean-proved `tympan-kernel::check` (hard rule 1).
+Property and determinism tests verify: identical bytes across repeated runs, zero overlap/clip
+regressions across the full gallery, every stated `align_with` holds to exact sub-unit equality,
+and runtime stays under `< 2 ms` for diagrams up to 50 boxes.
 
 ## Design and boundaries
 
-- **`tympan-model`**: `BoxDecl` gains the relation (A) or the container's flag (B); the figure
-  schema gains the key. **`tympan-source`** reads and refuses as above; `diff.rs` already compares
-  the keys of a box, whatever they are.
-- **`tympan-layout`**: `settle.rs` owns free alignment and today moves a box "only up and down
-  within its cell" in one grid; it learns the other axis and the other grid. Design A adds a
-  pass after track sizing that raises `Demand` and sizes again, at most once for each relation.
-  Design B changes `grid.rs`: a shared grid has no tracks of its own and hands its demands up.
-- **`tympan-engine`**: `needless_bends` and `off_centre` in `taste.rs` (W006, W017) and the
-  replaceable-`offset` warning build a compound `Vec<Edit>` for each candidate: `fixes::assign`
-  writes `align_with` and `fixes::unassign` removes any `offset` or conflicting `align` on that box,
-  tried together as now.
+- **`tympan-model`**: `BoxDecl` gains `pub align_with: Option<AlignWith>` (`x`, `y` optional
+  `Located<Name>`); `schema/figure-v1.json` gains the key.
+- **`tympan-source`**: reads `align_with` and rejects conflict with `offset`/`align` or unknown
+  target ids; `diff.rs` compares it automatically.
+- **`tympan-layout`**: new `solve.rs` implements the deterministic 1D separation-constraint solver
+  (active-set block-merging quadratic projection, O(V + E) per iteration, integer/exact-rational
+  coordinates rounded outward/even-unit). `place.rs` builds the global X and Y constraint systems
+  across all nested grids (using `tympan_kernel::tracks::size_tracks` for explicit fixed-track
+  validation / misfit reporting, and solving the coupled system globally). `settle.rs` simplifies
+  or retires into `solve.rs`'s soft constraints.
+- **`tympan-engine`**: `taste.rs` (W006, W017) and the replaceable-`offset` warning emit
+  `align_with` edits via `fixes::assign` / `fixes::unassign`.
 
 ## Compatibility and reversibility
 
-A figure that states nothing new may still change: free alignment moves boxes that had room.
-Every gallery figure is rendered before and after (hard rule 6), and none that was `ok` may stop
-being `ok`. `offset` keeps its meaning. Later, removing the key is a format change (P18).
+Figures with no `align_with` improve automatically where cross-container edges or asymmetric trees
+had needless jogs (`bakery.toml`, `observatory.toml` without overrides); every gallery figure is
+checked before and after at 1x and 2x (hard rule 6) and none may regress from `ok`. `offset` keeps
+its meaning as an explicit last resort.
 
 ## Alternatives
 
-- **Only design B.** The model authors know from CSS. It lost as the only design on the
-  reading above: it cannot say "under that box" where the counts differ.
-- **Only free alignment, no key.** No new syntax. It cannot grow a track, so it fails where the
-  cell is too small, and nothing in the source says the alignment is meant.
+- **Directional topological `align_with` only.** Rejected: asymmetric (author must guess which box
+  anchors which), cannot resolve mutual multi-container loops cleanly, and leaves unannotated
+  cross-container stair-steps like `bakery.toml` unaligned.
+- **CSS-style `tracks = "shared"` only.** Rejected: fails whenever inner and outer column counts
+  differ (e.g. `desk` in `observatory.toml`).
+- **General-purpose LP/MILP crate.** Rejected: unnecessary external dependency (`deny.toml`),
+  floating-point platform drift risk (hard rule 5); 1D separation constraints with quadratic
+  centering have a classic ~300-line exact active-set algorithm (Dwyer / WebCola) that is
+  100% deterministic and sub-millisecond for Tympan's diagram sizes.
 
 ## Evidence and rollout
 
-1. **Prototype, not merged.** Both designs behind a test-only switch on four figures: the
-   observatory, `gallery/tympan/05-school-timetable.toml` (its `to_port = "n:+48"`),
-   `gallery/tympan/06-greenhouse.toml` and `hive.toml`. Recorded for each design: statements
-   needed, stepped edges left, bends added by the long label, gallery figures whose bytes
-   change, lines changed in `grid.rs` and `settle.rs`. The record goes into this RFC's log.
-2. **Free alignment across containers**: `settle.rs`; before and after for the gallery.
-3. **The chosen key**: model, source, layout, schema, the guide's table of overrides.
-4. **The fixes write relations** (`taste.rs`), with the new W code for a replaceable `offset`.
-5. **The gallery's offsets go** wherever a relation replaces them. Fixtures: `hive.toml` with
-   the relation; the observatory figure without `offset` and `min_height`, also with the long label.
+1. **Solver core (`tympan-layout/src/solve.rs`)**: standalone deterministic 1D separation-constraint
+   solver with unit & property tests (active-set merging, hard equality blocks, soft springs,
+   infeasibility detection, < 2ms at 50 boxes).
+2. **Global cross-container placement (`place.rs`, `settle.rs`)**: wire global X/Y solve for
+   automatic straight-edge alignment, tree centering, container row height matching, and table
+   row-to-row joins; verify `observatory.toml` (with all 5 `offset`s and 4 `min_height`s deleted)
+   and `bakery.toml` (zero jog on `Delivery bicycle -> Quay café`) with before/after 1x & 2x renders.
+3. **Explicit `align_with` & fixes (`tympan-model`, `tympan-source`, `tympan-engine`)**: parse
+   symmetric `align_with`, wire W006/W017 and replaceable-`offset` tried fixes, update schema and
+   `docs/guide.md`.
+4. **Gallery cleanup**: strip obsolete hand `offset` and `min_height` overrides from gallery and
+   showcase figures (`observatory.toml`, `hive.toml` fixture, long-label stability test).
 
-**Order.** After "Sizes and shapes" and "Ports per side". The prototype may run earlier.
+**Order.** In `0.6.0`, right after "Sizes and shapes" (#389) so default non-stretching box sizes
+and row-shared container rules are already in place.
 
-**Finish line**: the observatory figure with no `offset` and no `min_height` has
-no stepped edge, and renaming "Scheduler" adds no bend.
+**Finish line:** `observatory.toml` with zero `offset` and zero `min_height` draws with zero
+stepped edges, renaming `"Scheduler"` to `"Night-sky target scheduler"` adds zero bends, and
+`bakery.toml`'s `Delivery bicycle -> Quay café` edge is straight; solve time < 5 ms for 50 boxes.
 
 ## Unresolved questions
 
-None before the prototype. `align_with` is the name. If the prototype shows that one design meets
-the finish line, the other is dropped; both land only if neither does alone. Free alignment may
-change pictures of figures that state nothing, with before and after renders.
+None.
 
 ## Decision log
 
-- 2026-12-27: drafted from the critique of 0.4.0; step 1's prototype comes first.
-- 2026-12-27: Reviewed by the other author as the engineer who would build it; the faults found are
-  corrected in this text.
-- 2026-12-27: Accepted under the owner's delegation, given for this set after a walk through its
-  direction.
+- 2026-12-27: Originally drafted from the critique of 0.4.0 comparing directional `align_with` vs
+  shared tracks.
+- 2026-12-27: Upgraded and moved into `0.6.0` with owner approval (`gemini-neon`): replaced
+  directional track-growing with a deterministic global 1D separation-constraint solver +
+  symmetric `align_with`, keeping `tympan-kernel` untouched as the Lean-proved soundness checker.

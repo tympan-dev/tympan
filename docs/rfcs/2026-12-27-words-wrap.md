@@ -86,11 +86,11 @@ lane = "below"
 wrap = false
 ```
 
-- **Kit measure.** `[text.<role>]` takes an optional `wrap_width` in scene units (above 0). In the
-  built-in kit: `[text.box]` `168`, which with the 40 units of side padding is the entry 208 of the
-  scale in "Sizes and shapes" (the two numbers are changed together), `[text.note]` `168`,
-  `[text.edge]` `136`, `[text.title]` `720`,
-  and `[text.group]` none (container headings stay on one line unless broken by `\n`). A
+- **Kit measure.** `[text.<role>]` takes an optional `wrap_width` in scene units (above 0). The
+  built-in kit calibrates `[text.box]` and `[text.note]` to the penultimate entry of `[box.plain]`'s
+  `widths` scale minus side padding (coordinated with #389 and #393's 830px-native scale, e.g.
+  `148` at 14-unit type / `168` at 17-unit type), `[text.edge]` at ~`120`–`136`, `[text.title]` at
+  `720`, and `[text.group]` none (container headings stay on one line unless broken by `\n`). A
   `shape = "text"` box with `text = "note"` and no stated `width` wraps at `560`.
 - **Fixed boxes.** Where a `[box.<id>]` states `width`, its wrap measure is the room left inside
   its border, side padding and symbol, if that room is narrower than the text role's `wrap_width`.
@@ -181,3 +181,5 @@ at 1x and 830 pixels, and a step wider (232, the entry 272 of the scale) beside 
   corrected in this text.
 - 2026-12-27: Accepted under the owner's delegation, given for this set after a walk through its
   direction.
+- 2026-12-27: Coordinated `wrap_width` defaults with the 830px-native kit scale in #393 and #389,
+  with owner approval (`gemini-neon`).

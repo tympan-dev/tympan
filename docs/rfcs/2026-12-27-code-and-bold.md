@@ -168,3 +168,6 @@ on a specimen that includes the dark SVG.
   corrected in this text.
 - 2026-12-27: Accepted under the owner's delegation, given for this set after a walk through its
   direction.
+- 2026-12-27: Coordinated font selection with #393's unified typeface family (Inter / IBM Plex
+  Sans + matching mono and native italic) and #409's fallback-list contract, with owner approval
+  (`gemini-neon`).

@@ -118,12 +118,20 @@ the core work.
 | P32 | A box takes its own width on a short scale and no longer fills its column; containers in a row share top and height; round and slanted shapes do not stretch. D3 stands: tracks still fit their content. | [sizes and shapes](../rfcs/2026-12-27-sizes-and-shapes.md) |
 | P33 | `` `code` ``, `**bold**` and `*italic*` in every label, with DM Sans's own italic and a face for code in the built-in kit. A stated exception to P18: a label that holds paired marks is read anew. | [code and bold](../rfcs/2026-12-27-code-and-bold.md) |
 | P34 | Ports are assigned for a whole side: even, ins and outs apart, a to-and-fro pair side by side, clear of headings. | [ports per side](../rfcs/2026-12-27-ports-per-side.md) |
-| P35 | Boxes line up by a stated relation, also across containers; fixes write relations, not offsets. A prototype chooses between `align_with` and shared tracks. | [alignment by relation](../rfcs/2026-12-27-alignment-by-relation.md) |
-| P36 | One designed pass over the look (emphasis by role, container tones by depth, finer heads, larger container headings, paper gaps at crossings, dark weight), judged by the owner in blind pairing. | [the look](../rfcs/2026-12-27-the-look.md) |
-| P37 | Settled collision rules move into the kernel with proofs; reading rules stay out of it. T7 is struck and replaced by an exhaustive test. | [settled rules in the kernel](../rfcs/2026-12-27-settled-rules-in-the-kernel.md) |
-| P38 | The core diagrams come first until the benchmark of briefs meets its targets. Apart from #232, #331 and #332, charts, timelines, math, frames, GIF and the drawing plan take defects, not new features. The plan stays a draft (#312). | #395, #396 |
+| P35 | Global deterministic 1D separation-constraint solver for X and Y placement across containers, with automatic soft alignment for cross-container edges and symmetric tree centering, plus symmetric explicit `align_with`; fixes write relations, not offsets. | [alignment by relation](../rfcs/2026-12-27-alignment-by-relation.md) |
+| P36 | Editorial look pass moved to `0.6.0`: 830px-native type scale (`20/14/12/11`), unified typeface family (Inter / IBM Plex evaluated on specimen), deterministic APCA (`L^c`) contrast calculus + deep Variant B dark solids, paper-relative OKLab tints + dark warm hue-shift + calm borders & near-neutral box ink, `role = "primary" | "quiet"`, depth-stepped containers, crossing & container-border halos, linear-light vector compositing in `png.rs`, raster-only `fit.rs` (unfitted optical SVGs), and neutral sequence lifelines. | [the look](../rfcs/2026-12-27-the-look.md) |
+| P37 | Settled collision rules move into the kernel with proofs (#394, scheduled after `0.6.0` visual/layout settle); reading rules stay out of it, and the kernel stays small and focused on geometry soundness. T7 is struck and replaced by an exhaustive test. | [settled rules in the kernel](../rfcs/2026-12-27-settled-rules-in-the-kernel.md) |
+| P38 | The core diagrams come first until the benchmark of briefs meets its targets. Apart from #232, #331 and #332 in `0.5.0`, charts, timelines, math, frames, GIF and the drawing plan take defects, not new features. The plan stays a draft (#312). | #395, #396 |
+
+## Accepted with owner approval (layout, typography & colour calculus revision), 2026-12-27
+
+| # | Decision | Recorded in |
+|---|---|---|
+| P39 | `tympan arrange` (#42) uses Network-Simplex layering + Barycenter crossing minimization + deterministic exact SAT/branch-and-bound discrete grid placement for compact grids (`<= 25` boxes) before Stage 2 full checks. | [arrange](../rfcs/2026-12-27-arrange.md) |
+| P40 | Selectable SVG text (`#36`, optional `--selectable-text` with subsetted WOFF2 data-URI embedding) moves from `Later` into `0.7.0`, keeping outlined SVG as the default (`D5`). | #36, [export](../rfcs/2026-12-23-export-and-snapping.md) |
+| P41 | `0.5.0` remains unchanged to unblock charts (`#232`, `#331`) and core fixes; `0.6.0` leads with the full visual/typography/APCA colour/global constraint-alignment pass (`#393`, `#388`, `#389`, `#87`, `#409`, `#391`, `#390`, `#369`, `#411`, `#374`); `0.7.0` delivers full reading rules (`#392`), selectable SVG text (`#36`) and settled kernel proofs (`#394`); `0.8.0` delivers exact SAT-backed `tympan arrange` (`#42`), rule promotion (`#412`) and MCP (`#410`). | #103 |
 
 Not pursued, each with what would reopen it in the issue named: the way back from another app (#296), reuse
 across figures beyond kits (#90), Display P3 (#46). Later, without a release: classes and what is left of
-joins (#88), selectable text (#36), PDF (#46), Arabic, Hebrew and CJK (#45), importing Mermaid. Slanted
+joins (#88), PDF (#46), Arabic, Hebrew and CJK (#45), importing Mermaid. Slanted
 lines are not planned; a class of brief that has no clean upright drawing would reopen them.

@@ -72,12 +72,19 @@ color = "red"
 ```
 
 - **Short scale of box widths.** `[box.<style>]` in a kit takes an optional ascending list
-  `widths` in even scene units (`[96, 128, 160, 208, 272]` on `[box.plain]` in `kits/tympan/kit.toml`).
-  A box without `width` takes the least entry of `widths` at least its own width (words, symbol and
-  side padding: what 0.4.0 gives the box alone in a column) (or `even_up`
-  above the last entry), respecting `min_width`. With no `align`, a leaf box centres horizontally
-  at its own width instead of stretching; `align = "stretch"` (or `["stretch", ...]`) still fills
-  the column. Above, `"OK"` draws 96 units wide, centred under `dept`.
+  `widths` in even scene units (calibrated with the 830px-native scale of #393 on the specimen,
+  e.g. `[80, 108, 140, 180, 232]` at 14-unit box type or `[96, 128, 160, 208, 272]` at 17-unit
+  box type). A box without `width` takes the least entry of `widths` at least its own width (words,
+  symbol and side padding) (or `even_up` above the last entry), respecting `min_width`. With no
+  `align`, a leaf box centres horizontally at its own width instead of stretching; `align =
+  "stretch"` (or `["stretch", ...]`) still fills the column. Above, `"OK"` draws at the first
+  scale step (`<= 96` units), centred under `dept`.
+- **Leaf box height rhythm.** Leaf boxes keep their own natural height (no longer stretched across
+  a row to match an unrelated tall neighbour with a note, as `Rider app` in `08-bike-hub` was);
+  containers in one grid row still share equal top and bottom.
+- **Cylinder optical centering.** `[box.cylinder]` vertical padding is calibrated so labels sit
+  optically centred in the open cylinder body below the top ellipse (`observatory`'s `Star
+  catalogue` and `Raw frames`).
 - **Containers in a row.** A container without `height` or vertical `align` defaults to vertical
   `stretch` within its row span, so containers side by side in one row share top and bottom edges.
   The spare height goes below the inner grid; its first row stays under the heading. A width asked
@@ -161,3 +168,6 @@ one row are equal; a kit may leave it out.
   corrected in this text.
 - 2026-12-27: Accepted under the owner's delegation, given for this set after a walk through its
   direction.
+- 2026-12-27: Coordinated with the 830px-native scale in `2026-12-27-the-look`, added natural
+  leaf-box height rhythm (fixing `08-bike-hub` stretching) and cylinder body optical centring,
+  with owner approval (`gemini-neon`).
