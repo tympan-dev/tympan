@@ -24,7 +24,7 @@ use crate::overrides;
 use crate::place::{Arrangement, Measured, needed, there};
 use crate::ports::{border, extent, opposite, side_key, sideways};
 
-use super::loops::{corner_key, free_corners, loop_corners};
+use super::loops::{allows_loop, corner_key, free_corners, loop_corners};
 use super::refused::{diagnostic, no_place, no_route, shut_sides};
 use super::types::{Pen, Plan, Shape, Trunk, UNIT, Way, end_name, frame};
 use super::ways::{
@@ -246,7 +246,7 @@ pub(super) fn plans<'a>(
                 None => {
                     let held =
                         |leave, enter| taken.contains(&(from, (side_key(leave), side_key(enter))));
-                    let found = free_corners(claimed, held, asked);
+                    let found = free_corners(measured, from, claimed, held, asked);
                     // The next loop of this box takes another.
                     if let Some(&way) = found.first() {
                         taken.insert((from, corner_key(way)));
@@ -307,12 +307,28 @@ pub(super) fn plans<'a>(
             if decl.via.is_some() {
                 true
             } else if from == to && !at_rows {
-                outline::spread(measured, from, w.leave) && outline::spread(measured, from, w.enter)
+                allows_loop(measured, from, *w)
             } else {
                 outline::open(measured, from, w.leave) && outline::open(measured, to, w.enter)
             }
         });
         let shut = routed && ways.is_empty();
+        let had_loop_shut = from == to
+            && !at_rows
+            && decl.via.is_none()
+            && !routed
+            && tympan_model::outline::BoxShape::Cloud == outline::shape_of(measured, from);
+        let tried = if had_loop_shut {
+            vec![
+                (Side::N, Side::E),
+                (Side::N, Side::W),
+                (Side::S, Side::E),
+                (Side::S, Side::W),
+            ]
+        } else {
+            tried
+        };
+        let shut = shut || had_loop_shut;
         let plan = Plan {
             plain,
             hugs: false,

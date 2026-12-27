@@ -262,7 +262,8 @@ pub(super) fn no_place(measured: &Measured<'_>, plan: &Plan<'_>, why: &Full<'_>)
          row and write an [[edge]], which can have a trunk."
             .to_owned()
     } else if plan.decl.from.value == plan.decl.to.value {
-        "A loop's ends stand by a corner: give the box another shape, or leave the loop out."
+        "A loop needs one of rectangle, pill, oval, circle, cylinder, queue, hexagon, diamond, \
+         person or document: give the box one of those shapes, or leave the loop out."
             .to_owned()
     } else {
         format!(

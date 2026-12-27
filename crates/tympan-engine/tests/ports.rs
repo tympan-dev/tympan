@@ -79,12 +79,12 @@ from = "doc"
 to = "hex"
 "#;
 
-/// A loop needs two sides that take a line by their corner, which a cylinder lacks.
+/// A loop on a cloud is refused with G017 naming the shapes that take one.
 const LOOP: &str = r#"[figure]
 areas = "s"
 [box.s]
-label = "Store"
-shape = "cylinder"
+label = "Cloud"
+shape = "cloud"
 [[edge]]
 from = "s"
 to = "s"
@@ -152,10 +152,41 @@ fn a_refusal_names_the_side_and_who_has_it() {
         "{found}"
     );
     let found = said(LOOP);
-    assert!(
-        found.contains("top (`n`) and bottom (`s`) sides"),
-        "{found}"
-    );
+    assert!(found.contains("rectangle, pill, oval, circle"), "{found}");
+}
+
+#[test]
+fn loops_work_on_pill_oval_circle_and_other_shapes() {
+    for shape in [
+        "pill", "oval", "circle", "cylinder", "queue", "hexagon", "diamond",
+    ] {
+        let solo = format!(
+            "[figure]\nareas = \"idle\"\n[box.idle]\nlabel = \"Idle\"\nshape = \"{shape}\"\n\
+             [[edge]]\nfrom = \"idle\"\nto = \"idle\"\n"
+        );
+        assert_eq!(codes(&solo), [""; 0], "solo loop on {shape}");
+    }
+    // Pill, oval and circle with a second edge on the same/adjacent side stay ok and apart.
+    for shape in ["pill", "oval", "circle"] {
+        let with_edge = format!(
+            "[figure]\nareas = \"\"\"\ntop\nidle\n\"\"\"\n\
+             [box.top]\nlabel = \"Start\"\n\
+             [box.idle]\nlabel = \"Idle\"\nshape = \"{shape}\"\n\
+             [[edge]]\nfrom = \"top\"\nto = \"idle\"\n\
+             [[edge]]\nfrom = \"idle\"\nto = \"idle\"\nlabel = \"retry\"\n"
+        );
+        assert_eq!(codes(&with_edge), [""; 0], "loop + second edge on {shape}");
+    }
+    // Classic state machine: pill between two peers with a loop above and below.
+    let state_machine = "[figure]\nareas = \"prev idle next\"\n\
+                         [box.prev]\nlabel = \"Open\"\nshape = \"pill\"\n\
+                         [box.idle]\nlabel = \"Idle\"\nshape = \"pill\"\n\
+                         [box.next]\nlabel = \"Closed\"\nshape = \"pill\"\n\
+                         [[edge]]\nfrom = \"prev\"\nto = \"idle\"\n\
+                         [[edge]]\nfrom = \"idle\"\nto = \"next\"\n\
+                         [[edge]]\nfrom = \"idle\"\nto = \"idle\"\nlabel = \"wait\"\n\
+                         [[edge]]\nfrom = \"idle\"\nto = \"idle\"\nlabel = \"poll\"\nlane = \"below\"\n";
+    assert_eq!(codes(state_machine), [""; 0], "pill state machine loops");
 }
 
 #[test]

@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use tympan_model::figure::{Lane, Port, Side};
 use tympan_model::geom::Insets;
 use tympan_model::id::Name;
+use tympan_model::outline::BoxShape;
 
 use crate::block::{add, even_up, floor_whole, half, sub, to_i32, up_whole};
 use crate::grid::Demand;
@@ -61,6 +62,90 @@ fn lane_corners(lane: Lane) -> [Way; 2] {
     [usual, other(second)]
 }
 
+/// Whether `name` allows self-loop way `way`. Clouds do not take loops; a same-side U-loop
+/// needs a flat `Span::All` side, while a corner loop needs both sides to accept a line.
+pub(super) fn allows_loop(measured: &Measured<'_>, name: &Name, way: Way) -> bool {
+    if outline::shape_of(measured, name) == BoxShape::Cloud {
+        return false;
+    }
+    if way.leave == way.enter {
+        outline::spread(measured, name, way.leave)
+    } else {
+        outline::open(measured, name, way.leave) && outline::open(measured, name, way.enter)
+    }
+}
+
+/// Whether `name` has two adjacent flat `Span::All` sides (like a plain box, `person` or
+/// `document`) and therefore uses classic corner loops exclusively.
+fn has_spread_corner(measured: &Measured<'_>, name: &Name) -> bool {
+    let corners = [
+        (Side::N, Side::E),
+        (Side::N, Side::W),
+        (Side::S, Side::E),
+        (Side::S, Side::W),
+    ];
+    corners
+        .into_iter()
+        .any(|(a, b)| outline::spread(measured, name, a) && outline::spread(measured, name, b))
+}
+
+/// Candidate self-loop ways for `name` given an optional `lane` hint.
+pub(super) fn loop_candidates(
+    measured: &Measured<'_>,
+    name: &Name,
+    lane: Option<Lane>,
+) -> Vec<Way> {
+    if outline::shape_of(measured, name) == BoxShape::Cloud {
+        return Vec::new();
+    }
+    let mk = |leave, enter| Way {
+        shape: Shape::Loop,
+        leave,
+        enter,
+    };
+    if has_spread_corner(measured, name) {
+        return match lane {
+            Some(l) => lane_corners(l).to_vec(),
+            None => vec![
+                mk(Side::N, Side::E),
+                mk(Side::N, Side::W),
+                mk(Side::S, Side::E),
+                mk(Side::S, Side::W),
+            ],
+        };
+    }
+    // Shapes without two adjacent flat sides: prefer a same-side U-loop on any flat `Span::All`
+    // side (`pill`, `hexagon`, `queue` on N/S; `cylinder` on E/W), then fall back to open corner
+    // loops (`oval`, `circle`, `diamond`, or when a lane/port requests a corner).
+    let flat_sides: &[Side] = match lane {
+        Some(Lane::Below) => &[Side::S, Side::N, Side::E, Side::W],
+        Some(Lane::Left) => &[Side::W, Side::E, Side::N, Side::S],
+        Some(Lane::Right) => &[Side::E, Side::W, Side::N, Side::S],
+        _ => &[Side::N, Side::S, Side::E, Side::W],
+    };
+    let mut ways: Vec<Way> = flat_sides
+        .iter()
+        .copied()
+        .filter(|&s| outline::spread(measured, name, s))
+        .map(|s| mk(s, s))
+        .collect();
+    let corners: Vec<Way> = match lane {
+        Some(l) => lane_corners(l).to_vec(),
+        None => vec![
+            mk(Side::N, Side::E),
+            mk(Side::N, Side::W),
+            mk(Side::S, Side::E),
+            mk(Side::S, Side::W),
+        ],
+    };
+    ways.extend(
+        corners
+            .into_iter()
+            .filter(|&w| allows_loop(measured, name, w)),
+    );
+    ways
+}
+
 /// The corners of the self-loops with a lane, by edge, and the corners they hold, by box. They
 /// are dealt before the free loops take theirs, each the first of its two that is left.
 pub(super) fn loop_corners<'a>(measured: &Measured<'a>) -> (BTreeMap<usize, Way>, Corners<'a>) {
@@ -77,14 +162,12 @@ pub(super) fn loop_corners<'a>(measured: &Measured<'a>) -> (BTreeMap<usize, Way>
             port.as_ref().is_none_or(|p| p.value.side == side)
         };
         let name = &edge.from.value;
-        let [usual, second] = lane_corners(lane.value);
         let asked = |w: &Way| {
             fits(&edge.from_port, w.leave)
                 && fits(&edge.to_port, w.enter)
-                && outline::spread(measured, name, w.leave)
-                && outline::spread(measured, name, w.enter)
+                && allows_loop(measured, name, *w)
         };
-        let way = [usual, second]
+        let way = loop_candidates(measured, name, Some(lane.value))
             .into_iter()
             .filter(asked)
             .min_by_key(|w| taken.contains(&(name, corner_key(*w))));
@@ -100,23 +183,14 @@ pub(super) fn loop_corners<'a>(measured: &Measured<'a>) -> (BTreeMap<usize, Way>
 /// allow, those no other loop of the box holds, then those on whose two sides the fewest
 /// straight lines end, from the top right.
 pub(super) fn free_corners(
+    measured: &Measured<'_>,
+    name: &Name,
     claimed: impl Fn(Side, Side) -> usize,
     held: impl Fn(Side, Side) -> bool,
     asked: impl Fn(&Way) -> bool,
 ) -> Vec<Way> {
-    let corners = [
-        (Side::N, Side::E),
-        (Side::N, Side::W),
-        (Side::S, Side::E),
-        (Side::S, Side::W),
-    ];
-    let mut found: Vec<Way> = corners
+    let mut found: Vec<Way> = loop_candidates(measured, name, None)
         .into_iter()
-        .map(|(leave, enter)| Way {
-            shape: Shape::Loop,
-            leave,
-            enter,
-        })
         .filter(asked)
         .collect();
     found.sort_by_key(|w| (held(w.leave, w.enter), claimed(w.leave, w.enter)));
@@ -131,7 +205,10 @@ pub(super) fn set_loops(
     sides: &mut Sides,
 ) {
     for (p, plan) in plans.iter().enumerate() {
-        let Some(way) = plan.way().filter(|w| w.shape == Shape::Loop) else {
+        let Some(way) = plan
+            .way()
+            .filter(|w| w.shape == Shape::Loop && w.leave != w.enter)
+        else {
             continue;
         };
         let r = frame(arrangement, &plan.decl.from.value);
@@ -236,6 +313,67 @@ pub(super) fn loop_room(measured: &Measured<'_>, plan: &Plan<'_>, way: Way, need
     let vertical = up_whole(add(add(pen.lead(), label), pen.lead()));
     let across = up_whole(add(pen.lead(), pen.lead()));
     let mut lanes = Insets::default();
+    if way.leave == way.enter {
+        let name = &plan.decl.from.value;
+        match way.leave {
+            Side::N => {
+                match area.row.checked_sub(1) {
+                    Some(row) => need.require_row_gap(plan.grid, row, to_i32(vertical)),
+                    None => lanes.top = to_i32(up_whole(add(pen.lead(), label))),
+                }
+                if let Some(t) = measured.labels.get(&plan.number) {
+                    let span = add(t.width, add(pen.label_margin, pen.label_margin));
+                    let pad = add(pen.apart, pen.apart);
+                    need.require_box(name, to_i32(even_up(add(span, pad))), 0);
+                }
+            }
+            Side::S => {
+                let row = has_gap_after(measured, plan.grid, false, area)
+                    .then(|| area.row.saturating_add(area.rows).saturating_sub(1));
+                match row {
+                    Some(row) => need.require_row_gap(plan.grid, row, to_i32(vertical)),
+                    None => lanes.bottom = to_i32(up_whole(add(pen.lead(), label))),
+                }
+                if let Some(t) = measured.labels.get(&plan.number) {
+                    let span = add(t.width, add(pen.label_margin, pen.label_margin));
+                    let pad = add(pen.apart, pen.apart);
+                    need.require_box(name, to_i32(even_up(add(span, pad))), 0);
+                }
+            }
+            Side::E => {
+                let column = has_gap_after(measured, plan.grid, true, area)
+                    .then(|| area.column.saturating_add(area.columns).saturating_sub(1));
+                let lw = measured
+                    .labels
+                    .get(&plan.number)
+                    .map_or(0, |t| add(t.width, add(pen.label_gap, pen.label_gap)));
+                match column {
+                    Some(column) => need.require_column_gap(
+                        plan.grid,
+                        column,
+                        to_i32(up_whole(add(across, lw))),
+                    ),
+                    None => lanes.right = to_i32(up_whole(add(pen.lead(), lw))),
+                }
+            }
+            Side::W => {
+                let lw = measured
+                    .labels
+                    .get(&plan.number)
+                    .map_or(0, |t| add(t.width, add(pen.label_gap, pen.label_gap)));
+                match area.column.checked_sub(1) {
+                    Some(column) => need.require_column_gap(
+                        plan.grid,
+                        column,
+                        to_i32(up_whole(add(across, lw))),
+                    ),
+                    None => lanes.left = to_i32(up_whole(add(pen.lead(), lw))),
+                }
+            }
+        }
+        need.require_lanes(plan.grid, lanes);
+        return;
+    }
     let (before, after) = (way.leave == Side::N, way.enter == Side::E);
     let row = if before {
         area.row.checked_sub(1)

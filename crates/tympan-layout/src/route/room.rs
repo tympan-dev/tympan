@@ -282,7 +282,8 @@ pub(super) fn sides(
                     past(frame(arrangement, here), frame(arrangement, there), side),
                     lane_rank(plans, p),
                 ),
-                // Each end at the corner the loop is on.
+                // Each end at the corner the loop is on, or paired together for a same-side U-loop.
+                Shape::Loop if way.leave == way.enter => toward.loop_pair(target),
                 Shape::Loop => toward.cornered(match (sideways(side), way.leave, way.enter) {
                     (false, _, enter) => enter == Side::E,
                     (true, leave, _) => leave == Side::S,

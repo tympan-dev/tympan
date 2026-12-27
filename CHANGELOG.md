@@ -57,6 +57,10 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- Self-loops now work on `pill`, `oval`, `circle`, `cylinder`, `queue`, `hexagon` and `diamond`
+  boxes (using a same-side U-loop on flat `Span::All` sides and open corner loops on curved
+  shapes), and G017 names the shapes that take a loop when refused on a `cloud`
+  ([#402](https://github.com/tympan-dev/tympan/issues/402)).
 - Sequence `alt` and `else` guards of a frame now align on one shared x coordinate and widen the
   frame leftward rather than crossing an activation bar
   ([#399](https://github.com/tympan-dev/tympan/issues/399)).

@@ -100,6 +100,15 @@ impl Bearing {
         }
     }
 
+    /// The order of the two ends of a same-side U-loop, kept together after other ports on the
+    /// side with `from` just before `to`.
+    pub(crate) fn loop_pair(self, target: bool) -> Bearing {
+        Bearing {
+            out: 1,
+            along: if target { 1 << 52 } else { (1 << 52) - 1 },
+        }
+    }
+
     pub(crate) fn order(self, other: Bearing) -> std::cmp::Ordering {
         let wide = |a: i64, b: i64| i128::from(a).saturating_mul(i128::from(b));
         wide(self.along, other.out).cmp(&wide(other.along, self.out))

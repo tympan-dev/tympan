@@ -159,9 +159,30 @@ pub(crate) fn tracks(
     }
 }
 
-/// The corners of a self-loop: out of the top or bottom at `from`, and back into the side at
-/// `to`, `reach` clear of the box.
+/// The corners of a self-loop: out of `leave` at `from`, and back into `enter` at `to`,
+/// `reach` clear of the box. Handles both corner loops (`leave != enter`) and same-side U-loops
+/// (`leave == enter`).
 pub(crate) fn looped(from: Point, to: Point, leave: Side, enter: Side, reach: i64) -> Vec<Point> {
+    if leave == enter {
+        return match leave {
+            Side::N => {
+                let y = sub(from.1, reach);
+                vec![from, (from.0, y), (to.0, y), to]
+            }
+            Side::S => {
+                let y = add(from.1, reach);
+                vec![from, (from.0, y), (to.0, y), to]
+            }
+            Side::E => {
+                let x = add(from.0, reach);
+                vec![from, (x, from.1), (x, to.1), to]
+            }
+            Side::W => {
+                let x = sub(from.0, reach);
+                vec![from, (x, from.1), (x, to.1), to]
+            }
+        };
+    }
     let y = if leave == Side::N {
         sub(from.1, reach)
     } else {
