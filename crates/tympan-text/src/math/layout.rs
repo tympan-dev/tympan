@@ -16,7 +16,7 @@ mod constructs;
 
 use crate::face::Located;
 use crate::outline::Bounds;
-use crate::{Fonts, div_ceil, div_floor, first_missing, round_div, shape_buffer, to_i32};
+use crate::{Fonts, all_missing, div_ceil, div_floor, round_div, shape_buffer, to_i32};
 
 /// Where a formula is being set.
 #[derive(Clone, Copy)]
@@ -346,9 +346,8 @@ impl Setter<'_> {
             .filter_map(|&(tag, value)| Feature::new(tag, value))
             .collect();
         let shaped = shape_buffer(&self.font, text, &features)?;
-        if let Some(byte) = first_missing(&self.font, text, &shaped) {
-            let c = text.get(byte..).and_then(|rest| rest.chars().next());
-            return Err(MathError::MissingGlyph(c.unwrap_or_default()));
+        if let Some(&(_, c)) = all_missing(&self.font, text, &shaped).first() {
+            return Err(MathError::MissingGlyph(c));
         }
         Ok(shaped)
     }
@@ -407,13 +406,13 @@ impl Setter<'_> {
             .then(|| self.shape(text, ordinary))
             .transpose()?;
         let (em, upem) = (self.em(style), self.font.upem());
-        let bad = TextError::BadFont(self.font.id());
+        let bad = || TextError::BadFont(self.font.id());
         let mut block = Block::default();
         let mut pen = 0_i64;
         let glyphs = shaped.glyph_infos().iter().zip(shaped.glyph_positions());
         for (index, (info, position)) in glyphs.enumerate() {
-            let glyph = u16::try_from(info.glyph_id).map_err(|_overflow| bad)?;
-            let (_, bounds) = self.font.draw(glyph).ok_or(bad)?;
+            let glyph = u16::try_from(info.glyph_id).map_err(|_overflow| bad())?;
+            let (_, bounds) = self.font.draw(glyph).ok_or_else(bad)?;
             let mut advance = i64::from(position.x_advance);
             let mut shift = i64::from(position.x_offset);
             let mut leans = glyph;
@@ -423,8 +422,8 @@ impl Setter<'_> {
                     .zip(p.glyph_positions().get(index))
             });
             if let Some((info, position)) = like {
-                let id = u16::try_from(info.glyph_id).map_err(|_overflow| bad)?;
-                let (_, slim) = self.font.draw(id).ok_or(bad)?;
+                let id = u16::try_from(info.glyph_id).map_err(|_overflow| bad())?;
+                let (_, slim) = self.font.draw(id).ok_or_else(bad)?;
                 leans = id;
                 advance = i64::from(position.x_advance);
                 if let (Some(slim), Some(heavy)) = (slim, bounds) {

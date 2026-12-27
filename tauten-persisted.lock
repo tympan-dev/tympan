@@ -7,7 +7,7 @@
       "inputs": {
         "codec:serde_json": "1.0.157",
         "item:crates/tympan-model/src/diag.rs": "aa6072a09a078058",
-        "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
+        "item:crates/tympan-model/src/span.rs": "bfe1a978da689148"
       },
       "history": [
         {
@@ -465,6 +465,14 @@
           "evidence": [
             "schema/report-v1.json"
           ]
+        },
+        {
+          "disposition": "identical",
+          "to": "78ff31804bccda76",
+          "moved": [
+            "item:crates/tympan-model/src/span.rs"
+          ],
+          "reason": "Added LineIndex::source accessor in span.rs; no serialised field, key or value of the report changed (#407)."
         }
       ]
     }

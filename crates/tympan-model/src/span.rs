@@ -101,6 +101,12 @@ impl LineIndex {
         }
     }
 
+    /// The indexed source text.
+    #[must_use]
+    pub fn source(&self) -> &str {
+        &self.text
+    }
+
     /// The position of a byte offset. An offset inside a character gives that character; one
     /// past the end gives the position after the last character.
     #[must_use]

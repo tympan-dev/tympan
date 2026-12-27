@@ -1,0 +1,8 @@
+[figure]
+areas = "a b"
+
+[box.a]
+label = "Checked ✓ then Ω"
+
+[box.b]
+label = "Склад"

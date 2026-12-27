@@ -35,6 +35,10 @@ on Linux x86_64 only.
 - Small type is now W014 on a page of 830 pixels unless you state a width. Headings and table
   keys count too. An exception for the retired W005 gets a tried edit to update or remove it
   ([#384](https://github.com/tympan-dev/tympan/issues/384)).
+- T001 now names every distinct character the kit's fonts lack (up to eight, with a count of
+  the rest), with its Unicode code point and script, and points its span at the first missing
+  character instead of the whole string
+  ([#407](https://github.com/tympan-dev/tympan/issues/407)).
 
 ### Fixed
 

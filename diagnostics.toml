@@ -212,7 +212,7 @@ description = "The kit extends the built-in one and has a box style of its own n
 [T001]
 slug = "missing-glyph"
 severity = "error"
-description = "The font has no glyph for a character of a text. Change the character, or use a kit whose font has it."
+description = "One or more characters of a text have no glyph in the kit's fonts. Every distinct missing character is named with its code point and script. Write them in words, or use a kit with a font that has them."
 
 [T002]
 slug = "unknown-math-command"

@@ -27,13 +27,15 @@ pub mod math;
 mod outline;
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Bound;
 
 use harfrust::{Buffer, BufferFlags, ShapeOptions, ShaperFont, Tag};
 use tympan_model::geom::Rect;
 use tympan_model::kit::{Feature, FontData, FontId, MathFace, TextStyle};
 use tympan_model::text::{
-    FontInstance, Glyph, Heights, Line, Lines, Measure, Outline, Outlines, Run, Takes, TextError,
+    FontInstance, Glyph, Heights, Line, Lines, Measure, MissingChar, Outline, Outlines, Run, Takes,
+    TextError,
 };
 
 use crate::face::{Face, Located};
@@ -180,13 +182,24 @@ impl Fonts {
             .filter_map(|tag| Feature::new(tag, 0));
         let features: Vec<Feature> = style.features.iter().copied().chain(unjoined).collect();
         let shaped = shape_buffer(&located, &cased.text, &features)?;
-        if let Some(byte) = first_missing(&located, &cased.text, &shaped) {
-            return Err(TextError::MissingGlyph {
-                cluster: cased.source(byte),
-            });
+        let lacks = all_missing(&located, &cased.text, &shaped);
+        if !lacks.is_empty() {
+            let mut missing: Vec<MissingChar> = Vec::new();
+            for (byte, cased_ch) in lacks {
+                let cluster = cased.source(byte);
+                let ch = line
+                    .get(cluster..)
+                    .and_then(|rest| rest.chars().next())
+                    .filter(|orig| charmap.map_unicode(*orig).is_none())
+                    .unwrap_or(cased_ch);
+                if !missing.iter().any(|existing| existing.ch == ch) {
+                    missing.push(MissingChar::new(cluster, ch));
+                }
+            }
+            return Err(TextError::MissingGlyph { missing });
         }
 
-        let bad = TextError::BadFont(style.font);
+        let bad = || TextError::BadFont(style.font);
         let upem = located.upem();
         // Every sum and product below is in i128 over values from i32 and u16, so none can
         // reach the limit; a saturated one would still fail `to_i32` as `TooLarge`.
@@ -208,7 +221,7 @@ impl Fonts {
         let (mut pen_x, mut pen_y, mut clusters) = (0_i128, 0_i128, 0_i128);
         let mut following = infos.iter().skip(1);
         for (info, position) in infos.iter().zip(shaped.glyph_positions()) {
-            let id = u16::try_from(info.glyph_id).map_err(|_overflow| bad)?;
+            let id = u16::try_from(info.glyph_id).map_err(|_overflow| bad())?;
             // Rounded from the start of the line each time, so the error never accumulates.
             let shift = round_div(
                 clusters.saturating_mul(tracking).saturating_mul(per_em),
@@ -231,7 +244,7 @@ impl Fonts {
             let (bounds, reaches) = match seen.get(&id) {
                 Some(known) => *known,
                 None => {
-                    let (outline, bounds) = located.draw(id).ok_or(bad)?;
+                    let (outline, bounds) = located.draw(id).ok_or_else(bad)?;
                     let reaches = lines.is_some_and(|lines| heights::reaches(&outline, &lines));
                     seen.insert(id, (bounds, reaches));
                     (bounds, reaches)
@@ -262,7 +275,7 @@ impl Fonts {
 
         let spread = clusters.saturating_mul(tracking).saturating_mul(per_em);
         let advance = div_ceil(pen_x.saturating_mul(size).saturating_add(spread), per_em).max(0);
-        let (ascender, descender) = located.line_metrics().ok_or(bad)?;
+        let (ascender, descender) = located.line_metrics().ok_or_else(bad)?;
         heights::share(&mut glyphs);
         let ink = ink.unwrap_or_default();
         let heights = match lines {
@@ -328,29 +341,48 @@ fn shape_buffer(
     }
 }
 
-/// The first byte of `text` that the font has no glyph for.
-fn first_missing(located: &Located<'_>, text: &str, shaped: &Buffer) -> Option<usize> {
+/// Every `(byte, char)` in `text` that the font has no glyph for, in logical byte order.
+fn all_missing(located: &Located<'_>, text: &str, shaped: &Buffer) -> Vec<(usize, char)> {
     let infos = shaped.glyph_infos();
-    let start = infos
-        .iter()
-        .filter(|info| info.glyph_id == 0)
-        .filter_map(|info| usize::try_from(info.cluster).ok())
-        .min()?;
-    // A cluster may hold several characters, such as a letter and its accents: name the one
-    // the font lacks.
-    let end = infos
-        .iter()
-        .filter_map(|info| usize::try_from(info.cluster).ok())
-        .filter(|cluster| *cluster > start)
-        .min()
-        .unwrap_or(text.len());
+    if infos.iter().all(|info| info.glyph_id != 0) {
+        return Vec::new();
+    }
+    let mut clusters = BTreeSet::new();
+    let mut missing = BTreeSet::new();
+    for info in infos {
+        if let Ok(cluster) = usize::try_from(info.cluster) {
+            clusters.insert(cluster);
+            if info.glyph_id == 0 {
+                missing.insert(cluster);
+            }
+        }
+    }
     let charmap = located.font().charmap();
-    let within = text.get(start..end).and_then(|cluster| {
-        cluster
-            .char_indices()
-            .find(|(_, c)| charmap.map_unicode(*c).is_none())
-    });
-    Some(start.saturating_add(within.map_or(0, |(byte, _)| byte)))
+    let mut out = Vec::new();
+    for start in missing {
+        // A cluster may hold several characters, such as a letter and its accents: name each one
+        // the font lacks.
+        let end = clusters
+            .range((Bound::Excluded(start), Bound::Unbounded))
+            .next()
+            .copied()
+            .unwrap_or(text.len());
+        let Some(slice) = text.get(start..end) else {
+            continue;
+        };
+        let before = out.len();
+        for (rel, ch) in slice.char_indices() {
+            if charmap.map_unicode(ch).is_none() {
+                out.push((start.saturating_add(rel), ch));
+            }
+        }
+        if out.len() == before
+            && let Some(first) = slice.chars().next()
+        {
+            out.push((start, first));
+        }
+    }
+    out
 }
 
 /// A box in font units as a rectangle at `size`, rounded outward once. Font units have y upwards

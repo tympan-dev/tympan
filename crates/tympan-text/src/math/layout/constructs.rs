@@ -123,11 +123,11 @@ impl Setter<'_> {
         style: Style,
     ) -> Result<Block, MathError> {
         let (em, upem) = (self.em(style), self.font.upem());
-        let bad = TextError::BadFont(self.font.id());
+        let bad = || TextError::BadFont(self.font.id());
         let least = self
             .math
             .math_variants()
-            .map_err(|_bad| bad)?
+            .map_err(|_bad| bad())?
             .min_connector_overlap()
             .to_u16();
         let least = i64::from(least);
@@ -136,7 +136,7 @@ impl Setter<'_> {
             .saturating_mul(i64::from(upem))
             .saturating_add(em.saturating_sub(1))
             .checked_div(em)
-            .ok_or(bad)?;
+            .ok_or_else(bad)?;
         let mut pieces: Vec<Piece> = Vec::new();
         let mut full = 0_i64;
         let mut joints = 0_i64;
@@ -150,7 +150,7 @@ impl Setter<'_> {
             full = pieces
                 .iter()
                 .fold(0, |sum, p| sum.saturating_add(p.advance));
-            joints = i64::try_from(pieces.len().saturating_sub(1)).map_err(|_overflow| bad)?;
+            joints = i64::try_from(pieces.len().saturating_sub(1)).map_err(|_overflow| bad())?;
             if full.saturating_sub(least.saturating_mul(joints)) >= wanted {
                 break;
             }
@@ -168,10 +168,10 @@ impl Setter<'_> {
                 let most = below.end.min(piece.start).max(least);
                 foot = foot.saturating_add(below.advance.saturating_sub(shared.min(most)));
             }
-            let (_, bounds) = self.font.draw(piece.glyph).ok_or(bad)?;
+            let (_, bounds) = self.font.draw(piece.glyph).ok_or_else(bad)?;
             let origin = foot.saturating_sub(bounds.map_or(0, |b| b.y_min));
             self.set_glyph(&mut block, piece.glyph, 0, scaled(origin, em, upem), style)?;
-            let advance = self.font.advance(piece.glyph).ok_or(bad)?;
+            let advance = self.font.advance(piece.glyph).ok_or_else(bad)?;
             block.width = block.width.max(scaled(advance, em, upem));
             below = Some(piece);
         }

@@ -18,7 +18,7 @@ use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name};
 use tympan_model::kit::{ColorRole, Feature, Kit, Rgb8, TextStyle};
 use tympan_model::placed::Placed;
 use tympan_model::span::{Located, Span};
-use tympan_model::text::{Line, Measure, TextError, capitals, literal, outside_math, whole};
+use tympan_model::text::{Line, Measure, capitals, literal, outside_math, whole};
 
 use crate::leaders;
 use crate::scale::{self, Tick};
@@ -170,33 +170,31 @@ impl Sheet<'_> {
         path: &str,
         span: Span,
     ) -> Result<Set, Diagnostic> {
-        let fail = |code: Code, message: String| {
-            let mut diagnostic = Diagnostic::new(code, message);
-            diagnostic
-                .subjects
-                .push(self.figure.subject(None, path, span));
-            diagnostic
-        };
         let line = self
             .measure
             .shape(text, style)
-            .map_err(|error| match error {
-                TextError::MissingGlyph { cluster } => fail(
-                    Code::T001,
-                    format!("The font has no glyph for a character at byte {cluster} of {path}."),
-                ),
-                TextError::TooLarge => fail(Code::G001, format!("{path} is too large to place.")),
-                TextError::Math => fail(
-                    Code::I001,
-                    format!("{path} holds math that was not checked; this is a bug."),
-                ),
-                TextError::UnknownFont(font) | TextError::BadFont(font) => fail(
-                    Code::I001,
-                    format!("{path} could not be shaped with font {}.", font.0),
-                ),
-            })?;
+            .map_err(|error| error.diagnostic(self.figure, None, path, span, text))?;
         let cap = capitals(self.measure, style);
         Ok(Set { line, cap })
+    }
+
+    #[expect(
+        clippy::result_large_err,
+        reason = "a diagnostic is what a run returns"
+    )]
+    fn set_lines(
+        &self,
+        text: &str,
+        style: &TextStyle,
+        path: &str,
+        span: Span,
+    ) -> Result<Vec<Set>, Diagnostic> {
+        let lines = self
+            .measure
+            .shape_lines(text, style)
+            .map_err(|error| error.diagnostic(self.figure, None, path, span, text))?;
+        let cap = capitals(self.measure, style);
+        Ok(lines.into_iter().map(|line| Set { line, cap }).collect())
     }
 
     /// Sets `set`, the number `text`, with figures that line up with its column's.

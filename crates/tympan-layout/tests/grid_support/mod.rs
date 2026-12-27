@@ -12,7 +12,7 @@ use tympan_model::kit::{
 };
 use tympan_model::placed::Placed;
 use tympan_model::span::{LineIndex, Located, Span};
-use tympan_model::text::{FontInstance, Glyph, Line, Measure, Run, Takes, TextError};
+use tympan_model::text::{FontInstance, Glyph, Line, Measure, MissingChar, Run, Takes, TextError};
 
 pub const U: i32 = 1024;
 
@@ -24,7 +24,9 @@ pub struct Fake;
 impl Measure for Fake {
     fn shape(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
         if let Some(cluster) = line.find('☃') {
-            return Err(TextError::MissingGlyph { cluster });
+            return Err(TextError::MissingGlyph {
+                missing: vec![MissingChar::new(cluster, '☃')],
+            });
         }
         let size = style.size;
         let step = size / 2 + style.tracking;

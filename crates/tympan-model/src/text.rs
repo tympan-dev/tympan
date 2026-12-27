@@ -4,12 +4,21 @@
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 //! [kernel RFC, "Types"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-kernel-and-checker.md#types
 
+mod missing;
+mod script;
+
 use tympan_kernel::{Fit, Rect, SUBUNITS_PER_UNIT, fit_bottom, fit_lines, fit_top};
 
+pub use missing::{MissingChar, merge_missing, missing_glyph_message, narrow_span};
+pub use script::script_name;
 pub use tympan_kernel::{Lines, Takes, fit};
 
+use crate::diag::{Code, Diagnostic};
+use crate::figure::Figure;
 use crate::geom::{PathCommand, Point};
+use crate::id::ItemRef;
 use crate::kit::{FontId, TextStyle};
+use crate::span::Span;
 
 /// One cut of a variable font: what an outline depends on ([export RFC, "SVG"]: each distinct
 /// glyph is defined once).
@@ -262,12 +271,12 @@ pub fn literal(text: &str) -> String {
 /// report"]).
 ///
 /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum TextError {
-    /// The font has no glyph for the character at this byte: T001, never a fallback box.
+    /// The font has no glyph for one or more characters: T001, never a fallback box.
     MissingGlyph {
-        /// The byte offset in the text given.
-        cluster: usize,
+        /// Every distinct missing character, in order of first appearance.
+        missing: Vec<MissingChar>,
     },
     /// The style names a font the measurer was not given.
     UnknownFont(FontId),
@@ -277,6 +286,43 @@ pub enum TextError {
     TooLarge,
     /// Math that cannot be set and was not refused when the figure was read.
     Math,
+}
+
+impl TextError {
+    /// Turns this shaping error into a diagnostic on `figure`, narrowing the subject's span to
+    /// the first missing character when it can be found in the source.
+    #[must_use]
+    pub fn diagnostic(
+        self,
+        figure: &Figure,
+        item: Option<&ItemRef>,
+        path: &str,
+        span: Span,
+        text: &str,
+    ) -> Diagnostic {
+        let (code, message, span) = match self {
+            TextError::MissingGlyph { missing } => {
+                let narrowed = missing.first().map_or(span, |first| {
+                    narrow_span(figure.lines.source(), span, text, *first)
+                });
+                (Code::T001, missing_glyph_message(path, &missing), narrowed)
+            }
+            TextError::TooLarge => (Code::G001, format!("{path} is too large to place."), span),
+            TextError::Math => (
+                Code::I001,
+                format!("{path} holds math that was not checked; this is a bug."),
+                span,
+            ),
+            TextError::UnknownFont(font) | TextError::BadFont(font) => (
+                Code::I001,
+                format!("{path} could not be shaped with font {}.", font.0),
+                span,
+            ),
+        };
+        let mut diagnostic = Diagnostic::new(code, message);
+        diagnostic.subjects.push(figure.subject(item, path, span));
+        diagnostic
+    }
 }
 
 /// Measures text ([architecture RFC, "Pipeline", step 3]). Layout takes this so that it can be
@@ -301,16 +347,37 @@ pub trait Measure {
         self.shape(line, style)
     }
 
-    /// Shapes a label, one [`Line`] for each `\n`-separated line. A `cluster` in an error or a
-    /// glyph counts from the start of its own line.
+    /// Shapes a label, one [`Line`] for each `\n`-separated line. A `cluster` on a glyph counts
+    /// from the start of its own line; a `cluster` in [`TextError::MissingGlyph`] counts from
+    /// the start of `text`, and every distinct missing character across all lines is collected.
     ///
     /// # Errors
     ///
-    /// The first [`TextError`].
+    /// The first [`TextError`], or [`TextError::MissingGlyph`] with all distinct missing
+    /// characters across all lines.
     fn shape_lines(&self, text: &str, style: &TextStyle) -> Result<Vec<Line>, TextError> {
-        text.split('\n')
-            .map(|line| self.shape(line, style))
-            .collect()
+        let mut lines = Vec::new();
+        let mut missing = Vec::new();
+        let mut line_start = 0_usize;
+        for line in text.split('\n') {
+            match self.shape(line, style) {
+                Ok(shaped) => {
+                    if missing.is_empty() {
+                        lines.push(shaped);
+                    }
+                }
+                Err(TextError::MissingGlyph { missing: found }) => {
+                    merge_missing(&mut missing, found, line_start);
+                }
+                Err(other) => return Err(other),
+            }
+            line_start = line_start.saturating_add(line.len()).saturating_add(1);
+        }
+        if missing.is_empty() {
+            Ok(lines)
+        } else {
+            Err(TextError::MissingGlyph { missing })
+        }
     }
 }
 

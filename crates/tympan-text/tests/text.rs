@@ -11,7 +11,7 @@ use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::kit::{Feature, FontData, FontId, TextStyle};
-use tympan_model::text::{Measure, Outlines, Run, TextError};
+use tympan_model::text::{Measure, MissingChar, Outlines, Run, TextError};
 use tympan_text::Fonts;
 
 const SANS: &[u8] = include_bytes!("fonts/DMSans-Variable.ttf");
@@ -334,12 +334,15 @@ fn typewriter_marks_are_set_as_a_compositor_sets_them() {
 fn a_missing_glyph_after_a_mark_is_named_by_its_byte_as_written() {
     let fonts = fonts_of(SANS);
     let missing = |line: &str| match fonts.run(line, &style(16, 400)) {
-        Err(TextError::MissingGlyph { cluster }) => cluster,
+        Err(TextError::MissingGlyph { missing }) => missing,
         other => panic!("{line:?} gave {other:?}"),
     };
     // The apostrophe is one byte as written and three as set; the ellipsis three and three.
-    assert_eq!(missing("it's \u{4e2d}"), 5);
-    assert_eq!(missing("\"it's\"... \u{4e2d}"), 10);
+    assert_eq!(missing("it's \u{4e2d}"), [MissingChar::new(5, '\u{4e2d}')]);
+    assert_eq!(
+        missing("\"it's\"... \u{4e2d}"),
+        [MissingChar::new(10, '\u{4e2d}')]
+    );
 }
 
 #[test]
@@ -385,18 +388,41 @@ fn a_missing_glyph_is_named_by_its_byte() {
         ..plain.clone()
     };
     let missing = |line: &str, style: &TextStyle| match fonts.run(line, style) {
-        Err(TextError::MissingGlyph { cluster }) => cluster,
+        Err(TextError::MissingGlyph { missing }) => missing,
         other => panic!("{line:?} gave {other:?}"),
     };
-    assert_eq!(missing("中", &plain), 0);
-    assert_eq!(missing("ab中cd中", &plain), 2);
-    assert_eq!(missing("é→中", &plain), 5);
+    assert_eq!(missing("中", &plain), [MissingChar::new(0, '中')]);
+    // Repeated missing characters are reported once, at their first byte.
+    assert_eq!(missing("ab中cd中", &plain), [MissingChar::new(2, '中')]);
+    assert_eq!(missing("é→中", &plain), [MissingChar::new(5, '中')]);
     // A mark the font lacks, on a letter it has.
-    assert_eq!(missing("ax\u{1AB0}", &plain), 2);
+    assert_eq!(
+        missing("ax\u{1AB0}", &plain),
+        [MissingChar::new(2, '\u{1AB0}')]
+    );
     // Capitals move bytes; the offset is in the line given.
-    assert_eq!(missing("ß\u{131}é中", &upper), 6);
-    // Right to left text is reported at its first byte too.
-    assert_eq!(missing("ab שלום", &plain), 3);
+    assert_eq!(missing("ß\u{131}é中", &upper), [MissingChar::new(6, '中')]);
+    // Right to left text is reported in logical reading order.
+    assert_eq!(
+        missing("ab שלום", &plain),
+        [
+            MissingChar::new(3, 'ש'),
+            MissingChar::new(5, 'ל'),
+            MissingChar::new(7, 'ו'),
+            MissingChar::new(9, 'ם'),
+        ]
+    );
+    // Multiple distinct missing characters across one line or several lines.
+    assert_eq!(
+        missing("Checked ✓ then Ω", &plain),
+        [MissingChar::new(8, '✓'), MissingChar::new(17, 'Ω')]
+    );
+    assert_eq!(
+        fonts.shape_lines("Checked ✓\nthen Ω and ✓", &plain),
+        Err(TextError::MissingGlyph {
+            missing: vec![MissingChar::new(8, '✓'), MissingChar::new(17, 'Ω')],
+        })
+    );
 }
 
 #[test]

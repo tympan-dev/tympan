@@ -276,13 +276,11 @@ fn placed(
     let mut lanes = Vec::new();
     let mut names_wide = 0;
     for lane in &timeline.lanes {
-        let mut sets = Vec::new();
-        for part in lane.name.value.split('\n') {
-            let set = sheet
-                .set(part, &strong, &lane.name.path, lane.name.span)
-                .map_err(one)?;
+        let sets = sheet
+            .set_lines(&lane.name.value, &strong, &lane.name.path, lane.name.span)
+            .map_err(one)?;
+        for set in &sets {
             names_wide = names_wide.max(set.width());
-            sets.push(set);
         }
         lanes.push(Lane {
             name: sets,
@@ -353,16 +351,14 @@ fn placed(
             Some(c) => role_of(figure, kit, &c.value, &c.path, c.span).map_err(one)?,
             None => colors.get(item.lane).copied().unwrap_or(kit.neutral),
         };
-        let mut sets = Vec::new();
+        let sets = sheet
+            .set_lines(&item.label.value, &words, &item.label.path, item.label.span)
+            .map_err(one)?;
         let (mut wide, mut inked) = (0, 0);
-        for part in item.label.value.split('\n') {
-            let set = sheet
-                .set(part, &words, &item.label.path, item.label.span)
-                .map_err(one)?;
+        for set in &sets {
             wide = wide.max(set.width());
             let ink = set.line.unfitted;
             inked = inked.max(ink.x1.saturating_sub(ink.x0));
-            sets.push(set);
         }
         let high = sets
             .iter()

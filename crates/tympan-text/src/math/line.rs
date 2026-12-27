@@ -3,7 +3,9 @@
 
 use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::{MathFace, TextStyle};
-use tympan_model::text::{FontInstance, Glyph, Line, Part, Run, Takes, TextError};
+use tympan_model::text::{
+    FontInstance, Glyph, Line, MissingChar, Part, Run, Takes, TextError, merge_missing,
+};
 
 use super::{Formula, MathError, MathStyle, Piece, split};
 use crate::face::Located;
@@ -161,27 +163,44 @@ impl Fonts {
             weight: 400,
             optical_size: style.size,
         };
+        let mut missing = Vec::new();
         for piece in pieces {
             match piece {
-                Piece::Text { at, words } => {
-                    let run = self.run(&words, style).map_err(|error| moved(error, at))?;
-                    made.words(run)?;
-                }
-                Piece::Math { at, source } => {
-                    let formula = self.formula(source, &math).map_err(|error| match error {
-                        MathError::MissingGlyph(c) => TextError::MissingGlyph {
-                            cluster: at.saturating_add(source.find(c).unwrap_or(0)),
-                        },
-                        MathError::Text(error) => error,
-                        MathError::NoMathTable => TextError::BadFont(face.font),
-                        MathError::Refused(_) => TextError::Math,
-                    })?;
-                    let located = self.located(font)?;
-                    made.formula(&formula, source, at, &font, &located)?;
-                    // Tracking follows the last glyph of a formula as of a word.
-                    made.advance(style.tracking)?;
-                }
+                Piece::Text { at, words } => match self.run(&words, style) {
+                    Ok(run) => {
+                        if missing.is_empty() {
+                            made.words(run)?;
+                        }
+                    }
+                    Err(TextError::MissingGlyph { missing: found }) => {
+                        merge_missing(&mut missing, found, at);
+                    }
+                    Err(other) => return Err(other),
+                },
+                Piece::Math { at, source } => match self.formula(source, &math) {
+                    Ok(formula) => {
+                        if missing.is_empty() {
+                            let located = self.located(font)?;
+                            made.formula(&formula, source, at, &font, &located)?;
+                            // Tracking follows the last glyph of a formula as of a word.
+                            made.advance(style.tracking)?;
+                        }
+                    }
+                    Err(MathError::MissingGlyph(c)) => {
+                        let cluster = at.saturating_add(source.find(c).unwrap_or(0));
+                        merge_missing(&mut missing, vec![MissingChar::new(cluster, c)], 0);
+                    }
+                    Err(MathError::Text(TextError::MissingGlyph { missing: found })) => {
+                        merge_missing(&mut missing, found, at);
+                    }
+                    Err(MathError::Text(other)) => return Err(other),
+                    Err(MathError::NoMathTable) => return Err(TextError::BadFont(face.font)),
+                    Err(MathError::Refused(_)) => return Err(TextError::Math),
+                },
             }
+        }
+        if !missing.is_empty() {
+            return Err(TextError::MissingGlyph { missing });
         }
         Ok(Line {
             parts: made.parts,
@@ -194,16 +213,5 @@ impl Fonts {
             over: made.ascent.saturating_sub(plain.ascent),
             under: made.descent.saturating_sub(plain.descent),
         })
-    }
-}
-
-/// An error in a piece that starts at byte `at` of its line.
-fn moved(error: TextError, at: usize) -> TextError {
-    match error {
-        TextError::MissingGlyph { cluster } => TextError::MissingGlyph {
-            cluster: cluster.saturating_add(at),
-        },
-        TextError::UnknownFont(_) | TextError::BadFont(_) | TextError::TooLarge => error,
-        TextError::Math => error,
     }
 }

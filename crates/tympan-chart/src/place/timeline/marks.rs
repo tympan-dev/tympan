@@ -420,15 +420,13 @@ impl Label {
         color: ColorRole,
         by: Point,
     ) -> Result<Label, Vec<Diagnostic>> {
-        let mut sets = Vec::new();
+        let sets = sheet
+            .set_lines(&label.value, style, &label.path, label.span)
+            .map_err(|d| vec![d])?;
         let (mut wide, mut tall) = (0, 0_i32);
-        for part in label.value.split('\n') {
-            let set = sheet
-                .set(part, style, &label.path, label.span)
-                .map_err(|d| vec![d])?;
+        for set in &sets {
             wide = wide.max(set.width());
-            tall = tall.saturating_add(line_box(&set, style));
-            sets.push(set);
+            tall = tall.saturating_add(line_box(set, style));
         }
         Ok(Label {
             what,

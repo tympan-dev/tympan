@@ -15,7 +15,7 @@ use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
 use tympan_model::near;
 use tympan_model::outline::BoxShape;
-use tympan_model::span::{Located, Span};
+use tympan_model::span::Located;
 use tympan_model::text::{Measure, TextError};
 
 use crate::block::{Caption, Flush, add, even_up, floor_whole, half, rect, sub, to_i32, up_whole};
@@ -1488,33 +1488,7 @@ pub(crate) fn text_fault(
     text: &Located<String>,
     error: TextError,
 ) -> Diagnostic {
-    let span: Span = text.span;
-    let (code, message) = match error {
-        TextError::MissingGlyph { cluster } => (
-            Code::T001,
-            format!(
-                "The font has no glyph for a character at byte {cluster} of a line of {}.",
-                text.path
-            ),
-        ),
-        TextError::TooLarge => (Code::G001, format!("{} is too large to place.", text.path)),
-        TextError::Math => (
-            Code::I001,
-            format!(
-                "{} holds math that was not checked; this is a bug.",
-                text.path
-            ),
-        ),
-        TextError::UnknownFont(font) | TextError::BadFont(font) => (
-            Code::I001,
-            format!("{} could not be shaped with font {}.", text.path, font.0),
-        ),
-    };
-    let mut diagnostic = Diagnostic::new(code, message);
-    diagnostic
-        .subjects
-        .push(figure.subject(Some(item), &text.path, span));
-    diagnostic
+    error.diagnostic(figure, Some(item), &text.path, text.span, &text.value)
 }
 
 fn too_large(figure: &Figure) -> Diagnostic {

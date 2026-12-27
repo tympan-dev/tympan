@@ -114,28 +114,10 @@ fn text_fault(
     item: &ItemRef,
     path: &str,
     span: tympan_model::span::Span,
+    text: &str,
     error: TextError,
 ) -> Diagnostic {
-    let (code, message) = match error {
-        TextError::MissingGlyph { cluster } => (
-            Code::T001,
-            format!("The font has no glyph for a character at byte {cluster} of a line of {path}."),
-        ),
-        TextError::TooLarge => (Code::G001, format!("{path} is too large to place.")),
-        TextError::Math => (
-            Code::I001,
-            format!("{path} holds math that was not checked; this is a bug."),
-        ),
-        TextError::UnknownFont(font) | TextError::BadFont(font) => (
-            Code::I001,
-            format!("{path} could not be shaped with font {}.", font.0),
-        ),
-    };
-    let mut diagnostic = Diagnostic::new(code, message);
-    diagnostic
-        .subjects
-        .push(figure.subject(Some(item), path, span));
-    diagnostic
+    error.diagnostic(figure, Some(item), path, span, text)
 }
 
 fn head<'a>(
@@ -185,7 +167,14 @@ fn head<'a>(
         |text: &Located<String>, style: &TextStyle| match Words::of(&text.value, style, measure) {
             Ok(words) => Some(words),
             Err(error) => {
-                found.push(text_fault(figure, &item, &text.path, text.span, error));
+                found.push(text_fault(
+                    figure,
+                    &item,
+                    &text.path,
+                    text.span,
+                    &text.value,
+                    error,
+                ));
                 None
             }
         };
@@ -267,7 +256,7 @@ pub(crate) fn measure<'a>(
             Ok(words) => words,
             Err(error) => {
                 let item = ItemRef::Figure;
-                found.push(text_fault(figure, &item, &t.path, t.span, error));
+                found.push(text_fault(figure, &item, &t.path, t.span, &t.value, error));
                 none()
             }
         },
@@ -286,7 +275,7 @@ pub(crate) fn measure<'a>(
             Err(error) => {
                 let item = ItemRef::Step(at);
                 let path = "sequence.steps";
-                found.push(text_fault(figure, &item, path, step.span, error));
+                found.push(text_fault(figure, &item, path, step.span, text, error));
                 None
             }
         };
