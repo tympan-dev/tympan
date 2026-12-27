@@ -98,7 +98,14 @@ Markdown PNG markers write the fitted width before scaling on `<img>`. An explic
 and `md check`. Use the same options on both; the PNG stamp includes the width policy. SVG
 markers have no width attribute.
 
-The report's `judged` lists the grids tried in theme order. Each entry gives `width_px` before
+`check` and `render` judge the geometry in every kit theme, even when `--theme` names one.
+A fault in any theme fails the run. A shared snapping fault is reported once; a fault in
+only one theme names it. Once the selected scene passes, each sound placement contributes
+its own `contrast` and, for a size-bound run, its own snap. A failed snap still appears.
+The selected theme comes first, then the others in the kit's order. Only the requested images
+are drawn. An exception for a contrast warning applies in each theme in which it matches.
+
+The report's `judged` lists the grids tried in that order. Each entry gives `width_px` before
 scaling, `scale`, `theme` and `ok` for that grid. The list is absent when no grid was tried,
 including a plain SVG and an error that prevented snapping. `canvas` and `--geometry` remain in
 scene units.

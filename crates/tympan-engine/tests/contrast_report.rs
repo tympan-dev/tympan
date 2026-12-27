@@ -1,35 +1,35 @@
-//! The report says what contrast was measured on a figure's text (#330).
-
-use std::path::{Path, PathBuf};
+//! What contrast was measured on a figure's text (#330), and the themes judged (#384).
 
 use tympan_engine::embed::embed;
-use tympan_engine::{KitFiles, Options, Report, Want, run};
+use tympan_engine::{Code, KitFiles, Options, Outcome, Report, Want, run};
 use tympan_model::chart::NoData;
 
-/// The kit `w002.toml` names: the built-in one with a text too faint in its dark theme.
-struct Faint(PathBuf);
+struct Kit(&'static [u8]);
 
-impl KitFiles for Faint {
+impl KitFiles for Kit {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
-        std::fs::read(self.0.join(path)).ok()
+        (path == "kit.toml").then(|| self.0.to_vec())
     }
 }
 
-fn faint() -> Faint {
-    Faint(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/accept/faint"))
-}
+const DUSK: Kit = Kit(include_bytes!("fixtures/accept/dusk/kit.toml"));
+const FAINT: &str = include_str!("fixtures/accept/w002.toml");
 
-fn checked(source: &str, theme: &str) -> Report {
-    let kit = faint();
-    let kit = source
-        .contains("kit = \"faint\"")
-        .then_some(&kit as &dyn KitFiles);
+fn made(source: &str, kit: Option<&dyn KitFiles>, theme: &str, want: Want) -> Outcome {
     let options = Options {
         theme,
-        want: Want::ReportOnly,
+        want,
         geometry: false,
     };
-    run("figure.toml", source.as_bytes(), kit, &options).report
+    run("figure.toml", source.as_bytes(), kit, &options)
+}
+
+fn measured(report: &Report) -> Vec<&str> {
+    report.contrast().iter().map(|c| c.theme.as_str()).collect()
+}
+
+fn judged(report: &Report) -> Vec<&str> {
+    report.judged().iter().map(|g| g.theme.as_str()).collect()
 }
 
 const SHELF: &str = "[figure]\nareas = \"desk shelf\"\n[box.desk]\nlabel = \"Desk\"\n\
@@ -38,27 +38,28 @@ const SHELF: &str = "[figure]\nareas = \"desk shelf\"\n[box.desk]\nlabel = \"Des
 
 #[test]
 fn a_figure_that_passes_says_each_measure_it_has_and_no_other() {
-    let report = checked(SHELF, "");
+    let report = made(SHELF, None, "", Want::ReportOnly).report;
     assert!(report.ok() && report.diagnostics().is_empty(), "{report:?}");
-    let [measured] = report.contrast() else {
-        panic!("{report:?}");
-    };
-    assert_eq!(measured.theme, "light");
-    let fill = measured.text_on_fill.as_ref().unwrap();
-    let paper = measured.text_on_paper.as_ref().unwrap();
-    assert_eq!((fill.id.as_str(), fill.needs.0), ("desk.label", 450));
-    assert_eq!(paper.id, "desk>shelf.label");
-    assert!(fill.ratio.0 >= 450 && paper.ratio.0 >= 450);
-    assert!(measured.paper_on_solid.is_none());
+    assert_eq!(measured(&report), ["light", "dark"]);
+    assert_eq!(judged(&report), ["light", "dark"]);
+    for contrast in report.contrast() {
+        let fill = contrast.text_on_fill.as_ref().unwrap();
+        let paper = contrast.text_on_paper.as_ref().unwrap();
+        assert_eq!((fill.id.as_str(), fill.needs.0), ("desk.label", 450));
+        assert_eq!(paper.id, "desk>shelf.label");
+        assert!(fill.ratio.0 >= 450 && paper.ratio.0 >= 450);
+        assert!(contrast.paper_on_solid.is_none());
+    }
 }
 
 #[test]
 fn a_faint_text_is_reported_at_the_ratio_its_warning_says() {
-    let source = include_str!("fixtures/accept/w002.toml");
-    let source = source.split_once("[[allow]]").unwrap().0;
-    let report = checked(source, "dark");
+    let kit = Kit(include_bytes!("fixtures/accept/faint/kit.toml"));
+    let source = FAINT.split_once("[[allow]]").unwrap().0;
+    let report = made(source, Some(&kit), "dark", Want::ReportOnly).report;
+    assert_eq!(measured(&report), ["dark", "light"]);
     let warning = &report.diagnostics()[0];
-    assert_eq!(warning.code().to_string(), "W002", "{report:?}");
+    assert_eq!(warning.code(), Code::W002, "{report:?}");
     let nearest = report.contrast()[0].text_on_fill.as_ref().unwrap();
     assert!(nearest.ratio.0 < nearest.needs.0);
     let said = format!(
@@ -76,8 +77,71 @@ fn a_faint_text_is_reported_at_the_ratio_its_warning_says() {
 #[test]
 fn a_figure_with_an_error_says_no_ratio_as_it_gets_no_warning() {
     let source = SHELF.replace("label = \"Desk\"", "label = \"Desk\"\nwidth = 10");
-    let report = checked(&source, "");
+    let report = made(&source, None, "", Want::ReportOnly).report;
     assert!(!report.ok() && report.contrast().is_empty(), "{report:?}");
+}
+
+const PNG: Want = Want::Png {
+    width: Some(240),
+    scale: 2,
+    upscale: true,
+};
+
+#[test]
+fn a_single_theme_run_judges_the_selected_theme_first_then_the_rest_of_the_kit() {
+    let check = Want::Check {
+        width: Some(240),
+        scale: 2,
+        upscale: true,
+        plan: false,
+    };
+    for (want, themes) in [
+        (check, ["dark", "dusk", "light"]),
+        (PNG, ["dusk", "dark", "light"]),
+        (Want::Svg, ["light", "dark", "dusk"]),
+    ] {
+        let outcome = made(FAINT, Some(&DUSK), themes[0], want);
+        let report = outcome.report;
+        assert!(report.ok(), "{want:?}: {report:?}");
+        assert_eq!(outcome.artifact.is_some(), want != check);
+        assert_eq!(report.excused().len(), 1);
+        assert_eq!(report.excused()[0].finding.code(), Code::W002);
+        assert_eq!(measured(&report), themes);
+        for contrast in report.contrast() {
+            let fill = contrast.text_on_fill.as_ref().unwrap();
+            assert_eq!(fill.ratio.0 < fill.needs.0, contrast.theme == "dusk");
+        }
+        if want == Want::Svg {
+            assert!(report.judged().is_empty());
+        } else {
+            assert_eq!(judged(&report), themes);
+            for grid in report.judged() {
+                assert_eq!((grid.width_px, grid.scale, grid.ok), (240, 2, true));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_snap_that_fails_in_every_theme_is_reported_once() {
+    let want = Want::Check {
+        width: Some(1),
+        scale: 1,
+        upscale: false,
+        plan: false,
+    };
+    let report = made(FAINT, Some(&DUSK), "light", want).report;
+    assert!(!report.ok(), "{report:?}");
+    assert_eq!(judged(&report), ["light", "dark", "dusk"]);
+    assert_eq!(measured(&report), judged(&report));
+    for grid in report.judged() {
+        assert_eq!((grid.width_px, grid.scale, grid.ok), (1, 1, false));
+    }
+    let [error] = report.diagnostics() else {
+        panic!("{report:?}");
+    };
+    assert_eq!(error.code(), Code::X002);
+    assert!(!error.message.starts_with("In the "), "{}", error.message);
 }
 
 #[test]
@@ -92,11 +156,58 @@ fn each_theme_drawn_has_its_own() {
         Want::Svg,
         false,
     );
-    let said: Vec<&str> = drawn
-        .report
-        .contrast()
-        .iter()
-        .map(|c| c.theme.as_str())
-        .collect();
-    assert_eq!(said, themes);
+    assert_eq!(measured(&drawn.report), themes);
+    assert!(drawn.report.judged().is_empty());
+}
+
+#[test]
+fn embedding_two_images_reports_every_theme_only_once() {
+    for source in [FAINT, FAINT.split_once("[[allow]]").unwrap().0] {
+        let drawn = embed(
+            "figure.toml",
+            source.as_bytes(),
+            Some(&DUSK),
+            &NoData,
+            &["light", "dark"],
+            PNG,
+            false,
+        );
+        assert!(drawn.report.ok(), "{:?}", drawn.report);
+        assert_eq!(drawn.images.len(), 2);
+        assert!(drawn.images.iter().all(|image| image.bytes.is_some()));
+        let single = made(source, Some(&DUSK), "light", PNG).report;
+        assert_eq!(drawn.report.judged(), single.judged());
+        assert_eq!(drawn.report.contrast(), single.contrast());
+        assert_eq!(drawn.report.diagnostics(), single.diagnostics());
+        assert_eq!(drawn.report.excused(), single.excused());
+    }
+}
+
+#[test]
+fn a_colour_missing_in_another_theme_prevents_output() {
+    let kit = Kit(include_bytes!("fixtures/light-only/kit.toml"));
+    let source = include_str!("fixtures/light-only.toml");
+    for (want, theme) in [
+        (Want::ReportOnly, "light"),
+        (PNG, "light"),
+        (Want::Svg, "light"),
+        (Want::ReportOnly, "dark"),
+        (PNG, "dark"),
+        (Want::Svg, "dark"),
+    ] {
+        let outcome = made(source, Some(&kit), theme, want);
+        assert!(
+            !outcome.report.ok() && outcome.artifact.is_none(),
+            "{outcome:?}"
+        );
+        let [error] = outcome.report.diagnostics() else {
+            panic!("{:?}", outcome.report);
+        };
+        assert_eq!(error.code(), Code::K003);
+        assert_eq!(
+            error.message,
+            "In the dark theme: The kit 'light-only' has no colour 'dawn'."
+        );
+        assert_eq!(error.subjects[0].path.as_deref(), Some("box.harbour.color"));
+    }
 }

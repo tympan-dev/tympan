@@ -1622,7 +1622,7 @@ impl Report {
         self.judged = judged;
     }
 
-    /// The contrast measured, one entry to a theme drawn.
+    /// The contrast measured in each kit theme, selected theme first.
     #[must_use]
     pub fn contrast(&self) -> &[Contrast] {
         &self.contrast

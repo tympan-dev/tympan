@@ -4,7 +4,7 @@
 //! [export RFC, "Light and dark"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#light-and-dark
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_kit::KitFiles;
 use tympan_model::chart::DataFiles;
@@ -231,16 +231,24 @@ fn one_report(reports: &[(&str, Report)]) -> Option<Report> {
             .flat_map(|(_, r)| r.colors().to_vec())
             .collect(),
     );
+    // Each run checks the whole kit. Keep the first measurement per theme, even if a
+    // requested theme failed before it could contribute any measurements of its own.
+    let mut grids = BTreeSet::new();
     report.set_judged(
         reports
             .iter()
-            .flat_map(|(_, r)| r.judged().to_vec())
+            .flat_map(|(_, r)| r.judged())
+            .filter(|g| grids.insert(&g.theme))
+            .cloned()
             .collect(),
     );
+    let mut measured = BTreeSet::new();
     report.set_contrast(
         reports
             .iter()
-            .flat_map(|(_, r)| r.contrast().to_vec())
+            .flat_map(|(_, r)| r.contrast())
+            .filter(|c| measured.insert(&c.theme))
+            .cloned()
             .collect(),
     );
     Some(report)

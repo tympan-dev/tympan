@@ -78,14 +78,15 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 $ tympan check figure.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
+contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.53 to 1 ('proof>press.label'; needs 4.5)
 $ tympan render figure.toml -o figure.png --width 830
 ```
 
 `check` snaps to `target = { width_px = 830 }` (830 by default). Give `check` and `render` the same `--width PX` and `--scale N` (default 1) to test the PNG's pixels; `render` alone defaults to canvas width.
 A wider page does not enlarge a figure. Add `--upscale` to both commands to fill it (`upscale=true` in a Markdown PNG marker). `--scale 2` doubles the pixels, not the size on the page.
-Without `--format text` you get JSON; `judged` lists the grids tried. Exit 0: passed. 1: findings (X002: try the width named). 2: unusable input. A failed run writes no file.
-`--theme dark` draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
-In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
+The default JSON report lists `contrast` and the pixel grids tried (`judged`) for every kit theme, even with `--theme` (that theme first). An unsnapped SVG omits `judged`.
+Exit 0: passed. 1: findings (X002: try the width named). 2: unusable input. A failed run writes no file.
+`--theme dark` draws dark (PNG text can be a third heavier than SVG in a browser); `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 `--transparent` leaves the paper out, for a slide: use the theme nearest its ground (contrast is judged on the theme's paper), and PNG for a chart. `reveal` steps, `--frames`: `tympan guide frames`.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
 a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math without
@@ -130,6 +131,7 @@ label = "signed off by the client"
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 858 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
+contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.53 to 1 ('proof>press.label'; needs 4.5)
 
 changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
@@ -145,13 +147,11 @@ changes against before.toml:
 Read it as: did only what I meant happen? In JSON this is `changes`; an unusable old version is the error S023.
 `--before -` reads standard input: `git show HEAD:figure.toml | tympan check figure.toml --before -`.
 
-**Look hard at `rerouted`.** Edges are routed afresh on every run, so an edit can send one
-another way where the old one no longer fits or now collides. Pin it with `lane`, `from_port` or `to_port`.
+**Look hard at `rerouted`.** Edges are routed afresh on every run. Pin an edge with `lane`, `from_port` or `to_port`.
 
-**A longer edge label with nothing else moving.** Take the gap as it is now (`column_gaps` in
-`geometry.grids`, from `check --geometry`), pin it in `column_gap`, and break
-the label with `\n` until `check` passes (G004 says by how much it is too wide; a gap holds a
-label about 20 narrower than itself). The gap above was 104 before the edit:
+**A longer edge label with nothing else moving.** Pin the old gap (`geometry.grids` → `column_gaps` in
+`check --geometry`) in `column_gap`. Break the label with `\n` until `check` passes. Allow about 20 units
+more than the label's width; G004 says how much is missing. The gap above was 104 before the edit:
 
 ```toml into figure.toml
 [figure]
@@ -166,6 +166,7 @@ label = "signed off\nby the client"
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
+contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.53 to 1 ('proof>press.label'; needs 4.5)
 
 changes against before.toml:
   source: figure.column_gap added ["fit", 104, "fit"]

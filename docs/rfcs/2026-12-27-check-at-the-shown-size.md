@@ -2,7 +2,7 @@
 rfc: "2026-12-27-check-at-the-shown-size"
 title: "Check at the size it will be shown, in every theme"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - fable
   - gemini-carbon
@@ -177,6 +177,15 @@ snapping, so the report, chart warnings, tried edits and export use the same gri
 would overflow for large page widths. `check` and `md check` accept `--upscale` too, to reproduce
 the rendering request. The marker's explicit `upscale=true` or `upscale=false` wins. Capped PNG
 requests have a distinct stamp so an old, enlarged file cannot count as current.
+
+**Implementation, step 4.** A theme's `Placed` contains the resolved colours, not references
+back to roles. The same geometry does not guarantee the same result: `light-only.toml` can be
+placed in light, but its colour role is missing in dark. So instead of assuming that one
+placement serves the kit, reuse each placement needed for contrast for that theme's geometry
+check and snap. Keep only the selected snapped drawing. This is one layout per theme, not one
+for the whole kit. `tests/audit/tests/themes.rs` compares the actual kernel scenes before and
+after snapping, not the report summaries. An image made for several themes has only one row
+per theme in `judged` and `contrast`. A single-theme render checks the others too.
 
 **Order.** Step 1 first of all the set: other finish lines read its verdict.
 

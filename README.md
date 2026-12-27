@@ -47,7 +47,8 @@ edges through the gaps, places their labels, checks the finished geometry and wr
 `tympan check figure.toml` checks the pixel grid too, at `target.width_px` or 830 by default,
 and prints only the JSON report. Give `check` and `render` the same `--width` and `--scale` to
 check a particular PNG size. A narrower figure stays at its own width unless you add
-`--upscale` to both commands. `-o figure.gif` traces the edges in turn. Where the
+`--upscale` to both commands. Both check the geometry and contrast in every theme of the kit;
+`--theme` chooses which is drawn and reported first. `-o figure.gif` traces the edges in turn. Where the
 layout is not what you want, you can place it by hand: track sizes and gaps, box sizes, alignment
 and offsets, ports, lanes, waypoints and label nudges, each still checked. With
 `[figure.target]` the type size at a placed width is checked. A failing report offers fixes it has

@@ -97,7 +97,7 @@
       }
     },
     "judged": {
-      "description": "Checks on the pixel grid, at width_px before scaling, in theme order",
+      "description": "Checks on the pixel grid before encoding, at width_px before scaling, selected theme first then the other kit themes",
       "type": "array",
       "items": {
         "type": "object",
@@ -293,7 +293,7 @@
       }
     },
     "contrast": {
-      "description": "For each theme drawn of a figure that has no error: of each measure W002 decides, the text nearest to being too faint. A measure without text is left out.",
+      "description": "For each kit theme measured, selected theme first: of each measure W002 decides, the text nearest to being too faint. A measure without text is left out.",
       "type": "array",
       "items": {
         "type": "object",

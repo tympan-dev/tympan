@@ -92,6 +92,10 @@ fn the_example_renders_to_the_golden_and_the_same_twice() {
     assert_eq!(status, 0);
     let parsed = report(&first);
     assert_eq!(parsed["ok"], Value::Bool(true));
+    assert!(parsed.get("judged").is_none());
+    assert_eq!(parsed["contrast"].as_array().unwrap().len(), 2);
+    assert_eq!(parsed["contrast"][0]["theme"], "light");
+    assert_eq!(parsed["contrast"][1]["theme"], "dark");
     assert_eq!(parsed["artifacts"][0]["format"], "svg");
     assert_eq!(parsed["artifacts"][0]["width"], parsed["canvas"]["width"]);
     let drawn = fs::read(&out).unwrap();
@@ -230,7 +234,9 @@ fn explain_version_geometry_and_text() {
         String::from_utf8(out).unwrap(),
         "examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 670 x 309\n\
          contrast, light: text on a fill 5.34 to 1 at the least ('swaps.note'; needs 4.5), \
-         text on the paper 16.48 to 1 ('figure.title'; needs 3)\n"
+         text on the paper 16.48 to 1 ('figure.title'; needs 3)\n\
+         contrast, dark: text on a fill 6.52 to 1 at the least ('gardeners.note'; needs 4.5), \
+         text on the paper 15.98 to 1 ('figure.title'; needs 3)\n"
     );
 }
 
@@ -346,8 +352,12 @@ fn carpark_fails_at_its_page_and_passes_at_the_width_named_or_at_twice_the_scale
     let failed = report(&checked.1);
     assert_eq!(
         failed["judged"],
-        serde_json::json!([{"width_px":300,"scale":1,"theme":"light","ok":false}])
+        serde_json::json!([
+            {"width_px":300,"scale":1,"theme":"light","ok":false},
+            {"width_px":300,"scale":1,"theme":"dark","ok":false}
+        ])
     );
+    assert_eq!(failed["diagnostics"].as_array().unwrap().len(), 1);
     let finding = &failed["diagnostics"][0];
     assert_eq!(finding["code"], "X002");
     assert_eq!(finding["subjects"][0]["line"], 10);
@@ -363,8 +373,13 @@ fn carpark_fails_at_its_page_and_passes_at_the_width_named_or_at_twice_the_scale
         let passed = report(&out);
         assert_eq!(
             passed["judged"],
-            serde_json::json!([{"width_px":width,"scale":scale,"theme":"dark","ok":true}])
+            serde_json::json!([
+                {"width_px":width,"scale":scale,"theme":"dark","ok":true},
+                {"width_px":width,"scale":scale,"theme":"light","ok":true}
+            ])
         );
+        assert_eq!(passed["contrast"][0]["theme"], "dark");
+        assert_eq!(passed["contrast"][1]["theme"], "light");
         assert_eq!(passed["artifacts"], serde_json::json!([]));
     }
     assert_eq!(files_in(&dir), [name]);
@@ -457,6 +472,14 @@ fn museum_ticket_fits_the_page_before_scaling_unless_asked_to_fill_it() {
         "light,dark",
     ];
     let both = run(&args);
+    assert_eq!(
+        both["judged"],
+        serde_json::json!([
+            {"width_px":506,"scale":2,"theme":"light","ok":true},
+            {"width_px":506,"scale":2,"theme":"dark","ok":true}
+        ])
+    );
+    assert_eq!(both["contrast"], checked["contrast"]);
     assert_eq!(both["artifacts"].as_array().unwrap().len(), 2);
     for a in both["artifacts"].as_array().unwrap() {
         assert_eq!(a["clamped_from"], 830);

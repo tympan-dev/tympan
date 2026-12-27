@@ -6,6 +6,8 @@
 //!
 //! [architecture RFC, "Pipeline"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
+mod themes;
+
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -657,9 +659,19 @@ fn evaluated(
     } = judged(&figure, &kit);
     info.canvas = placed.as_ref().map(canvas_of);
     let passed = found.iter().all(|d| d.severity() != Severity::Error);
+    let review = themes::review(
+        &figure,
+        &kit,
+        placed.as_ref().filter(|_| passed),
+        want,
+        kit_files,
+        data,
+        &mut found,
+    );
     // A change of arrangement reads the same kit but can change the snapped drawing.
+    let tried = |figure: &Figure| trial(figure, &kit, want, kit_files, data);
     let pipeline = |text: &[u8]| match parse(text) {
-        Ok(figure) => ran(trial(&figure, &kit, want)),
+        Ok(figure) => ran(tried(&figure)),
         Err(found) => unplaced(found),
     };
     if !passed && let Ok(text) = std::str::from_utf8(source) {
@@ -700,50 +712,40 @@ fn evaluated(
         && let Ok(text) = std::str::from_utf8(source)
     {
         // Laid out, and whether it then has neither an error nor type too small for its page.
-        let tried = |text: &[u8]| {
-            let judged = trial(&parse(text).ok()?, &kit, want);
+        let legible = |text: &[u8]| {
+            let judged = tried(&parse(text).ok()?);
             let holds = !judged
                 .found
                 .iter()
                 .any(|d| d.severity() == Severity::Error || legible::of_page(d));
             Some((judged.placed?, holds))
         };
-        legible::offer(&figure, &kit, text, &tried, &mut found);
+        legible::offer(&figure, &kit, text, &legible, &mut found);
     }
     if passed && let Ok(text) = std::str::from_utf8(source) {
         let pipeline = |text: &[u8]| {
             let after = parse(text).ok()?;
-            let judged = judged(&after, &kit);
-            let clean = judged.found.iter().all(|d| d.severity() != Severity::Error);
-            let placed = judged.placed.filter(|_| clean)?;
-            let passed = trial_grid(&after, &placed, want).is_ok();
-            Some((placed, passed))
+            let tested = tried(&after);
+            let mut grid_ok = true;
+            for error in tested
+                .found
+                .iter()
+                .filter(|d| d.severity() == Severity::Error)
+            {
+                if !matches!(error.code(), Code::X001 | Code::X002) {
+                    return None;
+                }
+                grid_ok = false;
+            }
+            Some((tested.placed?, grid_ok))
         };
-        // Another theme may colour what the run's own does not.
-        let themed = |theme: &str| {
-            let kit = kit_of(&figure, kit_files, data, theme).ok()?;
-            judged(&figure, &kit).placed
-        };
-        let kit_in = |theme: &str| kit_of(&figure, kit_files, data, theme).ok();
         let drawn =
             |text: &[u8], theme: &str| drawn_in(&parse(text).ok()?, kit_files, data, theme, want);
         found.extend(colors::warnings(&figure, text, &kit, &drawn));
-        // Two stated colours can differ in one theme and come out alike in another.
-        if !figure.colors.is_empty() && figure.chart().is_some() {
-            for theme in kit.themes.iter().filter(|t| **t != kit.theme) {
-                let Some(other) = kit_in(theme) else {
-                    continue;
-                };
-                let more = judged(&figure, &other).found;
-                colors::add_alike(&mut found, more, theme);
-            }
-        }
         found.extend(taste::warnings(
             &figure,
             text.as_bytes(),
             &placed,
-            &kit.theme,
-            &themed,
             &pipeline,
             work,
         ));
@@ -775,19 +777,12 @@ fn evaluated(
             others
                 .filter_map(|theme| kit_of(&figure, kit_files, data, theme).ok())
                 .flat_map(|other| {
-                    let themed = judged(&figure, &other);
-                    let placed = themed.placed.as_ref();
-                    let faint =
-                        placed.map(|placed| contrast::findings(&figure, placed, &other.theme));
+                    // W002 and W008 have already been collected across the kit. Only W011
+                    // (a colour moved in another theme) can still use an exception.
                     let drawn = |text: &[u8], theme: &str| {
                         drawn_in(&parse(text).ok()?, kit_files, data, theme, want)
                     };
-                    let moved = colors::warnings(&figure, source, &other, &drawn);
-                    themed
-                        .found
-                        .into_iter()
-                        .chain(faint.into_iter().flatten())
-                        .chain(moved)
+                    colors::warnings(&figure, source, &other, &drawn)
                 })
                 .collect()
         };
@@ -795,7 +790,7 @@ fn evaluated(
         if let Ok(text) = std::str::from_utf8(source) {
             let retry = |fixed: &[u8]| {
                 let after = parse(fixed).ok()?;
-                let result = trial(&after, &kit, want);
+                let result = tried(&after);
                 if result.found.iter().any(|d| {
                     d.severity() == Severity::Error && !matches!(d.code(), Code::X001 | Code::X002)
                 }) {
@@ -823,7 +818,7 @@ fn evaluated(
         };
         let pipeline = |text: &[u8]| match parse(text) {
             Ok(figure) => {
-                let judged = trial(&figure, &kit, want);
+                let judged = tried(&figure);
                 let said = asked.and_then(|width| {
                     let placed = judged.placed.as_ref()?;
                     let small = legible::small(
@@ -846,22 +841,9 @@ fn evaluated(
     narrower(None, &mut found);
 
     // A check and a size-bound file judge the same drawing. Only the latter encodes it.
-    let mut judged_sizes = Vec::new();
-    let mut snapped = None;
-    if passed && let Some(grid) = grid {
-        let result = raster::snap(&figure, &placed, grid);
-        judged_sizes.push(JudgedSize {
-            width_px: grid.width_px,
-            scale: grid.scale,
-            theme: kit.theme.clone(),
-            ok: result.is_ok(),
-        });
-        match result {
-            Ok(drawing) => snapped = Some(drawing),
-            Err(more) => found.extend(more),
-        }
-    }
-    let passed = passed && (grid.is_none() || snapped.is_some());
+    let snapped = review.snapped;
+    let passed = passed && review.errors.is_empty() && (grid.is_none() || snapped.is_some());
+    found.extend(review.errors);
     let shown = snapped
         .as_ref()
         .map(|s| legible::shown(&figure, &placed, &s.drawing));
@@ -904,7 +886,7 @@ fn evaluated(
     }
     found.extend(also);
     let mut report = build(info, found);
-    report.set_judged(judged_sizes);
+    report.set_judged(review.sizes);
     report.set_excused(excused, |code| catalogue::slug(code).to_owned());
     if options.want.plan() {
         report.set_plan(drawn);
@@ -924,7 +906,7 @@ fn evaluated(
     // Where warnings are given and no other: a ratio under what it needs never stands without
     // its W002.
     if warned {
-        report.set_contrast(vec![contrast::measured(&figure, &placed, &kit.theme)]);
+        report.set_contrast(review.contrast);
     }
     if let Some(summary) = frames::summary(&figure) {
         report.set_frames(summary);
@@ -959,7 +941,8 @@ fn drawn_in(
     want: Want,
 ) -> Option<colors::Drawn> {
     let kit = kit_of(figure, kit_files, data, theme).ok()?;
-    let judged = trial(figure, &kit, want);
+    // The colour trial itself visits each theme.
+    let judged = trial_in(figure, &kit, want);
     let placed = judged.placed.as_ref()?;
     Some(colors::Drawn {
         passed: judged.found.iter().all(|d| d.severity() != Severity::Error),
@@ -986,7 +969,31 @@ struct Judged {
 }
 
 /// A fix may leave the scene sound but introduce a finding on the requested pixel grid.
-fn trial(figure: &Figure, kit: &Kit, want: Want) -> Judged {
+fn trial(
+    figure: &Figure,
+    kit: &Kit,
+    want: Want,
+    kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
+) -> Judged {
+    let mut result = trial_in(figure, kit, want);
+    if result.found.iter().all(|d| d.severity() != Severity::Error) {
+        for theme in kit.themes.iter().filter(|t| **t != kit.theme) {
+            let mut errors = match kit_of(figure, kit_files, data, theme) {
+                Ok(other) => trial_in(figure, &other, want).found,
+                Err(errors) => errors,
+            };
+            errors.retain(|d| d.severity() == Severity::Error);
+            if !errors.is_empty() {
+                result.found.extend(errors);
+                break;
+            }
+        }
+    }
+    result
+}
+
+fn trial_in(figure: &Figure, kit: &Kit, want: Want) -> Judged {
     let mut result = judged(figure, kit);
     if let Some(placed) = &result.placed
         && result.found.iter().all(|d| d.severity() != Severity::Error)
@@ -1155,7 +1162,13 @@ fn candidate(
         Err(found) => return unplaced(found),
     };
     match kit_of(&figure, kit_files, data, options.theme) {
-        Ok(kit) => ran(trial(&figure, &kit, options.want.on_paper().0)),
+        Ok(kit) => ran(trial(
+            &figure,
+            &kit,
+            options.want.on_paper().0,
+            kit_files,
+            data,
+        )),
         Err(found) => unplaced(found),
     }
 }

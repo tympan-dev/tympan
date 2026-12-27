@@ -13,4 +13,5 @@ mod sequences;
 mod soundness;
 mod standing;
 mod support;
+mod themes;
 mod timelines;

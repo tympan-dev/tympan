@@ -261,9 +261,14 @@ fn a_failed_snap_neither_stales_an_exception_nor_promises_a_passing_fix() {
 
     let old = include_str!("fixtures/accept/w005.toml");
     let stale = report(old, "", want);
-    let fix = &stale.diagnostics()[0].fixes[0];
+    let unused = stale
+        .diagnostics()
+        .iter()
+        .find(|d| d.code().to_string() == "A001")
+        .unwrap();
+    let fix = &unused.fixes[0];
     let after = report(&apply(old, fix.edits()).unwrap(), "", want);
-    assert!(codes(&after).contains(&"X002".to_owned()));
+    assert_eq!(codes(&after), ["X002"]);
     assert!(!fix.ok());
     assert_eq!(fix.errors(), after.counts().error);
 }
@@ -466,12 +471,19 @@ fn a_colour_warning_is_judged_over_every_theme_of_the_kit() {
             want: Want::ReportOnly,
             geometry: false,
         };
-        let found = run("f.toml", source.as_bytes(), Some(&kit), &options).report;
-        assert!(found.ok(), "{theme}: {found:?}");
-        assert_eq!(
-            excused(&found).len(),
-            usize::from(theme == "dusk"),
-            "{theme}"
+        let check = |text: &str| run("f.toml", text.as_bytes(), Some(&kit), &options).report;
+        let warned = check(without_allow(&source));
+        assert!(warned.ok(), "{theme}: {warned:?}");
+        assert_eq!(codes(&warned), ["W002"], "{theme}");
+        let message = &warned.diagnostics()[0].message;
+        assert!(message.contains("in the dusk theme"), "{message}");
+
+        let found = check(&source);
+        assert!(
+            found.ok() && found.diagnostics().is_empty(),
+            "{theme}: {found:?}"
         );
+        assert_eq!(excused(&found), ["W002"], "{theme}");
+        assert_eq!(&found.excused()[0].finding.message, message, "{theme}");
     }
 }
