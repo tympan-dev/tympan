@@ -115,6 +115,10 @@
           "description": "Set what stands between dollars as math",
           "type": "boolean"
         },
+        "wrap": {
+          "description": "Automatically wrap long labels at the kit's wrap_width",
+          "type": "boolean"
+        },
         "edge_color": {
           "description": "Default edge colour when an edge states no color",
           "enum": [
@@ -275,6 +279,10 @@
         "reveal": {
           "description": "The first frame it is in, 1 to 64",
           "type": "integer"
+        },
+        "wrap": {
+          "description": "Automatically wrap this box's label and note; overrides figure.wrap",
+          "type": "boolean"
         },
         "heading": {
           "enum": [
@@ -450,6 +458,10 @@
         "reveal": {
           "description": "The first frame it is in, 1 to 64",
           "type": "integer"
+        },
+        "wrap": {
+          "description": "Automatically wrap this edge's labels; overrides figure.wrap",
+          "type": "boolean"
         }
       },
       "required": [

@@ -310,6 +310,8 @@ pub struct BoxDecl {
     pub offset: Option<Located<Point>>,
     /// The first frame the box is in, as written.
     pub reveal: Option<Located<u8>>,
+    /// Whether this box's label and note wrap automatically; overrides `[figure].wrap`.
+    pub wrap: Option<Located<bool>>,
     /// True when this box holds an embedded `[chart.<id>]` rather than `[box.<id>]`.
     pub is_chart: bool,
 }
@@ -337,6 +339,7 @@ impl BoxDecl {
             align: None,
             offset: None,
             reveal: None,
+            wrap: None,
             is_chart: false,
         }
     }
@@ -494,6 +497,8 @@ pub struct EdgeDecl {
     pub label_offset: Option<Located<Point>>,
     /// The first frame the edge is in, as written.
     pub reveal: Option<Located<u8>>,
+    /// Whether this edge's labels wrap automatically; overrides `[figure].wrap`.
+    pub wrap: Option<Located<bool>>,
 }
 
 impl EdgeDecl {
@@ -524,6 +529,7 @@ impl EdgeDecl {
             label_at: None,
             label_offset: None,
             reveal: None,
+            wrap: None,
         }
     }
 
@@ -754,6 +760,8 @@ pub struct FigureParts {
     pub math: bool,
     /// The figure's own colours, `[colors]`, in source order.
     pub colors: Vec<StatedColor>,
+    /// Whether labels wrap automatically at the kit's `wrap_width`; absent, `true`.
+    pub wrap: Option<Located<bool>>,
 }
 
 /// One entry of `[colors]`: a name and the colour it stands for, as written ([kit format,
@@ -863,6 +871,12 @@ impl Deref for Figure {
 }
 
 impl Figure {
+    /// Whether automatic wrapping is enabled for this figure (`true` unless `wrap = false`).
+    #[must_use]
+    pub fn wraps(&self) -> bool {
+        self.parts.wrap.as_ref().is_none_or(|w| w.value)
+    }
+
     /// Checks the structure.
     ///
     /// # Errors

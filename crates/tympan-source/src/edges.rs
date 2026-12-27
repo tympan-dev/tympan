@@ -21,7 +21,7 @@ use crate::number;
 use crate::read::{Field, Table, entries, span_of};
 use crate::sink::{Sink, quote};
 
-const EDGE_KEYS: [&str; 19] = [
+const EDGE_KEYS: [&str; 20] = [
     "id",
     "from",
     "to",
@@ -41,6 +41,7 @@ const EDGE_KEYS: [&str; 19] = [
     "label_at",
     "label_offset",
     "reveal",
+    "wrap",
 ];
 
 /// `"e"`, `"e:1/3"`, `"n:+12"`.
@@ -396,6 +397,7 @@ pub(crate) fn edge(
     });
     let label_offset = located_point(sink, table, "label_offset");
     let reveal = table.reveal(sink);
+    let wrap = table.boolean(sink, "wrap");
     if table.get("label").is_none() {
         for key in ["label_at", "label_offset"] {
             if let Some(field) = table.get(key) {
@@ -429,6 +431,7 @@ pub(crate) fn edge(
         decl.label_at = (!is_list).then(|| label_at.clone()).flatten();
         decl.label_offset = (!is_list).then(|| label_offset.clone()).flatten();
         decl.reveal = reveal.clone();
+        decl.wrap = wrap.clone();
         decl
     };
     let check_loop_lane = |sink: &mut Sink, any_loop: bool| {

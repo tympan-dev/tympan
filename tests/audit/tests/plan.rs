@@ -269,6 +269,7 @@ impl Painter<'_> {
             line_height: sub(&entry["line_height"])?,
             // The plan's text is in capitals already.
             uppercase: false,
+            wrap_width: None,
         })
     }
 

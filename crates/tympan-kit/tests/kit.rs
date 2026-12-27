@@ -962,3 +962,33 @@ fn k010_a_text_style_without_a_shape_over_the_builtin_one() {
         assert_eq!(faults, [at(Code::K005, &format!("box.{name}.shape"))]);
     }
 }
+
+#[test]
+fn wrap_width_on_text_roles_is_parsed_or_refused_with_k005() {
+    let base = light();
+    for name in ["title", "box", "note", "group", "edge"] {
+        assert_eq!(base.text_style(name).expect(name).wrap_width, None);
+    }
+
+    let kit = written(
+        "[text.box]\nwrap_width = 168\n[text.edge]\nwrap_width = 136\n[text.title]\nwrap_width = 720\n",
+    )
+    .expect("valid wrap_width");
+    assert_eq!(kit.text.label.wrap_width, Some(168 * U));
+    assert_eq!(kit.text.edge.wrap_width, Some(136 * U));
+    assert_eq!(kit.text.title.wrap_width, Some(720 * U));
+    assert_eq!(kit.text.group.wrap_width, None);
+    // Table text styles do not inherit box wrap_width.
+    assert_eq!(kit.table.head_text.wrap_width, None);
+
+    for bad in [
+        "wrap_width = 0",
+        "wrap_width = -12",
+        "wrap_width = \"wide\"",
+        "wrap_width = true",
+    ] {
+        let found = written(&format!("[text.box]\n{bad}\n")).expect_err(bad);
+        let got: Vec<_> = found.iter().map(summary).collect();
+        assert_eq!(got, [at(Code::K005, "text.box.wrap_width")], "{bad}");
+    }
+}

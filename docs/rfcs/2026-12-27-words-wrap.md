@@ -2,7 +2,7 @@
 rfc: "2026-12-27-words-wrap"
 title: "Words wrap: balanced line breaking by default at a kit measure"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - gemini-carbon
   - fable

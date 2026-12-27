@@ -9,21 +9,43 @@ pub const MAX_SPACES: usize = 48;
 /// See [`MAX_SPACES`].
 pub const MAX_BYTES: usize = 400;
 
+/// The most breaks [`wrap_to`] tries before picking the narrowest of them.
+const MAX_WRAP_BREAKS: usize = 4;
+
 /// The byte offsets of the spaces of `text` where a line may be broken: a single space with a
-/// word on each side and, with `math`, not between dollar signs.
+/// word on each side, not inside paired `` `...` `` code spans on one line, and, with `math`,
+/// not between dollar signs.
 #[must_use]
 pub fn spaces(text: &str, math: bool) -> Vec<usize> {
     let mut out = Vec::new();
-    let (mut inside, mut escaped, mut before) = (false, false, None);
+    let (mut in_math, mut in_code, mut escaped, mut before) = (false, false, false, None);
     let mut rest = text.chars();
     let mut at = 0usize;
     while let Some(c) = rest.next() {
-        if math && c == '$' && !escaped {
-            inside = !inside;
+        if in_code {
+            if c == '`' {
+                in_code = false;
+            }
+            escaped = false;
+        } else if !in_math
+            && c == '`'
+            && !escaped
+            && rest
+                .as_str()
+                .split('\n')
+                .next()
+                .is_some_and(|line| line.contains('`'))
+        {
+            in_code = true;
+            escaped = false;
+        } else {
+            if math && c == '$' && !escaped {
+                in_math = !in_math;
+            }
+            escaped = c == '\\' && !escaped;
         }
-        escaped = c == '\\' && !escaped;
         let word = |c: Option<char>| c.is_some_and(|c| c != ' ' && c != '\n');
-        if c == ' ' && !inside && word(before) && word(rest.clone().next()) {
+        if c == ' ' && !in_math && !in_code && word(before) && word(rest.clone().next()) {
             out.push(at);
         }
         before = Some(c);
@@ -105,8 +127,74 @@ fn measured(
     Some((ends, lines))
 }
 
-/// The spaces for `more` breaks, as [`balanced`] says.
-fn even(ends: &[End], lines: &[Vec<Option<i64>>], more: usize) -> Option<Vec<usize>> {
+/// Breaks `text` at ASCII spaces into the fewest balanced lines (up to 4 breaks) whose widest
+/// line is at most `limit`, or the narrowest of 1 to 4 breaks when none fits.
+///
+/// Leaves `text` unchanged when it is empty, already contains `\n`, has no breakable space,
+/// exceeds [`MAX_SPACES`] or [`MAX_BYTES`], fits `limit` on a single line, or cannot be measured.
+/// Spaces inside `$...$` (when `math` is true) and inside paired `` `...` `` code spans are never
+/// broken.
+pub fn wrap_to(
+    text: &str,
+    math: bool,
+    limit: i32,
+    width: &mut dyn FnMut(&str) -> Option<i32>,
+) -> String {
+    if text.is_empty() || text.contains('\n') || limit <= 0 {
+        return text.to_owned();
+    }
+    let spaces = spaces(text, math);
+    if spaces.is_empty() || spaces.len() > MAX_SPACES || text.len() > MAX_BYTES {
+        return text.to_owned();
+    }
+    let Some(single) = width(text) else {
+        return text.to_owned();
+    };
+    if single <= limit {
+        return text.to_owned();
+    }
+    let mut cached = |part: &str| {
+        if part.len() == text.len() {
+            Some(single)
+        } else {
+            width(part)
+        }
+    };
+    let Some((ends, lines)) = measured(text, &spaces, &mut cached) else {
+        return text.to_owned();
+    };
+    let max_breaks = MAX_WRAP_BREAKS.min(spaces.len());
+    let limit = i64::from(limit);
+    let mut narrowest: Option<(i64, Vec<usize>)> = None;
+    for more in 1..=max_breaks {
+        let Some((widest, at)) = even_widest(&ends, &lines, more) else {
+            break;
+        };
+        if widest <= limit {
+            return apply_breaks(text, &at);
+        }
+        if narrowest.as_ref().is_none_or(|(best, _)| widest < *best) {
+            narrowest = Some((widest, at));
+        }
+    }
+    match narrowest {
+        Some((_, at)) => apply_breaks(text, &at),
+        None => text.to_owned(),
+    }
+}
+
+fn apply_breaks(text: &str, breaks: &[usize]) -> String {
+    let mut bytes = text.as_bytes().to_vec();
+    for &at in breaks {
+        if let Some(byte) = bytes.get_mut(at) {
+            *byte = b'\n';
+        }
+    }
+    String::from_utf8(bytes).unwrap_or_else(|_| text.to_owned())
+}
+
+/// The widest line and break offsets for `more` breaks, as [`balanced`] says.
+fn even_widest(ends: &[End], lines: &[Vec<Option<i64>>], more: usize) -> Option<(i64, Vec<usize>)> {
     let widest = best(ends, lines, more, &|so_far: i64, line| {
         Some(so_far.max(line))
     })?
@@ -115,7 +203,12 @@ fn even(ends: &[End], lines: &[Vec<Option<i64>>], more: usize) -> Option<Vec<usi
         let short = widest.checked_sub(line).filter(|&short| short >= 0)?;
         Some(so_far.saturating_add(short.saturating_mul(short)))
     })?;
-    Some(even.1)
+    Some((widest, even.1))
+}
+
+/// The spaces for `more` breaks, as [`balanced`] says.
+fn even(ends: &[End], lines: &[Vec<Option<i64>>], more: usize) -> Option<Vec<usize>> {
+    even_widest(ends, lines, more).map(|(_, at)| at)
 }
 
 /// The least cost of ending lines so that `more` of the ends taken are not kept ones, and the
@@ -224,5 +317,93 @@ mod tests {
         assert_eq!(broken("one two", false, 2), None);
         assert_eq!(spaces("so $a + b$ is \\$ 5", true), [2, 10, 13, 16]);
         assert_eq!(spaces("$a b$", false), [2]);
+    }
+
+    #[test]
+    fn code_spans_are_never_broken_while_unpaired_or_escaped_backticks_do_not_lock_spaces() {
+        assert_eq!(spaces("accepts `POST /v1/orders` now", false), [7, 25]);
+        assert_eq!(spaces("run `echo $a b` here", true), [3, 15]);
+        assert_eq!(spaces("an \\`escaped a b` span", false), [2, 12, 14, 17]);
+        assert_eq!(spaces("an unpaired `a b c", false), [2, 11, 14, 16]);
+        assert_eq!(spaces("math $a `b c$ d` e", true), [4, 13, 16]);
+    }
+
+    #[test]
+    fn wrap_to_keeps_fitting_lines_and_explicit_breaks() {
+        assert_eq!(wrap_to("short label", false, 11, &mut wide), "short label");
+        assert_eq!(
+            wrap_to("already\nbroken long line", false, 5, &mut |_| {
+                panic!("should not measure text with explicit newline")
+            }),
+            "already\nbroken long line"
+        );
+        assert_eq!(
+            wrap_to("singleword", false, 3, &mut |_| {
+                panic!("should not measure text with no breakable spaces")
+            }),
+            "singleword"
+        );
+        assert_eq!(wrap_to("a b", false, 0, &mut wide), "a b");
+    }
+
+    #[test]
+    fn wrap_to_picks_fewest_balanced_breaks_that_fit_and_falls_back_to_narrowest() {
+        // Fits in 1 break (2 lines of 9 <= 10).
+        assert_eq!(
+            wrap_to("aaaa bbbb cccc dddd", false, 10, &mut wide),
+            "aaaa bbbb\ncccc dddd"
+        );
+        // Needs 2 breaks (3 lines of 5 <= 6).
+        assert_eq!(
+            wrap_to("aa bb cc dd ee ff", false, 6, &mut wide),
+            "aa bb\ncc dd\nee ff"
+        );
+        // Needs 4 breaks (5 lines of 2 <= 3).
+        assert_eq!(
+            wrap_to("aa bb cc dd ee", false, 3, &mut wide),
+            "aa\nbb\ncc\ndd\nee"
+        );
+        // None of 1..=4 fits (long word of width 12 > limit 6): picks narrowest of 1..=4,
+        // and ties keep fewer breaks rather than needlessly splitting the shorter tail.
+        assert_eq!(
+            wrap_to("longcompound a b", false, 6, &mut wide),
+            "longcompound\na b"
+        );
+        // Five 4-letter words with limit 2: none of 1..=4 fits, and 4 breaks (widest 4) is
+        // strictly narrower than 1..=3 breaks (widest 9..14).
+        assert_eq!(
+            wrap_to("aaaa bbbb cccc dddd eeee", false, 2, &mut wide),
+            "aaaa\nbbbb\ncccc\ndddd\neeee"
+        );
+        // Six 2-letter words with limit 2: 2, 3, and 4 breaks all have widest 5, so 2 breaks wins.
+        assert_eq!(
+            wrap_to("aa bb cc dd ee ff", false, 2, &mut wide),
+            "aa bb\ncc dd\nee ff"
+        );
+    }
+
+    #[test]
+    fn wrap_to_respects_math_code_spans_and_bounds() {
+        assert_eq!(
+            wrap_to("value $a + b$ here", true, 10, &mut wide),
+            "value\n$a + b$\nhere"
+        );
+        assert_eq!(
+            wrap_to("send `POST /v1/orders` now", false, 16, &mut wide),
+            "send\n`POST /v1/orders`\nnow"
+        );
+        // Exceeding MAX_SPACES or MAX_BYTES returns unchanged without measuring.
+        let too_many_spaces = "a ".repeat(MAX_SPACES + 1) + "a";
+        assert_eq!(
+            wrap_to(&too_many_spaces, false, 4, &mut |_| panic!("measured")),
+            too_many_spaces
+        );
+        let too_long = "a".repeat(MAX_BYTES) + " a";
+        assert_eq!(
+            wrap_to(&too_long, false, 4, &mut |_| panic!("measured")),
+            too_long
+        );
+        // If measurement fails, returns unchanged.
+        assert_eq!(wrap_to("one two", false, 3, &mut |_| None), "one two");
     }
 }

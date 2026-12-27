@@ -108,6 +108,7 @@ pub fn style(size: i32, line_height: i32) -> TextStyle {
         features: Vec::new(),
         line_height: line_height * U,
         uppercase: false,
+        wrap_width: None,
     }
 }
 
@@ -285,6 +286,7 @@ pub fn parts(rows: &[&str], boxes: Vec<BoxDecl>) -> FigureParts {
         target: None,
         math: false,
         colors: Vec::new(),
+        wrap: None,
     }
 }
 

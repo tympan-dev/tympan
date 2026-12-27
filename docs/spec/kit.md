@@ -138,6 +138,7 @@ for with `text = "<name>"`.
 | `tracking` | length, may be negative | no | 0 | Added after every glyph. Above 0, no optional ligature (`liga`, `clig`) is formed, whatever `features` say |
 | `line_height` | length, above 0 | yes | | Between baselines |
 | `uppercase` | boolean | no | `false` | Set in capitals |
+| `wrap_width` | length, above 0 | no | none | Maximum line width in scene units before automatic balanced wrapping |
 | `features` | array of feature | no | none | OpenType features that depart from the defaults of the shaper; stating a default changes nothing |
 
 ### `[box.<name>]`

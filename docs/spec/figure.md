@@ -62,7 +62,7 @@ count   = digits ;                          (* at least 1 *)
 A **size** is a number of canvas units, a whole number of 1024ths: with decimals, a multiple of
 0.125; at most 65536. A colour *name* is a role of the kit (`blue`, `iris`, `jade`, `orange`,
 `red`, `green`, `pink`, `cyan`, `slate`) or a name of `[colors]`; a value such as `"#FF6600"`
-is never written at a `color` (S005). A label breaks at `\n`; nothing wraps.
+is never written at a `color` (S005). A label breaks at `\n`; where the kit states `wrap_width` for its text role, a single-line label wider than that wraps into balanced lines unless `wrap = false`.
 
 ## `[figure]`
 
@@ -73,6 +73,7 @@ is never written at a `color` (S005). A label breaks at `\n`; nothing wraps.
 | `theme` | name | `"light"` | A theme of the kit; `--theme` comes first |
 | `kit` | path or `"tympan"` | `"tympan"` | [Which kit draws a figure](kit.md#which-kit-draws-a-figure) |
 | `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
+| `wrap` | true or false | true | Automatically wrap long single-line labels at the kit's `wrap_width` |
 | `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's; a chart is made to fit by its `size`. On paper and on a screen alike, a line of math counts at the size of its words: scripts are not counted |
 
 Without `width_px` the screen page is 830 pixels wide. For type size a narrower canvas counts at
@@ -151,6 +152,7 @@ Write `label = ""` for no words. A table keeps its id as written for its default
 | `align` | `"start"`, `"center"`, `"end"`, `"stretch"`, or `[x, y]` of them | fills the column, level in its row | Where it stands in its cells |
 | `offset` | `[x, y]` | `[0, 0]` | Moves the box, what it holds and the lines that end on it |
 | `reveal` | whole number 1 to 64 | 1, or what holds it says | The first [frame](#frames) it is in |
+| `wrap` | true or false | `[figure].wrap` | Automatically wrap this box's `label` and `note`; overrides `[figure].wrap` |
 
 Diamonds, and likewise ovals, that stand alone in cells of one column take **one height**, the
 lowest of theirs, each growing wider instead; where one would then be more than a quarter wider
@@ -261,6 +263,7 @@ from 0, is in a finding's `path` (for a list of ends, `edge[n].to[i]` or `edge[n
 | `label_at` | whole number from 1 | chosen | The leg of the route that carries the label |
 | `label_offset` | `[x, y]` | `[0, 0]` | Moves the label alone |
 | `reveal` | whole number 1 to 64 | the later of its ends' | The first [frame](#frames) it is in |
+| `wrap` | true or false | `[figure].wrap` | Automatically wrap this edge's `label`, `from_label` and `to_label`; overrides `[figure].wrap` |
 
 `label_at` and `label_offset` need a `label`. A head is `none`, `triangle`, `open`,
 `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`, `cf-one`,
@@ -577,7 +580,7 @@ calls and replies, is in [the sequence RFC](../rfcs/2026-12-23-sequence.md). Wha
 | `steps` | string | required | One step to a line, at most 400 |
 
 A participant needs no table. `[box.<id>]` of a participant takes `label`, `note`, `color`,
-`shape` and `symbol`. Without `label`, a lifeline shows its id as written, even with a table:
+`shape`, `symbol` and `wrap`. Without `label`, a lifeline shows its id as written, even with a table:
 `rain_gauge` stays “rain_gauge”.
 
 ## Compatibility

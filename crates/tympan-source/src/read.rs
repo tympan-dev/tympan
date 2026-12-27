@@ -203,6 +203,23 @@ impl<'a, 'i> Table<'a, 'i> {
         Some(Located::new(text.to_owned(), field.node.span, field.path))
     }
 
+    /// The optional boolean under `key`, located.
+    pub(crate) fn boolean(&self, sink: &mut Sink, key: &str) -> Option<Located<bool>> {
+        let field = self.get(key)?;
+        match field.node.value {
+            DeValue::Boolean(value) => Some(Located::new(*value, field.node.span, field.path)),
+            DeValue::String(_)
+            | DeValue::Integer(_)
+            | DeValue::Float(_)
+            | DeValue::Datetime(_)
+            | DeValue::Array(_)
+            | DeValue::Table(_) => {
+                self.wrong_type(sink, &field, "true or false");
+                None
+            }
+        }
+    }
+
     /// A name matching `[a-z][a-z0-9_-]*`.
     pub(crate) fn name(&self, sink: &mut Sink, field: &Field<'a, 'i>) -> Option<Located<Name>> {
         let text = self.text(sink, field)?;

@@ -29,7 +29,7 @@ const GRID_KEYS: [&str; 7] = [
     "row_gap",
     "padding",
 ];
-const FIGURE_KEYS: [&str; 7] = [
+const FIGURE_KEYS: [&str; 8] = [
     "title",
     "alt",
     "kit",
@@ -37,8 +37,9 @@ const FIGURE_KEYS: [&str; 7] = [
     "target",
     "math",
     "edge_color",
+    "wrap",
 ];
-const BOX_KEYS: [&str; 17] = [
+const BOX_KEYS: [&str; 18] = [
     "label",
     "table",
     "note",
@@ -55,6 +56,7 @@ const BOX_KEYS: [&str; 17] = [
     "align",
     "offset",
     "reveal",
+    "wrap",
     "heading",
 ];
 
@@ -481,6 +483,7 @@ pub(crate) fn declared(
     decl.align = alignment(sink, table);
     decl.offset = located_point(sink, table, "offset");
     decl.reveal = table.reveal(sink);
+    decl.wrap = table.boolean(sink, "wrap");
 
     let picture = table.get("areas").and_then(|field| {
         areas::read(

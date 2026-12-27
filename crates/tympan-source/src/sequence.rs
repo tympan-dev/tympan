@@ -29,7 +29,7 @@ pub const MAX_STEPS: usize = 400;
 pub const MAX_NESTING: usize = 4;
 
 /// The keys of a participant's table: those of a box that mean something on a lifeline.
-const PARTICIPANT_KEYS: [&str; 5] = ["label", "note", "color", "shape", "symbol"];
+const PARTICIPANT_KEYS: [&str; 6] = ["label", "note", "color", "shape", "symbol", "wrap"];
 
 /// The findings and the repairs of one reading.
 pub(crate) struct Found {
@@ -244,6 +244,7 @@ fn participant(sink: &mut Sink, node: Node<'_, '_>, path: String, mut decl: BoxD
     decl.note = table.string(sink, "note");
     decl.symbol = table.optional_name(sink, "symbol");
     decl.color = table.color(sink);
+    decl.wrap = table.boolean(sink, "wrap");
     boxes::shape(sink, &table, &mut decl);
     if decl.asks_words()
         && let Some(field) = table.get("shape")

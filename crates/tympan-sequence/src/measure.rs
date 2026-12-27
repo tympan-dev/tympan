@@ -1,5 +1,8 @@
 //! The words and the boxes, measured.
 
+use std::borrow::Cow;
+
+use tympan_model::breaks;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{BoxDecl, Figure};
 use tympan_model::geom::Rect;
@@ -25,6 +28,23 @@ pub(crate) struct Words {
     /// The widest line.
     pub width: i32,
     pub height: i32,
+}
+
+fn wrapped<'a>(
+    text: &'a str,
+    math: bool,
+    limit: Option<i32>,
+    style: &TextStyle,
+    measure: &dyn Measure,
+) -> Cow<'a, str> {
+    let Some(limit) = limit else {
+        return Cow::Borrowed(text);
+    };
+    if text.is_empty() || text.contains('\n') {
+        return Cow::Borrowed(text);
+    }
+    let mut line_width = |line: &str| measure.shape(line, style).ok().map(|l| l.advance);
+    Cow::Owned(breaks::wrap_to(text, math, limit, &mut line_width))
 }
 
 impl Words {
@@ -163,8 +183,14 @@ fn head<'a>(
         None => None,
     };
     let item = ItemRef::Box(name.clone());
-    let mut set =
-        |text: &Located<String>, style: &TextStyle| match Words::of(&text.value, style, measure) {
+    let box_wraps = decl
+        .wrap
+        .as_ref()
+        .map_or_else(|| figure.wraps(), |w| w.value);
+    let mut set = |text: &Located<String>, style: &TextStyle| {
+        let limit = box_wraps.then_some(style.wrap_width).flatten();
+        let text_value = wrapped(&text.value, figure.math, limit, style, measure);
+        match Words::of(text_value.as_ref(), style, measure) {
             Ok(words) => Some(words),
             Err(error) => {
                 found.push(text_fault(
@@ -177,7 +203,8 @@ fn head<'a>(
                 ));
                 None
             }
-        };
+        }
+    };
     let label = set(&decl.label, &kit.text.label)?;
     let note = match &decl.note {
         Some(note) => set(note, &kit.text.note)?,
@@ -252,14 +279,21 @@ pub(crate) fn measure<'a>(
         height: 0,
     };
     let title = match &figure.title {
-        Some(t) => match Words::of(&t.value, &kit.text.title, measure) {
-            Ok(words) => words,
-            Err(error) => {
-                let item = ItemRef::Figure;
-                found.push(text_fault(figure, &item, &t.path, t.span, &t.value, error));
-                none()
+        Some(t) => {
+            let limit = figure
+                .wraps()
+                .then_some(kit.text.title.wrap_width)
+                .flatten();
+            let text = wrapped(&t.value, figure.math, limit, &kit.text.title, measure);
+            match Words::of(text.as_ref(), &kit.text.title, measure) {
+                Ok(words) => words,
+                Err(error) => {
+                    let item = ItemRef::Figure;
+                    found.push(text_fault(figure, &item, &t.path, t.span, &t.value, error));
+                    none()
+                }
             }
-        },
+        }
         None => none(),
     };
     let heads: Vec<Head<'a>> = sequence
@@ -280,7 +314,11 @@ pub(crate) fn measure<'a>(
             }
         };
         let (said, kind) = match &step.kind {
-            StepKind::Message(message) => (set(&message.words, &kit.text.edge), None),
+            StepKind::Message(message) => {
+                let limit = figure.wraps().then_some(kit.text.edge.wrap_width).flatten();
+                let text = wrapped(&message.words, figure.math, limit, &kit.text.edge, measure);
+                (set(text.as_ref(), &kit.text.edge), None)
+            }
             StepKind::Open { group, words } => (
                 set(words, &kit.text.edge),
                 set(group.word(), &kit.text.group),

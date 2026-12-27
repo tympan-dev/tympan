@@ -2,11 +2,13 @@
 //! from the innermost out and place them from the outermost in. Arranging again with a larger
 //! [`Demand`] reshapes no text.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
 use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
+use tympan_model::breaks;
 use tympan_model::cloud;
 use tympan_model::diag::{Code, Diagnostic, Measurements, Units};
 use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, KeyDecl, TrackSpec};
@@ -247,12 +249,21 @@ impl<'a> Measured<'a> {
         }
 
         let title = figure.title.as_ref().and_then(|title| {
-            let text = Some((title.value.as_str(), &kit.text.title));
-            Caption::shape(text, None, Flush::Left, measure)
-                .map_err(|(_, error)| {
-                    found.push(text_fault(figure, &ItemRef::Figure, title, error));
-                })
-                .ok()
+            let limit = figure
+                .wraps()
+                .then_some(kit.text.title.wrap_width)
+                .flatten();
+            let text = wrapped(&title.value, figure.math, limit, &kit.text.title, measure);
+            Caption::shape(
+                Some((text.as_ref(), &kit.text.title)),
+                None,
+                Flush::Left,
+                measure,
+            )
+            .map_err(|(_, error)| {
+                found.push(text_fault(figure, &ItemRef::Figure, title, error));
+            })
+            .ok()
         });
 
         let mut boxes = BTreeMap::new();
@@ -1247,8 +1258,14 @@ fn edge_labels(
             None => Some(&kit.text.edge),
         };
         let Some(style) = style else { continue };
+        let edge_wraps = edge
+            .wrap
+            .as_ref()
+            .map_or_else(|| figure.wraps(), |w| w.value);
+        let limit = edge_wraps.then_some(style.wrap_width).flatten();
         for (end, label) in texts {
-            match Text::shape(&label.value, style, measure) {
+            let text = wrapped(&label.value, figure.math, limit, style, measure);
+            match Text::shape(text.as_ref(), style, measure) {
                 Ok(text) => {
                     match end {
                         None => labels.insert(number, text),
@@ -1508,11 +1525,67 @@ fn measured_box<'a>(
         }) => Flush::Right,
         _ => Flush::Left,
     };
-    let label = Some((decl.label.value.as_str(), text));
-    let note = decl
-        .note
-        .as_ref()
-        .map(|n| (n.value.as_str(), &kit.text.note));
+    let size = |from: i32, to: i32| sub(i64::from(to), i64::from(from)).max(0);
+    let symbol_width = symbol.map_or(0, |s| size(s.bounds.x0, s.bounds.x1));
+    let symbol_height = symbol.map_or(0, |s| size(s.bounds.y0, s.bounds.y1));
+    let has_words =
+        !decl.label.value.is_empty() || decl.note.as_ref().is_some_and(|n| !n.value.is_empty());
+    // The model gives no symbol spacing: half the side padding reads as one group. A kit with
+    // little or none still parts a symbol from its words.
+    let symbol_gap = if symbol.is_some() && has_words {
+        half(i64::from(style.padding.left).max(0)).max(LEAST_SYMBOL_GAP)
+    } else {
+        0
+    };
+    let box_wraps = decl.table.is_none()
+        && decl
+            .wrap
+            .as_ref()
+            .map_or_else(|| figure.wraps(), |w| w.value);
+    let fixed_room = decl.width.as_ref().map(|w| {
+        let box_width = floor_whole(i64::from(w.value).max(0));
+        let inset = Sides::new(style.padding, style.stroke).across();
+        to_i32(sub(box_width, add(inset, add(symbol_width, symbol_gap))).max(0))
+    });
+    let footnote = words
+        && decl
+            .text
+            .as_ref()
+            .is_some_and(|t| t.value.as_str() == "note")
+        && decl.width.is_none()
+        && kit.text.note.wrap_width.is_some();
+    let measure_for = |role: Option<i32>| -> Option<i32> {
+        if !box_wraps {
+            return None;
+        }
+        let base = if footnote {
+            Some(TEXT_NOTE_WRAP_WIDTH)
+        } else {
+            role
+        }?;
+        Some(match fixed_room {
+            Some(room) if room < base => room,
+            _ => base,
+        })
+    };
+    let label_text = wrapped(
+        &decl.label.value,
+        figure.math,
+        measure_for(text.wrap_width),
+        text,
+        measure,
+    );
+    let note_text = decl.note.as_ref().map(|n| {
+        wrapped(
+            &n.value,
+            figure.math,
+            measure_for(kit.text.note.wrap_width),
+            &kit.text.note,
+            measure,
+        )
+    });
+    let label = Some((label_text.as_ref(), text));
+    let note = note_text.as_deref().map(|n| (n, &kit.text.note));
     let caption = match Caption::shape(label, note, flush, measure) {
         Ok(caption) => caption,
         Err((in_note, error)) => {
@@ -1533,16 +1606,6 @@ fn measured_box<'a>(
         None => None,
     };
 
-    let size = |from: i32, to: i32| sub(i64::from(to), i64::from(from)).max(0);
-    let symbol_width = symbol.map_or(0, |s| size(s.bounds.x0, s.bounds.x1));
-    let symbol_height = symbol.map_or(0, |s| size(s.bounds.y0, s.bounds.y1));
-    // The model gives no symbol spacing: half the side padding reads as one group. A kit with
-    // little or none still parts a symbol from its words.
-    let symbol_gap = if symbol.is_some() && !caption.is_empty() {
-        half(i64::from(style.padding.left).max(0)).max(LEAST_SYMBOL_GAP)
-    } else {
-        0
-    };
     Some(MeasuredBox {
         decl,
         style,
@@ -1556,6 +1619,27 @@ fn measured_box<'a>(
         table,
         chart_content: None,
     })
+}
+
+/// Wrap measure for a `shape = "text"` box with `text = "note"` and no stated `width`, in
+/// sub-units (560 scene units).
+const TEXT_NOTE_WRAP_WIDTH: i32 = 560 * SUBUNITS_PER_UNIT;
+
+fn wrapped<'a>(
+    text: &'a str,
+    math: bool,
+    limit: Option<i32>,
+    style: &TextStyle,
+    measure: &dyn Measure,
+) -> Cow<'a, str> {
+    let Some(limit) = limit else {
+        return Cow::Borrowed(text);
+    };
+    if text.is_empty() || text.contains('\n') {
+        return Cow::Borrowed(text);
+    }
+    let mut line_width = |line: &str| measure.shape(line, style).ok().map(|l| l.advance);
+    Cow::Owned(breaks::wrap_to(text, math, limit, &mut line_width))
 }
 
 pub(crate) fn text_fault(

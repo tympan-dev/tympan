@@ -445,6 +445,7 @@ fn text_style(faults: &mut Faults, node: Node<'_>, fonts: &Fonts) -> Option<Text
             "features",
             "line_height",
             "uppercase",
+            "wrap_width",
         ],
     );
     let font = node.text(faults, "font").and_then(|name| {
@@ -480,6 +481,10 @@ fn text_style(faults: &mut Faults, node: Node<'_>, fonts: &Fonts) -> Option<Text
     let tracking = node.length_or(faults, "tracking", i64::MIN, 0);
     let line_height = node.length(faults, "line_height", 1);
     let uppercase = node.flag(faults, "uppercase");
+    let wrap_width = match node.table.get("wrap_width") {
+        None => Some(None),
+        Some(_) => node.length(faults, "wrap_width", 1).map(Some),
+    };
     let mut features = Vec::new();
     let mut features_ok = true;
     match node.table.get("features") {
@@ -513,6 +518,7 @@ fn text_style(faults: &mut Faults, node: Node<'_>, fonts: &Fonts) -> Option<Text
         features: features_ok.then_some(features)?,
         line_height: line_height?,
         uppercase,
+        wrap_width: wrap_width?,
     })
 }
 

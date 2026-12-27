@@ -98,6 +98,10 @@
           "uppercase": {
             "type": "boolean"
           },
+          "wrap_width": {
+            "description": "Scene units, above 0, a multiple of 0.125",
+            "type": "number"
+          },
           "features": {
             "type": "array",
             "items": {

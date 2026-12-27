@@ -348,3 +348,78 @@ fn a_faulty_grid_does_not_hide_an_unplaced_box_or_invent_one() {
     let found = parse("f", dots.as_bytes()).expect_err("unplaced");
     assert_eq!(found[0].code().to_string(), "S010");
 }
+
+#[test]
+fn wrap_flag_is_parsed_on_figure_box_edge_sequence_and_timeline() {
+    let f = figure(
+        r#"
+[figure]
+areas = "a b"
+wrap = false
+
+[box.a]
+label = "A"
+wrap = true
+
+[box.b]
+label = "B"
+
+[[edge]]
+from = "a"
+to = "b"
+label = "go"
+wrap = false
+"#,
+    );
+    assert_eq!(f.wrap.as_ref().map(|w| w.value), Some(false));
+    assert!(!f.wraps());
+    assert_eq!(f.boxes[0].wrap.as_ref().map(|w| w.value), Some(true));
+    assert_eq!(f.boxes[1].wrap, None);
+    assert_eq!(f.edges[0].wrap.as_ref().map(|w| w.value), Some(false));
+
+    // Sequence figure & participant wrap flags.
+    let seq = figure(
+        r#"
+[figure]
+title = "Order"
+wrap = false
+
+[box.a]
+label = "Client desk"
+wrap = true
+
+[sequence]
+lifelines = ["a", "b"]
+steps = "a -> b: hello"
+"#,
+    );
+    assert_eq!(seq.wrap.as_ref().map(|w| w.value), Some(false));
+    let participants = &seq.sequence().expect("sequence").participants;
+    assert_eq!(participants[0].wrap.as_ref().map(|w| w.value), Some(true));
+    assert_eq!(participants[1].wrap, None);
+
+    // Timeline figure wrap flag.
+    let tl = figure(
+        r#"
+[figure]
+title = "Schedule"
+wrap = false
+
+[chart.plan]
+kind = "timeline"
+lanes = ["Shop"]
+spans = [{ lane = "Shop", label = "Prep", from = "2027-01-01", to = "2027-01-10" }]
+"#,
+    );
+    assert_eq!(tl.wrap.as_ref().map(|w| w.value), Some(false));
+
+    // Wrong type for wrap is S004.
+    for bad in [
+        "[figure]\nareas = \"a\"\nwrap = \"no\"\n[box.a]\nlabel = \"A\"\n",
+        "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"A\"\nwrap = 1\n",
+        "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nwrap = \"yes\"\n",
+    ] {
+        let errs = parse("f", bad.as_bytes()).expect_err("wrong type");
+        assert_eq!(errs[0].code().to_string(), "S004", "{errs:#?}");
+    }
+}

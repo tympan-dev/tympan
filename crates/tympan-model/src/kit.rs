@@ -87,6 +87,8 @@ pub struct TextStyle {
     pub line_height: i32,
     /// Set in capitals.
     pub uppercase: bool,
+    /// Maximum line width in sub-units before automatic balanced wrapping; absent, no wrapping.
+    pub wrap_width: Option<i32>,
 }
 
 /// The text roles every kit has ([source and kit RFC, "A kit"]).
@@ -280,6 +282,7 @@ impl TableStyle {
         let units = |n: i32| n.saturating_mul(1024);
         let set = |role: &TextStyle, size: i32| TextStyle {
             size: units(size),
+            wrap_width: None,
             ..role.clone()
         };
         let pair = units(2);

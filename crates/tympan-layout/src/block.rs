@@ -445,6 +445,7 @@ mod air_tests {
             features: Vec::new(),
             line_height: EM,
             uppercase: false,
+            wrap_width: None,
         };
         let texts = (Some(("a", &style)), Some((note, &style)));
         let made = Caption::shape(texts.0, texts.1, Flush::Left, &Tall).expect("shaped");
@@ -468,6 +469,7 @@ mod air_tests {
             features: Vec::new(),
             line_height: EM,
             uppercase: false,
+            wrap_width: None,
         };
         let texts = (Some(("a", &style)), Some((note, &style)));
         Caption::shape(texts.0, texts.1, Flush::Left, &Tall).expect("shaped")

@@ -213,6 +213,7 @@ fn figure() -> Figure {
         target: None,
         math: false,
         colors: Vec::new(),
+        wrap: None,
     })
     .unwrap()
 }

@@ -328,6 +328,7 @@ pub(crate) fn figure(
             parts.theme = table.string(&mut sink, "theme");
             parts.edge_color = boxes::edge_color(&mut sink, &table);
             parts.math = crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
+            parts.wrap = table.boolean(&mut sink, "wrap");
             let areas_field = if table.get("areas").is_none() && chart_count > 1 {
                 let example: Vec<&str> = chart_names.iter().map(Name::as_str).collect();
                 let example = if example.is_empty() {
@@ -732,6 +733,7 @@ fn blank(source: &str, file: &str) -> Option<FigureParts> {
         target: None,
         math: false,
         colors: Vec::new(),
+        wrap: None,
     })
 }
 
@@ -905,7 +907,7 @@ pub(crate) fn plain_figure(sink: &mut Sink, parts: &mut FigureParts, node: Optio
         return;
     };
     let table = Table::new(table, "figure".to_owned(), None, figure.span);
-    let keys = ["title", "alt", "kit", "theme", "math", "target"];
+    let keys = ["title", "alt", "kit", "theme", "math", "target", "wrap"];
     table.known_keys(sink, &keys, |key, _| {
         (key == "areas").then(|| ": this figure has no grid; take `areas` out.".to_owned())
     });
@@ -914,6 +916,7 @@ pub(crate) fn plain_figure(sink: &mut Sink, parts: &mut FigureParts, node: Optio
     parts.kit = table.string(sink, "kit");
     parts.theme = table.string(sink, "theme");
     parts.math = crate::chart::flag(sink, &table, "math").unwrap_or(false);
+    parts.wrap = table.boolean(sink, "wrap");
     page(sink, parts, &table);
 }
 
@@ -956,7 +959,7 @@ fn chart_figure(
         Some((_, _, figure)) => match figure.value.as_table() {
             Some(table) => {
                 let table = Table::new(table, "figure".to_owned(), None, figure.span);
-                let keys = ["title", "alt", "kit", "theme", "math", "target"];
+                let keys = ["title", "alt", "kit", "theme", "math", "target", "wrap"];
                 table.known_keys(&mut sink, &keys, |key, _| {
                     (key == "areas").then(|| {
                         ": a figure that is one chart has no grid yet; take `areas` out.".to_owned()
@@ -967,6 +970,7 @@ fn chart_figure(
                 parts.kit = table.string(&mut sink, "kit");
                 parts.theme = table.string(&mut sink, "theme");
                 parts.math = crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
+                parts.wrap = table.boolean(&mut sink, "wrap");
                 page(&mut sink, &mut parts, &table);
             }
             None => sink.error(Code::S004, None, Some("figure"), figure.span, || {
