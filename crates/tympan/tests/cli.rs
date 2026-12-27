@@ -236,7 +236,12 @@ fn explain_version_geometry_and_text() {
          contrast, light: text on a fill 5.34 to 1 at the least ('swaps.note'; needs 4.5), \
          text on the paper 16.48 to 1 ('figure.title'; needs 3)\n\
          contrast, dark: text on a fill 6.52 to 1 at the least ('gardeners.note'; needs 4.5), \
-         text on the paper 15.98 to 1 ('figure.title'; needs 3)\n"
+         text on the paper 15.98 to 1 ('figure.title'; needs 3)\n\
+         reading:\n\
+         \x20\x20row 1, left to right: Seed swaps, Drying and sorting, Seed vault (spans 2 rows)\n\
+         \x20\x20row 2, left to right: Gardeners, Lending desk\n\
+         \x20\x20Seed vault holds: Vegetables, Flowers\n\
+         \x20\x20alone: Seed swaps, Drying and sorting, Gardeners, Lending desk, Vegetables, Flowers\n"
     );
 }
 
@@ -983,4 +988,106 @@ fn render_frames_of_one_frame_and_of_none() {
     let (status, out) = ran("render f.toml -o c.png --frames");
     assert!(status == 2 && out.contains("S018"), "{out}");
     assert_eq!(written(), ["a.1.png", "c.2.png", "f.toml", "p.toml"]);
+}
+
+#[test]
+fn reading_text_matches_fixtures_and_respects_twelve_line_cap() {
+    let reading_block = |path: &str| {
+        let out = text(&root(), &["check", path, "--format", "text"]);
+        let (_, rest) = out.split_once("reading:\n").expect(&out);
+        let lines: Vec<&str> = rest
+            .lines()
+            .take_while(|line| line.starts_with("  "))
+            .collect();
+        lines.join("\n")
+    };
+
+    let print = reading_block("crates/tympan-engine/tests/fixtures/reading-print.toml");
+    assert_eq!(
+        print,
+        "  row 1, left to right: Orders, Proof, Press\n\
+         \x20\x20row 2: Paper, under Press\n\
+         \x20\x20Orders -> Proof \"files\", straight\n\
+         \x20\x20Proof -> Press, straight\n\
+         \x20\x20Paper -> Press, straight up\n\
+         \x20\x20Proof -> Orders \"needs changes\", round below\n\
+         \x20\x202 of 4 lines run right or down; 0 cross"
+    );
+
+    let rev = reading_block("crates/tympan-engine/tests/fixtures/reading-print-reversed.toml");
+    assert_eq!(
+        rev,
+        "  row 1, left to right: Orders, Proof, Press\n\
+         \x20\x20row 2: Paper, under Press\n\
+         \x20\x20Orders -> Proof \"files\", straight\n\
+         \x20\x20Proof -> Press, straight\n\
+         \x20\x20Paper -> Press, straight up\n\
+         \x20\x20Orders -> Proof \"needs changes\", round below\n\
+         \x20\x203 of 4 lines run right or down; 0 cross"
+    );
+
+    let container = reading_block("crates/tympan-engine/tests/fixtures/reading-container.toml");
+    assert!(
+        container.contains("  Bee yard holds: Hives, Full frames"),
+        "{container}"
+    );
+    assert!(
+        container.contains("  row 1, left to right: Bee yard, Honey shed"),
+        "{container}"
+    );
+
+    let thirty = reading_block("crates/tympan-engine/tests/fixtures/reading-30-lines.toml");
+    let count = thirty.lines().count();
+    assert!(
+        count <= 12,
+        "reading exceeded 12 lines ({count}):\n{thirty}"
+    );
+    assert!(
+        thirty.contains("30 lines;") && thirty.contains("--format json lists them"),
+        "{thirty}"
+    );
+}
+
+#[test]
+fn timeline_check_before_reports_self_moved_and_unnamed_changes() {
+    let base = "crates/tympan-engine/tests/fixtures/timeline-before-base.toml";
+    let moved = "crates/tympan-engine/tests/fixtures/timeline-before-moved.toml";
+    let added = "crates/tympan-engine/tests/fixtures/timeline-before-added-removed.toml";
+
+    let self_out = text(
+        &root(),
+        &["check", base, "--before", base, "--format", "text"],
+    );
+    assert!(
+        self_out.contains("reading:\n  timeline; lanes: Bakers, Fitters, Shop;"),
+        "{self_out}"
+    );
+    assert!(
+        self_out.contains(&format!("no changes against {base}")),
+        "{self_out}"
+    );
+
+    let moved_out = text(
+        &root(),
+        &["check", moved, "--before", base, "--format", "text"],
+    );
+    assert!(
+        moved_out.contains("second: to 2027-03-12 -> 2027-03-19"),
+        "{moved_out}"
+    );
+    assert!(
+        moved_out.contains("(matched by lane, label and order)"),
+        "{moved_out}"
+    );
+
+    let added_out = text(
+        &root(),
+        &["check", added, "--before", base, "--format", "text"],
+    );
+    assert!(added_out.contains("new items: clean"), "{added_out}");
+    assert!(added_out.contains("items gone: first"), "{added_out}");
+    assert!(
+        added_out.contains("matched without id (by lane, label and order):"),
+        "{added_out}"
+    );
 }

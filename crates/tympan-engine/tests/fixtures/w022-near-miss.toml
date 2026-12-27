@@ -1,0 +1,52 @@
+[figure]
+areas = """
+till  safe
+desk  vault
+gate  store
+"""
+
+[box.till]
+label = "Till"
+
+[box.safe]
+label = "Safe"
+
+[box.desk]
+label = "Desk"
+
+[box.vault]
+label = "Vault"
+
+[box.gate]
+label = "Gate"
+
+[box.store]
+label = "Store"
+
+[[edge]]
+from = "till"
+to = "safe"
+label = "cash"
+
+[[edge]]
+from = "till"
+to = "safe"
+label = "receipts"
+
+[[edge]]
+from = "desk"
+to = "vault"
+
+[[edge]]
+from = "desk"
+to = "vault"
+to_head = "open"
+
+[[edge]]
+from = "gate"
+to = "store"
+
+[[edge]]
+from = "gate"
+to = "store"
+style = "dashed"

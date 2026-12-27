@@ -30,7 +30,8 @@ pub(crate) const UNENCODABLE: &str = r#"{
       "fixes": []
     }
   ],
-  "artifacts": []
+  "artifacts": [],
+  "reading": null
 }
 "#;
 

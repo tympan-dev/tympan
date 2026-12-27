@@ -1,0 +1,30 @@
+[figure]
+areas = """
+intake  proof  press
+.       .      paper
+"""
+
+[box]
+intake = { label = "Orders" }
+proof = { label = "Proof" }
+press = { label = "Press" }
+paper = { label = "Paper", symbol = "store" }
+
+[[edge]]
+from = "intake"
+to = "proof"
+label = "files"
+
+[[edge]]
+from = "proof"
+to = "press"
+
+[[edge]]
+from = "paper"
+to = "press"
+
+[[edge]]
+from = "intake"
+to = "proof"
+label = "needs changes"
+lane = "below"

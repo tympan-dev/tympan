@@ -5,16 +5,17 @@
 //! [diagnostics RFC, "What changed since an earlier version"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#what-changed-since-an-earlier-version
 
 mod chart;
+mod timeline;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_kernel::{Rect, admit, crossings};
 use tympan_model::diag::{
     Bounds, ChangedRoute, Changes, ChartChanges, Moved, Resize, Resized, RouteChange, Size,
-    SourceChange, Units,
+    SourceChange, TimelineChanges, Units,
 };
 use tympan_model::figure::{Figure, Grid};
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{ChartPart, ItemRef, Name};
 use tympan_model::placed::Placed;
 
 /// One version of the figure, placed.
@@ -364,8 +365,8 @@ fn passes(p: [Units; 2], q: [Units; 2], r: Rect) -> Option<(bool, i32)> {
     }
 }
 
-/// The boxes of both versions by name, earlier and later.
-type Both = Vec<(Name, Rect, Rect)>;
+/// The boxes or timeline items of both versions by name, earlier and later.
+type Both = Vec<(String, Rect, Rect)>;
 
 /// The inner legs that now run past the other side of a box.
 fn flips(before: &[[Units; 2]], after: &[[Units; 2]], boxes: &Both) -> Vec<String> {
@@ -410,7 +411,7 @@ fn flips(before: &[[Units; 2]], after: &[[Units; 2]], boxes: &Both) -> Vec<Strin
 fn route_change(
     before: &[[Units; 2]],
     after: &[[Units; 2]],
-    ends: [(&Name, Rect, Rect); 2],
+    ends: [(&str, Rect, Rect); 2],
     boxes: &Both,
 ) -> (RouteChange, Vec<String>) {
     let mut notes = Vec::new();
@@ -465,6 +466,8 @@ struct Comparer<'a> {
     unmoved: usize,
     /// For two versions of a chart.
     chart: Option<(chart::Matched, ChartChanges)>,
+    /// For two versions of a timeline.
+    timeline: Option<(timeline::Matched, TimelineChanges)>,
     source: &'a [SourceChange],
 }
 
@@ -489,8 +492,16 @@ impl Comparer<'_> {
             ItemRef::EdgeMark(n) => edge(n, ItemRef::EdgeMark),
             ItemRef::EndLabel(n, false) => edge(n, |j| ItemRef::EndLabel(j, false)),
             ItemRef::EndLabel(n, true) => edge(n, |j| ItemRef::EndLabel(j, true)),
+            ItemRef::Box(name) => {
+                if let (Some(was), Some(is)) =
+                    (self.old.figure.timeline(), self.new.figure.timeline())
+                    && *name == was.name.value
+                {
+                    return Thing::Item(ItemRef::Box(is.name.value.clone()));
+                }
+                Thing::Item(item.clone())
+            }
             ItemRef::Figure
-            | ItemRef::Box(_)
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
             | ItemRef::Row(..)
@@ -500,6 +511,14 @@ impl Comparer<'_> {
                 |&j| Thing::Item(ItemRef::Step(j)),
             ),
             ItemRef::Chart(name, part) => {
+                if let (Some((matched, _)), Some(now)) =
+                    (&self.timeline, self.new.figure.timeline())
+                {
+                    return match matched.part(*part) {
+                        Some(part) => Thing::Item(ItemRef::Chart(now.name.value.clone(), part)),
+                        None => Thing::Gone(ItemRef::Chart(name.clone(), *part)),
+                    };
+                }
                 let as_now = self.chart.as_ref().and_then(|(m, _)| m.part(*part));
                 let now = self.new.figure.chart().map(|c| c.name.value.clone());
                 match (now, as_now) {
@@ -512,6 +531,23 @@ impl Comparer<'_> {
 
     /// Whether the source changes speak of `item`.
     fn speaks(&self, item: &ItemRef) -> bool {
+        if let (Some((_, data)), Some(now)) = (&self.timeline, self.new.figure.timeline()) {
+            return match item {
+                ItemRef::Chart(_, part) => timeline::named(self.source, data, now, *part),
+                ItemRef::Edge(n) | ItemRef::EdgeMark(n) => {
+                    timeline::arrow_named(self.source, data, now, *n)
+                }
+                ItemRef::Figure
+                | ItemRef::Box(_)
+                | ItemRef::BoxLabel(_)
+                | ItemRef::BoxNote(_)
+                | ItemRef::Row(..)
+                | ItemRef::EdgeLabel(_)
+                | ItemRef::EndLabel(..)
+                | ItemRef::Step(_)
+                | ItemRef::Sequence => self.spoken.of(item),
+            };
+        }
         match (item, &self.chart, self.new.figure.chart()) {
             (ItemRef::Chart(_, part), Some((_, data)), Some(now)) => {
                 chart::named(self.source, data, now, *part)
@@ -560,6 +596,25 @@ impl Comparer<'_> {
                 }
                 continue;
             }
+            // A timeline item's own label goes with its bar/diamond when it moves the same way.
+            if let ItemRef::Chart(name, ChartPart::ItemLabel(n)) = item {
+                let of = Thing::Item(ItemRef::Chart(name.clone(), ChartPart::Item(*n)));
+                if let (Some(&a), Some(&b)) = (before.get(&of), after.get(&of))
+                    && let Some(went) = displaced(a, b)
+                {
+                    match displaced(old, *rect) {
+                        Some(by) if by == went => continue,
+                        Some(by) => {
+                            self.groups.add(named, by, self.id(thing));
+                            continue;
+                        }
+                        None => {
+                            self.resized(item, old, *rect);
+                            continue;
+                        }
+                    }
+                }
+            }
             match displaced(old, *rect) {
                 Some((0, 0)) => self.unmoved = self.unmoved.saturating_add(1),
                 // A label that went as its route did says nothing more.
@@ -588,8 +643,10 @@ impl Comparer<'_> {
             .iter()
             .filter_map(|(n, p)| Some((*self.back.get(n)?, p)))
             .collect();
-        let of: BTreeMap<&Name, (Rect, Rect)> =
-            boxes.iter().map(|(n, a, b)| (n, (*a, *b))).collect();
+        let of: BTreeMap<&str, (Rect, Rect)> = boxes
+            .iter()
+            .map(|(n, a, b)| (n.as_str(), (*a, *b)))
+            .collect();
         let crossed_before: BTreeSet<(usize, usize)> = crossed(self.old.placed)
             .into_iter()
             .filter_map(|(a, b)| {
@@ -601,6 +658,20 @@ impl Comparer<'_> {
             .into_iter()
             .map(|(a, b)| (a.min(b), a.max(b)))
             .collect();
+        let timeline_arrows = self
+            .new
+            .figure
+            .timeline()
+            .map(tympan_model::timeline::Timeline::arrows);
+        let route_ends = |j: usize| -> Option<(String, String)> {
+            if let Some(edge) = self.new.figure.edges.get(j) {
+                return Some((edge.from.value.to_string(), edge.to.value.to_string()));
+            }
+            let timeline = self.new.figure.timeline()?;
+            let &(from, to) = timeline_arrows.as_ref()?.get(j)?;
+            let (from, to) = (timeline.items.get(from)?, timeline.items.get(to)?);
+            Some((from.id.clone(), to.id.clone()))
+        };
 
         let mut translations = BTreeMap::new();
         let mut changed: BTreeMap<usize, (RouteChange, Vec<String>)> = BTreeMap::new();
@@ -617,17 +688,16 @@ impl Comparer<'_> {
                 } else {
                     let item = ItemRef::Edge(*j);
                     let id = self.new.figure.report_id(&item);
-                    self.groups.add(self.spoken.of(&item), by, id);
+                    self.groups.add(self.speaks(&item), by, id);
                 }
                 continue;
             }
             // An edge keeps its ends, or it is another edge.
-            let Some(edge) = self.new.figure.edges.get(*j) else {
+            let Some((from, to)) = route_ends(*j) else {
                 continue;
             };
-            let (from, to) = (&edge.from.value, &edge.to.value);
-            if let (Some(&(a, b)), Some(&(c, d))) = (of.get(from), of.get(to)) {
-                let ends = [(from, a, b), (to, c, d)];
+            if let (Some(&(a, b)), Some(&(c, d))) = (of.get(from.as_str()), of.get(to.as_str())) {
+                let ends = [(from.as_str(), a, b), (to.as_str(), c, d)];
                 changed.insert(*j, route_change(before, after, ends, boxes));
             }
         }
@@ -641,17 +711,17 @@ impl Comparer<'_> {
 
         let points: BTreeMap<usize, &Points> = is.iter().map(|(n, p)| (*n, p)).collect();
         for (j, (change, notes)) in changed {
-            let (Some(edge), Some(&after), Some(&before)) =
-                (self.new.figure.edges.get(j), points.get(&j), before.get(&j))
+            let (Some((from, to)), Some(&after), Some(&before)) =
+                (route_ends(j), points.get(&j), before.get(&j))
             else {
                 continue;
             };
             let item = ItemRef::Edge(j);
             self.routes.push(ChangedRoute {
                 id: self.new.figure.report_id(&item),
-                from: edge.from.value.to_string(),
-                to: edge.to.value.to_string(),
-                named: self.spoken.of(&item),
+                from,
+                to,
+                named: self.speaks(&item),
                 change,
                 notes,
                 before: before.clone(),
@@ -716,21 +786,39 @@ pub(crate) fn compare(
     new: Laid<'_>,
     routes_of: impl Fn(&Placed) -> Vec<(usize, Points)>,
 ) -> Changes {
-    let pairs = matched(old.figure, new.figure);
-    let back: BTreeMap<usize, usize> = pairs
-        .iter()
-        .enumerate()
-        .filter_map(|(j, i)| Some(((*i)?, j)))
-        .collect();
-    let gone = (0..old.figure.edges.len())
-        .filter(|i| !back.contains_key(i))
-        .map(|i| (Some(i), None));
-    let edges: Vec<(Option<usize>, Option<usize>)> = pairs
-        .iter()
-        .enumerate()
-        .map(|(j, &i)| (i, Some(j)))
-        .chain(gone)
-        .collect();
+    let timeline_pair = old
+        .figure
+        .timeline()
+        .zip(new.figure.timeline())
+        .map(|(was, is)| {
+            let matched = timeline::Matched::new(was, is);
+            let data = timeline::compare(was, old.placed, is, new.placed, &matched);
+            (matched, data)
+        });
+    let (pairs, back) = if let Some((matched, _)) = &timeline_pair {
+        (matched.arrow_pairs.clone(), matched.arrow_back.clone())
+    } else {
+        let pairs = matched(old.figure, new.figure);
+        let back: BTreeMap<usize, usize> = pairs
+            .iter()
+            .enumerate()
+            .filter_map(|(j, i)| Some(((*i)?, j)))
+            .collect();
+        (pairs, back)
+    };
+    let edges: Vec<(Option<usize>, Option<usize>)> = if timeline_pair.is_some() {
+        Vec::new()
+    } else {
+        let gone = (0..old.figure.edges.len())
+            .filter(|i| !back.contains_key(i))
+            .map(|i| (Some(i), None));
+        pairs
+            .iter()
+            .enumerate()
+            .map(|(j, &i)| (i, Some(j)))
+            .chain(gone)
+            .collect()
+    };
     let source = tympan_source::differences(old.source, new.source, &edges);
     let spoken = Spoken::new(old.figure, new.figure, &pairs, &source);
     let chart = old.figure.chart().zip(new.figure.chart()).map(|(was, is)| {
@@ -740,6 +828,7 @@ pub(crate) fn compare(
     });
     let mut comparer = Comparer {
         chart,
+        timeline: timeline_pair,
         source: &source,
         old,
         new,
@@ -758,15 +847,26 @@ pub(crate) fn compare(
     let was = rects(old.placed, |item| comparer.renamed(item));
     let is = rects(new.placed, |item| Thing::Item(item.clone()));
     let earlier: BTreeMap<&Thing, Rect> = was.iter().map(|(t, r)| (t, *r)).collect();
-    let boxes: Both = is
-        .iter()
-        .filter_map(|(thing, after)| {
-            let Thing::Item(ItemRef::Box(name)) = thing else {
-                return None;
-            };
-            Some((name.clone(), *earlier.get(thing)?, *after))
-        })
-        .collect();
+    let boxes: Both = if let Some(timeline) = new.figure.timeline() {
+        is.iter()
+            .filter_map(|(thing, after)| {
+                let Thing::Item(ItemRef::Chart(_, ChartPart::Item(n))) = thing else {
+                    return None;
+                };
+                let item = timeline.items.get(*n)?;
+                Some((item.id.clone(), *earlier.get(thing)?, *after))
+            })
+            .collect()
+    } else {
+        is.iter()
+            .filter_map(|(thing, after)| {
+                let Thing::Item(ItemRef::Box(name)) = thing else {
+                    return None;
+                };
+                Some((name.to_string(), *earlier.get(thing)?, *after))
+            })
+            .collect()
+    };
     let translations = comparer.routes(&routes_of(old.placed), &routes_of(new.placed), &boxes);
     comparer.rectangles(&was, &is, &translations);
 
@@ -777,7 +877,9 @@ pub(crate) fn compare(
     });
     let moved = comparer.groups.listed();
     let chart = comparer.chart.map(|(_, data)| data);
+    let timeline = comparer.timeline.map(|(_, data)| data);
     let same = chart.as_ref().is_none_or(ChartChanges::is_empty)
+        && timeline.as_ref().is_none_or(TimelineChanges::is_empty)
         && source.is_empty()
         && canvas.is_none()
         && moved.is_empty()
@@ -789,6 +891,7 @@ pub(crate) fn compare(
         before: before.to_owned(),
         same,
         chart,
+        timeline,
         source: source.clone(),
         canvas,
         added: comparer.added,

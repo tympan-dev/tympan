@@ -46,6 +46,7 @@ use crate::plan;
 use crate::raster;
 use crate::report::build;
 use crate::taste;
+use crate::words;
 use crate::wrap;
 
 /// The version a report states.
@@ -494,7 +495,7 @@ pub fn fix(
             Some((old_fig, old_placed)),
             Some((Some((new_fig, new_placed)), final_reading)),
             Some(new_text),
-        ) if Kind::of(old_fig) == Kind::of(new_fig) && old_fig.timeline().is_none() => {
+        ) if Kind::of(old_fig) == Kind::of(new_fig) => {
             let old = Laid {
                 figure: old_fig,
                 placed: old_placed,
@@ -511,7 +512,7 @@ pub fn fix(
             }
             Comparison::Made(Box::new(compared))
         }
-        (Some((fig, placed)), None, None) if fig.timeline().is_none() => {
+        (Some((fig, placed)), None, None) => {
             let same = Laid {
                 figure: fig,
                 placed,
@@ -659,13 +660,13 @@ fn earlier<'a>(
     }
     let kit = kit_of(&figure, kit_files, data, theme).map_err(because)?;
     let fonts = fonts_of(&figure, &kit);
-    if figure.timeline().is_some() {
-        return Err("is a timeline, which is not compared yet.".to_owned());
-    }
-    let placed = match (figure.chart(), figure.sequence()) {
-        (Some(chart), _) => tympan_chart::place(&figure, chart, &kit, &fonts),
-        (None, Some(sequence)) => tympan_sequence::place(&figure, sequence, &kit, &fonts),
-        (None, None) => tympan_layout::layout(&figure, &kit, &fonts),
+    let placed = match (figure.chart(), figure.sequence(), figure.timeline()) {
+        (Some(chart), _, _) => tympan_chart::place(&figure, chart, &kit, &fonts),
+        (None, Some(sequence), _) => tympan_sequence::place(&figure, sequence, &kit, &fonts),
+        (None, None, Some(timeline)) => {
+            tympan_chart::place_timeline(&figure, timeline, &kit, &fonts)
+        }
+        (None, None, None) => tympan_layout::layout(&figure, &kit, &fonts),
     }
     .map_err(because)?;
     Ok((figure, placed, text))
@@ -1051,6 +1052,7 @@ fn evaluated(
     }
     found.extend(also);
     let mut report = build(info, found);
+    report.set_reading(words::words(&figure, &placed));
     report.set_judged(review.sizes);
     report.set_excused(excused, |code| catalogue::slug(code).to_owned());
     if options.want.plan() {
@@ -1754,7 +1756,7 @@ fn stretch(end: &mut [Units; 2], next: [Units; 2], leg: Rect) {
 }
 
 /// For every edge that runs as one line with others, the first of those edges in the file.
-fn stems(placed: &Placed) -> BTreeMap<usize, usize> {
+pub(crate) fn stems(placed: &Placed) -> BTreeMap<usize, usize> {
     let mut sharing: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
     for edge in &placed.scene().edges {
         let what = placed.items().get(edge.first);

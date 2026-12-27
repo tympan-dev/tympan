@@ -83,7 +83,8 @@ const GOLDEN: &str = r#"{
     }
   ],
   "excused": [],
-  "artifacts": []
+  "artifacts": [],
+  "reading": null
 }"#;
 
 fn units(scene: i32) -> Units {
@@ -267,7 +268,10 @@ fn absent_values_are_null_and_geometry_is_left_out() {
         ),
         "{json}"
     );
-    assert!(json.ends_with(r#""artifacts":[]}"#), "{json}");
+    assert!(
+        json.ends_with(r#""artifacts":[],"reading":null}"#),
+        "{json}"
+    );
 
     report.set_geometry(Geometry {
         items: vec![PlacedItem {
@@ -283,7 +287,7 @@ fn absent_values_are_null_and_geometry_is_left_out() {
     let json = serde_json::to_string(&report).unwrap();
     assert!(
         json.ends_with(
-            r#""geometry":{"items":[{"id":"badge","role":"box","rect":{"x":1,"y":0,"width":2,"height":0.5},"slot":null}],"routes":[],"grids":[]}}"#
+            r#""reading":null,"geometry":{"items":[{"id":"badge","role":"box","rect":{"x":1,"y":0,"width":2,"height":0.5},"slot":null}],"routes":[],"grids":[]}}"#
         ),
         "{json}"
     );

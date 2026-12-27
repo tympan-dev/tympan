@@ -52,6 +52,8 @@ $ tympan check flow.toml --format text
 flow.toml: ok, 0 error(s), 0 warning(s), canvas 628 x 770
 contrast, light: text on a fill 8.64 to 1 at the least ('rota.label'; needs 4.5), text on the paper 6.03 to 1 ('loop.for-each-lane'; needs 4.5)
 contrast, dark: text on a fill 9.55 to 1 at the least ('till.label'; needs 4.5), text on the paper 7.98 to 1 ('loop.for-each-lane'; needs 4.5)
+reading:
+  4 lifelines, left to right: Climber, Front desk, Lane rota, Till; 8 messages; frames: loop, alt
 $ tympan render flow.toml -o flow.png
 ```
 

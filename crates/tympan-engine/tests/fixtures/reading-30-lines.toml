@@ -1,0 +1,137 @@
+[figure]
+areas = """
+a1 a2 a3 a4 a5 a6
+b1 b2 b3 b4 b5 b6
+c1 c2 c3 c4 c5 c6
+"""
+
+[box.a1]
+label = "A1"
+[box.a2]
+label = "A2"
+[box.a3]
+label = "A3"
+[box.a4]
+label = "A4"
+[box.a5]
+label = "A5"
+[box.a6]
+label = "A6"
+[box.b1]
+label = "B1"
+[box.b2]
+label = "B2"
+[box.b3]
+label = "B3"
+[box.b4]
+label = "B4"
+[box.b5]
+label = "B5"
+[box.b6]
+label = "B6"
+[box.c1]
+label = "C1"
+[box.c2]
+label = "C2"
+[box.c3]
+label = "C3"
+[box.c4]
+label = "C4"
+[box.c5]
+label = "C5"
+[box.c6]
+label = "C6"
+
+[[edge]]
+from = "a1"
+to = "a2"
+[[edge]]
+from = "a2"
+to = "a3"
+[[edge]]
+from = "a3"
+to = "a4"
+[[edge]]
+from = "a4"
+to = "a5"
+[[edge]]
+from = "a5"
+to = "a6"
+[[edge]]
+from = "b1"
+to = "b2"
+[[edge]]
+from = "b2"
+to = "b3"
+[[edge]]
+from = "b3"
+to = "b4"
+[[edge]]
+from = "b4"
+to = "b5"
+[[edge]]
+from = "b5"
+to = "b6"
+[[edge]]
+from = "c1"
+to = "c2"
+[[edge]]
+from = "c2"
+to = "c3"
+[[edge]]
+from = "c3"
+to = "c4"
+[[edge]]
+from = "c4"
+to = "c5"
+[[edge]]
+from = "c5"
+to = "c6"
+[[edge]]
+from = "a1"
+to = "b1"
+[[edge]]
+from = "a2"
+to = "b2"
+[[edge]]
+from = "a3"
+to = "b3"
+[[edge]]
+from = "a4"
+to = "b4"
+[[edge]]
+from = "a5"
+to = "b5"
+[[edge]]
+from = "a6"
+to = "b6"
+[[edge]]
+from = "b1"
+to = "c1"
+[[edge]]
+from = "b2"
+to = "c2"
+[[edge]]
+from = "b3"
+to = "c3"
+[[edge]]
+from = "b4"
+to = "c4"
+[[edge]]
+from = "b5"
+to = "c5"
+[[edge]]
+from = "b6"
+to = "c6"
+[[edge]]
+from = "c6"
+to = "c1"
+lane = "below"
+[[edge]]
+from = "a6"
+to = "a1"
+lane = "above"
+[[edge]]
+from = "a1"
+to = "a1"
+lane = "left"

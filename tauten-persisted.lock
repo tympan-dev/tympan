@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "885a5dff38497bf8",
+        "item:crates/tympan-model/src/diag.rs": "30502283922daf71",
         "item:crates/tympan-model/src/span.rs": "bfe1a978da689148"
       },
       "history": [
@@ -492,6 +492,17 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "ChartSummary gains optional cells, domain and steps fields omitted for existing chart kinds; reports for non-cell charts encode to the same bytes.",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
+        },
+        {
+          "disposition": "rewritten",
+          "to": "4a8096009f46a08b",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Added reading field to tympan.report/v1 and W022 duplicate-edge warning (#386, #403).",
           "evidence": [
             "schema/report-v1.json"
           ]

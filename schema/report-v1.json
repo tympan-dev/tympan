@@ -96,6 +96,26 @@
         "$ref": "#/$defs/artifact"
       }
     },
+    "reading": {
+      "description": "The placed figure in words; null when no scene was placed",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/reading_diagram"
+        },
+        {
+          "$ref": "#/$defs/reading_sequence"
+        },
+        {
+          "$ref": "#/$defs/reading_chart"
+        },
+        {
+          "$ref": "#/$defs/reading_timeline"
+        }
+      ]
+    },
     "judged": {
       "description": "Checks on the pixel grid before encoding, at width_px before scaling, selected theme first then the other kit themes",
       "type": "array",
@@ -910,6 +930,150 @@
           ],
           "additionalProperties": false
         },
+        "timeline": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "items_added": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "items_removed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "by_label": {
+                    "type": "boolean"
+                  },
+                  "dates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string"
+                        },
+                        "before": {
+                          "type": "string"
+                        },
+                        "after": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "field",
+                        "before",
+                        "after"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "lane": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "row": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "required": [
+                  "id",
+                  "dates"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "matched_by_label": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "x": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "before": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "after": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "before",
+                "after"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "items_added",
+            "items_removed",
+            "items",
+            "x"
+          ],
+          "additionalProperties": false
+        },
         "unmoved": {
           "type": "integer"
         }
@@ -1536,6 +1700,289 @@
       "required": [
         "id",
         "points"
+      ],
+      "additionalProperties": false
+    },
+    "reading_diagram": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "children": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "children"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "leaves": {
+                "enum": [
+                  "n",
+                  "e",
+                  "s",
+                  "w"
+                ]
+              },
+              "enters": {
+                "enum": [
+                  "n",
+                  "e",
+                  "s",
+                  "w"
+                ]
+              },
+              "legs": {
+                "type": "integer"
+              },
+              "way": {
+                "enum": [
+                  "straight",
+                  "one_bend",
+                  "above",
+                  "below",
+                  "left",
+                  "right",
+                  "loop",
+                  "legs"
+                ]
+              },
+              "direction": {
+                "enum": [
+                  "right",
+                  "down",
+                  "left",
+                  "up"
+                ]
+              },
+              "heads": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "stem": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "from",
+              "to",
+              "leaves",
+              "enters",
+              "legs",
+              "way",
+              "heads"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "flow": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "most": {
+              "enum": [
+                "right",
+                "down",
+                "left",
+                "up"
+              ]
+            },
+            "with": {
+              "type": "integer"
+            },
+            "against": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "most",
+            "with",
+            "against"
+          ],
+          "additionalProperties": false
+        },
+        "crossings": {
+          "type": "integer"
+        },
+        "alone": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "spans": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "under": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "rows",
+        "groups",
+        "lines",
+        "flow",
+        "crossings",
+        "alone"
+      ],
+      "additionalProperties": false
+    },
+    "reading_sequence": {
+      "type": "object",
+      "properties": {
+        "lifelines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "messages": {
+          "type": "integer"
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "lifelines",
+        "messages",
+        "frames"
+      ],
+      "additionalProperties": false
+    },
+    "reading_chart": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "x": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "y": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "kind",
+        "series"
+      ],
+      "additionalProperties": false
+    },
+    "reading_timeline": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "timeline"
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "items": {
+          "type": "integer"
+        },
+        "arrows": {
+          "type": "integer"
+        },
+        "x": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "kind",
+        "lanes",
+        "items",
+        "arrows"
       ],
       "additionalProperties": false
     }

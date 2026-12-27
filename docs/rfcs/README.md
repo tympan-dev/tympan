@@ -62,11 +62,11 @@ values and that each index row agrees with its file.
 | [Accepting a warning, and a report that says what was excused](2026-12-25-accepted-warnings.md) | 2026-12-25 | accepted | complete | [#319](https://github.com/tympan-dev/tympan/issues/319) |
 | [An edge is named by its ends](2026-12-25-edge-ids.md) | 2026-12-25 | accepted | complete | [#318](https://github.com/tympan-dev/tympan/issues/318) |
 | [Box borders, and words without a box](2026-12-25-borders-and-words.md) | 2026-12-25 | accepted | complete | [#321](https://github.com/tympan-dev/tympan/issues/321) |
-| [Timelines: spans and milestones in lanes on a time axis](2026-12-25-timelines.md) | 2026-12-25 | accepted | partial | [#326](https://github.com/tympan-dev/tympan/issues/326) |
+| [Timelines: spans and milestones in lanes on a time axis](2026-12-25-timelines.md) | 2026-12-25 | accepted | complete | [#326](https://github.com/tympan-dev/tympan/issues/326) |
 | [Frames: a figure revealed in steps](2026-12-25-frames.md) | 2026-12-25 | accepted | complete | [#89](https://github.com/tympan-dev/tympan/issues/89) |
 | [Check at the size it will be shown, in every theme](2026-12-27-check-at-the-shown-size.md) | 2026-12-27 | accepted | complete | [#384](https://github.com/tympan-dev/tympan/issues/384) |
 | [A command that applies the fixes](2026-12-27-fix-command.md) | 2026-12-27 | accepted | complete | [#385](https://github.com/tympan-dev/tympan/issues/385) |
-| [The figure in words, in every report](2026-12-27-the-figure-in-words.md) | 2026-12-27 | accepted | not-started | [#386](https://github.com/tympan-dev/tympan/issues/386) |
+| [The figure in words, in every report](2026-12-27-the-figure-in-words.md) | 2026-12-27 | accepted | complete | [#386](https://github.com/tympan-dev/tympan/issues/386) |
 | [Neutral lines, stated edge colour, uniform forks and a figure key](2026-12-27-neutral-lines-and-a-key.md) | 2026-12-27 | accepted | not-started | [#387](https://github.com/tympan-dev/tympan/issues/387) |
 | [Code, bold and italic in labels](2026-12-27-code-and-bold.md) | 2026-12-27 | accepted | not-started | [#87](https://github.com/tympan-dev/tympan/issues/87) |
 | [Words wrap: balanced line breaking by default at a kit measure](2026-12-27-words-wrap.md) | 2026-12-27 | accepted | not-started | [#388](https://github.com/tympan-dev/tympan/issues/388) |

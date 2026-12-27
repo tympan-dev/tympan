@@ -394,3 +394,121 @@ fn the_columns_of_a_range_are_compared() {
         ("8", "9")
     );
 }
+
+const TIMELINE_BASE: &str = include_str!("fixtures/timeline-before-base.toml");
+const TIMELINE_MOVED: &str = include_str!("fixtures/timeline-before-moved.toml");
+const TIMELINE_ADDED_REMOVED: &str = include_str!("fixtures/timeline-before-added-removed.toml");
+
+#[test]
+fn a_timeline_against_itself_has_no_changes() {
+    let report = against(TIMELINE_BASE, TIMELINE_BASE);
+    assert!(report.ok(), "{:?}", report.diagnostics());
+    let Comparison::Made(found) = report.changes() else {
+        panic!("expected changes");
+    };
+    assert!(found.same, "{found:?}");
+    assert!(found.source.is_empty());
+    assert!(found.added.is_empty() && found.removed.is_empty());
+    assert!(found.moved.is_empty() && found.resized.is_empty() && found.routes.is_empty());
+    let tl = found.timeline.as_ref().expect("timeline changes");
+    assert!(tl.is_empty(), "{tl:?}");
+}
+
+#[test]
+fn a_timeline_reports_moved_dates_and_what_followed() {
+    let report = against(TIMELINE_BASE, TIMELINE_MOVED);
+    assert!(report.ok(), "{:?}", report.diagnostics());
+    let Comparison::Made(found) = report.changes() else {
+        panic!("expected changes");
+    };
+    assert!(!found.same);
+    let tl = found.timeline.as_ref().expect("timeline changes");
+    assert!(tl.items_added.is_empty() && tl.items_removed.is_empty());
+    let second = tl.items.iter().find(|i| i.id == "second").expect("second");
+    assert_eq!(second.dates.len(), 1);
+    assert_eq!(
+        (
+            second.dates[0].field.as_str(),
+            second.dates[0].before.as_str(),
+            second.dates[0].after.as_str()
+        ),
+        ("to", "2027-03-12", "2027-03-19")
+    );
+    assert!(!second.by_label);
+    let learn = tl.items.iter().find(|i| i.id == "learn").expect("learn");
+    assert_eq!(learn.dates.len(), 2);
+    // Unnamed point matched by lane, label and order.
+    let loaves = tl
+        .items
+        .iter()
+        .find(|i| i.id == "shop.first-loaves")
+        .expect("unnamed point");
+    assert!(loaves.by_label);
+    assert_eq!(loaves.dates[0].field, "at");
+    assert_eq!(loaves.dates[0].before, "2027-04-02");
+    assert_eq!(loaves.dates[0].after, "2027-04-05");
+}
+
+#[test]
+fn a_timeline_reports_added_removed_row_and_unnamed_item_changes() {
+    let report = against(TIMELINE_BASE, TIMELINE_ADDED_REMOVED);
+    assert!(report.ok(), "{:?}", report.diagnostics());
+    let Comparison::Made(found) = report.changes() else {
+        panic!("expected changes");
+    };
+    assert!(!found.same);
+    let tl = found.timeline.as_ref().expect("timeline changes");
+    assert_eq!(tl.items_added, ["clean"]);
+    assert_eq!(tl.items_removed, ["first"]);
+    // `clean` overlaps `second` in Fitters, pushing `clean` to row 2 (or `second` stays row 1).
+    let stock = tl
+        .items
+        .iter()
+        .find(|i| i.id == "shop.sell-old-stock")
+        .expect("unnamed span");
+    assert!(stock.by_label);
+    assert_eq!(stock.dates.len(), 2);
+    assert!(
+        tl.matched_by_label
+            .contains(&"shop.sell-old-stock".to_owned())
+    );
+    // Arrow `move.first>move.second` was removed.
+    assert!(
+        found
+            .removed
+            .iter()
+            .any(|id| id == "move.first>move.second"),
+        "{:?}",
+        found.removed
+    );
+
+    // Row change: adding an earlier overlapping span pushes `second` from row 1 to row 2.
+    let pushed = TIMELINE_BASE.replace(
+        "  { id = \"second\",",
+        "  { id = \"prep\", lane = \"Fitters\", label = \"Prep\", from = \"2027-02-15\", to = \"2027-02-25\" },\n  { id = \"second\",",
+    );
+    let row_report = against(TIMELINE_BASE, &pushed);
+    assert!(row_report.ok(), "{:?}", row_report.diagnostics());
+    let Comparison::Made(row_found) = row_report.changes() else {
+        panic!("expected changes");
+    };
+    let row_tl = row_found.timeline.as_ref().expect("timeline changes");
+    let second = row_tl
+        .items
+        .iter()
+        .find(|i| i.id == "second")
+        .expect("second moved row");
+    assert_eq!(second.row, Some([1, 2]));
+}
+
+#[test]
+fn a_timeline_and_diagram_are_not_compared() {
+    let report = against(TIMELINE_BASE, CAFE);
+    let codes: Vec<String> = report
+        .diagnostics()
+        .iter()
+        .map(|d| d.code().to_string())
+        .collect();
+    assert_eq!(codes, ["S023"]);
+    assert_eq!(report.changes(), &Comparison::Impossible);
+}

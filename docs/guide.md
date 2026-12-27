@@ -79,19 +79,28 @@ $ tympan check figure.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.53 to 1 ('proof>press.label'; needs 4.5)
+reading:
+  row 1, left to right: Orders, Proof, Press, Dispatch
+  row 2: Paper, under Press
+  Orders -> Proof "files", straight
+  Proof -> Press "signed off", straight
+  Paper -> Press, straight up
+  Press -> Dispatch, straight
+  Proof -> Orders "needs changes", round below
+  3 of 5 lines run right or down; 0 cross
 $ tympan render figure.toml -o figure.png --width 830
 ```
 
 `check` snaps to `target = { width_px = 830 }` (830 by default). Give `check` and `render` the same `--width PX` and `--scale N` (default 1) to test the PNG's pixels; `render` alone defaults to canvas width.
 A wider page does not enlarge a figure. Add `--upscale` to both commands to fill it (`upscale=true` in a Markdown PNG marker). `--scale 2` doubles the pixels, not the size on the page.
-The default JSON report lists `contrast` and the pixel grids tried (`judged`) for every kit theme, even with `--theme` (that theme first). An unsnapped SVG omits `judged`.
+The default JSON report lists `reading`, `contrast` and the pixel grids tried (`judged`) for every kit theme, even with `--theme` (that theme first). An unsnapped SVG omits `judged`.
 Exit 0: passed. 1: findings (X002: try the width named). 2: unusable input. A failed run writes no file.
 `--theme dark` draws dark (PNG text can be a third heavier than SVG in a browser); `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 `--transparent` leaves the paper out, for a slide: use the theme nearest its ground (contrast is judged on the theme's paper), and PNG for a chart. `reveal` steps, `--frames`: `tympan guide frames`.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
 a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math without
 its key (W013), small type including headings and table keys (W014), a bar value left out (W015), Unix times (W016), a line off a
-box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020), a timeline arrow with too many turns (W021).
+box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020), a timeline arrow with too many turns (W021), a duplicate edge (W022).
 
 ## Choosing an arrangement
 
@@ -132,6 +141,15 @@ $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 858 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.53 to 1 ('proof>press.label'; needs 4.5)
+reading:
+  row 1, left to right: Orders, Proof, Press, Dispatch
+  row 2: Paper, under Press
+  Orders -> Proof "files", straight
+  Proof -> Press "signed off by the client", straight
+  Paper -> Press, straight up
+  Press -> Dispatch, straight
+  Proof -> Orders "needs changes", round below
+  3 of 5 lines run right or down; 0 cross
 
 changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
@@ -167,6 +185,15 @@ $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.53 to 1 ('proof>press.label'; needs 4.5)
+reading:
+  row 1, left to right: Orders, Proof, Press, Dispatch
+  row 2: Paper, under Press
+  Orders -> Proof "files", straight
+  Proof -> Press "signed off by the client", straight
+  Paper -> Press, straight up
+  Press -> Dispatch, straight
+  Proof -> Orders "needs changes", round below
+  3 of 5 lines run right or down; 0 cross
 
 changes against before.toml:
   source: figure.column_gap added ["fit", 104, "fit"]
@@ -219,6 +246,10 @@ to = "loan"
 ```console
 $ tympan check broken.toml --format text
 broken.toml: failed, 2 error(s), 0 warning(s), canvas 366 x 128
+reading:
+  row 1, left to right: Front desk of the library, Loan
+  Front desk of the library -> Loan, round above
+  1 of 1 lines run right or down; 0 cross
 
 error G004 label-overflow at broken.toml:5:9
   The label "Front desk of the library" of box 'desk' is 57.08 units wider than the room reserved for it (195.08 x 16.5 against 138 x 24) and sticks out by 28.11 units on the left and 28.98 units on the right (set here: width = 180 on 'desk').

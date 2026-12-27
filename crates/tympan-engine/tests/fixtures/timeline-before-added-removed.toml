@@ -1,0 +1,18 @@
+[figure]
+title = "Moving the bakery to its new ovens"
+alt = "Bakers run trial bakes while fitters install ovens and clean up, then the shop opens."
+
+[chart.move]
+kind = "timeline"
+lanes = ["Bakers", "Fitters", "Shop"]
+spans = [
+  { id = "trial", lane = "Bakers", label = "Trial bakes", from = "2027-01-11", to = "2027-02-05" },
+  { id = "second", lane = "Fitters", label = "Fit second oven", from = "2027-02-15", to = "2027-03-12" },
+  { id = "clean", lane = "Fitters", label = "Clean floor", from = "2027-02-20", to = "2027-03-05" },
+  { id = "learn", lane = "Bakers", label = "Learn new ovens", from = "2027-03-15", to = "2027-03-26", after = ["second", "trial"] },
+  { lane = "Shop", label = "Sell old stock", from = "2027-03-01", to = "2027-03-20" },
+]
+points = [
+  { lane = "Shop", label = "First loaves", at = "2027-04-02", after = "learn" },
+]
+lines = [{ x = "2027-03-01", label = "Old lease ends" }]

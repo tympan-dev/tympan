@@ -1,0 +1,24 @@
+[figure]
+areas = "yard shed"
+
+[box.yard]
+label = "Bee yard"
+areas = "hives frames"
+
+[box.hives]
+label = "Hives"
+
+[box.frames]
+label = "Full frames"
+
+[box.shed]
+label = "Honey shed"
+
+[[edge]]
+from = "hives"
+to = "frames"
+
+[[edge]]
+from = "frames"
+to = "shed"
+label = "extract"

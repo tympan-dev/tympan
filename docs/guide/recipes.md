@@ -1,12 +1,10 @@
 # Recipes
 
-Four things that are easy to think missing: swimlanes, a box that stands out, a heading that keeps
-its case, and an animated GIF.
+Four things that are easy to think missing: swimlanes, a box that stands out, a heading that keeps its case, and an animated GIF.
 
 ## Swimlanes: a lane for each actor
 
-A lane is a container, and the lanes stand one above the other. Each has one row of `areas`; a `.`
-leaves a place empty, so read across to see the order. Lines run from lane to lane.
+A lane is a container, one above another. Each has one row of `areas` (`.` leaves a place empty), with lines running from lane to lane.
 
 ```toml lanes.toml
 [figure]
@@ -47,6 +45,18 @@ $ tympan check lanes.toml --format text
 lanes.toml: ok, 0 error(s), 0 warning(s), canvas 526 x 527
 contrast, light: text on a fill 8.64 to 1 at the least ('van.label'; needs 4.5), text on the paper 16.48 to 1 ('figure.title'; needs 3)
 contrast, dark: text on a fill 9.55 to 1 at the least ('bakery.label'; needs 4.5), text on the paper 15.98 to 1 ('figure.title'; needs 3)
+reading:
+  row 1: Shop
+  row 2: Bakery, under Shop
+  row 3: Van, under Bakery
+  Shop holds: Take the order, Shelve
+  Bakery holds: Mix, Bake
+  Van holds: Load
+  Take the order -> Mix, straight down
+  Mix -> Bake, straight
+  Bake -> Load, straight down
+  Load -> Shelve, round right
+  3 of 4 lines run right or down; 0 cross
 $ tympan render lanes.toml -o lanes.png
 ```
 
@@ -55,15 +65,12 @@ same `columns`, such as `columns = [160, 96, 96, 96]`.
 
 ## A box that stands out
 
-Colour is the first step: `color = "red"`. For a heavier border too, a kit defines a box style,
-and the box takes it with `style`. A new style states `radius`, `stroke` and `padding`. `kit = "house"`
-names the directory `house/` beside the figure.
+Colour is the first step (`color = "red"`). For a heavier border, define a box style (`radius`, `stroke`, `padding`) in a kit directory (`kit = "house"`) and reference it with `style`.
 
 ```toml house/kit.toml
 kit = 1
 name = "house"
 extends = "tympan"
-
 [box.loud]
 radius = 8
 stroke = 3
@@ -76,16 +83,13 @@ title = "When there is smoke"
 alt = "A sensor tells the hub, which sounds the siren."
 kit = "house"
 areas = "sensor hub siren"
-
 [box]
 sensor = { label = "Smoke sensor" }
 hub = { label = "Hub" }
 siren = { label = "Siren", color = "red", style = "loud" }
-
 [[edge]]
 from = "sensor"
 to = "hub"
-
 [[edge]]
 from = "hub"
 to = "siren"
@@ -93,9 +97,6 @@ to = "siren"
 
 ```console
 $ tympan check loud.toml --format text
-loud.toml: ok, 0 error(s), 0 warning(s), canvas 474 x 161
-contrast, light: text on a fill 8.98 to 1 at the least ('sensor.label'; needs 4.5), text on the paper 16.48 to 1 ('figure.title'; needs 3)
-contrast, dark: text on a fill 9.58 to 1 at the least ('sensor.label'; needs 4.5), text on the paper 15.98 to 1 ('figure.title'; needs 3)
 ```
 
 ## A heading that keeps its case
@@ -132,9 +133,6 @@ to = "apple"
 
 ```console
 $ tympan check case.toml --format text
-case.toml: ok, 0 error(s), 0 warning(s), canvas 542 x 223
-contrast, light: text on a fill 5.62 to 1 at the least ('apple.label'; needs 4.5), text on the paper 16.48 to 1 ('figure.title'; needs 3)
-contrast, dark: text on a fill 7.46 to 1 at the least ('apple.label'; needs 4.5), text on the paper 15.98 to 1 ('figure.title'; needs 3)
 ```
 
 More of what a kit can say: `tympan guide kit`.

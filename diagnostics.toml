@@ -478,3 +478,8 @@ description = "A range between two columns lies inside another, or holds one, an
 slug = "arrow-turns-too-often"
 severity = "warning"
 description = "An arrow of a timeline turns more than four corners to get past what stands in its way, which is more than the eye follows at a glance. Put the lanes or the items in another order, give the axis more room, or shorten a label in its way."
+
+[W022]
+slug = "duplicate-edge"
+severity = "warning"
+description = "Two edges have the same ends, heads, style and label, so the second says again what the first already says. Remove the second edge, or give it another label, head or style if two distinct connections are meant."

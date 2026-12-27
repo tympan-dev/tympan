@@ -2,7 +2,7 @@
 rfc: "2026-12-25-timelines"
 title: "Timelines: spans and milestones in lanes on a time axis"
 status: accepted
-implementation: partial
+implementation: complete
 authors:
   - claude
 created: 2026-12-25

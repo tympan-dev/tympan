@@ -1,0 +1,16 @@
+[figure]
+areas = "till safe"
+
+[box.till]
+label = "Till"
+
+[box.safe]
+label = "Safe"
+
+[[edge]]
+from = "till"
+to = "safe"
+
+[[edge]]
+from = "till"
+to = "safe"

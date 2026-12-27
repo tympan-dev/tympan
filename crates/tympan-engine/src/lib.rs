@@ -34,8 +34,10 @@ mod pipeline;
 mod plan;
 mod raster;
 pub mod report;
+mod route_facts;
 pub mod stamp;
 mod taste;
+mod words;
 mod wrap;
 
 pub use pipeline::{
@@ -46,8 +48,10 @@ pub use tympan_kit::KitFiles;
 pub use tympan_model::chart::DataFiles;
 pub use tympan_model::diag::{
     AppliedFix, Artifact, AxisChange, AxisEnds, ChangeOp, ChangedRoute, Changes, ChartChanges,
-    Code, Comparison, Contrast, Diagnostic, Edit, EditOp, Excuse, Excused, Fix, Format, JudgedSize,
-    MarkChange, Moved, Nearest, NotKeptFix, Ratio, Report, Resized, RouteChange, SeriesChange,
-    Severity, SourceChange, Units, ValueChange, ValuePoint,
+    ChartReading, Code, Comparison, CompassSide, Contrast, Diagnostic, DiagramReading, Edit,
+    EditOp, Excuse, Excused, Fix, FlowDirection, Format, JudgedSize, MarkChange, Moved, Nearest,
+    NotKeptFix, Ratio, Reading, ReadingFlow, ReadingGroup, ReadingLine, Report, Resized,
+    RouteChange, RouteWay, SequenceReading, SeriesChange, Severity, SourceChange, TimelineChanges,
+    TimelineDateChange, TimelineItemChange, TimelineReading, Units, ValueChange, ValuePoint,
 };
 pub use tympan_model::span::{LineIndex, Span};

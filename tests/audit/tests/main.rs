@@ -9,6 +9,7 @@ mod kits;
 mod look;
 mod pixels;
 mod plan;
+mod reading;
 mod sequences;
 mod soundness;
 mod standing;

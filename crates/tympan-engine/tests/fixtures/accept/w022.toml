@@ -1,0 +1,21 @@
+[figure]
+areas = "till safe"
+
+[box.till]
+label = "Till"
+
+[box.safe]
+label = "Safe"
+
+[[edge]]
+from = "till"
+to = "safe"
+
+[[edge]]
+from = "till"
+to = "safe"
+
+[[allow]]
+code = "W022"
+items = ["till>safe~2"]
+reason = "Two separate cash drops are drawn as two lines."

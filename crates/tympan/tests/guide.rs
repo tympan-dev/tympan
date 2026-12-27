@@ -23,7 +23,7 @@ const GUIDE: &str = include_str!("../../../docs/guide.md");
 
 /// The main guide and each topic: the name that prints it, its text and the most lines it has.
 const PARTS: [(&str, &str, usize); 10] = [
-    ("", GUIDE, 270),
+    ("", GUIDE, 310),
     ("charts", include_str!("../../../docs/guide/charts.md"), 150),
     ("frames", include_str!("../../../docs/guide/frames.md"), 150),
     ("kit", include_str!("../../../docs/guide/kit.md"), 150),

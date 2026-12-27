@@ -384,6 +384,9 @@ fn charts(old: Version<'_, '_>, new: Version<'_, '_>, found: &mut Vec<SourceChan
                 "series" | "lines" | "bands" | "marks" => {
                     elements(&path, &key, tables(was, &key), tables(is, &key), found);
                 }
+                "spans" | "points" => {
+                    timeline_items(&path, tables(was, &key), tables(is, &key), found);
+                }
                 _ => match (table(was, &key), table(is, &key)) {
                     (Some(_), Some(_)) if key == "data" => {}
                     (Some(x), Some(y)) => keys(&path, x, y, found),
@@ -422,12 +425,86 @@ fn one_key(
 fn known_by<'a, 'i>(kind: &str, of: Version<'a, 'i>) -> Option<(&'static str, Value<'a, 'i>)> {
     let keys: &[&'static str] = match kind {
         "series" => &["column"],
-        "lines" => &["label", "y"],
+        "lines" => &["label", "y", "x"],
         "bands" => &["label", "y", "x"],
         _ => &["label", "x"],
     };
     keys.iter()
         .find_map(|&key| value(of, key).map(|v| (key, v)))
+}
+
+/// The `spans` or `points` of a timeline: matched by stated `id`, else among unnamed items by
+/// `(lane, label)` in order.
+fn timeline_items(
+    path: &str,
+    old: Vec<Version<'_, '_>>,
+    new: Vec<Version<'_, '_>>,
+    found: &mut Vec<SourceChange>,
+) {
+    let stated_id = |of: Version<'_, '_>| value(of, "id").map(|v| meaning("id", v.get_ref()));
+    let lane_label = |of: Version<'_, '_>| {
+        if value(of, "id").is_some() {
+            return None;
+        }
+        let lane = value(of, "lane").map(|v| meaning("lane", v.get_ref()))?;
+        let label = value(of, "label").map(|v| meaning("label", v.get_ref()))?;
+        Some((lane, label))
+    };
+    let mut pairs: Vec<Option<usize>> = vec![None; new.len()];
+    let mut free: BTreeSet<usize> = (0..old.len()).collect();
+    // Round 0: stated `id`.
+    for (&is, pair) in new.iter().zip(&mut pairs) {
+        let Some(id) = stated_id(is) else {
+            continue;
+        };
+        if let Some(i) = free
+            .iter()
+            .copied()
+            .find(|&i| old.get(i).and_then(|&was| stated_id(was)).as_deref() == Some(id.as_str()))
+        {
+            free.remove(&i);
+            *pair = Some(i);
+        }
+    }
+    // Round 1: unnamed items matched by `(lane, label)` in source order.
+    for (&is, pair) in new.iter().zip(&mut pairs) {
+        if pair.is_some() {
+            continue;
+        }
+        let Some(key) = lane_label(is) else {
+            continue;
+        };
+        if let Some(i) = free
+            .iter()
+            .copied()
+            .find(|&i| old.get(i).and_then(|&was| lane_label(was)) == Some(key.clone()))
+        {
+            free.remove(&i);
+            *pair = Some(i);
+        }
+    }
+    let name = |of: Version<'_, '_>| {
+        value(of, "id")
+            .or_else(|| value(of, "label"))
+            .map(|v| quoted(of, v))
+    };
+    for (j, (&is, pair)) in new.iter().zip(&pairs).enumerate() {
+        let item_path = format!("{path}[{j}]");
+        match pair.and_then(|i| old.get(i)) {
+            Some(&was) => keys(&item_path, was, is, found),
+            None => found.push(whole(ChangeOp::Add, item_path, None, name(is))),
+        }
+    }
+    for i in free {
+        if let Some(&was) = old.get(i) {
+            found.push(whole(
+                ChangeOp::Remove,
+                format!("{path}[{i}]"),
+                name(was),
+                None,
+            ));
+        }
+    }
 }
 
 fn said(of: Version<'_, '_>) -> String {
@@ -584,5 +661,38 @@ mod tests {
         assert_eq!(in_order(&[0, 1, 2]).len(), 3);
         assert_eq!(in_order(&[2, 0, 1]), BTreeSet::from([0, 1]));
         assert_eq!(in_order(&[1, 3, 4]).len(), 3);
+    }
+
+    #[test]
+    fn timeline_spans_match_by_id_or_lane_and_label() {
+        let old = r#"[figure]
+title = "Plan"
+[chart.move]
+kind = "timeline"
+lanes = ["Bakers", "Shop"]
+spans = [
+  { id = "first", lane = "Bakers", label = "First", from = "2027-01-01", to = "2027-01-10" },
+  { lane = "Shop", label = "Stock", from = "2027-02-01", to = "2027-02-10" },
+]
+"#;
+        let new = r#"[figure]
+title = "Plan"
+[chart.move]
+kind = "timeline"
+lanes = ["Bakers", "Shop"]
+spans = [
+  { id = "extra", lane = "Bakers", label = "Extra", from = "2027-01-01", to = "2027-01-05" },
+  { id = "first", lane = "Bakers", label = "First", from = "2027-01-01", to = "2027-01-15" },
+  { lane = "Shop", label = "Stock", from = "2027-02-01", to = "2027-02-20" },
+]
+"#;
+        let found = differences(old, new, &[]);
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert_eq!(found[0].op, ChangeOp::Add);
+        assert_eq!(found[0].path, "chart.move.spans[0]");
+        assert_eq!(found[1].op, ChangeOp::Set);
+        assert_eq!(found[1].path, "chart.move.spans[1].to");
+        assert_eq!(found[2].op, ChangeOp::Set);
+        assert_eq!(found[2].path, "chart.move.spans[2].to");
     }
 }

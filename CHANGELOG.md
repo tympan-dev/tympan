@@ -18,6 +18,21 @@ on Linux x86_64 only.
   thresholds in `report.charts`
   ([#331](https://github.com/tympan-dev/tympan/issues/331),
   [cells in a grid](docs/rfcs/2026-12-27-cells-in-a-grid.md)).
+- Every report now includes `reading`: the placed figure in words, built from the placed scene
+  (`null` when no scene was placed). In JSON it records rows, container groups, placed lines
+  (ends, sides, legs, way, direction, heads and stems), dominant flow, crossings and isolated
+  boxes for diagrams, and concise summaries for sequences, charts and timelines. In `--format
+  text`, a `reading:` block of at most 12 lines prints after contrast and before diagnostics
+  ([#386](https://github.com/tympan-dev/tympan/issues/386),
+  [the figure in words](docs/rfcs/2026-12-27-the-figure-in-words.md)).
+- `check --before` now compares timelines instead of refusing them: items match by `id` (or by
+  lane, label and order when no `id` is stated, saying so), reporting date, lane, row and arrow
+  changes as well as added and removed items. Comparing a timeline against itself exits 0 with
+  empty changes ([#398](https://github.com/tympan-dev/tympan/issues/398),
+  [timelines](docs/rfcs/2026-12-25-timelines.md)).
+- W022 (`duplicate-edge`) warns when two edges share the same ends (including row references),
+  heads, style and label, and offers removing the second edge as a tried fix
+  ([#403](https://github.com/tympan-dev/tympan/issues/403)).
 - `tympan fix FIGURE` applies tried fixes one after another, checking after each and keeping a fix
   only when its target diagnostic is gone and the figure is strictly better, writing the file
   atomically at the end only when something was kept. `--code` (repeatable) limits to those codes,

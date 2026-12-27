@@ -2,7 +2,7 @@
 rfc: "2026-12-27-the-figure-in-words"
 title: "The figure in words, in every report"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - fable
   - gemini-carbon

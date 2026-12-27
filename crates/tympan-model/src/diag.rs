@@ -235,6 +235,7 @@ codes! {
     W019 = Taste 19 "A total stacked on its own parts.";
     W020 = Taste 20 "A range inside another, or round one, without a name.";
     W021 = Taste 21 "An arrow of a timeline with too many corners to follow.";
+    W022 = Taste 22 "An edge says again what another edge says.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -317,6 +318,7 @@ impl Code {
             19 => (1, "the column of the total"),
             20 => (1, "the low column of the range"),
             21 => (1, "the arrow"),
+            22 => (1, "the duplicate edge"),
             _ => return None,
         })
     }
@@ -1212,6 +1214,66 @@ pub struct ValuePoint {
     pub value: String,
 }
 
+/// What differs between two versions of a timeline: items matched by `id` (or by lane, label
+/// and order when no `id` is stated), their dates, lanes and rows, added and removed items, and
+/// the time axis ([timelines RFC]).
+///
+/// [timelines RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-timelines.md
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize)]
+pub struct TimelineChanges {
+    /// Items that are new, by id.
+    pub items_added: Vec<String>,
+    /// Items that are gone, by id.
+    pub items_removed: Vec<String>,
+    /// Matched items whose dates, lane or row changed.
+    pub items: Vec<TimelineItemChange>,
+    /// Items matched without a stated `id`, by lane, label and order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub matched_by_label: Vec<String>,
+    /// The ends of the time axis; absent when they are as they were.
+    pub x: Option<AxisChange>,
+}
+
+impl TimelineChanges {
+    /// Neither items nor the time axis differ.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.items_added.is_empty()
+            && self.items_removed.is_empty()
+            && self.items.is_empty()
+            && self.x.is_none()
+    }
+}
+
+/// How one matched timeline item changed in time, lane or row.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct TimelineItemChange {
+    /// Its id in the later timeline.
+    pub id: String,
+    /// Whether it was matched without an `id`, by lane, label and order.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub by_label: bool,
+    /// Date changes (`from`, `to` or `at`).
+    pub dates: Vec<TimelineDateChange>,
+    /// Lane change (`[before, after]`) when moved to another lane.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lane: Option<[String; 2]>,
+    /// Row change within its lane (1-based, `[before, after]`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row: Option<[usize; 2]>,
+}
+
+/// One date field of a timeline item before and after.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct TimelineDateChange {
+    /// `"from"`, `"to"` or `"at"`.
+    pub field: String,
+    /// The earlier date as written.
+    pub before: String,
+    /// The later date as written.
+    pub after: String,
+}
+
 /// What differs from an earlier version of the figure, for `check --before`.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct Changes {
@@ -1235,8 +1297,210 @@ pub struct Changes {
     pub routes: Vec<ChangedRoute>,
     /// What differs in a chart's data and axes; absent for a figure of boxes.
     pub chart: Option<ChartChanges>,
+    /// What differs in a timeline's items and axis; absent for other figures.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeline: Option<TimelineChanges>,
     /// How many things are exactly where and as they were.
     pub unmoved: usize,
+}
+
+/// A compass side of a box (`n`, `e`, `s`, `w`).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CompassSide {
+    /// Top.
+    N,
+    /// Right.
+    E,
+    /// Bottom.
+    S,
+    /// Left.
+    W,
+}
+
+/// How a placed route runs between its ends ([figure in words RFC]).
+///
+/// [figure in words RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-figure-in-words.md
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RouteWay {
+    /// One straight leg.
+    Straight,
+    /// Two legs, one bend.
+    OneBend,
+    /// Runs round above its ends.
+    Above,
+    /// Runs round below its ends.
+    Below,
+    /// Runs round to the left of its ends.
+    Left,
+    /// Runs round to the right of its ends.
+    Right,
+    /// A self-loop.
+    Loop,
+    /// A multi-leg route named by its count of legs.
+    Legs,
+}
+
+/// Dominant direction of a line or diagram flow ([figure in words RFC]).
+///
+/// [figure in words RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-figure-in-words.md
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FlowDirection {
+    /// Left to right.
+    Right,
+    /// Top to bottom.
+    Down,
+    /// Right to left.
+    Left,
+    /// Bottom to top.
+    Up,
+}
+
+/// A container and its direct children from the placed scene.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ReadingGroup {
+    /// The container's id.
+    pub id: String,
+    /// Direct child box ids, in placed reading order.
+    pub children: Vec<String>,
+}
+
+/// One placed edge in the figure's reading.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ReadingLine {
+    /// Edge id.
+    pub id: String,
+    /// Source box id.
+    pub from: String,
+    /// Target box id.
+    pub to: String,
+    /// Plain label text without markup, when present.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// Side of `from` its first segment touches.
+    pub leaves: CompassSide,
+    /// Side of `to` its last segment touches.
+    pub enters: CompassSide,
+    /// Number of orthogonal legs.
+    pub legs: usize,
+    /// Shape of the route.
+    pub way: RouteWay,
+    /// Direction between ends; absent for a self-loop.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub direction: Option<FlowDirection>,
+    /// Heads drawn at `[from, to]`, `"none"` when absent.
+    pub heads: [String; 2],
+    /// First edge id of a shared stem, when part of one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stem: Option<String>,
+}
+
+/// Dominant flow of a diagram's lines.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+pub struct ReadingFlow {
+    /// Most common direction.
+    pub most: FlowDirection,
+    /// Lines running with the dominant axis (`right`/`down` or `left`/`up`).
+    pub with: usize,
+    /// Lines running against it.
+    pub against: usize,
+}
+
+/// The reading of a diagram of boxes and edges ([figure in words RFC]).
+///
+/// [figure in words RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-figure-in-words.md
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct DiagramReading {
+    /// Top-level box ids by placed row, top to bottom, left to right.
+    pub rows: Vec<Vec<String>>,
+    /// Containers and their direct children in the placed scene.
+    pub groups: Vec<ReadingGroup>,
+    /// Every placed edge.
+    pub lines: Vec<ReadingLine>,
+    /// Dominant direction of non-loop edges; absent when there are none.
+    pub flow: Option<ReadingFlow>,
+    /// Count of edge crossings.
+    pub crossings: usize,
+    /// Leaf boxes with no incident edge.
+    pub alone: Vec<String>,
+    /// Display name for each box id (plain label, disambiguated with id when equal).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, String>,
+    /// Boxes spanning more than one row, mapped to their spanned row count.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub spans: BTreeMap<String, usize>,
+    /// Single-box rows after the first: box id mapped to the box above it.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub under: BTreeMap<String, String>,
+}
+
+/// The reading of a sequence diagram ([figure in words RFC]).
+///
+/// [figure in words RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-figure-in-words.md
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct SequenceReading {
+    /// Participant ids left to right as placed.
+    pub lifelines: Vec<String>,
+    /// Display name for each lifeline id.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<String, String>,
+    /// Number of messages and replies.
+    pub messages: usize,
+    /// Distinct frame kinds present (`loop`, `opt`, `alt`), in order of appearance.
+    pub frames: Vec<String>,
+}
+
+/// The reading of a chart ([figure in words RFC]).
+///
+/// [figure in words RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-figure-in-words.md
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ChartReading {
+    /// Chart kind (`line`, `bar`, `area`, `scatter`).
+    pub kind: String,
+    /// Series names in order.
+    pub series: Vec<String>,
+    /// Range of the x axis (`[from, to]`), when available.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub x: Option<[String; 2]>,
+    /// Range of the y axis (`[from, to]`), when available.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub y: Option<[String; 2]>,
+}
+
+/// The reading of a timeline ([figure in words RFC]).
+///
+/// [figure in words RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-figure-in-words.md
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct TimelineReading {
+    /// Always `"timeline"`.
+    pub kind: String,
+    /// Lane names top to bottom.
+    pub lanes: Vec<String>,
+    /// Number of spans and milestones.
+    pub items: usize,
+    /// Number of `after` arrows.
+    pub arrows: usize,
+    /// Range of the time axis (`[from, to]`), when available.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub x: Option<[String; 2]>,
+}
+
+/// The placed figure in words ([figure in words RFC]).
+///
+/// [figure in words RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-figure-in-words.md
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+#[serde(untagged)]
+pub enum Reading {
+    /// A diagram of boxes and edges.
+    Diagram(DiagramReading),
+    /// A sequence diagram.
+    Sequence(SequenceReading),
+    /// A data chart.
+    Chart(ChartReading),
+    /// A timeline.
+    Timeline(TimelineReading),
 }
 
 /// What a run knows apart from its findings ([diagnostics RFC, "The report"]).
@@ -1301,6 +1565,7 @@ pub struct Report {
     diagnostics: Vec<Diagnostic>,
     excused: Vec<Excused>,
     artifacts: Vec<Artifact>,
+    reading: Option<Reading>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     judged: Vec<JudgedSize>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1493,6 +1758,7 @@ impl Report {
             diagnostics,
             excused: Vec::new(),
             artifacts: Vec::new(),
+            reading: None,
             judged: Vec::new(),
             geometry: None,
             charts: None,
@@ -1755,6 +2021,19 @@ impl Report {
     /// [plan RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-drawing-plan.md
     pub fn set_plan(&mut self, plan: Option<Plan>) {
         self.plan = Some(plan.filter(|_| self.ok).map(Box::new));
+    }
+
+    /// The figure in words, when a scene was placed.
+    #[must_use]
+    pub fn reading(&self) -> Option<&Reading> {
+        self.reading.as_ref()
+    }
+
+    /// Records the placed figure in words ([figure in words RFC]).
+    ///
+    /// [figure in words RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-figure-in-words.md
+    pub fn set_reading(&mut self, reading: Reading) {
+        self.reading = Some(reading);
     }
 
     /// Adds the geometry an author asked for.

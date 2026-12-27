@@ -224,3 +224,49 @@ fn spaces_that_differ_a_little_are_w003() {
     // A space that is plainly larger is meant.
     assert_eq!(codes(&checked(&source("sends the whole booking"))), [""; 0]);
 }
+
+#[test]
+fn a_duplicate_edge_is_w022_with_removal_fix_and_near_misses_pass() {
+    let dup = include_str!("fixtures/w022-duplicate-edge.toml");
+    let outcome = checked(dup);
+    assert!(outcome.report.ok() && outcome.artifact.is_some());
+    assert_eq!(codes(&outcome), ["W022"]);
+    let diag = &outcome.report.diagnostics()[0];
+    assert_eq!(
+        diag.message,
+        "'till>safe~2' says again what 'till>safe' says: the same ends, heads, style and label."
+    );
+    assert_eq!(diag.subjects.len(), 1);
+    assert_eq!(diag.subjects[0].id.as_deref(), Some("till>safe~2"));
+    assert_eq!(diag.fixes.len(), 1, "{diag:?}");
+    let fix = &diag.fixes[0];
+    assert!(fix.ok());
+    let fixed = apply(dup, fix.edits()).expect("edits fit");
+    let after = checked(&fixed);
+    assert!(after.report.ok() && codes(&after).is_empty(), "{fixed}");
+
+    // Near misses: differing labels, differing heads, differing styles must NOT fire W022.
+    let near = include_str!("fixtures/w022-near-miss.toml");
+    let near_out = checked(near);
+    assert!(near_out.report.ok());
+    assert!(
+        !codes(&near_out).contains(&"W022".to_owned()),
+        "{:?}",
+        near_out.report.diagnostics()
+    );
+
+    // Explicit `to_head = "triangle"` matches omitted `to_head` (both draw triangle).
+    let explicit_head = format!("{dup}\n").replace(
+        "[[edge]]\nfrom = \"till\"\nto = \"safe\"\n\n[[edge]]",
+        "[[edge]]\nfrom = \"till\"\nto = \"safe\"\nto_head = \"triangle\"\n\n[[edge]]",
+    );
+    assert_eq!(codes(&checked(&explicit_head)), ["W022"]);
+
+    // Duplicate in a list edge (`to = ["safe", "safe"]`) also fires and fixes cleanly.
+    let list_dup = "[figure]\nareas = \"till safe\"\n[box.till]\nlabel = \"Till\"\n[box.safe]\nlabel = \"Safe\"\n[[edge]]\nfrom = \"till\"\nto = [\"safe\", \"safe\"]\n";
+    let list_out = checked(list_dup);
+    assert_eq!(codes(&list_out), ["W022"]);
+    let list_fix = &list_out.report.diagnostics()[0].fixes[0];
+    let list_fixed = apply(list_dup, list_fix.edits()).expect("list edits fit");
+    assert!(codes(&checked(&list_fixed)).is_empty(), "{list_fixed}");
+}
