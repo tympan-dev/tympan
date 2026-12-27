@@ -673,9 +673,12 @@ fn evaluated(
     }
     if passed && let Ok(text) = std::str::from_utf8(source) {
         let pipeline = |text: &[u8]| {
-            let judged = trial(&parse(text).ok()?, &kit, want);
+            let after = parse(text).ok()?;
+            let judged = judged(&after, &kit);
             let clean = judged.found.iter().all(|d| d.severity() != Severity::Error);
-            judged.placed.filter(|_| clean)
+            let placed = judged.placed.filter(|_| clean)?;
+            let passed = trial_grid(&after, &placed, want).is_ok();
+            Some((placed, passed))
         };
         // Another theme may colour what the run's own does not.
         let themed = |theme: &str| {
@@ -754,7 +757,9 @@ fn evaluated(
             let retry = |fixed: &[u8]| {
                 let after = parse(fixed).ok()?;
                 let result = trial(&after, &kit, want);
-                if result.found.iter().any(|d| d.severity() == Severity::Error) {
+                if result.found.iter().any(|d| {
+                    d.severity() == Severity::Error && !matches!(d.code(), Code::X001 | Code::X002)
+                }) {
                     return None;
                 }
                 Some((canvas_of(result.placed.as_ref()?), result.found))
@@ -943,12 +948,18 @@ fn trial(figure: &Figure, kit: &Kit, want: Want) -> Judged {
     let mut result = judged(figure, kit);
     if let Some(placed) = &result.placed
         && result.found.iter().all(|d| d.severity() != Severity::Error)
-        && let Some(grid) = want.grid(figure, placed)
-        && let Err(more) = raster::snap(figure, placed, grid)
+        && let Err(more) = trial_grid(figure, placed, want)
     {
         result.found.extend(more);
     }
     result
+}
+
+fn trial_grid(figure: &Figure, placed: &Placed, want: Want) -> Result<(), Vec<Diagnostic>> {
+    if let Some(grid) = want.grid(figure, placed) {
+        raster::snap(figure, placed, grid)?;
+    }
+    Ok(())
 }
 
 /// Lays the figure out and judges its scene before snapping.

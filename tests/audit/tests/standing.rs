@@ -3,9 +3,8 @@
 //!
 //! [type RFC, "Where a line stands"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#where-a-line-stands
 
-use crate::support::overlap::{Subject, render};
+use crate::support::overlap::{Subject, before_snap};
 use crate::support::{generate, parallel, passing, root};
-use tympan_engine::Want;
 use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::Heading;
@@ -90,7 +89,7 @@ fn every_baseline_is_on_a_whole_unit() {
 fn whole_units(write: generate::Figures, count: usize) {
     let looked = parallel(count, |i| {
         let source = write(28, i as u64);
-        let passes = render(source.as_bytes(), Want::ReportOnly).report.ok();
+        let passes = before_snap(source.as_bytes()).ok();
         off_the_grid(source.as_bytes()).filter(|_| passes)
     });
     let drawn = looked.iter().flatten().count();

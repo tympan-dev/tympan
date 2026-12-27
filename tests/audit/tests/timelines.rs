@@ -1,6 +1,6 @@
 //! Timelines read back from their files: plans written at random, at their own size and snapped.
 
-use crate::support::overlap::{Subject, detect, detect_snapped, render};
+use crate::support::overlap::{Subject, before_snap, detect, detect_snapped, render};
 use crate::support::{Rng, parallel, setting};
 use tympan_engine::Want;
 
@@ -180,7 +180,7 @@ fn nothing_is_found_in_timelines_written_at_random() {
     let seed = setting("AUDIT_SEED", 40);
     let looked = parallel(count, |i| {
         let source = written(seed, i as u64);
-        let report = render(source.as_bytes(), Want::ReportOnly).report;
+        let report = before_snap(source.as_bytes());
         if !report.ok() {
             // What is left to refuse is words with no place and arrows with no way.
             let codes = report.diagnostics().iter().map(|d| d.code().to_string());

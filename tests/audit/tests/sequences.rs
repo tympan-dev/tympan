@@ -1,7 +1,7 @@
 //! Sequence diagrams with bars, groups, notes and gaps, read back from their files: written by
 //! hand for each way they are known to go wrong, and written at random.
 
-use crate::support::overlap::{Subject, detect, detect_snapped, render};
+use crate::support::overlap::{Subject, before_snap, detect, detect_snapped, render};
 use crate::support::{Rng, parallel, setting};
 use tympan_engine::Want;
 
@@ -179,7 +179,7 @@ fn nothing_is_found_in_sequences_written_at_random() {
     let seed = setting("AUDIT_SEED", 40);
     let looked = parallel(count, |i| {
         let source = written(seed, i as u64);
-        if !render(source.as_bytes(), Want::ReportOnly).report.ok() {
+        if !before_snap(source.as_bytes()).ok() {
             return None;
         }
         Some(found(&format!("figure {i}"), &source))

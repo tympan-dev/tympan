@@ -224,6 +224,15 @@ pub(crate) fn retired(
     if replace && !after.iter().any(legible::default_page) {
         return;
     }
+    // Removing the last stale exception lets the run reach the pixel grid for the first time.
+    let errors = if errors == 0 {
+        after
+            .iter()
+            .filter(|d| matches!(d.code(), Code::X001 | Code::X002))
+            .count()
+    } else {
+        errors
+    };
     stale
         .fixes
         .push(Fix::tried(title, edits, errors, Some(canvas)));
