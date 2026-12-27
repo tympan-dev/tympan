@@ -1,0 +1,129 @@
+[figure]
+title = "How a newspaper issue is made"
+alt = "Reporters and photographers file to desks in the newsroom; the production floor lays out, proofs and prints; distribution sends to shops and subscribers."
+target = { width_px = 1000 }
+areas = """
+field  newsroom  production  distribution
+"""
+[box.field]
+label = "In the field"
+heading = "nw"
+areas = """
+reporters
+photographers
+wire
+"""
+[box.reporters]
+label = "Reporters"
+shape = "person"
+[box.photographers]
+label = "Photographers"
+shape = "person"
+[box.wire]
+label = "Wire service"
+shape = "cloud"
+
+[box.newsroom]
+label = "Newsroom"
+heading = "nw"
+color = "blue"
+areas = """
+desks    desks
+copy     picture
+editor   editor
+"""
+[box.desks]
+label = "Desks"
+heading = "nw"
+areas = "city sport culture"
+[box.city]
+label = "City"
+[box.sport]
+label = "Sport"
+[box.culture]
+label = "Culture"
+[box.copy]
+label = "Copy editing"
+[box.picture]
+label = "Picture desk"
+[box.editor]
+label = "Night editor"
+border = "thick"
+color = "red"
+
+[box.production]
+label = "Production"
+heading = "nw"
+color = "iris"
+areas = """
+layout
+proof
+press
+"""
+[box.layout]
+label = "Page layout"
+[box.proof]
+label = "Proofs"
+shape = "document"
+[box.press]
+label = "Press hall"
+
+[box.distribution]
+label = "Distribution"
+heading = "nw"
+color = "jade"
+areas = """
+vans
+shops
+post
+"""
+[box.vans]
+label = "Vans"
+[box.shops]
+label = "Shops"
+[box.post]
+label = "Subscribers"
+
+[[edge]]
+from = "reporters"
+to = "desks"
+label = "stories"
+[[edge]]
+from = "wire"
+to = "desks"
+[[edge]]
+from = "photographers"
+to = "picture"
+label = "photos"
+[[edge]]
+from = "desks"
+to = "copy"
+[[edge]]
+from = "copy"
+to = "editor"
+[[edge]]
+from = "picture"
+to = "editor"
+[[edge]]
+from = "editor"
+to = "layout"
+label = "approved pages"
+[[edge]]
+from = "layout"
+to = "proof"
+[[edge]]
+from = "proof"
+to = "editor"
+label = "corrections"
+[[edge]]
+from = "proof"
+to = "press"
+[[edge]]
+from = "press"
+to = "vans"
+[[edge]]
+from = "vans"
+to = "shops"
+[[edge]]
+from = "vans"
+to = "post"

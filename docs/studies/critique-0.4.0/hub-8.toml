@@ -1,0 +1,66 @@
+[figure]
+title = "The harbour message hub"
+alt = "Eight harbour offices exchange messages through one hub."
+areas = """
+pilots   tugs     customs
+berths   hub      weather
+fuel     cranes   gate
+"""
+[box.hub]
+label = "Message hub"
+color = "iris"
+shape = "hexagon"
+[box.pilots]
+label = "Pilots"
+[box.tugs]
+label = "Tugs"
+[box.customs]
+label = "Customs"
+[box.berths]
+label = "Berth planning"
+[box.weather]
+label = "Weather station"
+[box.fuel]
+label = "Fuel dock"
+[box.cranes]
+label = "Cranes"
+[box.gate]
+label = "Gate"
+
+[[edge]]
+from = "pilots"
+to = "hub"
+label = "arrival times"
+[[edge]]
+from = "tugs"
+to = "hub"
+[[edge]]
+from = "hub"
+to = "customs"
+label = "manifests"
+[[edge]]
+from = "berths"
+to = "hub"
+[[edge]]
+from = "hub"
+to = "berths"
+label = "changes"
+[[edge]]
+from = "weather"
+to = "hub"
+label = "wind warnings"
+[[edge]]
+from = "hub"
+to = "fuel"
+[[edge]]
+from = "hub"
+to = "cranes"
+label = "work orders"
+[[edge]]
+from = "hub"
+to = "gate"
+label = "passes"
+[[edge]]
+from = "gate"
+to = "customs"
+label = "inspections"

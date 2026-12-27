@@ -1,0 +1,53 @@
+[figure]
+title = "Which pass should a visitor buy?"
+alt = "A decision tree by length of stay, age and number of visits leading to four passes."
+areas = """
+.      .      stay    stay   .       .
+.      age    age     visits visits  .
+child  adult  .       .      season  year
+"""
+[box.stay]
+label = "Staying more than a day?"
+shape = "diamond"
+[box.age]
+label = "Under 12?"
+shape = "diamond"
+[box.visits]
+label = "More than five visits a year?"
+shape = "diamond"
+[box.child]
+label = "Child day pass"
+color = "jade"
+[box.adult]
+label = "Day pass"
+color = "jade"
+[box.season]
+label = "Season pass"
+color = "iris"
+[box.year]
+label = "Year pass"
+color = "iris"
+[[edge]]
+from = "stay"
+to = "age"
+label = "no"
+[[edge]]
+from = "stay"
+to = "visits"
+label = "yes"
+[[edge]]
+from = "age"
+to = "child"
+label = "yes"
+[[edge]]
+from = "age"
+to = "adult"
+label = "no"
+[[edge]]
+from = "visits"
+to = "season"
+label = "no"
+[[edge]]
+from = "visits"
+to = "year"
+label = "yes"

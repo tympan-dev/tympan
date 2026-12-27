@@ -1,0 +1,142 @@
+[figure]
+title = "A city bike-share platform"
+alt = "Riders use an app and kiosks, which call a gateway; services behind it use stores; a fleet side reports to operations."
+target = { width_px = 830 }
+areas = """
+clients  edge  core   data
+.        .     fleet  ops
+"""
+
+[box.clients]
+label = "Clients"
+heading = "nw"
+areas = """
+app
+kiosk
+web
+"""
+[box.app]
+label = "Rider app"
+symbol = "screen"
+[box.kiosk]
+label = "Dock kiosk"
+symbol = "screen"
+[box.web]
+label = "Operator console"
+symbol = "screen"
+
+[box.edge]
+label = "Edge"
+heading = "nw"
+areas = """
+gateway
+auth
+"""
+[box.gateway]
+label = "API gateway"
+color = "blue"
+[box.auth]
+label = "Sign-in"
+note = "tokens and passes"
+
+[box.core]
+label = "Core services"
+heading = "nw"
+color = "iris"
+areas = """
+rides    billing
+docks    notify
+"""
+[box.rides]
+label = "Rides"
+[box.billing]
+label = "Billing"
+[box.docks]
+label = "Docks"
+[box.notify]
+label = "Notifications"
+
+[box.data]
+label = "Stores"
+heading = "nw"
+color = "jade"
+areas = """
+ridedb
+ledger
+events
+"""
+[box.ridedb]
+label = "Ride records"
+symbol = "store"
+[box.ledger]
+label = "Ledger"
+symbol = "store"
+[box.events]
+label = "Event queue"
+symbol = "queue"
+
+[box.fleet]
+label = "Fleet"
+heading = "nw"
+color = "orange"
+areas = "bikes vans"
+[box.bikes]
+label = "Bike telemetry"
+[box.vans]
+label = "Rebalancing vans"
+
+[box.ops]
+label = "Operations dashboard"
+color = "orange"
+
+[[edge]]
+from = "app"
+to = "gateway"
+[[edge]]
+from = "kiosk"
+to = "gateway"
+[[edge]]
+from = "web"
+to = "gateway"
+[[edge]]
+from = "gateway"
+to = "auth"
+label = "verify"
+[[edge]]
+from = "gateway"
+to = "rides"
+[[edge]]
+from = "gateway"
+to = "billing"
+[[edge]]
+from = "rides"
+to = "ridedb"
+[[edge]]
+from = "billing"
+to = "ledger"
+[[edge]]
+from = "rides"
+to = "docks"
+label = "unlock"
+[[edge]]
+from = "docks"
+to = "events"
+[[edge]]
+from = "events"
+to = "notify"
+[[edge]]
+from = "notify"
+to = "app"
+label = "push"
+lane = "above"
+[[edge]]
+from = "bikes"
+to = "events"
+label = "positions"
+[[edge]]
+from = "events"
+to = "ops"
+[[edge]]
+from = "ops"
+to = "vans"
+label = "dispatch"

@@ -1,0 +1,29 @@
+[figure]
+title = "One long name"
+areas = """
+a  b  c
+d  e  f
+"""
+[box]
+a = { label = "In" }
+b = { label = "The department of long-term storage and retrieval" }
+c = { label = "Out" }
+d = { label = "Log" }
+e = { label = "OK" }
+f = { label = "Alarm", color = "red" }
+[[edge]]
+from = "a"
+to = "b"
+[[edge]]
+from = "b"
+to = "c"
+[[edge]]
+from = "d"
+to = "e"
+[[edge]]
+from = "e"
+to = "f"
+[[edge]]
+from = "a"
+to = "f"
+label = "bypass"
