@@ -41,10 +41,10 @@ fn placed(mm: u32) -> String {
 
 #[test]
 fn the_declared_type_size_is_tested_exactly() {
-    // 14 units on a canvas 274 wide are 8 pt from 55.3 mm up.
-    let fits = checked(&placed(56));
+    // 14 units on a canvas 296 wide are 8 pt from 59.7 mm up.
+    let fits = checked(&placed(60));
     assert!(fits.report.ok() && codes(&fits).is_empty(), "{fits:?}");
-    let small = checked(&placed(55));
+    let small = checked(&placed(59));
     assert_eq!(codes(&small), ["G011"]);
     assert!(small.artifact.is_none());
 }

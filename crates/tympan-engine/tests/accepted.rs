@@ -439,7 +439,8 @@ fn an_excused_finding_hides_no_other() {
     assert!(second_w003.fixes.is_empty(), "{found:?}");
 
     // Sixteen crossings, ten shown: an exception for one past the tenth is used.
-    let mut crossed = "[figure]\nareas = \"\"\"\na b c d\ne f g h\n\"\"\"\n".to_owned();
+    let mut crossed =
+        "[figure]\nrow_gap = 200\nareas = \"\"\"\na b c d\ne f g h\n\"\"\"\n".to_owned();
     for name in ["a", "b", "c", "d", "e", "f", "g", "h"] {
         crossed.push_str(&format!("[box.{name}]\nlabel = \"{name}\"\n"));
     }

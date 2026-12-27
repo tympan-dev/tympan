@@ -969,6 +969,7 @@ const UNSEEN: &[&str] = &[
     ".steps.text.align",
     ".steps.text.room.height",
     ".steps.text.room.width",
+    ".steps.text.room.x",
     ".steps.text.room.y",
     ".steps.text.written",
     ".steps.to.head.box.height",

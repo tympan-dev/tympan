@@ -83,8 +83,15 @@ fn a_label_that_fits_a_plain_box_may_not_fit_under_a_thick_border() {
 /// A thick border is wider inwards: the box grows by what it takes, in whole units a side.
 #[test]
 fn a_thick_border_is_inside_a_box_that_grew_for_it() {
-    let (_, plain) = drawn(&one(""), Want::ReportOnly);
-    let (outcome, thick) = drawn(&one("border = \"thick\"\n"), Want::Svg);
+    // Long enough to sit above the built-in width scale so both width and height reflect border growth.
+    let long = |keys: &str| {
+        format!(
+            "[figure]\nalt = \"One jar.\"\nareas = \"jar\"\n[box.jar]\n\
+             label = \"Quince and ginger marmalade in a glass jar\"\n{keys}"
+        )
+    };
+    let (_, plain) = drawn(&long(""), Want::ReportOnly);
+    let (outcome, thick) = drawn(&long("border = \"thick\"\n"), Want::Svg);
     let (was, is) = (size(&plain, "jar"), size(&thick, "jar"));
     assert_eq!((is.0 - was.0, is.1 - was.1), (4.0, 4.0));
     let rect = &item(&thick, "jar")["rect"];
@@ -170,12 +177,12 @@ fn a_round_corner_is_judged_under_the_border() {
     assert_eq!(codes(&thick), [], "{thick}");
     // A sound scene at 830 can still cross the corner on the natural grid.
     let natural = held(border, Want::ReportOnly);
-    assert_eq!(natural["judged"][0]["width_px"], 164);
+    assert_eq!(natural["judged"][0]["width_px"], 190);
     let found = codes(&natural);
     assert_eq!(found.len(), 1, "{natural}");
     assert_eq!(found[0].0, "X002");
-    assert!(found[0].1.contains("--width 184 --scale 1 --upscale"));
-    assert_eq!(codes(&held(border, enlarged(Some(184)))), []);
+    assert!(found[0].1.contains("--width 213 --scale 1 --upscale"));
+    assert_eq!(codes(&held(border, enlarged(Some(213)))), []);
 }
 
 /// A participant of a sequence takes no border; it is refused by name.

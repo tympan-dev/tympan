@@ -44,10 +44,10 @@ pub fn dressed(figure: &Figure, kit: &Kit, placed: Placed) -> Placed {
             let mut op = op.clone();
             if let OpKind::Rect {
                 rect,
+                radius,
                 fill: Some(fill),
                 stroke,
                 ref dash,
-                ..
             } = op.kind
             {
                 let shape = match placed.items().get(op.item) {
@@ -64,6 +64,7 @@ pub fn dressed(figure: &Figure, kit: &Kit, placed: Placed) -> Placed {
                         rect,
                         shape,
                         unit: UNIT,
+                        radius,
                         fill,
                         stroke,
                         dash: dash.clone(),

@@ -170,6 +170,9 @@ pub struct BoxStyle {
     pub heading_gap: i32,
     /// The outline; a container is a rectangle.
     pub shape: BoxShape,
+    /// Strictly ascending widths in sub-units (even whole scene units) that a box without
+    /// `width` snaps up to; empty disables quantized widths.
+    pub widths: Vec<i32>,
 }
 
 /// What a box's `border` makes of the border of its style ([borders RFC, "`border`"]).
@@ -675,6 +678,7 @@ impl Kit {
             // The head holds the round corners at the top whole, also where a small picture
             // rounds its height down by a pixel: so three eighths of it, and not half.
             radius: parts.plain.radius.min((table.head >> 3).saturating_mul(3)),
+            widths: Vec::new(),
             ..parts.plain.clone()
         };
         Ok(Kit { parts, table_box })

@@ -23,7 +23,7 @@ van = { label = "Van", color = "jade", heading = "nw", areas = ". . . load" }
 order = { label = "Take the order" }
 mix = { label = "Mix" }
 bake = { label = "Bake" }
-load = { label = "Load", offset = [-12, 0] }   # a W017 fix: it brings the line into its middle
+load = { label = "Load" }
 shelf = { label = "Shelve" }
 
 [[edge]]

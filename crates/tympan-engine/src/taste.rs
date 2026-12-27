@@ -13,6 +13,7 @@ use tympan_model::drawing::OpKind;
 use tympan_model::figure::{Align, Figure};
 use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::Kit;
+use tympan_model::outline::{BoxShape, Edge, Span as OutlineSpan};
 use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 
@@ -436,6 +437,15 @@ fn off_middle(figure: &Figure, placed: &Placed) -> Vec<Off> {
             Some((name, item.rect))
         })
         .collect();
+    let shapes: BTreeMap<&Name, BoxShape> = placed
+        .drawing()
+        .ops
+        .iter()
+        .filter_map(|op| match (&op.kind, placed.items().get(op.item)) {
+            (OpKind::Outline { shape, .. }, Some(ItemRef::Box(name))) => Some((name, *shape)),
+            _ => None,
+        })
+        .collect();
     let off = |(edge, points): &(usize, Vec<[Units; 2]>)| {
         let decl = figure.edges.get(*edge)?;
         let [[x0, y0], [_, y1]] = points.as_slice() else {
@@ -444,10 +454,17 @@ fn off_middle(figure: &Figure, placed: &Placed) -> Vec<Off> {
         let level = y0 == y1;
         let line = i64::from(if level { y0.0 } else { x0.0 });
         let across = |name: &Name| {
-            let r = boxes.get(name)?;
+            let r = *boxes.get(name)?;
+            let shape = shapes.get(name).copied().unwrap_or(BoxShape::Rectangle);
+            let side = if level { Edge::Right } else { Edge::Top };
             let (low, high) = if level { (r.y0, r.y1) } else { (r.x0, r.x1) };
-            let (low, high) = (i64::from(low), i64::from(high));
-            Some((low.saturating_add(high) >> 1, high.saturating_sub(low)))
+            let extent = i64::from(high).saturating_sub(i64::from(low));
+            let middle = match shape.span(r, side) {
+                OutlineSpan::All(a, b) => i64::from(a).saturating_add(i64::from(b)) >> 1,
+                OutlineSpan::Point(at) => i64::from(at),
+                OutlineSpan::Nothing => i64::from(low).saturating_add(i64::from(high)) >> 1,
+            };
+            Some((middle, extent))
         };
         let (from, one) = across(&decl.from.value)?;
         let (to, other) = across(&decl.to.value)?;

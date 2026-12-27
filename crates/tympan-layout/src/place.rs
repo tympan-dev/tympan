@@ -3,7 +3,7 @@
 //! [`Demand`] reshapes no text.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
 use tympan_kernel::tracks::Placed as Track;
@@ -354,8 +354,13 @@ impl<'a> Measured<'a> {
                     // The least box whose outline holds the words and what is kept clear.
                     let content = content(b);
                     let least = b.style.shape.size(content);
+                    let width = if b.decl.width.is_none() && !b.decl.is_chart {
+                        scaled_width(least.0, &b.style.widths)
+                    } else {
+                        least.0
+                    };
                     let natural = Size {
-                        width: least.0,
+                        width,
                         height: least.1,
                     };
                     let size = asked(demand, b.decl, natural);
@@ -363,7 +368,6 @@ impl<'a> Measured<'a> {
                     sizes.insert(&area.name, size);
                 }
             }
-            self.level_rows(grid, &mut sizes);
             self.level_columns(grid, &mut sizes);
             let key = container.cloned();
             let of_grid = demand.grids.get(&key).unwrap_or(&none);
@@ -649,68 +653,12 @@ impl<'a> Measured<'a> {
         }
     }
 
-    /// Boxes that stand in one row of a grid are as tall as the tallest of them. A container,
-    /// a table or words alone neither takes that height nor gives it, a box over several rows
-    /// keeps its own, and so does one whose height the author chose.
-    fn level_rows<'n>(&self, grid: &'n Grid, sizes: &mut BTreeMap<&'n Name, Size>)
-    where
-        'a: 'n,
-    {
-        let plain = |area: &Area| {
-            area.rows == 1
-                && self.boxes.get(&area.name).is_some_and(|b| {
-                    b.decl.container.is_none()
-                        && b.table.is_none()
-                        && !b.decl.is_chart
-                        && b.style.shape != BoxShape::Text
-                        && b.decl.height.is_none()
-                })
-        };
-        // In a row with a shape much taller than its words, the others are not made as tall.
-        let swollen: BTreeSet<usize> = grid
-            .areas
-            .value
-            .areas()
-            .iter()
-            .filter(|a| {
-                self.boxes
-                    .get(&a.name)
-                    .is_some_and(|b| b.style.shape.swells())
-            })
-            .map(|a| a.row)
-            .collect();
-        let mut tallest: BTreeMap<usize, i64> = BTreeMap::new();
-        for area in grid.areas.value.areas().iter().filter(|a| plain(a)) {
-            if let Some(size) = sizes.get(&area.name) {
-                let row = tallest.entry(area.row).or_default();
-                *row = (*row).max(size.height);
-            }
-        }
-        // A box the author aligns keeps its own height, and still counts for its neighbours.
-        let kept = |area: &Area| {
-            self.boxes
-                .get(&area.name)
-                .is_some_and(|b| overrides::placed(overrides::alignment(b.decl).1))
-        };
-        for area in grid
-            .areas
-            .value
-            .areas()
-            .iter()
-            .filter(|a| plain(a) && !kept(a) && !swollen.contains(&a.row))
-        {
-            if let (Some(size), Some(&height)) = (sizes.get_mut(&area.name), tallest.get(&area.row))
-            {
-                size.height = height;
-            }
-        }
-    }
-
-    /// Diamonds, and ovals, that stand alone in cells of one column take one height, as boxes
-    /// in a row do, each as wide as its words then ask. It is the lowest of theirs, unless one
-    /// of them would then be more than a quarter wider than the widest was: the height goes up
-    /// until none is. A height the author chose is kept, and the others take it where all of
-    /// them can within that width and no two chosen ones differ.
+    /// Diamonds, and ovals, that stand alone in cells of one column take one height, each as wide
+    /// as its words then ask. It is the lowest of theirs, unless one of them would then be more
+    /// than a quarter wider than the widest was: the height goes up until none is. For diamonds,
+    /// equal column heights are not applied where they would make any diamond wider than 2.2 to 1.
+    /// A height the author chose is kept, and the others take it where all of them can within that
+    /// width and no two chosen ones differ.
     fn level_columns<'n>(&self, grid: &'n Grid, sizes: &mut BTreeMap<&'n Name, Size>)
     where
         'a: 'n,
@@ -736,9 +684,19 @@ impl<'a> Measured<'a> {
                 .partition(|m: &(&Name, &MeasuredBox<'_>, Size)| m.1.decl.height.is_some());
             let widest = members.iter().map(|m| m.2.width).max().unwrap_or(0);
             let cap = add(widest, widest >> 2);
-            let across = |b: &MeasuredBox<'_>, size: Size| match b.decl.width {
+            let across = |b: &MeasuredBox<'_>, size: Size, tall: i64| match b.decl.width {
                 Some(_) => size.width,
+                None if b.style.shape == BoxShape::Diamond => {
+                    // Equal column heights never make a diamond wider than 2.2 to 1 (11/5).
+                    let limit = tall.saturating_mul(11).checked_div(5).unwrap_or(i64::MAX);
+                    cap.min(limit).max(size.width)
+                }
                 None => cap,
+            };
+            let diamond_fits = |b: &MeasuredBox<'_>, wide: i64, tall: i64| {
+                b.style.shape != BoxShape::Diamond
+                    || b.decl.width.is_some()
+                    || wide.saturating_mul(5) <= tall.saturating_mul(11)
             };
             let asked = |b: &MeasuredBox<'_>| {
                 even_up(b.decl.min_height.as_ref().map_or(0, |l| i64::from(l.value)))
@@ -750,16 +708,20 @@ impl<'a> Measured<'a> {
                 .filter(|&tall| chosen.iter().all(|m| m.2.height == tall))
                 .filter(|&tall| {
                     members.iter().all(|&(_, b, size)| {
-                        let room = (across(b, size), tall);
-                        asked(b) <= tall && b.style.shape.holds(room, content(b))
+                        let room = (across(b, size, tall), tall);
+                        asked(b) <= tall
+                            && diamond_fits(b, size.width, tall)
+                            && b.style.shape.holds(room, content(b))
                     })
                 });
             let lowest = members.iter().map(|m| m.2.height).min().unwrap_or(0);
             let mut height = stated.unwrap_or(lowest);
             for &(_, b, size) in members.iter().filter(|_| stated.is_none()) {
                 let words = content(b);
-                let width = across(b, size);
-                let holds = |tall| b.style.shape.holds((width, tall), words);
+                let holds = |tall| {
+                    let width = across(b, size, tall);
+                    diamond_fits(b, size.width, tall) && b.style.shape.holds((width, tall), words)
+                };
                 // Its own height holds its words at its own width, and so at any wider.
                 let least = least_from(height, size.height, holds);
                 height = height.max(least).max(asked(b));
@@ -767,9 +729,10 @@ impl<'a> Measured<'a> {
             for (name, b, size) in members {
                 let words = content(b);
                 let holds = |wide| b.style.shape.holds((wide, height), words);
+                let limit = across(b, size, height);
                 let width = match b.decl.width {
                     Some(_) => size.width,
-                    None => least_from(size.width, cap.max(size.width), holds),
+                    None => least_from(size.width, limit.max(size.width), holds),
                 };
                 sizes.insert(name, Size { width, height });
             }
@@ -1076,16 +1039,31 @@ impl<'a> Measured<'a> {
                 };
                 let (left, right) = cell(&placed.columns, area.column, area.columns);
                 let (top, bottom) = cell(&placed.rows, area.row, area.rows);
+                let container = b.decl.container.is_some();
                 let (across, down) = overrides::alignment(b.decl);
-                // A box fills the width of its cell unless it has one of its own or the
-                // author gave it a place in the cell.
+                // Leaf boxes keep their own width (centring in their cell) unless `align =
+                // "stretch"` asks; containers stretch across their column and row span by default.
                 let own = !b.style.shape.stretches();
-                let w = if own || b.decl.width.is_some() || overrides::placed(across) {
-                    size.width
-                } else {
+                let stretch_x = !own
+                    && b.decl.width.is_none()
+                    && match across {
+                        Some(Align::Stretch) => true,
+                        None => container,
+                        Some(Align::Start | Align::Center | Align::End) => false,
+                    };
+                let stretch_y = !own
+                    && b.decl.height.is_none()
+                    && match down {
+                        Some(Align::Stretch) => true,
+                        None => container,
+                        Some(Align::Start | Align::Center | Align::End) => false,
+                    };
+                let w = if stretch_x {
                     sub(right, left)
+                } else {
+                    size.width
                 };
-                let h = if !own && down == Some(Align::Stretch) && b.decl.height.is_none() {
+                let h = if stretch_y {
                     sub(bottom, top)
                 } else {
                     size.height
@@ -1098,13 +1076,17 @@ impl<'a> Measured<'a> {
                         add(left, floor_whole(half(sub(sub(right, left), w))))
                     }
                 };
-                let y = match down {
-                    Some(Align::Start | Align::Stretch) => top,
-                    Some(Align::End) => sub(bottom, h),
-                    // A person's body, not its whole box, stands on the middle of the row.
-                    Some(Align::Center) | None => {
-                        let above = floor_whole(half(self.headroom(&area.name)));
-                        sub(centred(&placed.rows, area, h), above).max(top)
+                let y = if stretch_y {
+                    top
+                } else {
+                    match down {
+                        Some(Align::Start | Align::Stretch) => top,
+                        Some(Align::End) => sub(bottom, h),
+                        // A person's body, not its whole box, stands on the middle of the row.
+                        Some(Align::Center) | None => {
+                            let above = floor_whole(half(self.headroom(&area.name)));
+                            sub(centred(&placed.rows, area, h), above).max(top)
+                        }
                     }
                 };
                 let (dx, dy) = if nudged {
@@ -1147,20 +1129,13 @@ impl<'a> Measured<'a> {
         let right = sub(i64::from(frame.x1), grid.inset.right);
         let top = add(i64::from(frame.y0), grid.inset.top);
         let bottom = sub(i64::from(frame.y1), grid.inset.bottom);
-        // What is left for the grid once the heading has its band.
-        let (free_top, free_bottom) = if below {
-            (top, sub(bottom, band))
-        } else {
-            (add(top, band), bottom)
-        };
+        // What is left for the grid once the heading has its band. Spare height goes below the
+        // inner grid so its first row stays directly under the heading.
+        let free_top = if below { top } else { add(top, band) };
         let spare_x = sub(sub(right, left), add(grid.width, grid.lanes.across()));
-        let spare_y = sub(
-            sub(free_bottom, free_top),
-            add(grid.height, grid.lanes.down()),
-        );
         let origin = (
             add(left, add(floor_whole(half(spare_x)), grid.lanes.left)),
-            add(free_top, add(floor_whole(half(spare_y)), grid.lanes.top)),
+            add(free_top, grid.lanes.top),
         );
         let strip = (band > 0).then(|| {
             let head = up_whole(b.head().1);
@@ -1315,6 +1290,16 @@ fn least_from(low: i64, high: i64, holds: impl Fn(i64) -> bool) -> i64 {
     enough
 }
 
+/// Snaps a box's own width up to the least entry of the style's width scale, or `even_up`
+/// above the last entry (or when the scale is empty).
+fn scaled_width(own: i64, widths: &[i32]) -> i64 {
+    if let Some(&step) = widths.iter().find(|&&w| i64::from(w) >= own) {
+        i64::from(step)
+    } else {
+        even_up(own)
+    }
+}
+
 /// The size of a box: its natural one raised to what the routes ask, then constrained.
 fn asked(demand: &Demand, decl: &BoxDecl, natural: Size) -> Size {
     let least = demand
@@ -1370,7 +1355,10 @@ fn measured_box<'a>(
             .map(|&(w, h)| (i64::from(w), i64::from(h)));
         return Some(MeasuredBox {
             decl,
-            style: kit.plain.clone(),
+            style: BoxStyle {
+                widths: Vec::new(),
+                ..kit.plain.clone()
+            },
             color,
             coloured: false,
             caption,

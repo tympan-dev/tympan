@@ -7,9 +7,9 @@ use std::process::Command;
 
 use serde_json::Value;
 
-/// No room at the sides of a box.
+/// No room at the sides of a box, and no quantized width scale.
 const KIT: &str = "kit = 1\nname = \"tight\"\nextends = \"tympan\"\n\n\
-                   [box.plain]\nradius = 8\nstroke = 1\npadding = [12, 0]\n\n\
+                   [box.plain]\nradius = 8\nstroke = 1\npadding = [12, 0]\nwidths = []\n\n\
                    [box.container]\nradius = 8\nstroke = 1\npadding = [12, 0]\n";
 
 /// A container whose heading has a symbol beside its label and note.

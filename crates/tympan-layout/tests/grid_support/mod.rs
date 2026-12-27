@@ -149,6 +149,7 @@ pub fn kit_parts() -> KitParts {
         },
         color: None,
         heading_gap: 0,
+        widths: Vec::new(),
     };
     let container = BoxStyle {
         dash: None,

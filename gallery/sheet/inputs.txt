@@ -4,112 +4,112 @@ Typst 0.15.1, with @preview/fletcher:0.5.8
 d6d8a952179f52ed d2/kit.d2
 b03f9e7db95a9fbc typst/kit.typ
 01-bakery-bread: points ["orders", "orders>mixer.label"] [(25, 66), (164, 79)] [(27, 64), (164, 78)]
-072dbfc4757e5b19 01-bakery-bread pixels 830x157
+fc35c8a5b97c5627 01-bakery-bread pixels 830x140
 af025c554f5935cb d2/01-bakery-bread.d2
 9c7442d82b4c9cee typst/01-bakery-bread.typ
 4412c7ffb71b4851 baseline/01-bakery-bread.d2.830.png
 231a8c89b9daa846 baseline/01-bakery-bread.d2.1660.png
 be5cb5821e3e6866 baseline/01-bakery-bread.typst.830.png
 7f38dbe0bb37f972 baseline/01-bakery-bread.typst.1660.png
-e39b61ee4df02af2 sheet/01-bakery-bread.830.png
-2486ccf055f3f546 sheet/01-bakery-bread.crops.png
+e3399d0fb1034e6b sheet/01-bakery-bread.830.png
+4eccd6a96fc10852 sheet/01-bakery-bread.crops.png
 02-library-return: points ["slot", "slot>scan.label"] [(23, 118), (142, 126)] [(24, 137), (155, 147)]
-ab8382e4bba53126 02-library-return pixels 830x204
+a04599cdce70b7b6 02-library-return pixels 830x190
 40696ec716ea5c13 d2/02-library-return.d2
 fedf11f5f6b76a82 typst/02-library-return.typ
 9354a190d002d750 baseline/02-library-return.d2.830.png
 fba60c04ec26f3d1 baseline/02-library-return.d2.1660.png
 54bcbc468498fe81 baseline/02-library-return.typst.830.png
 c1b1f12faec74099 baseline/02-library-return.typst.1660.png
-45a109155e117af1 sheet/02-library-return.830.png
-5643ed153b63a872 sheet/02-library-return.crops.png
+17489a67b2feeebe sheet/02-library-return.830.png
+553e049892e41806 sheet/02-library-return.crops.png
 03-museum-ticket: points ["ticket", "ticket>receipt.label"] [(49, 335), (267, 150)] [(43, 266), (498, 117)]
-c45820da8e8832ec 03-museum-ticket pixels 546x415
+8dcf2d2b37b55048 03-museum-ticket pixels 564x415
 ef9b41193fe91324 d2/03-museum-ticket.d2
 c8bc7052156852c7 typst/03-museum-ticket.typ
 0eef1b6725372f47 baseline/03-museum-ticket.d2.830.png
 cfe4722b4939469a baseline/03-museum-ticket.d2.1660.png
 4c5741d47b73f71d baseline/03-museum-ticket.typst.830.png
 0cfff4c1be6ef187 baseline/03-museum-ticket.typst.1660.png
-3c7007c10d341015 sheet/03-museum-ticket.830.png
+e3403ce24b3c68ca sheet/03-museum-ticket.830.png
 7e209cae9770e8b9 sheet/03-museum-ticket.crops.png
 04-parcel-lockers: points ["depot", "depot>courier.label"] [(24, 122), (162, 135)] [(25, 61), (161, 74)]
-9c497b64eecbfccf 04-parcel-lockers pixels 830x173
+15baa22c2f9f52e2 04-parcel-lockers pixels 830x160
 9c23813688505b13 d2/04-parcel-lockers.d2
 c34d1e527c39ca35 typst/04-parcel-lockers.typ
 1cc118c7e88c9f28 baseline/04-parcel-lockers.d2.830.png
 d10c96c4cfbc6c34 baseline/04-parcel-lockers.d2.1660.png
 26173080579197ff baseline/04-parcel-lockers.typst.830.png
 b3e254368f67dd00 baseline/04-parcel-lockers.typst.1660.png
-f28d8aad16bee615 sheet/04-parcel-lockers.830.png
-a61a0537195705a0 sheet/04-parcel-lockers.crops.png
+554b16246fcbaf8b sheet/04-parcel-lockers.830.png
+ea488419ac91a598 sheet/04-parcel-lockers.crops.png
 05-school-timetable: points ["staff", "staff>collect.label"] [(58, 89), (186, 120)] [(38, 67), (221, 75)]
-594ee8e194e9470b 05-school-timetable pixels 830x351
+d0d77a8527139466 05-school-timetable pixels 830x318
 da853d29c7d2c623 d2/05-school-timetable.d2
 5fa0af639f7f682d typst/05-school-timetable.typ
 db399204f0ed0063 baseline/05-school-timetable.d2.830.png
 1ab5ce913fb5d107 baseline/05-school-timetable.d2.1660.png
 3bec38ef593049b1 baseline/05-school-timetable.typst.830.png
 0e1a978feea0dda5 baseline/05-school-timetable.typst.1660.png
-1125b5bab0921046 sheet/05-school-timetable.830.png
-ea38cab287a458ec sheet/05-school-timetable.crops.png
+cc1a17113ea5ed54 sheet/05-school-timetable.830.png
+f91aa76ebafd4b6c sheet/05-school-timetable.crops.png
 06-greenhouse: points ["tank", "tank>valve.label"] [(65, 185), (191, 193)] [(49, 132), (177, 141)]
-911414de78c24357 06-greenhouse pixels 830x377
+657556e38154a744 06-greenhouse pixels 830x347
 13da4faa8fb046a9 d2/06-greenhouse.d2
 8ce9fec473dbe49e typst/06-greenhouse.typ
 fc67de35d867dc94 baseline/06-greenhouse.d2.830.png
 99e206d2a25ff4b9 baseline/06-greenhouse.d2.1660.png
 289a7ceb11deb4e3 baseline/06-greenhouse.typst.830.png
 7a823aa09849ed67 baseline/06-greenhouse.typst.1660.png
-7cccd16f1cf0db3d sheet/06-greenhouse.830.png
-001e17f2fd04dcd6 sheet/06-greenhouse.crops.png
+eedef5b847ce7882 sheet/06-greenhouse.830.png
+13fb263bc6ba6d23 sheet/06-greenhouse.crops.png
 07-book-loan-states: points ["available", "overdue>available.label"] [(25, 67), (414, 75)] [(28, 172), (406, 287)]
-365151179b60debf 07-book-loan-states pixels 724x347
+f01c0927a7cdd133 07-book-loan-states pixels 782x347
 eb5f9ab1874584e8 d2/07-book-loan-states.d2
 8eaa7581b9f01fad typst/07-book-loan-states.typ
 9a37e8e710580731 baseline/07-book-loan-states.d2.830.png
 f12c87bcd9ef7720 baseline/07-book-loan-states.d2.1660.png
 a98c2ac75bb1219b baseline/07-book-loan-states.typst.830.png
 b581bdc846f6980e baseline/07-book-loan-states.typst.1660.png
-e40861ab14870934 sheet/07-book-loan-states.830.png
+f4874f4daa4bc3a7 sheet/07-book-loan-states.830.png
 0055e7c1a4d92f1e sheet/07-book-loan-states.crops.png
 08-bike-hub: points ["stations", "stations>control.label"] [(27, 73), (258, 101)] [(30, 72), (258, 90)]
-abc9aad930176dd2 08-bike-hub pixels 811x347
+845be1976c1d96dc 08-bike-hub pixels 830x341
 f04a979f580c80a2 d2/08-bike-hub.d2
 ff9883a34373a1db typst/08-bike-hub.typ
 5ac022f910bf44e0 baseline/08-bike-hub.d2.830.png
 08445c3e4057a503 baseline/08-bike-hub.d2.1660.png
 351754c2824a6dd3 baseline/08-bike-hub.typst.830.png
 09fd200b1525dbfa baseline/08-bike-hub.typst.1660.png
-18a408784fa9c7d3 sheet/08-bike-hub.830.png
-c3ba357997593109 sheet/08-bike-hub.crops.png
+cea8a4f8c6cb10af sheet/08-bike-hub.830.png
+7570a3eed397c821 sheet/08-bike-hub.crops.png
 09-seed-library: points ["desk", "desk>clean.label"] [(22, 74), (181, 86)] [(21, 70), (188, 81)]
-0b9956897257f2f3 09-seed-library pixels 830x250
+3f33672b829075ee 09-seed-library pixels 830x229
 d7084609085fe3b6 d2/09-seed-library.d2
 9e5ea75ffa9a9e7e typst/09-seed-library.typ
 b53c33027a90c61b baseline/09-seed-library.d2.830.png
 4eefde1bd9e0b511 baseline/09-seed-library.d2.1660.png
 6c326a7fc20a16d6 baseline/09-seed-library.typst.830.png
 47726235ac49b0d9 baseline/09-seed-library.typst.1660.png
-b67d545e75b2d922 sheet/09-seed-library.830.png
-88abdce5ebb8d003 sheet/09-seed-library.crops.png
+b5e3d2fee86c0b61 sheet/09-seed-library.830.png
+f168a488e8db7180 sheet/09-seed-library.crops.png
 10-ferry-terminal: points ["web", "web>bookings.label"] [(18, 48), (173, 52)] [(18, 57), (136, 64)]
-446f6ca2505fbe94 10-ferry-terminal pixels 830x326
+56ad1ffa7db1a68e 10-ferry-terminal pixels 830x328
 3854d67ec75e7973 d2/10-ferry-terminal.d2
 8fa0f13f805f960f typst/10-ferry-terminal.typ
 088c8254c5393e15 baseline/10-ferry-terminal.d2.830.png
 1303ffe237c516ab baseline/10-ferry-terminal.d2.1660.png
 becd56c421344bcf baseline/10-ferry-terminal.typst.830.png
 d9cf6c1955eb7635 baseline/10-ferry-terminal.typst.1660.png
-06956ae152b6c792 sheet/10-ferry-terminal.830.png
-dddddf2eba30547d sheet/10-ferry-terminal.crops.png
+c492a264154a97c3 sheet/10-ferry-terminal.830.png
+3dd0e307e080c96b sheet/10-ferry-terminal.crops.png
 11-kayak-out: points ["ask", "swim>lesson.label"] [(293, 76), (545, 204)] [(293, 76), (545, 197)]
-ea38a753a9c409dd 11-kayak-out pixels 830x620
+86541cfda92271ba 11-kayak-out pixels 800x637
 0a145380350c59b2 d2/11-kayak-out.d2
 32b168bc99759e04 typst/11-kayak-out.typ
 417a7af13b6f1b6c baseline/11-kayak-out.d2.830.png
 19059b616fca4918 baseline/11-kayak-out.d2.1660.png
 3fa41bcd10067fc5 baseline/11-kayak-out.typst.830.png
 af6de5490262df0d baseline/11-kayak-out.typst.1660.png
-853f3503fdb4e02f sheet/11-kayak-out.830.png
-fb028a89751cca54 sheet/11-kayak-out.crops.png
+74fd295daf6fc8c4 sheet/11-kayak-out.830.png
+cbaf3582a1c5cc30 sheet/11-kayak-out.crops.png

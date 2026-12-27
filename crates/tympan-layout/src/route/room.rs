@@ -838,7 +838,9 @@ pub(super) fn room_between_rows(
                 let short = sub(above, sub(a.1, i64::from(r.y1)));
                 let under = i64::from(r.y1) <= a.1 && short > 0;
                 let over = left < i64::from(r.x1) && right > i64::from(r.x0);
-                if !under || !over || *name == plan.decl.from.value || *name == plan.decl.to.value {
+                let is_end = *name == plan.decl.from.value || *name == plan.decl.to.value;
+                let detour = plan.way().is_some_and(|w| matches!(w.shape, Shape::Detour));
+                if !under || !over || (is_end && !detour) {
                     continue;
                 }
                 let grid = measured.figure.parent_of(name);

@@ -885,6 +885,7 @@ fn snapped_op(
             rect,
             shape,
             unit,
+            radius,
             fill,
             stroke,
             dash,
@@ -892,6 +893,7 @@ fn snapped_op(
             rect: scale.rect(*rect),
             shape: *shape,
             unit: scale.near(*unit),
+            radius: scale.radius(*radius),
             fill: *fill,
             stroke: stroke.map(|s| Stroke {
                 color: s.color,

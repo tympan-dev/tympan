@@ -43,6 +43,8 @@ pub enum OpKind {
         shape: BoxShape,
         /// One unit of the figure in the sub-units of this drawing.
         unit: i32,
+        /// Corner radius, used by outlines with rounded corners (`Document`, `Person`).
+        radius: i32,
         /// Its inside.
         fill: Rgb8,
         /// Its border.

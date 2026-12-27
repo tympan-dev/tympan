@@ -237,9 +237,9 @@ fn a_table_keeps_its_own_height() {
     };
     assert_eq!(height("long"), 34 + 12 + 6 * 26);
     assert_eq!(height("short"), 34 + 12 + 26);
-    // Plain boxes are level with one another, and with no table.
-    assert_eq!(height("plain"), height("tall"));
-    assert!(height("plain") < height("long"));
+    // Leaf boxes keep their own natural height too, and neither stretches to a table.
+    assert!(height("plain") < height("tall"));
+    assert!(height("tall") < height("long"));
 }
 
 /// A table wider than its rows keeps its columns at the left and its keys at the right.

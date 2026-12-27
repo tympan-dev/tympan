@@ -421,23 +421,31 @@ fn a_border_stays_in_its_box_whatever_the_box() {
                     y1: 301 + height * U + 5,
                 };
                 let half = (stroke + 1) / 2;
-                for painted in shape.paint(
-                    rect,
-                    unit,
-                    fill,
-                    Some(Stroke {
-                        color: fill,
-                        width: stroke,
-                    }),
-                ) {
-                    for p in along(&painted.path) {
-                        assert!(
-                            p.x - half >= rect.x0
-                                && p.x + half <= rect.x1
-                                && p.y - half >= rect.y0
-                                && p.y + half <= rect.y1,
-                            "{name} {width}x{height} stroke {stroke} unit {unit}: {p:?}"
-                        );
+                let radii = if matches!(shape, BoxShape::Document | BoxShape::Person) {
+                    [0, 8 * U, 24 * U].as_slice()
+                } else {
+                    [0].as_slice()
+                };
+                for &radius in radii {
+                    for painted in shape.paint(
+                        rect,
+                        unit,
+                        radius,
+                        fill,
+                        Some(Stroke {
+                            color: fill,
+                            width: stroke,
+                        }),
+                    ) {
+                        for p in along(&painted.path) {
+                            assert!(
+                                p.x - half >= rect.x0
+                                    && p.x + half <= rect.x1
+                                    && p.y - half >= rect.y0
+                                    && p.y + half <= rect.y1,
+                                "{name} {width}x{height} stroke {stroke} unit {unit} r {radius}: {p:?}"
+                            );
+                        }
                     }
                 }
             }
@@ -459,7 +467,7 @@ fn an_outline_stays_in_its_box() {
         let shape = BoxShape::from_name(name).expect("a name");
         assert_eq!(shape.name(), name);
         let fill = Rgb8 { r: 0, g: 0, b: 0 };
-        let shapes = shape.paint(rect, U, fill, None);
+        let shapes = shape.paint(rect, U, 8 * U, fill, None);
         // Words alone have none.
         if shape == BoxShape::Text {
             assert!(shapes.is_empty() && shape.attaches(rect, Edge::Left, 30 * U));

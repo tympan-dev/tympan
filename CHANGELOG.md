@@ -22,6 +22,11 @@ on Linux x86_64 only.
     `W024` (`isolated-box`, a leaf box with no incident edge on itself or any enclosing container
     in a diagram with edges), and `W025` (`crowded-side`, a box side with ends closer than 12 units,
     un-paired incoming/outgoing neighbours, or more than 3 ends).
+- `[box.<style>]` in a kit accepts an optional `widths` array of strictly ascending even positive
+  whole scene units (empty `[]` disables quantization; malformed entries are K005). The built-in
+  kit sets `widths = [96, 128, 160, 208, 272]` on `[box.plain]`, `[box.cylinder]` and
+  `[box.document]` ([#389](https://github.com/tympan-dev/tympan/issues/389),
+  [sizes and shapes](docs/rfcs/2026-12-27-sizes-and-shapes.md)).
 
 ### Changed
 
@@ -36,6 +41,20 @@ on Linux x86_64 only.
   arrow corner's radius to its own two adjoining legs instead of the arrow's shortest leg. Plans
   without `after` stay byte-for-byte identical, and editing an item leaves the rows of other lanes
   alone ([#374](https://github.com/tympan-dev/tympan/issues/374)).
+- Plain and shaped leaf boxes keep their own width (snapped up to `style.widths` when no explicit
+  `width` is stated) and centre horizontally in their cell instead of stretching across the column;
+  write `align = "stretch"` to fill the column. Leaf boxes also keep their own natural height rather
+  than stretching vertically to match a taller neighbour in the same row, while sibling containers
+  sharing a grid row default to vertical stretch so their top and bottom edges align with spare
+  height below the inner grid ([#389](https://github.com/tympan-dev/tympan/issues/389)).
+- `diamond`, `hexagon`, `oval` and `cloud` no longer stretch (`BoxShape::stretches` is `true` only
+  for `rectangle`, `cylinder`, `document` and `queue`); equal column heights are never applied where
+  they would make a diamond wider than 2.2 to 1, and `cloud` height growth caps at `2 * h + 16`
+  units. `document` rounds its two upper corners (`radius = 8` in the built-in kit), `person` draws
+  as a rounded card (`radius = 8`, `headroom = 0`, `padding = [38, 20, 14, 20]`) with an integrated
+  20-unit head-and-shoulders outline emblem above the caption, and `[box.cylinder]` padding is
+  calibrated to `[28, 20, 12, 20]` so labels sit optically centred in the open cylinder body
+  ([#389](https://github.com/tympan-dev/tympan/issues/389)).
 
 ## [0.5.0]
 

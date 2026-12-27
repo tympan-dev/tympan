@@ -2,7 +2,7 @@
 rfc: "2026-12-27-sizes-and-shapes"
 title: "Sizes and shapes that fit their words"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-carbon
   - fable

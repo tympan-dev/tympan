@@ -26,7 +26,7 @@ const CASES: [(&str, &str, &str); 23] = [
     ("to_port", "G009", "edge[0].to_port"),
     ("lane", "S014", "edge[0].lane"),
     ("trunk", "S005", "edge[0].trunk"),
-    ("via", "S017", "off by 72 units"),
+    ("via", "S017", "off by 20 units"),
     ("label_at", "S013", "edge[0].label_at is 3"),
     (
         "label_offset",

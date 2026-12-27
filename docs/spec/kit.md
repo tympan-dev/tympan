@@ -154,6 +154,7 @@ for with `text = "<name>"`.
 | `color` | colour role | no | the theme's `neutral` | The colour of a box that names none |
 | `heading_gap` | length, 0 or more | no | 0 | Between a container's heading and its grid; at least 4 where the heading has a symbol |
 | `shape` | `rectangle`, `cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`, `text` | no | `rectangle` | The outline. A container is a rectangle. `text` is words without a box, with a `stroke` of 0; `plain` and the styles named after another shape cannot be it |
+| `widths` | array of even positive whole scene units, strictly ascending | no | `[]` | Short scale of box widths: a box without `width` snaps its natural width up to the least entry at least its own width (or `even_up` above the last entry); empty disables quantization |
 
 The built-in kit's style for `shape = "text"` is `[box.text]`, with a padding of `[2, 4]`. A kit that
 extends it and had a style of that name before says which it is: one without `shape` is K010, and

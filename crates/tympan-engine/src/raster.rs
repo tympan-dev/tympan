@@ -1077,11 +1077,12 @@ most = [10, 20, 20, 20, 20]
             dash: None,
         };
         assert_eq!(found(square), [(1, 0)]);
-        for shape in [BoxShape::Pill, BoxShape::Oval, BoxShape::Person] {
+        for shape in [BoxShape::Pill, BoxShape::Oval, BoxShape::Diamond] {
             let outline = OpKind::Outline {
                 rect: held,
                 shape,
                 unit: 1024,
+                radius: 0,
                 fill: black,
                 stroke: None,
                 dash: None,

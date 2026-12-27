@@ -10,6 +10,8 @@ use crate::geom::{PathCommand, Point};
 const ONE: i64 = 1 << 16;
 /// The greatest height a cloud grows to for long words before it grows wider instead.
 const TALLEST: i64 = 96 * 1024;
+/// The most a cloud grows above twice its content height for wide words.
+const EXTRA_HEIGHT: i64 = 16 * 1024;
 
 /// A share of the height, in 1024ths.
 const fn share(tall: i64, parts: i64) -> i64 {
@@ -70,9 +72,11 @@ pub fn width(tall: i64, words: i64) -> i64 {
 #[must_use]
 pub fn size((w, h): (i64, i64)) -> (i64, i64) {
     let least = h.saturating_mul(2);
-    // Four fifths of the words' width, rounded up: a usual cloud holds them.
+    // Four fifths of the words' width, rounded up: a usual cloud holds them, capped at
+    // 2 * h + 16 units so wide labels do not balloon height.
     let for_words = w.saturating_mul(13108).saturating_add(16383) >> 14;
-    let tall = least.max(for_words).min(least.max(TALLEST));
+    let cap = least.saturating_add(EXTRA_HEIGHT).min(least.max(TALLEST));
+    let tall = least.max(for_words).min(cap);
     (width(tall, w), tall)
 }
 

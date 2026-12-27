@@ -72,7 +72,7 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 
 ```console
 $ tympan check figure.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 816 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.72 to 1 ('intake>proof.label'; needs 4.5)
 reading:
@@ -134,7 +134,7 @@ label = "signed off by the client"
 
 ```console
 $ tympan check figure.toml --before before.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 858 x 281
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 904 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.72 to 1 ('intake>proof.label'; needs 4.5)
 reading:
@@ -149,7 +149,7 @@ reading:
 
 changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
-  canvas: 770 x 281 -> 858 x 281
+  canvas: 816 x 281 -> 904 x 281
   what the edit names:
     resized proof>press.label: 66.04 x 13.68 -> 154.04 x 13.68, its corner 0.07 left
     same path, new lengths: proof>press
@@ -165,11 +165,11 @@ Read it as: did only what I meant happen? In JSON this is `changes`; an unusable
 
 **A longer edge label with nothing else moving.** Pin the old gap (`geometry.grids` → `column_gaps` in
 `check --geometry`) in `column_gap`. Break the label with `\n` until `check` passes. Allow about 20 units
-more than the label's width; G004 says how much is missing. The gap above was 104 before the edit:
+more than the label's width; G004 says how much is missing. The gap above was 88 before the edit:
 
 ```toml into figure.toml
 [figure]
-column_gap = ["fit", 104, "fit"]
+column_gap = ["fit", 88, "fit"]
 [[edge]]
 from = "proof"
 to = "press"
@@ -178,7 +178,7 @@ label = "signed off\nby the client"
 
 ```console
 $ tympan check figure.toml --before before.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 816 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
 contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.72 to 1 ('intake>proof.label'; needs 4.5)
 reading:
@@ -192,7 +192,7 @@ reading:
   3 of 5 lines run right or down; 0 cross
 
 changes against before.toml:
-  source: figure.column_gap added ["fit", 104, "fit"]
+  source: figure.column_gap added ["fit", 88, "fit"]
   source: edge[1].label "signed off" -> "signed off\nby the client"
   what the edit names:
     resized proof>press.label: 66.04 x 13.68 -> 82.7 x 31.51, its corner 8.21 left, 18 up
@@ -200,10 +200,11 @@ changes against before.toml:
 ```
 
 What moves what: a longer text widens its column or gap, and what is right of or below it moves. A
-box fills its column, so one wide neighbour stretches it (`align = "start"` or `"center"` keeps its
-own size), and boxes in one row are equally tall. In a taller row (beside a container, say) a box
-stands level with what it is joined to. `label_offset` moves its label alone. `offset` moves its
-box, what it holds and the lines that end on it, and nothing else: every gap stays.
+leaf box keeps its own width (on the kit's short scale) and height, centring in its cell (`align =
+"stretch"` fills the column), while sibling containers in one row share top and bottom. In a taller
+row (beside a container, say) a box stands level with what it is joined to. `label_offset` moves
+its label alone. `offset` moves its box, what it holds and the lines that end on it, and nothing
+else: every gap stays.
 
 ### Which override for which wish
 
@@ -241,7 +242,7 @@ to = "loan"
 
 ```console
 $ tympan check broken.toml --format text
-broken.toml: failed, 2 error(s), 0 warning(s), canvas 366 x 128
+broken.toml: failed, 2 error(s), 0 warning(s), canvas 380 x 128
 reading:
   row 1, left to right: Front desk of the library, Loan
   Front desk of the library -> Loan, round above

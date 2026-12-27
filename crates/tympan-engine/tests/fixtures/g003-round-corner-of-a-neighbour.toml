@@ -4,7 +4,7 @@ areas = "a b"
 [box.a]
 label = "Words"
 align = "end"
-offset = [96, -20]
+offset = [110, -20]
 
 [box.b]
 label = "Tall"

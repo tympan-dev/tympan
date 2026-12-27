@@ -335,7 +335,10 @@ pub(crate) fn key(
                 KeySwatch::Box { style, shape } => {
                     let sy0 = floor_whole(sub(row_mid, half(sh)));
                     let r = rect(x, sy0, add(x, sw), add(sy0, sh));
-                    let radius = if *shape == BoxShape::Rectangle {
+                    let radius = if matches!(
+                        *shape,
+                        BoxShape::Rectangle | BoxShape::Document | BoxShape::Person
+                    ) {
                         style.radius.min(3 * 1024)
                     } else {
                         0

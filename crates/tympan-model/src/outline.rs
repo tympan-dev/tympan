@@ -21,13 +21,11 @@ const CAP: i64 = 8 * U;
 const WAVE: i64 = 6 * U;
 /// How far a hexagon's points stand out from its flat sides.
 const POINT: i64 = 14 * U;
-/// The width and height of a person's head, and the air between it and the body.
-const HEAD: i64 = 28 * U;
-const NECK: i64 = 4 * U;
-/// How far a person's shoulders reach in from each side, and down.
-const SHOULDER: (i64, i64) = (36 * U, 16 * U);
-/// The round of the two lower corners of a person's body.
-const HIP: i64 = 6 * U;
+/// The width of a person card's head-and-shoulders emblem, and how far it sits below the border.
+const EMBLEM: i64 = 20 * U;
+const EMBLEM_TOP: i64 = 10 * U;
+/// The least top padding a person card needs so its caption clears the bust emblem.
+const EMBLEM_ROOM: i64 = 32 * U;
 /// How far off a single point a line may end and still be on the outline.
 const NEAR: i64 = U;
 
@@ -266,34 +264,23 @@ impl BoxShape {
     }
 
     /// Whether a box of this shape may be made to fill more room than [`BoxShape::size`] gives
-    /// it. A circle and a person keep their proportions, and a pill that grew taller would take
-    /// more from its flat part. Words alone are as large as they are.
+    /// it. Only rectangular-body shapes (`Rectangle`, `Cylinder`, `Document`, `Queue`) stretch
+    /// when asked; polygons, ovals, clouds, pills, circles, person cards and bare text keep
+    /// their own proportions.
     #[must_use]
     pub fn stretches(self) -> bool {
-        !matches!(
+        matches!(
             self,
-            BoxShape::Pill | BoxShape::Circle | BoxShape::Person | BoxShape::Cloud | BoxShape::Text
+            BoxShape::Rectangle | BoxShape::Cylinder | BoxShape::Document | BoxShape::Queue
         )
     }
 
-    /// How much of a box of this shape stands above its body: a person's head. The body is
-    /// seated on the middle of the row, and the row takes as much again below it.
+    /// How much of a box of this shape stands above its body. Every shape now seats its whole
+    /// frame on the row, so this is zero.
     #[must_use]
     pub fn headroom(self) -> i64 {
-        match self {
-            BoxShape::Person => plus(HEAD, NECK),
-            BoxShape::Rectangle
-            | BoxShape::Cylinder
-            | BoxShape::Document
-            | BoxShape::Hexagon
-            | BoxShape::Queue
-            | BoxShape::Diamond
-            | BoxShape::Pill
-            | BoxShape::Oval
-            | BoxShape::Circle
-            | BoxShape::Cloud
-            | BoxShape::Text => 0,
-        }
+        let _ = self;
+        0
     }
 
     /// Whether a box of this shape stands much higher than its words, so that its neighbours
@@ -321,8 +308,8 @@ impl BoxShape {
             BoxShape::Document => (0, 0, plus(WAVE, WAVE), 0),
             BoxShape::Hexagon => (0, POINT, 0, POINT),
             BoxShape::Queue => (0, two, 0, CAP),
-            // The words may stand between the shoulders, which the padding at the sides clears.
-            BoxShape::Person => (plus(plus(HEAD, NECK), SHOULDER.1 >> 1), 0, 0, 0),
+            // Room in the upper band for the centred 20-unit bust emblem above the caption.
+            BoxShape::Person => (EMBLEM_ROOM, 0, 0, 0),
             // Their room is in their size.
             BoxShape::Diamond
             | BoxShape::Pill
@@ -352,24 +339,13 @@ impl BoxShape {
         let end = less(y1, y0) >> 1;
         match (self, side) {
             (BoxShape::Diamond | BoxShape::Oval | BoxShape::Circle | BoxShape::Cloud, _)
-            | (BoxShape::Pill, Edge::Left | Edge::Right)
-            | (BoxShape::Person, Edge::Top) => middle,
+            | (BoxShape::Pill, Edge::Left | Edge::Right) => middle,
             (BoxShape::Pill, Edge::Top | Edge::Bottom) => {
                 let centre = mid(x0, x1);
                 all(plus(x0, end).min(centre), less(x1, end).max(centre))
             }
-            (BoxShape::Person, Edge::Left | Edge::Right) => {
-                let from = plus(y0, plus(plus(HEAD, NECK), SHOULDER.1)).min(y1);
-                // As far above the middle of the body as below it, where a line meets it.
-                all(from, less(y1, SHOULDER.1).max(from))
-            }
-            (BoxShape::Person, Edge::Bottom) => {
-                let centre = mid(x0, x1);
-                all(plus(x0, HIP).min(centre), less(x1, HIP).max(centre))
-            }
-            (BoxShape::Rectangle | BoxShape::Text, _) | (BoxShape::Document, Edge::Top) => {
-                all(low, high)
-            }
+            (BoxShape::Rectangle | BoxShape::Person | BoxShape::Text, _)
+            | (BoxShape::Document, Edge::Top) => all(low, high),
             (BoxShape::Cylinder, Edge::Top | Edge::Bottom)
             | (BoxShape::Hexagon | BoxShape::Queue, Edge::Left | Edge::Right) => middle,
             (BoxShape::Cylinder, Edge::Left | Edge::Right) => all(plus(y0, CAP), less(y1, CAP)),
@@ -402,34 +378,43 @@ impl BoxShape {
         self,
         rect: Rect,
         unit: i32,
+        radius: i32,
         fill: Rgb8,
         stroke: Option<Stroke<Rgb8>>,
         dash: Option<&Broken>,
     ) -> Vec<Shape<Rgb8>> {
-        let whole = self.paint(rect, unit, fill, stroke);
+        let whole = self.paint(rect, unit, radius, fill, stroke);
         let Some(broken) = dash.filter(|_| stroke.is_some()) else {
             return whole;
         };
-        let mut shapes = self.paint(rect, unit, fill, None);
-        shapes.extend(whole.into_iter().map(|shape| Shape {
-            path: along(&shape.path, broken),
-            fill: None,
-            stroke: shape.stroke,
-            round_caps: false,
-            round_joins: false,
-        }));
+        let mut shapes = self.paint(rect, unit, radius, fill, None);
+        for (i, shape) in whole.into_iter().enumerate() {
+            // A person card's inner bust emblem stays solid even when its card border is dashed.
+            if self == BoxShape::Person && i > 0 {
+                shapes.push(shape);
+            } else {
+                shapes.push(Shape {
+                    path: along(&shape.path, broken),
+                    fill: None,
+                    stroke: shape.stroke,
+                    round_caps: false,
+                    round_joins: false,
+                });
+            }
+        }
         shapes
     }
 
     /// The paths that draw the shape in `rect`: its inside and border, both inside `rect`, and
     /// any line within it. A rectangle has none, since it is drawn as a rectangle, and nor have
     /// words alone. `unit` is one unit of the figure in the sub-units of `rect`, which snapping
-    /// changes.
+    /// changes; `radius` is the style's corner radius in the sub-units of `rect`.
     #[must_use]
     pub fn paint(
         self,
         rect: Rect,
         unit: i32,
+        radius: i32,
         fill: Rgb8,
         stroke: Option<Stroke<Rgb8>>,
     ) -> Vec<Shape<Rgb8>> {
@@ -511,7 +496,31 @@ impl BoxShape {
                 // to its controls.
                 let swing = wave.saturating_mul(5461) >> 12;
                 let eighth = wide >> 3;
-                (
+                let r = less(i64::from(radius.max(0)), inset)
+                    .max(0)
+                    .min(wide >> 2)
+                    .min(tall >> 2);
+                let outline = if r > 0 {
+                    vec![
+                        from(plus(x0, r), y0),
+                        to(less(x1, r), y0),
+                        quarter((less(x1, r), y0), (x1, y0), (x1, plus(y0, r))),
+                        to(x1, foot),
+                        PathCommand::CubicTo(
+                            point(less(x1, eighth), less(foot, swing)),
+                            point(plus(xm, eighth), less(foot, swing)),
+                            point(xm, foot),
+                        ),
+                        PathCommand::CubicTo(
+                            point(less(xm, eighth), plus(foot, swing)),
+                            point(plus(x0, eighth), plus(foot, swing)),
+                            point(x0, foot),
+                        ),
+                        to(x0, plus(y0, r)),
+                        quarter((x0, plus(y0, r)), (x0, y0), (plus(x0, r), y0)),
+                        PathCommand::Close,
+                    ]
+                } else {
                     vec![
                         from(x0, y0),
                         to(x1, y0),
@@ -527,9 +536,9 @@ impl BoxShape {
                             point(x0, foot),
                         ),
                         PathCommand::Close,
-                    ],
-                    Vec::new(),
-                )
+                    ]
+                };
+                (outline, Vec::new())
             }
             BoxShape::Diamond => (
                 vec![
@@ -571,38 +580,64 @@ impl BoxShape {
                 )
             }
             BoxShape::Person => {
-                let head = sized(HEAD).min(wide).min(tall >> 1);
-                let radius = head >> 1;
-                let (left, right) = (less(xm, radius), plus(xm, radius));
-                let chin = plus(y0, head);
-                let waist = mid(y0, chin);
-                let neck = plus(chin, sized(NECK)).min(y1);
-                let across = sized(SHOULDER.0).min(wide >> 1);
-                let shoulder = plus(neck, sized(SHOULDER.1)).min(y1);
-                let hip = sized(HIP).min(wide >> 2).min(tall >> 3);
-                let base = less(y1, hip);
-                // The head and the body, each begun and ended where they are nearest.
-                (
+                let r = less(i64::from(radius.max(0)), inset)
+                    .max(0)
+                    .min(wide >> 1)
+                    .min(tall >> 1);
+                let card = if r > 0 {
+                    vec![
+                        from(plus(x0, r), y0),
+                        to(less(x1, r), y0),
+                        quarter((less(x1, r), y0), (x1, y0), (x1, plus(y0, r))),
+                        to(x1, less(y1, r)),
+                        quarter((x1, less(y1, r)), (x1, y1), (less(x1, r), y1)),
+                        to(plus(x0, r), y1),
+                        quarter((plus(x0, r), y1), (x0, y1), (x0, less(y1, r))),
+                        to(x0, plus(y0, r)),
+                        quarter((x0, plus(y0, r)), (x0, y0), (plus(x0, r), y0)),
+                        PathCommand::Close,
+                    ]
+                } else {
+                    vec![
+                        from(x0, y0),
+                        to(x1, y0),
+                        to(x1, y1),
+                        to(x0, y1),
+                        PathCommand::Close,
+                    ]
+                };
+                // Centred 20-unit head-and-shoulders outline emblem in the upper band.
+                let emblem = sized(EMBLEM).min(wide >> 1).min(tall >> 1);
+                let emblem_h = emblem.saturating_mul(9).checked_div(10).unwrap_or(0);
+                let top_pad = sized(EMBLEM_TOP).min(less(tall, emblem_h) >> 1).max(0);
+                let top = plus(y0, top_pad);
+                let head = emblem.saturating_mul(2).checked_div(5).unwrap_or(0);
+                let hr = head >> 1;
+                let chin = plus(top, head);
+                let head_mid = mid(top, chin);
+                let hl = less(xm, hr);
+                let hright = plus(xm, hr);
+                let neck = emblem.checked_div(10).unwrap_or(0);
+                let sh_top = plus(chin, neck);
+                let sh_bottom = plus(top, emblem_h);
+                let half_w = emblem >> 1;
+                let (sl, sr) = (less(xm, half_w), plus(xm, half_w));
+                let bust = if hr > 0 && half_w > 0 && sh_bottom > sh_top {
                     vec![
                         from(xm, chin),
-                        quarter((xm, chin), (left, chin), (left, waist)),
-                        quarter((left, waist), (left, y0), (xm, y0)),
-                        quarter((xm, y0), (right, y0), (right, waist)),
-                        quarter((right, waist), (right, chin), (xm, chin)),
+                        quarter((xm, chin), (hl, chin), (hl, head_mid)),
+                        quarter((hl, head_mid), (hl, top), (xm, top)),
+                        quarter((xm, top), (hright, top), (hright, head_mid)),
+                        quarter((hright, head_mid), (hright, chin), (xm, chin)),
                         PathCommand::Close,
-                        from(xm, neck),
-                        to(less(x1, across), neck),
-                        quarter((less(x1, across), neck), (x1, neck), (x1, shoulder)),
-                        to(x1, base),
-                        quarter((x1, base), (x1, y1), (less(x1, hip), y1)),
-                        to(plus(x0, hip), y1),
-                        quarter((plus(x0, hip), y1), (x0, y1), (x0, base)),
-                        to(x0, shoulder),
-                        quarter((x0, shoulder), (x0, neck), (plus(x0, across), neck)),
-                        PathCommand::Close,
-                    ],
-                    Vec::new(),
-                )
+                        from(sl, sh_bottom),
+                        quarter((sl, sh_bottom), (sl, sh_top), (xm, sh_top)),
+                        quarter((xm, sh_top), (sr, sh_top), (sr, sh_bottom)),
+                    ]
+                } else {
+                    Vec::new()
+                };
+                (card, bust)
             }
         };
         let mut shapes = vec![Shape {
@@ -613,14 +648,160 @@ impl BoxShape {
             round_joins: false,
         }];
         if let Some(stroke) = stroke.filter(|_| !rim.is_empty()) {
+            let emblem_caps = self == BoxShape::Person;
             shapes.push(Shape {
                 path: rim,
                 fill: None,
                 stroke: Some(stroke),
-                round_caps: false,
-                round_joins: false,
+                round_caps: emblem_caps,
+                round_joins: emblem_caps,
             });
         }
         shapes
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BoxShape, Edge, Span, U};
+    use crate::cloud;
+    use crate::geom::{PathCommand, Point};
+    use crate::kit::{Rgb8, Stroke};
+    use tympan_kernel::Rect;
+
+    const INK: Rgb8 = Rgb8 { r: 0, g: 0, b: 0 };
+
+    fn sample(path: &[PathCommand]) -> Vec<Point> {
+        let mut pts = Vec::new();
+        let mut cur = Point { x: 0, y: 0 };
+        for &cmd in path {
+            match cmd {
+                PathCommand::MoveTo(p) | PathCommand::LineTo(p) => {
+                    pts.push(p);
+                    cur = p;
+                }
+                PathCommand::CubicTo(a, b, c) => {
+                    for k in 1..=16_i64 {
+                        let l = 16 - k;
+                        let eval = |p0: i32, p1: i32, p2: i32, p3: i32| -> i32 {
+                            let v = l * l * l * i64::from(p0)
+                                + 3 * l * l * k * i64::from(p1)
+                                + 3 * l * k * k * i64::from(p2)
+                                + k * k * k * i64::from(p3);
+                            i32::try_from((v + 2048) >> 12).unwrap_or(0)
+                        };
+                        pts.push(Point {
+                            x: eval(cur.x, a.x, b.x, c.x),
+                            y: eval(cur.y, a.y, b.y, c.y),
+                        });
+                    }
+                    cur = c;
+                }
+                PathCommand::QuadTo(a, b) => {
+                    pts.push(a);
+                    pts.push(b);
+                    cur = b;
+                }
+                PathCommand::Close => {}
+            }
+        }
+        pts
+    }
+
+    #[test]
+    fn stretches_only_for_rectangular_body_shapes() {
+        for name in BoxShape::names() {
+            let shape = BoxShape::from_name(name).expect("a shape");
+            let expected = matches!(
+                shape,
+                BoxShape::Rectangle | BoxShape::Cylinder | BoxShape::Document | BoxShape::Queue
+            );
+            assert_eq!(shape.stretches(), expected, "{name}");
+            assert_eq!(shape.headroom(), 0, "{name}");
+        }
+    }
+
+    #[test]
+    fn document_and_person_containment_sweep() {
+        let unit = i32::try_from(U).expect("u");
+        let widths = [40, 64, 96, 128, 180, 272, 420];
+        let heights = [48, 64, 76, 98, 140];
+        let radii = [0, 4 * unit, 8 * unit, 24 * unit, 80 * unit];
+        let strokes = [unit, 2 * unit, 2560];
+        for &w in &widths {
+            for &h in &heights {
+                let rect = Rect {
+                    x0: 10 * unit,
+                    y0: 20 * unit,
+                    x1: (10 + w) * unit,
+                    y1: (20 + h) * unit,
+                };
+                for &radius in &radii {
+                    for &sw in &strokes {
+                        let half = (sw + 1) / 2;
+                        let stroke = Some(Stroke {
+                            color: INK,
+                            width: sw,
+                        });
+                        for shape in [BoxShape::Document, BoxShape::Person] {
+                            let painted = shape.paint(rect, unit, radius, INK, stroke);
+                            assert!(!painted.is_empty(), "{shape:?}");
+                            for piece in &painted {
+                                for p in sample(&piece.path) {
+                                    assert!(
+                                        p.x - half >= rect.x0
+                                            && p.x + half <= rect.x1
+                                            && p.y - half >= rect.y0
+                                            && p.y + half <= rect.y1,
+                                        "{shape:?} {w}x{h} r={radius} sw={sw}: {p:?} outside {rect:?}"
+                                    );
+                                }
+                            }
+                            // Person emblem sits strictly above the room reserved for the caption.
+                            if shape == BoxShape::Person && h >= 64 && w >= 64 {
+                                assert_eq!(painted.len(), 2, "card + bust emblem");
+                                let caption_top = rect.y0 + sw + shape.room().top;
+                                for p in sample(&painted[1].path) {
+                                    assert!(
+                                        p.y + half < caption_top,
+                                        "person emblem {p:?} crosses caption top {caption_top} at {w}x{h}"
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Person card allows edges on all four sides.
+        let card = Rect {
+            x0: 0,
+            y0: 0,
+            x1: 120 * unit,
+            y1: 76 * unit,
+        };
+        for side in [Edge::Top, Edge::Right, Edge::Bottom, Edge::Left] {
+            assert!(matches!(BoxShape::Person.span(card, side), Span::All(..)));
+        }
+    }
+
+    #[test]
+    fn diamond_two_to_one_and_cloud_height_cap() {
+        for h in [24_i64, 36, 48, 72] {
+            for w in (30_i64..=360).step_by(15) {
+                let content = (w * U, h * U);
+                let (dw, dh) = BoxShape::Diamond.size(content);
+                assert!(BoxShape::Diamond.holds((dw, dh), content));
+                // Diamond stays at 2:1 (never exceeds 2.05:1).
+                assert!(dw * 100 <= dh * 205, "{w}x{h} -> {dw}x{dh}");
+
+                let (cw, ch) = cloud::size(content);
+                assert!(cloud::holds((cw, ch), content));
+                assert!(
+                    ch <= 2 * content.1 + 16 * U,
+                    "cloud height {ch} exceeded 2*h+16 for {w}x{h}"
+                );
+            }
+        }
     }
 }

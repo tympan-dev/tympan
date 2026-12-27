@@ -992,3 +992,42 @@ fn wrap_width_on_text_roles_is_parsed_or_refused_with_k005() {
         assert_eq!(got, [at(Code::K005, "text.box.wrap_width")], "{bad}");
     }
 }
+
+#[test]
+fn box_widths_are_read_validated_and_optional() {
+    let base = light();
+    let scale = vec![96 * U, 128 * U, 160 * U, 208 * U, 272 * U];
+    assert_eq!(base.plain.widths, scale);
+    assert_eq!(base.box_style("cylinder").expect("cylinder").widths, scale);
+    assert_eq!(base.box_style("document").expect("document").widths, scale);
+    assert_eq!(base.box_style("diamond").expect("diamond").widths, vec![]);
+    assert_eq!(base.container.widths, vec![]);
+    assert_eq!(base.table_box().widths, vec![]);
+
+    // Empty list disables quantized widths; custom ascending even steps are stored in sub-units.
+    let disabled = written("[box.plain]\nwidths = []\n").expect("empty widths");
+    assert_eq!(disabled.plain.widths, vec![]);
+    let custom = written("[box.plain]\nwidths = [80, 120, 180]\n").expect("custom widths");
+    assert_eq!(custom.plain.widths, vec![80 * U, 120 * U, 180 * U]);
+
+    for bad in [
+        "widths = 96",
+        "widths = [95, 128]",
+        "widths = [0, 96]",
+        "widths = [-96, 128]",
+        "widths = [128, 96]",
+        "widths = [96, 96]",
+        "widths = [96.5]",
+        "widths = [\"96\"]",
+    ] {
+        let found = written(&format!("[box.plain]\n{bad}\n")).expect_err(bad);
+        let got: Vec<_> = found.iter().map(summary).collect();
+        assert_eq!(got, [at(Code::K005, "box.plain.widths")], "{bad}");
+    }
+
+    // Rounded top corners on document and rounded corners on person still enforce K009.
+    let doc_bad = written("[box.document]\nradius = 40\npadding = [4, 4, 18, 4]\n")
+        .expect_err("document K009");
+    let got: Vec<_> = doc_bad.iter().map(summary).collect();
+    assert_eq!(got, [at(Code::K009, "box.document.padding")]);
+}

@@ -223,6 +223,7 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
             rect,
             shape,
             unit,
+            radius,
             fill,
             stroke,
             dash,
@@ -235,6 +236,7 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
             },
             shape: *shape,
             unit: unit * ZOOM,
+            radius: radius * ZOOM,
             fill: *fill,
             stroke: stroke.map(|mut s| {
                 s.width *= ZOOM;

@@ -1725,9 +1725,21 @@ fn on_box(parts: &Parts, point: (f64, f64), name: &Name) -> bool {
     })
 }
 
-/// Whether a corner of a head lies on the box of that name.
+/// Whether a corner or side midpoint of a head lies on the box of that name.
 fn touches_box(parts: &Parts, head: &[(f64, f64)], name: &Name) -> bool {
-    head.iter().any(|&p| on_box(parts, p, name))
+    let bounds = head_bounds(head);
+    let mid_x = (bounds.x0 + bounds.x1) / 2.0;
+    let mid_y = (bounds.y0 + bounds.y1) / 2.0;
+    let mids = [
+        (mid_x, bounds.y0),
+        (mid_x, bounds.y1),
+        (bounds.x0, mid_y),
+        (bounds.x1, mid_y),
+    ];
+    head.iter()
+        .copied()
+        .chain(mids)
+        .any(|p| on_box(parts, p, name))
 }
 
 /// The distance from a point to a closed polyline.

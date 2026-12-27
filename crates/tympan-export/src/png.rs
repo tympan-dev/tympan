@@ -595,11 +595,12 @@ impl Canvas {
                 rect,
                 shape,
                 unit,
+                radius,
                 fill,
                 stroke,
                 dash,
             } => {
-                let shapes = shape.painted(*rect, *unit, *fill, *stroke, dash.as_ref());
+                let shapes = shape.painted(*rect, *unit, *radius, *fill, *stroke, dash.as_ref());
                 self.symbol(Point { x: 0, y: 0 }, &shapes, Join::Round);
             }
         }

@@ -749,6 +749,7 @@ mod tests {
         let path = BoxShape::Oval.paint(
             a_box(120, 60),
             U,
+            0,
             INK,
             Some(Stroke {
                 color: INK,

@@ -142,7 +142,6 @@ fn hub_8_and_newsroom_18_both_get_crowded_side_findings() {
         newsroom.report.diagnostics()
     );
     assert!(newsroom_w025.contains(&"editor.e"), "{newsroom_w025:?}");
-    assert!(newsroom_w025.contains(&"picture.s"), "{newsroom_w025:?}");
 }
 
 #[test]

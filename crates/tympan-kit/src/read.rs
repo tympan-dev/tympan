@@ -698,6 +698,7 @@ fn box_style(faults: &mut Faults, node: Node<'_>) -> Option<BoxSpec> {
             "color",
             "heading_gap",
             "shape",
+            "widths",
         ],
     );
     let radius = node.length(faults, "radius", 0);
@@ -706,20 +707,38 @@ fn box_style(faults: &mut Faults, node: Node<'_>) -> Option<BoxSpec> {
     let heading_gap = node.length_or(faults, "heading_gap", 0, 0);
     let color = node.optional_text(faults, "color").map(str::to_owned);
     let shape = shape(faults, node, padding, stroke);
-    // A shape has its own outline and asks its own least padding.
-    if let (Some(BoxShape::Rectangle), Some(padding), Some(radius), Some(stroke)) =
+    let widths = widths(faults, node);
+    // A shape has its own outline and asks its own least padding; rounded corners must clear text.
+    if let (Some(shape), Some(padding), Some(radius), Some(stroke)) =
         (shape, padding, radius, stroke)
-        && let Some(least) = padding.past_corner(radius, stroke)
     {
-        faults.add(
-            Code::K009,
-            &node.path_of("padding"),
-            format!(
-                "The round corner of this box style reaches into its padding; write `{}` \
-                 or more, or a smaller radius.",
-                least.written()
-            ),
-        );
+        let check_padding = match shape {
+            BoxShape::Rectangle | BoxShape::Person => Some(padding),
+            BoxShape::Document => Some(Insets {
+                bottom: radius,
+                ..padding
+            }),
+            BoxShape::Cylinder
+            | BoxShape::Hexagon
+            | BoxShape::Queue
+            | BoxShape::Diamond
+            | BoxShape::Pill
+            | BoxShape::Oval
+            | BoxShape::Circle
+            | BoxShape::Cloud
+            | BoxShape::Text => None,
+        };
+        if let Some(least) = check_padding.and_then(|p| p.past_corner(radius, stroke)) {
+            faults.add(
+                Code::K009,
+                &node.path_of("padding"),
+                format!(
+                    "The round corner of this box style reaches into its padding; write `{}` \
+                     or more, or a smaller radius.",
+                    least.written()
+                ),
+            );
+        }
     }
     Some(BoxSpec {
         path: node.path.to_owned(),
@@ -731,9 +750,55 @@ fn box_style(faults: &mut Faults, node: Node<'_>) -> Option<BoxSpec> {
             color: None,
             heading_gap: heading_gap?,
             shape: shape?,
+            widths: widths?,
         },
         color,
     })
+}
+
+/// `widths = [96, 128, 160, 208, 272]`: even positive whole scene units, strictly ascending;
+/// absent or empty disables quantized widths.
+fn widths(faults: &mut Faults, node: Node<'_>) -> Option<Vec<i32>> {
+    let Some(value) = node.table.get("widths") else {
+        return Some(Vec::new());
+    };
+    let path = node.path_of("widths");
+    let Some(items) = value.as_array() else {
+        node.wrong(
+            faults,
+            "widths",
+            value,
+            "an array of even positive whole numbers",
+        );
+        return None;
+    };
+    let max_units = LENGTH_LIMIT_MILLI.checked_div(1000).unwrap_or(0);
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let valid = item
+            .as_integer()
+            .filter(|&n| n > 0 && n.checked_rem(2) == Some(0) && n <= max_units)
+            .and_then(|n| n.checked_mul(SUBUNITS))
+            .and_then(|n| i32::try_from(n).ok());
+        let Some(w) = valid else {
+            faults.shape(
+                &path,
+                "`widths` must be strictly ascending even positive whole numbers".to_owned(),
+            );
+            return None;
+        };
+        if let Some(&prev) = out.last()
+            && w <= prev
+        {
+            faults.shape(
+                &path,
+                "`widths` must be strictly ascending even positive whole numbers".to_owned(),
+            );
+            return None;
+        }
+        out.push(w);
+    }
+    Some(out)
 }
 
 /// `shape = "cylinder"`: absent, a rectangle. The padding leaves the outline's ends and the

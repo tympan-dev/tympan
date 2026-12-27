@@ -331,11 +331,12 @@ impl Writer<'_> {
                 rect,
                 shape,
                 unit,
+                radius,
                 fill,
                 stroke,
                 dash,
             } => {
-                let shapes = shape.painted(*rect, *unit, *fill, *stroke, dash.as_ref());
+                let shapes = shape.painted(*rect, *unit, *radius, *fill, *stroke, dash.as_ref());
                 // Round, so that a sharp corner inks no further than half the border.
                 let joins = " stroke-linejoin=\"round\"";
                 self.symbol(Point { x: 0, y: 0 }, &shapes, joins);

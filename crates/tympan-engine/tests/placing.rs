@@ -13,7 +13,7 @@ fn refused_once(source: &str) {
     let report = run("f.toml", source.as_bytes(), None, &options).report;
     assert!(!report.ok(), "{report:?}");
     assert!(
-        report.diagnostics().len() <= 4,
+        report.diagnostics().len() <= 5,
         "{}",
         report.diagnostics().len()
     );

@@ -76,7 +76,7 @@ fn fix_rewrites_in_place_atomically_and_prints_text_report() {
     assert_eq!(status, 0);
     let text = String::from_utf8(stdout).unwrap();
     assert!(
-        text.starts_with("broken.toml: ok, 0 error(s), 0 warning(s), canvas 424 x 106\n"),
+        text.starts_with("broken.toml: ok, 0 error(s), 0 warning(s), canvas 438 x 106\n"),
         "{text}"
     );
     assert!(text.contains("applied 1 fix:\n  G004 Set box.desk.width from 180 to 238 (line 5)\n"));
@@ -212,12 +212,12 @@ fn fix_code_and_fix_index_and_error_statuses() {
 }
 
 #[test]
-fn arch_17_cli_fixes_from_eight_to_four_warnings_and_respects_deny_warnings() {
+fn newsroom_18_cli_fixes_from_four_to_one_warning_and_respects_deny_warnings() {
     let (status, stdout) = tympan(
         &root(),
         &[
             "fix",
-            "docs/studies/critique-0.4.0/arch-17.toml",
+            "docs/studies/critique-0.4.0/newsroom-18.toml",
             "--dry-run",
             "--deny-warnings",
         ],
@@ -226,7 +226,7 @@ fn arch_17_cli_fixes_from_eight_to_four_warnings_and_respects_deny_warnings() {
     let parsed = report(&stdout);
     assert_eq!(parsed["ok"], Value::Bool(true));
     assert_eq!(parsed["counts"]["error"], 0);
-    // Four unfixed pre-existing warnings plus the unfixed crowded-side reading finding.
-    assert_eq!(parsed["counts"]["warning"], 5);
+    // Unfixed warning plus crowded-side reading finding.
+    assert_eq!(parsed["counts"]["warning"], 2);
     assert!(parsed["fixed_source"].is_string());
 }

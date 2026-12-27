@@ -62,9 +62,11 @@ symbol = "queue"
 [box.b2]
 label = "Store gjpqy"
 symbol = "service"
+align = "stretch"
 
 [box.b4]
 label = "x"
+align = "stretch"
 
 [[edge]]
 from = "b2"

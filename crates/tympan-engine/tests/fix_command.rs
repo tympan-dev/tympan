@@ -232,19 +232,19 @@ fn first_fix_not_kept_and_second_kept() {
 }
 
 #[test]
-fn arch_17_drops_from_eight_warnings_to_four_in_one_command() {
-    let path = root().join("docs/studies/critique-0.4.0/arch-17.toml");
+fn newsroom_18_drops_from_four_warnings_to_one_in_one_command() {
+    let path = root().join("docs/studies/critique-0.4.0/newsroom-18.toml");
     let bytes = fs::read(&path).unwrap();
     let data = Beside(path.parent().unwrap().to_owned());
 
-    let before = run_with("arch-17.toml", &bytes, None, &data, &check_options());
+    let before = run_with("newsroom-18.toml", &bytes, None, &data, &check_options());
     assert!(before.report.ok());
     assert_eq!(before.report.counts().error, 0);
-    // Eight pre-existing warnings plus two crowded-side reading findings.
-    assert_eq!(before.report.counts().warning, 10);
+    // Four pre-existing warnings plus one crowded-side reading finding.
+    assert_eq!(before.report.counts().warning, 5);
 
     let fixed = fix(
-        "arch-17.toml",
+        "newsroom-18.toml",
         &bytes,
         None,
         &data,
@@ -253,7 +253,7 @@ fn arch_17_drops_from_eight_warnings_to_four_in_one_command() {
     validate_report(&fixed.report);
     assert!(fixed.report.ok());
     assert_eq!(fixed.report.counts().error, 0);
-    assert_eq!(fixed.report.counts().warning, 5);
+    assert_eq!(fixed.report.counts().warning, 2);
     assert!(!fixed.report.applied().unwrap().is_empty());
     assert!(fixed.source.is_some());
 }

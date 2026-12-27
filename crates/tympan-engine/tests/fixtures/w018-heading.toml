@@ -6,6 +6,7 @@ room
 
 [box.sky]
 label = "Sky"
+align = "stretch"
 
 [box.room]
 label = "Data room"
@@ -17,5 +18,5 @@ label = "Every night is written here"
 [[edge]]
 from = "sky"
 to = "log"
-from_port = "s:-47"
-to_port = "n:-47"
+from_port = "s:-54"
+to_port = "n:-54"

@@ -54,8 +54,8 @@ fn a_line_by_a_heading_is_moved_away() {
     let source = include_str!("fixtures/w018-heading.toml");
     warned_and_mended(source, "The heading of 'room' is 6 units");
     // Just inside the clearance of 12 warns, just outside is quiet.
-    assert_eq!(check(&source.replace("-47", "-41")).len(), 1);
-    assert_eq!(check(&source.replace("-47", "-40")), []);
+    assert_eq!(check(&source.replace("-54", "-48")).len(), 1);
+    assert_eq!(check(&source.replace("-54", "-47")), []);
 }
 
 #[test]

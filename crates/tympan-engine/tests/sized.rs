@@ -71,10 +71,10 @@ fn a_fixed_diamond_grows_its_free_side_or_is_refused() {
     assert_eq!(found["diagnostics"][0]["code"], "G010", "{found}");
 }
 
-/// The middle of a person's body, under a head 28 units high and 4 of air.
+/// The vertical middle of a person card (`headroom = 0`).
 fn seat(report: &Value, id: &str) -> f64 {
     let (top, _, height) = placed(report, id);
-    top + 32.0 + (height - 32.0) / 2.0
+    top + height / 2.0
 }
 
 /// A line runs level from a person to the box beside it, whatever that box's shape: the body
@@ -192,18 +192,22 @@ fn column(second: &str) -> Value {
     two("Can you swim?", second)
 }
 
-/// Diamonds of one column are as high as each other, and no column is made more than a quarter
-/// wider for it: beside a long question the short one is low no longer. A box of another shape
-/// is left alone. A height or width the author chose is kept.
+/// Diamonds of one column take one height when doing so does not make any diamond wider than
+/// 2.2 to 1, and each keeps its own width (no horizontal stretching). A box of another shape is
+/// left alone. A height or width the author chose is kept.
 #[test]
 fn diamonds_in_a_column_take_one_height() {
     let found = column("label = \"Tide up?\"\nshape = \"diamond\"");
     assert_eq!(found["ok"], true, "{found}");
-    assert_eq!(size(&found, "a"), size(&found, "b"), "{found}");
+    let (wa, ha) = size(&found, "a");
+    let (wb, hb) = size(&found, "b");
+    assert_eq!(ha, hb, "{found}");
+    assert!(wa > wb, "diamonds do not stretch to column width: {found}");
+    assert!(wa / ha <= 2.201 && wb / hb <= 2.201, "{found}");
     let oval = column("label = \"Tide up?\"\nshape = \"oval\"");
     assert!(size(&oval, "a").1 > size(&found, "a").1, "{oval}");
     // A long question beside "Go?": the one height is above the lowest, so that the long one
-    // is within a quarter of its own width.
+    // stays within 2.2 to 1.
     let go = two(
         "Go?",
         "label = \"Has the ferry for the far island left the harbour yet today?\"\n\
@@ -211,7 +215,8 @@ fn diamonds_in_a_column_take_one_height() {
     );
     let alone = two("Go?", "label = \"Go?\"\nshape = \"diamond\"");
     assert_eq!(go["ok"], true, "{go}");
-    assert_eq!(size(&go, "a"), size(&go, "b"), "{go}");
+    assert_eq!(size(&go, "a").1, size(&go, "b").1, "{go}");
+    assert!(size(&go, "b").0 / size(&go, "b").1 <= 2.201, "{go}");
     assert!(size(&go, "a").1 > size(&alone, "a").1 * 1.5, "{go}");
 
     // A chosen height is kept, and the other takes it.

@@ -10,6 +10,7 @@ use tympan_kernel::{Rect, Role, Scene};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::geom::{Insets, PathCommand, Point};
 use tympan_model::kit::{Rgb8, Shape};
+use tympan_model::outline::BoxShape;
 
 fn apart(a: Rect, b: Rect) -> bool {
     gap_x(a, b) > 0 || gap_y(a, b) > 0
@@ -89,21 +90,79 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
     let mut framed = BTreeSet::new();
     for frame in &drawing.ops {
-        let OpKind::Rect {
-            rect,
-            radius,
-            stroke,
-            ..
-        } = &frame.kind
-        else {
-            continue;
+        let (rect, round, border, top_only) = match &frame.kind {
+            OpKind::Rect {
+                rect,
+                radius,
+                stroke,
+                ..
+            } => {
+                let border = stroke.map_or(0, |s| s.width);
+                (
+                    rect,
+                    drawn_radius(*rect, *radius).saturating_sub(border),
+                    border,
+                    false,
+                )
+            }
+            OpKind::Outline {
+                rect,
+                shape: BoxShape::Document,
+                radius,
+                stroke,
+                ..
+            } => {
+                let border = stroke.map_or(0, |s| s.width);
+                (
+                    rect,
+                    document_radius(*rect, *radius).saturating_sub(border),
+                    border,
+                    true,
+                )
+            }
+            OpKind::Outline {
+                rect,
+                shape: BoxShape::Person,
+                radius,
+                stroke,
+                ..
+            } => {
+                let border = stroke.map_or(0, |s| s.width);
+                (
+                    rect,
+                    drawn_radius(*rect, *radius).saturating_sub(border),
+                    border,
+                    false,
+                )
+            }
+            OpKind::Outline {
+                shape:
+                    BoxShape::Rectangle
+                    | BoxShape::Cylinder
+                    | BoxShape::Hexagon
+                    | BoxShape::Queue
+                    | BoxShape::Diamond
+                    | BoxShape::Pill
+                    | BoxShape::Oval
+                    | BoxShape::Circle
+                    | BoxShape::Cloud
+                    | BoxShape::Text,
+                ..
+            }
+            | OpKind::Route { .. }
+            | OpKind::Head { .. }
+            | OpKind::Polygon { .. }
+            | OpKind::Area { .. }
+            | OpKind::Glyphs { .. }
+            | OpKind::Rule { .. }
+            | OpKind::Line { .. }
+            | OpKind::Dot { .. }
+            | OpKind::Symbol { .. } => continue,
         };
         let is_box = scene
             .items
             .get(frame.item)
             .is_some_and(|i| i.role == Role::Box);
-        let border = stroke.map_or(0, |s| s.width);
-        let round = drawn_radius(*rect, *radius).saturating_sub(border);
         // The first is the box's frame; the head of a table is painted in it.
         if !framed.insert(frame.item) || !is_box || round <= 0 {
             continue;
@@ -123,13 +182,17 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
                     rect: ink,
                     shape,
                     unit,
+                    radius,
                     fill,
                     stroke,
                     // Its gaps are not looked for: they are inside the solid border.
                     dash: _,
                 } => {
-                    let shapes = shape.paint(*ink, *unit, *fill, *stroke);
-                    if ink != rect && contains(*rect, *ink) && strays(inner, round, &shapes) {
+                    let shapes = shape.paint(*ink, *unit, *radius, *fill, *stroke);
+                    if ink != rect
+                        && contains(*rect, *ink)
+                        && strays(inner, round, top_only, &shapes)
+                    {
                         found.push((op.item, frame.item));
                     }
                     None
@@ -147,7 +210,7 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
                 | OpKind::Dot { .. } => None,
             };
             let Some((ink, own)) = painted else { continue };
-            if ink != *rect && contains(*rect, ink) && crosses(inner, round, ink, own) {
+            if ink != *rect && contains(*rect, ink) && crosses(inner, round, ink, own, top_only) {
                 found.push((op.item, frame.item));
             }
         }
@@ -157,7 +220,7 @@ pub(crate) fn corners(scene: &Scene, drawing: &Drawing) -> Vec<(usize, usize)> {
 
 /// Whether the ink of any of these paths lies outside the round corner of `inner`. A curve is
 /// followed in eighths.
-fn strays(inner: Rect, radius: i32, shapes: &[Shape<Rgb8>]) -> bool {
+fn strays(inner: Rect, radius: i32, top_only: bool, shapes: &[Shape<Rgb8>]) -> bool {
     shapes.iter().any(|shape| {
         let half = shape.stroke.map_or(0, |s| s.width >> 1);
         let within = radius.saturating_sub(half).max(0);
@@ -177,7 +240,7 @@ fn strays(inner: Rect, radius: i32, shapes: &[Shape<Rgb8>]) -> bool {
                 x1: x,
                 y1: y,
             };
-            crosses(shrunk, within, centre, 0)
+            crosses(shrunk, within, centre, 0, top_only)
         };
         let mut last = (0, 0);
         shape.path.iter().any(|command| {
@@ -229,15 +292,28 @@ fn drawn_radius(rect: Rect, radius: i32) -> i32 {
         .max(0)
 }
 
+/// A document's top corner radius: clamped to a quarter of width and height.
+fn document_radius(rect: Rect, radius: i32) -> i32 {
+    let quarter = |a: i32, b: i32| b.saturating_sub(a) >> 2;
+    radius
+        .min(quarter(rect.x0, rect.x1))
+        .min(quarter(rect.y0, rect.y1))
+        .max(0)
+}
+
 /// Whether a corner of `ink`, itself rounded by `own`, lies outside the round corner of `inner`.
 /// Past one straight side alone is for the rules of rectangles.
-fn crosses(inner: Rect, radius: i32, ink: Rect, own: i32) -> bool {
+fn crosses(inner: Rect, radius: i32, ink: Rect, own: i32, top_only: bool) -> bool {
     let radius = i64::from(radius.saturating_sub(own));
     let out = |from_edge: i32| radius.saturating_sub(i64::from(from_edge)).max(0);
     let left = out(ink.x0.saturating_sub(inner.x0));
     let right = out(inner.x1.saturating_sub(ink.x1));
     let top = out(ink.y0.saturating_sub(inner.y0));
-    let bottom = out(inner.y1.saturating_sub(ink.y1));
+    let bottom = if top_only {
+        0
+    } else {
+        out(inner.y1.saturating_sub(ink.y1))
+    };
     [(left, top), (right, top), (right, bottom), (left, bottom)]
         .into_iter()
         .any(|(dx, dy)| {

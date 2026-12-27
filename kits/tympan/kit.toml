@@ -110,6 +110,7 @@ slate = ["grey", "gray"]
 radius = 8
 stroke = 1
 padding = [12, 20]
+widths = [96, 128, 160, 208, 272]
 
 [box.container]
 radius = 12
@@ -123,13 +124,15 @@ color = "panel"
 shape = "cylinder"
 radius = 0
 stroke = 1
-padding = [24, 20, 14, 20]
+padding = [28, 20, 12, 20]
+widths = [96, 128, 160, 208, 272]
 
 [box.document]
 shape = "document"
-radius = 0
+radius = 8
 stroke = 1
 padding = [12, 20, 18, 20]
+widths = [96, 128, 160, 208, 272]
 
 [box.hexagon]
 shape = "hexagon"
@@ -169,9 +172,9 @@ padding = [10, 10]
 
 [box.person]
 shape = "person"
-radius = 0
+radius = 8
 stroke = 1
-padding = [46, 20, 14, 20]
+padding = [38, 20, 14, 20]
 
 [box.cloud]
 shape = "cloud"

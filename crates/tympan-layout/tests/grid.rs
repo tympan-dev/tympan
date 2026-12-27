@@ -122,8 +122,10 @@ fn a_spanning_box_shares_what_it_lacks_among_its_columns() {
         ],
     ));
     // c needs 278; the columns and their gap give 164; 114 more, 58 and 56.
-    assert_eq!(boxed(&placed, "a"), units(24, 24, 152, 76));
-    assert_eq!(boxed(&placed, "b"), units(192, 24, 302, 76));
+    // Leaf boxes keep their own width and centre in their columns: col 0 is 24..152 (width 128),
+    // col 1 is 192..302 (width 110), so a (width 70) centres at 53..123 and b (width 54) at 220..274.
+    assert_eq!(boxed(&placed, "a"), units(53, 24, 123, 76));
+    assert_eq!(boxed(&placed, "b"), units(220, 24, 274, 76));
     assert_eq!(boxed(&placed, "c"), units(24, 108, 302, 160));
     assert_eq!(placed.scene().canvas, units(0, 0, 326, 184));
     assert_eq!(findings(&placed), []);
@@ -482,13 +484,13 @@ fn rows_beside_a_tall_box_line_up_with_it() {
 }
 
 #[test]
-fn boxes_in_one_row_are_as_tall_as_the_tallest() {
+fn leaf_boxes_keep_their_own_height_and_sibling_containers_stretch() {
     let mut noted = leaf("b", "ab");
     noted.note = Some(at("cd".to_owned(), "box.b.note"));
     let mut fixed = leaf("c", "ab");
     fixed.height = Some(at(40 * U, "box.c.height"));
     let placed = place(parts(
-        &["a b c o d", "a . . . ."],
+        &["a b c o p d", "a . . . . ."],
         vec![
             leaf("a", "ab"),
             noted,
@@ -496,14 +498,19 @@ fn boxes_in_one_row_are_as_tall_as_the_tallest() {
             container("o", "", &["e", "f"]),
             leaf("e", "ab"),
             leaf("f", "ab"),
+            container("p", "", &["g"]),
+            leaf("g", "ab"),
             leaf("d", "ab"),
         ],
     ));
     let height = |id: &str| boxed(&placed, id).y1 - boxed(&placed, id).y0;
-    assert_eq!(height("d"), height("b"));
+    // Leaf boxes keep their natural height instead of stretching to a taller neighbour with a note.
+    assert!(height("d") < height("b"));
+    assert_eq!(height("d"), height("e"));
     assert_eq!(height("c"), 40 * U);
-    // The container neither gives its height nor takes one, and a box over two rows keeps
-    // its own.
+    // Sibling containers in one row share equal top and bottom edges.
+    assert_eq!(boxed(&placed, "o").y0, boxed(&placed, "p").y0);
+    assert_eq!(boxed(&placed, "o").y1, boxed(&placed, "p").y1);
     assert!(height("o") > height("b"));
     assert_eq!(height("a"), height("e"));
     assert!(height("e") < height("b"));
