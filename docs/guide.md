@@ -1,10 +1,10 @@
 # Tympan: a guide for agents
 
-You write a small TOML file that says what the boxes are, how they sit on a grid and what joins them. Tympan
-sizes everything, routes the edges, places the labels, checks the result and draws it. You never give coordinates
-and nothing places boxes for you (no text wrapping yet). A report says `ok` only when the checker passed the finished
-geometry: no overlaps, nothing off the canvas, every label inside its room. Heed its `W` warnings too. Who calls
-whom, in order, is a **sequence diagram**, written another way: `tympan guide sequence`.
+`ok` is not the same as good: **open the PNG** before you publish. The checker passed the finished geometry,
+apart from stated exceptions; a line may still take the long way round. Read the `W` warnings too.
+You write a small TOML file saying how boxes sit on a grid and what joins them. Tympan sizes the boxes, routes
+edges, places labels and checks the result. You rarely give coordinates: `offset` and `via` are a last resort.
+Who calls whom, in order, is a **sequence diagram**, written another way: `tympan guide sequence`.
 No `tympan` here? On Linux x86_64, `curl -fsSL https://tympan-dev.github.io/install.sh | sh` installs the newest release, when there is one, without root.
 
 ## A figure
@@ -91,7 +91,7 @@ In the dark theme a PNG's text is up to a third heavier than a browser draws the
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
 a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math without
 its key (W013), small type including headings and table keys (W014), a bar value left out (W015), Unix times (W016), a line off a
-box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020). Do **open the PNG**.
+box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020), a timeline arrow with too many turns (W021).
 
 ## Choosing an arrangement
 
@@ -237,7 +237,7 @@ error G002 outside-parent at broken.toml:5:9
 ```
 
 **Apply the first fix** unless you have a reason not to (`edits` give `span`, the bytes, and `text`; no command applies them). It was run, but
-`ok` is not the same as good: look. A diagnostic with `cause` follows from another: fix that one. See `tympan explain CODE`, `COMMAND --help`.
+A diagnostic with `cause` follows from another: fix that one. See `tympan explain CODE`, `COMMAND --help`.
 Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004, G005, a wider box or gap,
 `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or neighbouring cells; G010, a larger size or `"fit"`.
 
