@@ -2402,6 +2402,11 @@ pub(crate) fn offer_math(
         }
         let code = diagnostic.code();
         let path = diagnostic.subjects.first().and_then(|s| s.path.as_deref());
+        let span = diagnostic
+            .subjects
+            .first()
+            .and_then(|s| s.location)
+            .map(|l| l.span());
         let edits: Vec<Edit> = if code == Code::W013 {
             last.and_then(|last| trial.add("figure.math", last, "true".to_owned()))
                 .into_iter()
@@ -2409,7 +2414,11 @@ pub(crate) fn offer_math(
         } else {
             repairs
                 .iter()
-                .filter(|r| r.code == code && Some(r.path.as_str()) == path)
+                .filter(|r| {
+                    r.code == code
+                        && Some(r.path.as_str()) == path
+                        && span.is_none_or(|s| s == r.span)
+                })
                 .map(|r| trial.set(&r.path, r.span, r.value.clone()))
                 .collect()
         };

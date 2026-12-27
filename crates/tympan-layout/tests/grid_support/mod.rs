@@ -109,6 +109,9 @@ pub fn style(size: i32, line_height: i32) -> TextStyle {
         line_height: line_height * U,
         uppercase: false,
         wrap_width: None,
+        fallbacks: Vec::new(),
+        mono: None,
+        italic: None,
     }
 }
 

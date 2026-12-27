@@ -89,6 +89,12 @@ pub struct TextStyle {
     pub uppercase: bool,
     /// Maximum line width in sub-units before automatic balanced wrapping; absent, no wrapping.
     pub wrap_width: Option<i32>,
+    /// Fallback faces tried in order when the primary face lacks a character.
+    pub fallbacks: Vec<FontId>,
+    /// Monospace face for inline `` `code` `` spans; absent, none.
+    pub mono: Option<FontId>,
+    /// Italic face for inline `*italic*` spans; absent, none.
+    pub italic: Option<FontId>,
 }
 
 /// The text roles every kit has ([source and kit RFC, "A kit"]).
@@ -302,7 +308,10 @@ impl TableStyle {
             key_gap: units(14),
             head_text: set(&text.label, 16),
             name_text: set(&text.edge, 15),
-            type_text: set(&text.note, 14),
+            type_text: TextStyle {
+                font: text.note.mono.unwrap_or(text.note.font),
+                ..set(&text.note, 14)
+            },
             // Two capitals side by side need less air than a heading of small capitals.
             key_text: TextStyle {
                 tracking: text.group.tracking >> 1,
@@ -666,6 +675,21 @@ impl Kit {
         for style in required.into_iter().chain(parts.text_styles.values()) {
             if style.font.0 >= parts.fonts.len() {
                 return Err(UnknownFont(style.font));
+            }
+            for &fallback in &style.fallbacks {
+                if fallback.0 >= parts.fonts.len() {
+                    return Err(UnknownFont(fallback));
+                }
+            }
+            if let Some(mono) = style.mono
+                && mono.0 >= parts.fonts.len()
+            {
+                return Err(UnknownFont(mono));
+            }
+            if let Some(italic) = style.italic
+                && italic.0 >= parts.fonts.len()
+            {
+                return Err(UnknownFont(italic));
             }
         }
         if let Some(math) = parts.math

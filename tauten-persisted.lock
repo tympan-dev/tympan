@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "e61e085428de97d1",
+        "item:crates/tympan-model/src/diag.rs": "3301c9148362954b",
         "item:crates/tympan-model/src/span.rs": "bfe1a978da689148"
       },
       "history": [
@@ -539,6 +539,14 @@
           "evidence": [
             "schema/report-v1.json"
           ]
+        },
+        {
+          "disposition": "identical",
+          "to": "a67b91a1428a2ea3",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "New diagnostic codes T007 (unpaired-backtick) and T008 (no-italic-font) only; no field or key of the report changed (#87)."
         }
       ]
     }

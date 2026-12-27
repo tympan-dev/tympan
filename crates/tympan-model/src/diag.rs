@@ -195,6 +195,8 @@ codes! {
     T004 = Text 4 "Math that cannot be read.";
     T005 = Text 5 "A dollar sign that does not open or close math.";
     T006 = Text 6 "A control character in math.";
+    T007 = Text 7 "A backtick with no closing partner on the same line.";
+    T008 = Text 8 "Inline italic markup in a text role whose kit style names no italic font.";
     G001 = Geometry 1 "Outside the canvas.";
     G002 = Geometry 2 "Outside the enclosing box.";
     G003 = Geometry 3 "Boxes closer than the clearance.";

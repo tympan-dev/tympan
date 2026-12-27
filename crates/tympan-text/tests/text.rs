@@ -34,6 +34,9 @@ fn style(size: i32, weight: u16) -> TextStyle {
         line_height: size * 1500,
         uppercase: false,
         wrap_width: None,
+        fallbacks: Vec::new(),
+        mono: None,
+        italic: None,
     }
 }
 
@@ -536,5 +539,215 @@ fn a_font_without_them_cells_every_digit_but_a_one_that_others_follow() {
     for other in ["25", "101", "7", "110"] {
         let apart = from_end("20").abs_diff(from_end(other));
         assert!(apart <= 16, "{other}: {apart}");
+    }
+}
+
+const MATH_FONT: &[u8] = include_bytes!("../../../kits/tympan/fonts/NotoSansMath-subset.ttf");
+
+fn multi_fonts() -> Fonts {
+    Fonts::new(&[
+        FontData {
+            id: FontId(0),
+            bytes: SANS.to_vec(),
+        },
+        FontData {
+            id: FontId(1),
+            bytes: DISPLAY.to_vec(),
+        },
+        FontData {
+            id: FontId(2),
+            bytes: MATH_FONT.to_vec(),
+        },
+    ])
+}
+
+#[test]
+fn fallback_splits_contiguous_runs_and_reports_only_unmatched_glyphs() {
+    let fonts = multi_fonts();
+    let with_fb = TextStyle {
+        fallbacks: vec![FontId(1), FontId(2)],
+        ..style(16, 400)
+    };
+    let line = fonts.shape("Rate αβ = 42", &with_fb).expect("shaped");
+    let runs: Vec<(FontId, &str)> = line
+        .runs()
+        .map(|r| (r.instance.font, r.text.as_str()))
+        .collect();
+    assert_eq!(
+        runs,
+        vec![
+            (FontId(0), "Rate "),
+            (FontId(2), "αβ"),
+            (FontId(0), " = 42"),
+        ]
+    );
+    let total_advance: i32 = line.runs().map(|r| r.advance).sum();
+    assert_eq!(line.advance, total_advance);
+    for run in line.runs() {
+        assert!(line.ascent >= run.ascent);
+        assert!(line.descent >= run.descent);
+    }
+
+    // Characters missing from primary and every fallback still report T001 with exact offsets.
+    let err = fonts
+        .shape("Rate αβ and 中", &with_fb)
+        .expect_err("Han missing");
+    assert_eq!(
+        err,
+        TextError::MissingGlyph {
+            missing: vec![MissingChar::new("Rate αβ and ".len(), '中')],
+        }
+    );
+}
+
+#[test]
+fn inline_markup_shapes_code_bold_italic_escapes_and_fallbacks() {
+    let fonts = multi_fonts();
+    let rich = TextStyle {
+        fallbacks: vec![FontId(2)],
+        mono: Some(FontId(1)),
+        italic: Some(FontId(1)),
+        ..style(16, 400)
+    };
+
+    // Code spans shape in `mono` at 15/16 size, disabling smart quotes, uppercase, **, *, and $.
+    let upper_rich = TextStyle {
+        uppercase: true,
+        ..rich.clone()
+    };
+    let code_line = fonts
+        .shape("run `'a' **b** *c* $d` now", &upper_rich)
+        .expect("code line");
+    assert_eq!(code_line.em, 16 * 1024);
+    let parts: Vec<(FontId, i32, &str)> = code_line
+        .runs()
+        .map(|r| (r.instance.font, r.size, r.text.as_str()))
+        .collect();
+    assert_eq!(
+        parts,
+        vec![
+            (FontId(0), 16 * 1024, "RUN "),
+            (FontId(1), 15 * 1024, "'a' **b** *c* $d"),
+            (FontId(0), 16 * 1024, " NOW"),
+        ]
+    );
+
+    // Code span falls back to primary font cleanly when `style.mono` is None.
+    let no_mono = TextStyle {
+        mono: None,
+        ..rich.clone()
+    };
+    let fallback_code = fonts.shape("`a'b`", &no_mono).expect("fallback mono");
+    let run = fallback_code.runs().next().expect("run");
+    assert_eq!(run.instance.font, FontId(0));
+    assert_eq!(run.size, 15 * 1024);
+    assert_eq!(run.text, "a'b");
+
+    // Bold raises weight (`<=500 -> 700`, `600 -> 750`, `700 -> 800`) and clamps to face axis.
+    for (base, expected) in [(400, 700), (500, 700), (600, 750), (700, 800)] {
+        let s = TextStyle {
+            weight: base,
+            ..rich.clone()
+        };
+        let line = fonts.shape("**bold**", &s).expect("bold");
+        assert_eq!(line.runs().next().unwrap().instance.weight, expected);
+    }
+    // Space Grotesk maxes at wght=700, so bold from 600 clamps to 700.
+    let display_bold = TextStyle {
+        font: FontId(1),
+        weight: 600,
+        ..style(16, 600)
+    };
+    let clamped = fonts.shape("**bold**", &display_bold).expect("clamped");
+    assert_eq!(clamped.runs().next().unwrap().instance.weight, 700);
+
+    // Italic shapes in `style.italic` when present, and refuses with NoItalicFont when absent.
+    let italic_line = fonts.shape("see *word* here", &rich).expect("italic");
+    let italic_fonts: Vec<(FontId, &str)> = italic_line
+        .runs()
+        .map(|r| (r.instance.font, r.text.as_str()))
+        .collect();
+    assert_eq!(
+        italic_fonts,
+        vec![
+            (FontId(0), "see "),
+            (FontId(1), "word"),
+            (FontId(0), " here"),
+        ]
+    );
+    let no_italic = TextStyle {
+        italic: None,
+        ..rich.clone()
+    };
+    assert_eq!(
+        fonts.shape("see *word* here", &no_italic),
+        Err(TextError::NoItalicFont { at: 4 })
+    );
+
+    // Non-flanking/unpaired `*` stays literal even without an italic font.
+    for lit in ["0..*", "1..*", "2 * 3"] {
+        let line = fonts.shape(lit, &no_italic).expect(lit);
+        assert_eq!(line.runs().next().unwrap().text, lit);
+    }
+
+    // Escapes draw literal backtick and asterisk.
+    let esc = fonts.shape(r"\`a\` \*b\*", &no_italic).expect("escapes");
+    assert_eq!(esc.runs().next().unwrap().text, "`a` *b*");
+
+    // Unpaired backtick produces UnpairedBacktick.
+    assert_eq!(
+        fonts.shape("run `oops", &rich),
+        Err(TextError::UnpairedBacktick { at: 4 })
+    );
+
+    // Missing characters inside code/italic fall back through `style.fallbacks`.
+    let code_fb = fonts.shape("`x + α` and *β*", &rich).expect("markup fb");
+    let fb_runs: Vec<(FontId, &str)> = code_fb
+        .runs()
+        .map(|r| (r.instance.font, r.text.as_str()))
+        .collect();
+    assert_eq!(
+        fb_runs,
+        vec![
+            (FontId(1), "x + "),
+            (FontId(2), "α"),
+            (FontId(0), " and "),
+            (FontId(2), "β"),
+        ]
+    );
+
+    // Math beside code spans works seamlessly (`$` disabled inside code, enabled outside).
+    let math_fonts = multi_fonts().with_math(Some(tympan_model::kit::MathFace {
+        font: FontId(2),
+        smallest: 9 * 1024,
+    }));
+    let mixed = math_fonts
+        .shape("run `echo $a` and $x^2$", &rich)
+        .expect("code beside math");
+    assert!(
+        mixed
+            .runs()
+            .any(|r| r.instance.font == FontId(1) && r.text == "echo $a")
+    );
+    assert!(mixed.runs().any(|r| r.instance.font == FontId(2)));
+
+    // Explicit `\n` ends bold/italic spans; soft wrap (`breaks::wrap_to`) continues them.
+    let explicit = fonts.shape_lines("**one\ntwo**", &rich).expect("explicit");
+    assert_eq!(explicit[0].runs().next().unwrap().text, "**one");
+    assert_eq!(explicit[1].runs().next().unwrap().text, "two**");
+    let wrapped = tympan_model::breaks::wrap_to(
+        "**alpha beta gamma delta**",
+        false,
+        100 * 1024,
+        &mut |part| fonts.shape(part, &rich).ok().map(|l| l.advance),
+    );
+    assert!(wrapped.contains('\n'), "expected wrap: {wrapped}");
+    let wrapped_lines = fonts.shape_lines(&wrapped, &rich).expect("wrapped lines");
+    assert!(wrapped_lines.len() >= 2);
+    for line in &wrapped_lines {
+        for run in line.runs() {
+            assert_eq!(run.instance.weight, 700, "each wrapped line stays bold");
+            assert!(!run.text.contains('*'), "no literal stars: {}", run.text);
+        }
     }
 }

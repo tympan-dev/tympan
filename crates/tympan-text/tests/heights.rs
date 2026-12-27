@@ -33,6 +33,9 @@ fn style(font: FontId, size: i32, weight: u16) -> TextStyle {
         line_height: size,
         uppercase: false,
         wrap_width: None,
+        fallbacks: Vec::new(),
+        mono: None,
+        italic: None,
     }
 }
 

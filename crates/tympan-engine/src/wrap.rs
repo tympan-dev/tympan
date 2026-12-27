@@ -61,13 +61,6 @@ fn quoted(value: &str) -> String {
     out
 }
 
-/// `text` with a break at each of the offsets, a space each.
-fn with_breaks(text: &str, at: &[usize]) -> String {
-    text.char_indices()
-        .map(|(i, c)| if at.contains(&i) { '\n' } else { c })
-        .collect()
-}
-
 /// `said` broken, `None` where it cannot be.
 fn label(said: &Said<'_>, math: bool, fonts: &dyn Measure, source: &str) -> Option<Label> {
     let mut width = |line: &str| width(fonts, line, said.style);
@@ -80,7 +73,7 @@ fn label(said: &Said<'_>, math: bool, fonts: &dyn Measure, source: &str) -> Opti
     let broken: Vec<String> = breaks::balanced(text, math, MORE, &mut width)
         .into_iter()
         .map(|at| {
-            let new = with_breaks(text, &at);
+            let new = breaks::apply_breaks(text, math, &at);
             match said.written {
                 Written::Value(_) => quoted(&new),
                 Written::Words(_) => format!("{head}{}", new.replace('\n', "\\n")),

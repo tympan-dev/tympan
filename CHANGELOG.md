@@ -7,6 +7,24 @@ on Linux x86_64 only.
 
 ### Added
 
+- Font fallback lists and inline markup in labels
+  ([#409](https://github.com/tympan-dev/tympan/issues/409),
+  [#87](https://github.com/tympan-dev/tympan/issues/87),
+  [code, bold and italic](docs/rfcs/2026-12-27-code-and-bold.md)):
+  - Kit text roles (`[text.<role>]`) accept optional `fallbacks = ["..."]`, `mono = "..."`, and
+    `italic = "..."`, validated against `[font.*]` (`K003` / `K005`). When a role's primary font
+    lacks a character, `tympan-text` resolves characters deterministically through `fallbacks` in
+    order, splitting contiguous sub-runs fitted by each cut's own heights onto one baseline, and
+    only emits `T001` when no font in the chain has the character.
+  - Labels, notes, headings, edge labels, sequence steps, timeline items, and chart labels
+    recognise inline `` `code` `` (shaped in `mono` at `15/16` size with smart marks, `uppercase`,
+    and `$` disabled), `**bold**` (raising weight and clamping to the face's `wght` axis),
+    `*italic*` (shaped in `italic` when present), and `` \` `` / `\*` escapes outside math and
+    table row definitions; non-flanking or unpaired `*` (such as `0..*` and `2 * 3`) stay literal,
+    and soft-wrapped lines continue bold/italic spans across breaks while author-written `\n` ends
+    them.
+  - New diagnostics: `T007` (`unpaired-backtick`) with a tried fix escaping the backtick, and
+    `T008` (`no-italic-font`) with a tried fix rewriting `*words*` to `**words**`.
 - Reading-rules frame and first measures ([#411](https://github.com/tympan-dev/tympan/issues/411),
   [#392](https://github.com/tympan-dev/tympan/issues/392),
   [reading rules](docs/rfcs/2026-12-27-reading-rules.md)):

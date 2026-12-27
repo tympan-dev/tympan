@@ -154,6 +154,29 @@ impl Block {
         flush: Flush,
         measure: &dyn Measure,
     ) -> Result<Block, TextError> {
+        let lines = measure.shape_lines(text, style)?;
+        Ok(Block::from_lines(lines, style, flush, measure))
+    }
+
+    pub(crate) fn shape_plain(
+        text: &str,
+        style: &TextStyle,
+        flush: Flush,
+        measure: &dyn Measure,
+    ) -> Result<Block, TextError> {
+        let mut lines = Vec::new();
+        for line in text.split('\n') {
+            lines.push(measure.shape_plain(line, style)?);
+        }
+        Ok(Block::from_lines(lines, style, flush, measure))
+    }
+
+    fn from_lines(
+        shaped_lines: Vec<Shaped>,
+        style: &TextStyle,
+        flush: Flush,
+        measure: &dyn Measure,
+    ) -> Block {
         let line_height = i64::from(style.line_height).max(0);
         let tracking = i64::from(style.tracking);
         let mut block = Block {
@@ -170,7 +193,7 @@ impl Block {
         let mut bottom = 0;
         // Whether the line above reaches below its line box.
         let mut deep = false;
-        for shaped in measure.shape_lines(text, style)? {
+        for shaped in shaped_lines {
             // A formula taller than its line opens the line box for itself.
             let (over, under) = (i64::from(shaped.over), i64::from(shaped.under));
             let ascent = sub(i64::from(shaped.ascent), over);
@@ -224,7 +247,7 @@ impl Block {
                 baseline,
             });
         }
-        Ok(block)
+        block
     }
 }
 
@@ -446,6 +469,9 @@ mod air_tests {
             line_height: EM,
             uppercase: false,
             wrap_width: None,
+            fallbacks: Vec::new(),
+            mono: None,
+            italic: None,
         };
         let texts = (Some(("a", &style)), Some((note, &style)));
         let made = Caption::shape(texts.0, texts.1, Flush::Left, &Tall).expect("shaped");
@@ -470,6 +496,9 @@ mod air_tests {
             line_height: EM,
             uppercase: false,
             wrap_width: None,
+            fallbacks: Vec::new(),
+            mono: None,
+            italic: None,
         };
         let texts = (Some(("a", &style)), Some((note, &style)));
         Caption::shape(texts.0, texts.1, Flush::Left, &Tall).expect("shaped")

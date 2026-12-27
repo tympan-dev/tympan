@@ -1031,3 +1031,53 @@ fn box_widths_are_read_validated_and_optional() {
     let got: Vec<_> = doc_bad.iter().map(summary).collect();
     assert_eq!(got, [at(Code::K009, "box.document.padding")]);
 }
+
+#[test]
+fn fallbacks_mono_and_italic_on_text_roles_are_parsed_and_validated() {
+    let base = light();
+    for name in ["title", "box", "note", "group", "edge"] {
+        let role = base.text_style(name).expect(name);
+        assert!(role.fallbacks.is_empty(), "{name}");
+        assert_eq!(role.mono, None, "{name}");
+        assert_eq!(role.italic, None, "{name}");
+    }
+
+    let kit = written(
+        "[text.box]\nfallbacks = [\"math\", \"display\"]\nmono = \"display\"\nitalic = \"display\"\n\
+         [text.note]\nfallbacks = [\"math\"]\nmono = \"display\"\n",
+    )
+    .expect("valid fallbacks, mono, and italic");
+    let display = kit.text.title.font;
+    let math = kit.math.expect("builtin math").font;
+    assert_eq!(kit.text.label.fallbacks, vec![math, display]);
+    assert_eq!(kit.text.label.mono, Some(display));
+    assert_eq!(kit.text.label.italic, Some(display));
+    assert_eq!(kit.text.note.fallbacks, vec![math]);
+    assert_eq!(kit.text.note.mono, Some(display));
+    assert_eq!(kit.text.note.italic, None);
+    // Table type_text picks up note.mono when set.
+    assert_eq!(kit.table.type_text.font, display);
+
+    // Unknown font names produce K003.
+    for (key, line) in [
+        ("fallbacks", "fallbacks = [\"nope\"]"),
+        ("mono", "mono = \"nope\""),
+        ("italic", "italic = \"nope\""),
+    ] {
+        let found = written(&format!("[text.box]\n{line}\n")).expect_err(line);
+        let got: Vec<_> = found.iter().map(summary).collect();
+        assert_eq!(got, [at(Code::K003, &format!("text.box.{key}"))], "{line}");
+    }
+
+    // Wrong types produce K005.
+    for (key, line) in [
+        ("fallbacks", "fallbacks = \"math\""),
+        ("fallbacks", "fallbacks = [123]"),
+        ("mono", "mono = 42"),
+        ("italic", "italic = true"),
+    ] {
+        let found = written(&format!("[text.box]\n{line}\n")).expect_err(line);
+        let got: Vec<_> = found.iter().map(summary).collect();
+        assert_eq!(got, [at(Code::K005, &format!("text.box.{key}"))], "{line}");
+    }
+}

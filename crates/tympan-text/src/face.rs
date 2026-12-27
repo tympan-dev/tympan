@@ -64,6 +64,27 @@ impl Face {
             font,
         })
     }
+
+    /// Clamps `weight` to this face's `wght` axis when it has one.
+    pub(crate) fn clamp_weight(&self, weight: u16) -> u16 {
+        let Ok(tables) = FontRef::new(&self.bytes) else {
+            return weight;
+        };
+        let Some(axis) = tables
+            .axes()
+            .iter()
+            .find(|axis| axis.tag() == skrifa::Tag::new(b"wght"))
+        else {
+            return weight;
+        };
+        let min = outline::whole(axis.min_value().ceil())
+            .and_then(|v| u16::try_from(v).ok())
+            .unwrap_or(1);
+        let max = outline::whole(axis.max_value().floor())
+            .and_then(|v| u16::try_from(v).ok())
+            .unwrap_or(1000);
+        weight.clamp(min, max)
+    }
 }
 
 /// Sub-units as the scene units the optical size axis is in, 1024 to one.

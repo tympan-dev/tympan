@@ -84,7 +84,8 @@ pub fn balanced(
     if spaces.is_empty() || spaces.len() > MAX_SPACES || text.len() > MAX_BYTES {
         return Vec::new();
     }
-    let Some((ends, lines)) = measured(text, &spaces, width) else {
+    let emphasis = emphasis_spans(text, math);
+    let Some((ends, lines)) = measured(text, &spaces, &emphasis, width) else {
         return Vec::new();
     };
     (1..=most.min(spaces.len()))
@@ -97,6 +98,7 @@ pub fn balanced(
 fn measured(
     text: &str,
     spaces: &[usize],
+    emphasis: &[EmphasisSpan],
     width: &mut dyn FnMut(&str) -> Option<i32>,
 ) -> Option<(Vec<End>, Lines)> {
     let mut ends: Vec<End> = spaces.iter().map(|&at| End { at, kept: false }).collect();
@@ -117,7 +119,31 @@ fn measured(
         for (i, slot) in from_each.iter_mut().enumerate().rev() {
             let after = i.checked_sub(1).and_then(|i| ends.get(i));
             let start = after.map_or(0, |end| end.at.saturating_add(1));
-            *slot = Some(i64::from(width(text.get(start..to.at)?)?));
+            let slice = text.get(start..to.at)?;
+            let prefix = match after {
+                Some(end) if !end.kept => open_marks(emphasis, end.at),
+                _ => String::new(),
+            };
+            let suffix = if !to.kept {
+                close_marks(emphasis, to.at)
+            } else {
+                String::new()
+            };
+            let measured_width = if prefix.is_empty() && suffix.is_empty() {
+                width(slice)?
+            } else {
+                let mut closed = String::with_capacity(
+                    prefix
+                        .len()
+                        .saturating_add(slice.len())
+                        .saturating_add(suffix.len()),
+                );
+                closed.push_str(&prefix);
+                closed.push_str(slice);
+                closed.push_str(&suffix);
+                width(&closed)?
+            };
+            *slot = Some(i64::from(measured_width));
             if after.is_some_and(|end| end.kept) {
                 break;
             }
@@ -133,7 +159,8 @@ fn measured(
 /// Leaves `text` unchanged when it is empty, already contains `\n`, has no breakable space,
 /// exceeds [`MAX_SPACES`] or [`MAX_BYTES`], fits `limit` on a single line, or cannot be measured.
 /// Spaces inside `$...$` (when `math` is true) and inside paired `` `...` `` code spans are never
-/// broken.
+/// broken. Paired `**bold**` and `*italic*` spans that cross a soft break are closed before `\n`
+/// and reopened after it so the emphasis continues on the next line.
 pub fn wrap_to(
     text: &str,
     math: bool,
@@ -153,14 +180,15 @@ pub fn wrap_to(
     if single <= limit {
         return text.to_owned();
     }
+    let emphasis = emphasis_spans(text, math);
     let mut cached = |part: &str| {
-        if part.len() == text.len() {
+        if part.len() == text.len() && part == text {
             Some(single)
         } else {
             width(part)
         }
     };
-    let Some((ends, lines)) = measured(text, &spaces, &mut cached) else {
+    let Some((ends, lines)) = measured(text, &spaces, &emphasis, &mut cached) else {
         return text.to_owned();
     };
     let max_breaks = MAX_WRAP_BREAKS.min(spaces.len());
@@ -171,26 +199,326 @@ pub fn wrap_to(
             break;
         };
         if widest <= limit {
-            return apply_breaks(text, &at);
+            return apply_breaks_with(text, &emphasis, &at);
         }
         if narrowest.as_ref().is_none_or(|(best, _)| widest < *best) {
             narrowest = Some((widest, at));
         }
     }
     match narrowest {
-        Some((_, at)) => apply_breaks(text, &at),
+        Some((_, at)) => apply_breaks_with(text, &emphasis, &at),
         None => text.to_owned(),
     }
 }
 
-fn apply_breaks(text: &str, breaks: &[usize]) -> String {
-    let mut bytes = text.as_bytes().to_vec();
-    for &at in breaks {
-        if let Some(byte) = bytes.get_mut(at) {
-            *byte = b'\n';
+/// Replaces each ASCII space at the byte offsets in `breaks` with `\n`, closing and reopening any
+/// enclosing `**bold**` or `*italic*` span across the break.
+#[must_use]
+pub fn apply_breaks(text: &str, math: bool, breaks: &[usize]) -> String {
+    let emphasis = emphasis_spans(text, math);
+    apply_breaks_with(text, &emphasis, breaks)
+}
+
+fn apply_breaks_with(text: &str, emphasis: &[EmphasisSpan], breaks: &[usize]) -> String {
+    if breaks.is_empty() {
+        return text.to_owned();
+    }
+    let mut sorted = breaks.to_vec();
+    sorted.sort_unstable();
+    sorted.dedup();
+    let mut out = String::with_capacity(text.len());
+    let mut cursor = 0_usize;
+    for &at in &sorted {
+        let Some(before) = text.get(cursor..at) else {
+            return text.to_owned();
+        };
+        out.push_str(before);
+        out.push_str(&close_marks(emphasis, at));
+        out.push('\n');
+        out.push_str(&open_marks(emphasis, at));
+        cursor = at.saturating_add(1);
+    }
+    if let Some(tail) = text.get(cursor..) {
+        out.push_str(tail);
+    }
+    out
+}
+
+/// One paired emphasis span within a single `\n`-separated line, outside math and code spans.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct EmphasisSpan {
+    bold: bool,
+    start: usize,
+    end: usize,
+}
+
+fn open_marks(spans: &[EmphasisSpan], at: usize) -> String {
+    let mut out = String::new();
+    for span in spans {
+        if span.start < at && at < span.end {
+            out.push_str(if span.bold { "**" } else { "*" });
         }
     }
-    String::from_utf8(bytes).unwrap_or_else(|_| text.to_owned())
+    out
+}
+
+fn close_marks(spans: &[EmphasisSpan], at: usize) -> String {
+    let mut out = String::new();
+    for span in spans.iter().rev() {
+        if span.start < at && at < span.end {
+            out.push_str(if span.bold { "**" } else { "*" });
+        }
+    }
+    out
+}
+
+fn emphasis_spans(text: &str, math: bool) -> Vec<EmphasisSpan> {
+    if !text.contains('*') {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let mut offset = 0_usize;
+    for line in text.split('\n') {
+        collect_emphasis(line, offset, math, false, false, &mut out);
+        offset = offset.saturating_add(line.len()).saturating_add(1);
+    }
+    out
+}
+
+fn skip_escaped(s: &str, i: usize, math: bool) -> Option<usize> {
+    let rest = s.get(i..)?;
+    if !rest.starts_with('\\') {
+        return None;
+    }
+    let next = rest.get(1..)?.chars().next()?;
+    if next == '`' || next == '*' || (math && next == '$') {
+        Some(i.saturating_add(1).saturating_add(next.len_utf8()))
+    } else {
+        None
+    }
+}
+
+fn skip_math(s: &str, i: usize) -> Option<usize> {
+    let rest = s.get(i..)?;
+    if !rest.starts_with('$') {
+        return None;
+    }
+    let after = rest.get(1..)?;
+    let mut escaped = false;
+    for (rel, c) in after.char_indices() {
+        if c == '$' && !escaped {
+            return Some(i.saturating_add(1).saturating_add(rel).saturating_add(1));
+        }
+        escaped = c == '\\' && !escaped;
+    }
+    None
+}
+
+fn skip_code(s: &str, i: usize) -> Option<usize> {
+    let rest = s.get(i..)?;
+    if !rest.starts_with('`') {
+        return None;
+    }
+    let close = rest.get(1..)?.find('`')?;
+    Some(i.saturating_add(1).saturating_add(close).saturating_add(1))
+}
+
+fn non_space_before(s: &str, at: usize) -> bool {
+    s.get(..at)
+        .and_then(|head| head.chars().next_back())
+        .is_some_and(|c| !c.is_whitespace())
+}
+
+fn non_space_after(s: &str, at: usize) -> bool {
+    s.get(at..)
+        .and_then(|tail| tail.chars().next())
+        .is_some_and(|c| !c.is_whitespace())
+}
+
+fn find_close_bold(s: &str, from: usize, math: bool) -> Option<usize> {
+    let mut pos = from;
+    let mut inner_italic = false;
+    while let Some(rest) = s.get(pos..) {
+        let Some(c) = rest.chars().next() else {
+            break;
+        };
+        if let Some(next) = skip_escaped(s, pos, math) {
+            pos = next;
+            continue;
+        }
+        if math && let Some(next) = skip_math(s, pos) {
+            pos = next;
+            continue;
+        }
+        if let Some(next) = skip_code(s, pos) {
+            pos = next;
+            continue;
+        }
+        if rest.starts_with("***") && pos > from && non_space_before(s, pos) {
+            if inner_italic {
+                return Some(pos.saturating_add(1));
+            }
+            return Some(pos);
+        }
+        if rest.starts_with("**") {
+            if pos > from && non_space_before(s, pos) {
+                return Some(pos);
+            }
+            pos = pos.saturating_add(2);
+            continue;
+        }
+        if c == '*' {
+            if inner_italic {
+                if non_space_before(s, pos) {
+                    inner_italic = false;
+                }
+            } else if non_space_after(s, pos.saturating_add(1)) {
+                inner_italic = true;
+            }
+            pos = pos.saturating_add(1);
+            continue;
+        }
+        pos = pos.saturating_add(c.len_utf8());
+    }
+    None
+}
+
+fn find_close_italic(s: &str, from: usize, math: bool, in_bold: bool) -> Option<usize> {
+    let mut pos = from;
+    let mut inner_bold = false;
+    while let Some(rest) = s.get(pos..) {
+        let Some(c) = rest.chars().next() else {
+            break;
+        };
+        if let Some(next) = skip_escaped(s, pos, math) {
+            pos = next;
+            continue;
+        }
+        if math && let Some(next) = skip_math(s, pos) {
+            pos = next;
+            continue;
+        }
+        if let Some(next) = skip_code(s, pos) {
+            pos = next;
+            continue;
+        }
+        if !in_bold && rest.starts_with("***") && pos > from && non_space_before(s, pos) {
+            if inner_bold {
+                return Some(pos.saturating_add(2));
+            }
+            return Some(pos);
+        }
+        if !in_bold && rest.starts_with("**") {
+            if inner_bold {
+                if non_space_before(s, pos) {
+                    inner_bold = false;
+                }
+                pos = pos.saturating_add(2);
+                continue;
+            }
+            let after = pos.saturating_add(2);
+            if non_space_after(s, after) && find_close_bold(s, after, math).is_some() {
+                inner_bold = true;
+                pos = after;
+                continue;
+            }
+            if pos > from && non_space_before(s, pos) {
+                return Some(pos);
+            }
+            pos = after;
+            continue;
+        }
+        if c == '*' {
+            if pos > from && non_space_before(s, pos) && !inner_bold {
+                return Some(pos);
+            }
+            pos = pos.saturating_add(1);
+            continue;
+        }
+        pos = pos.saturating_add(c.len_utf8());
+    }
+    None
+}
+
+fn collect_emphasis(
+    s: &str,
+    base: usize,
+    math: bool,
+    in_bold: bool,
+    in_italic: bool,
+    out: &mut Vec<EmphasisSpan>,
+) {
+    let mut i = 0_usize;
+    while let Some(rest) = s.get(i..) {
+        let Some(c) = rest.chars().next() else {
+            break;
+        };
+        if let Some(next) = skip_escaped(s, i, math) {
+            i = next;
+            continue;
+        }
+        if math && let Some(next) = skip_math(s, i) {
+            i = next;
+            continue;
+        }
+        if let Some(next) = skip_code(s, i) {
+            i = next;
+            continue;
+        }
+        if !in_bold && rest.starts_with("**") {
+            let content = i.saturating_add(2);
+            if non_space_after(s, content)
+                && let Some(close) = find_close_bold(s, content, math)
+                && close > content
+                && let Some(inner) = s.get(content..close)
+            {
+                out.push(EmphasisSpan {
+                    bold: true,
+                    start: base.saturating_add(content),
+                    end: base.saturating_add(close),
+                });
+                collect_emphasis(
+                    inner,
+                    base.saturating_add(content),
+                    math,
+                    true,
+                    in_italic,
+                    out,
+                );
+                i = close.saturating_add(2);
+                continue;
+            }
+            i = content;
+            continue;
+        }
+        if !in_italic && c == '*' && !rest.starts_with("**") {
+            let content = i.saturating_add(1);
+            if non_space_after(s, content)
+                && let Some(close) = find_close_italic(s, content, math, in_bold)
+                && close > content
+                && let Some(inner) = s.get(content..close)
+            {
+                out.push(EmphasisSpan {
+                    bold: false,
+                    start: base.saturating_add(content),
+                    end: base.saturating_add(close),
+                });
+                collect_emphasis(
+                    inner,
+                    base.saturating_add(content),
+                    math,
+                    in_bold,
+                    true,
+                    out,
+                );
+                i = close.saturating_add(1);
+                continue;
+            }
+            i = content;
+            continue;
+        }
+        i = i.saturating_add(c.len_utf8());
+    }
 }
 
 /// The widest line and break offsets for `more` breaks, as [`balanced`] says.
@@ -405,5 +733,36 @@ mod tests {
         );
         // If measurement fails, returns unchanged.
         assert_eq!(wrap_to("one two", false, 3, &mut |_| None), "one two");
+    }
+
+    #[test]
+    fn wrap_to_continues_bold_and_italic_spans_across_soft_breaks() {
+        // Measure without counting emphasis delimiters, matching rendered width.
+        let mut rendered_width = |line: &str| {
+            let plain = line.replace("**", "").replace('*', "");
+            wide(&plain)
+        };
+        assert_eq!(
+            wrap_to("**aaaa bbbb cccc dddd**", false, 10, &mut rendered_width),
+            "**aaaa bbbb**\n**cccc dddd**"
+        );
+        assert_eq!(
+            wrap_to("*aaaa bbbb cccc dddd*", false, 10, &mut rendered_width),
+            "*aaaa bbbb*\n*cccc dddd*"
+        );
+        assert_eq!(
+            wrap_to("**aaaa *bbbb cccc* dddd**", false, 10, &mut rendered_width),
+            "**aaaa *bbbb***\n***cccc* dddd**"
+        );
+        // Author-written newline stops wrapping and does not close/reopen.
+        assert_eq!(
+            wrap_to("**aaaa\nbbbb**", false, 4, &mut rendered_width),
+            "**aaaa\nbbbb**"
+        );
+        // Unpaired or non-flanking asterisks are left untouched.
+        assert_eq!(
+            wrap_to("0..* aaaa bbbb cccc", false, 10, &mut rendered_width),
+            "0..* aaaa\nbbbb cccc"
+        );
     }
 }

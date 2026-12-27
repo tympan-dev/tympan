@@ -28,6 +28,7 @@ pub mod kitcheck;
 mod kits;
 mod legible;
 pub mod markdown;
+mod markup;
 mod math;
 pub mod mdreport;
 mod meets;

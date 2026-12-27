@@ -42,6 +42,7 @@ use crate::frames;
 use crate::keys;
 use crate::kits;
 use crate::legible;
+use crate::markup;
 use crate::math;
 use crate::outlines;
 use crate::plan;
@@ -876,8 +877,10 @@ fn evaluated(
     {
         fixes::offer_timeline(text, &pipeline, timeline, &mut found);
     }
-    let (said, repairs) = math::check(&figure, &kit);
-    if !said.is_empty()
+    let (said, mut repairs) = math::check(&figure, &kit);
+    let (markup_said, markup_repairs) = markup::check(&figure, &kit);
+    repairs.extend(markup_repairs);
+    if (!said.is_empty() || !markup_said.is_empty())
         && let Ok(text) = std::str::from_utf8(source)
     {
         let stopped = placed.is_none();
@@ -1221,7 +1224,9 @@ fn trial_grid(figure: &Figure, placed: &Placed, want: Want) -> Result<(), Vec<Di
 /// Lays the figure out and judges its scene before snapping.
 fn judged(figure: &Figure, kit: &Kit) -> Judged {
     let (mut found, _) = math::check(figure, kit);
-    // Math that cannot be set is not drawn at all, never half drawn.
+    let (markup_found, _) = markup::check(figure, kit);
+    found.extend(markup_found);
+    // Math or inline markup that cannot be set is not drawn at all, never half drawn.
     if found.iter().any(|d| d.severity() == Severity::Error) {
         return Judged {
             placed: None,

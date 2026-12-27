@@ -140,6 +140,9 @@ for with `text = "<name>"`.
 | `uppercase` | boolean | no | `false` | Set in capitals |
 | `wrap_width` | length, above 0 | no | none | Maximum line width in scene units before automatic balanced wrapping |
 | `features` | array of feature | no | none | OpenType features that depart from the defaults of the shaper; stating a default changes nothing |
+| `fallbacks` | array of `[font]` names | no | none | Fallback faces tried in order when the primary face lacks a character |
+| `mono` | name of a `[font]` | no | none | Monospace face for inline `` `code` `` spans |
+| `italic` | name of a `[font]` | no | none | Italic face for inline `*italic*` spans |
 
 ### `[box.<name>]`
 

@@ -239,6 +239,16 @@ slug = "control-character-in-math"
 severity = "error"
 description = "A control character or line break between dollars, usually a backslash read as an escape in a TOML string. Write the label in single quotes."
 
+[T007]
+slug = "unpaired-backtick"
+severity = "error"
+description = "A backtick has no closing partner on the same line. Close the code span with a second backtick, or write a backslash before a literal backtick."
+
+[T008]
+slug = "no-italic-font"
+severity = "error"
+description = "A label uses inline italic markup in a text role whose kit style names no italic font. Use bold with double asterisks, escape the asterisk with a backslash, or name an italic font on that text role in the kit."
+
 [G001]
 slug = "outside-canvas"
 severity = "error"

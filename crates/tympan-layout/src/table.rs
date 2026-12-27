@@ -15,7 +15,7 @@ use tympan_model::id::{ItemRef, RowPart};
 use tympan_model::kit::{Kit, Rgb8, Stroke, TextStyle};
 use tympan_model::span::Located;
 use tympan_model::table::{Table, TableLine};
-use tympan_model::text::{Measure, centred, literal};
+use tympan_model::text::{Measure, centred};
 
 use crate::block::{Block, Caption, Flush, add, half, rect, sub, to_i32, up_whole};
 use crate::place::{MeasuredBox, text_fault};
@@ -125,13 +125,8 @@ fn set_line(
         if text.value.is_empty() {
             continue;
         }
-        // The words of a table are data: a dollar sign in them starts no math.
-        let said = if figure.math {
-            literal(&text.value)
-        } else {
-            text.value.clone()
-        };
-        match Block::shape(&said, style, Flush::Left, measure) {
+        // The words of a table are data: math and inline markup are disabled.
+        match Block::shape_plain(&text.value, style, Flush::Left, measure) {
             Ok(block) => set.push(Word { part, block }),
             Err(error) => {
                 let item = ItemRef::Row(decl.name.value.clone(), name.value.clone(), part);

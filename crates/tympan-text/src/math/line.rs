@@ -20,6 +20,9 @@ struct Pieces {
     pen: i32,
     ascent: i32,
     descent: i32,
+    /// Formula-only ascent and descent, which determine `Line::over` and `Line::under`.
+    formula_ascent: i32,
+    formula_descent: i32,
     /// As it is painted, and as the font has it.
     ink: Option<Rect>,
     unfitted: Option<Rect>,
@@ -62,6 +65,8 @@ impl Pieces {
 
     fn words(&mut self, run: Run) -> Result<(), TextError> {
         self.cover(run.ink, run.unfitted)?;
+        self.ascent = self.ascent.max(run.ascent);
+        self.descent = self.descent.max(run.descent);
         let advance = run.advance;
         let at = Point { x: self.pen, y: 0 };
         self.parts.push(Part::Run { at, run });
@@ -123,6 +128,8 @@ impl Pieces {
         }
         self.ascent = self.ascent.max(formula.ascent);
         self.descent = self.descent.max(formula.descent);
+        self.formula_ascent = self.formula_ascent.max(formula.ascent);
+        self.formula_descent = self.formula_descent.max(formula.descent);
         self.advance(formula.advance)
     }
 }
@@ -139,7 +146,7 @@ impl Fonts {
         let pieces = split(line).map_err(|_refused| TextError::Math)?;
         match pieces.as_slice() {
             [] => return self.run("", style).map(Line::from),
-            [Piece::Text { words, .. }] => return self.run(words, style).map(Line::from),
+            [Piece::Text { words, .. }] => return self.shape_markup_line(words, style),
             _ => {}
         }
         // The metrics of the style, which a line of math keeps as its least.
@@ -149,6 +156,8 @@ impl Fonts {
             pen: 0,
             ascent: plain.ascent,
             descent: plain.descent,
+            formula_ascent: plain.ascent,
+            formula_descent: plain.descent,
             ink: None,
             unfitted: None,
         };
@@ -164,16 +173,32 @@ impl Fonts {
             optical_size: style.size,
         };
         let mut missing = Vec::new();
+        let mut prev_char: Option<char> = None;
         for piece in pieces {
             match piece {
-                Piece::Text { at, words } => match self.run(&words, style) {
-                    Ok(run) => {
+                Piece::Text { at, words } => match self.shape_markup_runs(&words, style, prev_char)
+                {
+                    Ok(runs) => {
                         if missing.is_empty() {
-                            made.words(run)?;
+                            for run in runs {
+                                made.words(run)?;
+                            }
                         }
+                        prev_char = words.chars().last().or(prev_char);
                     }
                     Err(TextError::MissingGlyph { missing: found }) => {
                         merge_missing(&mut missing, found, at);
+                        prev_char = words.chars().last().or(prev_char);
+                    }
+                    Err(TextError::UnpairedBacktick { at: rel }) => {
+                        return Err(TextError::UnpairedBacktick {
+                            at: at.saturating_add(rel),
+                        });
+                    }
+                    Err(TextError::NoItalicFont { at: rel }) => {
+                        return Err(TextError::NoItalicFont {
+                            at: at.saturating_add(rel),
+                        });
                     }
                     Err(other) => return Err(other),
                 },
@@ -185,13 +210,16 @@ impl Fonts {
                             // Tracking follows the last glyph of a formula as of a word.
                             made.advance(style.tracking)?;
                         }
+                        prev_char = Some('x');
                     }
                     Err(MathError::MissingGlyph(c)) => {
                         let cluster = at.saturating_add(source.find(c).unwrap_or(0));
                         merge_missing(&mut missing, vec![MissingChar::new(cluster, c)], 0);
+                        prev_char = Some('x');
                     }
                     Err(MathError::Text(TextError::MissingGlyph { missing: found })) => {
                         merge_missing(&mut missing, found, at);
+                        prev_char = Some('x');
                     }
                     Err(MathError::Text(other)) => return Err(other),
                     Err(MathError::NoMathTable) => return Err(TextError::BadFont(face.font)),
@@ -210,8 +238,8 @@ impl Fonts {
             descent: made.descent,
             ink: made.ink.unwrap_or(plain.ink),
             unfitted: made.unfitted.unwrap_or(plain.unfitted),
-            over: made.ascent.saturating_sub(plain.ascent),
-            under: made.descent.saturating_sub(plain.descent),
+            over: made.formula_ascent.saturating_sub(plain.ascent),
+            under: made.formula_descent.saturating_sub(plain.descent),
         })
     }
 }

@@ -2,7 +2,7 @@
 rfc: "2026-12-27-code-and-bold"
 title: "Code, bold and italic in labels"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - gemini-carbon
   - fable

@@ -31,6 +31,7 @@ pub fn split(label: &str) -> Result<Vec<Piece<'_>>, Refusal> {
     let mut pieces = Vec::new();
     let mut text = String::new();
     let mut open: Option<usize> = None;
+    let mut in_code = false;
     let mut escaped = false;
     let mut from_text = 0;
     for (at, c) in label.char_indices() {
@@ -57,6 +58,22 @@ pub fn split(label: &str) -> Result<Vec<Piece<'_>>, Refusal> {
                 return Err(Refusal::new(at, after, Fault::Control));
             }
             escaped = c == '\\' && !escaped;
+        } else if in_code {
+            text.push(c);
+            if c == '`' {
+                in_code = false;
+            }
+            escaped = false;
+        } else if c == '`'
+            && !escaped
+            && label
+                .get(after..)
+                .and_then(|rest| rest.split('\n').next())
+                .is_some_and(|line| line.contains('`'))
+        {
+            text.push(c);
+            in_code = true;
+            escaped = false;
         } else if c == '$' {
             // `\$` outside math is the sign itself.
             if escaped {
@@ -116,6 +133,20 @@ mod tests {
                 at: 1,
                 source: "\\$4"
             }])
+        );
+        // Paired code spans disable `$` inside them while `$...$` beside them stays math.
+        assert_eq!(
+            split("run `echo $a` and $x^2$"),
+            Ok(vec![
+                Piece::Text {
+                    at: 0,
+                    words: "run `echo $a` and ".to_owned()
+                },
+                Piece::Math {
+                    at: 19,
+                    source: "x^2"
+                },
+            ])
         );
     }
 

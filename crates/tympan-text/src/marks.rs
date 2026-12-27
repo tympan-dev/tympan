@@ -33,6 +33,14 @@ struct Marks {
 }
 
 impl Set {
+    /// Leaves `line` untouched (no smart quotes, ellipsis, or uppercasing), as inside code spans.
+    pub(crate) fn plain(line: &str) -> Set {
+        Set {
+            text: line.to_owned(),
+            starts: Vec::new(),
+        }
+    }
+
     /// `before` is the character these words follow on their line, when they do not start it.
     /// `has` says whether the font has a character.
     pub(crate) fn new(

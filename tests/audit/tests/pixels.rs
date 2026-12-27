@@ -1205,3 +1205,159 @@ fn embedded_charts_showcase_passes_pixel_audit() {
     }
     assert!(faults.is_empty(), "{}", faults.join("\n"));
 }
+
+/// Custom kit extending the built-in kit with `fallbacks`, `mono`, and `italic` for the 4x pixel
+/// audit of #409 and #87.
+struct MarkupKit;
+
+impl KitFiles for MarkupKit {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        if path != "kit.toml" {
+            return None;
+        }
+        Some(
+            r#"
+kit = 1
+name = "markup-audit"
+extends = "tympan"
+
+[text.title]
+fallbacks = ["math"]
+mono = "display"
+
+[text.box]
+fallbacks = ["math"]
+mono = "display"
+italic = "display"
+
+[text.note]
+fallbacks = ["math"]
+mono = "display"
+italic = "display"
+
+[text.group]
+fallbacks = ["math"]
+mono = "display"
+
+[text.edge]
+fallbacks = ["math"]
+mono = "display"
+italic = "display"
+"#
+            .as_bytes()
+            .to_vec(),
+        )
+    }
+}
+
+#[test]
+fn inline_markup_and_fallbacks_pass_pixel_audit() {
+    let base = r#"[figure]
+title = "Validating an **order** with `POST` and Ω"
+alt = "API validates orders and writes to store."
+math = true
+areas = "api worker db"
+
+[box.api]
+label = "**Order** *API*"
+note = 'accepts `POST /v1/orders` ($r_0$)'
+color = "blue"
+
+[box.worker]
+label = "*Primary* **worker** αβ"
+note = "retries on `503`"
+color = "jade"
+
+[box.db]
+label = "`orders`"
+table = '''
+id: uuid PK
+payload: jsonb
+'''
+
+[[edge]]
+from = "api"
+to = "worker"
+label = "`OrderCreated`"
+
+[[edge]]
+from = "worker"
+to = "db"
+to_label = "0..*"
+"#;
+    let kit = MarkupKit;
+    let mut faults = Vec::new();
+    for theme in ["light", "dark"] {
+        let themed = base.replacen("[figure]\n", &format!("[figure]\ntheme = \"{theme}\"\n"), 1);
+        let source = themed.as_bytes();
+        let label = format!("inline-markup ({theme})");
+        let subject = Subject::reading(source, &kit, &Alone).expect("placed");
+        let fonts = Fonts::new(&subject.kit.fonts);
+        alone(&label, &subject, &fonts, &mut faults);
+        let svg = tympan_engine::run_with(
+            "figure.toml",
+            source,
+            Some(&kit),
+            &Alone,
+            &Options {
+                theme,
+                want: Want::Svg,
+                geometry: false,
+            },
+        );
+        assert!(svg.report.ok(), "{label}: {:?}", svg.report.diagnostics());
+        let file = svg.artifact.expect("svg");
+        in_the_svg(
+            &label,
+            subject.placed.drawing(),
+            subject.placed.scene(),
+            &file,
+            &mut faults,
+        );
+        for width in [None, Some(480), Some(830)] {
+            let png = tympan_engine::run_with(
+                "figure.toml",
+                source,
+                Some(&kit),
+                &Alone,
+                &Options {
+                    theme,
+                    want: Want::Png {
+                        width,
+                        scale: 1,
+                        upscale: true,
+                    },
+                    geometry: false,
+                },
+            );
+            assert!(
+                png.report.ok(),
+                "{label} at {width:?}: {:?}",
+                png.report.diagnostics()
+            );
+            let written = png.artifact.expect("png");
+            let drawing = subject.placed.drawing();
+            let natural = u32::try_from((drawing.width + PIXEL / 2) / PIXEL).expect("width");
+            let asked = u64::from(width.unwrap_or(natural));
+            let (across, _) = size(drawing.width, drawing.height, asked).expect("size");
+            let across = i32::try_from(across).expect("width");
+            let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+            let scene =
+                snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snap");
+            words(&label, &on_grid, &scene, &fonts, &mut faults);
+            let rects: Vec<[i64; 4]> = scene
+                .items
+                .iter()
+                .map(|i| [i.rect.x0, i.rect.y0, i.rect.x1, i.rect.y1].map(i64::from))
+                .collect();
+            let (strays, first, _) = decode(&written).strays(on_grid.background, &rects, 1);
+            if strays > 0 {
+                faults.push(format!(
+                    "{label}: PNG at {width:?} has {strays} pixels outside snapped scene, \
+                     first at {first:?}"
+                ));
+            }
+        }
+    }
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
+}

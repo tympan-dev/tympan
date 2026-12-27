@@ -270,6 +270,9 @@ impl Painter<'_> {
             // The plan's text is in capitals already.
             uppercase: false,
             wrap_width: None,
+            fallbacks: Vec::new(),
+            mono: None,
+            italic: None,
         })
     }
 

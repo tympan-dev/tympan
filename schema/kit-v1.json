@@ -107,6 +107,21 @@
             "items": {
               "type": "string"
             }
+          },
+          "fallbacks": {
+            "description": "Fallback font names tried in order when the primary font lacks a character",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mono": {
+            "description": "A font of the kit for inline code spans",
+            "type": "string"
+          },
+          "italic": {
+            "description": "A font of the kit for inline italic spans",
+            "type": "string"
           }
         },
         "additionalProperties": false

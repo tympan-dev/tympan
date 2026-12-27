@@ -286,6 +286,16 @@ pub enum TextError {
     TooLarge,
     /// Math that cannot be set and was not refused when the figure was read.
     Math,
+    /// An unpaired backtick on a line: T007.
+    UnpairedBacktick {
+        /// Byte offset of the unpaired backtick in the text.
+        at: usize,
+    },
+    /// Inline `*italic*` in a text role whose kit style names no `italic` font: T008.
+    NoItalicFont {
+        /// Byte offset of the opening `*` in the text.
+        at: usize,
+    },
 }
 
 impl TextError {
@@ -313,6 +323,22 @@ impl TextError {
                 format!("{path} holds math that was not checked; this is a bug."),
                 span,
             ),
+            TextError::UnpairedBacktick { .. } => (
+                Code::T007,
+                format!(
+                    "{path}: unpaired backtick '`'; close the code span on the same line, \
+                     or write `\\`` for a literal backtick."
+                ),
+                span,
+            ),
+            TextError::NoItalicFont { .. } => (
+                Code::T008,
+                format!(
+                    "{path}: inline italic `*...*` cannot be set because this text role has \
+                     no `italic` font; use `**...**` for bold or `\\*` for a literal asterisk."
+                ),
+                span,
+            ),
             TextError::UnknownFont(font) | TextError::BadFont(font) => (
                 Code::I001,
                 format!("{path} could not be shaped with font {}.", font.0),
@@ -336,6 +362,17 @@ pub trait Measure {
     ///
     /// A [`TextError`].
     fn shape(&self, line: &str, style: &TextStyle) -> Result<Line, TextError>;
+
+    /// As [`Measure::shape`], for literal text (such as table row cells) where math (`$...$`)
+    /// and inline markup (`` `...` ``, `**...**`, `*...*`, escapes) are not parsed, while font
+    /// fallbacks still apply.
+    ///
+    /// # Errors
+    ///
+    /// A [`TextError`].
+    fn shape_plain(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
+        self.shape(line, style)
+    }
 
     /// As [`Measure::shape`], for a number that stands in a column with others, as at an axis:
     /// with figures that line up. A measurer without its own way shapes it as any line.
@@ -368,6 +405,16 @@ pub trait Measure {
                 }
                 Err(TextError::MissingGlyph { missing: found }) => {
                     merge_missing(&mut missing, found, line_start);
+                }
+                Err(TextError::UnpairedBacktick { at }) => {
+                    return Err(TextError::UnpairedBacktick {
+                        at: at.saturating_add(line_start),
+                    });
+                }
+                Err(TextError::NoItalicFont { at }) => {
+                    return Err(TextError::NoItalicFont {
+                        at: at.saturating_add(line_start),
+                    });
                 }
                 Err(other) => return Err(other),
             }

@@ -23,6 +23,7 @@ mod face;
 mod figures;
 mod heights;
 mod marks;
+pub mod markup;
 pub mod math;
 mod outline;
 
@@ -31,11 +32,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 
 use harfrust::{Buffer, BufferFlags, ShapeOptions, ShaperFont, Tag};
-use tympan_model::geom::Rect;
+use tympan_model::geom::{Point, Rect};
 use tympan_model::kit::{Feature, FontData, FontId, MathFace, TextStyle};
 use tympan_model::text::{
-    FontInstance, Glyph, Heights, Line, Lines, Measure, MissingChar, Outline, Outlines, Run, Takes,
-    TextError,
+    FontInstance, Glyph, Heights, Line, Lines, Measure, MissingChar, Outline, Outlines, Part, Run,
+    Takes, TextError, merge_missing,
 };
 
 use crate::face::{Face, Located};
@@ -93,14 +94,25 @@ impl Fonts {
             .and_then(|face| face.at(instance))
             .ok_or(TextError::BadFont(id))
     }
+
+    fn clamp_weight(&self, id: FontId, weight: u16) -> u16 {
+        self.faces
+            .get(&id)
+            .and_then(Option::as_ref)
+            .map_or(weight, |face| face.clamp_weight(weight))
+    }
 }
 
 impl Measure for Fonts {
     fn shape(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
         match self.math {
             Some(face) => self.mathed(line, style, face),
-            None => self.run(line, style).map(Line::from),
+            None => self.shape_markup_line(line, style),
         }
+    }
+
+    fn shape_plain(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
+        self.shape_plain_line(line, style)
     }
 
     fn shape_figures(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
@@ -108,8 +120,21 @@ impl Measure for Fonts {
         if self.math.is_some() && line.contains('$') {
             return self.shape(line, style);
         }
-        self.figures(line, style).map(Line::from)
+        match self.figures(line, style) {
+            Ok(run) => Ok(Line::from(run)),
+            Err(TextError::MissingGlyph { .. }) if !style.fallbacks.is_empty() => {
+                let mut tnum = style.clone();
+                tnum.features.extend(Feature::new("tnum", 1));
+                self.shape_plain_line(line, &tnum)
+            }
+            Err(other) => Err(other),
+        }
     }
+}
+
+enum ShapeFail {
+    Lacks(Vec<(usize, char)>),
+    Error(TextError),
 }
 
 impl Fonts {
@@ -173,7 +198,365 @@ impl Fonts {
         let cased = Set::new(line, before, style.uppercase, |c| {
             charmap.map_unicode(c).is_some()
         });
+        match self.shape_located(&located, instance, &cased.text, style) {
+            Ok(run) => Ok(run),
+            Err(ShapeFail::Error(err)) => Err(err),
+            Err(ShapeFail::Lacks(lacks)) => {
+                let mut missing: Vec<MissingChar> = Vec::new();
+                for (byte, cased_ch) in lacks {
+                    let cluster = cased.source(byte);
+                    let ch = line
+                        .get(cluster..)
+                        .and_then(|rest| rest.chars().next())
+                        .filter(|orig| charmap.map_unicode(*orig).is_none())
+                        .unwrap_or(cased_ch);
+                    if !missing.iter().any(|existing| existing.ch == ch) {
+                        missing.push(MissingChar::new(cluster, ch));
+                    }
+                }
+                Err(TextError::MissingGlyph { missing })
+            }
+        }
+    }
 
+    /// Shapes one plain (already styled, non-markup) span, splitting contiguous sub-runs across
+    /// `[style.font, ...style.fallbacks]` when the primary font lacks a character.
+    pub(crate) fn shape_span(
+        &self,
+        text: &str,
+        style: &TextStyle,
+        before: Option<char>,
+        smart_marks: bool,
+    ) -> Result<Vec<Run>, TextError> {
+        if style.size <= 0 {
+            return Err(TextError::TooLarge);
+        }
+        let primary_instance = FontInstance {
+            font: style.font,
+            weight: style.weight,
+            optical_size: style.optical_size.unwrap_or(style.size),
+        };
+        let primary = self.located(primary_instance)?;
+        let primary_charmap = primary.font().charmap();
+        let cased = if smart_marks {
+            Set::new(text, before, style.uppercase, |c| {
+                primary_charmap.map_unicode(c).is_some()
+            })
+        } else {
+            Set::plain(text)
+        };
+
+        // Fast path: no fallbacks, or the primary font covers every character.
+        let primary_covers = style.fallbacks.is_empty()
+            || cased
+                .text
+                .chars()
+                .all(|ch| primary_charmap.map_unicode(ch).is_some());
+        if primary_covers {
+            match self.shape_located(&primary, primary_instance, &cased.text, style) {
+                Ok(run) => return Ok(vec![run]),
+                Err(ShapeFail::Error(err)) => return Err(err),
+                Err(ShapeFail::Lacks(lacks)) if style.fallbacks.is_empty() => {
+                    let mut missing = Vec::new();
+                    for (byte, cased_ch) in lacks {
+                        let cluster = cased.source(byte);
+                        let ch = text
+                            .get(cluster..)
+                            .and_then(|rest| rest.chars().next())
+                            .filter(|orig| primary_charmap.map_unicode(*orig).is_none())
+                            .unwrap_or(cased_ch);
+                        if !missing
+                            .iter()
+                            .any(|existing: &MissingChar| existing.ch == ch)
+                        {
+                            missing.push(MissingChar::new(cluster, ch));
+                        }
+                    }
+                    return Err(TextError::MissingGlyph { missing });
+                }
+                Err(ShapeFail::Lacks(_)) => {}
+            }
+        }
+
+        // Resolve the fallback chain in deterministic order: `[primary, ...fallbacks]`.
+        let mut chain: Vec<(FontInstance, Located<'_>)> =
+            Vec::with_capacity(style.fallbacks.len().saturating_add(1));
+        chain.push((primary_instance, primary));
+        for &fb_id in &style.fallbacks {
+            let fb_inst = FontInstance {
+                font: fb_id,
+                weight: self.clamp_weight(fb_id, style.weight),
+                optical_size: style.optical_size.unwrap_or(style.size),
+            };
+            let fb_loc = self.located(fb_inst)?;
+            chain.push((fb_inst, fb_loc));
+        }
+
+        let any_has = |ch: char| {
+            chain
+                .iter()
+                .any(|(_, loc)| loc.font().charmap().map_unicode(ch).is_some())
+        };
+
+        let mut segments: Vec<(usize, usize, usize)> = Vec::new();
+        let mut missing: Vec<MissingChar> = Vec::new();
+        for (byte, ch) in cased.text.char_indices() {
+            let end = byte.saturating_add(ch.len_utf8());
+            let found = chain
+                .iter()
+                .position(|(_, loc)| loc.font().charmap().map_unicode(ch).is_some());
+            match found {
+                Some(idx) => {
+                    if let Some((last_idx, _, last_end)) = segments.last_mut()
+                        && *last_idx == idx
+                        && *last_end == byte
+                    {
+                        *last_end = end;
+                    } else {
+                        segments.push((idx, byte, end));
+                    }
+                }
+                None => {
+                    let cluster = cased.source(byte);
+                    let orig_ch = text
+                        .get(cluster..)
+                        .and_then(|rest| rest.chars().next())
+                        .filter(|orig| !any_has(*orig))
+                        .unwrap_or(ch);
+                    if !missing.iter().any(|existing| existing.ch == orig_ch) {
+                        missing.push(MissingChar::new(cluster, orig_ch));
+                    }
+                }
+            }
+        }
+        if !missing.is_empty() {
+            return Err(TextError::MissingGlyph { missing });
+        }
+        if segments.is_empty() {
+            let Some((inst, loc)) = chain.first() else {
+                return Err(TextError::UnknownFont(style.font));
+            };
+            return match self.shape_located(loc, *inst, "", style) {
+                Ok(run) => Ok(vec![run]),
+                Err(ShapeFail::Error(err)) => Err(err),
+                Err(ShapeFail::Lacks(_)) => Ok(Vec::new()),
+            };
+        }
+
+        let mut runs = Vec::with_capacity(segments.len());
+        for (idx, start, end) in segments {
+            let Some((inst, loc)) = chain.get(idx) else {
+                return Err(TextError::UnknownFont(style.font));
+            };
+            let slice = cased.text.get(start..end).unwrap_or_default();
+            match self.shape_located(loc, *inst, slice, style) {
+                Ok(run) => {
+                    if missing.is_empty() {
+                        runs.push(run);
+                    }
+                }
+                Err(ShapeFail::Error(err)) => return Err(err),
+                Err(ShapeFail::Lacks(lacks)) => {
+                    for (rel_byte, cased_ch) in lacks {
+                        let cluster = cased.source(start.saturating_add(rel_byte));
+                        let orig_ch = text
+                            .get(cluster..)
+                            .and_then(|rest| rest.chars().next())
+                            .filter(|orig| !any_has(*orig))
+                            .unwrap_or(cased_ch);
+                        if !missing.iter().any(|existing| existing.ch == orig_ch) {
+                            missing.push(MissingChar::new(cluster, orig_ch));
+                        }
+                    }
+                }
+            }
+        }
+        if !missing.is_empty() {
+            return Err(TextError::MissingGlyph { missing });
+        }
+        Ok(runs)
+    }
+
+    /// Parses inline markup on `line` (outside `$...$`) and shapes every span with fallback
+    /// splitting, returning the runs in drawing order.
+    pub(crate) fn shape_markup_runs(
+        &self,
+        line: &str,
+        style: &TextStyle,
+        initial_before: Option<char>,
+    ) -> Result<Vec<Run>, TextError> {
+        let spans = markup::parse_line(line).map_err(|at| TextError::UnpairedBacktick { at })?;
+        if spans.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut runs = Vec::new();
+        let mut missing = Vec::new();
+        let mut before = initial_before;
+        for span in &spans {
+            let (span_style, smart_marks) = self.span_style(style, span)?;
+            match self.shape_span(&span.text, &span_style, before, smart_marks) {
+                Ok(part_runs) => {
+                    if missing.is_empty() {
+                        runs.extend(part_runs);
+                    }
+                }
+                Err(TextError::MissingGlyph { missing: found }) => {
+                    let remapped: Vec<MissingChar> = found
+                        .into_iter()
+                        .map(|m| MissingChar::new(span.source(m.cluster), m.ch))
+                        .collect();
+                    merge_missing(&mut missing, remapped, 0);
+                }
+                Err(other) => return Err(other),
+            }
+            before = if span.style == markup::Style::Code {
+                span.text.chars().last().or(Some('x'))
+            } else {
+                span.text.chars().last().or(before)
+            };
+        }
+        if !missing.is_empty() {
+            return Err(TextError::MissingGlyph { missing });
+        }
+        Ok(runs)
+    }
+
+    fn span_style(
+        &self,
+        style: &TextStyle,
+        span: &markup::Span,
+    ) -> Result<(TextStyle, bool), TextError> {
+        match span.style {
+            markup::Style::Plain => Ok((style.clone(), true)),
+            markup::Style::Bold => {
+                let raised = self.clamp_weight(style.font, markup::bold_weight(style.weight));
+                Ok((
+                    TextStyle {
+                        weight: raised,
+                        ..style.clone()
+                    },
+                    true,
+                ))
+            }
+            markup::Style::Italic => {
+                let Some(italic_font) = style.italic else {
+                    return Err(TextError::NoItalicFont { at: span.opener });
+                };
+                Ok((
+                    TextStyle {
+                        font: italic_font,
+                        weight: self.clamp_weight(italic_font, style.weight),
+                        ..style.clone()
+                    },
+                    true,
+                ))
+            }
+            markup::Style::BoldItalic => {
+                let Some(italic_font) = style.italic else {
+                    return Err(TextError::NoItalicFont { at: span.opener });
+                };
+                let raised = self.clamp_weight(italic_font, markup::bold_weight(style.weight));
+                Ok((
+                    TextStyle {
+                        font: italic_font,
+                        weight: raised,
+                        ..style.clone()
+                    },
+                    true,
+                ))
+            }
+            markup::Style::Code => {
+                let font = style.mono.unwrap_or(style.font);
+                Ok((
+                    TextStyle {
+                        font,
+                        size: markup::code_size(style.size),
+                        weight: self.clamp_weight(font, style.weight),
+                        optical_size: None,
+                        tracking: 0,
+                        uppercase: false,
+                        ..style.clone()
+                    },
+                    false,
+                ))
+            }
+        }
+    }
+
+    fn shape_plain_line(&self, line: &str, style: &TextStyle) -> Result<Line, TextError> {
+        if style.fallbacks.is_empty() {
+            return self.run(line, style).map(Line::from);
+        }
+        let runs = self.shape_span(line, style, None, true)?;
+        self.join_runs(runs, style)
+    }
+
+    pub(crate) fn shape_markup_line(
+        &self,
+        line: &str,
+        style: &TextStyle,
+    ) -> Result<Line, TextError> {
+        if !line.contains(['`', '*', '\\']) && style.fallbacks.is_empty() {
+            return self.run(line, style).map(Line::from);
+        }
+        let runs = self.shape_markup_runs(line, style, None)?;
+        self.join_runs(runs, style)
+    }
+
+    fn join_runs(&self, mut runs: Vec<Run>, style: &TextStyle) -> Result<Line, TextError> {
+        let single_primary = runs.len() == 1
+            && runs
+                .first()
+                .is_some_and(|only| only.size == style.size && only.instance.font == style.font);
+        if single_primary && let Some(run) = runs.pop() {
+            return Ok(Line::from(run));
+        }
+        let plain = self.run("", style)?;
+        if runs.is_empty() {
+            return Ok(Line::from(plain));
+        }
+        let mut parts = Vec::with_capacity(runs.len());
+        let mut pen = 0_i32;
+        let mut ascent = plain.ascent;
+        let mut descent = plain.descent;
+        let mut ink: Option<Rect> = None;
+        let mut unfitted: Option<Rect> = None;
+        for run in runs {
+            if run.unfitted.x0 < run.unfitted.x1 && run.unfitted.y0 < run.unfitted.y1 {
+                let shifted_ink = shift_rect(run.ink, pen)?;
+                let shifted_unfitted = shift_rect(run.unfitted, pen)?;
+                ink = Some(union_rect(ink, shifted_ink));
+                unfitted = Some(union_rect(unfitted, shifted_unfitted));
+            }
+            ascent = ascent.max(run.ascent);
+            descent = descent.max(run.descent);
+            let advance = run.advance;
+            parts.push(Part::Run {
+                at: Point { x: pen, y: 0 },
+                run,
+            });
+            pen = pen.checked_add(advance).ok_or(TextError::TooLarge)?;
+        }
+        Ok(Line {
+            parts,
+            advance: pen.max(0),
+            em: style.size,
+            ascent,
+            descent,
+            ink: ink.unwrap_or(plain.ink),
+            unfitted: unfitted.unwrap_or(plain.unfitted),
+            over: 0,
+            under: 0,
+        })
+    }
+
+    fn shape_located(
+        &self,
+        located: &Located<'_>,
+        instance: FontInstance,
+        text: &str,
+        style: &TextStyle,
+    ) -> Result<Run, ShapeFail> {
         // Letters that are spaced apart are not joined: no optional ligature in a tracked role.
         // A later feature of the same tag wins, so these follow the kit's own.
         let unjoined = ["liga", "clig"]
@@ -181,25 +564,13 @@ impl Fonts {
             .filter(|_| style.tracking > 0)
             .filter_map(|tag| Feature::new(tag, 0));
         let features: Vec<Feature> = style.features.iter().copied().chain(unjoined).collect();
-        let shaped = shape_buffer(&located, &cased.text, &features)?;
-        let lacks = all_missing(&located, &cased.text, &shaped);
+        let shaped = shape_buffer(located, text, &features).map_err(ShapeFail::Error)?;
+        let lacks = all_missing(located, text, &shaped);
         if !lacks.is_empty() {
-            let mut missing: Vec<MissingChar> = Vec::new();
-            for (byte, cased_ch) in lacks {
-                let cluster = cased.source(byte);
-                let ch = line
-                    .get(cluster..)
-                    .and_then(|rest| rest.chars().next())
-                    .filter(|orig| charmap.map_unicode(*orig).is_none())
-                    .unwrap_or(cased_ch);
-                if !missing.iter().any(|existing| existing.ch == ch) {
-                    missing.push(MissingChar::new(cluster, ch));
-                }
-            }
-            return Err(TextError::MissingGlyph { missing });
+            return Err(ShapeFail::Lacks(lacks));
         }
 
-        let bad = || TextError::BadFont(style.font);
+        let bad = || ShapeFail::Error(TextError::BadFont(instance.font));
         let upem = located.upem();
         // Every sum and product below is in i128 over values from i32 and u16, so none can
         // reach the limit; a saturated one would still fail `to_i32` as `TooLarge`.
@@ -233,9 +604,10 @@ impl Fonts {
             let y = pen_y.saturating_add(i128::from(position.y_offset));
             let glyph = Glyph {
                 id,
-                x: to_i32(x)?,
-                y: to_i32(y)?,
-                cluster: usize::try_from(info.cluster).map_err(|_overflow| TextError::TooLarge)?,
+                x: to_i32(x).map_err(ShapeFail::Error)?,
+                y: to_i32(y).map_err(ShapeFail::Error)?,
+                cluster: usize::try_from(info.cluster)
+                    .map_err(|_overflow| ShapeFail::Error(TextError::TooLarge))?,
                 takes: Takes {
                     x: false,
                     cap: true,
@@ -252,7 +624,7 @@ impl Fonts {
             };
             let glyph = Glyph {
                 takes: Takes {
-                    x: reaches && heights::may_reach(&cased.text, glyph.cluster),
+                    x: reaches && heights::may_reach(text, glyph.cluster),
                     ..glyph.takes
                 },
                 ..glyph
@@ -281,23 +653,25 @@ impl Fonts {
         let heights = match lines {
             Some(lines) => Some(Heights {
                 lines,
-                high: to_i32(ink.y_max.into())?,
-                low: to_i32(ink.y_min.into())?,
+                high: to_i32(ink.y_max.into()).map_err(ShapeFail::Error)?,
+                low: to_i32(ink.y_min.into()).map_err(ShapeFail::Error)?,
                 level: false,
             }),
             None => None,
         };
-        let unfitted = ink_box(ink, size, per_em)?;
+        let unfitted = ink_box(ink, size, per_em).map_err(ShapeFail::Error)?;
 
         let mut run = Run {
-            text: cased.text,
+            text: text.to_owned(),
             instance,
             upem,
             size: style.size,
             glyphs,
-            advance: to_i32(advance)?,
-            ascent: to_i32(div_ceil(scaled(ascender.into(), size), per_em))?,
-            descent: to_i32(div_ceil(scaled(descender.into(), size), per_em))?,
+            advance: to_i32(advance).map_err(ShapeFail::Error)?,
+            ascent: to_i32(div_ceil(scaled(ascender.into(), size), per_em))
+                .map_err(ShapeFail::Error)?,
+            descent: to_i32(div_ceil(scaled(descender.into(), size), per_em))
+                .map_err(ShapeFail::Error)?,
             ink: unfitted,
             unfitted,
             heights,
@@ -305,6 +679,24 @@ impl Fonts {
         run.ink = run.painted();
         Ok(run)
     }
+}
+
+fn shift_rect(rect: Rect, dx: i32) -> Result<Rect, TextError> {
+    let along = |x: i32| to_i32(i128::from(x).saturating_add(i128::from(dx)));
+    Ok(Rect {
+        x0: along(rect.x0)?,
+        x1: along(rect.x1)?,
+        ..rect
+    })
+}
+
+fn union_rect(all: Option<Rect>, rect: Rect) -> Rect {
+    all.map_or(rect, |all| Rect {
+        x0: all.x0.min(rect.x0),
+        y0: all.y0.min(rect.y0),
+        x1: all.x1.max(rect.x1),
+        y1: all.y1.max(rect.y1),
+    })
 }
 
 impl Outlines for Fonts {
