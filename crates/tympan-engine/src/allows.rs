@@ -164,7 +164,7 @@ pub(crate) fn retired(
     figure: &Figure,
     source: &str,
     found: &mut [Diagnostic],
-    retry: &dyn Fn(&[u8]) -> Option<(Size, Vec<Diagnostic>)>,
+    retry: impl FnOnce(&[u8]) -> Option<(Size, Vec<Diagnostic>)>,
 ) {
     let Some(old) = figure
         .warning_allows

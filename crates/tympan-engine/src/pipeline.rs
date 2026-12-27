@@ -739,7 +739,7 @@ fn evaluated(
                 }
                 Some((canvas_of(result.placed.as_ref()?), result.found))
             };
-            allows::retired(&figure, text, &mut found, &retry);
+            allows::retired(&figure, text, &mut found, retry);
         }
     }
     let passed = passed && found.iter().all(|d| d.code() != Code::A001);
