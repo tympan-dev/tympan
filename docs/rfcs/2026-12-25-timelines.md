@@ -131,10 +131,13 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
 
 ### What Tympan places
 
-- **Rows.** Items of one lane that overlap in time cannot share a row. Each item, in the order
-  written, takes the first row of its lane where it and its words are clear of what is already
-  there by the kit's gap; a lane is as tall as its rows. The order written is the only thing
-  that decides, so the same source gives the same figure.
+- **Rows.** Items of one lane that overlap in time cannot share a row. In a lane with no `after`
+  arrows, each item in the order written takes the first row of its lane where it and its words
+  are clear of what is already there by the kit's gap; a plan without `after` is unchanged. In a
+  lane with `after` arrows, rows are chosen independently for that lane so same-lane arrows stay
+  straight or a single L and cross-lane arrows sit on the side nearest the other lane (editing an
+  item leaves other lanes' rows alone); a lane is as tall as its rows. Everything is deterministic,
+  so the same source gives the same figure.
 - **Words.** A span's label stands inside its bar when it fits there with the bar's padding,
   else right of the bar, else left of it. A point's label stands right of its diamond, else left.
   Words that find no place are G004 with the room that is missing, and the fixes that were tried:
@@ -160,7 +163,8 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   must save a visible detour to be worth it, and a long way round costs the eye more than a
   crossing, which W001 names.
 
-  All the corners of one arrow have one radius, what its shortest leg allows. A leg after a
+  Each corner of an arrow takes the kit's corner radius clamped to half of its two adjoining legs,
+  so one short leg no longer flattens the other corners of a long arrow. A leg after a
   corner holds the corner and the head, so that two arrows into one item join well before the
   head. Arrows out of one item share their first stretch and into one item their last. No arrow
   runs along a lane rule or the axis, where it would read as one: a leg beside a rule keeps from
@@ -179,9 +183,10 @@ its words, as a sequence's steps are: `move.shop.sell-off-the-old-stock`.
   to stand 10 units off it, then the lanes it runs between take more room between rows and above
   and below them, in two steps; an arrow is never squeezed under its clearance. Where an arrow
   has more than four corners, the words are first stood off in the same way, which opens the way
-  out between a bar and its words; then the words that such an arrow's most direct form runs
-  into are turned to the other side of their item, where they fit, at most eight times. Each is
-  kept only if the figure's corners go down in all.
+  out between a bar and its words; then the lanes it crosses try more room between rows and at
+  their edges; then the words that such an arrow's most direct form runs into are turned to the
+  other side of their item, where they fit, at most eight times. Each is kept only if the figure
+  then has fewer long arrows, or fewer corners in all.
 - **Bound.** All the searches of one figure share 8 million lattice states; when they are spent,
   an arrow still without a way is G018, as one that has none. A search looks only at what stands
   within 96 units of its two ends along the axis.

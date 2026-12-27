@@ -63,8 +63,11 @@ Any other key of a chart is refused. `label_offset` is for the name of a line on
 
 ## What Tympan decides
 
-- **Rows.** Each item, in the order written, takes the first row of its lane where it and its
-  words are clear. A long label beside a short bar can push the next item down a row.
+- **Rows.** In a lane with no `after` arrows, each item in the order written takes the first row
+  where it and its words are clear. Where a lane has `after` arrows, Tympan chooses rows within
+  that lane independently so same-lane arrows stay straight or a single L and cross-lane arrows
+  leave from the near side of the lane. A long label beside a short bar can push the next item
+  down a row.
 - **Words** stand inside their bar where they fit; if a single-line label is too wide for a
   short bar, Tympan first tries breaking it into two balanced lines inside the bar (growing the
   bar's height to hold them), and only if it still does not fit sets it outside, right of the

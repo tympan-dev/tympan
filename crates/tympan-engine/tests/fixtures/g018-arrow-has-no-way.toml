@@ -3,13 +3,22 @@ title = "Plan"
 alt = "A plan with an arrow that finds no way."
 [chart.c]
 kind = "timeline"
-lanes = ["lane 0", "lane 1", "lane 2", "lane 3", "lane 4", "lane 5"]
-spans = [{ id = "i0", lane = "lane 5", label = "Open day", from = "2027-03-08", to = "2027-03-17" },
-{ id = "i2", lane = "lane 4", label = "Sign off", from = "2027-03-20", to = "2027-03-22", after = ["i0"] },
-{ id = "i6", lane = "lane 4", label = "Paint", from = "2027-03-26", to = "2027-03-28", after = ["i2"] },
-{ id = "i7", lane = "lane 3", label = "Survey", from = "2027-04-25", to = "2027-05-15" },
-{ id = "i9", lane = "lane 5", label = "Clean up", from = "2027-03-31", to = "2027-04-04", after = ["i6", "i0"] },
-{ id = "i10", lane = "lane 2", label = "Sign off", from = "2027-04-26", to = "2027-04-28", after = ["i6"] },
-{ id = "i11", lane = "lane 3", label = "Survey", from = "2027-05-17", to = "2027-05-26", after = ["i6"] },
-{ id = "i15", lane = "lane 5", label = "Order parts", from = "2027-04-18", to = "2027-04-24", after = ["i2", "i6"] },
-{ id = "i27", lane = "lane 4", label = "Invite guests", from = "2027-08-01", to = "2027-08-05", after = ["i15"] }]
+lanes = ["lane 0", "lane 1", "lane 2", "lane 3", "lane 4"]
+spans = [
+  { id = "i3", lane = "lane 4", label = "Survey", from = "2027-03-24", to = "2027-04-03" },
+  { id = "i4", lane = "lane 0", label = "Order parts", after = ["i1"], from = "2027-03-17", to = "2027-03-25" },
+  { id = "i5", lane = "lane 3", label = "Paint", after = ["i1"], from = "2027-03-08", to = "2027-03-18" },
+  { id = "i6", lane = "lane 3", label = "Move stock", after = ["i1"], from = "2027-03-09", to = "2027-03-17" },
+  { id = "i7", lane = "lane 1", label = "Paint", after = ["i1"], from = "2027-03-09", to = "2027-03-10" },
+  { id = "i8", lane = "lane 0", label = "Clean up", after = ["i1"], from = "2027-03-20", to = "2027-03-25" },
+  { id = "i9", lane = "lane 1", label = "Licence", after = ["i1"], from = "2027-04-02", to = "2027-04-05" },
+  { id = "i10", lane = "lane 4", label = "Opening", after = ["i7"], from = "2027-03-20", to = "2027-03-26" },
+  { id = "i11", lane = "lane 3", label = "Clean up", after = ["i8"], from = "2027-04-05", to = "2027-04-07" },
+  { id = "i12", lane = "lane 2", label = "Order parts", after = ["i7"], from = "2027-03-12", to = "2027-03-17" },
+  { id = "i13", lane = "lane 4", label = "Move stock", after = ["i1"], from = "2027-03-20", to = "2027-03-24" },
+]
+points = [
+  { id = "i0", lane = "lane 3", label = "Paint", at = "2027-04-02" },
+  { id = "i1", lane = "lane 0", label = "Licence", at = "2027-03-06" },
+  { id = "i2", lane = "lane 2", label = "Move stock", after = ["i0", "i1"], at = "2027-04-11" },
+]

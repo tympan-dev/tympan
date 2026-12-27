@@ -12,6 +12,7 @@
 mod arrows;
 mod axis;
 mod marks;
+mod rows;
 
 pub use marks::{timeline_findings, timeline_stroke_finding};
 mod search;
@@ -120,10 +121,12 @@ pub fn place(
         (&none, &[], false),
         &mut steps,
     )?;
+    let better =
+        |again: &Looks, had: &Looks| (again.over4, again.corners) < (had.over4, had.corners);
     // A plan with an arrow of many corners is placed again with the words standing off where the
     // arrows leave and arrive, which opens the way out between a bar and its words, and stays so
-    // only if its arrows then turn fewer corners in all. Trying again costs as much as the
-    // first time did: it stops with half the searching left.
+    // only if its arrows then have fewer long paths or fewer corners in all. Trying again costs
+    // as much as the first time did: it stops with half the searching left.
     if looks.long && !looks.apart && steps > search::STEPS >> 1 {
         let from = (looks.room.clone(), true);
         match roomy(
@@ -134,10 +137,40 @@ pub fn place(
             (&from.0, &[], from.1),
             &mut steps,
         ) {
-            Ok((placed, again)) if again.corners < looks.corners => {
+            Ok((placed, again)) if better(&again, &looks) => {
                 (best, looks) = (placed, again);
             }
             _ => {}
+        }
+    }
+    // Where an arrow still turns too often, give the lanes it crosses more room between rows and
+    // at their edges, keeping the change only when it reduces long arrows or total corners.
+    while looks.long && steps > search::STEPS >> 1 {
+        let mut next_room = looks.room.clone();
+        let mut grown = false;
+        for &(from, to) in &looks.long_lanes {
+            for level in next_room.iter_mut().take(to.saturating_add(1)).skip(from) {
+                if *level < MOST_ROOM {
+                    *level = level.saturating_add(1);
+                    grown = true;
+                }
+            }
+        }
+        if !grown {
+            break;
+        }
+        match placed(
+            figure,
+            timeline,
+            kit,
+            measure,
+            (&next_room, &[], looks.apart, false),
+            &mut steps,
+        ) {
+            Ok((placed, again)) if better(&again, &looks) => {
+                (best, looks) = (placed, again);
+            }
+            _ => break,
         }
     }
     // Words an arrow goes round try their other side, one item after another, and stay there
@@ -153,7 +186,7 @@ pub fn place(
         let room = looks.room.clone();
         let from = (&room[..], &turned[..], looks.apart);
         match roomy(figure, timeline, kit, measure, from, &mut steps) {
-            Ok((placed, again)) if again.corners < looks.corners => {
+            Ok((placed, again)) if better(&again, &looks) => {
                 (best, looks) = (placed, again);
             }
             _ => {
@@ -177,18 +210,23 @@ fn roomy(
     let mut room = from.to_vec();
     // Words stand as near their items as they can until an arrow finds no way.
     let mut apart = apart;
+    let mut compact = false;
     loop {
         let failed = match placed(
             figure,
             timeline,
             kit,
             measure,
-            (&room, turned, apart),
+            (&room, turned, apart, compact),
             steps,
         ) {
             Ok(placed) => return Ok(placed),
             Err(failed) => failed,
         };
+        if !compact && failed.too_tall {
+            compact = true;
+            continue;
+        }
         if !apart && !failed.lanes.is_empty() {
             apart = true;
             continue;
@@ -210,10 +248,14 @@ fn roomy(
 
 /// What is looked at again in a plan that is placed.
 struct Looks {
+    /// How many arrows have more than four corners.
+    over4: usize,
     /// The corners of all its arrows.
     corners: usize,
     /// The items whose words stand where an arrow of many corners would have gone.
     in_the_way: Vec<usize>,
+    /// The lane spans `(min_lane, max_lane)` of arrows with more than four corners.
+    long_lanes: Vec<(usize, usize)>,
     /// Whether an arrow has too many corners.
     long: bool,
     /// The room of each lane, and whether words stood off their items.
@@ -225,6 +267,7 @@ struct Looks {
 struct Failed {
     why: Vec<Diagnostic>,
     lanes: Vec<(usize, usize)>,
+    too_tall: bool,
 }
 
 impl From<Vec<Diagnostic>> for Failed {
@@ -232,6 +275,7 @@ impl From<Vec<Diagnostic>> for Failed {
         Failed {
             why,
             lanes: Vec::new(),
+            too_tall: false,
         }
     }
 }
@@ -242,7 +286,7 @@ fn placed(
     timeline: &Timeline,
     kit: &Kit,
     measure: &dyn Measure,
-    (room, turned, apart): (&[u8], &[usize], bool),
+    (room, turned, apart, compact): (&[u8], &[usize], bool, bool),
     steps: &mut usize,
 ) -> Result<(Placed, Looks), Failed> {
     let one = |d: Diagnostic| Failed::from(vec![d]);
@@ -352,9 +396,36 @@ fn placed(
         (left, right),
     )?;
 
-    // Each item in the order written: its bar, its words and the first row that holds both.
-    let mut laid = Vec::new();
+    // Measure every item in the order written: its bar, its words and its candidate label sides.
+    struct Measured {
+        n: usize,
+        lane: usize,
+        x0: i32,
+        x1: i32,
+        point: bool,
+        begins: i128,
+        sets: Vec<Set>,
+        high: i32,
+        color: ColorRole,
+        out: bool,
+        into: bool,
+        sides: Vec<(Side, Taken)>,
+    }
     let arrows_of = timeline.arrows();
+    let near = kit.edge.label_gap.min(look.gap);
+    let off = |arrow: bool| {
+        if arrow && apart {
+            look.gap.max(ARROW_ROOM)
+        } else {
+            near
+        }
+    };
+    let away = |gap: i32| {
+        look.gap
+            .max(kit.edge.label_gap.saturating_mul(2))
+            .max(gap.saturating_mul(2))
+    };
+    let mut measured = Vec::new();
     let mut unplaced = Vec::new();
     for (n, item) in timeline.items.iter().enumerate() {
         let point = matches!(item.extent, Extent::Point { .. });
@@ -397,21 +468,8 @@ fn placed(
         // least twice that gap from the next item on the row, so they read as belonging to their
         // bar rather than the one beside them. Where an arrow needs to pass between an item and
         // its words, they stand off further on that side and keep twice as far from the next item.
-        let near = kit.edge.label_gap.min(look.gap);
         let out = arrows_of.iter().any(|&(from, _)| from == n);
         let into = arrows_of.iter().any(|&(_, to)| to == n);
-        let off = |arrow: bool| {
-            if arrow && apart {
-                look.gap.max(ARROW_ROOM)
-            } else {
-                near
-            }
-        };
-        let away = |gap: i32| {
-            look.gap
-                .max(kit.edge.label_gap.saturating_mul(2))
-                .max(gap.saturating_mul(2))
-        };
         let extent = wide.max(inked);
         let right_off = off(out);
         let left_off = off(into);
@@ -455,9 +513,9 @@ fn placed(
         if turned.contains(&n) {
             sides.sort_by_key(|&(side, _)| side == Side::Right);
         }
-        let Some(lane) = lanes.get_mut(item.lane) else {
+        if item.lane >= lanes.len() {
             continue;
-        };
+        }
         if sides.is_empty() {
             let room = right
                 .saturating_sub(after)
@@ -465,32 +523,166 @@ fn placed(
             unplaced.push(no_place(figure, timeline, n, extent.saturating_sub(room)));
             continue;
         }
-        let clear = |taken: &[Taken], one: Taken| {
-            taken.iter().all(|other| {
-                one.x0 >= other.x1.saturating_add(other.right.max(one.left))
-                    || other.x0 >= one.x1.saturating_add(one.right.max(other.left))
-            })
-        };
-        let found = (0..lane.taken.len()).find_map(|row| {
-            let taken = lane.taken.get(row)?;
-            sides
-                .iter()
-                .find(|(_, span)| clear(taken, *span))
-                .map(|&(side, span)| (row, side, span))
+        measured.push(Measured {
+            n,
+            lane: item.lane,
+            x0,
+            x1,
+            point,
+            begins: item.begins(),
+            sets,
+            high,
+            color,
+            out,
+            into,
+            sides,
         });
-        let (row, side, span) = match (found, sides.first()) {
-            (Some(found), _) => found,
-            (None, Some(&(side, span))) => {
-                lane.taken.push(Vec::new());
-                lane.rows.push(0);
-                (lane.taken.len().saturating_sub(1), side, span)
+    }
+    if !unplaced.is_empty() {
+        return Err(unplaced.into());
+    }
+
+    // Choose rows per lane independently: lanes without arrows keep first-fit source order
+    // (byte-for-byte identical for plans without `after`), while lanes with arrows choose rows
+    // so same-lane and cross-lane arrows stay short and unobstructed.
+    let mut chosen: Vec<(usize, usize)> = vec![(0, 0); measured.len()];
+    let mut by_lane: Vec<Vec<usize>> = vec![Vec::new(); lanes.len()];
+    for (idx, m) in measured.iter().enumerate() {
+        if let Some(slot) = by_lane.get_mut(m.lane) {
+            slot.push(idx);
+        }
+    }
+    let mut item_to_local: Vec<Option<(usize, usize)>> = vec![None; timeline.items.len()];
+    for (lane_idx, members) in by_lane.iter().enumerate() {
+        for (local, &m_idx) in members.iter().enumerate() {
+            if let Some(m) = measured.get(m_idx)
+                && let Some(slot) = item_to_local.get_mut(m.n)
+            {
+                *slot = Some((lane_idx, local));
             }
-            (None, None) => continue,
+        }
+    }
+    let head_len = kit.edge.head.map_or(6 * U, |h| h.length);
+    let straight_need = up(head_len.saturating_mul(4).div_euclid(5));
+    let metrics = rows::Metrics {
+        straight_need,
+        inset: arrows::IN,
+        air: arrows::AIR,
+        compact,
+    };
+    let clear = |taken: &[Taken], one: Taken| {
+        taken.iter().all(|other| {
+            one.x0 >= other.x1.saturating_add(other.right.max(one.left))
+                || other.x0 >= one.x1.saturating_add(one.right.max(other.left))
+        })
+    };
+    for (lane_idx, members) in by_lane.iter().enumerate() {
+        let mut same_edges = Vec::new();
+        let mut up_counts = vec![0_usize; members.len()];
+        let mut down_counts = vec![0_usize; members.len()];
+        let mut has_arrows = false;
+        let bump = |counts: &mut [usize], idx: usize| {
+            if let Some(slot) = counts.get_mut(idx) {
+                *slot = slot.saturating_add(1);
+            }
         };
-        let tall = if point {
+        for &(from, to) in &arrows_of {
+            let Some(&(fl, f_loc)) = item_to_local.get(from).and_then(Option::as_ref) else {
+                continue;
+            };
+            let Some(&(tl, t_loc)) = item_to_local.get(to).and_then(Option::as_ref) else {
+                continue;
+            };
+            if fl == lane_idx && tl == lane_idx {
+                same_edges.push((f_loc, t_loc));
+                has_arrows = true;
+            } else if fl == lane_idx {
+                if tl < lane_idx {
+                    bump(&mut up_counts, f_loc);
+                } else {
+                    bump(&mut down_counts, f_loc);
+                }
+                has_arrows = true;
+            } else if tl == lane_idx {
+                if fl < lane_idx {
+                    bump(&mut up_counts, t_loc);
+                } else {
+                    bump(&mut down_counts, t_loc);
+                }
+                has_arrows = true;
+            }
+        }
+        if !has_arrows {
+            let mut taken_rows: Vec<Vec<Taken>> = Vec::new();
+            for &m_idx in members {
+                let Some(m) = measured.get(m_idx) else {
+                    continue;
+                };
+                let found = (0..taken_rows.len()).find_map(|row| {
+                    let taken = taken_rows.get(row)?;
+                    m.sides
+                        .iter()
+                        .enumerate()
+                        .find(|(_, (_, span))| clear(taken, *span))
+                        .map(|(s_idx, &(_, span))| (row, s_idx, span))
+                });
+                let (row, s_idx, span) = match (found, m.sides.first()) {
+                    (Some(found), _) => found,
+                    (None, Some(&(_, span))) => {
+                        taken_rows.push(Vec::new());
+                        (taken_rows.len().saturating_sub(1), 0, span)
+                    }
+                    (None, None) => continue,
+                };
+                if let Some(taken) = taken_rows.get_mut(row) {
+                    taken.push(span);
+                }
+                if let Some(slot) = chosen.get_mut(m_idx) {
+                    *slot = (row, s_idx);
+                }
+            }
+        } else {
+            let lane_items: Vec<rows::LaneItem> = members
+                .iter()
+                .enumerate()
+                .filter_map(|(local, &m_idx)| {
+                    let m = measured.get(m_idx)?;
+                    Some(rows::LaneItem {
+                        x0: m.x0,
+                        x1: m.x1,
+                        point: m.point,
+                        begins: m.begins,
+                        sides: m.sides.clone(),
+                        up: up_counts.get(local).copied().unwrap_or(0),
+                        down: down_counts.get(local).copied().unwrap_or(0),
+                    })
+                })
+                .collect();
+            let assigned = rows::assign(&lane_items, &same_edges, metrics);
+            for (&m_idx, (row, s_idx)) in members.iter().zip(assigned) {
+                if let Some(slot) = chosen.get_mut(m_idx) {
+                    *slot = (row, s_idx);
+                }
+            }
+        }
+    }
+
+    let mut laid = Vec::with_capacity(measured.len());
+    for (m, (row, s_idx)) in measured.into_iter().zip(chosen) {
+        let Some(&(side, span)) = m.sides.get(s_idx) else {
+            continue;
+        };
+        let Some(lane) = lanes.get_mut(m.lane) else {
+            continue;
+        };
+        if lane.taken.len() <= row {
+            lane.taken.resize_with(row.saturating_add(1), Vec::new);
+            lane.rows.resize(row.saturating_add(1), 0);
+        }
+        let tall = if m.point {
             look.diamond
         } else if side == Side::Inside {
-            look.bar_height.max(up(high.saturating_add(ABOUT)))
+            look.bar_height.max(up(m.high.saturating_add(ABOUT)))
         } else {
             look.bar_height
         };
@@ -498,26 +690,23 @@ fn placed(
             taken.push(span);
         }
         if let Some(had) = lane.rows.get_mut(row) {
-            let needs = if point { look.bar_height } else { tall };
-            *had = (*had).max(needs).max(up(high));
+            let needs = if m.point { look.bar_height } else { tall };
+            *had = (*had).max(needs).max(up(m.high));
         }
         laid.push((
-            n,
+            m.n,
             Laid {
-                x0,
-                x1,
-                point,
-                words: sets,
-                off: off(if side == Side::Left { into } else { out }),
+                x0: m.x0,
+                x1: m.x1,
+                point: m.point,
+                words: m.sets,
+                off: off(if side == Side::Left { m.into } else { m.out }),
                 side,
                 row,
                 tall,
-                color,
+                color: m.color,
             },
         ));
-    }
-    if !unplaced.is_empty() {
-        return Err(unplaced.into());
     }
 
     // The lanes, one under another.
@@ -573,7 +762,11 @@ fn placed(
         found
             .subjects
             .push(figure.subject(None, &size.path, size.span));
-        return Err(vec![found].into());
+        return Err(Failed {
+            why: vec![found],
+            lanes: Vec::new(),
+            too_tall: true,
+        });
     }
     let frame = Rect {
         x0: left,
@@ -828,6 +1021,7 @@ fn placed(
         Failed {
             lanes: lost.iter().map(between).collect(),
             why: lost.into_iter().map(|l| l.why).collect(),
+            too_tall: false,
         }
     })?;
     (looks.room, looks.apart) = (room.to_vec(), apart);
@@ -925,8 +1119,8 @@ fn placed(
 fn spacing(gap: i32, inset: i32, level: u8) -> (i32, i32) {
     match level {
         0 => (gap, inset),
-        1 => (gap.max(16 * U), inset.saturating_add(2 * U)),
-        _ => (gap.max(24 * U), inset.saturating_add(8 * U)),
+        1 => (gap.max(16 * U), inset.saturating_add(4 * U)),
+        _ => (gap.max(24 * U), inset.saturating_add(10 * U)),
     }
 }
 

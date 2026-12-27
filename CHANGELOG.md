@@ -30,6 +30,12 @@ on Linux x86_64 only.
   tried fix removes the duplicate edge, or an `[[allow]]` with `max` excuses it
   ([#411](https://github.com/tympan-dev/tympan/issues/411),
   [#392](https://github.com/tympan-dev/tympan/issues/392)).
+- Timelines with `after` arrows now choose rows independently within each lane so same-lane arrows
+  stay straight or a single L and cross-lane arrows leave from the near side of their lane, grow
+  corridor room on lanes crossed by multi-bend arrows when that reduces corners, and clamp each
+  arrow corner's radius to its own two adjoining legs instead of the arrow's shortest leg. Plans
+  without `after` stay byte-for-byte identical, and editing an item leaves the rows of other lanes
+  alone ([#374](https://github.com/tympan-dev/tympan/issues/374)).
 
 ## [0.5.0]
 

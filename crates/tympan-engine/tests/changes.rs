@@ -482,10 +482,11 @@ fn a_timeline_reports_added_removed_row_and_unnamed_item_changes() {
         found.removed
     );
 
-    // Row change: adding an earlier overlapping span pushes `second` from row 1 to row 2.
+    // Row change: adding an overlapping span in `Bakers` pushes `learn` (which connects to lanes
+    // below) from row 1 to row 2.
     let pushed = TIMELINE_BASE.replace(
-        "  { id = \"second\",",
-        "  { id = \"prep\", lane = \"Fitters\", label = \"Prep\", from = \"2027-02-15\", to = \"2027-02-25\" },\n  { id = \"second\",",
+        "  { id = \"learn\",",
+        "  { id = \"prep\", lane = \"Bakers\", label = \"Prep\", from = \"2027-03-15\", to = \"2027-03-26\" },\n  { id = \"learn\",",
     );
     let row_report = against(TIMELINE_BASE, &pushed);
     assert!(row_report.ok(), "{:?}", row_report.diagnostics());
@@ -493,12 +494,12 @@ fn a_timeline_reports_added_removed_row_and_unnamed_item_changes() {
         panic!("expected changes");
     };
     let row_tl = row_found.timeline.as_ref().expect("timeline changes");
-    let second = row_tl
+    let learn = row_tl
         .items
         .iter()
-        .find(|i| i.id == "second")
-        .expect("second moved row");
-    assert_eq!(second.row, Some([1, 2]));
+        .find(|i| i.id == "learn")
+        .expect("learn moved row");
+    assert_eq!(learn.row, Some([1, 2]));
 }
 
 #[test]

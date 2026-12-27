@@ -17,7 +17,7 @@ use super::super::{Sheet, U, mix, up};
 use super::{Looks, search};
 
 /// The paper an arrow keeps from a bar or words it passes.
-const AIR: i32 = 3 * U;
+pub(super) const AIR: i32 = 3 * U;
 /// How far in from an end of a bar an arrow leaves it, or comes into it.
 pub(super) const IN: i32 = 8 * U;
 /// How far from a corner a way that was searched for crosses another arrow.
@@ -270,9 +270,20 @@ pub(super) fn draw(
             Some(*n)
         })
         .collect();
+    let long_lanes: Vec<(usize, usize)> = ways
+        .iter()
+        .filter(|way| corners(way) > MANY)
+        .filter_map(|way| {
+            let a = timeline.items.get(way.from)?.lane;
+            let b = timeline.items.get(way.to)?.lane;
+            Some((a.min(b), a.max(b)))
+        })
+        .collect();
     let looks = Looks {
+        over4: long_lanes.len(),
         corners: ways.iter().map(corners).sum(),
         in_the_way,
+        long_lanes,
         long: ways.iter().any(|way| corners(way) > MANY),
         room: Vec::new(),
         apart: false,
@@ -314,7 +325,7 @@ pub(super) fn draw(
             continue;
         };
         let (dx, dy) = (dir(tip.x, before.x), dir(tip.y, before.y));
-        let radius = radius(&drawn, kit.edge.corner);
+        let radius = kit.edge.corner;
         for bend in bends(&drawn, radius, width).into_iter().flatten() {
             sheet.table.push(ItemRef::Edge(n));
             sheet.items.push(item(Role::Mark, bend.ink));
@@ -381,24 +392,13 @@ fn line(path: &[Point], length: i32) -> Vec<Point> {
     drawn
 }
 
-/// One radius for every corner of the line of an arrow: what its shortest leg allows.
-fn radius(drawn: &[Point], usual: i32) -> i32 {
-    let shortest = drawn
-        .windows(2)
-        .filter_map(|leg| match leg {
-            [p, q] => Some(p.x.abs_diff(q.x).max(p.y.abs_diff(q.y))),
-            _ => None,
-        })
-        .min();
-    let half = shortest.and_then(|s| i32::try_from(s >> 1).ok());
-    half.map_or(usual, |half| half.min(usual))
-}
-
-/// The boxes of the rounded corners of an arrow along `path`.
+/// The boxes of the rounded corners of an arrow along `path`, each corner clamped to its own
+/// adjoining legs by [`bends`].
 fn rounds(path: &[Point], shape: Shape) -> Vec<Rect> {
     let drawn = line(path, shape.length);
-    let radius = radius(&drawn, shape.corner);
-    let all = bends(&drawn, radius, shape.width).into_iter().flatten();
+    let all = bends(&drawn, shape.corner, shape.width)
+        .into_iter()
+        .flatten();
     all.map(|bend| bend.ink).collect()
 }
 
@@ -479,15 +479,30 @@ fn paths(a: End, b: End) -> Vec<Vec<Point>> {
             all.push(vec![at(e.x1, ey), at(x, ey), at(x, arrive)]);
         }
     }
-    // Where the earlier item's own words stand in that way: just off its row, along, and into
-    // the later item from above or below.
-    let by = if below {
-        leave.saturating_add(OFF)
-    } else {
-        leave.saturating_sub(OFF)
-    };
-    let between = if below { by < arrive } else { by > arrive };
-    if between {
+    // Where the earlier item's own words stand in that way: off its row, along, and into the
+    // later item from above or below. Try roomier offsets first so corners keep their radius.
+    let offsets = [
+        middle(leave, arrive),
+        if below {
+            leave.saturating_add(IN)
+        } else {
+            leave.saturating_sub(IN)
+        },
+        if below {
+            leave.saturating_add(OFF)
+        } else {
+            leave.saturating_sub(OFF)
+        },
+    ];
+    for by in offsets {
+        let between = if below {
+            by > leave && by < arrive
+        } else {
+            by < leave && by > arrive
+        };
+        if !between {
+            continue;
+        }
         for &x in &from {
             for &into in &turn {
                 if into > x {
@@ -596,7 +611,6 @@ fn off_end(
 fn crowded_head(path: &[Point], shape: Shape) -> Option<Rect> {
     let head = head(path, shape.length, shape.across)?;
     let drawn = line(path, shape.length);
-    let radius = radius(&drawn, shape.corner);
     let legs = drawn
         .windows(2)
         .zip(0_usize..)
@@ -606,7 +620,7 @@ fn crowded_head(path: &[Point], shape: Shape) -> Option<Rect> {
             }
             _ => None,
         });
-    let turns = bends(&drawn, radius, shape.width);
+    let turns = bends(&drawn, shape.corner, shape.width);
     let before_last = turns.len().saturating_sub(1);
     let turns = turns.into_iter().take(before_last).flatten().map(|b| b.ink);
     legs.chain(turns).find(|&part| meets(part, head, OWN))

@@ -713,7 +713,7 @@ fn the_fixture_of_an_arrow_with_no_way_is_refused_once() {
         .filter(|d| !d.starts_with("W001"))
         .collect();
     assert_eq!(said.len(), 1, "{said:?}");
-    let start = "G018 No way is found for the arrow from 'i6' to 'i10': the most direct one runs \
+    let start = "G018 No way is found for the arrow from 'i1' to 'i2': the most direct one runs \
                  into the words of 'i2'";
     assert!(said[0].starts_with(start), "{said:?}");
 }
@@ -788,7 +788,7 @@ fn the_fixture_of_an_arrow_of_many_corners_is_drawn_and_warned_of() {
     let said = said(&outcome);
     assert!(outcome.artifact.is_some(), "{said:?}");
     assert_eq!(said.len(), 1, "{said:?}");
-    let start = "W021 The arrow from 'i1' to 'i2' turns 5 corners";
+    let start = "W021 The arrow from 'i0' to 'i3' turns 5 corners";
     assert!(said[0].starts_with(start), "{said:?}");
 }
 
@@ -948,5 +948,176 @@ fn a_next_item_closer_than_twice_the_label_gap_to_outside_words_takes_another_ro
     assert!(
         early[1] >= late[3],
         "preceding bar must move to another row when closer than 2*label_gap: late={late:?} early={early:?}"
+    );
+}
+
+#[test]
+fn rows_inside_a_lane_are_chosen_for_short_same_lane_and_cross_lane_arrows() {
+    // An unrelated middle item written before a same-lane successor no longer steals the row
+    // right after its predecessor; and items linked to lanes above/below sit at the top/bottom of
+    // their lane so cross-lane arrows stay short.
+    let body = "lanes = [\"top\", \"mid\", \"bot\"]\n\
+                x = { from = \"2027-03-01\", to = \"2027-03-28\" }\n\
+                spans = [\n\
+                  { id = \"t1\", lane = \"top\", label = \"Top\", from = \"2027-03-02\", to = \"2027-03-06\" },\n\
+                  { id = \"m_fill\", lane = \"mid\", label = \"Filler\", from = \"2027-03-10\", to = \"2027-03-15\" },\n\
+                  { id = \"m_down\", lane = \"mid\", label = \"To bot\", from = \"2027-03-08\", to = \"2027-03-16\" },\n\
+                  { id = \"m_up\", lane = \"mid\", label = \"From top\", from = \"2027-03-08\", to = \"2027-03-14\", after = \"t1\" },\n\
+                  { id = \"m_next\", lane = \"mid\", label = \"After up\", from = \"2027-03-17\", to = \"2027-03-24\", after = \"m_up\" },\n\
+                  { id = \"b1\", lane = \"bot\", label = \"Bot\", from = \"2027-03-18\", to = \"2027-03-26\", after = \"m_down\" },\n\
+                ]\n";
+    let outcome = checked(body);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    assert!(said(&outcome).is_empty(), "{:?}", said(&outcome));
+    let placed = placed(body);
+    let [m_down, _] = parts(&placed, 2);
+    let [m_up, _] = parts(&placed, 3);
+    let [m_next, _] = parts(&placed, 4);
+    // `m_up` (coming from the top lane) stands above `m_down` (going to the bottom lane), and
+    // `m_next` (after `m_up`) shares `m_up`'s row for a straight 0-corner arrow.
+    assert!(m_up[1] < m_down[1], "m_up={m_up:?} m_down={m_down:?}");
+    assert_eq!(m_up[1], m_next[1], "m_up={m_up:?} m_next={m_next:?}");
+    let routes = routes(&placed);
+    assert_eq!(routes.len(), 3);
+    // Every arrow is straight (0 corners) or a single L (1 corner).
+    for r in &routes {
+        assert!(r.len() <= 3, "expected <= 1 corner, got {r:?}");
+    }
+}
+
+#[test]
+fn editing_one_lane_leaves_the_rows_of_other_lanes_alone() {
+    let make = |extra_in_a: &str, a_label: &str| {
+        format!(
+            "lanes = [\"a\", \"b\"]\n\
+             x = {{ from = \"2027-03-01\", to = \"2027-03-31\" }}\n\
+             spans = [\n\
+               {{ id = \"a1\", lane = \"a\", label = \"{a_label}\", from = \"2027-03-02\", to = \"2027-03-08\" }},\n\
+               {{ id = \"a2\", lane = \"a\", label = \"A2\", from = \"2027-03-12\", to = \"2027-03-18\", after = \"a1\" }},\n\
+               {extra_in_a}\
+               {{ id = \"b1\", lane = \"b\", label = \"B1\", from = \"2027-03-04\", to = \"2027-03-14\" }},\n\
+               {{ id = \"b2\", lane = \"b\", label = \"B2\", from = \"2027-03-09\", to = \"2027-03-14\", after = \"a1\" }},\n\
+               {{ id = \"b3\", lane = \"b\", label = \"B3\", from = \"2027-03-16\", to = \"2027-03-26\", after = \"b2\" }},\n\
+             ]\n"
+        )
+    };
+    let base = make("", "A1");
+    let edited = make(
+        "{ id = \"a3\", lane = \"a\", label = \"Extra work\", from = \"2027-03-04\", to = \"2027-03-16\" },\n",
+        "Renamed A1",
+    );
+    let p_base = placed(&base);
+    let p_edit = placed(&edited);
+    // Relative vertical order and row offsets of b1, b2, b3 inside lane b stay identical even
+    // though lane a gained an extra row and renamed an item.
+    let rel_rows = |p: &Placed, ids: [usize; 3]| {
+        let ys: Vec<i32> = ids.iter().map(|&n| parts(p, n)[0][1]).collect();
+        let top = *ys.iter().min().expect("min");
+        ys.into_iter().map(|y| y - top).collect::<Vec<_>>()
+    };
+    assert_eq!(rel_rows(&p_base, [2, 3, 4]), rel_rows(&p_edit, [3, 4, 5]));
+    // Determinism: identical source gives byte-for-byte identical SVG.
+    let svg1 = checked(&base).artifact.expect("svg1");
+    let svg2 = checked(&base).artifact.expect("svg2");
+    assert_eq!(svg1, svg2);
+}
+
+#[test]
+fn a_long_arrow_with_one_short_leg_keeps_round_corners_on_its_long_legs() {
+    // `permit -> roof` in boathouse is a Z-arrow with a shorter first vertical drop and a long
+    // second drop; per-corner radius clamping keeps each corner bounded only by its own two
+    // adjoining legs, and both SVG and snapped PNGs pass cleanly.
+    let fixture = include_str!("../../../gallery/showcase/boathouse.toml");
+    let figure = tympan_source::parse("boathouse.toml", fixture.as_bytes()).expect("parses");
+    let kit = tympan_kit::builtin("light").expect("kit");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let tl = figure.timeline().expect("timeline");
+    let placed = tympan_chart::place_timeline(&figure, tl, &kit, &fonts).expect("placed");
+    let mut saw_multi_corner = false;
+    for op in &placed.drawing().ops {
+        if let OpKind::Route {
+            points,
+            radius,
+            width,
+            ..
+        } = &op.kind
+        {
+            assert_eq!(*radius, kit.edge.corner);
+            let turns = tympan_model::drawing::bends(points, *radius, *width);
+            if turns.iter().flatten().count() >= 2 {
+                saw_multi_corner = true;
+            }
+            for (idx, bend) in turns.iter().enumerate() {
+                let Some(bend) = bend else { continue };
+                let l1 = points[idx]
+                    .x
+                    .abs_diff(points[idx + 1].x)
+                    .max(points[idx].y.abs_diff(points[idx + 1].y));
+                let l2 = points[idx + 1]
+                    .x
+                    .abs_diff(points[idx + 2].x)
+                    .max(points[idx + 1].y.abs_diff(points[idx + 2].y));
+                if l1 >= (kit.edge.corner * 2) as u32 && l2 >= (kit.edge.corner * 2) as u32 {
+                    assert_eq!(bend.radius, kit.edge.corner);
+                }
+            }
+        }
+    }
+    assert!(saw_multi_corner, "expected at least one multi-corner arrow");
+    for width in [830, 1660] {
+        let options = Options {
+            theme: "",
+            want: Want::SnappedSvg {
+                width,
+                upscale: true,
+            },
+            geometry: false,
+        };
+        let outcome = run("boathouse.toml", fixture.as_bytes(), None, &options);
+        assert!(outcome.report.ok(), "{width}: {:?}", said(&outcome));
+        assert!(outcome.artifact.is_some());
+    }
+}
+
+#[test]
+fn previously_tangled_timelines_now_draw_cleanly_without_w021_or_g018() {
+    // Regression: these two plans previously triggered W021 (5 corners) and G018 (no way) before
+    // dependency-aware row selection and per-corner radii.
+    let former_w021 = "lanes = [\"lane 0\", \"lane 1\", \"lane 2\", \"lane 3\"]\n\
+        spans = [\n\
+          { id = \"i0\", lane = \"lane 3\", label = \"Foundations\", from = \"2027-03-04\", to = \"2027-03-08\" },\n\
+          { id = \"i3\", lane = \"lane 2\", label = \"Move stock\", from = \"2027-03-20\", to = \"2027-03-29\" },\n\
+          { id = \"i4\", lane = \"lane 1\", label = \"Dry\", from = \"2027-03-13\", to = \"2027-03-26\" },\n\
+          { id = \"i11\", lane = \"lane 1\", label = \"Invite guests\", from = \"2027-03-27\", to = \"2027-04-05\", after = [\"i8\"] },\n\
+        ]\n\
+        points = [\n\
+          { id = \"i1\", lane = \"lane 1\", label = \"Clean up\", at = \"2027-03-12\", after = [\"i0\"] },\n\
+          { id = \"i2\", lane = \"lane 2\", label = \"Deliver\", at = \"2027-03-18\", after = [\"i1\"] },\n\
+          { id = \"i8\", lane = \"lane 0\", label = \"Write rules\", at = \"2027-03-20\" },\n\
+        ]\n";
+    let out_w021 = checked(former_w021);
+    assert!(out_w021.report.ok(), "{:?}", said(&out_w021));
+    assert!(said(&out_w021).is_empty(), "{:?}", said(&out_w021));
+
+    let former_g018 = "lanes = [\"lane 0\", \"lane 1\", \"lane 2\", \"lane 3\", \"lane 4\", \"lane 5\"]\n\
+        spans = [\n\
+          { id = \"i0\", lane = \"lane 5\", label = \"Open day\", from = \"2027-03-08\", to = \"2027-03-17\" },\n\
+          { id = \"i2\", lane = \"lane 4\", label = \"Sign off\", from = \"2027-03-20\", to = \"2027-03-22\", after = [\"i0\"] },\n\
+          { id = \"i6\", lane = \"lane 4\", label = \"Paint\", from = \"2027-03-26\", to = \"2027-03-28\", after = [\"i2\"] },\n\
+          { id = \"i7\", lane = \"lane 3\", label = \"Survey\", from = \"2027-04-25\", to = \"2027-05-15\" },\n\
+          { id = \"i9\", lane = \"lane 5\", label = \"Clean up\", from = \"2027-03-31\", to = \"2027-04-04\", after = [\"i6\", \"i0\"] },\n\
+          { id = \"i10\", lane = \"lane 2\", label = \"Sign off\", from = \"2027-04-26\", to = \"2027-04-28\", after = [\"i6\"] },\n\
+          { id = \"i11\", lane = \"lane 3\", label = \"Survey\", from = \"2027-05-17\", to = \"2027-05-26\", after = [\"i6\"] },\n\
+          { id = \"i15\", lane = \"lane 5\", label = \"Order parts\", from = \"2027-04-18\", to = \"2027-04-24\", after = [\"i2\", \"i6\"] },\n\
+          { id = \"i27\", lane = \"lane 4\", label = \"Invite guests\", from = \"2027-08-01\", to = \"2027-08-05\", after = [\"i15\"] },\n\
+        ]\n";
+    let out_g018 = checked(former_g018);
+    assert!(out_g018.report.ok(), "{:?}", said(&out_g018));
+    assert!(
+        !said(&out_g018)
+            .iter()
+            .any(|d| d.starts_with("G018") || d.starts_with("W021")),
+        "{:?}",
+        said(&out_g018)
     );
 }
