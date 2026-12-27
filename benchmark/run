@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Run the brief benchmark. See README.md for both command protocols."""
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import statistics
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parent
+RUBRIC = (ROOT / "rubric.md").read_text()
+ITEMS = [
+    (name, group, text)
+    for group, section in zip(
+        ("defects", "observations"), RUBRIC.split("\n## ")[1:], strict=True
+    )
+    for name, text in re.findall(r"^- \*\*(\w+)\*\*: (.+)$", section, re.MULTILINE)
+]
+LIMIT = 10
+IMAGES = [f"{n:02}.png" for n in range(1, 31)]
+
+
+def save(path, value):
+    path.write_text(json.dumps(value, indent=2) + "\n")
+
+
+def load(path):
+    return json.loads(path.read_text())
+
+
+def briefs(tuning):
+    held = set((ROOT / "held-out.txt").read_text().splitlines())
+    paths = sorted((ROOT / "briefs").glob("*.md"))
+    if len(paths) != 40 or len(held) != 13 or not held <= {p.name for p in paths}:
+        raise ValueError("expected 40 briefs including 13 named held-out briefs")
+    # Filter by name before opening any file or constructing any prompt.
+    return [(p, p.name in held) for p in paths if not tuning or p.name not in held]
+
+
+def render(tympan, source, image):
+    report = subprocess.run(
+        [tympan, "render", source.name, "--width", "830", "-o", image],
+        cwd=source.parent,
+        check=False,
+        stdout=subprocess.PIPE,
+    )
+    if (
+        report.returncode
+        or json.loads(report.stdout).get("ok") is not True
+        or not image.is_file()
+    ):
+        raise ValueError(f"cannot render {source} at 830 px: {report.stdout.decode()}")
+    return json.loads(report.stdout)
+
+
+def anonymous_png(path):
+    # Some committed gallery baselines carry EXIF. Drop provenance, not colour information.
+    data = path.read_bytes()
+    if not data.startswith(b"\x89PNG\r\n\x1a\n") or int.from_bytes(data[16:20]) != 830:
+        raise ValueError(f"expected an 830 px PNG: {path}")
+    png = bytearray(data[:8])
+    i = 8
+    while i < len(data):
+        end = i + 12 + int.from_bytes(data[i : i + 4])
+        if data[i + 4 : i + 8] not in (b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"):
+            png.extend(data[i:end])
+        i = end
+    return bytes(png)
+
+
+def packet_id(folder):
+    digest = hashlib.sha256(RUBRIC.encode())
+    for image in IMAGES:
+        digest.update((folder / image).read_bytes())
+    return digest.hexdigest()
+
+
+def prepare(tympan, folder):
+    gallery = ROOT.parent / "gallery"
+    sources = sorted((gallery / "tympan").glob("*.toml"))[:10]
+    images = []
+    with TemporaryDirectory() as tmp:
+        for source in sources:
+            image = Path(tmp) / "figure.png"
+            render(tympan, source, image)
+            images.append(anonymous_png(image))
+            for tool in ("d2", "typst"):
+                images.append(
+                    anonymous_png(
+                        gallery / "baseline" / f"{source.stem}.{tool}.830.png"
+                    )
+                )
+    folder.mkdir(parents=True)
+    # A reproducible shuffle with no tool or gallery number in the file names.
+    for name, png in zip(
+        IMAGES, sorted(images, key=lambda b: hashlib.sha256(b).digest()), strict=True
+    ):
+        (folder / name).write_bytes(png)
+    packet = {
+        "packet": packet_id(folder),
+        "images": IMAGES,
+        "rubric": RUBRIC,
+        "items": ITEMS,
+    }
+    html = (ROOT / "mark.html").read_text().replace("__PACKET__", json.dumps(packet))
+    (folder / "index.html").write_text(html)
+    print(folder / "index.html")
+
+
+def proxy(args):
+    """The agent's PATH entry: only real checks of frozen drafts advance the counter."""
+    tympan = os.environ["BENCH_BINARY"]
+    if args[:1] in (["guide"], ["explain"]):
+        os.execv(tympan, [tympan, *args])
+    if args not in (
+        ["check", "figure.toml"],
+        ["check", "figure.toml", "--format", "json"],
+    ):
+        sys.exit(
+            "Use tympan check figure.toml (JSON), tympan guide [TOPIC] or tympan explain CODE."
+        )
+    log = Path(os.environ["BENCH_LOG"])
+    with (log / "lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        rounds = sorted(log.glob("round-*"))
+        if len(rounds) >= LIMIT or (rounds and load(rounds[-1] / "report.json")["ok"]):
+            sys.exit("Stop: already passed or used all ten checks.")
+        draft = log / f"round-{len(rounds) + 1:02}"
+        draft.mkdir()
+        if Path("figure.toml").is_file():
+            shutil.copyfile("figure.toml", draft / "figure.toml")
+        checked = subprocess.run(
+            [tympan, *args], cwd=draft, stdout=subprocess.PIPE, check=False
+        )
+        (draft / "report.json").write_bytes(checked.stdout)
+        sys.stdout.buffer.write(checked.stdout)
+        sys.exit(checked.returncode)
+
+
+INSTRUCTIONS = """Write one self-contained figure.toml for the brief below, using the built-in kit.
+Use the guide below and, as needed, tympan guide TOPIC or tympan explain CODE. No other sources.
+Check each draft by running exactly: tympan check figure.toml
+Read the JSON and revise until the first ok or ten checks. Stop there and exit successfully,
+even if the figure failed. Do not render, excuse findings, omit content or edit after passing.
+These instructions take precedence over the examples in the guide. The figure will be shown at 830 px.
+"""
+
+
+def author(tympan, agent, prompt, log):
+    log.mkdir()
+    with TemporaryDirectory() as tmp:
+        (Path(tmp) / "tympan").symlink_to(ROOT / "run")
+        env = dict(
+            os.environ,
+            PATH=tmp + os.pathsep + os.environ["PATH"],
+            BENCH_BINARY=str(tympan),
+            BENCH_LOG=str(log),
+        )
+        with (log / "agent.txt").open("w") as output:
+            subprocess.run(
+                shlex.split(agent),
+                input=prompt,
+                text=True,
+                cwd=tmp,
+                env=env,
+                stdout=output,
+                check=True,
+            )
+    rounds = sorted(log.glob("round-*"))
+    reports = [load(r / "report.json") for r in rounds]
+    if not reports or any(type(r.get("ok")) is not bool for r in reports):
+        raise ValueError(f"{log}: missing check or malformed report")
+    passed = reports[-1]["ok"]
+    if not passed and len(rounds) != LIMIT:
+        raise ValueError(f"{log}: agent stopped before ok or ten checks")
+    if passed:
+        report = render(tympan, rounds[-1] / "figure.toml", log / "figure.png")
+        save(log / "render.json", report)
+    return {"checks": len(rounds), "ok": passed}
+
+
+def write_figures(tympan, agent, cases, folder, build):
+    guide = subprocess.check_output([tympan, "guide"], text=True)
+    folder.mkdir(parents=True)
+    (folder / "guide.md").write_text(guide)
+    rows = []
+    for brief, held in cases:
+        print(f"Authoring {brief.name}", flush=True)
+        prompt = f"{INSTRUCTIONS}\n{guide}\n\n## Your brief\n\n{brief.read_text()}"
+        outcome = author(tympan, agent, prompt, folder / brief.stem)
+        rows.append(dict(brief=brief.name, held_out=held, **outcome))
+    save(
+        folder / "attempts.json",
+        {"build": build, "agent": Path(shlex.split(agent)[0]).name, "figures": rows},
+    )
+
+
+def validate_counts(counts):
+    if (
+        not isinstance(counts, dict)
+        or counts.keys() != {name for name, _, _ in ITEMS}
+        or any(type(v) is not int or v < 0 for v in counts.values())
+    ):
+        raise ValueError(
+            "expected one non-negative integer per rubric item, no extra keys"
+        )
+    return counts
+
+
+def read_figure(reader, image):
+    # No brief, file name, report, prior response or human judgement in the reader's input.
+    with TemporaryDirectory() as tmp:
+        shutil.copyfile(image, Path(tmp) / "figure.png")
+        reply = subprocess.check_output(
+            shlex.split(reader), cwd=tmp, input=RUBRIC, text=True
+        )
+    return validate_counts(json.loads(reply))
+
+
+def agreement(owner, reader):
+    result = {}
+    for name, _, _ in ITEMS:
+        pairs = [(owner[image][name], reader[image][name]) for image in owner]
+        result[name] = {
+            "agreed": sum(min(a, b) for a, b in pairs),
+            "missed": sum(max(a - b, 0) for a, b in pairs),
+            "false": sum(max(b - a, 0) for a, b in pairs),
+            "exact_figures": sum(a == b for a, b in pairs),
+        }
+    return result
+
+
+def calibrate(reader, folder, marks):
+    data = load(marks)
+    owner = data["marks"]
+    if data["packet"] != packet_id(folder) or set(owner) != set(IMAGES):
+        raise ValueError("need all 30 marks for this packet and rubric")
+    for counts in owner.values():
+        validate_counts(counts)
+    readings = {name: read_figure(reader, folder / name) for name in IMAGES}
+    return {
+        "packet": data["packet"],
+        "figures": len(owner),
+        "agreement": agreement(owner, readings),
+        "owner": owner,
+        "reader": readings,
+    }
+
+
+def summary(rows):
+    passed = [row for row in rows if row["ok"]]
+    first = sum(row["checks"] == 1 for row in passed)
+    clean = sum(row["defects"] == 0 for row in passed)
+    return {
+        "briefs": len(rows),
+        "first_passes": first,
+        "first_pass_share": first / len(rows),
+        "ok": len(passed),
+        "median_rounds_to_ok": statistics.median(row["checks"] for row in passed)
+        if passed
+        else None,
+        "defects": sum(row["defects"] for row in passed),
+        "defect_free": clean,
+        "defect_free_share": clean / len(passed) if passed else None,
+    }
+
+
+def measure(reader, marks, folder, cases, build, tuning, output):
+    run = load(folder / "attempts.json")
+    rows = run["figures"]
+    if run["build"] != build or [(r["brief"], r["held_out"]) for r in rows] != [
+        (p.name, held) for p, held in cases
+    ]:
+        raise ValueError("author run does not match this build and split")
+    calibration = calibrate(reader, folder.parent / "owner", marks)
+    save(folder / "calibration.json", calibration)
+    del calibration["owner"], calibration["reader"]
+    for row in rows:
+        if row["ok"]:
+            image = folder / Path(row["brief"]).stem / "figure.png"
+            counts = read_figure(reader, image)
+            row["counts"] = counts
+            row["defects"] = sum(
+                counts[name] for name, group, _ in ITEMS if group == "defects"
+            )
+    metrics = {"tuning" if tuning else "all": summary(rows)}
+    if not tuning:
+        metrics["held_out"] = summary([row for row in rows if row["held_out"]])
+    result = dict(
+        reader=Path(shlex.split(reader)[0]).name,
+        calibration=calibration,
+        metrics=metrics,
+        **run,
+    )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("x") as file:
+        json.dump(result, file, indent=2)
+        file.write("\n")
+    print(output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--tympan", required=True, type=Path, help="path to release binary"
+    )
+    parser.add_argument("--work", type=Path, default=ROOT.parent / "target/benchmark")
+    parser.add_argument(
+        "--prepare", action="store_true", help="build the blind gallery packet only"
+    )
+    parser.add_argument(
+        "--tuning",
+        action="store_true",
+        help="only the 27 development briefs; no release result",
+    )
+    parser.add_argument(
+        "--agent", help="fresh shell-capable author command, prompt on stdin"
+    )
+    parser.add_argument(
+        "--reader",
+        help="vision command, rubric on stdin, figure.png in cwd, counts on stdout",
+    )
+    parser.add_argument(
+        "--marks", type=Path, help="completed owner JSON from the marking page"
+    )
+    args = parser.parse_args()
+    if args.prepare and (args.agent or args.reader or args.tuning or args.marks):
+        parser.error("--prepare runs alone")
+    if not (args.prepare or args.agent or args.reader) or bool(args.reader) != bool(
+        args.marks
+    ):
+        parser.error("use --prepare, --agent, or --reader with --marks")
+    work = args.work.resolve()
+    tympan = args.tympan.resolve(strict=True)
+    if args.prepare:
+        prepare(tympan, work / "owner")
+        return
+    build = subprocess.check_output([tympan, "--version"], text=True).strip()
+    match = re.match(r"^tympan (\d+\.\d+\.\d+)(?: |$)", build)
+    if not match:
+        parser.error(f"not a release build: {build}")
+    cases = briefs(args.tuning)
+    folder = work / ("tuning" if args.tuning else "full")
+    output = (
+        folder / "result.json" if args.tuning else ROOT / "results" / f"{match[1]}.json"
+    )
+    if args.reader and output.exists():
+        parser.error(f"refusing to overwrite {output}")
+    if args.agent:
+        write_figures(tympan, args.agent, cases, folder, build)
+    if args.reader:
+        measure(args.reader, args.marks, folder, cases, build, args.tuning, output)
+
+
+if __name__ == "__main__":
+    try:
+        if Path(sys.argv[0]).name == "tympan":
+            proxy(sys.argv[1:])
+        else:
+            main()
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        sys.exit(f"benchmark: {error}")

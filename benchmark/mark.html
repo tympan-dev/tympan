@@ -1,0 +1,109 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blind reading • calibration</title>
+<style>
+body { font: 16px/1.4 system-ui; margin: 1em auto; max-width: 1380px; padding: 0 1em; }
+main { display: flex; flex-wrap: wrap; gap: 20px; align-items: start; }
+.picture { max-width: 100%; overflow-x: auto; }
+form { flex: 1; min-width: min(400px, 100%); }
+fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; margin-bottom: 8px; }
+label { display: flex; justify-content: space-between; cursor: help; }
+input[type=number] { width: 4em; }
+input, button, select { font: inherit; max-width: 100%; }
+@media (max-width: 470px) {
+  fieldset { grid-template-columns: 1fr; }
+}
+button { padding: 5px 10px; }
+nav { margin: 1em 0; }
+pre { white-space: pre-wrap; font: inherit; max-width: 90ch; }
+</style>
+<h2>Blind reading • <span id="progress"></span></h2>
+<p>At 100% zoom, count only clear instances. Hover over a name for its definition or
+<a href="#rubric">read the rubric</a>. Review the zeros too. Record each figure explicitly.</p>
+<nav>
+<select id="choice" aria-label="Figure"></select>
+<button id="save">Download marks</button>
+Resume from <input id="load" type="file" accept=".json">
+</nav>
+<main>
+<div class="picture"><img id="figure" width="830" alt="Figure to mark"></div>
+<form id="counts">
+<fieldset id="defects"><legend>Defects</legend></fieldset>
+<fieldset id="observations"><legend>Observations</legend></fieldset>
+<button>Record and next</button>
+<p id="status"></p>
+</form>
+</main>
+<p>Changing a recorded count requires recording again. Download before leaving; partial files can be resumed.</p>
+<pre id="rubric"></pre>
+<script>
+const {packet, images, rubric, items} = __PACKET__;
+const el = id => document.getElementById(id);
+let marks = {}, current = images[0], dirty = false, edited = false;
+el('rubric').textContent = rubric;
+for (const [name, section, definition] of items) {
+  const label = document.createElement('label');
+  label.title = definition;
+  label.textContent = name;
+  const input = document.createElement('input');
+  Object.assign(input, {type:'number', name, min:0, required:true});
+  input.oninput = () => {
+    edited = true;
+    refresh();
+  };
+  label.append(input);
+  el(section).append(label);
+}
+function refresh() {
+  el('choice').replaceChildren(...images.map((name, i) =>
+    new Option(`${i + 1} ${marks[name] ? '✓' : '—'}`, name, false, name === current)));
+  el('progress').textContent = `${Object.keys(marks).length} of ${images.length} recorded`;
+  el('status').textContent = edited ? 'Record your edits before moving on.' :
+    images.every(name => marks[name]) ? 'Complete. Download marks now.' :
+    marks[current] ? 'Recorded.' : 'Not recorded.';
+}
+function show(name) {
+  current = name;
+  edited = false;
+  el('figure').src = name;
+  el('figure').parentElement.scrollLeft = 0;
+  for (const [key] of items) el('counts').elements[key].value = marks[name]?.[key] ?? 0;
+  refresh();
+}
+el('choice').onchange = event => {
+  if (edited && !confirm('Discard unrecorded edits and switch figures?')) {
+    refresh();
+    return;
+  }
+  show(event.target.value);
+};
+el('counts').onsubmit = event => {
+  event.preventDefault();
+  marks[current] = Object.fromEntries([...new FormData(event.target)].map(([k,v]) => [k, Number(v)]));
+  dirty = true;
+  show(images.find(name => !marks[name]) ?? current);
+};
+el('save').onclick = () => {
+  if (edited) return alert('Record your edits before downloading.');
+  const link = document.createElement('a');
+  link.download = 'marks.json';
+  link.href = URL.createObjectURL(new Blob([JSON.stringify({packet, marks}, null, 2)], {type:'application/json'}));
+  link.click();
+  dirty = false;
+};
+el('load').onchange = async event => {
+  if ((dirty || edited) && !confirm('Replace unsaved marks?')) return;
+  try {
+    const data = JSON.parse(await event.target.files[0].text());
+    if (data.packet !== packet || !Object.entries(data.marks).every(([name, counts]) =>
+        images.includes(name) && items.every(([k]) => Number.isInteger(counts[k]) && counts[k] >= 0)))
+      throw Error();
+    marks = data.marks;
+    dirty = false;
+    show(images.find(name => !marks[name]) ?? current);
+  } catch { alert('Not a marks file for this packet.'); }
+};
+window.onbeforeunload = event => { if (dirty || edited) { event.preventDefault(); event.returnValue = true; } };
+show(current);
+</script>
