@@ -60,6 +60,14 @@ mod route;
 mod scene;
 mod search;
 mod settle;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "standalone 1D separation solver for #391 step 1; wired into place.rs in step 2"
+    )
+)]
+pub(crate) mod solve;
 mod table;
 
 use std::collections::BTreeMap;
