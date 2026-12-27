@@ -98,3 +98,32 @@ Declined the same day, each with what would reopen it in the issue named:
 | A drawing plan for a chart alone | Another app shows a chart as a picture; `check` alone validates it | #327 |
 | Ridgeline plots | `panels = true` sets series one above another on shared scales, and nothing is hidden | #331 |
 
+## Accepted after the critique of 0.4.0, 2026-12-27
+
+The owner asked for [a critique](../studies/critique-0.4.0.md) with nothing held back, heard its direction and
+approved the set; the RFCs were accepted under the owner's delegation. Two of them amend the owner's own
+rulings: P25 the scope sentence, and P26 D4. The owner overruled one point: what users of the tool asked
+for is not frozen, so a chart inside a diagram (#232), heat maps (#331) and a key (#332) stay active beside
+the core work.
+
+| # | Decision | Recorded in |
+|---|---|---|
+| P25 | The author may state meaning and leave the grid to `tympan arrange`, which searches, checks and writes `areas` back. The stored figure is always a stated grid; there is no `auto`. Replaces the scope sentence "not an automatic layout engine". | [arrange](../rfcs/2026-12-27-arrange.md) |
+| P26 | Reading rules measure what a careful reader would call wrong. Each lands as a warning, cure or no cure, and blocks only once the engine cures 90 % of its findings and under 5 % are false on the benchmark. Crossings, hues and flow never block. `ok` stays the verdict, with `sound` and `clean` beside it. Amends D4 and P9. | [reading rules](../rfcs/2026-12-27-reading-rules.md) |
+| P27 | `check` judges the figure at the width it is shown at, 830 where none is stated, and in every theme. Nothing is enlarged unless asked. W005 is retired for W014. | [check at the shown size](../rfcs/2026-12-27-check-at-the-shown-size.md) |
+| P28 | `tympan fix` applies tried fixes one after another and keeps those that leave the figure no worse. It never adds an `[[allow]]`. | [fix command](../rfcs/2026-12-27-fix-command.md) |
+| P29 | Every report says the placed figure in words. | [the figure in words](../rfcs/2026-12-27-the-figure-in-words.md) |
+| P30 | Lines are neutral unless a colour is stated; forks no longer depend on colour or shape; `[[key]]` says what colours and styles mean, and an entry that names nothing drawn is an error. | [neutral lines and a key](../rfcs/2026-12-27-neutral-lines-and-a-key.md) |
+| P31 | Words wrap by default at a measure the kit states; `\n` and `wrap = false` override. | [words wrap](../rfcs/2026-12-27-words-wrap.md) |
+| P32 | A box takes its own width on a short scale and no longer fills its column; containers in a row share top and height; round and slanted shapes do not stretch. D3 stands: tracks still fit their content. | [sizes and shapes](../rfcs/2026-12-27-sizes-and-shapes.md) |
+| P33 | `` `code` ``, `**bold**` and `*italic*` in every label, with DM Sans's own italic and a face for code in the built-in kit. A stated exception to P18: a label that holds paired marks is read anew. | [code and bold](../rfcs/2026-12-27-code-and-bold.md) |
+| P34 | Ports are assigned for a whole side: even, ins and outs apart, a to-and-fro pair side by side, clear of headings. | [ports per side](../rfcs/2026-12-27-ports-per-side.md) |
+| P35 | Boxes line up by a stated relation, also across containers; fixes write relations, not offsets. A prototype chooses between `align_with` and shared tracks. | [alignment by relation](../rfcs/2026-12-27-alignment-by-relation.md) |
+| P36 | One designed pass over the look (emphasis by role, container tones by depth, finer heads, larger container headings, paper gaps at crossings, dark weight), judged by the owner in blind pairing. | [the look](../rfcs/2026-12-27-the-look.md) |
+| P37 | Settled collision rules move into the kernel with proofs; reading rules stay out of it. T7 is struck and replaced by an exhaustive test. | [settled rules in the kernel](../rfcs/2026-12-27-settled-rules-in-the-kernel.md) |
+| P38 | The core diagrams come first until the benchmark of briefs meets its targets. Charts and timelines otherwise take defects, and the plan's format is not frozen yet (#312). | #395, #396 |
+
+Not pursued, each with what would reopen it in the issue named: the way back from another app (#296), reuse
+across figures beyond kits (#90), Display P3 (#46). Later, without a release: classes and what is left of
+joins (#88), selectable text (#36), PDF (#46), Arabic, Hebrew and CJK (#45), importing Mermaid. Slanted
+lines are not planned; a class of brief that has no clean upright drawing would reopen them.
