@@ -521,6 +521,7 @@ mod tests {
                     Flag::Width | Flag::Scale | Flag::SnapWidth => "2",
                     Flag::Themes => "light,dark",
                     Flag::Transparent
+                    | Flag::Upscale
                     | Flag::Frames
                     | Flag::Geometry
                     | Flag::Plan

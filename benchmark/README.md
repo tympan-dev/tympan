@@ -25,7 +25,8 @@ clean picture. Use the selector to revisit a picture. **Download marks** before 
 load that file to resume. Send back the final `marks.json` once all 30 are recorded.
 
 The packet uses gallery briefs 01–10, three pictures apiece at 830 px: new checked Tympan
-renders and the committed D2 and Typst baselines. PNGs are stripped of identifying metadata,
+renders (with `--upscale` where supported, to match the fixed width) and the committed D2
+and Typst baselines. PNGs are stripped of identifying metadata,
 ordered by content digest and numbered without a tool key. The reader sees the same bytes.
 The styles and subjects themselves may be recognisable. Keep the packet with the marks: a
 change to any image, its order or the rubric invalidates them. A different release can reuse
@@ -52,7 +53,8 @@ benchmark/run --tympan "$T" --reader 'vision-command' --marks marks.json
   (JSON). Each check snapshots the draft and passes the real report and exit code back.
   Invalid input counts. The recorder refuses another check after the first `ok` or the
   tenth check. The author must stop and exit zero in either case. No external kits, extra
-  data files, exceptions or hand edits. The runner renders the passing snapshot at 830 px.
+  data files, exceptions or hand edits. The runner renders the passing snapshot on an 830 px page,
+  using the release's normal width policy without `--upscale`.
   The prompt asks for the full brief; neither `ok` nor a blind reading verifies fidelity.
 - **Reader** receives `rubric.md` on stdin and just `figure.png` in a new working directory.
   Attach that image to the vision request. Return on stdout one JSON object of counts as
