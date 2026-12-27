@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "4d7424da4cd88a16",
+        "item:crates/tympan-model/src/diag.rs": "5cdaeec9d4c06755",
         "item:crates/tympan-model/src/span.rs": "11360451fa69c697"
       },
       "history": [
@@ -435,6 +435,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "What an [[allow]] of W007 is told to name gains a timeline's x keys, and W021 is named by its arrow: a message's words, no report field moves"
+        },
+        {
+          "disposition": "identical",
+          "to": "9b7a63f2368989d9",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Only the help text for the one subject of a W014 exception changes in diag.rs; no report field, type or encoding changes (#384)."
         }
       ]
     }
