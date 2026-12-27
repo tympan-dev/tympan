@@ -84,11 +84,13 @@ that box spans them. Every name has its `[box.<name>]` (S009), and every box is 
 
 ## `[box.<id>]`
 
-The id is a name (S005).
+The id is a name (S005). Without `label`, a box or container shows its id in words: each `_`
+and `-` becomes a space and the first letter a capital. `[box.rain_gauge]` alone says “Rain gauge”.
+Write `label = ""` for no words. A table keeps its id as written for its default head.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `label` | string | required; with `table`, the id | The text of the box |
+| `label` | string | the id in words; with `table`, the id as written | The text of the box |
 | `table` | rows, below | none | The box is a table: a head and its rows |
 | `note` | string | none | A quieter line under it |
 | `color` | colour name | none: slate | The box's colour; edges into it take it |
@@ -463,7 +465,8 @@ calls and replies, is in [the sequence RFC](../rfcs/2026-12-23-sequence.md). Wha
 | `steps` | string | required | One step to a line, at most 400 |
 
 A participant needs no table. `[box.<id>]` of a participant takes `label`, `note`, `color`,
-`shape` and `symbol`.
+`shape` and `symbol`. Without `label`, a lifeline shows its id as written, even with a table:
+`rain_gauge` stays “rain_gauge”.
 
 ## Compatibility
 

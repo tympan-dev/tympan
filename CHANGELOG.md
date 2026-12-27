@@ -5,6 +5,13 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- A box or container without `label` shows its id in words: `[box.rain_gauge]` alone says
+  “Rain gauge”. Both `_` and `-` become spaces. `label = ""` still leaves the box without words,
+  and tables and lifelines still use the id as written
+  ([#404](https://github.com/tympan-dev/tympan/issues/404)).
+
 ### Changed
 
 - Small type is now W014 on a page of 830 pixels unless you state a width. Headings and table

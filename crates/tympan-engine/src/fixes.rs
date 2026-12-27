@@ -692,6 +692,10 @@ fn broken(figure: &Figure, source: &str, pipeline: &Pipeline<'_>, found: &mut [D
         }) else {
             continue;
         };
+        // A default label points at the box header, not a value we can replace.
+        if decl.label.span == decl.name.span {
+            continue;
+        }
         let text = &decl.label.value;
         let middle = text.len() >> 1;
         let Some((at, _)) = text

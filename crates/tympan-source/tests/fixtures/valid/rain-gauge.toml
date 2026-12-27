@@ -1,0 +1,7 @@
+[figure]
+areas = "rain_gauge log"
+[box.rain_gauge]
+[box.log]
+[[edge]]
+from = "rain_gauge"
+to = "log"

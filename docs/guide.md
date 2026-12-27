@@ -22,16 +22,12 @@ label = "Orders"
 note = "by mail or in person"
 color = "blue"
 [box.proof]
-label = "Proof"
 [box.paper]
-label = "Paper"
 symbol = "store"
 color = "jade"
 [box.press]
-label = "Press"
 color = "iris"
 [box.dispatch]
-label = "Dispatch"
 [[edge]]
 from = "intake"
 to = "proof"
@@ -56,6 +52,8 @@ lane = "below"
 - `areas` is a picture of the grid: one line per row, one word per cell, `.` for empty. A name
   repeated over a rectangle spans it. Every `[box.<id>]` is named in exactly one `areas`. Ids
   match `[a-z][a-z0-9_-]*`. A **container** is a box with its own `areas`.
+- Without `label`, a box or container says its id in words: `_` and `-` become spaces and the
+  first letter a capital. `[box.rain_gauge]` alone says “Rain gauge”. Write `label = ""` for no words.
 - Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. An edge
   takes the colour of the box it enters, if that box has a `color`, else grey. Own colours:
   `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`.

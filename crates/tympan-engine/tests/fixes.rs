@@ -203,14 +203,62 @@ fn a_removed_key_leaves_its_comment_and_an_added_one_keeps_the_line_endings() {
 fn a_misspelt_name_is_renamed_and_what_it_caused_follows_it() {
     let source = ORDERS
         .replace("gap = 20   # tight on purpose\n", "")
-        .replace("label = \"Till\"", "lable = \"Till\"");
+        .replace("from = \"till\"", "form = \"till\"");
     let report = check(&source);
     let found: Vec<&Diagnostic> = errors(&report).collect();
     assert_eq!(found.len(), 2);
     assert_eq!(found[1].cause, Some(0));
+    assert_eq!(found[0].fixes[0].title(), "Rename edge[0].form to from");
+    let changed = keeps_its_promise(&source, found[0], &found[0].fixes[0]);
+    assert!(check(&changed).ok());
+}
+
+#[test]
+fn a_misspelt_label_is_still_offered_its_spelling_but_is_not_required() {
+    let source = ORDERS
+        .replace("gap = 20   # tight on purpose\n", "")
+        .replace("label = \"Till\"", "lable = \"Till\"");
+    let report = check(&source);
+    let found: Vec<&Diagnostic> = errors(&report).collect();
+    assert_eq!(found.len(), 1);
     assert_eq!(found[0].fixes[0].title(), "Rename box.till.lable to label");
     let changed = keeps_its_promise(&source, found[0], &found[0].fixes[0]);
     assert!(check(&changed).ok());
+}
+
+#[test]
+fn a_fix_for_a_narrow_box_leaves_its_default_label_alone() {
+    let source = "[figure]\nareas = 'front_desk_of_the_library'\n\
+                  [box.front_desk_of_the_library] # keep\nwidth = 180\n";
+    let report = check(source);
+    let first = errors(&report).next().expect("an overflow");
+    assert_eq!(first.code().to_string(), "G004");
+    assert!(!first.fixes.is_empty());
+    for fix in &first.fixes {
+        let changed = keeps_its_promise(source, first, fix);
+        assert!(check(&changed).ok(), "{changed}");
+        assert!(changed.contains("[box.front_desk_of_the_library] # keep\n"));
+        assert!(
+            fix.edits()
+                .iter()
+                .all(|e| e.path == "box.front_desk_of_the_library.width")
+        );
+    }
+}
+
+#[test]
+fn a_tried_offset_goes_after_the_header_of_an_empty_box() {
+    let source = "[figure]\nareas = 'camera frames'\n[box.camera]\noffset = [0, 10]\n\
+                  [box.frames] # keep\n[[edge]]\nfrom = 'camera'\nto = 'frames'\n";
+    let report = check(source);
+    let warning = &report.diagnostics()[0];
+    assert_eq!(warning.code().to_string(), "W017");
+    let changed = keeps_its_promise(source, warning, &warning.fixes[0]);
+    assert_eq!(
+        changed,
+        source.replace("# keep", "# keep\noffset = [0, 10]")
+    );
+    assert!(check(&changed).diagnostics().is_empty());
 }
 
 #[test]
