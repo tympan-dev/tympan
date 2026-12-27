@@ -55,6 +55,15 @@ on Linux x86_64 only.
   an edge to a box directly below routes straight down instead of detouring round the side
   ([#401](https://github.com/tympan-dev/tympan/issues/401)).
 
+### Fixed
+
+- On a timeline, a span whose label does not fit inside its bar on one line is now tried inside
+  the bar broken into two balanced lines before moving outside. When it still sits outside, it
+  stands within the kit's label gap of its own bar and keeps at least twice that gap before the
+  next item on the row (pushing the next item to another row when nearer), so a short bar no
+  longer reads as blank beside a label that looks attached to its neighbour
+  ([#397](https://github.com/tympan-dev/tympan/issues/397)).
+
 ## [0.4.0]
 
 ### Added

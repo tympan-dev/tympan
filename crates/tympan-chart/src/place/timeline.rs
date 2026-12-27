@@ -1,10 +1,11 @@
 //! A timeline to a placed figure: lanes, rows, bars, diamonds, their words and the time axis
 //! ([timelines RFC]).
 //!
-//! Each item, in the order written, takes the first row of its lane where
-//! it and its words are clear of what is there, and its words stand inside its bar, else right
-//! of it, else left. Where an arrow finds no way, the lanes it passes are given more room and
-//! the plan is placed again.
+//! Each item, in the order written, takes the first row of its lane where it and its words are
+//! clear of what is there. A span's words stand inside its bar when they fit as written or broken
+//! into two balanced lines; else right of it, else left, tied within the kit's label gap and clear
+//! of the next item on the row by at least twice that gap. Where an arrow finds no way, the lanes
+//! it passes are given more room and the plan is placed again.
 //!
 //! [timelines RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-timelines.md#what-tympan-places
 
@@ -16,6 +17,7 @@ pub use marks::{timeline_findings, timeline_stroke_finding};
 mod search;
 
 use tympan_kernel::{Item, Role, Scene};
+use tympan_model::breaks;
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::figure::Figure;
@@ -77,10 +79,19 @@ struct Laid {
     color: ColorRole,
 }
 
+/// One item's horizontal reach on a row, and the clearance it keeps on each side.
+#[derive(Clone, Copy)]
+struct Taken {
+    x0: i32,
+    x1: i32,
+    left: i32,
+    right: i32,
+}
+
 struct Lane {
     name: Vec<Set>,
     rows: Vec<i32>,
-    taken: Vec<Vec<(i32, i32)>>,
+    taken: Vec<Vec<Taken>>,
     top: i32,
     bottom: i32,
     /// Between its rows, and above the first and below the last.
@@ -351,18 +362,6 @@ fn placed(
             Some(c) => role_of(figure, kit, &c.value, &c.path, c.span).map_err(one)?,
             None => colors.get(item.lane).copied().unwrap_or(kit.neutral),
         };
-        let sets = sheet
-            .set_lines(&item.label.value, &words, &item.label.path, item.label.span)
-            .map_err(one)?;
-        let (mut wide, mut inked) = (0, 0);
-        for set in &sets {
-            wide = wide.max(set.width());
-            let ink = set.line.unfitted;
-            inked = inked.max(ink.x1.saturating_sub(ink.x0));
-        }
-        let high = sets
-            .iter()
-            .fold(0_i32, |sum, set| sum.saturating_add(line_box(set, &words)));
         let (x0, x1) = if point {
             let middle = whole(place_x(item.begins()));
             let half = look.diamond >> 1;
@@ -385,31 +384,73 @@ fn placed(
                 (a, b)
             }
         };
-        // The padding is paper beside the ink, which is what a reader sees.
-        let fits =
-            !point && inked.saturating_add(look.padding.saturating_mul(2)) <= x1.saturating_sub(x0);
-        // Words beside an item that an arrow leaves or comes to on that side stand off far
-        // enough for it to pass between.
+        let (sets, wide, inked, high, fits) = fit_label(
+            &sheet,
+            &item.label,
+            &words,
+            point,
+            x1.saturating_sub(x0),
+            look.padding,
+        )
+        .map_err(one)?;
+        // Outside words sit close to their own item (at most the kit's label gap) and keep at
+        // least twice that gap from the next item on the row, so they read as belonging to their
+        // bar rather than the one beside them. Where an arrow needs to pass between an item and
+        // its words, they stand off further on that side and keep twice as far from the next item.
+        let near = kit.edge.label_gap.min(look.gap);
         let out = arrows_of.iter().any(|&(from, _)| from == n);
         let into = arrows_of.iter().any(|&(_, to)| to == n);
         let off = |arrow: bool| {
             if arrow && apart {
                 look.gap.max(ARROW_ROOM)
             } else {
-                look.gap
+                near
             }
         };
-        let after = x1.saturating_add(off(out));
-        let before = x0.saturating_sub(off(into));
+        let away = |gap: i32| {
+            look.gap
+                .max(kit.edge.label_gap.saturating_mul(2))
+                .max(gap.saturating_mul(2))
+        };
+        let extent = wide.max(inked);
+        let right_off = off(out);
+        let left_off = off(into);
+        let after = x1.saturating_add(right_off);
+        let before = x0.saturating_sub(left_off);
         let mut sides = Vec::new();
         if fits {
-            sides.push((Side::Inside, (x0, x1)));
-        }
-        if after.saturating_add(wide) <= right {
-            sides.push((Side::Right, (x0, after.saturating_add(wide))));
-        }
-        if before.saturating_sub(wide) >= start {
-            sides.push((Side::Left, (before.saturating_sub(wide), x1)));
+            sides.push((
+                Side::Inside,
+                Taken {
+                    x0,
+                    x1,
+                    left: look.gap,
+                    right: look.gap,
+                },
+            ));
+        } else {
+            if after.saturating_add(extent) <= right {
+                sides.push((
+                    Side::Right,
+                    Taken {
+                        x0,
+                        x1: after.saturating_add(extent),
+                        left: look.gap,
+                        right: away(right_off),
+                    },
+                ));
+            }
+            if before.saturating_sub(extent) >= start {
+                sides.push((
+                    Side::Left,
+                    Taken {
+                        x0: before.saturating_sub(extent),
+                        x1,
+                        left: away(left_off),
+                        right: look.gap,
+                    },
+                ));
+            }
         }
         if turned.contains(&n) {
             sides.sort_by_key(|&(side, _)| side == Side::Right);
@@ -421,13 +462,14 @@ fn placed(
             let room = right
                 .saturating_sub(after)
                 .max(before.saturating_sub(start));
-            unplaced.push(no_place(figure, timeline, n, wide.saturating_sub(room)));
+            unplaced.push(no_place(figure, timeline, n, extent.saturating_sub(room)));
             continue;
         }
-        let clear = |taken: &[(i32, i32)], (a, b): (i32, i32)| {
-            taken
-                .iter()
-                .all(|&(c, d)| a >= d.saturating_add(look.gap) || c >= b.saturating_add(look.gap))
+        let clear = |taken: &[Taken], one: Taken| {
+            taken.iter().all(|other| {
+                one.x0 >= other.x1.saturating_add(other.right.max(one.left))
+                    || other.x0 >= one.x1.saturating_add(one.right.max(other.left))
+            })
         };
         let found = (0..lane.taken.len()).find_map(|row| {
             let taken = lane.taken.get(row)?;
@@ -634,24 +676,39 @@ fn placed(
         } else {
             row.saturating_add(high.saturating_sub(tall) >> 1)
         };
-        let (at, x) = match one.side {
-            Side::Inside => (At::Centre, rect.x0.midpoint(rect.x1)),
-            Side::Right => (At::Ink, rect.x1.saturating_add(one.off)),
-            Side::Left => (At::Right, rect.x0.saturating_sub(one.off)),
-        };
         let what = ItemRef::Chart(name.clone(), ChartPart::ItemLabel(*n));
         // Words claim their ink and no room about it: a gridline runs up to their bar, and in
         // whole pixels a claim of the whole inside would meet it.
         let parent = if one.side == Side::Inside { bar } else { 0 };
-        block(
-            &mut sheet,
-            sets,
-            &words,
-            (at, x, top),
-            one.color.text,
-            parent,
-            what,
-        );
+        match one.side {
+            Side::Inside => block(
+                &mut sheet,
+                sets,
+                &words,
+                (At::Centre, rect.x0.midpoint(rect.x1), top),
+                one.color.text,
+                parent,
+                what,
+            ),
+            Side::Right => block(
+                &mut sheet,
+                sets,
+                &words,
+                (At::Ink, rect.x1.saturating_add(one.off), top),
+                one.color.text,
+                parent,
+                what,
+            ),
+            Side::Left => block_right_ink(
+                &mut sheet,
+                sets,
+                &words,
+                (rect.x0.saturating_sub(one.off), top),
+                one.color.text,
+                parent,
+                what,
+            ),
+        }
     }
 
     for (n, lane) in lanes.iter_mut().enumerate() {
@@ -970,6 +1027,63 @@ fn no_room(figure: &Figure, timeline: &Timeline) -> Diagnostic {
     diagnostic
 }
 
+/// Measures `label`'s lines and checks whether they fit inside a bar `bar_width` wide. For a
+/// single-line span label that does not fit as written, first tries breaking it into two balanced
+/// lines inside the bar; keeps the original lines when it still does not fit.
+#[expect(
+    clippy::result_large_err,
+    reason = "a diagnostic is what a run returns"
+)]
+fn fit_label(
+    sheet: &Sheet<'_>,
+    label: &tympan_model::span::Located<String>,
+    style: &TextStyle,
+    point: bool,
+    bar_width: i32,
+    padding: i32,
+) -> Result<(Vec<Set>, i32, i32, i32, bool), Diagnostic> {
+    let measure = |text: &str| -> Result<(Vec<Set>, i32, i32, i32), Diagnostic> {
+        let sets = sheet.set_lines(text, style, &label.path, label.span)?;
+        let (mut wide, mut inked, mut high) = (0_i32, 0_i32, 0_i32);
+        for set in &sets {
+            wide = wide.max(set.width());
+            let ink = set.line.unfitted;
+            inked = inked.max(ink.x1.saturating_sub(ink.x0));
+            high = high.saturating_add(line_box(set, style));
+        }
+        Ok((sets, wide, inked, high))
+    };
+    let fits_in =
+        |inked: i32| !point && inked.saturating_add(padding.saturating_mul(2)) <= bar_width;
+    let (sets, wide, inked, high) = measure(&label.value)?;
+    if fits_in(inked) {
+        return Ok((sets, wide, inked, high, true));
+    }
+    if !point && !label.value.contains('\n') {
+        let mut line_width = |part: &str| {
+            let line = sheet.measure.shape(part, style).ok()?;
+            let ink = line.unfitted;
+            Some(ink.x1.saturating_sub(ink.x0))
+        };
+        if let Some(at) = breaks::balanced(&label.value, false, 1, &mut line_width)
+            .into_iter()
+            .next()
+            && let Some(&split) = at.first()
+            && let (Some(first), Some(second)) = (
+                label.value.get(..split),
+                label.value.get(split.saturating_add(1)..),
+            )
+        {
+            let broken = format!("{first}\n{second}");
+            let (broken_sets, broken_wide, broken_inked, broken_high) = measure(&broken)?;
+            if fits_in(broken_inked) {
+                return Ok((broken_sets, broken_wide, broken_inked, broken_high, true));
+            }
+        }
+    }
+    Ok((sets, wide, inked, high, false))
+}
+
 /// The lines of one text from `top` down, as one item held by `parent`.
 fn block(
     sheet: &mut Sheet<'_>,
@@ -980,13 +1094,49 @@ fn block(
     parent: usize,
     what: ItemRef,
 ) {
+    block_aligned(sheet, sets, style, top, color, parent, what, |set, y| {
+        origin(set, at, x, y)
+    });
+}
+
+/// Like [`block`], with each line's right ink edge flush at `right`.
+fn block_right_ink(
+    sheet: &mut Sheet<'_>,
+    sets: Vec<Set>,
+    style: &TextStyle,
+    (right, top): (i32, i32),
+    color: Rgb8,
+    parent: usize,
+    what: ItemRef,
+) {
+    block_aligned(sheet, sets, style, top, color, parent, what, |set, y| {
+        let ink = set.line.unfitted;
+        let left = right.saturating_sub(ink.x1.saturating_sub(ink.x0));
+        origin(set, At::Ink, left, y)
+    });
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a block is its text, style, vertical place, colour, parent, name and line origin"
+)]
+fn block_aligned(
+    sheet: &mut Sheet<'_>,
+    sets: Vec<Set>,
+    style: &TextStyle,
+    top: i32,
+    color: Rgb8,
+    parent: usize,
+    what: ItemRef,
+    place: impl Fn(&Set, i32) -> Point,
+) {
     let mut all: Option<Rect> = None;
     let mut set_down = Vec::new();
     let mut line = top;
     for set in sets {
         let y = line.saturating_add(baseline(&set, style));
         line = line.saturating_add(line_box(&set, style));
-        let origin = origin(&set, at, x, y);
+        let origin = place(&set, y);
         let ink = set.line.unfitted;
         if ink.x0 >= ink.x1 || ink.y0 >= ink.y1 {
             continue;

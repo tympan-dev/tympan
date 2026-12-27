@@ -817,3 +817,136 @@ fn an_arrows_head_keeps_off_its_own_line_when_snapped() {
         assert!(outcome.artifact.is_some(), "{width}: {:?}", said(&outcome));
     }
 }
+
+#[test]
+fn a_short_bar_breaks_its_label_into_two_balanced_lines_before_going_outside() {
+    // One day of ten is ~68 units wide: too narrow for "Sound check" on one line (~86), wide
+    // enough for "Sound\ncheck" (~41 plus padding).
+    let body = format!(
+        "{DAYS}spans = [\n  {{ lane = \"a\", label = \"Sound check\", from = \"2027-03-02\", to = \
+         \"2027-03-02\" }},\n  {{ lane = \"a\", label = \"Next\", from = \"2027-03-03\", to = \
+         \"2027-03-05\" }},\n]\n"
+    );
+    let outcome = checked(&body);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    let placed = placed(&body);
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let [bar, words] = parts(&placed, 0);
+    let [next, _] = parts(&placed, 1);
+    assert!(
+        words[0] >= bar[0] && words[2] <= bar[2] && words[1] >= bar[1] && words[3] <= bar[3],
+        "label should stay inside its bar on two lines: bar={bar:?} words={words:?}"
+    );
+    assert!(
+        bar[3] - bar[1] > kit.timeline.bar_height,
+        "bar should grow to hold two lines: {bar:?}"
+    );
+    let label_item = placed
+        .scene()
+        .items
+        .iter()
+        .enumerate()
+        .find(|(at, _)| {
+            matches!(
+                placed.items().get(*at),
+                Some(ItemRef::Chart(_, ChartPart::ItemLabel(0)))
+            )
+        })
+        .expect("label item")
+        .0;
+    let lines = placed
+        .drawing()
+        .ops
+        .iter()
+        .filter(|op| op.item == label_item && matches!(op.kind, OpKind::Glyphs { .. }))
+        .count();
+    assert_eq!(lines, 2, "broken into two lines");
+    // The next span shares the same row rather than being pushed down by outside words.
+    assert!(
+        next[1] < bar[3] && bar[1] < next[3],
+        "next bar should share the row: bar={bar:?} next={next:?}"
+    );
+}
+
+#[test]
+fn the_town_clock_short_bar_ties_its_outside_label_to_its_bar() {
+    let fixture = include_str!("fixtures/timeline-short-bar.toml");
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let outcome = run("clock.toml", fixture.as_bytes(), None, &options);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    assert!(said(&outcome).is_empty(), "{:?}", said(&outcome));
+    let figure = tympan_source::parse("clock.toml", fixture.as_bytes()).expect("parses");
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let fonts = tympan_text::Fonts::new(&kit.fonts);
+    let timeline = figure.timeline().expect("a timeline");
+    let placed = tympan_chart::place_timeline(&figure, timeline, &kit, &fonts).expect("placed");
+    let [cast, words] = parts(&placed, 0);
+    let [hang, _] = parts(&placed, 1);
+    let label_gap = kit.edge.label_gap;
+    assert!(words[0] > cast[2], "still outside the 50-unit bar");
+    assert!(
+        words[0] - cast[2] <= label_gap,
+        "tied within label_gap ({label_gap}): cast={cast:?} words={words:?}"
+    );
+    assert!(
+        hang[0] - words[2] >= 2 * label_gap,
+        "next bar at least twice label_gap from words: words={words:?} hang={hang:?}"
+    );
+}
+
+#[test]
+fn a_next_item_closer_than_twice_the_label_gap_to_outside_words_takes_another_row() {
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let label_gap = kit.edge.label_gap;
+    // On a 1..1000 numeric axis (~744 units), 1 unit is ~0.74 scene units, so we can place the
+    // second bar ~7 units after the first bar's outside label: past timeline.gap (6) yet under
+    // 2 * label_gap (8).
+    let body = "lanes = [\"a\"]\nx = { from = 1, to = 1000 }\nspans = [\n  \
+                { lane = \"a\", label = \"Cast the new bell\", from = 1, to = 60 },\n  \
+                { lane = \"a\", label = \"Hang it\", from = 225, to = 900 },\n]\n";
+    let outcome = checked(body);
+    assert!(outcome.report.ok(), "{:?}", said(&outcome));
+    let right_placed = placed(body);
+    let [cast, words] = parts(&right_placed, 0);
+    let [hang, _] = parts(&right_placed, 1);
+    assert!(words[0] > cast[2] && words[0] - cast[2] <= label_gap);
+    // Confirm the horizontal gap really lies in (timeline.gap, 2 * label_gap) before row split.
+    let gap_x = hang[0] - words[2];
+    assert!(
+        gap_x > kit.timeline.gap && gap_x < 2 * label_gap,
+        "expected gap between timeline.gap and 2*label_gap, got {gap_x} (words={words:?} hang={hang:?})"
+    );
+    assert!(
+        hang[1] >= cast[3],
+        "second bar must move to another row when closer than 2*label_gap: cast={cast:?} hang={hang:?}"
+    );
+
+    // Symmetrically, an outside label on the left end of a bar near the right edge of the axis
+    // sits within label_gap of its bar and pushes a close bar before it onto another row.
+    let left_body = "lanes = [\"a\"]\nx = { from = 1, to = 1000 }\nspans = [\n  \
+                     { lane = \"a\", label = \"Cast the new bell\", from = 940, to = 1000 },\n  \
+                     { lane = \"a\", label = \"Early\", from = 100, to = 775 },\n]\n";
+    let left_outcome = checked(left_body);
+    assert!(left_outcome.report.ok(), "{:?}", said(&left_outcome));
+    let left_placed = placed(left_body);
+    let [late, late_words] = parts(&left_placed, 0);
+    let [early, _] = parts(&left_placed, 1);
+    assert!(late_words[2] < late[0], "label goes left near right edge");
+    assert!(
+        late[0] - late_words[2] <= label_gap,
+        "left label tied within label_gap ({label_gap}): words={late_words:?} bar={late:?}"
+    );
+    let left_gap = late_words[0] - early[2];
+    assert!(
+        left_gap > kit.timeline.gap && left_gap < 2 * label_gap,
+        "expected left gap between timeline.gap and 2*label_gap, got {left_gap} (early={early:?} words={late_words:?})"
+    );
+    assert!(
+        early[1] >= late[3],
+        "preceding bar must move to another row when closer than 2*label_gap: late={late:?} early={early:?}"
+    );
+}

@@ -65,8 +65,12 @@ Any other key of a chart is refused. `label_offset` is for the name of a line on
 
 - **Rows.** Each item, in the order written, takes the first row of its lane where it and its
   words are clear. A long label beside a short bar can push the next item down a row.
-- **Words** stand inside their bar where they fit, else right of it, else left. They are never
-  cut, turned or shrunk. `\n` in a label breaks it into lines.
+- **Words** stand inside their bar where they fit; if a single-line label is too wide for a
+  short bar, Tympan first tries breaking it into two balanced lines inside the bar (growing the
+  bar's height to hold them), and only if it still does not fit sets it outside, right of the
+  bar else left. Outside words sit close to their own bar (at most the kit's label gap away)
+  and keep at least twice that gap from the next item on the row, pushing that item to another
+  row if needed. Words are never cut, turned or shrunk; `\n` in a label breaks it where you say.
 - **Arrows** run straight along a row, or bend from one lane into another, the long way round
   where the short one is taken. They pass through no bar and no words, and run along no rule.
 - **Names of lines and bands** stand above the lanes; where two would meet, one moves to the side

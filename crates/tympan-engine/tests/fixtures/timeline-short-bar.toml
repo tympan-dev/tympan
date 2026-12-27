@@ -1,0 +1,13 @@
+[figure]
+title = "Mending the town clock"
+
+[chart.clock]
+kind = "timeline"
+lanes = ["Smith", "Council"]
+spans = [
+  { id = "cast", lane = "Smith", label = "Cast the new bell", from = "2028-03-01", to = "2028-03-10" },
+  { id = "hang", lane = "Smith", label = "Hang it", from = "2028-04-03", to = "2028-06-30" },
+]
+points = [
+  { id = "vote", lane = "Council", label = "Vote", at = "2028-03-20" },
+]
