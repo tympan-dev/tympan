@@ -45,9 +45,27 @@ on Linux x86_64 only.
   kit sets `widths = [96, 128, 160, 208, 272]` on `[box.plain]`, `[box.cylinder]` and
   `[box.document]` ([#389](https://github.com/tympan-dev/tympan/issues/389),
   [sizes and shapes](docs/rfcs/2026-12-27-sizes-and-shapes.md)).
+- Faint borders, routes and chart lines warning and report (`W026` `faint-line`,
+  [#369](https://github.com/tympan-dev/tympan/issues/369),
+  [#393](https://github.com/tympan-dev/tympan/issues/393)):
+  - `tympan check` warns with `W026` when a drawn border, route, arrowhead, chart series line or
+    reference line falls below APCA `Lc 30` against what is painted behind it (excluding `panel`
+    container rims, chart gridlines and sequence frames).
+  - `report.contrast[i]` gains optional `lines` (`ratio`, `needs`, `id`) computed by the same
+    function as `W026`, and `--format text` prints it beside the text contrast measures.
+  - `tympan kit check` reports faint kit role lines as `W026` and deduplicates specimen `W026`
+    findings for the same colour pair.
 
 ### Changed
 
+- Perceptual contrast evaluation in `tympan check`, `tympan kit check`, heatmap cells, timeline
+  arrows and derived solid fills now uses deterministic integer/LUT APCA-W3 `|L^c|` against
+  continuous size-and-weight thresholds for text (`W002`) and `Lc 30` for non-text lines (`W026`)
+  instead of WCAG 2.1 ratios; `report.contrast` reports `|L^c|` values and `--format text` formats
+  them as `Lc N` ([#393](https://github.com/tympan-dev/tympan/issues/393),
+  [#369](https://github.com/tympan-dev/tympan/issues/369),
+  [the look](docs/rfcs/2026-12-27-the-look.md)). Built-in kit `muted`, dark `text` and dark `solid`
+  colours were adjusted where needed to clear APCA in both themes.
 - `W022` (`duplicate-edge`) is now promoted to blocking (`promoted = "0.6.0"`, `blocks = true`):
   an unexcused duplicate edge sets `ok = false` with exit status 1 and writes no artifact; its
   tried fix removes the duplicate edge, or an `[[allow]]` with `max` excuses it

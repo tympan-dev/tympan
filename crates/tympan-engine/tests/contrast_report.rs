@@ -14,6 +14,8 @@ impl KitFiles for Kit {
 
 const DUSK: Kit = Kit(include_bytes!("fixtures/accept/dusk/kit.toml"));
 const FAINT: &str = include_str!("fixtures/accept/w002.toml");
+const FAINT_LINE_KIT: Kit = Kit(include_bytes!("fixtures/accept/faint-line/kit.toml"));
+const FAINT_LINE: &str = include_str!("fixtures/accept/w026.toml");
 
 fn made(source: &str, kit: Option<&dyn KitFiles>, theme: &str, want: Want) -> Outcome {
     let options = Options {
@@ -36,6 +38,14 @@ const SHELF: &str = "[figure]\nareas = \"desk shelf\"\n[box.desk]\nlabel = \"Des
                      [box.shelf]\nlabel = \"Shelf\"\n[[edge]]\nfrom = \"desk\"\nto = \
                      \"shelf\"\nlabel = \"returns\"\n";
 
+fn format_lc(tenths: u32) -> String {
+    if tenths.is_multiple_of(10) {
+        (tenths / 10).to_string()
+    } else {
+        format!("{}.{}", tenths / 10, tenths % 10)
+    }
+}
+
 #[test]
 fn a_figure_that_passes_says_each_measure_it_has_and_no_other() {
     let report = made(SHELF, None, "", Want::ReportOnly).report;
@@ -45,9 +55,17 @@ fn a_figure_that_passes_says_each_measure_it_has_and_no_other() {
     for contrast in report.contrast() {
         let fill = contrast.text_on_fill.as_ref().unwrap();
         let paper = contrast.text_on_paper.as_ref().unwrap();
-        assert_eq!((fill.id.as_str(), fill.needs.0), ("desk.label", 450));
-        assert_eq!(paper.id, "desk>shelf.label");
-        assert!(fill.ratio.0 >= 450 && paper.ratio.0 >= 450);
+        let lines = contrast.lines.as_ref().unwrap();
+        // `box` is 17px 600 -> APCA threshold 57.5 (575); `edge` is 14px 500 -> 65 (650);
+        // lines need APCA_NON_TEXT = 30 (300).
+        assert_eq!((fill.id.as_str(), fill.needs.0), ("desk.label", 575));
+        assert_eq!(
+            (paper.id.as_str(), paper.needs.0),
+            ("desk>shelf.label", 650)
+        );
+        assert_eq!(lines.needs.0, 300);
+        assert!(fill.ratio.0 >= fill.needs.0 && paper.ratio.0 >= paper.needs.0);
+        assert!(lines.ratio.0 >= lines.needs.0);
         assert!(contrast.paper_on_solid.is_none());
     }
 }
@@ -62,16 +80,96 @@ fn a_faint_text_is_reported_at_the_ratio_its_warning_says() {
     assert_eq!(warning.code(), Code::W002, "{report:?}");
     let nearest = report.contrast()[0].text_on_fill.as_ref().unwrap();
     assert!(nearest.ratio.0 < nearest.needs.0);
-    let said = format!(
-        "a contrast of {}.{:02} to 1",
-        nearest.ratio.0 / 100,
-        nearest.ratio.0 % 100
-    );
+    let said = format!("a contrast of Lc {}", format_lc(nearest.ratio.0));
     assert!(
         warning.message.contains(&said),
         "{said}: {}",
         warning.message
     );
+}
+
+#[test]
+fn a_faint_border_and_route_are_w026_matching_reported_lines_contrast() {
+    let source = "[figure]\nkit = \"faint-line\"\nareas = \"a b\"\n\
+                  [box.a]\nlabel = \"Harbour\"\ncolor = \"blue\"\n\
+                  [box.b]\nlabel = \"Pier\"\n\
+                  [[edge]]\nfrom = \"a\"\nto = \"b\"\ncolor = \"blue\"\n";
+    for theme in ["dark", "light"] {
+        let report = made(source, Some(&FAINT_LINE_KIT), theme, Want::ReportOnly).report;
+        assert!(report.ok(), "{theme}: {report:?}");
+        let w026: Vec<_> = report
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code() == Code::W026)
+            .collect();
+        assert_eq!(w026.len(), 1, "{theme}: {report:?}");
+        let warning = w026[0];
+        let dark = report
+            .contrast()
+            .iter()
+            .find(|c| c.theme == "dark")
+            .unwrap();
+        let nearest = dark.lines.as_ref().unwrap();
+        assert_eq!(nearest.needs.0, 300);
+        assert!(nearest.ratio.0 < nearest.needs.0, "{nearest:?}");
+        let said = format!("a contrast of Lc {}", format_lc(nearest.ratio.0));
+        assert!(
+            warning.message.contains(&said),
+            "{said}: {}",
+            warning.message
+        );
+        assert!(warning.message.contains("in the dark theme"), "{warning:?}");
+    }
+
+    // A faint route alone (between uncoloured boxes) also emits W026 naming the edge.
+    let route_only = "[figure]\nkit = \"faint-line\"\nareas = \"a b\"\n\
+                      [box.a]\nlabel = \"Harbour\"\n\
+                      [box.b]\nlabel = \"Pier\"\n\
+                      [[edge]]\nfrom = \"a\"\nto = \"b\"\ncolor = \"blue\"\n";
+    let report = made(route_only, Some(&FAINT_LINE_KIT), "light", Want::ReportOnly).report;
+    assert!(report.ok(), "{report:?}");
+    let w026: Vec<_> = report
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code() == Code::W026)
+        .collect();
+    assert_eq!(w026.len(), 1, "{report:?}");
+    assert_eq!(w026[0].subjects[0].id.as_deref(), Some("a>b"));
+    let dark = report
+        .contrast()
+        .iter()
+        .find(|c| c.theme == "dark")
+        .unwrap();
+    let nearest = dark.lines.as_ref().unwrap();
+    assert_eq!(nearest.id, "a>b");
+    assert!(nearest.ratio.0 < nearest.needs.0);
+
+    // Accepting W026 on the faint-line fixture excuses it in every theme.
+    for theme in ["light", "dark"] {
+        let report = made(FAINT_LINE, Some(&FAINT_LINE_KIT), theme, Want::ReportOnly).report;
+        assert!(
+            report.ok() && report.diagnostics().is_empty(),
+            "{theme}: {report:?}"
+        );
+        assert_eq!(report.excused().len(), 1);
+        assert_eq!(report.excused()[0].finding.code(), Code::W026);
+    }
+}
+
+#[test]
+fn container_panel_rims_and_chart_gridlines_do_not_trigger_w026() {
+    let container = "[figure]\nareas = \"site\"\n\
+                     [box.site]\nlabel = \"Site\"\nareas = \"a b\"\n\
+                     [box.a]\nlabel = \"Tank\"\n\
+                     [box.b]\nlabel = \"Pump\"\n\
+                     [[edge]]\nfrom = \"a\"\nto = \"b\"\n";
+    let report = made(container, None, "", Want::ReportOnly).report;
+    assert!(report.ok() && report.diagnostics().is_empty(), "{report:?}");
+    for contrast in report.contrast() {
+        let lines = contrast.lines.as_ref().unwrap();
+        assert_ne!(lines.id, "site", "panel container rim must not be measured");
+        assert!(lines.ratio.0 >= lines.needs.0);
+    }
 }
 
 #[test]

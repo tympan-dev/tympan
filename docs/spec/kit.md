@@ -368,15 +368,17 @@ file it edits.
 
 ## `tympan kit check DIR`
 
-Reads a kit alone and reports, in `tympan.report/v1`, every fault of it, and as W002 every colour
-that reads too faintly, in every theme:
+Reads a kit alone and reports, in `tympan.report/v1`, every fault of it, as W002 every text colour
+that reads too faintly and as W026 every line colour that reads too faintly, in every theme, by
+APCA-W3 `|L^c|`:
 
 | Measured | Needs |
 |---|---|
-| `ink`, and each role's `text`, on paper; each role's `text` on its `fill` | 4.5 to 1; 3 where the `box` size is 24 or more |
-| `muted` on paper | 4.5 to 1 |
-| Paper on each role's `solid` | as text |
-| Each role's `line` on paper | 3 to 1; `panel`, which draws gridlines, is not measured |
+| `ink` on paper; each role's `text` on its `fill` | APCA threshold for `box` size and weight |
+| `muted` on paper | APCA threshold for `note` size and weight |
+| Each role's `text` on paper | APCA threshold for `edge` size and weight |
+| Paper on each role's `solid` | APCA threshold for `box` size and weight, at least `Lc 60` |
+| Each role's `line` on paper (W026) | `Lc 30`; `panel`, which draws gridlines and container rims, is not measured |
 
 It also draws a specimen: a figure with a box in every colour, every box style, border, text role
 and symbol, a container, a table, and an edge in every edge style, checked like any figure. With

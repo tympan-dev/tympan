@@ -4,7 +4,7 @@
 //! form, so that a plain plan looks plain and the same plan gives the same arrows.
 
 use tympan_kernel::{Edge, Item, Role};
-use tympan_model::contrast::ratio;
+use tympan_model::contrast::{APCA_NON_TEXT, apca_lc};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Op, OpKind, bends};
 use tympan_model::figure::Figure;
@@ -39,8 +39,8 @@ const CLOSE: i32 = 2 * U;
 /// a unit there: more than two units apart stays apart. Along the last leg the head and the
 /// last corner are rounded together and need less.
 const OWN: i32 = 2 * U + 1;
-/// What a line needs against the paper, in hundredths of a ratio to 1.
-const LINE_CONTRAST: u64 = 300;
+/// What a line needs against the paper, in tenths of APCA `|L^c|`.
+const LINE_CONTRAST: u32 = APCA_NON_TEXT;
 /// The most corners an arrow turns and is still followed at a glance.
 const MANY: usize = 4;
 /// The head of an edge that states none.
@@ -407,7 +407,7 @@ fn rounds(path: &[Point], shape: Shape) -> Vec<Rect> {
 fn legible(paper: Rgb8, line: Rgb8) -> Rgb8 {
     (70..100)
         .map(|percent| mix(paper, line, percent))
-        .find(|&color| ratio(color, paper) >= LINE_CONTRAST)
+        .find(|&color| apca_lc(color, paper).unsigned_abs() >= LINE_CONTRAST)
         .unwrap_or(line)
 }
 

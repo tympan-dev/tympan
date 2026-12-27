@@ -769,8 +769,12 @@ fn an_arrow_stands_against_the_paper_as_a_line_must() {
             });
             colors.next().expect("an arrow")
         };
-        let stands = tympan_model::contrast::ratio(drawn(&built_in), built_in.paper);
-        assert!(stands >= 300, "{theme}: {stands}");
+        let stands =
+            tympan_model::contrast::apca_lc(drawn(&built_in), built_in.paper).unsigned_abs();
+        assert!(
+            stands >= tympan_model::contrast::APCA_NON_TEXT,
+            "{theme}: {stands}"
+        );
         // Where no mix of a line with the paper stands, the line is drawn as the kit gives it.
         assert_eq!(drawn(&pale), pale.neutral.line, "{theme}");
     }

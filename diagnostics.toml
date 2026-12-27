@@ -514,3 +514,8 @@ description = "A leaf box in a diagram with edges has no line joining it or any 
 slug = "crowded-side"
 severity = "warning"
 description = "A side of a box is crowded: two line ends lie closer than 12 units apart, an incoming line stands next to an outgoing one that is not its reciprocal pair, or more than three ends meet the side. Move a box, route an edge to another side, or set ports so ends stay well spaced and grouped by direction."
+
+[W026]
+slug = "faint-line"
+severity = "warning"
+description = "A border, route or chart line has too little contrast against what is painted behind it in the named theme. All kit themes are checked. Choose another colour role or change the line colour of that theme."

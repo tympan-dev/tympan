@@ -22,13 +22,14 @@ impl Review {
         &mut self,
         figure: &Figure,
         placed: &Placed,
+        kit: &Kit,
         theme: &str,
         want: Want,
         found: &mut Vec<Diagnostic>,
     ) -> Vec<Diagnostic> {
         self.contrast
-            .push(contrast::measured(figure, placed, theme));
-        found.extend(contrast::findings(figure, placed, theme));
+            .push(contrast::measured(figure, placed, kit, theme));
+        found.extend(contrast::findings(figure, placed, kit, theme));
         let Some(grid) = want.grid(figure, placed) else {
             return Vec::new();
         };
@@ -94,7 +95,7 @@ pub(super) fn review(
     // On a geometry failure we still need to know which themes have the fault. No
     // drawing is snapped and no contrast is reported until the selected scene is sound.
     if let Some(placed) = placed {
-        review.errors = review.inspect(figure, placed, &kit.theme, want, found);
+        review.errors = review.inspect(figure, placed, kit, &kit.theme, want, found);
     }
     let mut failures: Vec<(&str, Vec<Diagnostic>)> = Vec::new();
     for theme in kit.themes.iter().filter(|t| **t != kit.theme) {
@@ -116,7 +117,7 @@ pub(super) fn review(
                 .all(|d| d.severity() != Severity::Error)
         {
             colors::add_alike(found, checked.found, theme);
-            review.inspect(figure, placed, theme, want, found)
+            review.inspect(figure, placed, &other, theme, want, found)
         } else {
             checked.found.retain(|d| d.severity() == Severity::Error);
             checked.found

@@ -46,8 +46,8 @@ people = [310, 340, nan, 1200, 660]
 ```console
 $ tympan check chart.toml --before before.toml --format text
 chart.toml: ok, 0 error(s), 0 warning(s), canvas 830 x 488
-contrast, light: text on the paper 6.03 to 1 at the least ('visits.subtitle'; needs 4.5)
-contrast, dark: text on the paper 7.98 to 1 at the least ('visits.subtitle'; needs 4.5)
+contrast, light: text on the paper Lc 87.5 at the least ('visits.subtitle'; needs Lc 75), lines Lc 43.9 ('visits.series[0]'; needs Lc 30)
+contrast, dark: text on the paper Lc 80.4 at the least ('visits.subtitle'; needs Lc 75), lines Lc 52.1 ('visits.line[0]'; needs Lc 30)
 reading:
   line chart; series: Visitors; x: Jan 2026 to May 2026; y: 0 to 1,200
 

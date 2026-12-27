@@ -32,8 +32,8 @@ use crate::apart;
 /// The least `OKLab` separation (in tenths of a hundredth) between neighbouring ramp steps.
 pub const MIN_STEP_APART: u32 = 80;
 
-/// Minimum WCAG contrast ratio (in hundredths) for normal text inside cells (4.5:1).
-const TEXT_CONTRAST: u64 = 450;
+/// Minimum APCA `|L^c|` (in tenths) for cell value text (`14px` semibold).
+const TEXT_CONTRAST: u32 = contrast::APCA_BODY;
 
 /// Kernel box clearance for cell grids: 1 scene unit (cells are spaced by >= 2 units).
 const CELL_CLEARANCE: i32 = U;
@@ -88,15 +88,19 @@ impl Palette {
         contrast::ratio(self.paper, WHITE) > contrast::ratio(self.paper, BLACK)
     }
 
-    fn best_text_contrast(self, fill: Rgb8) -> u64 {
-        contrast::ratio(self.ink, fill).max(contrast::ratio(self.paper, fill))
+    fn best_text_contrast(self, fill: Rgb8) -> u32 {
+        contrast::apca_lc(self.ink, fill)
+            .unsigned_abs()
+            .max(contrast::apca_lc(self.paper, fill).unsigned_abs())
     }
 }
 
-/// Picks `kit.ink` or `kit.paper`, whichever has higher WCAG contrast against `fill`.
+/// Picks `kit.ink` or `kit.paper`, whichever has higher APCA contrast against `fill`.
 #[must_use]
 pub fn pick_text_color(kit: &Kit, fill: Rgb8) -> Rgb8 {
-    if contrast::ratio(kit.ink, fill) >= contrast::ratio(kit.paper, fill) {
+    if contrast::apca_lc(kit.ink, fill).unsigned_abs()
+        >= contrast::apca_lc(kit.paper, fill).unsigned_abs()
+    {
         kit.ink
     } else {
         kit.paper
@@ -163,7 +167,7 @@ fn index_at(arc: &[u64], target: u64) -> usize {
 }
 
 /// Nudges any sampled step out of the luminance dead zone where neither `ink` nor `paper` clears
-/// `TEXT_CONTRAST` (4.5:1), keeping step order and perceptual separation intact.
+/// `TEXT_CONTRAST` (APCA `|L^c| >= 60`), keeping step order and perceptual separation intact.
 fn clear_dead_zone(palette: Palette, samples: &[Rgb8], indices: &mut [usize]) {
     let last = samples.len().saturating_sub(1);
     let count = indices.len();
@@ -193,7 +197,7 @@ fn clear_dead_zone(palette: Palette, samples: &[Rgb8], indices: &mut [usize]) {
             clear_prev && clear_next
         };
         let mut best: Option<usize> = None;
-        for delta in 1..=36_usize {
+        for delta in 1..=60_usize {
             let down_ok = cur.checked_sub(delta).filter(|&i| ok(i));
             let up_ok = cur.checked_add(delta).filter(|&i| i <= last && ok(i));
             if let Some(found) = down_ok.or(up_ok) {
@@ -204,6 +208,55 @@ fn clear_dead_zone(palette: Palette, samples: &[Rgb8], indices: &mut [usize]) {
         if let (Some(found), Some(slot)) = (best, indices.get_mut(k)) {
             *slot = found;
         }
+    }
+    // If a wide dead zone blocked local nudging (e.g., two adjacent steps both inside it),
+    // maximize the minimum pairwise OKLab separation across the legible subset of `samples`.
+    let still_dead = indices.iter().any(|&i| {
+        samples
+            .get(i)
+            .is_some_and(|&c| palette.best_text_contrast(c) < TEXT_CONTRAST)
+    });
+    if !still_dead || count < 2 {
+        return;
+    }
+    let legible: Vec<usize> = samples
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &c)| (palette.best_text_contrast(c) >= TEXT_CONTRAST).then_some(i))
+        .collect();
+    if legible.len() < count {
+        return;
+    }
+    let pick = |min_gap: u64| -> Option<Vec<usize>> {
+        let first = *legible.first()?;
+        let mut chosen = Vec::with_capacity(count);
+        chosen.push(first);
+        let mut prev = samples.get(first).copied()?;
+        for &idx in legible.iter().skip(1) {
+            if chosen.len() == count {
+                break;
+            }
+            let cur = samples.get(idx).copied()?;
+            if apart::millionths(prev, cur) >= min_gap {
+                chosen.push(idx);
+                prev = cur;
+            }
+        }
+        (chosen.len() == count).then_some(chosen)
+    };
+    let (mut lo, mut hi) = (0_u64, 1_000_000_u64);
+    let mut best = pick(0).unwrap_or_default();
+    while lo < hi {
+        let mid = lo.saturating_add(hi.saturating_sub(lo).saturating_add(1) >> 1);
+        if let Some(found) = pick(mid) {
+            best = found;
+            lo = mid;
+        } else {
+            hi = mid.saturating_sub(1);
+        }
+    }
+    for (slot, idx) in indices.iter_mut().zip(best) {
+        *slot = idx;
     }
 }
 

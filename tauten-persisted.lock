@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "3301c9148362954b",
+        "item:crates/tympan-model/src/diag.rs": "84a0d8b332d66e70",
         "item:crates/tympan-model/src/span.rs": "bfe1a978da689148"
       },
       "history": [
@@ -547,6 +547,17 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "New diagnostic codes T007 (unpaired-backtick) and T008 (no-italic-font) only; no field or key of the report changed (#87)."
+        },
+        {
+          "disposition": "rewritten",
+          "to": "a0c590faf8afdbf1",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Contrast reports APCA |Lc| in tenths (Ratio) and gains optional lines field; added warning code W026 (faint-line) (#369, #393). Reports are written afresh and never read back.",
+          "evidence": [
+            "schema/report-v1.json"
+          ]
         }
       ]
     }

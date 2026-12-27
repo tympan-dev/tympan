@@ -73,8 +73,8 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 ```console
 $ tympan check figure.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 816 x 281
-contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
-contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.72 to 1 ('intake>proof.label'; needs 4.5)
+contrast, light: text on a fill Lc 79.4 at the least ('intake.note'; needs Lc 75), text on the paper Lc 93.4 ('intake>proof.label'; needs Lc 65), lines Lc 56.3 ('paper'; needs Lc 30)
+contrast, dark: text on a fill Lc 78.1 at the least ('intake.note'; needs Lc 75), text on the paper Lc 79.5 ('intake>proof.label'; needs Lc 65), lines Lc 41.5 ('press'; needs Lc 30)
 reading:
   row 1, left to right: Orders, Proof, Press, Dispatch
   row 2: Paper, under Press
@@ -96,7 +96,7 @@ Exit 0: passed. 1: findings (X002: try the width named). 2: unusable input. A fa
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
 a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math without
 its key (W013), small type including headings and table keys (W014), a bar value left out (W015), Unix times (W016), a line off a
-box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020), a timeline arrow with too many turns (W021), a duplicate edge (W022).
+box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020), a timeline arrow with too many turns (W021), a duplicate edge (W022), faint lines (W026).
 
 ## Choosing an arrangement
 
@@ -135,8 +135,8 @@ label = "signed off by the client"
 ```console
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 904 x 281
-contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
-contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.72 to 1 ('intake>proof.label'; needs 4.5)
+contrast, light: text on a fill Lc 79.4 at the least ('intake.note'; needs Lc 75), text on the paper Lc 93.4 ('intake>proof.label'; needs Lc 65), lines Lc 56.3 ('paper'; needs Lc 30)
+contrast, dark: text on a fill Lc 78.1 at the least ('intake.note'; needs Lc 75), text on the paper Lc 79.5 ('intake>proof.label'; needs Lc 65), lines Lc 41.5 ('press'; needs Lc 30)
 reading:
   row 1, left to right: Orders, Proof, Press, Dispatch
   row 2: Paper, under Press
@@ -179,8 +179,8 @@ label = "signed off\nby the client"
 ```console
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 816 x 281
-contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
-contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.72 to 1 ('intake>proof.label'; needs 4.5)
+contrast, light: text on a fill Lc 79.4 at the least ('intake.note'; needs Lc 75), text on the paper Lc 93.4 ('intake>proof.label'; needs Lc 65), lines Lc 56.3 ('paper'; needs Lc 30)
+contrast, dark: text on a fill Lc 78.1 at the least ('intake.note'; needs Lc 75), text on the paper Lc 79.5 ('intake>proof.label'; needs Lc 65), lines Lc 41.5 ('press'; needs Lc 30)
 reading:
   row 1, left to right: Orders, Proof, Press, Dispatch
   row 2: Paper, under Press

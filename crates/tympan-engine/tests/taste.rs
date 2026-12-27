@@ -176,7 +176,7 @@ impl KitFiles for Pale {
             return Some(bytes);
         }
         let text = String::from_utf8(bytes).ok()?;
-        let quiet = "muted = \"oklch(0.50 0.035 265)\"";
+        let quiet = "muted = \"oklch(0.435 0.035 265)\"";
         assert!(text.contains(quiet));
         Some(
             text.replacen(quiet, "muted = \"oklch(0.75 0.035 265)\"", 1)

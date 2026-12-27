@@ -242,6 +242,7 @@ codes! {
     W023 = Taste 23 "Two boxes carry the same words.";
     W024 = Taste 24 "A leaf box has no edge joining it or any container around it.";
     W025 = Taste 25 "A side of a box is crowded by its line ends.";
+    W026 = Taste 26 "Faint line.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -328,6 +329,7 @@ impl Code {
             23 => (1, "the box with repeated words"),
             24 => (1, "the box with no edges"),
             25 => (1, "the box side, such as `hub.s`"),
+            26 => (1, "the box, edge or line that is faint"),
             _ => return None,
         })
     }
@@ -1683,34 +1685,34 @@ pub struct ColorMove {
     pub theme: String,
 }
 
-/// A contrast ratio to 1, in hundredths.
+/// Perceptual contrast `|L^c|` (APCA-W3), in tenths.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Ratio(pub u32);
 
 impl Serialize for Ratio {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         // The divisor is a positive constant, so neither operation can fail or saturate.
-        if self.0.checked_rem(100) == Some(0) {
-            serializer.serialize_u32(self.0.saturating_div(100))
+        if self.0.checked_rem(10) == Some(0) {
+            serializer.serialize_u32(self.0.saturating_div(10))
         } else {
-            serializer.serialize_f64(f64::from(self.0) / 100.0)
+            serializer.serialize_f64(f64::from(self.0) / 10.0)
         }
     }
 }
 
-/// The text of one measure that is nearest to being too faint.
+/// The text or line of one measure that is nearest to being too faint.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct Nearest {
-    /// Its contrast, rounded down.
+    /// Its perceptual contrast `|L^c|`, truncated toward zero.
     pub ratio: Ratio,
-    /// What text of its size needs.
+    /// What text of its size and weight, or a line, needs.
     pub needs: Ratio,
     /// The item it is.
     pub id: String,
 }
 
-/// The contrast measured on a figure's text in one theme, by the measures W002 decides. A
-/// measure the figure has no text for is left out.
+/// The contrast measured on a figure's text and lines in one theme, by the measures W002 and
+/// W026 decide. A measure the figure has nothing for is left out.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize)]
 pub struct Contrast {
     /// The theme.
@@ -1724,6 +1726,9 @@ pub struct Contrast {
     /// Text of the paper's colour on a solid.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paper_on_solid: Option<Nearest>,
+    /// Borders, routes and chart lines against what is painted behind them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lines: Option<Nearest>,
 }
 
 /// The `changes` of a report: left out unless a comparison was asked for, and `null` when the

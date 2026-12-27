@@ -74,7 +74,7 @@ values and that each index row agrees with its file.
 | [Ports assigned per side: whole-side matching, separated directions and paired reciprocals](2026-12-27-ports-per-side.md) | 2026-12-27 | accepted | not-started | [#390](https://github.com/tympan-dev/tympan/issues/390) |
 | [Global constraint-based placement and symmetric alignment across containers](2026-12-27-alignment-by-relation.md) | 2026-12-27 | accepted | not-started | [#391](https://github.com/tympan-dev/tympan/issues/391) |
 | [Reading rules: measured first, blocking by promotion](2026-12-27-reading-rules.md) | 2026-12-27 | accepted | partial | [#392](https://github.com/tympan-dev/tympan/issues/392) |
-| [Editorial look: 830px type scale, unified typeface, APCA colour, linear rendering and hierarchy](2026-12-27-the-look.md) | 2026-12-27 | accepted | not-started | [#393](https://github.com/tympan-dev/tympan/issues/393) |
+| [Editorial look: 830px type scale, unified typeface, APCA colour, linear rendering and hierarchy](2026-12-27-the-look.md) | 2026-12-27 | accepted | in-progress | [#393](https://github.com/tympan-dev/tympan/issues/393) |
 | [Settled collision rules in the kernel: own-route heads, snapped merges and strokes on boxes](2026-12-27-settled-rules-in-the-kernel.md) | 2026-12-27 | accepted | not-started | [#394](https://github.com/tympan-dev/tympan/issues/394) |
 | [tympan arrange: the grid is searched for, then written down](2026-12-27-arrange.md) | 2026-12-27 | accepted | not-started | [#42](https://github.com/tympan-dev/tympan/issues/42) |
 | [Cells in a grid: heat maps, calendars and waffle charts](2026-12-27-cells-in-a-grid.md) | 2026-12-27 | accepted | complete | [#331](https://github.com/tympan-dev/tympan/issues/331) |

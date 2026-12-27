@@ -1,0 +1,5 @@
+kit = 1
+name = "faint-line"
+extends = "tympan"
+[theme.dark.color.blue]
+line = "#1a2236"

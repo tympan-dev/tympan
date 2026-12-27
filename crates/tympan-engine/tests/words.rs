@@ -135,7 +135,7 @@ fn its_lines_are_flush_with_the_side_it_is_aligned_to() {
 
 #[test]
 fn it_is_in_ink_and_muted_or_in_its_colour() {
-    for (theme, ink, muted) in [("light", "#171e35", "#596378"), ("dark", "#", "#")] {
+    for (theme, ink, muted) in [("light", "#171e35", "#485165"), ("dark", "#", "#")] {
         let colors = |keys: &str| {
             let step = step(&beside(&format!("{LINES}note = \"b\"\n{keys}")), theme);
             let color = |n: usize| step["text"][n]["color"].as_str().unwrap().to_owned();

@@ -7,7 +7,7 @@ use tympan_engine::fixes::apply;
 use tympan_engine::{Bare, KitFiles, Options, Report, Want, run};
 
 /// Each code with a figure whose one warning of that code is excused.
-const ACCEPTED: [(&str, &str); 30] = [
+const ACCEPTED: [(&str, &str); 31] = [
     ("W001", include_str!("fixtures/accept/w001.toml")),
     ("W002", include_str!("fixtures/accept/w002.toml")),
     ("W003", include_str!("fixtures/accept/w003.toml")),
@@ -38,6 +38,7 @@ const ACCEPTED: [(&str, &str); 30] = [
     ("W023", include_str!("fixtures/accept/w023.toml")),
     ("W024", include_str!("fixtures/accept/w024.toml")),
     ("W025", include_str!("fixtures/accept/w025.toml")),
+    ("W026", include_str!("fixtures/accept/w026.toml")),
 ];
 
 /// The kit `w002.toml` names: the built-in one with a text too faint in its dark theme.
@@ -53,11 +54,20 @@ fn faint() -> Faint {
     Faint(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/accept/faint"))
 }
 
+fn faint_line() -> Faint {
+    Faint(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/accept/faint-line"))
+}
+
 fn report(source: &str, theme: &str, want: Want) -> Report {
     let kit = faint();
-    let kit = source
-        .contains("kit = \"faint\"")
-        .then_some(&kit as &dyn KitFiles);
+    let line_kit = faint_line();
+    let kit: Option<&dyn KitFiles> = if source.contains("kit = \"faint-line\"") {
+        Some(&line_kit)
+    } else if source.contains("kit = \"faint\"") {
+        Some(&kit)
+    } else {
+        None
+    };
     let options = Options {
         theme,
         want,
@@ -95,7 +105,11 @@ fn without_allow(source: &str) -> &str {
 
 /// The theme a fixture's warning arises in.
 fn theme_of(code: &str) -> &'static str {
-    if code == "W002" { "dark" } else { "" }
+    if matches!(code, "W002" | "W026") {
+        "dark"
+    } else {
+        ""
+    }
 }
 
 #[test]

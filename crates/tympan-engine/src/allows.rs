@@ -189,7 +189,7 @@ pub(crate) fn excuse_warnings(
         });
         false
     });
-    let of_colour = [Code::W002, Code::W008, Code::W011];
+    let of_colour = [Code::W002, Code::W008, Code::W011, Code::W026];
     if unused.iter().any(|a| of_colour.contains(&a.code.value)) {
         let more = elsewhere();
         unused.retain(|allow| !more.iter().any(|d| allow.names(d)));

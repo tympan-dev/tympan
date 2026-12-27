@@ -1163,7 +1163,7 @@ fn drawn_in(
             .into_iter()
             .map(|(name, _)| name.clone())
             .collect(),
-        faint: contrast::findings(figure, placed, theme).len(),
+        faint: contrast::findings(figure, placed, &kit, theme).len(),
         canvas: Some(canvas_of(placed)),
     })
 }

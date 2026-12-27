@@ -166,9 +166,37 @@ fn away(tone: Rgb8, paper: Rgb8, least: f64) -> Rgb8 {
     moved
 }
 
-/// An area that holds text in the colour of the paper, made from a line.
+/// Minimum APCA `|L^c|` (in tenths) for `paper` text on a derived `solid` fill (clears both
+/// `APCA_BODY` = 60 and `14px` medium stacked-bar labels = 65).
+const SOLID_APCA: u32 = 650;
+
+/// An area that holds text in the colour of the paper, made from a line: moved away from
+/// `paper` in lightness only as far as it needs for `paper` text to clear both APCA
+/// `SOLID_APCA` (`|L^c| >= 65`) and WCAG `4.5:1`.
 pub(crate) fn solid(line: Rgb8, paper: Rgb8) -> Rgb8 {
-    away(line, paper, SOLID_CONTRAST)
+    let lch = from_rgb(line);
+    let black = Rgb8 { r: 0, g: 0, b: 0 };
+    let white = Rgb8 {
+        r: 255,
+        g: 255,
+        b: 255,
+    };
+    let step = if contrast(paper, black) >= contrast(paper, white) {
+        -0.005
+    } else {
+        0.005
+    };
+    let mut moved = line;
+    for n in 1..=SOLID_STEPS {
+        if apca_lc(paper, moved).unsigned_abs() >= SOLID_APCA
+            && contrast(paper, moved) >= SOLID_CONTRAST
+        {
+            break;
+        }
+        let l = (lch.l + step * f64::from(n)).clamp(0.0, 1.0);
+        moved = to_rgb(Oklch { l, ..lch });
+    }
+    moved
 }
 
 /// Maximum warm hue shift (in degrees, negative = warmer toward terracotta/red) applied to

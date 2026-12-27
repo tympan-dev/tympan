@@ -7,8 +7,9 @@ use tympan_engine::report::{build, encode};
 use tympan_model::diag::Bounds;
 use tympan_model::diag::KitInfo;
 use tympan_model::diag::{
-    Artifact, Code, Diagnostic, Edit, EditOp, Fix, Format, Geometry, LeftOut, NoPaper,
-    PlacedBorder, PlacedGrid, PlacedItem, PlacedRoute, RunInfo, Severity, Size, Units,
+    Artifact, Code, Contrast, Diagnostic, Edit, EditOp, Fix, Format, Geometry, LeftOut, Nearest,
+    NoPaper, PlacedBorder, PlacedGrid, PlacedItem, PlacedRoute, Ratio, RunInfo, Severity, Size,
+    Units,
 };
 use tympan_model::span::Span;
 
@@ -58,6 +59,8 @@ fn every_line_of_the_catalogue_is_of_the_narrow_form() {
     assert_eq!(promoted(Code::W022), Some("0.6.0"));
     assert_eq!(promoted(Code::W001), None);
     assert_eq!(promoted(Code::W025), None);
+    assert_eq!(promoted(Code::W026), None);
+    assert_eq!(slug(Code::W026), "faint-line");
 }
 
 #[test]
@@ -193,6 +196,25 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
             row_gaps: Vec::new(),
         }],
     });
+    full.set_contrast(vec![Contrast {
+        theme: "light".into(),
+        text_on_fill: Some(Nearest {
+            ratio: Ratio(855),
+            needs: Ratio(575),
+            id: "badge.label".into(),
+        }),
+        text_on_paper: Some(Nearest {
+            ratio: Ratio(934),
+            needs: Ratio(650),
+            id: "edge[0].label".into(),
+        }),
+        paper_on_solid: None,
+        lines: Some(Nearest {
+            ratio: Ratio(563),
+            needs: Ratio(300),
+            id: "badge".into(),
+        }),
+    }]);
     let text = String::from_utf8(encode(&full)).unwrap();
     validate(&text).unwrap();
     let mut report: serde_json::Value = serde_json::from_str(&text).unwrap();

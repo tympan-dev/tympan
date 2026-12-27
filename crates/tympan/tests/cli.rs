@@ -233,10 +233,12 @@ fn explain_version_geometry_and_text() {
     assert_eq!(
         String::from_utf8(out).unwrap(),
         "examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 722 x 309\n\
-         contrast, light: text on a fill 5.34 to 1 at the least ('swaps.note'; needs 4.5), \
-         text on the paper 16.48 to 1 ('figure.title'; needs 3)\n\
-         contrast, dark: text on a fill 6.52 to 1 at the least ('gardeners.note'; needs 4.5), \
-         text on the paper 15.98 to 1 ('figure.title'; needs 3)\n\
+         contrast, light: text on a fill Lc 79.3 at the least ('swaps.note'; needs Lc 75), \
+         text on the paper Lc 103.3 ('figure.title'; needs Lc 45), \
+         lines Lc 51.3 ('vegetables'; needs Lc 30)\n\
+         contrast, dark: text on a fill Lc 77.9 at the least ('gardeners.note'; needs Lc 75), \
+         text on the paper Lc 96.1 ('figure.title'; needs Lc 45), \
+         lines Lc 40.8 ('flowers'; needs Lc 30)\n\
          reading:\n\
          \x20\x20row 1, left to right: Seed swaps, Drying and sorting, Seed vault (spans 2 rows)\n\
          \x20\x20row 2, left to right: Gardeners, Lending desk\n\

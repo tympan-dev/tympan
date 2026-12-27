@@ -249,14 +249,15 @@ The report also carries `colors`, left out when empty: each colour of `[colors]`
 theme draws other than written, as `name`, `written`, `drawn` and `theme`. It is a statement, not
 a finding; W011 is the finding, for a move far enough that the colour is no longer the same one.
 
-The report of a figure without an error carries `contrast` (#330): for each theme drawn, `theme`
-and, of each measure W002 decides, the text nearest to being too faint as `ratio`, `needs` and
-`id`, under `text_on_fill`, `text_on_paper` and `paper_on_solid`; a measure without text is left
-out. "Nearest" is the smallest ratio against what text of its size needs. One function measures
-for W002 and for this, so no ratio under its need stands without the warning or its exception.
-It is left out where there are errors, since no warnings are given there. Lines are not measured
-(#369). In `--format text` it is one line to a theme after the first. (Accepted under the owner's
-delegation, 2026-12-25.)
+The report of a figure without an error carries `contrast` (#330, #369, #393): for each theme
+drawn, `theme` and, of each APCA `|L^c|` measure W002 and W026 decide, the text or line nearest
+to being too faint as `ratio`, `needs` and `id`, under `text_on_fill`, `text_on_paper`,
+`paper_on_solid` and `lines`; a measure without anything drawn is left out. "Nearest" is the
+smallest contrast against what text of its size and weight, or a line (`Lc 30`), needs. One
+function measures for W002/W026 and for this, so no contrast under its need stands without the
+warning or its exception. It is left out where there are errors, since no warnings are given
+there. In `--format text` it is one line to a theme after the first. (Accepted under the owner's
+delegation, 2026-12-25; extended with APCA `|L^c|` and `lines` / W026, 2026-12-27.)
 
 ### What changed since an earlier version
 

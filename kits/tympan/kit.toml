@@ -250,7 +250,7 @@ title_gap = 24
 [theme.light]
 paper = "#FFFFFF"
 ink = "oklch(0.24 0.045 270)"
-muted = "oklch(0.50 0.035 265)"
+muted = "oklch(0.435 0.035 265)"
 neutral = "slate"
 
 [theme.light.derive]
@@ -292,7 +292,7 @@ base = "#5F6B85"
 [theme.light.color.panel]
 fill = "oklch(0.975 0.004 265)"
 line = "oklch(0.885 0.012 265)"
-text = "oklch(0.50 0.035 265)"
+text = "oklch(0.435 0.035 265)"
 
 [theme.dark]
 # A line made from a `[colors]` value is the value itself, lifted only until it stands this far
@@ -300,34 +300,39 @@ text = "oklch(0.50 0.035 265)"
 line_contrast = 4.5
 paper = "oklch(0.19 0.032 270)"
 ink = "oklch(0.95 0.012 275)"
-muted = "oklch(0.74 0.035 270)"
+muted = "oklch(0.875 0.030 270)"
 neutral = "slate"
 
 [theme.dark.derive]
 fill = { lightness = 0.265, chroma = 0.3 }
 line = { lightness = 0.70, chroma = 0.92 }
-text = { lightness = 0.85, chroma = 0.5 }
+text = { lightness = 0.87, chroma = 0.5 }
 
 [theme.dark.color.iris]
 base = "#6D37DF"
 line = "#A772FD"
+solid = "#E0B7FF"
 
 [theme.dark.color.orange]
 base = "#ED6F14"
 fill = "oklch(0.265 0.042 50)"
 line = "oklch(0.73 0.16 50)"
+solid = "#FFB893"
 
 [theme.dark.color.jade]
 base = "#00A887"
 line = "oklch(0.72 0.12 172)"
+solid = "#24FCBA"
 
 [theme.dark.color.blue]
 base = "#1E79FF"
 line = "#7CAEFF"
+solid = "#C1D9FF"
 
 [theme.dark.color.red]
 base = "#D02940"
 line = "#E25A61"
+solid = "#FFDBD8"
 
 [theme.dark.color.green]
 base = "#247E00"
@@ -336,6 +341,7 @@ line = "#7CD668"
 [theme.dark.color.pink]
 base = "#D446A1"
 line = "#FF93D2"
+solid = "#FB9DC2"
 
 [theme.dark.color.cyan]
 base = "#008A99"
@@ -349,7 +355,7 @@ line = "oklch(0.66 0.045 268)"
 [theme.dark.color.panel]
 fill = "oklch(0.222 0.035 270)"
 line = "oklch(0.36 0.045 270)"
-text = "oklch(0.74 0.035 270)"
+text = "oklch(0.875 0.030 270)"
 
 # ---------------------------------------------------------------- symbols
 

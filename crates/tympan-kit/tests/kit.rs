@@ -176,7 +176,7 @@ fn the_light_theme_compiles_to_these_bytes() {
     let kit = light();
     assert_eq!(hex(kit.paper), "#FFFFFF");
     assert_eq!(hex(kit.ink), "#171E35");
-    assert_eq!(hex(kit.muted), "#596378");
+    assert_eq!(hex(kit.muted), "#485165");
     let got: Vec<String> = kit
         .colors
         .iter()
@@ -191,7 +191,7 @@ fn the_light_theme_compiles_to_these_bytes() {
             "iris #F1F0FF #6D37DF #452C88",
             "jade #E2F8F0 #00A887 #004F3E",
             "orange #FFEEE5 #ED6F14 #6C2D00",
-            "panel #F5F7FA #D5D9E1 #596378",
+            "panel #F5F7FA #D5D9E1 #485165",
             "pink #FFECF6 #D446A1 #6D1F51",
             "red #FFEDEC #D02940 #771C25",
             "slate #EFF2F8 #5F6B85 #3B4251",
@@ -339,20 +339,20 @@ fn the_dark_theme_compiles_to_these_bytes() {
         .collect();
     assert_eq!(hex(kit.paper), "#0E1322");
     assert_eq!(hex(kit.ink), "#ECEEF7");
-    assert_eq!(hex(kit.muted), "#A2AAC2");
+    assert_eq!(hex(kit.muted), "#CED5EA");
     assert_eq!(
         got,
         [
-            "blue #112544 #7CAEFF #B1CFFF",
-            "cyan #12292D #00D4EA #A9D7DF",
-            "green #172B13 #7CD668 #B1DCA8",
-            "iris #261E44 #A772FD #CCC6FF",
-            "jade #0F2B23 #3FBD9C #A4DCC9",
-            "orange #361F12 #F5853E #FFBD9B",
-            "panel #151A2B #343C55 #A2AAC2",
-            "pink #39182C #FF93D2 #FEB4DD",
-            "red #3E1719 #E25A61 #FFB9B8",
-            "slate #202634 #8692AF #C7CEDD",
+            "blue #112544 #7CAEFF #BCD6FF",
+            "cyan #12292D #00D4EA #AFDEE5",
+            "green #172B13 #7CD668 #B8E2AE",
+            "iris #261E44 #A772FD #D3CDFF",
+            "jade #0F2B23 #3FBD9C #AAE2D0",
+            "orange #361F12 #F5853E #FFC6A9",
+            "panel #151A2B #343C55 #CED5EA",
+            "pink #39182C #FF93D2 #FFBEE1",
+            "red #3E1719 #E25A61 #FFC3C1",
+            "slate #202634 #8692AF #CDD4E3",
         ]
     );
 }

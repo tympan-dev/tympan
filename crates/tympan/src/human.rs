@@ -699,20 +699,21 @@ fn timeline_reading_line(timeline: &TimelineReading) -> String {
     parts.join("; ")
 }
 
-/// `contrast, light: ...`, or `None` for a figure without text.
+/// `contrast, light: ...`, or `None` for a figure without text or lines.
 fn contrast(measured: &Contrast) -> Option<String> {
     let parts = [
         ("text on a fill", &measured.text_on_fill),
         ("text on the paper", &measured.text_on_paper),
         ("paper on a solid", &measured.paper_on_solid),
+        ("lines", &measured.lines),
     ];
     let number = |ratio: Ratio| {
-        let part = ratio.0.checked_rem(100).unwrap_or(0);
-        let whole = ratio.0.checked_div(100).unwrap_or(0);
-        match (part, part.checked_rem(10)) {
-            (0, _) => whole.to_string(),
-            (_, Some(0)) => format!("{whole}.{}", part.saturating_div(10)),
-            _ => format!("{whole}.{part:02}"),
+        let part = ratio.0.checked_rem(10).unwrap_or(0);
+        let whole = ratio.0.checked_div(10).unwrap_or(0);
+        if part == 0 {
+            whole.to_string()
+        } else {
+            format!("{whole}.{part}")
         }
     };
     let said: Vec<String> = parts
@@ -722,7 +723,7 @@ fn contrast(measured: &Contrast) -> Option<String> {
         .map(|(n, (what, nearest))| {
             let least = if n == 0 { " at the least" } else { "" };
             format!(
-                "{what} {} to 1{least} ('{}'; needs {})",
+                "{what} Lc {}{least} ('{}'; needs Lc {})",
                 number(nearest.ratio),
                 nearest.id,
                 number(nearest.needs)

@@ -10,7 +10,7 @@ use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, Diagnostic, Report, RunInfo, Subject};
 use tympan_model::kit::{ColorRole, Kit, Rgb8};
 
-use crate::contrast::{LARGE, hex, ratio};
+use crate::contrast::{APCA_BODY, APCA_NON_TEXT, GRIDLINES, apca_threshold, format_lc, hex, lc};
 use crate::embed::{Embedded, embed};
 use crate::{KitFiles, VERSION, Want, catalogue};
 
@@ -19,9 +19,6 @@ pub const SPECIMEN: &str = "specimen.toml";
 
 /// The most boxes of the specimen in one row.
 const COLUMNS: usize = 4;
-
-/// The role that charts draw gridlines from: its line is meant to be faint.
-const GRIDLINES: &str = "panel";
 
 /// The specimen's source, and what it draws.
 pub struct Checked {
@@ -79,62 +76,61 @@ pub fn check(name: &str, files: &dyn KitFiles, want: Want) -> Checked {
         let named = Report::new(run, found, |code| catalogue::slug(code).to_owned());
         drawn.report.add_warnings(named.diagnostics(), &kit.theme);
     }
-    // The specimen's own W002 says again, of a box, what was said of the kit, and reading rules
-    // do not apply to the synthetic kit showcase.
+    // The specimen's own W002 and W026 say again, of a box or edge, what was said of the kit,
+    // and reading rules do not apply to the synthetic kit showcase.
     drawn.report.retain_warnings(|d| {
         !d.code().is_reading_rule()
-            && (d.code() != Code::W002
+            && (!matches!(d.code(), Code::W002 | Code::W026)
                 || d.subjects.iter().any(|s| s.id.is_none())
                 || !pairs.iter().any(|pair| d.message.contains(pair.as_str())))
     });
     Checked { source, drawn }
 }
 
-/// W002 for every colour of one theme that reads too faintly on what it is painted on. The
-/// pairs that are reported are added to `pairs`, as `#rrggbb on #rrggbb`.
+/// W002 and W026 for every colour of one theme that reads too faintly on what it is painted on.
+/// The pairs that are reported are added to `pairs`, as `#rrggbb on #rrggbb`.
 fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnostic> {
     let theme = kit.theme.as_str();
-    let text_least = if kit.text.label.size >= LARGE {
-        300
-    } else {
-        450
-    };
+    let label_least = apca_threshold(kit.text.label.size, kit.text.label.weight);
+    let note_least = apca_threshold(kit.text.note.size, kit.text.note.weight);
+    let edge_least = apca_threshold(kit.text.edge.size, kit.text.edge.weight);
+    let solid_least = label_least.max(APCA_BODY);
     let paper = kit.paper;
     let mut found = Vec::new();
-    let mut measure = |path: String, ground: String, what: &str, on: (Rgb8, Rgb8), least: u64| {
-        let have = ratio(on.0, on.1);
-        if have >= least {
-            return;
-        }
-        let pair = format!("{} on {}", hex(on.0), hex(on.1));
-        let message = format!(
-            "{what} is {pair}, a contrast of {}.{:02} to 1 in the {theme} theme; it needs {}.{}.",
-            have.saturating_div(100),
-            have.checked_rem(100).unwrap_or_default(),
-            least.saturating_div(100),
-            least
-                .checked_rem(100)
-                .unwrap_or_default()
-                .saturating_div(10),
-        );
-        pairs.insert(pair);
-        let mut diagnostic = Diagnostic::new(Code::W002, message);
-        diagnostic.subjects = [path, ground]
-            .into_iter()
-            .map(|path| Subject {
-                id: None,
-                path: Some(path),
-                file: file.to_owned(),
-                location: None,
-            })
-            .collect();
-        found.push(diagnostic);
-    };
+    let mut measure =
+        |code: Code, path: String, ground: String, what: &str, on: (Rgb8, Rgb8), least: u32| {
+            let have = lc(on.0, on.1);
+            if have >= least {
+                return;
+            }
+            let pair = format!("{} on {}", hex(on.0), hex(on.1));
+            let message = format!(
+                "{what} is {pair}, a contrast of Lc {} in the {theme} theme; it needs Lc {}.",
+                format_lc(have),
+                format_lc(least),
+            );
+            pairs.insert(pair);
+            let mut diagnostic = Diagnostic::new(code, message);
+            diagnostic.subjects = [path, ground]
+                .into_iter()
+                .map(|path| Subject {
+                    id: None,
+                    path: Some(path),
+                    file: file.to_owned(),
+                    location: None,
+                })
+                .collect();
+            found.push(diagnostic);
+        };
     let base = format!("theme.{theme}");
     let sheet = format!("{base}.paper");
-    for (key, colour, least) in [("ink", kit.ink, text_least), ("muted", kit.muted, 450)] {
+    for (key, colour, least) in [
+        ("ink", kit.ink, label_least),
+        ("muted", kit.muted, note_least),
+    ] {
         let what = format!("`{key}` on paper");
         measure(
+            Code::W002,
             format!("{base}.{key}"),
             sheet.clone(),
             &what,
@@ -152,33 +148,37 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
             solid,
         } = *role;
         measure(
+            Code::W002,
             format!("{path}.text"),
             format!("{path}.fill"),
             &format!("The text of `{name}` on its fill"),
             (text, fill),
-            text_least,
+            label_least,
         );
         measure(
+            Code::W002,
             format!("{path}.text"),
             sheet.clone(),
             &format!("The text of `{name}` on paper"),
             (text, paper),
-            text_least,
+            edge_least,
         );
         measure(
+            Code::W002,
             format!("{path}.solid"),
             sheet.clone(),
             &format!("Paper on the solid of `{name}`"),
             (paper, solid),
-            text_least,
+            solid_least,
         );
         if name != GRIDLINES {
             measure(
+                Code::W026,
                 format!("{path}.line"),
                 sheet.clone(),
                 &format!("The line of `{name}` on paper"),
                 (line, paper),
-                300,
+                APCA_NON_TEXT,
             );
         }
     }

@@ -111,6 +111,22 @@ fn a_colour_that_reads_faintly_in_one_theme_is_named_with_its_theme() {
 }
 
 #[test]
+fn a_faint_line_in_one_theme_is_w026_once_and_deduplicated_from_the_specimen() {
+    let dir = scratch("kit-check-faint-line");
+    let kit = "kit = 1\nname = \"faint-line\"\nextends = \"tympan\"\n\
+               [theme.dark.color.blue]\nline = \"#1a2236\"\n";
+    fs::write(dir.join("k/kit.toml"), kit).unwrap();
+    let (report, status) = run(&dir, &["kit", "check", "k"]);
+    assert_eq!(status, 0, "{report}");
+    assert_eq!(report["ok"], true);
+    // Said once for theme.dark.color.blue.line, and not repeated for the specimen's box.
+    assert_eq!(codes(&report), ["W026"], "{report}");
+    assert_eq!(paths(&report), ["theme.dark.color.blue.line"]);
+    let (_, status) = run(&dir, &["kit", "check", "k", "--deny-warnings"]);
+    assert_eq!(status, 1);
+}
+
+#[test]
 fn a_fault_of_the_kit_is_reported_with_its_line_and_nothing_is_drawn() {
     let dir = scratch("kit-check-fault");
     let kit = "kit = 1\nname = \"odd\"\nextends = \"tympan\"\n\

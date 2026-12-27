@@ -364,7 +364,7 @@
       }
     },
     "contrast": {
-      "description": "For each kit theme measured, selected theme first: of each measure W002 decides, the text nearest to being too faint. A measure without text is left out.",
+      "description": "For each kit theme measured, selected theme first: of each APCA |Lc| measure W002 and W026 decide, the text or line nearest to being too faint. A measure without anything drawn is left out.",
       "type": "array",
       "items": {
         "type": "object",
@@ -413,6 +413,26 @@
             "additionalProperties": false
           },
           "paper_on_solid": {
+            "type": "object",
+            "properties": {
+              "ratio": {
+                "type": "number"
+              },
+              "needs": {
+                "type": "number"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ratio",
+              "needs",
+              "id"
+            ],
+            "additionalProperties": false
+          },
+          "lines": {
             "type": "object",
             "properties": {
               "ratio": {

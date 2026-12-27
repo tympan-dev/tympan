@@ -359,9 +359,10 @@ any order; another number of them is S015.
 | W023 | the box with repeated words (requires `max`) | `"desk_b"` |
 | W024 | the isolated leaf box (requires `max`) | `"stray"` |
 | W025 | the crowded box side (requires `max`) | `"hub.s"` |
+| W026 | the box, edge or chart line that is faint | `"a"`, `"a>b"` |
 
 Whether such an exception is used is judged by what the figure says by itself: the sizes given
-on a command line do not enter it, and a warning of colour (W002, W008, W011) that arises in any
+on a command line do not enter it, and a warning of colour (W002, W008, W011, W026) that arises in any
 theme of the kit uses it. So a warning that depends on a width given on the command line cannot
 be accepted: the W009 of points that share a column of pixels, and the W014 of `--width`, which is
 given and counted as always. Warnings are given only for a figure with no error, and only there

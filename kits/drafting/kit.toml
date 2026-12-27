@@ -53,7 +53,7 @@ row_gap = 40
 [theme.light]
 paper = "#FBF6EA"
 ink = "#2B2118"
-muted = "#6E5F4E"
+muted = "#625444"
 
 [theme.light.color.slate]
 base = "#6E5F4E"
@@ -61,7 +61,7 @@ base = "#6E5F4E"
 [theme.light.color.panel]
 fill = "#F5EEDC"
 line = "#C9B99B"
-text = "#6E5F4E"
+text = "#625444"
 
 # On cream these three hues read too faintly as the built-in kit draws them.
 [theme.light.color.jade]
@@ -76,7 +76,7 @@ solid = "#BC3796"
 [theme.dark]
 paper = "#10315C"
 ink = "#F2F7FF"
-muted = "#B9CCE8"
+muted = "#D1E0F8"
 
 # White lines on the blue; a role keeps its hue in the lettering and fill.
 [theme.dark.derive]
@@ -92,4 +92,7 @@ line = "#C7D8F2"
 [theme.dark.color.panel]
 fill = "#133663"
 line = "#5B7DB0"
-text = "#B9CCE8"
+text = "#D1E0F8"
+
+[theme.dark.color.pink]
+solid = "#FFA8CA"

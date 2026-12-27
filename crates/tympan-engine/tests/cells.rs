@@ -113,10 +113,11 @@ fn sequential_ramps_clear_oklab_and_contrast_for_every_builtin_role_in_both_them
                 }
                 for &bg in &ramp {
                     let fg = pick_text_color(&kit, bg);
-                    let ratio = contrast::ratio(fg, bg);
+                    let lc = contrast::apca_lc(fg, bg).unsigned_abs();
                     assert!(
-                        ratio >= 450,
-                        "{theme} {role_name} steps={steps}: contrast {ratio} < 450 on {bg:?}"
+                        lc >= contrast::APCA_BODY,
+                        "{theme} {role_name} steps={steps}: APCA Lc {lc} < {} on {bg:?}",
+                        contrast::APCA_BODY
                     );
                 }
             }
@@ -156,10 +157,11 @@ fn diverging_ramps_clear_oklab_and_contrast_in_both_themes() {
                 }
                 for &bg in &ramp {
                     let fg = pick_text_color(&kit, bg);
-                    let ratio = contrast::ratio(fg, bg);
+                    let lc = contrast::apca_lc(fg, bg).unsigned_abs();
                     assert!(
-                        ratio >= 450,
-                        "{theme} {low_name}/{high_name} steps={steps}: contrast {ratio} < 450"
+                        lc >= contrast::APCA_BODY,
+                        "{theme} {low_name}/{high_name} steps={steps}: APCA Lc {lc} < {}",
+                        contrast::APCA_BODY
                     );
                 }
             }
