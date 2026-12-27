@@ -415,7 +415,15 @@ to = "pass"
 fn a_gap_that_snapping_closes_is_x002() {
     assert!(made(BUSY, "", Want::Svg).report.ok());
     let outcome = at(BUSY, 87);
-    assert!(codes(&outcome).iter().all(|c| c == "X002"));
+    assert!(!outcome.report.sound());
+    assert!(
+        outcome
+            .report
+            .diagnostics()
+            .iter()
+            .filter(|d| d.severity() == tympan_engine::Severity::Error)
+            .all(|d| d.code() == tympan_engine::Code::X002)
+    );
     let messages: Vec<&str> = outcome
         .report
         .diagnostics()

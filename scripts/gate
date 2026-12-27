@@ -78,6 +78,8 @@ step "stage crates stay independent"; python3 scripts/check_star.py
 step "process files"
 python3 scripts/rfc_frontmatter.py --self-test
 python3 scripts/rfc_frontmatter.py
+python3 scripts/check_reading_record.py --self-test
+python3 scripts/check_reading_record.py
 step "audit: pixels, determinism, hostile input, soundness (tests/audit)"
 audited=0; wait "$audit" || audited=$?
 cat "$audit_log"

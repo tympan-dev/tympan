@@ -18,4 +18,5 @@ to = "safe"
 [[allow]]
 code = "W022"
 items = ["till>safe~2"]
+max = 2
 reason = "Two separate cash drops are drawn as two lines."

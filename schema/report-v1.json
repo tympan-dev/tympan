@@ -13,6 +13,12 @@
     "ok": {
       "type": "boolean"
     },
+    "sound": {
+      "type": "boolean"
+    },
+    "clean": {
+      "type": "boolean"
+    },
     "figure": {
       "type": "string"
     },
@@ -1105,6 +1111,8 @@
     "schema",
     "tympan",
     "ok",
+    "sound",
+    "clean",
     "figure",
     "kit",
     "canvas",
@@ -1366,6 +1374,9 @@
             "warning"
           ]
         },
+        "blocks": {
+          "type": "boolean"
+        },
         "message": {
           "type": "string"
         },
@@ -1428,6 +1439,9 @@
             "warning"
           ]
         },
+        "blocks": {
+          "type": "boolean"
+        },
         "message": {
           "type": "string"
         },
@@ -1460,6 +1474,7 @@
         "code",
         "slug",
         "severity",
+        "blocks",
         "message",
         "subjects",
         "measurements",

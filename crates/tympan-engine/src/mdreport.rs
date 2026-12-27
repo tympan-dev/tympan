@@ -97,6 +97,7 @@ impl MdReport {
     #[must_use]
     pub fn new(command: &'static str, mut files: Vec<MdFile>) -> MdReport {
         let mut counts = MdCounts::default();
+        let mut has_blocking = false;
         for file in &mut files {
             let run = RunInfo {
                 tympan: VERSION.to_owned(),
@@ -107,6 +108,11 @@ impl MdReport {
             // A figure's report names and orders diagnostics; borrow that for the file's.
             let named = build(run, std::mem::take(&mut file.diagnostics));
             file.diagnostics = named.diagnostics().to_vec();
+            for figure in &file.figures {
+                if figure.report.as_ref().is_some_and(|r| !r.ok()) {
+                    has_blocking = true;
+                }
+            }
             let figures = file
                 .figures
                 .iter()
@@ -119,6 +125,9 @@ impl MdReport {
                 .map(|report| report.excused().len());
             counts.excused = excused.fold(counts.excused, usize::saturating_add);
             for diagnostic in file.diagnostics.iter().chain(figures) {
+                if diagnostic.blocks {
+                    has_blocking = true;
+                }
                 match diagnostic.severity() {
                     Severity::Error => counts.error = counts.error.saturating_add(1),
                     Severity::Warning => counts.warning = counts.warning.saturating_add(1),
@@ -129,7 +138,7 @@ impl MdReport {
             schema: MD_SCHEMA,
             tympan: VERSION,
             command,
-            ok: counts.error == 0,
+            ok: counts.error == 0 && !has_blocking,
             counts,
             files,
         }

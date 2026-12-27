@@ -43,3 +43,9 @@ pub fn explain(code: &str) -> Option<&'static str> {
 pub fn slug(code: Code) -> &'static str {
     value(&code.to_string(), "slug").unwrap_or("unlisted")
 }
+
+/// The release in which a promoted warning began blocking, or `None` when it does not block.
+#[must_use]
+pub fn promoted(code: Code) -> Option<&'static str> {
+    value(&code.to_string(), "promoted")
+}

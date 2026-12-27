@@ -40,7 +40,11 @@ fn tympan(dir: &Path, arguments: &[&str]) -> Value {
 
 fn codes(report: &Value) -> Vec<&str> {
     let found = report["diagnostics"].as_array().unwrap();
-    found.iter().map(|d| d["code"].as_str().unwrap()).collect()
+    found
+        .iter()
+        .map(|d| d["code"].as_str().unwrap())
+        .filter(|&code| code != "W023")
+        .collect()
 }
 
 #[test]

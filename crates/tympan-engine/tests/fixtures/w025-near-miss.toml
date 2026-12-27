@@ -1,0 +1,33 @@
+[figure]
+areas = """
+.    hub  .
+west east down
+"""
+
+[box.hub]
+label = "Dispatch hub"
+min_width = 160
+
+[box.west]
+label = "West"
+
+[box.east]
+label = "East"
+
+[box.down]
+label = "South"
+
+[[edge]]
+from = "hub"
+to = "west"
+from_port = "s:1/4"
+
+[[edge]]
+from = "hub"
+to = "east"
+from_port = "s:1/2"
+
+[[edge]]
+from = "hub"
+to = "down"
+from_port = "s:3/4"

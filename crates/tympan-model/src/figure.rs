@@ -640,6 +640,8 @@ pub struct WarningAllow {
     pub items: Vec<Located<String>>,
     /// Why.
     pub reason: Located<String>,
+    /// For a reading rule, the largest measured value accepted (in sub-units).
+    pub max: Option<Located<i32>>,
 }
 
 impl WarningAllow {
@@ -657,6 +659,25 @@ impl WarningAllow {
         had.sort_unstable();
         named.sort_unstable();
         had == named
+    }
+
+    /// Whether this exception accepts `found`: it names `found` and, for a reading rule, states
+    /// a `max` at least as large as the finding's primary measured value.
+    #[must_use]
+    pub fn accepts(&self, found: &Diagnostic) -> bool {
+        if !self.names(found) {
+            return false;
+        }
+        if !self.code.value.is_reading_rule() {
+            return true;
+        }
+        let Some(max) = &self.max else {
+            return false;
+        };
+        let Some((_, measured)) = found.measurements.iter().next() else {
+            return false;
+        };
+        measured.0 <= max.value
     }
 }
 
@@ -1078,7 +1099,7 @@ impl Figure {
         self.parts
             .warning_allows
             .iter()
-            .find(|allow| allow.names(found))
+            .find(|allow| allow.accepts(found))
     }
 
     /// Cuts a list of warnings to the first `most` that no exception excuses, and keeps each one

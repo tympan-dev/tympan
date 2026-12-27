@@ -1,0 +1,46 @@
+[figure]
+areas = """
+.    hub  .    .
+west east down far
+"""
+
+[box.hub]
+label = "Dispatch hub"
+
+[box.west]
+label = "West"
+
+[box.east]
+label = "East"
+
+[box.down]
+label = "South"
+
+[box.far]
+label = "Far"
+
+[[edge]]
+from = "hub"
+to = "west"
+from_port = "s"
+
+[[edge]]
+from = "hub"
+to = "east"
+from_port = "s"
+
+[[edge]]
+from = "hub"
+to = "down"
+from_port = "s"
+
+[[edge]]
+from = "hub"
+to = "far"
+from_port = "s"
+
+[[allow]]
+code = "W025"
+items = ["hub.s"]
+max = 1
+reason = "All four outbound dispatches leave from the south dock."

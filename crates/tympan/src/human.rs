@@ -15,6 +15,11 @@ const MAX_READING_LINES: usize = 12;
 pub fn render(report: &Report) -> String {
     let counts = report.counts();
     let verdict = if report.ok() { "ok" } else { "failed" };
+    let cleanliness = if report.sound() && !report.clean() {
+        ", not clean"
+    } else {
+        ""
+    };
     let canvas = report.canvas().map_or_else(String::new, |canvas| {
         let units = |v: i32| f64::from(v) / 1024.0;
         let (width, height) = (units(canvas.width.0), units(canvas.height.0));
@@ -25,7 +30,7 @@ pub fn render(report: &Report) -> String {
         .frames()
         .map_or_else(String::new, |frames| format!(", {} frame(s)", frames.len()));
     let head = format!(
-        "{}: {verdict}, {} error(s), {} warning(s){excused}{frames}{canvas}\n",
+        "{}: {verdict}{cleanliness}, {} error(s), {} warning(s){excused}{frames}{canvas}\n",
         report.figure(),
         counts.error,
         counts.warning

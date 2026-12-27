@@ -318,6 +318,7 @@ have said and the exception's place and `reason`, and counts it in `counts.excus
 | `code` | `"G001"` to `"G009"`; with a chart `"G001"`, `"G002"`, `"G004"`, `"G005"` or `"G013"`; or a `W` code, in a timeline only that | The finding |
 | `items` | array of one or two items; for a `W` code, all the subjects of the warning | What it is about |
 | `reason` | string, not empty | Why it is right |
+| `max` | non-negative number (reading rules `W022`–`W025` only) | The largest measured value accepted; without `max` a reading-rule allow is refused (S015) with the measured value as a tried fix |
 
 In a figure with a chart an item is a label as the report names it (`c.y[2]`,
 `c.mark[0].label`), the chart's id, `figure.title`, or a line: `c.series[0]`, `c.line[0]`,
@@ -354,6 +355,10 @@ any order; another number of them is S015.
 | W019 | the column of the total | `"chart.c.series[2].column"` |
 | W020 | the low column of the range without a name | `"chart.c.bands[0].y[0]"` |
 | W021 | the arrow of many corners | `"c.licence>c.pave"` |
+| W022 | the duplicate edge (promoted; requires `max`) | `"till>safe~2"` |
+| W023 | the box with repeated words (requires `max`) | `"desk_b"` |
+| W024 | the isolated leaf box (requires `max`) | `"stray"` |
+| W025 | the crowded box side (requires `max`) | `"hub.s"` |
 
 Whether such an exception is used is judged by what the figure says by itself: the sizes given
 on a command line do not enter it, and a warning of colour (W002, W008, W011) that arises in any

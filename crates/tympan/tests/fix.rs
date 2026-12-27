@@ -226,6 +226,7 @@ fn arch_17_cli_fixes_from_eight_to_four_warnings_and_respects_deny_warnings() {
     let parsed = report(&stdout);
     assert_eq!(parsed["ok"], Value::Bool(true));
     assert_eq!(parsed["counts"]["error"], 0);
-    assert_eq!(parsed["counts"]["warning"], 4);
+    // Four unfixed pre-existing warnings plus the unfixed crowded-side reading finding.
+    assert_eq!(parsed["counts"]["warning"], 5);
     assert!(parsed["fixed_source"].is_string());
 }

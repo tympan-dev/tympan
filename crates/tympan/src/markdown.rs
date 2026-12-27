@@ -16,7 +16,8 @@ use tympan_engine::markdown::{self, Marker};
 use tympan_engine::mdreport::{self, MdFigure, MdFile, MdImage, MdReport, State};
 use tympan_engine::stamp;
 use tympan_engine::{
-    Artifact, Code, Diagnostic, Format as ArtifactFormat, KitFiles, LineIndex, Severity, Span, Want,
+    Artifact, Class, Code, Diagnostic, Format as ArtifactFormat, KitFiles, LineIndex, Severity,
+    Span, Want,
 };
 
 use crate::args::{self, Command, Format, Settings};
@@ -77,8 +78,14 @@ pub fn carry_out(job: &MdJob) -> Printed {
     let report = MdReport::new(command, files);
     let status = report
         .diagnostics()
-        .filter(|d| d.severity() == Severity::Error)
-        .map(|d| d.code().class().exit_status())
+        .filter(|d| d.severity() == Severity::Error || d.blocks)
+        .map(|d| {
+            if d.code().class() == Class::Taste {
+                1
+            } else {
+                d.code().class().exit_status()
+            }
+        })
         .max()
         .unwrap_or_else(|| u8::from(job.deny_warnings && report.counts.warning > 0));
     let out = match job.format {

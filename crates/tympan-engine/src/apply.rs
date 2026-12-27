@@ -8,7 +8,9 @@
 //! [fix command RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-fix-command.md
 
 use tympan_layout::ROUTING_LIMIT;
-use tympan_model::diag::{AppliedFix, Code, Diagnostic, Edit, EditOp, Fix, NotKeptFix, Report};
+use tympan_model::diag::{
+    AppliedFix, Code, Diagnostic, Edit, EditOp, Fix, NotKeptFix, Report, Severity,
+};
 
 use crate::fixes::{self, Key};
 use crate::pipeline::Options;
@@ -63,11 +65,14 @@ pub(crate) struct LoopOutcome<P> {
 }
 
 /// Lexicographical score: `(errors, unexcused_blocking_warnings, unexcused_warnings)`.
-///
-/// Blocking reading rules (#392) do not exist yet, so the middle element is 0 today.
 fn score(report: &Report) -> (usize, usize, usize) {
     let counts = report.counts();
-    (counts.error, 0, counts.warning)
+    let blocking_warnings = report
+        .diagnostics()
+        .iter()
+        .filter(|d| d.severity() == Severity::Warning && d.blocks)
+        .count();
+    (counts.error, blocking_warnings, counts.warning)
 }
 
 /// How many diagnostics in `diagnostics` share `(code, subjects)` with `target`.

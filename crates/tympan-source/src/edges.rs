@@ -18,7 +18,7 @@ use crate::boxes::{located_point, point};
 use crate::chart::named_in_a_chart;
 use crate::inside::Repair;
 use crate::number;
-use crate::read::{Field, Table, entries, span_of};
+use crate::read::{Field, Least, Table, entries, span_of};
 use crate::sink::{Sink, quote};
 
 const EDGE_KEYS: [&str; 20] = [
@@ -872,7 +872,7 @@ pub(crate) fn allow(
     named: Named<'_>,
     cannot: &dyn Fn(Code) -> Option<&'static str>,
 ) -> Option<Allowed> {
-    table.known_keys(sink, &["code", "items", "reason"], |_, _| None);
+    table.known_keys(sink, &["code", "items", "reason", "max"], |_, _| None);
     let codes = match named {
         Named::Diagram(_, _, _, charts) if !charts.is_empty() => {
             "one of the geometry codes G001 to G009 or G013, or the code of a warning"
@@ -936,6 +936,7 @@ pub(crate) fn allow(
             format!("{} is empty; say {why}.", field.path)
         });
     }
+    let max = table.optional_length(sink, "max", Least::Zero);
     if refused_warning {
         return None;
     }
@@ -945,19 +946,30 @@ pub(crate) fn allow(
         path,
     }) = code
     {
+        if !warning.is_reading_rule()
+            && let Some(field) = table.get("max")
+        {
+            table.error(sink, Code::S015, &field, || {
+                format!(
+                    "{} is only for reading rules; {warning} does not take `max`.",
+                    field.path
+                )
+            });
+            return None;
+        }
         let items = warning_subjects(sink, table, named, warning);
         let reason = reason?;
-        // A named table's span is just its header. The migration of a retired exception
-        // may need to remove the whole table, including an array written on several lines.
+        // A named table's span is just its header. The migration of a retired exception or
+        // inserting `max` may need the whole table's span.
         let mut whole = table.span;
-        if warning == Code::W005 {
-            let end = table
-                .get("items")?
-                .node
-                .span
-                .end()
-                .max(reason.span.end())
-                .max(span.end());
+        if warning == Code::W005 || warning.is_reading_rule() {
+            let mut end = reason.span.end().max(span.end());
+            if let Some(items_field) = table.get("items") {
+                end = end.max(items_field.node.span.end());
+            }
+            if let Some(max_loc) = &max {
+                end = end.max(max_loc.span.end());
+            }
             whole = Span::new(whole.start(), whole.end().max(end));
         }
         return Some(Allowed::Warning(WarningAllow {
@@ -966,7 +978,17 @@ pub(crate) fn allow(
             code: Located::new(warning, span, path),
             items: items?,
             reason,
+            max,
         }));
+    }
+    if let Some(field) = table.get("max") {
+        table.error(sink, Code::S015, &field, || {
+            format!(
+                "{} is only for reading rules; geometry exceptions do not take `max`.",
+                field.path
+            )
+        });
+        return None;
     }
     // Which items a warning has is known by its code, and here there is none.
     if matches!(named, Named::Timeline) {

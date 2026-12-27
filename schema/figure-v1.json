@@ -33,7 +33,7 @@
         "type": "object",
         "properties": {
           "code": {
-            "description": "G001 to G009 (and G013 with charts), in a standalone chart G001, G002, G004, G005 or G013, in a timeline none; or a warning, W001 to W022",
+            "description": "G001 to G009 (and G013 with charts), in a standalone chart G001, G002, G004, G005 or G013, in a timeline none; or a warning, W001 to W025",
             "type": "string"
           },
           "items": {
@@ -46,6 +46,11 @@
           },
           "reason": {
             "type": "string"
+          },
+          "max": {
+            "description": "For a reading rule, the largest measured value this exception accepts",
+            "type": "number",
+            "minimum": 0
           }
         },
         "required": [

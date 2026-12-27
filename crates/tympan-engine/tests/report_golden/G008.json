@@ -2,6 +2,8 @@
   "schema": "tympan.report/v1",
   "tympan": "0.1.0",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "readings.toml",
   "kit": {
     "name": "tympan",
@@ -22,6 +24,7 @@
       "code": "G008",
       "slug": "edge-over-label",
       "severity": "error",
+      "blocks": true,
       "message": "Leg 1 of 2 (horizontal) of edge 'replay' ('quarantine' to 'ingest') runs through its own label \"replay\" in a 40 x 2 unit area, and to clear it (keeping 1 unit from it) the leg would have to move 13 units upwards or 5 units downwards (set here: lane = 'below' on edge 'replay' and label_offset = [0, 9] on edge 'replay').",
       "subjects": [
         {

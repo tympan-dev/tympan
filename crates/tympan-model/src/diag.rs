@@ -237,6 +237,9 @@ codes! {
     W020 = Taste 20 "A range inside another, or round one, without a name.";
     W021 = Taste 21 "An arrow of a timeline with too many corners to follow.";
     W022 = Taste 22 "An edge says again what another edge says.";
+    W023 = Taste 23 "Two boxes carry the same words.";
+    W024 = Taste 24 "A leaf box has no edge joining it or any container around it.";
+    W025 = Taste 25 "A side of a box is crowded by its line ends.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -320,8 +323,20 @@ impl Code {
             20 => (1, "the low column of the range"),
             21 => (1, "the arrow"),
             22 => (1, "the duplicate edge"),
+            23 => (1, "the box with repeated words"),
+            24 => (1, "the box with no edges"),
+            25 => (1, "the box side, such as `hub.s`"),
             _ => return None,
         })
+    }
+
+    /// Whether this code is a reading rule ([reading rules RFC]), whose `[[allow]]` requires
+    /// `max` and whose findings mark a report as not `clean`.
+    ///
+    /// [reading rules RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-reading-rules.md
+    #[must_use]
+    pub fn is_reading_rule(self) -> bool {
+        matches!(self, Code::W022 | Code::W023 | Code::W024 | Code::W025)
     }
 
     /// The class.
@@ -603,6 +618,9 @@ impl Fix {
 pub struct Diagnostic {
     code: Code,
     slug: String,
+    /// Whether this finding blocks `ok`: always `true` for errors, and `true` for warnings of a
+    /// promoted reading rule.
+    pub blocks: bool,
     /// One plain sentence with the exact number.
     pub message: String,
     /// What it is about; the first gives its place in the report's order.
@@ -623,6 +641,7 @@ impl Diagnostic {
         Diagnostic {
             code,
             slug: String::new(),
+            blocks: code.class().severity() == Severity::Error,
             message: message.into(),
             subjects: Vec::new(),
             measurements: Measurements::default(),
@@ -649,21 +668,22 @@ impl Diagnostic {
         &self.slug
     }
 
-    fn order(&self) -> (Severity, Option<(&str, Span)>, Code) {
+    fn order(&self) -> (bool, Severity, Option<(&str, Span)>, Code) {
         let place = self
             .subjects
             .first()
             .and_then(|s| Some((s.file.as_str(), s.location?.span)));
-        (self.severity(), place, self.code)
+        (!self.blocks, self.severity(), place, self.code)
     }
 }
 
 impl Serialize for Diagnostic {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut s = serializer.serialize_struct("Diagnostic", 8)?;
+        let mut s = serializer.serialize_struct("Diagnostic", 9)?;
         s.serialize_field("code", &self.code)?;
         s.serialize_field("slug", &self.slug)?;
         s.serialize_field("severity", &self.severity())?;
+        s.serialize_field("blocks", &self.blocks)?;
         s.serialize_field("message", &self.message)?;
         s.serialize_field("subjects", &self.subjects)?;
         s.serialize_field("measurements", &self.measurements)?;
@@ -1565,6 +1585,8 @@ pub struct Report {
     schema: &'static str,
     tympan: String,
     ok: bool,
+    sound: bool,
+    clean: bool,
     figure: String,
     kit: Option<KitInfo>,
     canvas: Option<Size>,
@@ -1743,6 +1765,9 @@ impl Report {
     ) -> Report {
         for diagnostic in &mut diagnostics {
             diagnostic.slug = slug(diagnostic.code);
+            if diagnostic.severity() == Severity::Error {
+                diagnostic.blocks = true;
+            }
         }
         sort(&mut diagnostics);
         let error = diagnostics
@@ -1754,10 +1779,12 @@ impl Report {
             warning: diagnostics.len().saturating_sub(error),
             excused: 0,
         };
-        Report {
+        let mut report = Report {
             schema: SCHEMA,
             tympan: run.tympan,
-            ok: error == 0 && run.canvas.is_some() && run.kit.is_some(),
+            ok: false,
+            sound: false,
+            clean: false,
             figure: run.figure,
             kit: run.kit,
             canvas: run.canvas,
@@ -1778,13 +1805,39 @@ impl Report {
             not_kept: None,
             fixed_source: None,
             plan: None,
-        }
+        };
+        report.refresh();
+        report
     }
 
-    /// Whether the figure passed.
+    fn refresh(&mut self) {
+        self.sound = self.counts.error == 0 && self.canvas.is_some() && self.kit.is_some();
+        let has_blocking = self.diagnostics.iter().any(|d| d.blocks);
+        self.ok = self.sound && !has_blocking;
+        let has_reading = self.diagnostics.iter().any(|d| d.code.is_reading_rule())
+            || self
+                .excused
+                .iter()
+                .any(|e| e.finding.code.is_reading_rule());
+        self.clean = self.sound && !has_reading;
+    }
+
+    /// Whether the figure passed: `sound`, with no unexcused finding of a promoted rule.
     #[must_use]
     pub fn ok(&self) -> bool {
         self.ok
+    }
+
+    /// Whether the figure has no error and a scene was computed with a kit.
+    #[must_use]
+    pub fn sound(&self) -> bool {
+        self.sound
+    }
+
+    /// Whether the figure is `sound` and has no finding of a reading rule, excused or not.
+    #[must_use]
+    pub fn clean(&self) -> bool {
+        self.clean
     }
 
     /// The counts by severity.
@@ -1806,7 +1859,7 @@ impl Report {
     }
 
     /// Says what the figure's exceptions excuse: names each from the catalogue, sorts them and
-    /// counts them. It changes neither `ok` nor the other counts.
+    /// counts them. Updates `clean`, while changing neither `sound` nor `ok`.
     pub fn set_excused(&mut self, mut excused: Vec<Excused>, slug: impl Fn(Code) -> String) {
         for entry in &mut excused {
             entry.finding.slug = slug(entry.finding.code);
@@ -1814,6 +1867,7 @@ impl Report {
         excused.sort_by(|a, b| a.finding.order().cmp(&b.finding.order()));
         self.counts.excused = excused.len();
         self.excused = excused;
+        self.refresh();
     }
 
     /// The figure's file.
@@ -1882,6 +1936,7 @@ impl Report {
         self.diagnostics
             .retain(|d| d.severity() == Severity::Error || keep(d));
         self.counts.warning = self.diagnostics.len().saturating_sub(self.counts.error);
+        self.refresh();
     }
 
     /// Adds the warnings of the same figure in another theme, each one that no diagnostic here
@@ -1905,6 +1960,7 @@ impl Report {
             self.counts.warning = self.counts.warning.saturating_add(1);
         }
         sort(&mut self.diagnostics);
+        self.refresh();
     }
 
     /// Adds what the exceptions excuse in another theme, each entry that none here is about
@@ -1928,6 +1984,7 @@ impl Report {
         self.excused
             .sort_by(|a, b| a.finding.order().cmp(&b.finding.order()));
         self.counts.excused = self.excused.len();
+        self.refresh();
     }
 
     /// Takes away each fix that `keep` refuses.

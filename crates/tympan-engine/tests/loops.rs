@@ -39,7 +39,7 @@ fn any_two_loops_of_one_box_are_drawn() {
                 &options,
             );
             assert!(
-                outcome.report.ok(),
+                outcome.report.sound(),
                 "{first:?} and {second:?}: {:?}",
                 outcome.report.diagnostics()
             );

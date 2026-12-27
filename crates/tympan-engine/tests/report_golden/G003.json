@@ -2,6 +2,8 @@
   "schema": "tympan.report/v1",
   "tympan": "0.1.0",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "readings.toml",
   "kit": {
     "name": "tympan",
@@ -22,6 +24,7 @@
       "code": "G003",
       "slug": "box-overlap",
       "severity": "error",
+      "blocks": true,
       "message": "Box 'ingest' and box 'quarantine' overlap in a 90 x 5 unit area but need 8 units between them, and to separate them 'quarantine' (below and to the right of 'ingest') would have to move 98 units to the right or 13 units downwards (set here: offset = [0, -20] on 'quarantine').",
       "subjects": [
         {

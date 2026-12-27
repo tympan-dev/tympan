@@ -7,7 +7,7 @@ use tympan_engine::fixes::apply;
 use tympan_engine::{Bare, KitFiles, Options, Report, Want, run};
 
 /// Each code with a figure whose one warning of that code is excused.
-const ACCEPTED: [(&str, &str); 27] = [
+const ACCEPTED: [(&str, &str); 30] = [
     ("W001", include_str!("fixtures/accept/w001.toml")),
     ("W002", include_str!("fixtures/accept/w002.toml")),
     ("W003", include_str!("fixtures/accept/w003.toml")),
@@ -35,6 +35,9 @@ const ACCEPTED: [(&str, &str); 27] = [
     ("W014", include_str!("fixtures/accept/w014-timeline.toml")),
     ("W021", include_str!("fixtures/accept/w021.toml")),
     ("W022", include_str!("fixtures/accept/w022.toml")),
+    ("W023", include_str!("fixtures/accept/w023.toml")),
+    ("W024", include_str!("fixtures/accept/w024.toml")),
+    ("W025", include_str!("fixtures/accept/w025.toml")),
 ];
 
 /// The kit `w002.toml` names: the built-in one with a text too faint in its dark theme.
@@ -72,6 +75,15 @@ fn codes(report: &Report) -> Vec<String> {
     found.map(|d| d.code().to_string()).collect()
 }
 
+fn non_reading_codes(report: &Report) -> Vec<String> {
+    report
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code().is_reading_rule())
+        .map(|d| d.code().to_string())
+        .collect()
+}
+
 fn excused(report: &Report) -> Vec<String> {
     let found = report.excused().iter();
     found.map(|e| e.finding.code().to_string()).collect()
@@ -96,10 +108,18 @@ fn each_warning_can_be_accepted() {
             .iter()
             .filter(|d| d.code().to_string() == code)
             .collect();
-        assert!(had.ok() && !warned.is_empty(), "{code}: {had:?}");
+        assert!(had.sound() && !warned.is_empty(), "{code}: {had:?}");
+        if warned.iter().any(|d| d.blocks) {
+            assert!(!had.ok(), "{code}: promoted rule must block before allow");
+        } else {
+            assert!(had.ok(), "{code}: {had:?}");
+        }
 
         let found = report(source, theme, Want::ReportOnly);
-        assert!(found.ok(), "{code}: {found:?}");
+        assert!(found.ok() && found.sound(), "{code}: {found:?}");
+        if warned.iter().any(|d| d.code().is_reading_rule()) {
+            assert!(!found.clean(), "{code}: excused reading rule is not clean");
+        }
         assert!(
             !codes(&found).contains(&code.to_owned()),
             "{code}: {found:?}"
@@ -132,10 +152,20 @@ fn an_exception_names_the_code_and_every_subject() {
             .lines()
             .find(|l| l.starts_with("items"))
             .expect("items");
+        let max_line = allow.lines().find(|l| l.starts_with("max"));
         let named: Vec<&str> = items.split('"').skip(1).step_by(2).collect();
-        let written = |items: &[&str], code: &str| {
+        let written = |items: &[&str], target_code: &str| {
             let items = items.join("\", \"");
-            format!("{figure}[[allow]]\ncode = \"{code}\"\nitems = [\"{items}\"]\nreason = \"r\"\n")
+            let max_suffix = if tympan_engine::Code::parse(target_code)
+                .is_some_and(tympan_engine::Code::is_reading_rule)
+            {
+                max_line.map_or_else(|| "max = 10\n".to_owned(), |l| format!("{l}\n"))
+            } else {
+                String::new()
+            };
+            format!(
+                "{figure}[[allow]]\ncode = \"{target_code}\"\nitems = [\"{items}\"]\n{max_suffix}reason = \"r\"\n"
+            )
         };
         let order: Vec<&str> = named.iter().rev().copied().collect();
         let turned = report(&written(&order, code), theme, Want::ReportOnly);
@@ -269,7 +299,7 @@ fn a_failed_snap_neither_stales_an_exception_nor_promises_a_passing_fix() {
         .unwrap();
     let fix = &unused.fixes[0];
     let after = report(&apply(old, fix.edits()).unwrap(), "", want);
-    assert_eq!(codes(&after), ["X002"]);
+    assert_eq!(non_reading_codes(&after), ["X002"]);
     assert!(!fix.ok());
     assert_eq!(fix.errors(), after.counts().error);
 }
@@ -309,8 +339,8 @@ fn a_width_asked_is_warned_of_beside_what_is_excused() {
         },
     );
     assert_eq!(excused(&narrow), ["W014"]);
-    assert_eq!(codes(&narrow), ["W014"]);
-    assert_eq!(narrow.counts().warning, 1);
+    assert_eq!(non_reading_codes(&narrow), ["W014"]);
+    assert_eq!(narrow.counts().warning, narrow.diagnostics().len());
 }
 
 /// A chart states its page as a diagram does: its own W014 is excused, and a narrower width
@@ -352,7 +382,7 @@ fn a_warning_of_the_runs_own_width_is_refused() {
     let none = ACCEPTED[4]
         .1
         .replace("[\"figure\"]", "[\"figure.target.width_px\"]");
-    assert_eq!(codes(&checked(&none)), ["A001", "W014"]);
+    assert_eq!(non_reading_codes(&checked(&none)), ["A001", "W014"]);
     for (source, said) in [
         (line, "only the points a scatter chart hides"),
         (screen, "only the W014 of the figure's own"),
@@ -387,16 +417,26 @@ fn an_excused_finding_hides_no_other() {
     let two = include_str!("fixtures/accept/two-runs.toml");
     let allow = "[[allow]]\ncode = \"W003\"\nitems = [\"a\", \"b\", \"c\"]\nreason = \"r\"\n";
     let had = checked(two);
-    assert_eq!(codes(&had), ["W003"]);
+    assert_eq!(non_reading_codes(&had), ["W003"]);
     // Its one fix would level the excused run too.
-    assert!(!had.diagnostics()[0].fixes.is_empty());
+    let w003 = had
+        .diagnostics()
+        .iter()
+        .find(|d| d.code().to_string() == "W003")
+        .unwrap();
+    assert!(!w003.fixes.is_empty());
     let found = checked(&format!("{two}{allow}"));
     assert_eq!(
-        (codes(&found), excused(&found)),
+        (non_reading_codes(&found), excused(&found)),
         (vec!["W003".to_owned()], vec!["W003".to_owned()])
     );
-    assert!(found.diagnostics()[0].message.contains("'g' to 'h' to 'i'"));
-    assert!(found.diagnostics()[0].fixes.is_empty(), "{found:?}");
+    let second_w003 = found
+        .diagnostics()
+        .iter()
+        .find(|d| d.code().to_string() == "W003")
+        .unwrap();
+    assert!(second_w003.message.contains("'g' to 'h' to 'i'"));
+    assert!(second_w003.fixes.is_empty(), "{found:?}");
 
     // Sixteen crossings, ten shown: an exception for one past the tenth is used.
     let mut crossed = "[figure]\nareas = \"\"\"\na b c d\ne f g h\n\"\"\"\n".to_owned();

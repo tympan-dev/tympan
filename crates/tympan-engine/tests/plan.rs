@@ -597,7 +597,8 @@ reason = "they stand together"
 #[test]
 fn only_a_twins_id_is_positional() {
     let source = "[figure]\nareas = \"a b\"\n[box.a]\nlabel = \"A\"\n[box.b]\nlabel = \"B\"\n\
-                  [[edge]]\nfrom = \"a\"\nto = \"b\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n";
+                  [[edge]]\nfrom = \"a\"\nto = \"b\"\n\
+                  [[edge]]\nfrom = \"a\"\nto = \"b\"\nstyle = \"dashed\"\n";
     let options = Options {
         theme: "light",
         want: Want::Plan,

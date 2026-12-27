@@ -2,6 +2,8 @@
   "schema": "tympan.report/v1",
   "tympan": "0.1.0",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "readings.toml",
   "kit": {
     "name": "tympan",
@@ -22,6 +24,7 @@
       "code": "G009",
       "slug": "route-broken",
       "severity": "error",
+      "blocks": true,
       "message": "Leg 1 of 2 (horizontal) of edge 'replay' ('quarantine' to 'ingest') does not start on its source box 'quarantine': there are 4 units horizontally between them (set here: lane = 'below' on edge 'replay' and offset = [0, -20] on 'quarantine').",
       "subjects": [
         {

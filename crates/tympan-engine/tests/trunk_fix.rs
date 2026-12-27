@@ -33,7 +33,7 @@ fn a_trunk_that_cannot_be_had_is_offered_as_separate_lines_after_a_fix_that_keep
     let edits = offered.last().map(|f| f.edits()).unwrap_or_default();
     let fixed = fixes::apply(source, edits).unwrap_or_default();
     assert!(!fixed.contains("trunk"), "{fixed}");
-    assert!(report(&fixed).ok(), "{fixed}");
+    assert!(report(&fixed).sound(), "{fixed}");
 }
 
 #[test]

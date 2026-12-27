@@ -11,6 +11,8 @@ const GOLDEN: &str = r#"{
   "schema": "tympan.report/v1",
   "tympan": "0.1.0",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "readings.toml",
   "kit": {
     "name": "tympan",
@@ -31,6 +33,7 @@ const GOLDEN: &str = r#"{
       "code": "G004",
       "slug": "label-overflow",
       "severity": "error",
+      "blocks": true,
       "message": "The label of edge[3] is 41.5 units wider than the gap it sits in.",
       "subjects": [
         {

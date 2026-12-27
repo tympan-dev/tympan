@@ -488,3 +488,19 @@ description = "An arrow of a timeline turns more than four corners to get past w
 slug = "duplicate-edge"
 severity = "warning"
 description = "Two edges have the same ends, heads, style and label, so the second says again what the first already says. Remove the second edge, or give it another label, head or style if two distinct connections are meant."
+promoted = "0.6.0"
+
+[W023]
+slug = "duplicate-label"
+severity = "warning"
+description = "Two boxes carry the same words, so a reader cannot tell them apart. Give each box a distinct label, or differentiate them with a more specific name."
+
+[W024]
+slug = "isolated-box"
+severity = "warning"
+description = "A leaf box in a diagram with edges has no line joining it or any container around it, so it stands apart from the rest of the picture. Connect it with an edge, move it into a connected container, use shape text for a remark, or remove it."
+
+[W025]
+slug = "crowded-side"
+severity = "warning"
+description = "A side of a box is crowded: two line ends lie closer than 12 units apart, an incoming line stands next to an outgoing one that is not its reciprocal pair, or more than three ends meet the side. Move a box, route an edge to another side, or set ports so ends stay well spaced and grouped by direction."

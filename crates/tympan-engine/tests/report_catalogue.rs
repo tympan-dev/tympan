@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use tympan_engine::catalogue::{CATALOGUE, explain, slug};
+use tympan_engine::catalogue::{CATALOGUE, explain, promoted, slug};
 use tympan_engine::report::{build, encode};
 use tympan_model::diag::Bounds;
 use tympan_model::diag::KitInfo;
@@ -24,14 +24,27 @@ fn codes() -> Vec<&'static str> {
 
 #[test]
 fn every_line_of_the_catalogue_is_of_the_narrow_form() {
+    let valid_keys = |code: Option<&str>, keys: &[&str]| {
+        if keys.is_empty() {
+            return true;
+        }
+        if keys == ["slug", "severity", "description"] {
+            return true;
+        }
+        code.is_some_and(|c| c.starts_with('W'))
+            && keys == ["slug", "severity", "description", "promoted"]
+    };
     let mut keys = Vec::new();
+    let mut current: Option<&str> = None;
     for line in CATALOGUE.lines() {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
         if line.starts_with('[') {
-            assert!(keys.is_empty() || keys == ["slug", "severity", "description"]);
-            assert!(line.ends_with(']'), "{line}");
+            assert!(valid_keys(current, &keys), "{current:?}: {keys:?}");
+            let header = line.strip_prefix('[').and_then(|s| s.strip_suffix(']'));
+            assert!(header.is_some(), "{line}");
+            current = header;
             keys.clear();
             continue;
         }
@@ -41,7 +54,10 @@ fn every_line_of_the_catalogue_is_of_the_narrow_form() {
         assert!(!inner.is_empty() && !inner.contains(['"', '\\']), "{line}");
         keys.push(key);
     }
-    assert_eq!(keys, ["slug", "severity", "description"]);
+    assert!(valid_keys(current, &keys), "{current:?}: {keys:?}");
+    assert_eq!(promoted(Code::W022), Some("0.6.0"));
+    assert_eq!(promoted(Code::W001), None);
+    assert_eq!(promoted(Code::W025), None);
 }
 
 #[test]

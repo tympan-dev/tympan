@@ -2,6 +2,8 @@
   "schema": "tympan.report/v1",
   "tympan": "0.1.0",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "readings.toml",
   "kit": {
     "name": "tympan",
@@ -22,6 +24,7 @@
       "code": "G002",
       "slug": "outside-parent",
       "severity": "error",
+      "blocks": true,
       "message": "Box 'hourly' reaches outside its enclosing box 'forecasts' by 4 units on the right (set here: offset = [6, 0] on 'hourly').",
       "subjects": [
         {

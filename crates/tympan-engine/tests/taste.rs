@@ -18,6 +18,18 @@ fn codes(outcome: &Outcome) -> Vec<String> {
     found.map(|d| d.code().to_string()).collect()
 }
 
+/// Non-reading-rule codes, for pre-existing taste tests whose minimal synthetic fixtures have
+/// repeated labels or unconnected layout scaffolding boxes.
+fn non_reading_codes(outcome: &Outcome) -> Vec<String> {
+    outcome
+        .report
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code().is_reading_rule())
+        .map(|d| d.code().to_string())
+        .collect()
+}
+
 /// Two boxes and one edge, placed `mm` wide with type of at least 8 pt.
 fn placed(mm: u32) -> String {
     format!(
@@ -68,10 +80,16 @@ label = "feeds"
 "#;
     let outcome = checked(source);
     assert!(outcome.report.ok() && outcome.artifact.is_some());
-    assert_eq!(codes(&outcome), ["W006"]);
-    let fix = &outcome.report.diagnostics()[0].fixes[0];
+    assert_eq!(non_reading_codes(&outcome), ["W006"]);
+    let w006 = outcome
+        .report
+        .diagnostics()
+        .iter()
+        .find(|d| d.code().to_string() == "W006")
+        .unwrap();
+    let fix = &w006.fixes[0];
     let moved = apply(source, fix.edits()).expect("the edits fit");
-    assert_eq!(codes(&checked(&moved)), [""; 0], "{moved}");
+    assert_eq!(non_reading_codes(&checked(&moved)), [""; 0], "{moved}");
 }
 
 /// The fix of a crossing was tried: the two edges part and nothing else is warned of. The names
@@ -101,7 +119,7 @@ fn a_row_too_wide_for_a_page_is_w014() {
         .map(|n| format!("[box.{n}]\nlabel = \"A rather long name\"\n"))
         .collect();
     let source = format!("[figure]\nareas = \"{}\"\n{boxes}", names.join(" "));
-    assert_eq!(codes(&checked(&source)), ["W014"]);
+    assert_eq!(non_reading_codes(&checked(&source)), ["W014"]);
 }
 
 #[test]
@@ -139,12 +157,12 @@ fn the_gallery_is_warned_only_of_the_crossings_of_its_dense_figure() {
         include_str!("../../../gallery/tympan/09-seed-library.toml"),
     ];
     for source in figures {
-        assert_eq!(codes(&checked(source)), [""; 0], "{source}");
+        assert_eq!(non_reading_codes(&checked(source)), [""; 0], "{source}");
     }
     let dense = checked(include_str!(
         "../../../gallery/tympan/10-ferry-terminal.toml"
     ));
-    assert_eq!(codes(&dense), ["W001"; 3], "{dense:?}");
+    assert_eq!(non_reading_codes(&dense), ["W001"; 3], "{dense:?}");
 }
 
 /// The built-in kit with the light theme's quiet ink turned pale.
@@ -194,10 +212,16 @@ fn a_long_way_round_that_need_not_be_is_w004() {
         [box.a]\nlabel = \"Desk\"\n[box.b]\nlabel = \"Shelf\"\n\
         [[edge]]\nfrom = \"a\"\nto = \"b\"\nvia = [[236, 560], [380, 560]]\n";
     let outcome = checked(source);
-    assert_eq!(codes(&outcome), ["W004"], "{outcome:?}");
-    let fix = &outcome.report.diagnostics()[0].fixes[0];
+    assert_eq!(non_reading_codes(&outcome), ["W004"], "{outcome:?}");
+    let w004 = outcome
+        .report
+        .diagnostics()
+        .iter()
+        .find(|d| d.code().to_string() == "W004")
+        .unwrap();
+    let fix = &w004.fixes[0];
     let fixed = apply(source, fix.edits()).expect("applies");
-    assert_eq!(codes(&checked(&fixed)), [""; 0], "{fixed}");
+    assert_eq!(non_reading_codes(&checked(&fixed)), [""; 0], "{fixed}");
 }
 
 /// A label in the second row widens a column, and the first row's spaces differ for no reason
@@ -217,21 +241,33 @@ fn spaces_that_differ_a_little_are_w003() {
     };
     let uneven = source("yes");
     let outcome = checked(&uneven);
-    assert_eq!(codes(&outcome), ["W003"], "{outcome:?}");
-    let fix = &outcome.report.diagnostics()[0].fixes[0];
+    assert_eq!(non_reading_codes(&outcome), ["W003"], "{outcome:?}");
+    let w003 = outcome
+        .report
+        .diagnostics()
+        .iter()
+        .find(|d| d.code().to_string() == "W003")
+        .unwrap();
+    let fix = &w003.fixes[0];
     let fixed = apply(&uneven, fix.edits()).expect("applies");
-    assert_eq!(codes(&checked(&fixed)), [""; 0], "{fixed}");
+    assert_eq!(non_reading_codes(&checked(&fixed)), [""; 0], "{fixed}");
     // A space that is plainly larger is meant.
-    assert_eq!(codes(&checked(&source("sends the whole booking"))), [""; 0]);
+    assert_eq!(
+        non_reading_codes(&checked(&source("sends the whole booking"))),
+        [""; 0]
+    );
 }
 
 #[test]
 fn a_duplicate_edge_is_w022_with_removal_fix_and_near_misses_pass() {
     let dup = include_str!("fixtures/w022-duplicate-edge.toml");
     let outcome = checked(dup);
-    assert!(outcome.report.ok() && outcome.artifact.is_some());
+    // W022 is promoted: sound, not clean, blocks `ok`, writes no artifact.
+    assert!(!outcome.report.ok() && outcome.artifact.is_none());
+    assert!(outcome.report.sound() && !outcome.report.clean());
     assert_eq!(codes(&outcome), ["W022"]);
     let diag = &outcome.report.diagnostics()[0];
+    assert!(diag.blocks);
     assert_eq!(
         diag.message,
         "'till>safe~2' says again what 'till>safe' says: the same ends, heads, style and label."
@@ -243,7 +279,13 @@ fn a_duplicate_edge_is_w022_with_removal_fix_and_near_misses_pass() {
     assert!(fix.ok());
     let fixed = apply(dup, fix.edits()).expect("edits fit");
     let after = checked(&fixed);
-    assert!(after.report.ok() && codes(&after).is_empty(), "{fixed}");
+    assert!(
+        after.report.ok()
+            && after.report.sound()
+            && after.report.clean()
+            && codes(&after).is_empty(),
+        "{fixed}"
+    );
 
     // Near misses: differing labels, differing heads, differing styles must NOT fire W022.
     let near = include_str!("fixtures/w022-near-miss.toml");

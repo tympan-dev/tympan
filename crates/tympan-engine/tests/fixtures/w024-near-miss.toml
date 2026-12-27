@@ -1,0 +1,23 @@
+[figure]
+areas = "intake shop note"
+
+[box.intake]
+label = "Intake"
+
+[box.shop]
+label = "Shop"
+areas = "front back"
+
+[box.front]
+label = "Front"
+
+[box.back]
+label = "Back"
+
+[box.note]
+label = "Open daily"
+shape = "text"
+
+[[edge]]
+from = "intake"
+to = "shop"

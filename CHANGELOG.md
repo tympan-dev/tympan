@@ -5,6 +5,32 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- Reading-rules frame and first measures ([#411](https://github.com/tympan-dev/tympan/issues/411),
+  [#392](https://github.com/tympan-dev/tympan/issues/392),
+  [reading rules](docs/rfcs/2026-12-27-reading-rules.md)):
+  - `tympan.report/v1` gains `sound` and `clean` on the report and `blocks` on each diagnostic;
+    `ok` now means `sound` with no unexcused finding of a promoted rule. `--format text` appends
+    `, not clean` after the verdict only when `sound && !clean`.
+  - `[[allow]]` accepts `max` for reading rules (`W022`–`W025`). An `[[allow]]` of a reading rule
+    without `max` is refused (`S015`) with the measured value as a tried fix; when the measure
+    exceeds `max` the finding comes back; when the finding is gone `A001` fires as before.
+  - `diagnostics.toml` supports `promoted = "x.y.z"` on `W` codes (`catalogue::promoted`), checked
+    by `scripts/gate` against the statement of record in `docs/spec/reading.md`.
+  - New reading-rule warnings: `W023` (`duplicate-label`, two boxes carrying the same words),
+    `W024` (`isolated-box`, a leaf box with no incident edge on itself or any enclosing container
+    in a diagram with edges), and `W025` (`crowded-side`, a box side with ends closer than 12 units,
+    un-paired incoming/outgoing neighbours, or more than 3 ends).
+
+### Changed
+
+- `W022` (`duplicate-edge`) is now promoted to blocking (`promoted = "0.6.0"`, `blocks = true`):
+  an unexcused duplicate edge sets `ok = false` with exit status 1 and writes no artifact; its
+  tried fix removes the duplicate edge, or an `[[allow]]` with `max` excuses it
+  ([#411](https://github.com/tympan-dev/tympan/issues/411),
+  [#392](https://github.com/tympan-dev/tympan/issues/392)).
+
 ## [0.5.0]
 
 ### Added

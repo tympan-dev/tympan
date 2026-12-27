@@ -2,6 +2,8 @@
   "schema": "tympan.report/v1",
   "tympan": "0.1.0",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "readings.toml",
   "kit": {
     "name": "tympan",
@@ -22,6 +24,7 @@
       "code": "G006",
       "slug": "edge-through-box",
       "severity": "error",
+      "blocks": true,
       "message": "Leg 2 of 2 (vertical) of edge 'replay' ('quarantine' to 'ingest') goes through box 'archive' in a 2 x 30 unit area, and to clear it (keeping 1 unit from it) the leg would have to move 22 units to the left or 22 units to the right (set here: lane = 'below' on edge 'replay').",
       "subjects": [
         {

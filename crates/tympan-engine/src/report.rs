@@ -2,7 +2,7 @@
 //!
 //! [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
 
-use tympan_model::diag::{Diagnostic, Report, RunInfo};
+use tympan_model::diag::{Diagnostic, Report, RunInfo, Severity};
 use tympan_model::plan::Plan;
 
 use crate::catalogue;
@@ -12,24 +12,30 @@ pub(crate) const UNENCODABLE: &str = r#"{
   "schema": "tympan.report/v1",
   "tympan": "unknown",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "unknown",
   "kit": null,
   "canvas": null,
   "counts": {
     "error": 1,
-    "warning": 0
+    "warning": 0,
+    "excused": 0
   },
   "diagnostics": [
     {
       "code": "I001",
       "slug": "internal",
       "severity": "error",
+      "blocks": true,
       "message": "Tympan could not encode its report; this is a bug in Tympan, and the figure did not pass.",
       "subjects": [],
       "measurements": {},
+      "cause": null,
       "fixes": []
     }
   ],
+  "excused": [],
   "artifacts": [],
   "reading": null
 }
@@ -39,7 +45,11 @@ pub(crate) const UNENCODABLE: &str = r#"{
 /// the run wrote are added afterwards with [`Report::add_artifact`], which refuses them unless
 /// the report is `ok`.
 #[must_use]
-pub fn build(run: RunInfo, diagnostics: Vec<Diagnostic>) -> Report {
+pub fn build(run: RunInfo, mut diagnostics: Vec<Diagnostic>) -> Report {
+    for diagnostic in &mut diagnostics {
+        diagnostic.blocks = diagnostic.severity() == Severity::Error
+            || catalogue::promoted(diagnostic.code()).is_some();
+    }
     Report::new(run, diagnostics, |code| catalogue::slug(code).to_owned())
 }
 

@@ -5,8 +5,8 @@ use std::ffi::OsString;
 use std::panic::{UnwindSafe, catch_unwind};
 
 use tympan_engine::{
-    Artifact, Bare, Before, Code, FixOptions, Format as ArtifactFormat, KitFiles, Options, Report,
-    Severity, VERSION, Want, catalogue, failure, fix, report, run_against_with, run_frames,
+    Artifact, Bare, Before, Class, Code, FixOptions, Format as ArtifactFormat, KitFiles, Options,
+    Report, Severity, VERSION, Want, catalogue, failure, fix, report, run_against_with, run_frames,
     run_with,
 };
 
@@ -146,8 +146,14 @@ pub fn status(report: &Report, deny_warnings: bool) -> u8 {
     report
         .diagnostics()
         .iter()
-        .filter(|d| d.severity() == Severity::Error)
-        .map(|d| d.code().class().exit_status())
+        .filter(|d| d.severity() == Severity::Error || d.blocks)
+        .map(|d| {
+            if d.code().class() == Class::Taste {
+                1
+            } else {
+                d.code().class().exit_status()
+            }
+        })
         .max()
         .unwrap_or(2)
 }

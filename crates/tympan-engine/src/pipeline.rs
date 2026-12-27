@@ -976,22 +976,26 @@ fn evaluated(
                 })
                 .collect()
         };
-        allows::excuse_warnings(&figure, &mut found, &mut excused, elsewhere);
-        if let Ok(text) = std::str::from_utf8(source) {
-            let retry = |fixed: &[u8]| {
-                let after = parse(fixed).ok()?;
-                let result = tried(&after);
-                if result.found.iter().any(|d| {
-                    d.severity() == Severity::Error && !matches!(d.code(), Code::X001 | Code::X002)
-                }) {
-                    return None;
-                }
-                Some((canvas_of(result.placed.as_ref()?), result.found))
-            };
+        let retry = |fixed: &[u8]| {
+            let after = parse(fixed).ok()?;
+            let result = tried(&after);
+            if result.found.iter().any(|d| {
+                d.severity() == Severity::Error && !matches!(d.code(), Code::X001 | Code::X002)
+            }) {
+                return None;
+            }
+            Some((canvas_of(result.placed.as_ref()?), result.found))
+        };
+        let text = std::str::from_utf8(source).ok();
+        allows::excuse_warnings(&figure, text, &mut found, &mut excused, elsewhere, retry);
+        if let Some(text) = text {
             allows::retired(&figure, text, &mut found, retry);
         }
     }
-    let passed = passed && found.iter().all(|d| d.code() != Code::A001);
+    let passed = passed
+        && found
+            .iter()
+            .all(|d| d.severity() != Severity::Error && catalogue::promoted(d.code()).is_none());
 
     // The requested width replaces the default, not a page the author stated. Decide this
     // after matching exceptions so an exception for the default never goes stale on export.

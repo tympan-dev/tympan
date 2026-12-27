@@ -205,7 +205,8 @@ fn first_fix_not_kept_and_second_kept() {
         &check_options(),
     );
     assert!(initial.report.ok());
-    assert_eq!(initial.report.counts().warning, 2);
+    // Two fixable W006 warnings plus three source reading warnings (W023 on tall2, W024 on tall1/tall2).
+    assert_eq!(initial.report.counts().warning, 5);
 
     let fixed = fix(
         "order.toml",
@@ -217,12 +218,12 @@ fn first_fix_not_kept_and_second_kept() {
     validate_report(&fixed.report);
     assert!(fixed.report.ok());
     assert_eq!(fixed.report.counts().error, 0);
-    assert_eq!(fixed.report.counts().warning, 0);
+    assert_eq!(fixed.report.counts().warning, 3);
     let not_kept = fixed.report.not_kept().unwrap();
     assert_eq!(not_kept.len(), 1);
     assert_eq!(not_kept[0].code, Code::W006);
     assert_eq!(not_kept[0].errors, 0);
-    assert_eq!(not_kept[0].warnings, 2);
+    assert_eq!(not_kept[0].warnings, 5);
     let applied = fixed.report.applied().unwrap();
     assert_eq!(applied.len(), 2);
     assert!(applied[0].title.contains("box 'q'"));
@@ -239,7 +240,8 @@ fn arch_17_drops_from_eight_warnings_to_four_in_one_command() {
     let before = run_with("arch-17.toml", &bytes, None, &data, &check_options());
     assert!(before.report.ok());
     assert_eq!(before.report.counts().error, 0);
-    assert_eq!(before.report.counts().warning, 8);
+    // Eight pre-existing warnings plus two crowded-side reading findings.
+    assert_eq!(before.report.counts().warning, 10);
 
     let fixed = fix(
         "arch-17.toml",
@@ -251,7 +253,7 @@ fn arch_17_drops_from_eight_warnings_to_four_in_one_command() {
     validate_report(&fixed.report);
     assert!(fixed.report.ok());
     assert_eq!(fixed.report.counts().error, 0);
-    assert_eq!(fixed.report.counts().warning, 4);
+    assert_eq!(fixed.report.counts().warning, 5);
     assert!(!fixed.report.applied().unwrap().is_empty());
     assert!(fixed.source.is_some());
 }

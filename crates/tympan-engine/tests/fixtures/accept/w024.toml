@@ -1,0 +1,21 @@
+[figure]
+areas = "intake press stray"
+
+[box.intake]
+label = "Intake"
+
+[box.press]
+label = "Press"
+
+[box.stray]
+label = "Stray shelf"
+
+[[edge]]
+from = "intake"
+to = "press"
+
+[[allow]]
+code = "W024"
+items = ["stray"]
+max = 1
+reason = "The shelf holds spare stock with no direct flow."

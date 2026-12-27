@@ -35,6 +35,7 @@ pub mod outlines;
 mod pipeline;
 mod plan;
 mod raster;
+mod reading;
 pub mod report;
 mod route_facts;
 pub mod stamp;
@@ -51,7 +52,7 @@ pub use tympan_kit::KitFiles;
 pub use tympan_model::chart::DataFiles;
 pub use tympan_model::diag::{
     AppliedFix, Artifact, AxisChange, AxisEnds, ChangeOp, ChangedRoute, Changes, ChartChanges,
-    ChartReading, Code, Comparison, CompassSide, Contrast, Diagnostic, DiagramReading, Edit,
+    ChartReading, Class, Code, Comparison, CompassSide, Contrast, Diagnostic, DiagramReading, Edit,
     EditOp, Excuse, Excused, Fix, FlowDirection, Format, JudgedSize, MarkChange, Moved, Nearest,
     NotKeptFix, Ratio, Reading, ReadingFlow, ReadingGroup, ReadingLine, Report, Resized,
     RouteChange, RouteWay, SequenceReading, SeriesChange, Severity, SourceChange, TimelineChanges,

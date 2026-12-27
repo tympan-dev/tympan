@@ -14,7 +14,7 @@ fn routes(source: &str) -> Vec<(Value, Value)> {
         geometry: true,
     };
     let report = run("figure.toml", source.as_bytes(), None, &options).report;
-    assert!(report.ok(), "{report:?}");
+    assert!(report.sound(), "{report:?}");
     let json = serde_json::to_value(&report).unwrap_or_default();
     let routes = json["geometry"]["routes"].as_array().cloned();
     routes

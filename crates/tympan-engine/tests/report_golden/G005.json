@@ -2,6 +2,8 @@
   "schema": "tympan.report/v1",
   "tympan": "0.1.0",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "readings.toml",
   "kit": {
     "name": "tympan",
@@ -22,6 +24,7 @@
       "code": "G005",
       "slug": "label-collision",
       "severity": "error",
+      "blocks": true,
       "message": "The label \"readings\" of edge 'stations>ingest' overlaps box 'ingest' (below and to the right of the label) in a 10 x 4 unit area, and to clear it the label would have to move 10 units to the left or 4 units upwards.",
       "subjects": [
         {

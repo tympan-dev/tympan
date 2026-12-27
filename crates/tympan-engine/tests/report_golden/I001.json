@@ -2,6 +2,8 @@
   "schema": "tympan.report/v1",
   "tympan": "0.1.0",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "readings.toml",
   "kit": {
     "name": "tympan",
@@ -22,6 +24,7 @@
       "code": "I001",
       "slug": "internal",
       "severity": "error",
+      "blocks": true,
       "message": "Tympan could not describe a G001 finding (items 9 and none), which is a bug in Tympan; the figure did not pass.",
       "subjects": [
         {

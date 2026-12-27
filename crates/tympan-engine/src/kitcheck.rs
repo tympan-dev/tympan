@@ -79,11 +79,13 @@ pub fn check(name: &str, files: &dyn KitFiles, want: Want) -> Checked {
         let named = Report::new(run, found, |code| catalogue::slug(code).to_owned());
         drawn.report.add_warnings(named.diagnostics(), &kit.theme);
     }
-    // The specimen's own W002 says again, of a box, what was said of the kit.
+    // The specimen's own W002 says again, of a box, what was said of the kit, and reading rules
+    // do not apply to the synthetic kit showcase.
     drawn.report.retain_warnings(|d| {
-        d.code() != Code::W002
-            || d.subjects.iter().any(|s| s.id.is_none())
-            || !pairs.iter().any(|pair| d.message.contains(pair.as_str()))
+        !d.code().is_reading_rule()
+            && (d.code() != Code::W002
+                || d.subjects.iter().any(|s| s.id.is_none())
+                || !pairs.iter().any(|pair| d.message.contains(pair.as_str())))
     });
     Checked { source, drawn }
 }

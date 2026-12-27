@@ -16,6 +16,7 @@ use tympan_model::figure::{AllowDecl, Figure, WarningAllow};
 use tympan_model::id::{ChartPart, ItemRef, ItemTable};
 use tympan_model::span::{LineIndex, Span};
 
+use crate::findings::number;
 use crate::{fixes, legible};
 
 /// What the exceptions of a figure amount to on one scene.
@@ -101,23 +102,79 @@ fn names(figure: &Figure, decl: &AllowDecl, items: &ItemTable, violation: Findin
     }
 }
 
+/// Builds an edit inserting `max = <value>` into `allow[n]` (standard table or inline table).
+fn add_max_edit(source: &str, allow: &WarningAllow, value: String) -> Option<Edit> {
+    let path = format!("allow[{}].max", allow.index);
+    let table_text = source.get(allow.span.start()..allow.span.end())?;
+    if table_text.starts_with('{') && table_text.ends_with('}') {
+        let close = allow.span.end().saturating_sub(1);
+        let before = source.get(allow.span.start()..close)?;
+        let insert_at = before.trim_end().len().saturating_add(allow.span.start());
+        let line = LineIndex::new(source).position(insert_at).line;
+        let text = format!(", max = {value}");
+        return Some(Edit {
+            path,
+            op: EditOp::Add,
+            old: None,
+            value: Some(value),
+            line,
+            span: Span::new(insert_at, insert_at),
+            text,
+            file: None,
+        });
+    }
+    let last = allow
+        .code
+        .span
+        .end()
+        .max(allow.reason.span.end())
+        .max(allow.span.end());
+    fixes::assign(source, &path, None, last, value)
+}
+
 /// Applies the exceptions of warnings to `found`, the diagnostics of a figure with no error: each
-/// warning that one names moves to `excused`, and each exception that names none is A001.
+/// warning that one accepts moves to `excused`, each reading-rule exception without `max` is
+/// refused with S015 (and the measured value as a tried fix when the finding is present), and
+/// each exception that names none is A001.
 ///
 /// An exception is judged against what the figure says by itself, so `elsewhere` gives the
 /// warnings of the kit's other themes; it is asked only when an exception for a warning of colour
 /// names none here.
 pub(crate) fn excuse_warnings(
     figure: &Figure,
+    source: Option<&str>,
     found: &mut Vec<Diagnostic>,
     excused: &mut Vec<Excused>,
     elsewhere: impl FnOnce() -> Vec<Diagnostic>,
+    mut retry: impl FnMut(&[u8]) -> Option<(Size, Vec<Diagnostic>)>,
 ) {
     let allows = &figure.warning_allows;
     if allows.is_empty() {
         return;
     }
-    let mut unused: Vec<&WarningAllow> = allows.iter().collect();
+    let mut missing_max: Vec<&WarningAllow> = Vec::new();
+    let mut unused: Vec<&WarningAllow> = Vec::new();
+    for allow in allows {
+        if allow.code.value.is_reading_rule() && allow.max.is_none() {
+            missing_max.push(allow);
+        } else {
+            unused.push(allow);
+        }
+    }
+
+    // Record measured values for any reading-rule allow missing `max` before retaining `found`.
+    let missing_measures: Vec<(&WarningAllow, Option<(&'static str, i32)>)> = missing_max
+        .into_iter()
+        .map(|allow| {
+            let measured = found
+                .iter()
+                .find(|d| allow.names(d))
+                .and_then(|d| d.measurements.iter().next())
+                .map(|(name, units)| (name, units.0));
+            (allow, measured)
+        })
+        .collect();
+
     found.retain(|diagnostic| {
         unused.retain(|allow| !allow.names(diagnostic));
         let Some(allow) = figure.accepting(diagnostic) else {
@@ -137,6 +194,7 @@ pub(crate) fn excuse_warnings(
         let more = elsewhere();
         unused.retain(|allow| !more.iter().any(|d| allow.names(d)));
     }
+    let unused_count = unused.len();
     found.extend(unused.into_iter().map(|allow| {
         let items: Vec<String> = allow
             .items
@@ -157,6 +215,53 @@ pub(crate) fn excuse_warnings(
         diagnostic.subjects.push(subject);
         diagnostic
     }));
+
+    let missing_count = missing_measures.len();
+    for (allow, measured) in missing_measures {
+        let n = allow.index;
+        let path = format!("allow[{n}]");
+        let message = match measured {
+            Some((name, val)) => format!(
+                "The exception {path} for {} must state `max`: the measured {name} is {}.",
+                allow.code.value,
+                number(val)
+            ),
+            None => format!(
+                "The exception {path} for {} must state `max`.",
+                allow.code.value
+            ),
+        };
+        let mut diagnostic = Diagnostic::new(Code::S015, message);
+        let mut subject = figure.subject(None, &path, allow.span);
+        subject.id = allow.items.first().map(|item| item.value.clone());
+        diagnostic.subjects.push(subject);
+        if let (Some(source), Some((_, val))) = (source, measured) {
+            let val_text = number(val);
+            if let Some(edit) = add_max_edit(source, allow, val_text.clone()) {
+                let edits = vec![edit];
+                if let Some(text) = fixes::apply(source, &edits)
+                    && let Some((canvas, after)) = retry(text.as_bytes())
+                {
+                    let other_errors = missing_count.saturating_sub(1).saturating_add(unused_count);
+                    let errors = if other_errors == 0 {
+                        after
+                            .iter()
+                            .filter(|d| matches!(d.code(), Code::X001 | Code::X002))
+                            .count()
+                    } else {
+                        other_errors
+                    };
+                    diagnostic.fixes.push(Fix::tried(
+                        format!("Set {path}.max = {val_text}"),
+                        edits,
+                        errors,
+                        Some(canvas),
+                    ));
+                }
+            }
+        }
+        found.push(diagnostic);
+    }
 }
 
 /// A W005 exception used to name the whole figure. Migrate that reason only to the

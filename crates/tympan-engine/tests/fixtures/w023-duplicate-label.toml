@@ -1,0 +1,12 @@
+[figure]
+areas = "desk_a desk_b"
+
+[box.desk_a]
+label = "Front desk"
+
+[box.desk_b]
+label = "Front desk"
+
+[[edge]]
+from = "desk_a"
+to = "desk_b"

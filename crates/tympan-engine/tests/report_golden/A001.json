@@ -2,6 +2,8 @@
   "schema": "tympan.report/v1",
   "tympan": "0.1.0",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "readings.toml",
   "kit": {
     "name": "tympan",
@@ -22,6 +24,7 @@
       "code": "A001",
       "slug": "unused-allow",
       "severity": "error",
+      "blocks": true,
       "message": "The exception allow[0] excuses nothing: there is no G003 finding on 'stations' and 'archive'.",
       "subjects": [
         {

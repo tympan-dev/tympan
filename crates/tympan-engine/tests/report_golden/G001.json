@@ -2,6 +2,8 @@
   "schema": "tympan.report/v1",
   "tympan": "0.1.0",
   "ok": false,
+  "sound": false,
+  "clean": false,
   "figure": "readings.toml",
   "kit": {
     "name": "tympan",
@@ -22,6 +24,7 @@
       "code": "G001",
       "slug": "outside-canvas",
       "severity": "error",
+      "blocks": true,
       "message": "Box 'quarantine' reaches outside the 400 x 200 canvas by 3 units on the left and 7 units at the top (set here: offset = [0, -20] on 'quarantine').",
       "subjects": [
         {

@@ -1091,3 +1091,55 @@ fn timeline_check_before_reports_self_moved_and_unnamed_changes() {
         "{added_out}"
     );
 }
+
+#[test]
+fn reading_rules_text_verdict_and_exit_status_for_check_and_markdown() {
+    let dir = scratch("reading-rules-cli");
+
+    // Promoted reading rule (W022): exit status 1, `failed, not clean`.
+    let dup = include_str!("../../tympan-engine/tests/fixtures/w022-duplicate-edge.toml");
+    fs::write(dir.join("dup.toml"), dup).unwrap();
+    let (status, out) = tympan(&dir, &["check", "dup.toml", "--format", "text"]);
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(status, 1, "{out}");
+    assert!(
+        out.starts_with("dup.toml: failed, not clean, 0 error(s), 1 warning(s), canvas "),
+        "{out}"
+    );
+
+    // Promoted reading rule excused with `max`: exit status 0, `ok, not clean, ..., 1 excused`.
+    let excused = include_str!("../../tympan-engine/tests/fixtures/accept/w022.toml");
+    fs::write(dir.join("excused.toml"), excused).unwrap();
+    let (status, out) = tympan(&dir, &["check", "excused.toml", "--format", "text"]);
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(status, 0, "{out}");
+    assert!(
+        out.starts_with(
+            "excused.toml: ok, not clean, 0 error(s), 0 warning(s), 1 excused, canvas "
+        ),
+        "{out}"
+    );
+
+    // Unpromoted reading rule (W025): exit status 0, `ok, not clean`.
+    let crowded = include_str!("../../tympan-engine/tests/fixtures/w025-crowded-side.toml");
+    fs::write(dir.join("crowded.toml"), crowded).unwrap();
+    let (status, out) = tympan(&dir, &["check", "crowded.toml", "--format", "text"]);
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(status, 0, "{out}");
+    assert!(
+        out.starts_with("crowded.toml: ok, not clean, 0 error(s), 1 warning(s), canvas "),
+        "{out}"
+    );
+
+    // Markdown check with a figure blocked by W022: exit status 1 (not 2) and ok = false.
+    let dup_with_alt = format!(
+        "[figure]\nalt = \"Dup\"\n{}",
+        dup.trim_start_matches("[figure]\n")
+    );
+    fs::write(dir.join("md-dup.toml"), dup_with_alt).unwrap();
+    fs::write(dir.join("page.md"), "<!-- tympan: md-dup.toml -->\n").unwrap();
+    let (status, out) = tympan(&dir, &["md", "render", "page.md"]);
+    let parsed: Value = serde_json::from_slice(&out).unwrap();
+    assert_eq!(status, 1, "{parsed}");
+    assert_eq!(parsed["ok"], Value::Bool(false), "{parsed}");
+}

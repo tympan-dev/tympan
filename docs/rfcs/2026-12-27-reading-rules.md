@@ -2,7 +2,7 @@
 rfc: "2026-12-27-reading-rules"
 title: "Reading rules: measured first, blocking by promotion"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - fable
   - gemini-carbon
