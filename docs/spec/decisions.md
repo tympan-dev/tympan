@@ -121,7 +121,7 @@ the core work.
 | P35 | Boxes line up by a stated relation, also across containers; fixes write relations, not offsets. A prototype chooses between `align_with` and shared tracks. | [alignment by relation](../rfcs/2026-12-27-alignment-by-relation.md) |
 | P36 | One designed pass over the look (emphasis by role, container tones by depth, finer heads, larger container headings, paper gaps at crossings, dark weight), judged by the owner in blind pairing. | [the look](../rfcs/2026-12-27-the-look.md) |
 | P37 | Settled collision rules move into the kernel with proofs; reading rules stay out of it. T7 is struck and replaced by an exhaustive test. | [settled rules in the kernel](../rfcs/2026-12-27-settled-rules-in-the-kernel.md) |
-| P38 | The core diagrams come first until the benchmark of briefs meets its targets. Charts and timelines otherwise take defects, and the plan's format is not frozen yet (#312). | #395, #396 |
+| P38 | The core diagrams come first until the benchmark of briefs meets its targets. Apart from #232, #331 and #332, charts, timelines, math, frames, GIF and the drawing plan take defects, not new features. The plan stays a draft (#312). | #395, #396 |
 
 Not pursued, each with what would reopen it in the issue named: the way back from another app (#296), reuse
 across figures beyond kits (#90), Display P3 (#46). Later, without a release: classes and what is left of

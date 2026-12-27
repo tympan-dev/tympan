@@ -17,7 +17,7 @@ description = "The file is not valid TOML. Correct the syntax at the reported li
 [S003]
 slug = "unknown-key"
 severity = "error"
-description = "A key or table that the format does not have. Remove it or correct its spelling; unknown keys are never ignored."
+description = "A key or table that the format does not have. Remove it or correct its spelling. For familiar keys from other diagram languages the message says what to write instead. Unknown keys are never ignored."
 
 [S004]
 slug = "wrong-type"
@@ -257,7 +257,7 @@ description = "Two boxes overlap or are closer than the clearance of the kit. Us
 [G004]
 slug = "label-overflow"
 severity = "error"
-description = "A label does not fit the room reserved for it. Usually fixed by widening or unfixing the box or gap that holds it, by breaking the text with a newline, or by reducing label_offset. Where breaks between words make it fit, that is offered as a tried fix. Tympan never shortens a label. overflow_x and overflow_y are how far the ink sticks out of the room reserved for it, on the worse side of each axis, not the sum of the two sides; overflow_left, overflow_right, overflow_top and overflow_bottom give each side. A label too wide for its room sticks out on both sides, and moving it that far does not cure it. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
+description = "A label does not fit the room reserved for it. Usually fixed by widening or unfixing the box or gap that holds it, by breaking the text with a newline, or by reducing label_offset. Where breaks between words of a written label make it fit, that is offered as a tried fix. For words taken from a box id, set the label key to give them line breaks. Tympan never shortens a label. overflow_x and overflow_y are how far the ink sticks out of the room reserved for it, on the worse side of each axis, not the sum of the two sides; overflow_left, overflow_right, overflow_top and overflow_bottom give each side. A label too wide for its room sticks out on both sides, and moving it that far does not cure it. The checker's kernel is proved to miss no fault of this rule and to report none that is not there."
 
 [G005]
 slug = "label-collision"

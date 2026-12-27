@@ -7,8 +7,10 @@
 
 **A diagram typesetter for agents.** You state the arrangement in a small TOML file: boxes on a
 grid, edges between them. Tympan measures the text, sizes the tracks, routes the edges, places
-the labels, **checks the finished geometry** and draws SVG and PNG. It reports in JSON, so an
-agent that cannot see the figure still knows exactly what does not fit.
+the labels, **checks the finished geometry** and draws SVG and PNG. Its JSON report tells you
+where things overlap, what is cut off and which labels need more room. For a PNG, `render`
+checks again at the size you ask for. A passing figure can still have a line that goes the long
+way round or a tree that looks off centre. **Look at the picture once before you publish.**
 
 <p>
   <picture>
@@ -57,6 +59,8 @@ look of their own, a kit (`tympan guide kit`). With `math = true` a label may ho
 (`tympan guide math`). Sequence diagrams are written one message to a line, with replies, loops,
 alternatives and notes; activation bars follow from the replies (`tympan guide sequence`).
 There is no PDF yet, and Tympan does not arrange boxes for you.
+Core diagrams come first: fewer awkward routes, better use of space and more faults caught
+before publication. Charts inside diagrams, heat maps and a key for diagrams are also active.
 The order of work is in the [roadmap](https://github.com/tympan-dev/tympan/issues/103), and
 where Tympan stands beside D2 and Typst in [coverage](docs/spec/coverage.md). Website:
 <https://tympan-dev.github.io>.

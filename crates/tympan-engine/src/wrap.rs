@@ -130,8 +130,10 @@ fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
             &kit.text.label
         };
         let style = named(decl.text.as_ref().map(|t| t.value.as_str()), default);
-        let written = Written::Value(&decl.label.value);
-        add(&decl.label.path, decl.label.span, written, style);
+        if decl.label.span != decl.name.span {
+            let written = Written::Value(&decl.label.value);
+            add(&decl.label.path, decl.label.span, written, style);
+        }
         if let Some(note) = &decl.note {
             add(
                 &note.path,

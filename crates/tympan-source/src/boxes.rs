@@ -387,29 +387,32 @@ pub(crate) fn declared(
     name: Name,
 ) -> (BoxDecl, Option<Picture>) {
     let valid: Vec<&str> = BOX_KEYS.iter().chain(&GRID_KEYS).copied().collect();
-    let id = name.as_str().to_owned();
     table.known_keys(sink, &valid, |key, value| {
-        matches!(value, DeValue::Table(_)).then(|| {
-            format!(
-                ". Boxes are not nested: write [box.<id>] for each and name the children in \
-                 {}.areas; {} is not a key.",
-                table.path,
-                quote(key)
-            )
+        crate::foreign::Place::Box.hint(key, value).or_else(|| {
+            matches!(value, DeValue::Table(_)).then(|| {
+                format!(
+                    ". Boxes are not nested: write [box.<id>] for each and name the children in \
+                     {}.areas; {} is not a key.",
+                    table.path,
+                    quote(key)
+                )
+            })
         })
     });
-    // A table is headed by its id where it has no label.
     let rows = table.get("table");
-    let label = if rows.is_some() {
-        table.get("label")
-    } else {
-        table.require(sink, "label", "the text of the box")
-    };
-    let label = label.and_then(|field| {
-        let text = table.text(sink, &field)?;
-        Some(Located::new(text.to_owned(), field.node.span, field.path))
+    let label = table.string(sink, "label").unwrap_or_else(|| {
+        let text = if rows.is_some() {
+            name.to_string()
+        } else {
+            let mut words = name.as_str().replace(['_', '-'], " ");
+            // A name starts with an ASCII letter.
+            if let Some(first) = words.get_mut(..1) {
+                first.make_ascii_uppercase();
+            }
+            words
+        };
+        Located::new(text, table.span, table.path_of("label"))
     });
-    let label = label.unwrap_or_else(|| Located::new(id, table.span, table.path_of("label")));
     let mut decl = BoxDecl::new(Located::new(name, table.span, table.path.clone()), label);
     if let Some(field) = rows {
         decl.table = tabled(sink, grids.source, table, &field, &decl);

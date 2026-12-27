@@ -82,6 +82,35 @@ fn the_example_of_the_rfc() {
 }
 
 #[test]
+fn a_box_without_a_label_says_its_id_in_words() {
+    let f = figure(include_str!("fixtures/valid/rain-gauge.toml"));
+    let gauge = &f.boxes[0];
+    assert_eq!(gauge.label.value, "Rain gauge");
+    assert_eq!(gauge.label.path, "box.rain_gauge.label");
+    assert_eq!(gauge.label.span, gauge.name.span);
+    assert_eq!(f.boxes[1].label.value, "Log");
+    assert!(f.edges[0].label.is_none());
+}
+
+#[test]
+fn a_container_takes_the_same_default_but_a_table_keeps_its_id() {
+    let f = figure(
+        r#"[figure]
+areas = "weather-station_2"
+[box.weather-station_2]
+areas = "rain_log spare"
+[box.rain_log]
+table = "day: date"
+[box.spare]
+label = ""
+"#,
+    );
+    assert_eq!(f.boxes[0].label.value, "Weather station 2");
+    assert_eq!(f.boxes[1].label.value, "rain_log");
+    assert_eq!(f.boxes[2].label.value, "");
+}
+
+#[test]
 fn every_override_is_held_exactly() {
     let f = figure(
         r#"

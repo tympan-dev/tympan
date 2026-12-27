@@ -6,7 +6,7 @@ implementation: complete
 authors:
   - claude
 created: 2026-12-23
-updated: 2026-12-24
+updated: 2026-12-27
 issue: https://github.com/tympan-dev/tympan/issues/3
 milestone: "0.2.0"
 supersedes: []
@@ -117,7 +117,9 @@ to = "forecasts"
 - **Unknown keys are errors.** So are duplicate ids, a name in `areas` with no `[box.<id>]`, a
   box that is placed twice or never, and an area that is not a rectangle.
 - **A box** has a `label`, an optional `note` (a second, quieter line), an optional `symbol`,
-  and kit roles (`color`, `style`). A label may contain `\n`. An edge's `style` is solid by default;
+  and kit roles (`color`, `style`). A label may contain `\n`. Left out, it is the id in words
+  (also for a container): `_` and `-` become spaces and the first letter a capital. A table's
+  head defaults to its id as written. An edge's `style` is solid by default;
   the built-in kit also has `dashed`, `dotted` and `thick`.
 - **What a figure writes is content; how it is set is typesetting.** An author types what a
   keyboard has, and a line is set with the marks a compositor would choose: `'` and `"` become
@@ -392,3 +394,5 @@ gallery figures written in the format. If fewer than eight of the ten can be exp
 - 2026-12-24: Implementation complete: `[figure.target]` (#35) and a figure's own kit (#39) were
   the last parts. What the format gains from here is decided in the RFCs of the kinds that add to
   it (charts, sequences, tables).
+- 2026-12-27: A box or container needs no `label` (#404). No previously valid figure changes:
+  tables and sequence participants keep their defaults. Accepted under the owner's delegation.

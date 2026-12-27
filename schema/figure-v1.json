@@ -181,6 +181,7 @@
       "type": "object",
       "properties": {
         "label": {
+          "description": "Defaults to the id with _ and - replaced by spaces and the first letter capitalised; tables and lifelines keep the id as written",
           "type": "string"
         },
         "table": {
@@ -305,18 +306,6 @@
           ]
         }
       },
-      "anyOf": [
-        {
-          "required": [
-            "label"
-          ]
-        },
-        {
-          "required": [
-            "table"
-          ]
-        }
-      ],
       "additionalProperties": false
     },
     "edge": {

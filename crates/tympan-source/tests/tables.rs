@@ -110,7 +110,7 @@ fn a_table_needs_no_label() {
     assert_eq!(read(rows).boxes[0].label.value, "loan");
     let named = read(&format!("label = \"Loans\"\n{rows}"));
     assert_eq!(named.boxes[0].label.value, "Loans");
-    assert_eq!(places(&errors(&keyed("color = \"blue\""))), ["S004 4:1"]);
+    assert_eq!(read("color = \"blue\"").boxes[0].label.value, "Loan");
 }
 
 /// Each spelling an author brings: one finding, which gives the line to write, and the repair

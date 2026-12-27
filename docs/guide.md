@@ -1,10 +1,10 @@
 # Tympan: a guide for agents
 
-You write a small TOML file that says what the boxes are, how they sit on a grid and what joins them. Tympan
-sizes everything, routes the edges, places the labels, checks the result and draws it. You never give coordinates
-and nothing places boxes for you (no text wrapping yet). A report says `ok` only when the checker passed the finished
-geometry: no overlaps, nothing off the canvas, every label inside its room. Heed its `W` warnings too. Who calls
-whom, in order, is a **sequence diagram**, written another way: `tympan guide sequence`.
+`ok` is not the same as good: **open the PNG** before you publish. The checker passed the finished geometry,
+apart from stated exceptions; a line may still take the long way round. Read the `W` warnings too.
+You write a small TOML file saying how boxes sit on a grid and what joins them. Tympan sizes the boxes, routes
+edges, places labels and checks the result. You rarely give coordinates: `offset` and `via` are a last resort.
+Who calls whom, in order, is a **sequence diagram**, written another way: `tympan guide sequence`.
 No `tympan` here? On Linux x86_64, `curl -fsSL https://tympan-dev.github.io/install.sh | sh` installs the newest release, when there is one, without root.
 
 ## A figure
@@ -22,16 +22,12 @@ label = "Orders"
 note = "by mail or in person"
 color = "blue"
 [box.proof]
-label = "Proof"
 [box.paper]
-label = "Paper"
 symbol = "store"
 color = "jade"
 [box.press]
-label = "Press"
 color = "iris"
 [box.dispatch]
-label = "Dispatch"
 [[edge]]
 from = "intake"
 to = "proof"
@@ -56,6 +52,8 @@ lane = "below"
 - `areas` is a picture of the grid: one line per row, one word per cell, `.` for empty. A name
   repeated over a rectangle spans it. Every `[box.<id>]` is named in exactly one `areas`. Ids
   match `[a-z][a-z0-9_-]*`. A **container** is a box with its own `areas`.
+- Without `label`, a box or container says its id in words: `_` and `-` become spaces and the
+  first letter a capital. `[box.rain_gauge]` alone says “Rain gauge”. Write `label = ""` for no words.
 - Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. An edge
   takes the colour of the box it enters, if that box has a `color`, else grey. Own colours:
   `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`.
@@ -91,7 +89,7 @@ In the dark theme a PNG's text is up to a third heavier than a browser draws the
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
 a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math without
 its key (W013), small type including headings and table keys (W014), a bar value left out (W015), Unix times (W016), a line off a
-box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020). Do **open the PNG**.
+box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020), a timeline arrow with too many turns (W021).
 
 ## Choosing an arrangement
 
@@ -237,7 +235,7 @@ error G002 outside-parent at broken.toml:5:9
 ```
 
 **Apply the first fix** unless you have a reason not to (`edits` give `span`, the bytes, and `text`; no command applies them). It was run, but
-`ok` is not the same as good: look. A diagnostic with `cause` follows from another: fix that one. See `tympan explain CODE`, `COMMAND --help`.
+A diagnostic with `cause` follows from another: fix that one. See `tympan explain CODE`, `COMMAND --help`.
 Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004, G005, a wider box or gap,
 `\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or neighbouring cells; G010, a larger size or `"fit"`.
 
