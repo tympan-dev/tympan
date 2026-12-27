@@ -111,8 +111,8 @@ judged width is rounded as `render` rounds it, by the same function.
 ## Design and boundaries
 
 - **Engine.** `pipeline.rs` gains a judged size for `Want::ReportOnly`: the same call to
-  `raster::snap(figure, placed, width, scale)` that `Want::Png` makes, with the drawing thrown
-  away. `Options` carries the list of widths. `taste::small_type` is removed; `taste::screen` and
+  `raster::snap` that `Want::Png` makes, with the drawing thrown away. `Options` carries the
+  requested size (see the implementation note below). `taste::small_type` is removed; `taste::screen` and
   `pipeline::narrow` call `legible::small` (`W014`, `kit.min_px`, all `TypeKind`s) using `width_px`,
   `--width`, or default `830` clamped to `natural_width`. Under P18, an `[[allow]]` naming `W005`
   gets a tried fix rewriting it to `W014` (or removing it when `W014` does not fire);
@@ -162,6 +162,14 @@ judged width is rounded as `render` rounds it, by the same function.
 4. **Every theme.** The audit that scenes are equal across themes; the snapped check per theme.
    Each step updates the guide, the specs, the catalogue and the CHANGELOG. Fixtures: the
    figure above; one 506 wide rendered at 830; a 12-unit heading on a canvas 1290 wide.
+
+**Implementation, step 2.** One width per run: `Options.want` carries `Want::Check` with the
+optional width, scale and plan request. `Want::ReportOnly` and `Want::Plan` use the page and
+scale 1. A fractional page is rounded like a PNG's natural width (nearest, ties up, at least one)
+before scaling. `judged` is a list for themes, with `width_px` before scaling and `ok` for the
+snap itself. It is omitted when no snap was attempted. For now, a width larger than the canvas
+still enlarges it, as for `render`; step 3 changes both together. Step 4 extends the check from
+the selected theme to every theme.
 
 **Order.** Step 1 first of all the set: other finish lines read its verdict.
 

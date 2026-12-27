@@ -15,9 +15,15 @@ pub enum Format {
     Text,
 }
 
-/// What `render` writes.
+/// What `check` or `render` produces.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Output {
+    /// The report alone, with an optional plan.
+    Check {
+        width: Option<u32>,
+        scale: u32,
+        plan: bool,
+    },
     /// An SVG, snapped for a width when one is given.
     Svg { snap_width: Option<u32> },
     /// A PNG.
@@ -32,8 +38,7 @@ pub struct Job {
     pub figure: PathBuf,
     /// The file to draw; absent for `check`.
     pub out: Option<PathBuf>,
-    /// The form of `out`; absent for `check`.
-    pub output: Option<Output>,
+    pub output: Output,
     pub kit: Option<PathBuf>,
     /// Empty when not given.
     pub theme: String,
@@ -45,8 +50,6 @@ pub struct Job {
     pub frames: bool,
     pub format: Format,
     pub geometry: bool,
-    /// Whether the report says how to draw the figure in another app.
-    pub plan: bool,
     pub deny_warnings: bool,
     /// The earlier version of `--before`; `-` is standard input.
     pub before: Option<PathBuf>,
@@ -255,13 +258,12 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
         return Err("'render' needs the file to write: -o OUT.svg, OUT.png or OUT.gif.".to_owned());
     }
     let output = match &settings.out {
-        Some(out) => Some(output_of(
-            out,
-            settings.width,
-            settings.scale,
-            settings.snap_width,
-        )?),
-        None => None,
+        Some(out) => output_of(out, settings.width, settings.scale, settings.snap_width)?,
+        None => Output::Check {
+            width: settings.width,
+            scale: settings.scale.unwrap_or(1),
+            plan: settings.plan,
+        },
     };
     let format = settings.format();
     if settings.geometry && format == Format::Text {
@@ -270,14 +272,14 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
     if settings.plan && format == Format::Text {
         return Err("'--plan' is part of the JSON report only.".to_owned());
     }
-    if settings.transparent && matches!(output, Some(Output::Gif { .. })) {
+    if settings.transparent && matches!(output, Output::Gif { .. }) {
         return Err(
             "'--transparent' is for SVG and PNG: a pixel of a GIF is opaque or clear, so every \
              soft edge would be fringed."
                 .to_owned(),
         );
     }
-    if settings.frames && matches!(output, Some(Output::Gif { .. })) {
+    if settings.frames && matches!(output, Output::Gif { .. }) {
         return Err(
             "'--frames' writes SVG or PNG files; a GIF holds its frames in one file.".to_owned(),
         );
@@ -299,7 +301,6 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
         frames: settings.frames,
         format,
         geometry: settings.geometry,
-        plan: settings.plan,
         deny_warnings: settings.deny_warnings,
         before: settings.before,
     }))
@@ -413,32 +414,47 @@ mod tests {
         };
         assert_eq!(
             output("render a.toml -o b.PNG --width 830 --scale=2"),
-            Some(Output::Png {
+            Output::Png {
                 width: Some(830),
                 scale: 2
-            })
+            }
         );
         assert_eq!(
             output("render a.toml -o b.png"),
-            Some(Output::Png {
+            Output::Png {
                 width: None,
                 scale: 1
-            })
+            }
         );
         assert_eq!(
             output("render a.toml -o b.svg --snap-width 830"),
-            Some(Output::Svg {
+            Output::Svg {
                 snap_width: Some(830)
-            })
+            }
         );
         assert_eq!(
             output("render a.toml -o b.gif --width 600"),
-            Some(Output::Gif {
+            Output::Gif {
                 width: Some(600),
                 scale: 1
-            })
+            }
         );
-        assert_eq!(output("check a.toml"), None);
+        assert_eq!(
+            output("check a.toml"),
+            Output::Check {
+                width: None,
+                scale: 1,
+                plan: false
+            }
+        );
+        assert_eq!(
+            output("check a.toml --width 800 --scale=2 --plan"),
+            Output::Check {
+                width: Some(800),
+                scale: 2,
+                plan: true
+            }
+        );
     }
 
     #[test]
@@ -453,7 +469,11 @@ mod tests {
             "check a.toml --geometry --format text",
             "check a.toml --plan --format text",
             "render a.toml -o a.svg --plan",
-            "check a.toml --width 800",
+            "check a.toml --width 0",
+            "check a.toml --scale 0",
+            "check a.toml --width 8.5",
+            "check a.toml --width 800 --width 700",
+            "check a.toml --snap-width 800",
             "check a.toml --before",
             "render a.toml -o b.svg --before c.toml",
             "render a.toml",

@@ -1274,6 +1274,8 @@ pub struct Report {
     diagnostics: Vec<Diagnostic>,
     excused: Vec<Excused>,
     artifacts: Vec<Artifact>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    judged: Vec<JudgedSize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     geometry: Option<Geometry>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1290,6 +1292,19 @@ pub struct Report {
     changes: Comparison,
     #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<Option<Box<Plan>>>,
+}
+
+/// One check on the pixel grid, whether or not an artifact was requested.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct JudgedSize {
+    /// The width before device scaling.
+    pub width_px: u32,
+    /// Device pixels to a pixel of the width.
+    pub scale: u32,
+    /// The theme of the drawing checked.
+    pub theme: String,
+    /// Whether the snapped drawing passed at this size.
+    pub ok: bool,
 }
 
 /// A colour of `[colors]` whose line is drawn other than written, because it would not be seen
@@ -1414,6 +1429,7 @@ impl Report {
             diagnostics,
             excused: Vec::new(),
             artifacts: Vec::new(),
+            judged: Vec::new(),
             geometry: None,
             charts: None,
             sequence: None,
@@ -1590,6 +1606,17 @@ impl Report {
     /// Says which stated colours are drawn other than written.
     pub fn set_colors(&mut self, colors: Vec<ColorMove>) {
         self.colors = colors;
+    }
+
+    /// The sizes and themes checked on the pixel grid.
+    #[must_use]
+    pub fn judged(&self) -> &[JudgedSize] {
+        &self.judged
+    }
+
+    /// Records the attempted sizes. A failed attempt also has its error in the diagnostics.
+    pub fn set_judged(&mut self, judged: Vec<JudgedSize>) {
+        self.judged = judged;
     }
 
     /// The contrast measured, one entry to a theme drawn.

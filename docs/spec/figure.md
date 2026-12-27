@@ -75,10 +75,22 @@ is never written at a `color` (S005). A label breaks at `\n`; nothing wraps.
 | `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
 | `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's; a chart is made to fit by its `size`. On paper and on a screen alike, a line of math counts at the size of its words: scripts are not counted |
 
-Without `width_px` the screen page is 830 pixels wide. A narrower canvas is judged at its own
-width. All type counts, including titles, container headings and table keys. The kit's floor is
-8 pixels unless it says otherwise. A requested `--width` replaces the default page, not an
-explicit requirement.
+Without `width_px` the screen page is 830 pixels wide. For type size a narrower canvas counts at
+its own width. All type counts, including titles, container headings and table keys. The kit's
+floor is 8 pixels unless it says otherwise. A requested `--width` replaces the default page, not
+an explicit type requirement.
+
+`check` also snaps the scene to the pixel grid and checks it again, like `render` for a PNG.
+`--width PX` selects that grid; otherwise `check` uses the screen page, rounded to the nearest
+whole pixel (ties up, at least one). `--scale N` multiplies that width for the device, not for
+the type-size rule. Both options take positive whole numbers; the scale defaults to 1. A PNG
+without `--width` still uses the canvas width. X001 (size limit) and X002 (snapping finding)
+fail either command with exit status 1.
+
+The report's `judged` lists the grids tried in theme order. Each entry gives `width_px` before
+scaling, `scale`, `theme` and `ok` for that grid. The list is absent when no grid was tried,
+including a plain SVG and an error that prevented snapping. `canvas` and `--geometry` remain in
+scene units.
 
 A figure of boxes has these too. A chart or a sequence takes none of them.
 

@@ -163,20 +163,20 @@ pub fn printed(report: &Report, format: Format, deny_warnings: bool) -> Printed 
 
 /// What the pipeline is asked to produce for an output, without its paper when `bare`. The
 /// arguments of a GIF that asks for that were refused.
-pub fn wanted(output: Option<Output>, bare: bool) -> Want {
+pub fn wanted(output: Output, bare: bool) -> Want {
     match output {
-        None => Want::ReportOnly,
-        Some(Output::Svg { snap_width: None }) if bare => Want::Bare(Bare::Svg),
-        Some(Output::Svg {
+        Output::Check { width, scale, plan } => Want::Check { width, scale, plan },
+        Output::Svg { snap_width: None } if bare => Want::Bare(Bare::Svg),
+        Output::Svg {
             snap_width: Some(width),
-        }) if bare => Want::Bare(Bare::SnappedSvg { width }),
-        Some(Output::Png { width, scale }) if bare => Want::Bare(Bare::Png { width, scale }),
-        Some(Output::Svg { snap_width: None }) => Want::Svg,
-        Some(Output::Svg {
+        } if bare => Want::Bare(Bare::SnappedSvg { width }),
+        Output::Png { width, scale } if bare => Want::Bare(Bare::Png { width, scale }),
+        Output::Svg { snap_width: None } => Want::Svg,
+        Output::Svg {
             snap_width: Some(width),
-        }) => Want::SnappedSvg { width },
-        Some(Output::Png { width, scale }) => Want::Png { width, scale },
-        Some(Output::Gif { width, scale }) => Want::Gif { width, scale },
+        } => Want::SnappedSvg { width },
+        Output::Png { width, scale } => Want::Png { width, scale },
+        Output::Gif { width, scale } => Want::Gif { width, scale },
     }
 }
 
@@ -221,11 +221,7 @@ fn carry_out(job: &Job) -> Printed {
     };
     let options = Options {
         theme: &job.theme,
-        want: if job.plan {
-            Want::Plan
-        } else {
-            wanted(job.output, job.transparent)
-        },
+        want: wanted(job.output, job.transparent),
         geometry: job.geometry,
     };
     let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });
@@ -290,10 +286,10 @@ fn carry_out(job: &Job) -> Printed {
             );
         }
         let format = match job.output {
-            Some(Output::Png { .. }) => Some(ArtifactFormat::Png),
-            Some(Output::Svg { .. }) => Some(ArtifactFormat::Svg),
-            Some(Output::Gif { .. }) => Some(ArtifactFormat::Gif),
-            None => None,
+            Output::Png { .. } => Some(ArtifactFormat::Png),
+            Output::Svg { .. } => Some(ArtifactFormat::Svg),
+            Output::Gif { .. } => Some(ArtifactFormat::Gif),
+            Output::Check { .. } => None,
         };
         if let (Some(format), Some(size)) = (format, outcome.size) {
             for (out, _) in &files {

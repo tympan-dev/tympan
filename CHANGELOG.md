@@ -18,6 +18,10 @@ on Linux x86_64 only.
 
 ### Changed
 
+- `check` now checks the snapped drawing too, at `--width PX` or the figure's `target.width_px`,
+  otherwise 830. Use `--scale N` as for a PNG. A size limit (X001) or snapping finding (X002)
+  now fails `check` at that size; the JSON report lists the pixel grids tried under `judged`
+  ([#384](https://github.com/tympan-dev/tympan/issues/384)).
 - Small type is now W014 on a page of 830 pixels unless you state a width. Headings and table
   keys count too. An exception for the retired W005 gets a tried edit to update or remove it
   ([#384](https://github.com/tympan-dev/tympan/issues/384)).

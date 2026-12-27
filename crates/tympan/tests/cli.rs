@@ -330,6 +330,133 @@ fn every_gallery_figure_is_drawn_without_tiny_jogs() {
     }
 }
 
+/// At the page stated in the source, the check must give the PNG's exact finding and advice.
+#[test]
+fn carpark_fails_at_its_page_and_passes_at_the_width_named_or_at_twice_the_scale() {
+    let dir = scratch("carpark");
+    let name = "carpark.toml";
+    let source = include_str!("../../tympan-engine/tests/fixtures/carpark.toml");
+    fs::write(dir.join(name), source).unwrap();
+    let checked = tympan(&dir, &["check", name]);
+    assert_eq!(checked.0, 1);
+    assert_eq!(
+        checked,
+        tympan(&dir, &["render", name, "-o", "f.png", "--width", "300"])
+    );
+    let failed = report(&checked.1);
+    assert_eq!(
+        failed["judged"],
+        serde_json::json!([{"width_px":300,"scale":1,"theme":"light","ok":false}])
+    );
+    let finding = &failed["diagnostics"][0];
+    assert_eq!(finding["code"], "X002");
+    assert_eq!(finding["subjects"][0]["line"], 10);
+    assert!(
+        finding["message"]
+            .as_str()
+            .unwrap()
+            .ends_with("It passes 337 pixels wide.")
+    );
+    for (args, width, scale) in [(["--width", "337"], 337, 1), (["--scale", "2"], 300, 2)] {
+        let (status, out) = tympan(&dir, &["check", name, args[0], args[1], "--theme", "dark"]);
+        assert_eq!(status, 0);
+        let passed = report(&out);
+        assert_eq!(
+            passed["judged"],
+            serde_json::json!([{"width_px":width,"scale":scale,"theme":"dark","ok":true}])
+        );
+        assert_eq!(passed["artifacts"], serde_json::json!([]));
+    }
+    assert_eq!(files_in(&dir), [name]);
+
+    // Repairing a typo uncovers the same X002: the fix must not promise a passing run.
+    fs::write(dir.join(name), source.replace("title =", "titl =")).unwrap();
+    for (scale, passes) in [("1", false), ("2", true)] {
+        let (status, out) = tympan(&dir, &["check", name, "--scale", scale]);
+        assert_eq!(status, 2);
+        let bad = report(&out);
+        assert!(bad.get("judged").is_none());
+        let fix = &bad["diagnostics"][0]["fixes"][0];
+        assert_eq!(fix["result"]["ok"], passes, "{bad}");
+        assert_eq!(fix["result"]["errors"], usize::from(!passes));
+    }
+}
+
+#[test]
+fn check_uses_the_default_page_or_rounds_the_target_as_a_png_width() {
+    let dir = scratch("check-page");
+    for (target, width) in [
+        ("", 830),
+        ("target = { width_px = 300.375 }", 300),
+        ("target = { width_px = 300.5 }", 301),
+    ] {
+        let source = GOOD.replace("[figure]", &format!("[figure]\n{target}"));
+        fs::write(dir.join("f.toml"), source).unwrap();
+        let (status, out) = tympan(&dir, &["check", "f.toml", "--scale", "2", "--plan"]);
+        let checked = report(&out);
+        assert_eq!(status, 0, "{checked}");
+        assert_eq!(checked["judged"][0]["width_px"], width);
+        assert_eq!(checked["judged"][0]["scale"], 2);
+        assert!(checked["plan"].is_object());
+    }
+}
+
+/// Apart from the file, a PNG and a check at the same width give identical reports,
+/// including warnings, fixes, and any finding introduced by snapping.
+fn parity(width: &str) {
+    let dir = scratch(&format!("parity-{width}"));
+    for folder in [
+        "gallery/tympan",
+        "gallery/showcase",
+        "crates/tympan-engine/tests/fixtures",
+        "crates/tympan-engine/tests/fixtures/accept",
+        "crates/tympan-source/tests/fixtures/valid",
+        "crates/tympan-source/tests/fixtures/sequence",
+    ] {
+        let mut judged = 0;
+        for entry in fs::read_dir(root().join(folder)).unwrap() {
+            let path = entry.unwrap().path();
+            if !path.extension().is_some_and(|ext| ext == "toml") {
+                continue;
+            }
+            let name = path.to_str().unwrap();
+            let (status, out) = tympan(&dir, &["check", name, "--width", width]);
+            let checked = report(&out);
+            let (drawn, out) = tympan(&dir, &["render", name, "--width", width, "-o", "f.png"]);
+            let mut png = report(&out);
+            assert_eq!(status, drawn, "{name} at {width}");
+            assert_eq!(
+                png["artifacts"].as_array().unwrap().len(),
+                usize::from(status == 0)
+            );
+            png["artifacts"] = serde_json::json!([]);
+            assert_eq!(checked, png, "{name} at {width}");
+            if checked["judged"].is_array() {
+                judged += 1;
+                assert_eq!(checked["judged"][0]["width_px"].to_string(), width);
+            } else {
+                assert_ne!(status, 0, "{name} at {width}");
+            }
+        }
+        assert!(judged > 0, "no figure snapped in {folder}");
+    }
+}
+
+#[test]
+fn check_and_render_agree_at_600() {
+    parity("600");
+}
+
+#[test]
+fn check_and_render_agree_at_830() {
+    parity("830");
+}
+
+#[test]
+fn check_and_render_agree_at_1200() {
+    parity("1200");
+}
+
 #[test]
 fn a_png_that_cannot_be_snapped_leaves_the_file_as_it_was() {
     let dir = scratch("png");
@@ -338,6 +465,10 @@ fn a_png_that_cannot_be_snapped_leaves_the_file_as_it_was() {
     for (width, code) in [("20000", "X001"), ("60", "X002")] {
         let (status, stdout) = tympan(&dir, &["render", "f.toml", "-o", "f.png", "--width", width]);
         assert_eq!(status, 1, "{width}");
+        assert_eq!(
+            tympan(&dir, &["check", "f.toml", "--width", width]).1,
+            stdout
+        );
         assert_eq!(report(&stdout)["diagnostics"][0]["code"], code, "{width}");
         assert_eq!(fs::read(dir.join("f.png")).unwrap(), BEFORE, "{width}");
     }
@@ -554,7 +685,14 @@ fn a_command_prints_its_help_and_succeeds() {
     let out = String::from_utf8(out).unwrap();
     assert_eq!(status, 0);
     assert!(out.starts_with("usage: tympan render FIGURE"), "{out}");
-    let (status, out) = tympan(&root(), &["check", "--width", "830"]);
+    let (status, out) = tympan(&root(), &["check", "--help"]);
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(status, 0);
+    assert!(
+        out.contains("--width PX") && out.contains("--scale N"),
+        "{out}"
+    );
+    let (status, out) = tympan(&root(), &["check", "--snap-width", "830"]);
     let report = report(&out);
     assert_eq!(status, 2);
     let message = report["diagnostics"][0]["message"].as_str().unwrap();

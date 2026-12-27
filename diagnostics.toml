@@ -362,12 +362,12 @@ description = "Two reference lines, or a line and an edge of a band, are drawn w
 [X001]
 slug = "output-too-large"
 severity = "error"
-description = "The output would exceed the size limit. Lower the width or scale."
+description = "The output would exceed the size limit. Lower --width or --scale for check and render."
 
 [X002]
 slug = "snapping-finding"
 severity = "error"
-description = "Snapping to pixels at this export size made a geometry finding. Export at a larger width or scale, or leave more room in the figure."
+description = "Snapping to pixels at this size made a geometry finding. Check and render at the same --width and --scale. Try the passing width named, a larger scale, or more room in the figure."
 
 [X003]
 slug = "stale-embed"

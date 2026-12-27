@@ -82,9 +82,9 @@ pub fn carry_out(
                 let recorded = drawn.report.add_artifact(Artifact {
                     path: out.to_string_lossy().into_owned(),
                     format: match job.output {
-                        Some(Output::Png { .. }) => ArtifactFormat::Png,
-                        Some(Output::Gif { .. }) => ArtifactFormat::Gif,
-                        Some(Output::Svg { .. }) | None => ArtifactFormat::Svg,
+                        Output::Png { .. } => ArtifactFormat::Png,
+                        Output::Gif { .. } => ArtifactFormat::Gif,
+                        Output::Svg { .. } | Output::Check { .. } => ArtifactFormat::Svg,
                     },
                     width: size.width,
                     height: size.height,

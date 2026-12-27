@@ -96,6 +96,34 @@
         "$ref": "#/$defs/artifact"
       }
     },
+    "judged": {
+      "description": "Checks on the pixel grid, at width_px before scaling, in theme order",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "width_px": {
+            "type": "integer"
+          },
+          "scale": {
+            "type": "integer"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "width_px",
+          "scale",
+          "theme",
+          "ok"
+        ],
+        "additionalProperties": false
+      }
+    },
     "geometry": {
       "type": "object",
       "properties": {
