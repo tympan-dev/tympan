@@ -16,6 +16,7 @@ pub enum Flag {
     DenyWarnings,
     Width,
     Scale,
+    Upscale,
     SnapWidth,
     Themes,
     Transparent,
@@ -116,7 +117,7 @@ const WIDTH: Opt = opt(
     Flag::Width,
     "--width",
     "PX",
-    "png, gif: width in pixels (default: one to a scene unit)",
+    "png, gif: maximum width in pixels (default: natural)",
 );
 const SCALE: Opt = opt(
     Flag::Scale,
@@ -124,11 +125,17 @@ const SCALE: Opt = opt(
     "N",
     "device pixels per pixel of width (default: 1)",
 );
+const UPSCALE: Opt = opt(
+    Flag::Upscale,
+    "--upscale",
+    "",
+    "allow a wider page to enlarge the figure",
+);
 const SNAP_WIDTH: Opt = opt(
     Flag::SnapWidth,
     "--snap-width",
     "PX",
-    "svg: put the rules on whole pixels at this width",
+    "svg: snap to whole pixels up to this width",
 );
 const THEMES: Opt = opt(
     Flag::Themes,
@@ -175,6 +182,7 @@ pub const CHECK: Cmd = Cmd {
             ..WIDTH
         },
         SCALE,
+        UPSCALE,
     ],
     example: "check figure.toml --format text",
     exit: JUDGED,
@@ -195,6 +203,7 @@ pub const RENDER: Cmd = Cmd {
         WIDTH,
         SCALE,
         SNAP_WIDTH,
+        UPSCALE,
         THEMES,
         TRANSPARENT,
         FRAMES,
@@ -208,7 +217,7 @@ pub const MD_RENDER: Cmd = Cmd {
     usage: "md render FILE.md...",
     short: "write the figures Markdown files name",
     about: "Draw the figures Markdown files name, light and dark.",
-    options: &[FORMAT, DENY_WARNINGS],
+    options: &[FORMAT, DENY_WARNINGS, UPSCALE],
     example: "md render README.md",
     exit: [
         "the images and the markup are written",
@@ -222,7 +231,7 @@ pub const MD_CHECK: Cmd = Cmd {
     usage: "md check FILE.md...",
     short: "exit 1 if any of them is out of date",
     about: "Tell whether the figures of Markdown files are up to date.",
-    options: &[FORMAT, DENY_WARNINGS],
+    options: &[FORMAT, DENY_WARNINGS, UPSCALE],
     example: "md check README.md",
     exit: [
         "every image and its markup are up to date",

@@ -166,6 +166,7 @@ fn artifact() -> Artifact {
         format: Format::Svg,
         width: units(1184),
         height: units(412),
+        clamped_from: None,
         shown: None,
         left_out: None,
     }

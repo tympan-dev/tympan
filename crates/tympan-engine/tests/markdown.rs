@@ -9,7 +9,7 @@ fn rendered(text: &str) -> String {
     let blocks: Vec<_> = found
         .markers
         .iter()
-        .map(|marker| (marker, block(marker, "A <figure> & \"more\".")))
+        .map(|marker| (marker, block(marker, "A <figure> & \"more\".", Some(506))))
         .collect();
     splice(text, &blocks)
 }
@@ -119,6 +119,22 @@ fn a_marker_that_cannot_be_used_is_never_skipped_silently() {
         ("<!-- tympan: a.toml format=png -->\n", "needs the width"),
         ("<!-- tympan: a.toml format=gif -->\n", "'format=gif'"),
         ("<!-- tympan: a.toml format=png width=0 -->\n", "'width=0'"),
+        (
+            "<!-- tympan: a.toml upscale=true -->\n",
+            "go with format=png",
+        ),
+        (
+            "<!-- tympan: a.toml format=svg upscale=false -->\n",
+            "go with format=png",
+        ),
+        (
+            "<!-- tympan: a.toml format=png width=3 upscale=yes -->\n",
+            "'upscale=yes'",
+        ),
+        (
+            "<!-- tympan: a.toml format=png width=3 upscale=false upscale=true -->\n",
+            "'upscale=true'",
+        ),
         ("<!-- tympan: a.toml\n-->\n", "not closed"),
         ("see <!-- tympan: a.toml -->\n", "not read"),
         ("> <!-- tympan: a.toml -->\n", "not read"),
@@ -169,10 +185,12 @@ fn only_image_markup_is_replaced() {
 fn a_png_marker_names_png_files_and_the_width_shown() {
     let once = rendered("<!-- tympan: f/a.toml format=png width=600 scale=2 -->\n");
     assert!(once.contains("srcset=\"f/a.dark.png\""));
-    assert!(once.contains("width=\"600\" src=\"f/a.light.png\">"));
+    assert!(once.contains("width=\"506\" src=\"f/a.light.png\">"));
     assert_eq!(rendered(&once), once);
     let marker = scan(&once).markers.remove(0);
     assert!(marker.replaceable(&once));
+    let png = marker.png.unwrap();
+    assert_eq!((png.width, png.scale, png.upscale), (600, 2, None));
 }
 
 #[test]

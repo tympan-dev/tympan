@@ -1,7 +1,9 @@
 # Showcase
 
 Larger invented figures, with their committed renders in `renders/`. `./render.sh` draws them and
-`cargo test` fails when one is out of date. A chart's numbers are in the `.csv` file beside it.
+`cargo test` fails when one is out of date. The 1x PNGs and GIFs fit an 830 px page without
+enlargement; the `@2x` PNGs are twice the natural size. A chart's numbers are in the `.csv`
+file beside it.
 
 ## Boxes
 

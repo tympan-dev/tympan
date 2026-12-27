@@ -46,6 +46,7 @@ pub struct Job {
     pub themes: Vec<String>,
     /// Whether the paper is left out of the file.
     pub transparent: bool,
+    pub upscale: bool,
     /// Whether each frame of `reveal` goes to a file of its own.
     pub frames: bool,
     pub format: Format,
@@ -166,6 +167,7 @@ pub struct Settings {
     width: Option<u32>,
     scale: Option<u32>,
     snap_width: Option<u32>,
+    pub upscale: bool,
     transparent: bool,
     frames: bool,
     geometry: bool,
@@ -195,6 +197,7 @@ impl Settings {
                 Flag::Width => once(name, &mut all.width, count(name, &value)?)?,
                 Flag::Scale => once(name, &mut all.scale, count(name, &value)?)?,
                 Flag::SnapWidth => once(name, &mut all.snap_width, count(name, &value)?)?,
+                Flag::Upscale => all.upscale = true,
                 Flag::Transparent => all.transparent = true,
                 Flag::Frames => all.frames = true,
                 Flag::Geometry => all.geometry = true,
@@ -298,6 +301,7 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
         theme: settings.theme.unwrap_or_default(),
         themes: settings.themes.unwrap_or_default(),
         transparent: settings.transparent,
+        upscale: settings.upscale,
         frames: settings.frames,
         format,
         geometry: settings.geometry,

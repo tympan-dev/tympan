@@ -1196,6 +1196,11 @@
         "height": {
           "type": "number"
         },
+        "clamped_from": {
+          "description": "Requested width before device scaling when the canvas was narrower",
+          "type": "integer",
+          "minimum": 1
+        },
         "type_px": {
           "type": "object",
           "properties": {

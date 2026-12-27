@@ -36,10 +36,12 @@ pub struct Marker {
 /// The size of the PNGs a marker asks for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Png {
-    /// The width shown, and the width before the scale.
+    /// The width requested, before the scale.
     pub width: u32,
-    /// Device pixels to one of `width`.
+    /// Device pixels to one pixel shown.
     pub scale: u32,
+    /// Whether to enlarge a narrower figure. Omit to follow the command line.
+    pub upscale: Option<bool>,
 }
 
 /// Something that looks like a marker and cannot be used.
@@ -88,15 +90,17 @@ pub fn plain_path(path: &str) -> bool {
 }
 
 /// What the image markup of a marker must be: the lines between the two markers.
+/// `width_px` is the judged width before device scaling, not the width requested.
 #[must_use]
-pub fn block(marker: &Marker, alt: &str) -> String {
+pub fn block(marker: &Marker, alt: &str, width_px: Option<u32>) -> String {
     let (indent, eol) = (&marker.indent, marker.eol);
     let light = marker.image_name("light");
     let dark = marker.image_name("dark");
     // A PNG has a size of its own, and more pixels than it is shown at when scaled.
     let width = marker
         .png
-        .map_or_else(String::new, |png| format!(" width=\"{}\"", png.width));
+        .and(width_px)
+        .map_or_else(String::new, |width| format!(" width=\"{width}\""));
     let alt = escape(alt);
     [
         "<picture>".to_owned(),
@@ -395,7 +399,7 @@ fn meant(comment: &str) -> Option<Meant> {
         return wrong();
     };
     let mut kit = None;
-    let (mut format, mut width, mut scale) = (None, None, None);
+    let (mut format, mut width, mut scale, mut upscale) = (None, None, None, None);
     for word in words {
         let (key, value) = word.split_once('=').unwrap_or((word, ""));
         let count = || value.parse::<u32>().ok().filter(|&n| n > 0);
@@ -404,29 +408,33 @@ fn meant(comment: &str) -> Option<Meant> {
             "format" if matches!(value, "svg" | "png") => format.replace(value).is_none(),
             "width" => count().is_some_and(|n| width.replace(n).is_none()),
             "scale" => count().is_some_and(|n| scale.replace(n).is_none()),
+            "upscale" => value
+                .parse::<bool>()
+                .is_ok_and(|b| upscale.replace(b).is_none()),
             _ => false,
         };
         if !taken {
             return Some(Meant::Wrong(format!(
                 "'{word}' is not something a marker takes: after the path, kit=DIR, and for a \
-                 PNG format=png width=PX scale=N."
+                 PNG format=png width=PX scale=N upscale=true|false."
             )));
         }
     }
-    let png = match (format, width, scale) {
-        (Some("png"), Some(width), scale) => Some(Png {
+    let png = match (format, width) {
+        (Some("png"), Some(width)) => Some(Png {
             width,
             scale: scale.unwrap_or(1),
+            upscale,
         }),
-        (Some("png"), None, _) => {
+        (Some("png"), None) => {
             return Some(Meant::Wrong(
-                "format=png needs the width it is shown at: width=PX.".to_owned(),
+                "format=png needs the width to request: width=PX.".to_owned(),
             ));
         }
-        (_, None, None) => None,
+        (_, None) if scale.is_none() && upscale.is_none() => None,
         _ => {
             return Some(Meant::Wrong(
-                "width and scale go with format=png; an SVG has no pixel size.".to_owned(),
+                "width, scale and upscale go with format=png; an SVG has no pixel size.".to_owned(),
             ));
         }
     };

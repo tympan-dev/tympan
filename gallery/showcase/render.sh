@@ -1,7 +1,7 @@
 #!/bin/sh
 # Draws the showcase figures into gallery/showcase/renders/, committed: for each figure an SVG,
-# a PNG 830 pixels wide and a PNG at twice the natural size, light and dark; for a figure built up
-# in steps also a GIF 830 pixels wide.
+# a PNG at most 830 pixels wide and a PNG at twice the natural size, light and dark; for a figure
+# built up in steps also a GIF at most 830 pixels wide.
 #
 #   gallery/showcase/render.sh                  # all figures
 #   gallery/showcase/render.sh observatory ...

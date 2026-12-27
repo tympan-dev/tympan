@@ -82,6 +82,7 @@ $ tympan render figure.toml -o figure.png --width 830
 ```
 
 `check` snaps to `target = { width_px = 830 }` (830 by default). Give `check` and `render` the same `--width PX` and `--scale N` (default 1) to test the PNG's pixels; `render` alone defaults to canvas width.
+A wider page does not enlarge a figure. Add `--upscale` to both commands to fill it (`upscale=true` in a Markdown PNG marker). `--scale 2` doubles the pixels, not the size on the page.
 Without `--format text` you get JSON; `judged` lists the grids tried. Exit 0: passed. 1: findings (X002: try the width named). 2: unusable input. A failed run writes no file.
 `--theme dark` draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.

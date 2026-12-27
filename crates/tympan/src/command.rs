@@ -163,20 +163,37 @@ pub fn printed(report: &Report, format: Format, deny_warnings: bool) -> Printed 
 
 /// What the pipeline is asked to produce for an output, without its paper when `bare`. The
 /// arguments of a GIF that asks for that were refused.
-pub fn wanted(output: Output, bare: bool) -> Want {
+pub fn wanted(output: Output, bare: bool, upscale: bool) -> Want {
     match output {
-        Output::Check { width, scale, plan } => Want::Check { width, scale, plan },
+        Output::Check { width, scale, plan } => Want::Check {
+            width,
+            scale,
+            plan,
+            upscale,
+        },
         Output::Svg { snap_width: None } if bare => Want::Bare(Bare::Svg),
         Output::Svg {
             snap_width: Some(width),
-        } if bare => Want::Bare(Bare::SnappedSvg { width }),
-        Output::Png { width, scale } if bare => Want::Bare(Bare::Png { width, scale }),
+        } if bare => Want::Bare(Bare::SnappedSvg { width, upscale }),
+        Output::Png { width, scale } if bare => Want::Bare(Bare::Png {
+            width,
+            scale,
+            upscale,
+        }),
         Output::Svg { snap_width: None } => Want::Svg,
         Output::Svg {
             snap_width: Some(width),
-        } => Want::SnappedSvg { width },
-        Output::Png { width, scale } => Want::Png { width, scale },
-        Output::Gif { width, scale } => Want::Gif { width, scale },
+        } => Want::SnappedSvg { width, upscale },
+        Output::Png { width, scale } => Want::Png {
+            width,
+            scale,
+            upscale,
+        },
+        Output::Gif { width, scale } => Want::Gif {
+            width,
+            scale,
+            upscale,
+        },
     }
 }
 
@@ -221,7 +238,7 @@ fn carry_out(job: &Job) -> Printed {
     };
     let options = Options {
         theme: &job.theme,
-        want: wanted(job.output, job.transparent),
+        want: wanted(job.output, job.transparent, job.upscale),
         geometry: job.geometry,
     };
     let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });
@@ -301,6 +318,7 @@ fn carry_out(job: &Job) -> Printed {
                     height: size.height,
                     shown: outcome.shown.clone(),
                     left_out: outcome.left_out.clone(),
+                    clamped_from: outcome.clamped_from,
                 });
                 debug_assert!(recorded);
             }

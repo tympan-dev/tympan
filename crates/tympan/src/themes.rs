@@ -41,7 +41,7 @@ pub fn carry_out(
     if let Some(out) = outs.iter().find(|out| files::same_file(&job.figure, out)) {
         return fail(Code::S019, over_the_source(out));
     }
-    let want = wanted(job.output, job.transparent);
+    let want = wanted(job.output, job.transparent, job.upscale);
     let data = DirData::of(&job.figure);
     let draw = if job.frames { embed_frames } else { embed };
     let mut drawn = draw(name, source, kit_files, &data, &themes, want, job.geometry);
@@ -90,6 +90,7 @@ pub fn carry_out(
                     height: size.height,
                     shown: image.shown.clone(),
                     left_out: image.left_out.clone(),
+                    clamped_from: image.clamped_from,
                 });
                 debug_assert!(recorded);
             }

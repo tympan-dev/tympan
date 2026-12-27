@@ -810,7 +810,10 @@ fn an_arrows_head_keeps_off_its_own_line_when_snapped() {
     assert!(own.report.ok(), "{:?}", said(&own));
     // Its own width is 830.
     for width in [830, 900, 1000, 1660] {
-        let outcome = drawn(Want::SnappedSvg { width });
+        let outcome = drawn(Want::SnappedSvg {
+            width,
+            upscale: true,
+        });
         assert!(outcome.artifact.is_some(), "{width}: {:?}", said(&outcome));
     }
 }

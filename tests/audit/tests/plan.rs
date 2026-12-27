@@ -859,6 +859,7 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
             Want::Check {
                 width: Some(width),
                 scale: 1,
+                upscale: false,
                 plan: true,
             },
         );

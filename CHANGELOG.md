@@ -18,6 +18,11 @@ on Linux x86_64 only.
 
 ### Changed
 
+- A narrow figure stays at its own width on a wider page, before `--scale`. This applies to
+  `check`, PNG, GIF, snapped SVG and Markdown PNGs. To fill the width as before, add `--upscale`
+  or put `upscale=true` in the PNG marker. Otherwise `clamped_from` on the artifact reports a
+  width that would have enlarged it; this is not a warning
+  ([#384](https://github.com/tympan-dev/tympan/issues/384)).
 - `check` now checks the snapped drawing too, at `--width PX` or the figure's `target.width_px`,
   otherwise 830. Use `--scale N` as for a PNG. A size limit (X001) or snapping finding (X002)
   now fails `check` at that size; the JSON report lists the pixel grids tried under `judged`

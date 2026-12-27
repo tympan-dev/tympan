@@ -134,6 +134,7 @@ fn golden_png_in_both_themes() {
     let png = Want::Png {
         width: None,
         scale: 1,
+        upscale: true,
     };
     golden("scatter-light.png", "light", png);
     golden("scatter-dark.png", "dark", png);
@@ -408,6 +409,7 @@ fn the_order_of_rows_across_series_changes_no_byte() {
                 want: Want::Png {
                     width: None,
                     scale: 2,
+                    upscale: false,
                 },
                 geometry: false,
             };

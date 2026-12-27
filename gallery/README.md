@@ -76,8 +76,9 @@ the figure is scaled to 830 px, D2 / Typst.
 For figures 1, 2 and 5 to 10 all three engines were rendered and compared. ELK won only figure 8:
 TALA lands the three incoming arrows on one point there. Figures 3 and 4 kept TALA from the start.
 
-A figure narrower than 830 px is scaled up to it (figure 3 is about 500 px natural), as
-`tympan render --width 830` will do.
+The D2 and Typst baselines fill 830 px even when that enlarges the figure.
+`tympan render --width 830` fits the figure to the same page but leaves a narrower figure at its
+own size (506 px for figure 03). Add `--upscale` to fill the width.
 
 ## The Tympan versions
 

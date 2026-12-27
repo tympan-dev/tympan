@@ -24,15 +24,15 @@ c1b1f12faec74099 baseline/02-library-return.typst.1660.png
 df24777cec6c107a sheet/02-library-return.830.png
 f7382db5fb0e5d96 sheet/02-library-return.crops.png
 03-museum-ticket: points ["ticket", "ticket>receipt.label"] [(49, 335), (267, 150)] [(43, 266), (498, 117)]
-72e0929ee4b97864 03-museum-ticket pixels 830x681
+8d1d0409d565cd2d 03-museum-ticket pixels 506x415
 ef9b41193fe91324 d2/03-museum-ticket.d2
 c8bc7052156852c7 typst/03-museum-ticket.typ
 0eef1b6725372f47 baseline/03-museum-ticket.d2.830.png
 cfe4722b4939469a baseline/03-museum-ticket.d2.1660.png
 4c5741d47b73f71d baseline/03-museum-ticket.typst.830.png
 0cfff4c1be6ef187 baseline/03-museum-ticket.typst.1660.png
-ec3a58d078f4ae56 sheet/03-museum-ticket.830.png
-f840a8b254beec79 sheet/03-museum-ticket.crops.png
+493794793c1c7b88 sheet/03-museum-ticket.830.png
+6b23ea72270de8c8 sheet/03-museum-ticket.crops.png
 04-parcel-lockers: points ["depot", "depot>courier.label"] [(24, 122), (162, 135)] [(25, 61), (161, 74)]
 33c7945d20e357a2 04-parcel-lockers pixels 830x173
 9c23813688505b13 d2/04-parcel-lockers.d2
@@ -64,25 +64,25 @@ fc67de35d867dc94 baseline/06-greenhouse.d2.830.png
 867086e88437daa9 sheet/06-greenhouse.830.png
 94c8cdd44ed26676 sheet/06-greenhouse.crops.png
 07-book-loan-states: points ["available", "overdue>available.label"] [(25, 67), (414, 75)] [(28, 172), (406, 287)]
-1b6676bf85bf0ca0 07-book-loan-states pixels 830x398
+7200f1009125a731 07-book-loan-states pixels 724x347
 eb5f9ab1874584e8 d2/07-book-loan-states.d2
 8eaa7581b9f01fad typst/07-book-loan-states.typ
 9a37e8e710580731 baseline/07-book-loan-states.d2.830.png
 f12c87bcd9ef7720 baseline/07-book-loan-states.d2.1660.png
 a98c2ac75bb1219b baseline/07-book-loan-states.typst.830.png
 b581bdc846f6980e baseline/07-book-loan-states.typst.1660.png
-9f7d0ef9ce03f9b5 sheet/07-book-loan-states.830.png
-2d6720695305b403 sheet/07-book-loan-states.crops.png
+236c80f4eefbe299 sheet/07-book-loan-states.830.png
+f48d1fad985bbf38 sheet/07-book-loan-states.crops.png
 08-bike-hub: points ["stations", "stations>control.label"] [(27, 73), (258, 101)] [(30, 72), (258, 90)]
-1e1feb047ab6d44e 08-bike-hub pixels 830x366
+4c04356500074188 08-bike-hub pixels 787x347
 f04a979f580c80a2 d2/08-bike-hub.d2
 ff9883a34373a1db typst/08-bike-hub.typ
 5ac022f910bf44e0 baseline/08-bike-hub.d2.830.png
 08445c3e4057a503 baseline/08-bike-hub.d2.1660.png
 351754c2824a6dd3 baseline/08-bike-hub.typst.830.png
 09fd200b1525dbfa baseline/08-bike-hub.typst.1660.png
-72f96ddd5dd4fc8b sheet/08-bike-hub.830.png
-9efda5414cb783cc sheet/08-bike-hub.crops.png
+6da6b72779b4edc4 sheet/08-bike-hub.830.png
+1857c0b8169597ad sheet/08-bike-hub.crops.png
 09-seed-library: points ["desk", "desk>clean.label"] [(22, 74), (181, 86)] [(21, 70), (188, 81)]
 d5b24d61b8a27f32 09-seed-library pixels 830x250
 d7084609085fe3b6 d2/09-seed-library.d2

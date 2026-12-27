@@ -1,7 +1,10 @@
 # The comparison sheet
 
 The eleven figures side by side: **Tympan, D2 0.12, Typst 0.15 with Fletcher**, left to right in
-every image. The first image is the size a figure has in a page; the second enlarges one corner of a box (top row) and one edge label (bottom row) to 800%.
+every image. The first image shows each figure on an 830 px page. D2 and Typst fill the width;
+Tympan leaves narrower figures at their own size (03 at 506 px, 07 at 724 px and 08 at 787 px).
+The second image enlarges one corner of a box (top row) and one edge label (bottom row) from
+the 2x renders to 800%.
 
 ## How far to trust it
 
@@ -61,7 +64,7 @@ At 800%:
 
 ## 03. Museum ticket, fan-out
 
-![03. Museum ticket, fan-out at 830 px: Tympan, D2, Typst](03-museum-ticket.830.png)
+![03. Museum ticket, fan-out on an 830 px page: Tympan, D2, Typst](03-museum-ticket.830.png)
 
 At 800%:
 
@@ -133,7 +136,7 @@ At 800%:
 
 ## 07. Book loan, a state machine
 
-![07. Book loan, a state machine at 830 px: Tympan, D2, Typst](07-book-loan-states.830.png)
+![07. Book loan, a state machine on an 830 px page: Tympan, D2, Typst](07-book-loan-states.830.png)
 
 At 800%:
 
@@ -151,7 +154,7 @@ At 800%:
 
 ## 08. Bike scheme, a hub
 
-![08. Bike scheme, a hub at 830 px: Tympan, D2, Typst](08-bike-hub.830.png)
+![08. Bike scheme, a hub on an 830 px page: Tympan, D2, Typst](08-bike-hub.830.png)
 
 At 800%:
 

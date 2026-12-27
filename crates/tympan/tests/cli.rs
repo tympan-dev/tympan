@@ -392,13 +392,87 @@ fn check_uses_the_default_page_or_rounds_the_target_as_a_png_width() {
     ] {
         let source = GOOD.replace("[figure]", &format!("[figure]\n{target}"));
         fs::write(dir.join("f.toml"), source).unwrap();
-        let (status, out) = tympan(&dir, &["check", "f.toml", "--scale", "2", "--plan"]);
+        let (status, out) = tympan(
+            &dir,
+            &["check", "f.toml", "--scale", "2", "--plan", "--upscale"],
+        );
         let checked = report(&out);
         assert_eq!(status, 0, "{checked}");
         assert_eq!(checked["judged"][0]["width_px"], width);
         assert_eq!(checked["judged"][0]["scale"], 2);
         assert!(checked["plan"].is_object());
     }
+}
+
+#[test]
+fn museum_ticket_fits_the_page_before_scaling_unless_asked_to_fill_it() {
+    let dir = scratch("museum-ticket");
+    fs::copy(
+        root().join("gallery/tympan/03-museum-ticket.toml"),
+        dir.join("f.toml"),
+    )
+    .unwrap();
+    let run = |args: &[&str]| {
+        let (status, out) = tympan(&dir, args);
+        assert_eq!(status, 0, "{}", String::from_utf8_lossy(&out));
+        report(&out)
+    };
+    let checked = run(&["check", "f.toml"]);
+    assert_eq!(checked["canvas"]["width"], 506);
+    assert_eq!(checked["judged"][0]["width_px"], 506);
+    for (file, flag) in [
+        ("f.png", "--width"),
+        ("f.gif", "--width"),
+        ("f.svg", "--snap-width"),
+    ] {
+        let mut args = vec![
+            "render",
+            "f.toml",
+            "-o",
+            file,
+            flag,
+            "830",
+            "--deny-warnings",
+        ];
+        let fitted = run(&args);
+        assert_eq!(fitted["artifacts"][0]["clamped_from"], 830);
+        assert_eq!(fitted["artifacts"][0]["width"], 506);
+        assert_eq!(fitted["judged"], checked["judged"]);
+        args.push("--upscale");
+        let filled = run(&args);
+        assert_eq!(filled["artifacts"][0]["width"], 830);
+        assert!(filled["artifacts"][0].get("clamped_from").is_none());
+    }
+    let mut args = vec![
+        "render",
+        "f.toml",
+        "-o",
+        "f.png",
+        "--width",
+        "830",
+        "--scale",
+        "2",
+        "--transparent",
+        "--themes",
+        "light,dark",
+    ];
+    let both = run(&args);
+    assert_eq!(both["artifacts"].as_array().unwrap().len(), 2);
+    for a in both["artifacts"].as_array().unwrap() {
+        assert_eq!(a["clamped_from"], 830);
+        assert_eq!(a["width"], 1012);
+        let png = fs::read(dir.join(a["path"].as_str().unwrap())).unwrap();
+        assert_eq!(png[16..20], 1012_u32.to_be_bytes());
+    }
+    args.extend(["--format", "text"]);
+    let (status, out) = tympan(&dir, &args);
+    assert_eq!(status, 0);
+    let text = String::from_utf8(out).unwrap();
+    assert_eq!(
+        text.matches("the figure is 506 wide; it was not enlarged to 830: add --upscale")
+            .count(),
+        1
+    );
 }
 
 /// Apart from the file, a PNG and a check at the same width give identical reports,
@@ -420,9 +494,12 @@ fn parity(width: &str) {
                 continue;
             }
             let name = path.to_str().unwrap();
-            let (status, out) = tympan(&dir, &["check", name, "--width", width]);
+            let (status, out) = tympan(&dir, &["check", name, "--width", width, "--upscale"]);
             let checked = report(&out);
-            let (drawn, out) = tympan(&dir, &["render", name, "--width", width, "-o", "f.png"]);
+            let (drawn, out) = tympan(
+                &dir,
+                &["render", name, "--width", width, "-o", "f.png", "--upscale"],
+            );
             let mut png = report(&out);
             assert_eq!(status, drawn, "{name} at {width}");
             assert_eq!(
@@ -463,10 +540,21 @@ fn a_png_that_cannot_be_snapped_leaves_the_file_as_it_was() {
     fs::write(dir.join("f.toml"), GOOD).unwrap();
     fs::write(dir.join("f.png"), BEFORE).unwrap();
     for (width, code) in [("20000", "X001"), ("60", "X002")] {
-        let (status, stdout) = tympan(&dir, &["render", "f.toml", "-o", "f.png", "--width", width]);
+        let (status, stdout) = tympan(
+            &dir,
+            &[
+                "render",
+                "f.toml",
+                "-o",
+                "f.png",
+                "--width",
+                width,
+                "--upscale",
+            ],
+        );
         assert_eq!(status, 1, "{width}");
         assert_eq!(
-            tympan(&dir, &["check", "f.toml", "--width", width]).1,
+            tympan(&dir, &["check", "f.toml", "--width", width, "--upscale"]).1,
             stdout
         );
         assert_eq!(report(&stdout)["diagnostics"][0]["code"], code, "{width}");

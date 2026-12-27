@@ -37,6 +37,7 @@ pub struct MdJob {
     pub files: Vec<PathBuf>,
     pub format: Format,
     pub deny_warnings: bool,
+    pub upscale: bool,
 }
 
 /// Parses what follows `md`.
@@ -60,6 +61,7 @@ pub fn parse(mut arguments: impl Iterator<Item = OsString>) -> Result<Command, S
             files: operands.into_iter().map(PathBuf::from).collect(),
             format: settings.format(),
             deny_warnings: settings.deny_warnings,
+            upscale: settings.upscale,
         }))
     })
 }
@@ -118,6 +120,7 @@ fn text(report: &MdReport) -> String {
             if let Some(report) = &figure.report {
                 out.extend(report.diagnostics().iter().map(human::described));
                 out.extend(report.excused().iter().map(human::excused_entry));
+                out.extend(human::clamping(report, "set upscale=true in the marker"));
             }
         }
     }
@@ -307,6 +310,7 @@ impl<'a> Page<'a> {
         let want = marker.png.map_or(Want::Svg, |png| Want::Png {
             width: Some(png.width),
             scale: png.scale,
+            upscale: png.upscale.unwrap_or(self.job.upscale),
         });
         let Embedded {
             images,
@@ -331,7 +335,10 @@ impl<'a> Page<'a> {
             self.fault(Code::M002, message, lines, marker.span);
         }
 
-        let wanted = alt.as_deref().map(|alt| markdown::block(marker, alt));
+        let width_px = report.judged().first().map(|size| size.width_px);
+        let wanted = alt
+            .as_deref()
+            .map(|alt| markdown::block(marker, alt, width_px));
         if let (Some(body), Some(wanted)) = (marker.body(text), &wanted)
             && stamp::same_image(body.as_bytes(), wanted.as_bytes())
         {
@@ -367,11 +374,11 @@ impl<'a> Page<'a> {
                 theme: image.theme.clone(),
                 state,
             });
-            outputs.push((real, image.bytes, image.size, image.shown));
+            outputs.push((real, image));
         }
         if clash {
             let message = format!(
-                "Another marker draws the images of '{}' with a different kit or source.",
+                "Another marker draws the images of '{}' with a different kit, source or size.",
                 marker.source
             );
             self.fault(Code::M001, message, lines, marker.span);
@@ -387,8 +394,9 @@ impl<'a> Page<'a> {
             && let Some(wanted) = wanted
         {
             let mut complete = true;
-            for (image, (real, bytes, size, shown)) in figure.images.iter_mut().zip(outputs) {
-                let (State::Stale | State::Missing, Some(bytes)) = (image.state, bytes) else {
+            for (image, (real, output)) in figure.images.iter_mut().zip(outputs) {
+                let (State::Stale | State::Missing, Some(bytes)) = (image.state, output.bytes)
+                else {
                     continue;
                 };
                 if let Err(error) = files::write_atomic(&real, &bytes) {
@@ -398,7 +406,7 @@ impl<'a> Page<'a> {
                     continue;
                 }
                 image.state = State::Written;
-                if let Some(size) = size {
+                if let Some(size) = output.size {
                     let recorded = report.add_artifact(Artifact {
                         path: image.path.clone(),
                         format: match marker.png {
@@ -407,7 +415,8 @@ impl<'a> Page<'a> {
                         },
                         width: size.width,
                         height: size.height,
-                        shown,
+                        shown: output.shown,
+                        clamped_from: output.clamped_from,
                         left_out: None,
                     });
                     debug_assert!(recorded);
@@ -442,8 +451,9 @@ impl<'a> Page<'a> {
             State::Current | State::Written | State::Foreign => {}
         }
         if !what.is_empty() {
+            let upscale = if self.job.upscale { " --upscale" } else { "" };
             let message = format!(
-                "{}: {}. Run: tympan md render {}",
+                "{}: {}. Run: tympan md render{upscale} {}",
                 figure.source,
                 what.join(", "),
                 self.name

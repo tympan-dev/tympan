@@ -8,7 +8,10 @@ use tympan_model::diag::Severity;
 fn snapped(source: &str, width: u32) -> Outcome {
     let options = Options {
         theme: "",
-        want: Want::SnappedSvg { width },
+        want: Want::SnappedSvg {
+            width,
+            upscale: true,
+        },
         geometry: false,
     };
     run("figure.toml", source.as_bytes(), None, &options)

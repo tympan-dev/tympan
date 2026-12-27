@@ -46,7 +46,8 @@ figure.svg` lays out a grid of boxes and containers with the built-in kit's font
 edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
 `tympan check figure.toml` checks the pixel grid too, at `target.width_px` or 830 by default,
 and prints only the JSON report. Give `check` and `render` the same `--width` and `--scale` to
-check a particular PNG size. `-o figure.gif` traces the edges in turn. Where the
+check a particular PNG size. A narrower figure stays at its own width unless you add
+`--upscale` to both commands. `-o figure.gif` traces the edges in turn. Where the
 layout is not what you want, you can place it by hand: track sizes and gaps, box sizes, alignment
 and offsets, ports, lanes, waypoints and label nudges, each still checked. With
 `[figure.target]` the type size at a placed width is checked. A failing report offers fixes it has
@@ -107,7 +108,8 @@ Keep the figure's source beside the page and name it in a comment:
 ```
 
 `tympan md render README.md` draws it in light and dark and writes a `<picture>` after the
-comment, with the figure's `alt` (`format=png width=830` in the comment gives PNGs). `tympan md check README.md` exits 1 when an image or that
+comment, with the figure's `alt` (`format=png width=830` in the comment gives PNGs up to 830
+pixels wide; add `upscale=true` to fill that width). `tympan md check README.md` exits 1 when an image or that
 markup is missing or older than its source, kit or Tympan, and names the command that repairs
 it. For a pre-commit hook or CI: `tympan md check $(git ls-files '*.md')`. A working page is in
 [examples/markdown](examples/markdown/README.md).

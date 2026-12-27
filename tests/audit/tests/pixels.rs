@@ -505,7 +505,16 @@ pub fn at_width(
     width: Option<u32>,
     faults: &mut Vec<String>,
 ) -> Option<Vec<u8>> {
-    let written = render_in(source, Want::Png { width, scale: 1 }, files).artifact?;
+    let written = render_in(
+        source,
+        Want::Png {
+            width,
+            scale: 1,
+            upscale: true,
+        },
+        files,
+    )
+    .artifact?;
     let drawing = subject.placed.drawing();
     let natural = u32::try_from((drawing.width + PIXEL / 2) / PIXEL).expect("a width");
     let asked = u64::from(width.unwrap_or(natural));
@@ -553,6 +562,7 @@ pub fn at_width(
         source,
         Want::SnappedSvg {
             width: width.unwrap_or(natural),
+            upscale: true,
         },
         files,
     );
@@ -628,7 +638,11 @@ fn words(name: &str, on_grid: &Drawing, scene: &Scene, fonts: &Fonts, faults: &m
 fn first_still(source: &[u8], width: Option<u32>) -> Option<Vec<u8>> {
     let options = Options {
         theme: "",
-        want: Want::Png { width, scale: 1 },
+        want: Want::Png {
+            width,
+            scale: 1,
+            upscale: true,
+        },
         geometry: false,
     };
     let outcome = run_frames("figure.toml", source, None, &Alone, &options);
@@ -926,7 +940,15 @@ fn ink_stays_inside_what_was_checked() {
         if !name.starts_with("generated") {
             let width = Some(830);
             let still = at_width(name, source, None, &subject, &fonts, width, &mut faults);
-            let gif = render(source, Want::Gif { width, scale: 1 }).artifact;
+            let gif = render(
+                source,
+                Want::Gif {
+                    width,
+                    scale: 1,
+                    upscale: true,
+                },
+            )
+            .artifact;
             // A figure built up in steps starts its GIF with the first of them.
             let still = still.map(|whole| first_still(source, width).unwrap_or(whole));
             if let (Some(still), Some(gif)) = (still, gif) {

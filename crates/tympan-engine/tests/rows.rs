@@ -186,7 +186,10 @@ color = "pink"
     for width in [401_u32, 500, 677, 830, 1013, 1660] {
         let options = Options {
             theme: "",
-            want: Want::SnappedSvg { width },
+            want: Want::SnappedSvg {
+                width,
+                upscale: true,
+            },
             geometry: false,
         };
         let outcome = run("f.toml", source.as_bytes(), None, &options);

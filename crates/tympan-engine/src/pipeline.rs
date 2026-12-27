@@ -62,6 +62,8 @@ pub enum Want {
         width: Option<u32>,
         /// Device pixels to one of `width`, at least 1.
         scale: u32,
+        /// Allow the page to enlarge the figure before device scaling.
+        upscale: bool,
         /// Include a drawing plan, as for [`Want::Plan`].
         plan: bool,
     },
@@ -73,6 +75,8 @@ pub enum Want {
         width: Option<u32>,
         /// Device pixels to one of `width`, at least 1.
         scale: u32,
+        /// Allow a width greater than the canvas.
+        upscale: bool,
     },
     /// The animated GIF of the edges in their stated order, snapped as the PNG is.
     Gif {
@@ -80,11 +84,15 @@ pub enum Want {
         width: Option<u32>,
         /// Device pixels to one of `width`.
         scale: u32,
+        /// Allow a width greater than the canvas.
+        upscale: bool,
     },
     /// The report and, if the figure passes at this width, its SVG snapped for it.
     SnappedSvg {
         /// The device pixels across.
         width: u32,
+        /// Allow a width greater than the canvas.
+        upscale: bool,
     },
     /// The report and, if the figure passes, a file without its paper ([export RFC, "Without
     /// the paper"]).
@@ -108,6 +116,8 @@ pub enum Bare {
     SnappedSvg {
         /// The device pixels across.
         width: u32,
+        /// Allow a width greater than the canvas.
+        upscale: bool,
     },
     /// As [`Want::Png`].
     Png {
@@ -115,6 +125,8 @@ pub enum Bare {
         width: Option<u32>,
         /// Device pixels to one of `width`, at least 1.
         scale: u32,
+        /// Allow a width greater than the canvas.
+        upscale: bool,
     },
 }
 
@@ -124,8 +136,21 @@ impl Want {
     pub(crate) fn on_paper(self) -> (Want, bool) {
         match self {
             Want::Bare(Bare::Svg) => (Want::Svg, false),
-            Want::Bare(Bare::SnappedSvg { width }) => (Want::SnappedSvg { width }, false),
-            Want::Bare(Bare::Png { width, scale }) => (Want::Png { width, scale }, false),
+            Want::Bare(Bare::SnappedSvg { width, upscale }) => {
+                (Want::SnappedSvg { width, upscale }, false)
+            }
+            Want::Bare(Bare::Png {
+                width,
+                scale,
+                upscale,
+            }) => (
+                Want::Png {
+                    width,
+                    scale,
+                    upscale,
+                },
+                false,
+            ),
             Want::ReportOnly
             | Want::Check { .. }
             | Want::Svg
@@ -154,17 +179,29 @@ impl Want {
                 .and_then(|t| t.screen.as_ref())
                 .map_or(taste::PAGE, |s| raster::whole_width(s.width_px.value))
         };
-        let (width_px, scale) = match self {
-            Want::ReportOnly | Want::Plan => (page(), 1),
-            Want::Check { width, scale, .. } => (width.unwrap_or_else(page), scale),
-            Want::Png { width, scale } | Want::Gif { width, scale } => (
-                width.unwrap_or_else(|| raster::whole_width(placed.drawing().width)),
+        let natural = raster::whole_width(placed.drawing().width);
+        let (width_px, scale, upscale) = match self {
+            Want::ReportOnly | Want::Plan => (page(), 1, false),
+            Want::Check {
+                width,
                 scale,
-            ),
-            Want::SnappedSvg { width } => (width, 1),
+                upscale,
+                ..
+            } => (width.unwrap_or_else(page), scale, upscale),
+            Want::Png {
+                width,
+                scale,
+                upscale,
+            }
+            | Want::Gif {
+                width,
+                scale,
+                upscale,
+            } => (width.unwrap_or(natural), scale, upscale),
+            Want::SnappedSvg { width, upscale } => (width, 1, upscale),
             Want::Svg | Want::Bare(_) => return None,
         };
-        Some(PngOptions { width_px, scale })
+        Some(PngOptions { width_px, scale }.fit(natural, upscale))
     }
 }
 
@@ -188,6 +225,8 @@ pub struct Outcome {
     pub artifact: Option<Vec<u8>>,
     /// The artifact's size: scene units, or device pixels for a size-bound output.
     pub size: Option<Size>,
+    /// A requested width that would have enlarged the figure, before device scaling.
+    pub clamped_from: Option<u32>,
     /// What a reader of the artifact gets, when its size is in pixels.
     pub shown: Option<Shown>,
     /// What the report says of an artifact that was drawn without its paper.
@@ -844,12 +883,14 @@ fn evaluated(
     }
     if passed
         && (!want.is_file() || artifact.is_some())
-        && let Some(mut warned) = narrow(want, &figure, &kit, &placed, &found, shown.as_ref())
+        && let Some(asked) = asked_width(want)
+        && let Some(mut warned) = narrow(asked, &figure, &kit, &placed, &found, shown.as_ref())
     {
-        let width = asked_width(want).and_then(|w| i32::try_from(w).ok()?.checked_mul(1024));
-        narrower(width, std::slice::from_mut(&mut warned));
+        narrower(Some(page_units(asked)), std::slice::from_mut(&mut warned));
         found.push(warned);
     }
+    let clamped_from = asked_width(want)
+        .filter(|&asked| artifact.is_some() && grid.is_some_and(|g| g.width_px < asked));
     let left_out = (!paper && artifact.is_some()).then(|| LeftOut {
         paper: NoPaper::None,
         theme_paper: hex_color(kit.paper),
@@ -902,6 +943,7 @@ fn evaluated(
             size,
             shown,
             left_out,
+            clamped_from,
             earlier,
         },
         laid: Some((figure, placed)),
@@ -1212,6 +1254,7 @@ fn failed(info: RunInfo, found: Vec<Diagnostic>) -> Outcome {
         size: None,
         shown: None,
         left_out: None,
+        clamped_from: None,
         earlier: Vec::new(),
     }
 }
@@ -1310,25 +1353,31 @@ fn themed(figure: &Figure, mut found: Vec<Diagnostic>) -> Vec<Diagnostic> {
 fn asked_width(want: Want) -> Option<u32> {
     match want {
         Want::Check { width, .. } | Want::Png { width, .. } | Want::Gif { width, .. } => width,
-        Want::SnappedSvg { width } => Some(width),
+        Want::SnappedSvg { width, .. } => Some(width),
         Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => None,
     }
 }
 
+/// Even a page wider than the range of scene units can fit the canvas at its own size.
+fn page_units(asked: u32) -> i32 {
+    i32::try_from(asked)
+        .unwrap_or(i32::MAX)
+        .saturating_mul(1024)
+}
+
 /// W014 for a width asked on the command line, unless the figure's own page has said it.
 fn narrow(
-    want: Want,
+    asked: u32,
     figure: &Figure,
     kit: &Kit,
     placed: &Placed,
     found: &[Diagnostic],
     shown: Option<&Shown>,
 ) -> Option<Diagnostic> {
-    let asked = asked_width(want)?;
     if found.iter().any(|d| d.code() == Code::W014) {
         return None;
     }
-    let width = i32::try_from(u64::from(asked).saturating_mul(1024)).ok()?;
+    let width = page_units(asked);
     let small = legible::small(
         figure,
         placed,
@@ -1362,7 +1411,10 @@ fn output(
 ) -> Result<Written, Vec<Diagnostic>> {
     // A snapped file draws something else than the plain one, so its ids are its own.
     let ids = match want {
-        Want::SnappedSvg { width } => format!("{}@{width}", kit.theme),
+        Want::SnappedSvg { .. } => {
+            let width = snapped.as_ref().map_or(0, |s| s.size.width.0 >> 10);
+            format!("{}@{width}", kit.theme)
+        }
         Want::Svg
         | Want::Bare(_)
         | Want::Png { .. }

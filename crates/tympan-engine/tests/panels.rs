@@ -221,6 +221,7 @@ fn golden_panels() {
     let png = Want::Png {
         width: None,
         scale: 1,
+        upscale: true,
     };
     for (name, theme, want) in [
         ("panels.light.svg", "light", Want::Svg),

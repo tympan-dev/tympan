@@ -417,7 +417,7 @@ fn advice(figure: &Figure, placed: &Placed, asked: u64, scale: u32) -> String {
     let mut up = next(asked.max(1));
     while up <= u64::from(tympan_export::SIDE_LIMIT) {
         if passes(up) {
-            return names(up, scale);
+            return names(up, scale, whole_width(canvas.width));
         }
         up = next(up);
     }
@@ -426,14 +426,17 @@ fn advice(figure: &Figure, placed: &Placed, asked: u64, scale: u32) -> String {
         let by = (down >> 3).checked_div(step).unwrap_or(0).max(1);
         down = down.saturating_sub(by.saturating_mul(step));
         if passes(down) {
-            return names(down, scale);
+            return names(down, scale, whole_width(canvas.width));
         }
     }
     "No width within the limits passes; leave more room in the figure.".to_owned()
 }
 
-fn names(pixels: u64, scale: u32) -> String {
+fn names(pixels: u64, scale: u32, natural: u32) -> String {
     match pixels.checked_div(u64::from(scale)) {
+        Some(width) if width > u64::from(natural) => {
+            format!("It passes {pixels} pixels wide (--width {width} --scale {scale} --upscale).")
+        }
         Some(width) if scale > 1 => {
             format!("It passes {pixels} pixels wide (--width {width} --scale {scale}).")
         }

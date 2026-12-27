@@ -131,11 +131,21 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
         format: Format::Svg,
         width: Units(1024),
         height: Units(512),
+        clamped_from: None,
         shown: None,
         left_out: Some(LeftOut {
             paper: NoPaper::None,
             theme_paper: "#ffffff".into(),
         }),
+    }));
+    assert!(full.add_artifact(Artifact {
+        path: "a.png".into(),
+        format: Format::Png,
+        width: Units(2 * 1024),
+        height: Units(1024),
+        clamped_from: Some(830),
+        shown: None,
+        left_out: None,
     }));
     let bounds = Bounds {
         x: Units(0),
@@ -167,7 +177,13 @@ fn the_schema_accepts_every_shape_and_the_bytes_are_stable() {
             row_gaps: Vec::new(),
         }],
     });
-    validate(&String::from_utf8(encode(&full)).unwrap()).unwrap();
+    let text = String::from_utf8(encode(&full)).unwrap();
+    validate(&text).unwrap();
+    let mut report: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert!(report["artifacts"][0].get("clamped_from").is_none());
+    assert_eq!(report["artifacts"][1]["clamped_from"], 830);
+    report["artifacts"][1]["clamped_from"] = 0.into();
+    assert!(validate(&report.to_string()).is_err());
 }
 
 #[test]

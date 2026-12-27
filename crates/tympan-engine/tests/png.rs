@@ -3,7 +3,7 @@
 //!
 //! `TYMPAN_BLESS=1 cargo test -p tympan-engine --test png` rewrites the golden files.
 
-use tympan_engine::{Options, Outcome, Want, run};
+use tympan_engine::{Bare, Options, Outcome, Want, run};
 use tympan_export::{png, snapped, snapped_scene};
 use tympan_kernel::{Role, admit, check};
 use tympan_model::drawing::{Drawing, OpKind};
@@ -31,6 +31,7 @@ fn at(source: &str, width: u32) -> Outcome {
         Want::Png {
             width: Some(width),
             scale: 1,
+            upscale: true,
         },
     )
 }
@@ -172,6 +173,7 @@ fn golden_files() {
         Want::Png {
             width: Some(533),
             scale: 1,
+            upscale: true,
         },
     );
     golden("symbols-dark-533", &symbols.artifact.unwrap());
@@ -185,6 +187,7 @@ fn a_scale_multiplies_the_width_and_the_report_gives_pixels() {
         Want::Png {
             width: Some(415),
             scale: 2,
+            upscale: true,
         },
     );
     assert_eq!(twice.artifact, at(PIPELINE, 830).artifact);
@@ -197,6 +200,7 @@ fn a_scale_multiplies_the_width_and_the_report_gives_pixels() {
         Want::Png {
             width: None,
             scale: 1,
+            upscale: false,
         },
     );
     assert_eq!(natural.size.unwrap().width.0 / 1024, 716);
@@ -216,7 +220,17 @@ fn density(outcome: &Outcome) -> u32 {
 
 #[test]
 fn a_png_states_the_density_that_shows_it_at_the_size_of_the_figure() {
-    let scaled = |source: &str, scale| made(source, "", Want::Png { width: None, scale });
+    let scaled = |source: &str, scale| {
+        made(
+            source,
+            "",
+            Want::Png {
+                width: None,
+                scale,
+                upscale: false,
+            },
+        )
+    };
     // One unit is a CSS pixel, 96 to the inch, whatever the scale: 3779.53 to the metre.
     assert_eq!(
         [1, 2, 3].map(|scale| density(&scaled(PIPELINE, scale))),
@@ -232,7 +246,14 @@ fn a_png_states_the_density_that_shows_it_at_the_size_of_the_figure() {
 
 #[test]
 fn a_snapped_svg_is_in_pixels_and_has_its_own_ids() {
-    let outcome = made(PIPELINE, "", Want::SnappedSvg { width: 830 });
+    let outcome = made(
+        PIPELINE,
+        "",
+        Want::SnappedSvg {
+            width: 830,
+            upscale: true,
+        },
+    );
     let svg = String::from_utf8(outcome.artifact.unwrap()).unwrap();
     assert!(svg.contains("width=\"830\" height=\"303\""));
     let plain = String::from_utf8(made(PIPELINE, "", Want::Svg).artifact.unwrap()).unwrap();
@@ -323,6 +344,7 @@ fn a_size_past_the_limits_is_x001_and_draws_nothing() {
         Want::Png {
             width: Some(10_000),
             scale: 2,
+            upscale: true,
         },
     );
     assert_eq!(codes(&twice), ["X001"]);
@@ -406,10 +428,12 @@ fn a_gap_that_snapping_closes_is_x002() {
     );
 }
 
+const TICKET: &str = include_str!("../../../gallery/tympan/03-museum-ticket.toml");
+
 const GALLERY: [&str; 10] = [
     include_str!("../../../gallery/tympan/01-bakery-bread.toml"),
     include_str!("../../../gallery/tympan/02-library-return.toml"),
-    include_str!("../../../gallery/tympan/03-museum-ticket.toml"),
+    TICKET,
     include_str!("../../../gallery/tympan/04-parcel-lockers.toml"),
     include_str!("../../../gallery/tympan/05-school-timetable.toml"),
     include_str!("../../../gallery/tympan/06-greenhouse.toml"),
@@ -418,6 +442,78 @@ const GALLERY: [&str; 10] = [
     include_str!("../../../gallery/tympan/09-seed-library.toml"),
     include_str!("../../../gallery/tympan/10-ferry-terminal.toml"),
 ];
+
+#[test]
+fn check_and_png_clamp_the_ticket_to_its_own_width_before_scaling() {
+    for want in [Want::ReportOnly, Want::Plan] {
+        let outcome = made(TICKET, "", want);
+        assert!(outcome.report.ok());
+        assert_eq!(outcome.report.judged()[0].width_px, 506);
+    }
+    for (asked, scale, upscale, shown, clamped_from) in [
+        (830, 1, false, 506, Some(830)),
+        (830, 2, false, 506, Some(830)),
+        (830, 2, true, 830, None),
+        (506, 2, false, 506, None),
+        (450, 2, false, 450, None),
+        (u32::MAX, 2, false, 506, Some(u32::MAX)),
+    ] {
+        let width = Some(asked);
+        let check = made(
+            TICKET,
+            "",
+            Want::Check {
+                width,
+                scale,
+                upscale,
+                plan: false,
+            },
+        );
+        let png = made(
+            TICKET,
+            "",
+            Want::Png {
+                width,
+                scale,
+                upscale,
+            },
+        );
+        assert_eq!(check.report.diagnostics(), []);
+        assert_eq!(png.report.diagnostics(), []);
+        assert_eq!(check.report.judged(), png.report.judged());
+        let grid = &png.report.judged()[0];
+        assert_eq!((grid.width_px, grid.scale, grid.ok), (shown, scale, true));
+        assert_eq!(png.clamped_from, clamped_from);
+        let image = Image::decode(png.artifact.as_deref().unwrap());
+        assert_eq!(image.width, (shown * scale) as usize);
+    }
+}
+
+#[test]
+fn gif_and_snapped_svg_and_files_without_paper_use_the_same_width() {
+    let width = 830;
+    for (upscale, shown, clamped_from) in [(false, 506, Some(830)), (true, 830, None)] {
+        for want in [
+            Want::Gif {
+                width: Some(width),
+                scale: 1,
+                upscale,
+            },
+            Want::SnappedSvg { width, upscale },
+            Want::Bare(Bare::Png {
+                width: Some(width),
+                scale: 1,
+                upscale,
+            }),
+            Want::Bare(Bare::SnappedSvg { width, upscale }),
+        ] {
+            let outcome = made(TICKET, "", want);
+            assert!(outcome.artifact.is_some(), "{want:?}");
+            assert_eq!(outcome.size.unwrap().width.0, shown * 1024, "{want:?}");
+            assert_eq!(outcome.clamped_from, clamped_from, "{want:?}");
+        }
+    }
+}
 
 #[test]
 fn the_gallery_passes_at_the_usual_widths() {
@@ -477,6 +573,7 @@ fn at_a_scale_the_width_named_is_one_that_can_be_asked_for() {
             Want::Png {
                 width: Some(width),
                 scale: 3,
+                upscale: true,
             },
         )
     };
