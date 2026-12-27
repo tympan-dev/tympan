@@ -32,6 +32,7 @@ use crate::allows;
 use crate::apply::{self, LoopOutcome, Step};
 use crate::catalogue;
 use crate::changes::{self, Laid};
+use crate::chart_embed;
 use crate::colors;
 use crate::contrast;
 use crate::corners;
@@ -382,6 +383,10 @@ pub fn run_against_with(
             let mut changes = changes::compare(before.name, old, new, routes);
             if let Some(chart) = &mut changes.chart {
                 chart.shared_files = shared;
+            } else if !shared.is_empty() {
+                for chart in changes.charts.values_mut() {
+                    chart.shared_files.clone_from(&shared);
+                }
             }
             Comparison::Made(Box::new(changes))
         }
@@ -667,7 +672,9 @@ fn earlier<'a>(
         (None, None, Some(timeline)) => {
             tympan_chart::place_timeline(&figure, timeline, &kit, &fonts)
         }
-        (None, None, None) => tympan_layout::layout(&figure, &kit, &fonts),
+        (None, None, None) => chart_embed::place_and_merge(&figure, &kit, &fonts)
+            .map(|e| e.placed)
+            .map_err(|(found, _)| found),
     }
     .map_err(because)?;
     Ok((figure, placed, text))
@@ -820,6 +827,7 @@ fn evaluated(
     let fonts = fonts_of(&figure, &kit);
     let Judged {
         placed,
+        embedded,
         mut found,
         mut excused,
         work,
@@ -855,11 +863,13 @@ fn evaluated(
         keys::offer_removals(&figure, text, &pipeline, &mut found);
     }
     if passed
-        && let Some(chart) = figure.chart()
+        && !figure.charts().is_empty()
         && let Ok(text) = std::str::from_utf8(source)
     {
-        fixes::offer_left_out(text, &pipeline, chart, &mut found);
-        fixes::offer_unix_time(text, &pipeline, chart, &mut found);
+        for chart in figure.charts() {
+            fixes::offer_left_out(text, &pipeline, chart, &mut found);
+            fixes::offer_unix_time(text, &pipeline, chart, &mut found);
+        }
     }
     if let Some(timeline) = figure.timeline()
         && let Ok(text) = std::str::from_utf8(source)
@@ -920,17 +930,29 @@ fn evaluated(
     }
 
     let grid = want.grid(&figure, &placed);
-    if passed && let Some(chart) = figure.chart() {
+    if passed {
         let pixels = grid.map_or_else(
             || raster::whole_width(placed.drawing().width),
             |g| g.width_px.saturating_mul(g.scale),
         );
-        found.extend(tympan_chart::crowded(
-            &figure,
-            chart,
-            placed.drawing(),
-            pixels,
-        ));
+        if let Some(chart) = figure.chart() {
+            found.extend(tympan_chart::crowded(
+                &figure,
+                chart,
+                placed.drawing(),
+                pixels,
+            ));
+        } else {
+            for (chart, (_, cp)) in figure.embedded_charts().iter().zip(&embedded) {
+                found.extend(tympan_chart::crowded_in(
+                    &figure,
+                    chart,
+                    cp.drawing(),
+                    placed.drawing().width,
+                    pixels,
+                ));
+            }
+        }
     }
 
     // Whether the figure has no error, so that warnings are given.
@@ -1062,6 +1084,14 @@ fn evaluated(
     }
     if let Some(chart) = figure.chart() {
         report.set_charts(vec![tympan_chart::summary(chart, &placed)]);
+    } else if !figure.embedded_charts().is_empty() {
+        let summaries: Vec<_> = figure
+            .embedded_charts()
+            .iter()
+            .zip(&embedded)
+            .map(|(chart, (_, cp))| tympan_chart::summary(chart, cp))
+            .collect();
+        report.set_charts(summaries);
     }
     if let Some(sequence) = figure.sequence() {
         report.set_sequence(SequenceSummary {
@@ -1134,6 +1164,8 @@ fn drawn_in(
 /// A figure placed, if it could be, and everything said of it.
 struct Judged {
     placed: Option<Placed>,
+    /// Standalone-frame placements of embedded charts, in `figure.embedded_charts()` order.
+    embedded: Vec<(Name, Placed)>,
     found: Vec<Diagnostic>,
     excused: Vec<Excused>,
     work: u64,
@@ -1189,6 +1221,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     if found.iter().any(|d| d.severity() == Severity::Error) {
         return Judged {
             placed: None,
+            embedded: Vec::new(),
             found,
             excused: Vec::new(),
             work: 0,
@@ -1197,16 +1230,31 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     // Each figure that is judged reads its text by its own switch, a repaired one too.
     let fonts = &fonts_of(figure, kit);
     // A chart and a sequence are placed by their own stages; a diagram by layout, which
-    // counts its work.
-    let (placed, work) = match (figure.chart(), figure.sequence()) {
-        (Some(chart), _) => (tympan_chart::place(figure, chart, kit, fonts), 0),
-        (None, Some(sequence)) => (tympan_sequence::place(figure, sequence, kit, fonts), 0),
+    // counts its work (pre-placing and merging any embedded charts).
+    let (placed, work, embedded, extra_findings) = match (figure.chart(), figure.sequence()) {
+        (Some(chart), _) => (
+            tympan_chart::place(figure, chart, kit, fonts),
+            0,
+            Vec::new(),
+            Vec::new(),
+        ),
+        (None, Some(sequence)) => (
+            tympan_sequence::place(figure, sequence, kit, fonts),
+            0,
+            Vec::new(),
+            Vec::new(),
+        ),
         (None, None) => match figure.timeline() {
             Some(timeline) => (
                 tympan_chart::place_timeline(figure, timeline, kit, fonts),
                 0,
+                Vec::new(),
+                Vec::new(),
             ),
-            None => tympan_layout::layout_counted(figure, kit, fonts),
+            None => match chart_embed::place_and_merge(figure, kit, fonts) {
+                Ok(ep) => (Ok(ep.placed), ep.work, ep.charts, ep.extra_findings),
+                Err((more, work)) => (Err(more), work, Vec::new(), Vec::new()),
+            },
         },
     };
     let placed = match placed {
@@ -1215,6 +1263,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
             found.extend(more);
             return Judged {
                 placed: None,
+                embedded: Vec::new(),
                 found,
                 excused: Vec::new(),
                 work,
@@ -1227,6 +1276,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
         found.extend(crossing);
         Judged {
             placed: None,
+            embedded: Vec::new(),
             found,
             excused: Vec::new(),
             work,
@@ -1247,6 +1297,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     found.extend(checked);
     found.extend(outlines::findings(figure, &placed));
     found.extend(keys::findings(figure, kit));
+    found.extend(extra_findings);
     if let Some(chart) = figure.chart() {
         found.extend(tympan_chart::findings(
             figure,
@@ -1262,6 +1313,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     }
     Judged {
         placed: Some(placed),
+        embedded,
         found,
         excused,
         work,
@@ -1697,7 +1749,7 @@ fn draw(
 ) -> Result<Vec<u8>, String> {
     // A chart's picture depends on its data too.
     let mut of = source.to_vec();
-    if let Some(chart) = figure.chart() {
+    for chart in figure.charts() {
         of.extend(format!("{:?}{:?}", chart.x, chart.series).into_bytes());
     }
     let prefix = id_prefix(&of, &kit.digest, variant);

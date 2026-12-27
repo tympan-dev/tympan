@@ -232,12 +232,40 @@ pub fn stroke_finding(
     items: &ItemTable,
     finding: Finding,
 ) -> Option<Diagnostic> {
+    let local_group = match finding.rule {
+        Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent => finding.a,
+        Rule::LabelOnStroke => finding.b?,
+        Rule::OutsideCanvas
+        | Rule::OutsideParent
+        | Rule::BoxOverlap
+        | Rule::LabelOverflow
+        | Rule::LabelCollision
+        | Rule::EdgeThroughBox
+        | Rule::EdgeOverlap
+        | Rule::EdgeOverLabel
+        | Rule::RouteBroken
+        | Rule::UnusedAllow => return None,
+    };
+    stroke_finding_in_group(figure, chart, scene, items, finding, local_group)
+}
+
+/// Like [`stroke_finding`], when the scene's strokes have been assigned a disjoint group range
+/// per embedded chart and `local_group` is the group index within `chart`.
+#[must_use]
+pub fn stroke_finding_in_group(
+    figure: &Figure,
+    chart: &Chart,
+    scene: &Scene,
+    items: &ItemTable,
+    finding: Finding,
+    local_group: usize,
+) -> Option<Diagnostic> {
     let (code, message, what) = match finding.rule {
         Rule::StrokeOutsideCanvas => (
             Code::G001,
             format!(
                 "A line of {} reaches outside the canvas.",
-                group_name(chart, finding.a)
+                group_name(chart, local_group)
             ),
             None,
         ),
@@ -245,7 +273,7 @@ pub fn stroke_finding(
             Code::G002,
             format!(
                 "A line of {} leaves the chart.",
-                group_name(chart, finding.a)
+                group_name(chart, local_group)
             ),
             None,
         ),
@@ -296,7 +324,7 @@ pub fn stroke_finding(
                 "The label {} is less than 1 unit from {}; it would clear {} units {way}. \
                  {remedy}",
                 figure.report_id(what),
-                group_name(chart, group),
+                group_name(chart, local_group),
                 distance.saturating_add(1023).div_euclid(1024),
             );
             (Code::G013, message, Some(what))
@@ -845,11 +873,24 @@ pub fn crowded(
     drawing: &Drawing,
     pixels: u32,
 ) -> Option<Diagnostic> {
+    crowded_in(figure, chart, drawing, drawing.width, pixels)
+}
+
+/// Like [`crowded`], when `chart` is embedded in a wider canvas of `canvas_width` sub-units
+/// exported `pixels` wide.
+#[must_use]
+pub fn crowded_in(
+    figure: &Figure,
+    chart: &Chart,
+    drawing: &Drawing,
+    canvas_width: i32,
+    pixels: u32,
+) -> Option<Diagnostic> {
     // Points hide one another whatever the width: `covered` judges them.
     if place::scatter::is(chart) {
         return None;
     }
-    let canvas = u64::try_from(drawing.width).ok().filter(|&w| w > 0)?;
+    let canvas = u64::try_from(canvas_width).ok().filter(|&w| w > 0)?;
     let column = |x: i32| {
         u64::try_from(x)
             .unwrap_or(0)

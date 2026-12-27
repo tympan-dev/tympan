@@ -108,6 +108,9 @@ fn matches_edge(figure: &Figure, kit: &Kit, key: &KeyDecl, edge: &EdgeDecl) -> b
 }
 
 fn matches_box(kit: &Kit, key: &KeyDecl, decl: &BoxDecl) -> bool {
+    if decl.is_chart {
+        return false;
+    }
     let shape = box_shape(kit, decl);
     if shape == BoxShape::Text {
         return false;

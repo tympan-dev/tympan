@@ -62,7 +62,7 @@ fn place(figure: &Figure, kit: &Kit) -> Result<Placed, Vec<Diagnostic>> {
     } else if let Some(timeline) = figure.timeline() {
         tympan_chart::place_timeline(figure, timeline, kit, &fonts)
     } else {
-        tympan_layout::layout(figure, kit, &fonts)
+        tympan_engine::place_diagram(figure, kit, &fonts)
     }?;
     assert_eq!(
         placed.drawing().background,

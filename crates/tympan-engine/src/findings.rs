@@ -502,13 +502,13 @@ impl Run<'_> {
                 let (name, path, span) = timed(self.figure, item)?;
                 Some(new(name, &path, span))
             }
-            ItemRef::Chart(..) => {
-                let chart = self.figure.chart()?;
+            ItemRef::Chart(chart_name, ..) => {
+                let chart = self.figure.chart_named(chart_name)?;
                 let name = format!("the label {}", self.figure.report_id(item));
                 Some(new(name, &chart.name.path, chart.name.span))
             }
-            ItemRef::Box(id) if self.figure.chart().is_some() => {
-                let chart = self.figure.chart()?;
+            ItemRef::Box(id) if self.figure.chart_named(id).is_some() => {
+                let chart = self.figure.chart_named(id)?;
                 let name = format!("chart '{id}'");
                 Some(new(name, &chart.name.path, chart.name.span))
             }
@@ -706,15 +706,32 @@ impl Run<'_> {
                         finding.b?,
                     );
                 }
-                self.figure.chart().and_then(|chart| {
-                    tympan_chart::stroke_finding(
-                        self.figure,
-                        chart,
-                        self.scene,
-                        self.items,
-                        finding,
-                    )
-                })
+                let group = match finding.rule {
+                    Rule::LabelOnStroke => finding.b?,
+                    Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent => finding.a,
+                    Rule::OutsideCanvas
+                    | Rule::OutsideParent
+                    | Rule::BoxOverlap
+                    | Rule::LabelOverflow
+                    | Rule::LabelCollision
+                    | Rule::EdgeThroughBox
+                    | Rule::EdgeOverlap
+                    | Rule::EdgeOverLabel
+                    | Rule::RouteBroken
+                    | Rule::UnusedAllow => return None,
+                };
+                self.figure
+                    .chart_for_group(group)
+                    .and_then(|(chart, local_group)| {
+                        tympan_chart::stroke_finding_in_group(
+                            self.figure,
+                            chart,
+                            self.scene,
+                            self.items,
+                            finding,
+                            local_group,
+                        )
+                    })
             }
             Rule::UnusedAllow => self.unused_allow(finding),
         }

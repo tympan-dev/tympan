@@ -114,7 +114,7 @@ fn reading_sides_rows_and_groups_match_the_placed_scene() {
         let theme = figure.theme.as_ref().map_or("light", |t| t.value.as_str());
         let kit = tympan_kit::builtin(theme).expect("kit");
         let fonts = Fonts::new(&kit.fonts).with_math(kit.math.filter(|_| figure.math));
-        let Ok(placed) = tympan_layout::layout(&figure, &kit, &fonts) else {
+        let Ok(placed) = tympan_engine::place_diagram(&figure, &kit, &fonts) else {
             continue;
         };
         let scene = placed.scene();

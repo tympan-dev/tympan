@@ -1,0 +1,40 @@
+[figure]
+title = "Pump house monitor"
+alt = "A station container holds a pump box feeding a flow chart, which connects to an alarm panel outside."
+areas = "station alarm"
+
+[box.station]
+label = "Pump station"
+areas = """
+pump
+flow
+"""
+
+[box.pump]
+label = "Intake pump"
+color = "blue"
+
+[chart.flow]
+subtitle = "Litres per minute"
+size = [380, 210]
+x = "hour"
+y = { from = 0, to = 100, unit = "L/m" }
+series = [{ column = "rate", label = "Flow", color = "jade", end_label = false }]
+
+[chart.flow.data]
+hour = ["2026-08-01T08:00", "2026-08-01T10:00", "2026-08-01T12:00", "2026-08-01T14:00"]
+rate = [42, 68, 84, 61]
+
+[box.alarm]
+label = "Control desk"
+color = "orange"
+
+[[edge]]
+from = "pump"
+to = "flow"
+label = "meter"
+
+[[edge]]
+from = "flow"
+to = "alarm"
+label = "status"

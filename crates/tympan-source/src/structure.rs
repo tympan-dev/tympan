@@ -5,8 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
-use tympan_model::chart::Kind;
-use tympan_model::chart::{DataFiles, NoData};
+use tympan_model::chart::{Chart, DataFiles, Kind, NoData};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{
     AllowDecl, EdgeDecl, Figure, FigureError, FigureParts, Grid, KeyDecl, Lane, StatedColor,
@@ -113,6 +112,42 @@ fn count(value: Option<&Node<'_, '_>>) -> usize {
     })
 }
 
+/// Whether a figure with `[chart.*]` is a single standalone chart (or timeline) without a
+/// diagram grid or diagram tables. Such figures follow the standalone chart path unchanged.
+fn is_standalone_chart(top: &[(&str, Span, Node<'_, '_>)]) -> bool {
+    let section = |key: &str| top.iter().find(|(k, _, _)| *k == key).map(|(_, _, n)| *n);
+    let Some(chart_node) = section("chart") else {
+        return false;
+    };
+    if section("box").is_some() || section("edge").is_some() {
+        return false;
+    }
+    if let Some(fig) = section("figure").and_then(|n| n.value.as_table()) {
+        let has_grid = fig.iter().any(|(k, _)| {
+            matches!(
+                k.get_ref().as_ref(),
+                "areas"
+                    | "columns"
+                    | "rows"
+                    | "gap"
+                    | "column_gap"
+                    | "row_gap"
+                    | "padding"
+                    | "edge_color"
+            )
+        });
+        if has_grid {
+            return false;
+        }
+    }
+    if let Some(table) = chart_node.value.as_table()
+        && table.len() > 1
+    {
+        return false;
+    }
+    true
+}
+
 pub(crate) fn figure(
     mut sink: Sink,
     source: &str,
@@ -133,12 +168,15 @@ pub(crate) fn figure(
     if let Some(node) = section("sequence") {
         return sequence::figure(sink, parts, source, root, node);
     }
-    if let Some(node) = section("chart") {
+    if is_standalone_chart(&top)
+        && let Some(node) = section("chart")
+    {
         return chart_figure(sink, parts, root, node, data);
     }
-    let [box_count, edge_count, key_count, allow_count] =
-        ["box", "edge", "key", "allow"].map(|key| count(section(key).as_ref()));
+    let [box_count, chart_count, edge_count, key_count, allow_count] =
+        ["box", "chart", "edge", "key", "allow"].map(|key| count(section(key).as_ref()));
     let items = box_count
+        .saturating_add(chart_count)
         .saturating_add(edge_count)
         .saturating_add(key_count)
         .saturating_add(allow_count);
@@ -146,8 +184,9 @@ pub(crate) fn figure(
         sink.whole_file(
             Code::S016,
             format!(
-                "The figure has {box_count} boxes, {edge_count} edges, {key_count} key entries \
-                 and {allow_count} exceptions; at most {MAX_ITEMS} items are accepted."
+                "The figure has {box_count} boxes, {chart_count} charts, {edge_count} edges, \
+                 {key_count} key entries and {allow_count} exceptions; at most {MAX_ITEMS} items \
+                 are accepted."
             ),
         );
         return Err(sink.finish());
@@ -155,7 +194,7 @@ pub(crate) fn figure(
     let whole = Table::new(root.get_ref(), String::new(), None, Span::default());
     whole.known_keys(
         &mut sink,
-        &["figure", "box", "edge", "key", "allow", "colors"],
+        &["figure", "box", "chart", "edge", "key", "allow", "colors"],
         |_, _| None,
     );
     parts.colors = colors(&mut sink, section("colors"));
@@ -186,6 +225,7 @@ pub(crate) fn figure(
         }
     }
     let mut boxes = Vec::new();
+    let mut box_names = BTreeSet::new();
     for (key, span, node) in declared {
         let path = format!("box.{key}");
         let name = Name::new(key);
@@ -202,9 +242,13 @@ pub(crate) fn figure(
             });
         }
         match (name, inner) {
-            (Some(name), Some(inner)) => boxes.push((name, inner, node.span)),
+            (Some(name), Some(inner)) => {
+                box_names.insert(name.clone());
+                boxes.push((name, inner, node.span));
+            }
             // Kept, so that nothing that names it is reported too.
             (Some(name), None) => {
+                box_names.insert(name.clone());
                 let label = Located::new(String::new(), node.span, path.clone());
                 let decl =
                     tympan_model::figure::BoxDecl::new(Located::new(name, node.span, path), label);
@@ -215,6 +259,61 @@ pub(crate) fn figure(
             }
         }
     }
+
+    // Embedded `[chart.<id>]` tables: each becomes a chart box in the grid.
+    let mut embedded_charts: Vec<Chart> = Vec::new();
+    let mut chart_names: Vec<Name> = Vec::new();
+    if let Some(node) = section("chart") {
+        let tables = crate::chart::each_chart(&mut sink, node.value, node.span, &mut grids.bad);
+        for (table, named) in tables {
+            let id = named.value.clone();
+            if box_names.contains(&id) {
+                sink.error(
+                    Code::S006,
+                    Some(id.as_str()),
+                    Some(&named.path),
+                    named.span,
+                    || {
+                        format!(
+                            "The id {} of {} is already the id of a box; ids are shared between \
+                             boxes, charts and edges.",
+                            quote(id.as_str()),
+                            named.path
+                        )
+                    },
+                );
+                continue;
+            }
+            chart_names.push(id.clone());
+            // Register a chart box so `areas` and edges naming it do not trigger S009/S012.
+            let mut decl = tympan_model::figure::BoxDecl::new(
+                named.clone(),
+                Located::new(String::new(), named.span, named.path.clone()),
+            );
+            decl.is_chart = true;
+            parts.boxes.push(decl);
+
+            if crate::timeline::is_one(&table) {
+                let at = table.get("kind").map_or(named.span, |f| f.node.span);
+                let path = table
+                    .get("kind")
+                    .map_or_else(|| named.path.clone(), |f| f.path);
+                sink.error(Code::S003, Some(id.as_str()), Some(&path), at, || {
+                    format!(
+                        "{}: a timeline cannot be placed inside a diagram or beside other charts: \
+                         a timeline's bars have their own clearance. Put it in a figure of its \
+                         own.",
+                        named.path
+                    )
+                });
+                continue;
+            }
+            if let Some(chart) = crate::chart::chart(&mut sink, &table, named, data) {
+                embedded_charts.push(chart);
+            }
+        }
+    }
+    embedded_charts.sort_by_key(|c| c.name.span);
 
     let mut places = Places::default();
     match section("figure").map(|node| (node, node.value.as_table())) {
@@ -229,18 +328,33 @@ pub(crate) fn figure(
             parts.theme = table.string(&mut sink, "theme");
             parts.edge_color = boxes::edge_color(&mut sink, &table);
             parts.math = crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
-            let picture = table
-                .require(&mut sink, "areas", "the grid, one line of box ids per row")
-                .and_then(|field| {
-                    areas::read(
-                        &mut sink,
-                        source,
-                        &table,
-                        &field,
-                        &mut grids.budget,
-                        &grids.bad,
+            let areas_field = if table.get("areas").is_none() && chart_count > 1 {
+                let example: Vec<&str> = chart_names.iter().map(Name::as_str).collect();
+                let example = if example.is_empty() {
+                    "a b".to_owned()
+                } else {
+                    example.join(" ")
+                };
+                sink.error(Code::S004, None, Some("figure.areas"), node.span, || {
+                    format!(
+                        "This figure has {chart_count} charts; add `areas` in [figure] to \
+                             arrange them (for example, `areas = \"{example}\"`)."
                     )
                 });
+                None
+            } else {
+                table.require(&mut sink, "areas", "the grid, one line of box ids per row")
+            };
+            let picture = areas_field.and_then(|field| {
+                areas::read(
+                    &mut sink,
+                    source,
+                    &table,
+                    &field,
+                    &mut grids.budget,
+                    &grids.bad,
+                )
+            });
             hidden |= picture.as_ref().is_none_or(Picture::unreadable);
             if let Some(picture) =
                 picture.or_else(|| areas::nothing(node.span, "figure.areas".to_owned()))
@@ -307,6 +421,7 @@ pub(crate) fn figure(
     let mut via_budget = MAX_ITEMS;
     let mut edge_budget = MAX_ITEMS
         .saturating_sub(box_count)
+        .saturating_sub(chart_count)
         .saturating_sub(allow_count);
     for (n, table, span) in section("edge")
         .map(|node| tables(&mut sink, "edge", node))
@@ -382,18 +497,24 @@ pub(crate) fn figure(
             parts.key.push(entry);
         }
     }
+    let has_scatter = embedded_charts.iter().any(|c| c.kind == Kind::Scatter);
     for (n, table, span) in section("allow")
         .map(|node| tables(&mut sink, "allow", node))
         .unwrap_or_default()
     {
         let table = Table::new(table, format!("allow[{n}]"), None, span);
-        let named = edges::Named::Diagram(&by_number, &places_of, &parts.boxes);
-        let cannot = |code| cannot_be_accepted(code, parts.target.as_ref(), false);
+        let named = edges::Named::Diagram(&by_number, &places_of, &parts.boxes, &chart_names);
+        let cannot = |code| cannot_be_accepted(code, parts.target.as_ref(), has_scatter);
         let read = edges::allow(&mut sink, &table, n, named, &cannot);
         take(&mut parts.allows, &mut parts.warning_allows, read);
     }
 
-    check(sink, parts, &numbers, &places, hidden, no_boxes, revealed)
+    let figure = check(sink, parts, &numbers, &places, hidden, no_boxes, revealed)?;
+    Ok(if embedded_charts.is_empty() {
+        figure
+    } else {
+        figure.with_embedded_charts(embedded_charts)
+    })
 }
 
 /// One `[[key]]` table: a label and at least one of `color`, `style`, `border` or `shape`.
@@ -631,7 +752,7 @@ pub(crate) fn repairs(
     let mut repairs = Vec::new();
     let mut sink = sink;
     let boxes = section("box").and_then(|node| node.value.as_table());
-    if section("chart").is_some() {
+    if is_standalone_chart(&top) {
         return repairs;
     }
     if let Some(table) = section("figure").and_then(|node| node.value.as_table()) {
@@ -955,10 +1076,10 @@ fn check(
 ) -> Result<Figure, Vec<Diagnostic>> {
     let declared: BTreeSet<Name> = parts.boxes.iter().map(|d| d.name.value.clone()).collect();
     // What is needed of the parts once `Figure::new` has refused and taken them.
-    let headers: BTreeMap<Name, Span> = parts
+    let headers: BTreeMap<Name, (Span, String)> = parts
         .boxes
         .iter()
-        .map(|d| (d.name.value.clone(), d.name.span))
+        .map(|d| (d.name.value.clone(), (d.name.span, d.name.path.clone())))
         .collect();
     let number = |i: usize| numbers.get(i).copied().unwrap_or(i);
     let ends: Vec<_> = parts
@@ -1074,9 +1195,15 @@ fn check(
     }
 }
 
-fn not_placed(sink: &mut Sink, name: &Name, headers: &BTreeMap<Name, Span>, places: &Places) {
-    let span = headers.get(name).copied().unwrap_or_default();
-    let path = format!("box.{name}");
+fn not_placed(
+    sink: &mut Sink,
+    name: &Name,
+    headers: &BTreeMap<Name, (Span, String)>,
+    places: &Places,
+) {
+    let (span, path) = headers
+        .get(name)
+        .map_or_else(|| (Span::default(), format!("box.{name}")), Clone::clone);
     sink.error(Code::S010, Some(name.as_str()), Some(&path), span, || {
         let quoted = quote(name.as_str());
         match places.of.get(name).and_then(|at| at.first()) {

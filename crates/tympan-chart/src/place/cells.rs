@@ -24,8 +24,8 @@ use tympan_model::span::{Located, Span};
 use tympan_model::text::Measure;
 
 use super::{
-    At, HUES, NOWHERE, SIZE, Set, Sheet, Spot, U, baseline, boxed, down, line_box, mix, no_colour,
-    styled, tabular, titles, up,
+    At, HUES, NOWHERE, SIZE, Set, Sheet, Spot, U, baseline, box_rect, down, line_box, mix,
+    no_colour, styled, tabular, titles, up,
 };
 use crate::apart;
 
@@ -1475,7 +1475,7 @@ fn place_matrix(
         y1: up(frame.y1.saturating_add(margin.bottom)),
     };
     if let Some(item) = sheet.items.first_mut() {
-        item.rect = boxed(frame, canvas, margin);
+        item.rect = box_rect(figure, frame, canvas, margin, title_width);
         item.slot = item.rect;
     }
 
@@ -1748,7 +1748,7 @@ fn place_calendar(
         y1: up(frame.y1.saturating_add(margin.bottom)),
     };
     if let Some(item) = sheet.items.first_mut() {
-        item.rect = boxed(frame, canvas, margin);
+        item.rect = box_rect(figure, frame, canvas, margin, title_width);
         item.slot = item.rect;
     }
 
@@ -1987,7 +1987,7 @@ fn place_waffle(
         y1: up(frame.y1.saturating_add(margin.bottom)),
     };
     if let Some(item) = sheet.items.first_mut() {
-        item.rect = boxed(frame, canvas, margin);
+        item.rect = box_rect(figure, frame, canvas, margin, title_width);
         item.slot = item.rect;
     }
 

@@ -197,7 +197,11 @@ impl Spoken {
         let is = cells(new);
         let boxes = is
             .iter()
-            .filter(|(name, at)| was.get(*name) != Some(*at) || touched(&format!("box.{name}")))
+            .filter(|(name, at)| {
+                was.get(*name) != Some(*at)
+                    || touched(&format!("box.{name}"))
+                    || touched(&format!("chart.{name}"))
+            })
             .map(|(name, _)| name.clone())
             .collect();
         let moved_edges: BTreeSet<&str> = source
@@ -479,8 +483,10 @@ struct Comparer<'a> {
     resized: Vec<Resized>,
     routes: Vec<ChangedRoute>,
     unmoved: usize,
-    /// For two versions of a chart.
+    /// For two versions of a standalone chart.
     chart: Option<(chart::Matched, ChartChanges)>,
+    /// For embedded charts matched by id between two diagram versions.
+    charts: BTreeMap<Name, (chart::Matched, ChartChanges)>,
     /// For two versions of a timeline.
     timeline: Option<(timeline::Matched, TimelineChanges)>,
     source: &'a [SourceChange],
@@ -535,6 +541,12 @@ impl Comparer<'_> {
                         None => Thing::Gone(ItemRef::Chart(name.clone(), *part)),
                     };
                 }
+                if let Some((m, _)) = self.charts.get(name) {
+                    return match m.part(*part) {
+                        Some(part) => Thing::Item(ItemRef::Chart(name.clone(), part)),
+                        None => Thing::Gone(ItemRef::Chart(name.clone(), *part)),
+                    };
+                }
                 let as_now = self.chart.as_ref().and_then(|(m, _)| m.part(*part));
                 let now = self.new.figure.chart().map(|c| c.name.value.clone());
                 match (now, as_now) {
@@ -564,6 +576,12 @@ impl Comparer<'_> {
                 | ItemRef::Key(..)
                 | ItemRef::Sequence => self.spoken.of(item),
             };
+        }
+        if let ItemRef::Chart(name, part) = item
+            && let (Some((_, data)), Some(now)) =
+                (self.charts.get(name), self.new.figure.chart_named(name))
+        {
+            return chart::named(self.source, data, now, *part) || self.spoken.of(item);
         }
         match (item, &self.chart, self.new.figure.chart()) {
             (ItemRef::Chart(_, part), Some((_, data)), Some(now)) => {
@@ -616,6 +634,27 @@ impl Comparer<'_> {
             // A timeline item's own label goes with its bar/diamond when it moves the same way.
             if let ItemRef::Chart(name, ChartPart::ItemLabel(n)) = item {
                 let of = Thing::Item(ItemRef::Chart(name.clone(), ChartPart::Item(*n)));
+                if let (Some(&a), Some(&b)) = (before.get(&of), after.get(&of))
+                    && let Some(went) = displaced(a, b)
+                {
+                    match displaced(old, *rect) {
+                        Some(by) if by == went => continue,
+                        Some(by) => {
+                            self.groups.add(named, by, self.id(thing));
+                            continue;
+                        }
+                        None => {
+                            self.resized(item, old, *rect);
+                            continue;
+                        }
+                    }
+                }
+            }
+            // An embedded chart's labels ride along with its chart box when displaced alike.
+            if let ItemRef::Chart(name, _) = item
+                && !self.new.figure.embedded_charts().is_empty()
+            {
+                let of = Thing::Item(ItemRef::Box(name.clone()));
                 if let (Some(&a), Some(&b)) = (before.get(&of), after.get(&of))
                     && let Some(went) = displaced(a, b)
                 {
@@ -843,8 +882,23 @@ pub(crate) fn compare(
         let data = chart::compare(was, old.placed, is, new.placed, &matched);
         (matched, data)
     });
+    let mut charts: BTreeMap<Name, (chart::Matched, ChartChanges)> = BTreeMap::new();
+    for is in new.figure.embedded_charts() {
+        if let Some(was) = old.figure.chart_named(&is.name.value) {
+            let matched = chart::Matched::new(was, is);
+            let data = chart::compare_axes(
+                was,
+                old.placed.axis_of(&was.name.value),
+                is,
+                new.placed.axis_of(&is.name.value),
+                &matched,
+            );
+            charts.insert(is.name.value.clone(), (matched, data));
+        }
+    }
     let mut comparer = Comparer {
         chart,
+        charts,
         timeline: timeline_pair,
         source: &source,
         old,
@@ -894,8 +948,15 @@ pub(crate) fn compare(
     });
     let moved = comparer.groups.listed();
     let chart = comparer.chart.map(|(_, data)| data);
+    let charts: BTreeMap<String, ChartChanges> = comparer
+        .charts
+        .into_iter()
+        .filter(|(_, (_, data))| !data.is_empty())
+        .map(|(name, (_, data))| (name.to_string(), data))
+        .collect();
     let timeline = comparer.timeline.map(|(_, data)| data);
     let same = chart.as_ref().is_none_or(ChartChanges::is_empty)
+        && charts.is_empty()
         && timeline.as_ref().is_none_or(TimelineChanges::is_empty)
         && source.is_empty()
         && canvas.is_none()
@@ -908,6 +969,7 @@ pub(crate) fn compare(
         before: before.to_owned(),
         same,
         chart,
+        charts,
         timeline,
         source: source.clone(),
         canvas,

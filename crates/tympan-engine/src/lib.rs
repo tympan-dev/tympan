@@ -11,6 +11,7 @@ pub mod allows;
 mod apply;
 pub mod catalogue;
 mod changes;
+mod chart_embed;
 mod colors;
 mod contrast;
 mod corners;
@@ -41,6 +42,7 @@ mod taste;
 mod words;
 mod wrap;
 
+pub use chart_embed::place_diagram;
 pub use pipeline::{
     Bare, Before, FixOptions, Fixed, Options, Outcome, VERSION, Want, failure, fix, judge,
     judge_excusing, run, run_against, run_against_with, run_frames, run_with,

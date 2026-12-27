@@ -104,7 +104,8 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
             .and_then(|s| s.steps.get(*n))
             .map(|step| step.span),
         ItemRef::Key(n, _) => figure.key.get(*n).map(|k| k.label.span),
-        ItemRef::Figure | ItemRef::Chart(..) | ItemRef::Sequence => None,
+        ItemRef::Chart(name, _) => figure.chart_named(name).map(|c| c.name.span),
+        ItemRef::Figure | ItemRef::Sequence => None,
     };
     span.unwrap_or_else(|| Span::new(0, 0))
 }

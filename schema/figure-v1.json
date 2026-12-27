@@ -33,7 +33,7 @@
         "type": "object",
         "properties": {
           "code": {
-            "description": "G001 to G009, in a figure with a chart G001, G002, G004, G005 or G013, in a timeline none; or a warning, W001 to W021",
+            "description": "G001 to G009 (and G013 with charts), in a standalone chart G001, G002, G004, G005 or G013, in a timeline none; or a warning, W001 to W022",
             "type": "string"
           },
           "items": {
@@ -65,6 +65,7 @@
     },
     "chart": {
       "type": "object",
+      "description": "One standalone chart, or one or more charts arranged in [figure].areas beside boxes and edges (timelines stay standalone)",
       "additionalProperties": {
         "anyOf": [
           { "$ref": "#/$defs/chart" },
@@ -155,7 +156,7 @@
           "additionalProperties": false
         },
         "areas": {
-          "description": "One line per row, one box id per cell, . for empty",
+          "description": "One line per row, one box or chart id per cell, . for empty",
           "type": "string"
         },
         "columns": {
@@ -286,7 +287,7 @@
           ]
         },
         "areas": {
-          "description": "One line per row, one box id per cell, . for empty",
+          "description": "One line per row, one box or chart id per cell, . for empty",
           "type": "string"
         },
         "columns": {

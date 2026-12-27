@@ -382,6 +382,17 @@ fn diagram_reading(figure: &Figure, placed: &Placed) -> DiagramReading {
         }
     }
 
+    let charts: BTreeMap<String, ChartReading> = figure
+        .embedded_charts()
+        .iter()
+        .map(|chart| {
+            (
+                chart.name.value.to_string(),
+                chart_reading_for(chart, placed.axis_of(&chart.name.value)),
+            )
+        })
+        .collect();
+
     DiagramReading {
         rows,
         groups,
@@ -392,6 +403,7 @@ fn diagram_reading(figure: &Figure, placed: &Placed) -> DiagramReading {
         labels,
         spans,
         under,
+        charts,
     }
 }
 
@@ -522,6 +534,10 @@ fn sequence_reading(sequence: &Sequence, placed: &Placed) -> SequenceReading {
 }
 
 fn chart_reading(chart: &Chart, placed: &Placed) -> ChartReading {
+    chart_reading_for(chart, placed.axis())
+}
+
+fn chart_reading_for(chart: &Chart, axis: &[String]) -> ChartReading {
     let kind = match chart.kind {
         ChartKind::Line => "line",
         ChartKind::Bar => "bar",
@@ -571,7 +587,6 @@ fn chart_reading(chart: &Chart, placed: &Placed) -> ChartReading {
             scale::moment(&chart.x, most),
         ])
     };
-    let axis = placed.axis();
     let y = axis
         .first()
         .zip(axis.last())

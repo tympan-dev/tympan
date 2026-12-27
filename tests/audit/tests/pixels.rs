@@ -687,9 +687,9 @@ fn first_frame(gif_file: &[u8], still: &Image) -> (u8, usize) {
 /// A chart's own promises, asked of the drawing: no line or point paints inside a label's
 /// rectangle, and every value the report counts is a corner of a data line.
 pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<String>) {
-    let Some(chart) = subject.figure.chart() else {
+    if subject.figure.charts().is_empty() {
         return;
-    };
+    }
     let drawing = subject.placed.drawing();
     let lines: Vec<Op> = drawing
         .ops
@@ -731,6 +731,9 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
             faults.push(format!("{name}: a line paints inside the label {what}"));
         }
     }
+    let Some(chart) = subject.figure.chart() else {
+        return;
+    };
     let values: usize = chart
         .series
         .iter()
@@ -1039,6 +1042,91 @@ fn cell_grid_showcase_passes_pixel_audit() {
         let base = std::fs::read_to_string(showcase.join(format!("{name}.toml"))).expect("source");
         for theme in ["light", "dark"] {
             // Pin the theme in `[figure]` so Subject::reading and render draw that theme.
+            let themed =
+                base.replacen("[figure]\n", &format!("[figure]\ntheme = \"{theme}\"\n"), 1);
+            let source = themed.as_bytes();
+            let label = format!("{name} ({theme})");
+            let subject = Subject::reading(source, &tympan_kit::Builtin, &data).expect("placed");
+            let fonts = Fonts::new(&subject.kit.fonts);
+            alone(&label, &subject, &fonts, &mut faults);
+            of_a_chart(&label, &subject, &fonts, &mut faults);
+            let svg = tympan_engine::run_with(
+                "figure.toml",
+                source,
+                None,
+                &data,
+                &Options {
+                    theme,
+                    want: Want::Svg,
+                    geometry: false,
+                },
+            );
+            assert!(svg.report.ok(), "{label}: {:?}", svg.report.diagnostics());
+            let file = svg.artifact.expect("svg");
+            in_the_svg(
+                &label,
+                subject.placed.drawing(),
+                subject.placed.scene(),
+                &file,
+                &mut faults,
+            );
+            for width in [None, Some(480), Some(830)] {
+                let png = tympan_engine::run_with(
+                    "figure.toml",
+                    source,
+                    None,
+                    &data,
+                    &Options {
+                        theme,
+                        want: Want::Png {
+                            width,
+                            scale: 1,
+                            upscale: true,
+                        },
+                        geometry: false,
+                    },
+                );
+                assert!(
+                    png.report.ok(),
+                    "{label} at {width:?}: {:?}",
+                    png.report.diagnostics()
+                );
+                let written = png.artifact.expect("png");
+                let drawing = subject.placed.drawing();
+                let natural = u32::try_from((drawing.width + PIXEL / 2) / PIXEL).expect("width");
+                let asked = u64::from(width.unwrap_or(natural));
+                let (across, _) = size(drawing.width, drawing.height, asked).expect("size");
+                let across = i32::try_from(across).expect("width");
+                let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+                let scene =
+                    snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snap");
+                words(&label, &on_grid, &scene, &fonts, &mut faults);
+                let rects: Vec<[i64; 4]> = scene
+                    .items
+                    .iter()
+                    .map(|i| [i.rect.x0, i.rect.y0, i.rect.x1, i.rect.y1].map(i64::from))
+                    .collect();
+                let (strays, first, _) = decode(&written).strays(on_grid.background, &rects, 1);
+                if strays > 0 {
+                    faults.push(format!(
+                        "{label}: PNG at {width:?} has {strays} pixels outside snapped scene, \
+                         first at {first:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
+}
+
+#[test]
+fn embedded_charts_showcase_passes_pixel_audit() {
+    let showcase = crate::support::root().join("gallery/showcase");
+    let data = ShowcaseFiles(showcase.clone());
+    let mut faults = Vec::new();
+    for name in ["gauge-flow", "twin-tides"] {
+        let base = std::fs::read_to_string(showcase.join(format!("{name}.toml"))).expect("source");
+        for theme in ["light", "dark"] {
             let themed =
                 base.replacen("[figure]\n", &format!("[figure]\ntheme = \"{theme}\"\n"), 1);
             let source = themed.as_bytes();

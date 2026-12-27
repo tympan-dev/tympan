@@ -97,6 +97,8 @@ pub(crate) struct MeasuredBox<'a> {
     pub symbol_gap: i64,
     /// The rows of a table, whose head is the caption.
     pub table: Option<SetTable>,
+    /// Pre-measured content rectangle `(width, height)` for an embedded chart box.
+    pub chart_content: Option<(i64, i64)>,
 }
 
 impl MeasuredBox<'_> {
@@ -112,8 +114,11 @@ impl MeasuredBox<'_> {
         }
     }
 
-    /// The symbol and caption side by side, or a whole table.
+    /// The symbol and caption side by side, a whole table, or an embedded chart's content rect.
     fn head(&self) -> (i64, i64) {
+        if let Some(content) = self.chart_content {
+            return content;
+        }
         if let Some(table) = &self.table {
             return (table.width, table.height);
         }
@@ -195,6 +200,15 @@ impl<'a> Measured<'a> {
         kit: &'a Kit,
         measure: &dyn Measure,
     ) -> Result<Measured<'a>, Vec<Diagnostic>> {
+        Self::new_with_charts(figure, kit, measure, &BTreeMap::new())
+    }
+
+    pub(crate) fn new_with_charts(
+        figure: &'a Figure,
+        kit: &'a Kit,
+        measure: &dyn Measure,
+        charts: &BTreeMap<Name, (i32, i32)>,
+    ) -> Result<Measured<'a>, Vec<Diagnostic>> {
         let mut found = Vec::new();
 
         let mut grids = vec![(None, &figure.grid)];
@@ -243,7 +257,7 @@ impl<'a> Measured<'a> {
 
         let mut boxes = BTreeMap::new();
         for decl in &figure.boxes {
-            if let Some(measured) = measured_box(figure, kit, decl, measure, &mut found) {
+            if let Some(measured) = measured_box(figure, kit, decl, measure, charts, &mut found) {
                 boxes.insert(&decl.name.value, measured);
             }
         }
@@ -636,6 +650,7 @@ impl<'a> Measured<'a> {
                 && self.boxes.get(&area.name).is_some_and(|b| {
                     b.decl.container.is_none()
                         && b.table.is_none()
+                        && !b.decl.is_chart
                         && b.style.shape != BoxShape::Text
                         && b.decl.height.is_none()
                 })
@@ -1317,8 +1332,39 @@ fn measured_box<'a>(
     kit: &'a Kit,
     decl: &'a BoxDecl,
     measure: &dyn Measure,
+    charts: &BTreeMap<Name, (i32, i32)>,
     found: &mut Vec<Diagnostic>,
 ) -> Option<MeasuredBox<'a>> {
+    if decl.is_chart {
+        let border_line = kit
+            .colors
+            .iter()
+            .find(|(n, _)| n.as_str() == "panel")
+            .map_or(kit.neutral.line, |(_, r)| r.line);
+        let color = ColorRole {
+            fill: kit.paper,
+            line: border_line,
+            text: kit.ink,
+            solid: kit.neutral.solid,
+        };
+        let caption = Caption::shape(None, None, Flush::Left, measure).ok()?;
+        let chart_content = charts
+            .get(&decl.name.value)
+            .map(|&(w, h)| (i64::from(w), i64::from(h)));
+        return Some(MeasuredBox {
+            decl,
+            style: kit.plain.clone(),
+            color,
+            coloured: false,
+            caption,
+            symbol: None,
+            symbol_width: 0,
+            symbol_height: 0,
+            symbol_gap: 0,
+            table: None,
+            chart_content,
+        });
+    }
     let item = ItemRef::Box(decl.name.value.clone());
     let mut unknown = |kind: &str, name: &Located<Name>, ending: String| {
         let mut diagnostic = Diagnostic::new(
@@ -1508,6 +1554,7 @@ fn measured_box<'a>(
         symbol_height,
         symbol_gap,
         table,
+        chart_content: None,
     })
 }
 

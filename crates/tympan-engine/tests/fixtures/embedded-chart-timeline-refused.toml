@@ -1,0 +1,11 @@
+[figure]
+title = "Timeline inside a diagram is refused"
+areas = "brief plan"
+
+[box.brief]
+label = "Brief"
+
+[chart.plan]
+kind = "timeline"
+lanes = ["Build"]
+spans = [{ lane = "Build", label = "Walls", from = "2027-03-01", to = "2027-03-10" }]

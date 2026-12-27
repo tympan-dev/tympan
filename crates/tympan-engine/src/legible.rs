@@ -31,6 +31,7 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
             continue;
         };
         let kind = match placed.items().get(op.item) {
+            Some(ItemRef::Chart(..)) => TypeKind::Chart,
             _ if figure.chart().is_some() => TypeKind::Chart,
             Some(ItemRef::Figure) => TypeKind::Title,
             Some(ItemRef::BoxLabel(name)) if container(name) => TypeKind::Heading,
@@ -50,7 +51,6 @@ fn smallest(figure: &Figure, placed: &Placed, drawing: &Drawing) -> BTreeMap<Typ
                 | ItemRef::Row(_, _, RowPart::Name)
                 | ItemRef::Edge(_)
                 | ItemRef::EdgeMark(_)
-                | ItemRef::Chart(..)
                 | ItemRef::Sequence
                 | ItemRef::Key(_, KeyPart::Swatch),
             )

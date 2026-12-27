@@ -12,8 +12,8 @@ where there is one. A figure takes one of these forms:
 
 | A figure of | Top-level tables |
 |---|---|
-| boxes | `[figure]`, `[box.<id>]`, `[[edge]]`, `[[key]]`, `[[allow]]`, `[colors]` |
-| one chart | `[figure]`, `[chart.<id>]`, `[[allow]]`, `[colors]` |
+| boxes (with or without charts) | `[figure]`, `[box.<id>]`, `[chart.<id>]`, `[[edge]]`, `[[key]]`, `[[allow]]`, `[colors]` |
+| one standalone chart | `[figure]`, `[chart.<id>]`, `[[allow]]`, `[colors]` |
 | one sequence | `[figure]`, `[sequence]`, `[box.<id>]`, `[colors]` |
 | one timeline | `[figure]`, `[chart.<id>]` with `kind = "timeline"`, `[[allow]]`, `[colors]` |
 
@@ -110,11 +110,11 @@ scaling, `scale`, `theme` and `ok` for that grid. The list is absent when no gri
 including a plain SVG and an error that prevented snapping. `canvas` and `--geometry` remain in
 scene units.
 
-A figure of boxes has these too. A chart or a sequence takes none of them.
+A figure of boxes (including one holding charts in `areas`) has these too. A standalone chart or a sequence takes none of them.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `areas` | areas | required | The grid: each name a box, one line per row |
+| `areas` | areas | required | The grid: each name a box or chart id, one line per row |
 | `edge_color` | `"neutral"`, `"target"`, `"source"` | `"neutral"` | Default colour of edges without `color`: kit neutral (`slate`), the target box's colour, or the source box's colour |
 | `columns`, `rows` | array, one `"fit"` or size per track | all `"fit"` | Track sizes |
 | `gap` | `"fit"` or size | the kit's | Every gap |
@@ -124,8 +124,10 @@ A figure of boxes has these too. A chart or a sequence takes none of them.
 ### `areas`
 
 Every row has the same number of cells (S007). The cells of one name fill one rectangle (S008):
-that box spans them. Every name has its `[box.<name>]` (S009), and every box is in exactly one
-`areas`: the figure's, or a container's that the figure's leads to (S010, S011).
+that box or chart spans them. Every name has its `[box.<name>]` or `[chart.<name>]` (S009), and
+every box or embedded chart is in exactly one `areas`: the figure's, or a container's that the
+figure's leads to (S010, S011). A figure with several `[chart.<id>]` tables requires `areas`
+(S004).
 
 ## `[box.<id>]`
 
@@ -283,14 +285,14 @@ same as without it.
 
 ## `[[key]]`
 
-An ordered array of legend entries on a figure of boxes (`key`, refused beside `[chart.*]` or
-`[sequence]`). Drawn as a quiet horizontal row below the grid, flush left with the margin,
-wrapping into rows within the grid's width without widening the canvas. Every entry requires
-`label` and at least one of `color`, `style`, `border` or `shape` (S013). `style` draws a short
-line sample and does not combine with `border` or `shape`; the others draw a small box swatch.
-Every entry is checked against drawn boxes (without `style`) or drawn edges (with `style`): an
-entry that matches nothing drawn is refused with A002 (`unused-key`, exit 1), offering removing
-the `[[key]]` table as a tried fix.
+An ordered array of legend entries on a figure of boxes (`key`, refused beside a standalone
+`[chart.*]` or `[sequence]`). Drawn as a quiet horizontal row below the grid, flush left with the
+margin, wrapping into rows within the grid's width without widening the canvas. Every entry
+requires `label` and at least one of `color`, `style`, `border` or `shape` (S013). `style` draws a
+short line sample and does not combine with `border` or `shape`; the others draw a small box
+swatch. Every entry is checked against drawn boxes (without `style`) or drawn edges (with
+`style`): an entry that matches nothing drawn is refused with A002 (`unused-key`, exit 1),
+offering removing the `[[key]]` table as a tried fix.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -367,7 +369,13 @@ Names of the figure's own, each one colour as a string: [the kit format,
 
 ## `[chart.<id>]`
 
-One chart is the whole figure (S010 for a second). Every column it names is in the data (S022).
+A single `[chart.<id>]` without `areas` is a standalone chart. Naming one or more `[chart.<id>]`
+ids in `[figure].areas` (or a container's `areas`) embeds them as chart boxes alongside `[box.*]`
+and `[[edge]]`, or arranges several charts side by side; edges attach cleanly to a chart box's
+border, all chart strokes and labels are checked together with the diagram, and `check --plan`
+emits a `"chart"` picture step for each embedded chart. Multiple `[chart.<id>]` tables without
+`areas` are refused (S004), and a timeline (`kind = "timeline"`) cannot be placed inside a
+diagram or beside other charts (S003). Every column a chart names is in the data (S022).
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|

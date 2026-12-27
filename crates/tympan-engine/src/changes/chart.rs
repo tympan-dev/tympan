@@ -107,8 +107,7 @@ fn x_ends(x: &XColumn) -> AxisEnds {
     }
 }
 
-fn y_ends(placed: &Placed) -> Option<AxisEnds> {
-    let axis = placed.axis();
+fn y_ends(axis: &[String]) -> Option<AxisEnds> {
     Some(AxisEnds {
         from: axis.first()?.clone(),
         to: axis.last()?.clone(),
@@ -326,6 +325,17 @@ pub(super) fn compare(
     new: &Placed,
     matched: &Matched,
 ) -> ChartChanges {
+    compare_axes(was, old.axis(), is, new.axis(), matched)
+}
+
+/// What differs in the data and the axes, given each chart's placed y-axis labels.
+pub(super) fn compare_axes(
+    was: &Chart,
+    old_axis: &[String],
+    is: &Chart,
+    new_axis: &[String],
+    matched: &Matched,
+) -> ChartChanges {
     let (before, after) = (rows(&was.x), rows(&is.x));
     let had: BTreeSet<&(At, usize)> = before.iter().collect();
     let has: BTreeSet<&(At, usize)> = after.iter().collect();
@@ -381,8 +391,8 @@ pub(super) fn compare(
         before: a,
         after: b,
     });
-    if let (Some(a), Some(b)) = (y_ends(old), y_ends(new))
-        && old.axis() != new.axis()
+    if let (Some(a), Some(b)) = (y_ends(old_axis), y_ends(new_axis))
+        && old_axis != new_axis
     {
         found.y = Some(AxisChange {
             before: a,

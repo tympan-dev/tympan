@@ -1,0 +1,12 @@
+[figure]
+title = "Two charts without areas"
+
+[chart.north]
+x = "day"
+series = [{ column = "mm" }]
+data = { day = [1, 2, 3], mm = [4, 7, 5] }
+
+[chart.south]
+x = "day"
+series = [{ column = "mm" }]
+data = { day = [1, 2, 3], mm = [2, 6, 8] }

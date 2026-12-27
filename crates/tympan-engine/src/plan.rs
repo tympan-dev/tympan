@@ -22,9 +22,9 @@ use tympan_model::kit::{ColorRole, Kit, Rgb8, Stroke};
 use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
 use tympan_model::plan::{
-    Allowed, At, Border, Checked, Crossing, End, Frame, Halves, Head, Line, MustKnow, OnLine,
-    Paper, Pen, Picture, Place, Plan, SCHEMA, Share, Shared, Step, Table, TableHead, TableRow,
-    Text, TextLine, Type, Within, Words,
+    Allowed, At, Border, ChartStep, Checked, Crossing, End, Frame, Halves, Head, Line, MustKnow,
+    OnLine, Paper, Pen, Picture, Place, Plan, SCHEMA, Share, Shared, Step, Table, TableHead,
+    TableRow, Text, TextLine, Type, Within, Words,
 };
 use tympan_model::span::Located;
 use tympan_model::table::TableLine;
@@ -184,6 +184,11 @@ impl Builder<'_> {
         let what = self.placed.items().get(op.item)?.clone();
         let item = *self.placed.scene().items.get(op.item)?;
         if let ItemRef::Box(name) = &what
+            && let Some(chart) = self.figure.chart_named(name)
+        {
+            return self.chart_box(name, chart, item.rect, rest);
+        }
+        if let ItemRef::Box(name) = &what
             && self.figure.box_named(name)?.table.is_some()
         {
             return self.table(name, rest);
@@ -336,6 +341,49 @@ impl Builder<'_> {
         }
         let same = colors.iter().find(|(_, role)| is(role));
         same.map(|(name, _)| name.to_string())
+    }
+
+    /// A chart embedded in a diagram: one picture step covering its box and all its chart ops.
+    fn chart_box(
+        &mut self,
+        name: &Name,
+        chart: &tympan_model::chart::Chart,
+        rect: Rect,
+        rest: &[Op],
+    ) -> Option<usize> {
+        let owns = |op: &Op| match self.placed.items().get(op.item) {
+            Some(ItemRef::Box(n)) => n == name,
+            Some(ItemRef::Chart(n, _)) => n == name,
+            _ => false,
+        };
+        let count = rest.iter().take_while(|op| owns(op)).count();
+        let chart_ops = rest.get(..count)?;
+        let svg = self.art(chart_ops, rect, 0)?;
+        let (parent, place) = self.within(name, rect)?;
+        let kind = match chart.kind {
+            tympan_model::chart::Kind::Line => "line",
+            tympan_model::chart::Kind::Bar => "bar",
+            tympan_model::chart::Kind::Area => "area",
+            tympan_model::chart::Kind::Scatter => "scatter",
+            tympan_model::chart::Kind::Heatmap => "heatmap",
+            tympan_model::chart::Kind::Waffle => "waffle",
+        };
+        let command = format!(
+            "tympan render {} --theme {} -o {name}.svg",
+            self.figure.file, self.kit.theme
+        );
+        self.boxes.insert(name.clone(), (self.steps.len(), rect));
+        self.steps.push(Step::Chart(ChartStep {
+            step: self.next(),
+            reveal: None,
+            id: name.to_string(),
+            parent,
+            kind,
+            place,
+            command,
+            svg,
+        }));
+        Some(count)
     }
 
     fn frame(
@@ -806,7 +854,7 @@ impl Builder<'_> {
                 }
                 Step::Line(line) => line.text.push(text),
                 Step::Text(words) => words.text.push(text),
-                Step::Symbol(_) => return None,
+                Step::Symbol(_) | Step::Chart(_) => return None,
             },
             None => self.steps.push(Step::Text(Words {
                 step: self.next(),
@@ -1315,7 +1363,7 @@ fn must_know(steps: &[Step]) -> MustKnow {
                         .map(|h| h.kind),
                 );
             }
-            Step::Text(_) | Step::Table(_) | Step::Symbol(_) => {}
+            Step::Text(_) | Step::Table(_) | Step::Symbol(_) | Step::Chart(_) => {}
         }
     }
     all

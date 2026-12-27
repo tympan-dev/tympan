@@ -526,9 +526,17 @@ fn diagram_reading_lines(diagram: &DiagramReading) -> Vec<String> {
             .iter()
             .map(|id| {
                 let name = diagram_label(diagram, id);
-                match diagram.spans.get(id) {
-                    Some(&count) => format!("{name} (spans {count} rows)"),
-                    None => name.to_owned(),
+                let mut parts = Vec::new();
+                if let Some(chart) = diagram.charts.get(id) {
+                    parts.push(chart_reading_line(chart));
+                }
+                if let Some(&count) = diagram.spans.get(id) {
+                    parts.push(format!("spans {count} rows"));
+                }
+                if parts.is_empty() {
+                    name.to_owned()
+                } else {
+                    format!("{name} ({})", parts.join("; "))
                 }
             })
             .collect();
@@ -773,7 +781,10 @@ fn compared(changes: &Changes) -> String {
     let shared: String = changes
         .chart
         .iter()
+        .chain(changes.charts.values())
         .flat_map(|chart| &chart.shared_files)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
         .map(|file| format!("  data: {file} is the same file for both versions, as it is now\n"))
         .collect();
     if changes.same {
@@ -820,6 +831,12 @@ fn compared(changes: &Changes) -> String {
     shared.lines().map(str::to_owned).for_each(&mut line);
     if let Some(chart) = &changes.chart {
         data(chart).into_iter().for_each(&mut line);
+    }
+    for (id, chart) in &changes.charts {
+        line(format!("  chart {id}:"));
+        for detail in data(chart) {
+            line(format!("  {detail}"));
+        }
     }
     if let Some(timeline) = &changes.timeline {
         timeline_data(timeline).into_iter().for_each(&mut line);

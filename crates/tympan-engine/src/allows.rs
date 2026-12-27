@@ -78,11 +78,13 @@ fn names(figure: &Figure, decl: &AllowDecl, items: &ItemTable, violation: Findin
     }
     let is = |index: usize, item: &ItemRef| items.get(index) == Some(item);
     if violation.rule == Rule::LabelOnStroke {
-        let (Some(chart), Some(group), Some(second)) = (figure.chart(), violation.b, &decl.second)
-        else {
+        let (Some(group), Some(second)) = (violation.b, &decl.second) else {
             return false;
         };
-        let part = ChartPart::Drawn(chart.drawn(group));
+        let Some((chart, local_group)) = figure.chart_for_group(group) else {
+            return false;
+        };
+        let part = ChartPart::Drawn(chart.drawn(local_group));
         let line = ItemRef::Chart(chart.name.value.clone(), part);
         let (first, second) = (&decl.first.value, &second.value);
         return is(violation.a, first) && *second == line

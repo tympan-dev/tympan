@@ -54,6 +54,8 @@ The first is also written for D2 ([picture](d2/lending.png), [source](d2/lending
 | [Bakehouse oven load](renders/oven-load.light.png), [source](oven-load.toml) | categorical matrix heat map with perceptual orange ramp, centred values and an empty slot | — |
 | [Daily telescope hours](renders/sky-hours.light.png), [source](sky-hours.toml) | full-year ISO-week calendar heat map in jade with month headers and maintenance gaps | — |
 | [Town library budget](renders/library-budget.light.png), [source](library-budget.toml) | 100-square waffle chart filled column-major with a checked swatch legend | — |
+| [Mill Bridge gauge pipeline](renders/gauge-flow.light.png), [source](gauge-flow.toml) | an embedded river-level chart inside a diagram, with edges entering and leaving its border | — |
+| [Harbour conditions at North Pier](renders/twin-tides.light.png), [source](twin-tides.toml) | a line chart and a bar chart arranged side by side in `areas` | — |
 
 In the Typst sources every name and note in the plot is placed by hand, in data coordinates.
 `typst/render.sh` draws them.

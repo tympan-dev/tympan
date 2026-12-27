@@ -24,7 +24,7 @@ features, apart from the requests below ([P38](decisions.md#accepted-after-the-c
 | SVG, PNG | yes | yes | **yes**, PNG snapped to pixels; `--transparent` leaves the paper out |
 | GIF | yes | no | **yes**, edges in order |
 | Embedding in Markdown with a staleness check | no | no | **yes** |
-| A checked plan for drawing the figure in another app | no | no | **yes**, a draft format; not standalone charts, timelines or sequences. Stable format later (#312); reading a drawing back not planned (#296) |
+| A checked plan for drawing the figure in another app | no | no | **yes**, a draft format (embedded charts emit a `"chart"` picture step); not standalone charts, timelines or sequences. Stable format later (#312); reading a drawing back not planned (#296) |
 | Icons | yes | yes | five symbols; more through a kit, line icons with round ends among them (`tympan guide kit`) |
 | Box shapes | about 18 | about 13 and custom | eleven: rectangle, cylinder, document, hexagon, queue, diamond, pill, oval, circle, person, cloud; a parallelogram later (#233) |
 | Dashed and two-way lines, arrowhead kinds | yes | yes | **yes**: dashed, dotted, thick; twelve heads at either end |
@@ -38,7 +38,7 @@ features, apart from the requests below ([P38](decisions.md#accepted-after-the-c
 | Emphasis, code, lists in boxes | Markdown and code | yes | bold, italic and inline code active (#87); lists and syntax colouring later |
 | Wrapping and more scripts | partly | yes | tried line breaks **yes**; automatic wrapping (#388), Greek and Cyrillic (#409) active; Arabic, Hebrew and CJK later (#45) |
 | Charts from data (line, bar, area, scatter, heatmap, waffle) | lines, partly | by package | **line, bar, area, stacked area, ranges between columns, scatter, small multiples, matrix heat maps, ISO-week calendars and waffle charts** (#331; [compared](../../gallery/showcase/README.md)) |
-| Charts inside diagrams, several charts | partly | by package | active (#232) |
+| Charts inside diagrams, several charts | partly | by package | **yes** (#232, #91): charts in `areas` with edges, containers, merged checking, `--before`, `--plan` and multi-chart reports |
 | Steps and scenarios | yes | by hand | steps: `reveal`, `--frames` and a GIF with fades (#89); changes and removals later |
 | Timelines: lanes, spans, milestones | no | by package | **bars, milestones, arrows, days and stretches that matter** (#326); lanes of boxes without a time axis **yes**, as containers |
 | Reuse across figures | classes, vars, imports | functions | kits **yes**; variables and imports not planned (#90) |

@@ -7,6 +7,18 @@ on Linux x86_64 only.
 
 ### Added
 
+- Charts inside a diagram and several charts in one figure: `[chart.<id>]` ids can be named in
+  `[figure].areas` (or a container's `areas`) beside `[box.*]` boxes and `[[edge]]` connections,
+  or arranged side by side without boxes. Standalone single charts without `areas` read and draw
+  byte-identically as before; multiple charts without `areas` are refused (S004) and timelines
+  inside a diagram stay refused by name (S003). Embedded charts are sized by `tympan-chart`, laid
+  out as plain chart cards by `tympan-layout`, merged into one scene and drawing with disjoint
+  stroke groups so `tympan-kernel::check` and `tympan-chart::findings` check every diagram and
+  chart rule together (catching edge labels colliding with chart words), summarized in
+  `report.charts` and `reading`, compared in `check --before`, and emitted as `"chart"` picture
+  steps in `check --plan` ([#232](https://github.com/tympan-dev/tympan/issues/232),
+  [#91](https://github.com/tympan-dev/tympan/issues/91),
+  [charts](docs/rfcs/2026-12-23-charts.md)).
 - `[figure]` accepts `edge_color = "neutral"` (default), `"target"` (the 0.4.0 rule) or `"source"`
   to choose the colour of edges (and table `->` references) that state no `color`
   ([#387](https://github.com/tympan-dev/tympan/issues/387),

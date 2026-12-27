@@ -78,7 +78,7 @@ impl Subject {
             }
             (None, None) => match figure.timeline() {
                 Some(t) => tympan_chart::place_timeline(&figure, t, &kit, &fonts).ok()?,
-                None => tympan_layout::layout(&figure, &kit, &fonts).ok()?,
+                None => tympan_engine::place_diagram(&figure, &kit, &fonts).ok()?,
             },
         };
         let placed = tympan_engine::outlines::dressed(&figure, &kit, placed);

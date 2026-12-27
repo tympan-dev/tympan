@@ -122,6 +122,9 @@ fn said<'a>(figure: &'a Figure, kit: &'a Kit) -> Vec<Said<'a>> {
     let sequence = figure.sequence();
     let boxes: &'a [BoxDecl] = sequence.map_or(&figure.boxes, |s| &s.participants);
     for decl in boxes {
+        if decl.is_chart {
+            continue;
+        }
         let default = if decl.container.is_some() {
             &kit.text.group
         } else if decl.table.is_some() {

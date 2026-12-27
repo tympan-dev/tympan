@@ -144,10 +144,10 @@ fn crossed(edges: &[i32], block: Rect) -> bool {
 
 /// The `label_offset` of a chart's label.
 fn moved(figure: &Figure, what: &ItemRef) -> Option<Point> {
-    let ItemRef::Chart(_, part) = what else {
+    let ItemRef::Chart(name, part) = what else {
         return None;
     };
-    figure.chart()?.label_offset(*part)
+    figure.chart_named(name)?.label_offset(*part)
 }
 
 /// Where a label stands against its `x`.
@@ -310,7 +310,7 @@ impl Sheet<'_> {
     }
 
     /// Whether a leader covers no label and runs over no point and no other leader.
-    fn may_lead(&self, from: Point, to: Point, group: usize) -> bool {
+    fn may_lead(&self, chart: &Chart, from: Point, to: Point, group: usize) -> bool {
         let stroke = Stroke {
             a: from,
             b: to,
@@ -318,7 +318,7 @@ impl Sheet<'_> {
             parent: None,
             group,
         };
-        let crossed = self.figure.chart().map_or(0, scatter::crossed);
+        let crossed = scatter::crossed(chart);
         let mut labels = self.items.iter().filter(|i| i.role == Role::Label);
         !labels.any(|i| stroke::meets(stroke, i.rect))
             && !leaders::hits(&self.ops, (from, to), group, crossed)
@@ -743,6 +743,20 @@ fn boxed(frame: Rect, canvas: Rect, margin: Insets) -> Rect {
         y0: frame.y0.saturating_sub(room.min(margin.top)),
         x1: frame.x1.saturating_add(room.min(margin.right)),
         y1: frame.y1.saturating_add(room.min(margin.bottom)),
+    }
+}
+
+/// The chart's box: [`boxed`] for a standalone chart or timeline, or the tight content frame
+/// (including any chart subtitle at its head) for a chart embedded inside a diagram.
+fn box_rect(figure: &Figure, frame: Rect, canvas: Rect, margin: Insets, title_width: i32) -> Rect {
+    if figure.chart().is_some() || figure.timeline().is_some() {
+        return boxed(frame, canvas, margin);
+    }
+    Rect {
+        x0: frame.x0,
+        y0: margin.top.min(frame.y0),
+        x1: up(frame.x1.max(frame.x0.saturating_add(title_width))),
+        y1: up(frame.y1),
     }
 }
 
@@ -1437,7 +1451,8 @@ fn spread(ends: &[i32], low: i32, high: i32) -> Vec<i32> {
 }
 
 /// The figure's title and the chart's subtitle: where the chart's box starts below them, and
-/// how wide they are.
+/// how wide they are. For a chart embedded inside a diagram, the figure's title is drawn by the
+/// diagram itself and only this chart's subtitle stands at the head of its box.
 fn titles(
     sheet: &mut Sheet<'_>,
     figure: &Figure,
@@ -1450,8 +1465,23 @@ fn titles(
     let margin = kit.spacing.margin;
     let left = margin.left;
     let name = name.clone();
+    let standalone = figure.chart().is_some() || figure.timeline().is_some();
     let mut top = margin.top;
     let mut title_width = 0;
+    if !standalone {
+        if let Some(subtitle) = subtitle.filter(|t| !t.value.is_empty()) {
+            let set = sheet
+                .set(&subtitle.value, note, &subtitle.path, subtitle.span)
+                .map_err(one)?;
+            let y = top.saturating_add(baseline(&set, note));
+            title_width = set.width();
+            let what = ItemRef::Chart(name, ChartPart::Subtitle);
+            let deep = line_box(&set, note);
+            sheet.label(set, At::Ink, left, y, kit.muted, Some(0), what);
+            top = up(top.saturating_add(deep)).saturating_add(10 * U);
+        }
+        return Ok((top, title_width));
+    }
     if let Some(title) = figure.title.as_ref().filter(|t| !t.value.is_empty()) {
         let set = sheet
             .set(&title.value, &text.title, &title.path, title.span)
@@ -1724,7 +1754,7 @@ fn name_mark(
         let lead = (may_have_leader || by.is_some())
             .then(|| Sheet::leader(at, block, mark_air(plot.canvas)))
             .flatten();
-        if lead.is_some_and(|(from, to)| !sheet.may_lead(from, to, group)) {
+        if lead.is_some_and(|(from, to)| !sheet.may_lead(chart, from, to, group)) {
             continue;
         }
         // Among places otherwise equal, beside the point or away from it, one that no
@@ -1761,7 +1791,7 @@ fn name_mark(
                 let block = block(&spots(side, x, y))?;
                 let gap = mark_air(plot.canvas);
                 let moved = lead.and_then(|_| Sheet::leader(at, block, gap));
-                let may = moved.is_none_or(|(from, to)| sheet.may_lead(from, to, group));
+                let may = moved.is_none_or(|(from, to)| sheet.may_lead(chart, from, to, group));
                 (may && surroundings.against(block, moved) <= least.0).then_some((y, moved))
             });
         if let Some(eased) = eased {
@@ -1949,7 +1979,7 @@ fn drawn(
         y1: up(frame.y1.saturating_add(margin.bottom)),
     };
     if let Some(item) = sheet.items.first_mut() {
-        item.rect = boxed(frame, canvas, margin);
+        item.rect = box_rect(figure, frame, canvas, margin, title_width);
         item.slot = item.rect;
     }
 

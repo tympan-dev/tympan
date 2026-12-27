@@ -203,7 +203,7 @@ pub(super) fn place(
         y1: up(frame.y1.saturating_add(margin.bottom)),
     };
     if let Some(item) = sheet.items.first_mut() {
-        item.rect = boxed(frame, canvas, margin);
+        item.rect = box_rect(figure, frame, canvas, margin, title_width);
         item.slot = item.rect;
     }
 

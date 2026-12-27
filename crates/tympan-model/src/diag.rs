@@ -1298,6 +1298,9 @@ pub struct Changes {
     pub routes: Vec<ChangedRoute>,
     /// What differs in a chart's data and axes; absent for a figure of boxes.
     pub chart: Option<ChartChanges>,
+    /// What differs in embedded charts' data and axes, keyed by chart id; absent when none.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub charts: BTreeMap<String, ChartChanges>,
     /// What differs in a timeline's items and axis; absent for other figures.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub timeline: Option<TimelineChanges>,
@@ -1435,6 +1438,9 @@ pub struct DiagramReading {
     /// Single-box rows after the first: box id mapped to the box above it.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub under: BTreeMap<String, String>,
+    /// Embedded charts inside this diagram, keyed by chart id.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub charts: BTreeMap<String, ChartReading>,
 }
 
 /// The reading of a sequence diagram ([figure in words RFC]).

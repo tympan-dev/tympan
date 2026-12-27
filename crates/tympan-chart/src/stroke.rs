@@ -105,7 +105,14 @@ pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
 /// [`crate::findings`] reports.
 #[must_use]
 pub fn of_scene(drawing: &Drawing) -> Vec<Stroke> {
-    let mut all = strokes(drawing);
+    of_ops(&drawing.ops)
+}
+
+/// Like [`of_scene`], over a chosen slice of drawing ops (for excluding non-chart rules such as
+/// diagram key swatches).
+#[must_use]
+pub fn of_ops(ops: &[Op]) -> Vec<Stroke> {
+    let mut all = strokes_of(ops);
     if all.len() > MAX_STROKES {
         return Vec::new();
     }

@@ -4,7 +4,7 @@ The main guide (`tympan guide`) covers the loop of check, fix and look, which ho
 
 ## Line charts
 
-A figure with one `[chart.<id>]`, and no `areas` or boxes, is a chart.
+A figure with one `[chart.<id>]` and no `areas` is a standalone chart. Naming one or more `[chart.<id>]` ids in `areas` embeds them inside a diagram (with edges and containers) or arranges several charts side by side (timelines stay standalone, S003; multiple charts without `areas` are S004).
 
 ```toml chart.toml
 [figure]
@@ -116,9 +116,12 @@ data = { town = ["Ash", "Northby", "Oxley"], people = [900, 6100, 38000], librar
 
 ```toml oven.toml
 [figure]
-title = "Bakehouse oven load"
+title = "Bakehouse oven load and budget"
+areas = "load budget"
+column_gap = 20
 [chart.load]
 kind = "heatmap"
+size = [320, 170]
 x = "hour"
 y = "day"
 value = "loaves"
@@ -130,19 +133,14 @@ data = [
   { day = "Mon", hour = "06:00", loaves = 18 }, { day = "Mon", hour = "08:00", loaves = 42 },
   { day = "Tue", hour = "06:00", loaves = 24 }, { day = "Tue", hour = "08:00", loaves = 51 },
 ]
-```
-
-```toml budget.toml
-[figure]
-title = "Library budget"
 [chart.budget]
 kind = "waffle"
+size = [260, 170]
 parts = [{ label = "Books", count = 64, color = "blue" }, { label = "Events", count = 36, color = "jade" }]
 ```
 
 ```console
 $ tympan check oven.toml
-$ tympan check budget.toml
 ```
 
 ## Spans of x

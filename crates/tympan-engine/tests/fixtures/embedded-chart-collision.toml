@@ -1,0 +1,23 @@
+[figure]
+title = "Label pushed into chart"
+areas = "sensor level"
+
+[box.sensor]
+label = "Sensor"
+
+[chart.level]
+subtitle = "River level"
+size = [380, 220]
+x = "hour"
+y = { from = 0, to = 4, unit = "m" }
+series = [{ column = "m", label = "Level", color = "blue", end_label = false }]
+
+[chart.level.data]
+hour = [1, 2, 3, 4]
+m = [1.2, 2.4, 3.1, 2.0]
+
+[[edge]]
+from = "sensor"
+to = "level"
+label = "readings"
+label_offset = [140, 20]

@@ -742,11 +742,12 @@ pub(crate) fn by_number(
 #[derive(Clone, Copy)]
 pub(crate) enum Named<'a> {
     /// A diagram's: its `[[edge]]` tables, as [`by_number`] gives them; the ids of its edges,
-    /// with those that rows state, with their places; and the boxes.
+    /// with those that rows state, with their places; the boxes; and any embedded charts' ids.
     Diagram(
         &'a [Option<String>],
         &'a BTreeMap<String, usize>,
         &'a [BoxDecl],
+        &'a [Name],
     ),
     /// A chart figure's, by the chart's id.
     Chart(&'a Name),
@@ -779,9 +780,9 @@ fn allowed_items(
                 return None;
             }
             let found = match named {
-                Named::Diagram(_, edges, boxes) => {
-                    item(text, edges).or_else(|| word_of_a_table(text, boxes))
-                }
+                Named::Diagram(_, edges, boxes, charts) => item(text, edges)
+                    .or_else(|| word_of_a_table(text, boxes))
+                    .or_else(|| charts.iter().find_map(|c| named_in_a_chart(text, c))),
                 Named::Chart(chart) => named_in_a_chart(text, chart),
                 Named::Timeline => None,
             };
@@ -870,6 +871,9 @@ pub(crate) fn allow(
 ) -> Option<Allowed> {
     table.known_keys(sink, &["code", "items", "reason"], |_, _| None);
     let codes = match named {
+        Named::Diagram(_, _, _, charts) if !charts.is_empty() => {
+            "one of the geometry codes G001 to G009 or G013, or the code of a warning"
+        }
         Named::Diagram(..) => "one of the geometry codes G001 to G009, or the code of a warning",
         Named::Chart(_) => {
             "one of the geometry codes G001, G002, G004, G005 and G013, or the code of a warning"

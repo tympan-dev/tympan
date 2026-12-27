@@ -483,7 +483,7 @@ impl Painter<'_> {
             things.extend(match word(&step["draw"])? {
                 "container" | "box" => self.frame(step)?,
                 "table" => self.table(step)?,
-                "symbol" => self.parts(word(&step["svg"])?),
+                "symbol" | "chart" => self.parts(word(&step["svg"])?),
                 "line" => self.line(step)?,
                 "text" => Vec::new(),
                 other => return Err(format!("an unknown step {other}")),
@@ -589,7 +589,7 @@ fn agrees(plan: &Value) -> Built<()> {
         need(ids.insert(id), "a second", step)?;
         let draw = word(&step["draw"])?;
         known[0].insert(draw);
-        if matches!(draw, "box" | "container" | "table" | "symbol") {
+        if matches!(draw, "box" | "container" | "table" | "symbol" | "chart") {
             let own = rect(&step["rect"])?;
             need(doubled(&step["center"]) == middle(own), "the centre", step)?;
             if step["parent"].is_null() {

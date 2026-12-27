@@ -19,8 +19,8 @@ use tympan_model::placed::Placed;
 use tympan_model::text::{Measure, literal, outside_math};
 
 use super::{
-    At, LEVEL, LEVEL_DASH, NOWHERE, Obstacles, SIZE, Set, Sheet, Spot, U, baseline, boxed, colors,
-    down, grown, level_group, line_box, mix, not_zero, outside, overlap, places, role,
+    At, LEVEL, LEVEL_DASH, NOWHERE, Obstacles, SIZE, Set, Sheet, Spot, U, baseline, box_rect,
+    colors, down, grown, level_group, line_box, mix, not_zero, outside, overlap, places, role,
     series_group, series_name, span, spread, styled, tabular, titles, too_wide, up, with_level,
     with_unit, worded,
 };
@@ -1014,7 +1014,7 @@ fn drawn(
         y1: up(frame.y1.saturating_add(margin.bottom)),
     };
     if let Some(item) = sheet.items.first_mut() {
-        item.rect = boxed(frame, canvas, margin);
+        item.rect = box_rect(figure, frame, canvas, margin, title_width);
         item.slot = item.rect;
     }
 

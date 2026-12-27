@@ -2108,6 +2108,12 @@ pub(crate) fn offer(
         enlarge(source, pipeline, chart, found);
         return;
     }
+    for chart in figure.embedded_charts() {
+        widen(source, pipeline, &tympan_chart::widenings(chart), found);
+        from_zero(source, pipeline, chart, found);
+        lie_down(source, pipeline, chart, found);
+        enlarge(source, pipeline, chart, found);
+    }
     centred(figure, source, pipeline, work, found);
     // Only what the arrangement causes is worth another run.
     let open: Vec<usize> = found

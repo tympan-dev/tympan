@@ -44,7 +44,7 @@ fn labels<'a>(figure: &'a Figure) -> Vec<Label<'a>> {
         add(edge.from_label.as_ref(), None);
         add(edge.to_label.as_ref(), None);
     }
-    if let Some(chart) = figure.chart() {
+    for chart in figure.charts() {
         add(chart.subtitle.as_ref(), None);
         add(chart.x_title.as_ref(), None);
         add(chart.x_unit.as_ref(), None);

@@ -310,6 +310,8 @@ pub struct BoxDecl {
     pub offset: Option<Located<Point>>,
     /// The first frame the box is in, as written.
     pub reveal: Option<Located<u8>>,
+    /// True when this box holds an embedded `[chart.<id>]` rather than `[box.<id>]`.
+    pub is_chart: bool,
 }
 
 impl BoxDecl {
@@ -335,6 +337,7 @@ impl BoxDecl {
             align: None,
             offset: None,
             reveal: None,
+            is_chart: false,
         }
     }
 
@@ -818,16 +821,13 @@ impl Frames {
             ItemRef::Box(name)
             | ItemRef::BoxLabel(name)
             | ItemRef::BoxNote(name)
-            | ItemRef::Row(name, ..) => self.boxes.get(name).copied().unwrap_or(1),
+            | ItemRef::Row(name, ..)
+            | ItemRef::Chart(name, _) => self.boxes.get(name).copied().unwrap_or(1),
             ItemRef::Edge(n)
             | ItemRef::EdgeLabel(n)
             | ItemRef::EndLabel(n, _)
             | ItemRef::EdgeMark(n) => self.edges.get(*n).copied().unwrap_or(1),
-            ItemRef::Figure
-            | ItemRef::Chart(..)
-            | ItemRef::Step(_)
-            | ItemRef::Sequence
-            | ItemRef::Key(..) => 1,
+            ItemRef::Figure | ItemRef::Step(_) | ItemRef::Sequence | ItemRef::Key(..) => 1,
         }
     }
 }
@@ -842,8 +842,10 @@ pub struct Figure {
     index: BTreeMap<Name, usize>,
     /// Box id to the container it is in; boxes of the figure's grid are absent.
     parents: BTreeMap<Name, Name>,
-    /// The chart of a figure that is one chart.
-    chart: Option<Chart>,
+    /// Every `[chart.<id>]` of the figure, in source order.
+    charts: Vec<Chart>,
+    /// True only when the figure is a standalone single chart without `areas`.
+    standalone_chart: bool,
     /// The sequence of a figure that is one.
     sequence: Option<Sequence>,
     /// The timeline of a figure that is one: a kind of chart with a place of its own.
@@ -941,7 +943,8 @@ impl Figure {
                 parts,
                 index,
                 parents,
-                chart: None,
+                charts: Vec::new(),
+                standalone_chart: false,
                 sequence: None,
                 timeline: None,
             })
@@ -950,17 +953,76 @@ impl Figure {
         }
     }
 
-    /// The figure with its chart: a figure that is one chart and has no boxes.
+    /// The figure with its chart: a figure that is one standalone chart and has no boxes.
     #[must_use]
     pub fn with_chart(mut self, chart: Chart) -> Figure {
-        self.chart = Some(chart);
+        self.charts = vec![chart];
+        self.standalone_chart = true;
         self
     }
 
-    /// The chart, when the figure is one.
+    /// The figure with embedded charts arranged in its `areas`.
+    #[must_use]
+    pub fn with_embedded_charts(mut self, charts: Vec<Chart>) -> Figure {
+        self.charts = charts;
+        self.standalone_chart = false;
+        self
+    }
+
+    /// The chart, when the figure is one standalone chart.
     #[must_use]
     pub fn chart(&self) -> Option<&Chart> {
-        self.chart.as_ref()
+        self.standalone_chart.then(|| self.charts.first()).flatten()
+    }
+
+    /// Every chart of the figure, whether standalone or embedded in a diagram.
+    #[must_use]
+    pub fn charts(&self) -> &[Chart] {
+        &self.charts
+    }
+
+    /// The charts embedded inside a diagram's `areas` (empty for a standalone chart figure).
+    #[must_use]
+    pub fn embedded_charts(&self) -> &[Chart] {
+        if self.standalone_chart {
+            &[]
+        } else {
+            &self.charts
+        }
+    }
+
+    /// The chart with id `name`, if this figure has one.
+    #[must_use]
+    pub fn chart_named(&self, name: &Name) -> Option<&Chart> {
+        self.charts.iter().find(|c| c.name.value == *name)
+    }
+
+    /// First kernel stroke group index assigned to the chart `name`.
+    #[must_use]
+    pub fn chart_group_base(&self, name: &Name) -> Option<usize> {
+        let mut base = 0_usize;
+        for chart in &self.charts {
+            if chart.name.value == *name {
+                return Some(base);
+            }
+            base = base.saturating_add(chart.stroke_groups());
+        }
+        None
+    }
+
+    /// Resolves a kernel stroke group index to its owning chart and local group index.
+    #[must_use]
+    pub fn chart_for_group(&self, group: usize) -> Option<(&Chart, usize)> {
+        let mut base = 0_usize;
+        for chart in &self.charts {
+            let count = chart.stroke_groups();
+            let end = base.saturating_add(count);
+            if group >= base && group < end {
+                return Some((chart, group.saturating_sub(base)));
+            }
+            base = end;
+        }
+        None
     }
 
     /// The figure with its sequence: a figure that is one, whose participants are in the

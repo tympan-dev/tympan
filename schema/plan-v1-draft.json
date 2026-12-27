@@ -109,6 +109,7 @@
               "box",
               "table",
               "symbol",
+              "chart",
               "line"
             ]
           }
@@ -262,6 +263,9 @@
           },
           {
             "$ref": "#/$defs/symbol"
+          },
+          {
+            "$ref": "#/$defs/chart"
           },
           {
             "$ref": "#/$defs/line"
@@ -1252,6 +1256,96 @@
         "svg": {
           "type": "string",
           "description": "The artwork as an SVG file."
+        }
+      }
+    },
+    "chart": {
+      "description": "A chart embedded in a diagram, placed as a picture.",
+      "type": "object",
+      "required": [
+        "draw",
+        "step",
+        "id",
+        "parent",
+        "kind",
+        "rect",
+        "center",
+        "in_parent",
+        "command",
+        "svg"
+      ],
+      "properties": {
+        "draw": {
+          "const": "chart"
+        },
+        "step": {
+          "type": "integer",
+          "description": "Its place in the order, from 1."
+        },
+        "reveal": {
+          "type": "integer",
+          "description": "The first frame it is in; only in a figure that states a reveal."
+        },
+        "id": {
+          "type": "string",
+          "description": "Its id."
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The container it is in."
+        },
+        "kind": {
+          "description": "The chart's kind.",
+          "enum": [
+            "line",
+            "bar",
+            "area",
+            "scatter",
+            "heatmap",
+            "waffle"
+          ]
+        },
+        "rect": {
+          "$ref": "#/$defs/rect"
+        },
+        "center": {
+          "$ref": "#/$defs/point"
+        },
+        "in_parent": {
+          "description": "The place from the parent's top left corner; null on the canvas itself.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "x",
+            "y",
+            "center"
+          ],
+          "properties": {
+            "x": {
+              "type": "number",
+              "description": "The corner."
+            },
+            "y": {
+              "type": "number",
+              "description": "The corner."
+            },
+            "center": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        },
+        "command": {
+          "type": "string",
+          "description": "The command that renders this chart as a picture."
+        },
+        "svg": {
+          "type": "string",
+          "description": "The chart drawn as an SVG file at rect."
         }
       }
     },

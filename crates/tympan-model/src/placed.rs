@@ -52,6 +52,7 @@ pub struct Placed {
     drawing: Drawing,
     grids: Vec<GridSizes>,
     axis: Vec<String>,
+    axes: BTreeMap<Name, Vec<String>>,
 }
 
 /// Whether the table, the scene and the drawing fit one another.
@@ -153,6 +154,7 @@ impl Placed {
             drawing,
             grids: Vec::new(),
             axis: Vec::new(),
+            axes: BTreeMap::new(),
         })
     }
 
@@ -209,6 +211,21 @@ impl Placed {
     #[must_use]
     pub fn with_axis(mut self, axis: Vec<String>) -> Placed {
         self.axis = axis;
+        self
+    }
+
+    /// The labels of a named chart's value axis from its low end; falls back to [`Self::axis`].
+    #[must_use]
+    pub fn axis_of(&self, name: &Name) -> &[String] {
+        self.axes
+            .get(name)
+            .map_or(self.axis.as_slice(), Vec::as_slice)
+    }
+
+    /// The same figure with what each embedded chart's value axis says.
+    #[must_use]
+    pub fn with_axes(mut self, axes: BTreeMap<Name, Vec<String>>) -> Placed {
+        self.axes = axes;
         self
     }
 

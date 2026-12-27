@@ -62,8 +62,11 @@ mod search;
 mod settle;
 mod table;
 
+use std::collections::BTreeMap;
+
 use tympan_model::diag::{Code, Diagnostic, Subject};
 use tympan_model::figure::Figure;
+use tympan_model::id::Name;
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 use tympan_model::text::Measure;
@@ -116,8 +119,20 @@ pub fn layout_counted(
     kit: &Kit,
     measure: &dyn Measure,
 ) -> (Result<Placed, Vec<Diagnostic>>, u64) {
+    layout_with_charts(figure, kit, measure, &BTreeMap::new())
+}
+
+/// [`layout_counted`], given pre-measured content rectangles `(width, height)` in sub-units for
+/// boxes holding embedded charts (`decl.is_chart`). Layout treats each chart box like a plain box
+/// holding that content rectangle; the engine translates the chart's drawing and scene into it.
+pub fn layout_with_charts(
+    figure: &Figure,
+    kit: &Kit,
+    measure: &dyn Measure,
+    charts: &BTreeMap<Name, (i32, i32)>,
+) -> (Result<Placed, Vec<Diagnostic>>, u64) {
     let mut work = 0;
-    let placed = place::Measured::new(figure, kit, measure)
+    let placed = place::Measured::new_with_charts(figure, kit, measure, charts)
         .and_then(|measured| route::place(&measured, &mut work));
     (placed, work)
 }

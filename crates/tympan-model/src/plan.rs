@@ -167,6 +167,8 @@ pub enum Step {
     Table(Box<Table>),
     /// A symbol on a box.
     Symbol(Picture),
+    /// A chart embedded in a diagram, placed as a picture.
+    Chart(ChartStep),
     /// An edge.
     Line(Box<Line>),
 }
@@ -181,6 +183,7 @@ impl Step {
             Step::Box(_) => "box",
             Step::Table(_) => "table",
             Step::Symbol(_) => "symbol",
+            Step::Chart(_) => "chart",
             Step::Line(_) => "line",
         }
     }
@@ -192,6 +195,7 @@ impl Step {
             Step::Container(of) | Step::Box(of) => of.reveal = Some(frame),
             Step::Table(table) => table.reveal = Some(frame),
             Step::Symbol(picture) => picture.reveal = Some(frame),
+            Step::Chart(chart) => chart.reveal = Some(frame),
             Step::Line(line) => line.reveal = Some(frame),
         }
     }
@@ -203,7 +207,7 @@ impl Step {
             Step::Text(words) => &words.text,
             Step::Container(frame) | Step::Box(frame) => &frame.text,
             Step::Table(table) => &table.text,
-            Step::Symbol(_) => &[],
+            Step::Symbol(_) | Step::Chart(_) => &[],
             Step::Line(line) => &line.text,
         }
     }
@@ -369,6 +373,29 @@ pub struct Picture {
     #[serde(flatten)]
     pub place: Place,
     /// The artwork.
+    pub svg: String,
+}
+
+/// A chart embedded in a diagram, placed as a picture.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ChartStep {
+    /// Its place in the order, from 1.
+    pub step: usize,
+    /// The first frame it is in, in a figure that states a `reveal`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reveal: Option<u8>,
+    /// Its id.
+    pub id: String,
+    /// The container it is in.
+    pub parent: Option<String>,
+    /// The chart's kind (`line`, `bar`, `area`, `scatter`, `heatmap`, `waffle`).
+    pub kind: &'static str,
+    /// Where it is.
+    #[serde(flatten)]
+    pub place: Place,
+    /// The command that renders this chart picture.
+    pub command: String,
+    /// The chart drawn as an SVG picture at `rect`.
     pub svg: String,
 }
 

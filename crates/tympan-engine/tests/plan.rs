@@ -140,12 +140,25 @@ fn is_of_the_scene(printed: &Value) {
             assert_eq!(named.replace('"', ""), format!("{of}{row}"), "{id}");
         }
     }
+    let chart_steps: Vec<&str> = plan["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["draw"] == "chart")
+        .filter_map(|s| s["id"].as_str())
+        .collect();
     for item in items {
         let id = item["id"].as_str().unwrap();
         let id = id.strip_suffix(".mark").unwrap_or(id);
+        let in_chart = chart_steps
+            .iter()
+            .any(|c| id.starts_with(c) && id.as_bytes().get(c.len()) == Some(&b'.'));
         // A text of nothing but spaces is not painted.
         let drawn = item["role"] != "label" || number(&item["rect"], "width") > 0.0;
-        assert!(told.contains(&id) || !drawn, "{id} is in no step");
+        assert!(
+            told.contains(&id) || in_chart || !drawn,
+            "{id} is in no step"
+        );
     }
 }
 

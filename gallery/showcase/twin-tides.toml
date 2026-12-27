@@ -1,0 +1,35 @@
+[figure]
+title = "Harbour conditions at North Pier"
+alt = "Two charts side by side: tide height rising to a midday peak on the left, and peak wind gusts by watch on the right."
+areas = "tide wind"
+column_gap = 24
+
+[chart.tide]
+subtitle = "Tide height, metres"
+size = [330, 230]
+x = "time"
+y = { from = 0, to = 4, unit = "m" }
+series = [{ column = "height_m", label = "Tide", color = "blue", end_label = false }]
+lines = [{ y = 3.2, label = "Quay mark {y}", color = "orange" }]
+
+[chart.tide.data]
+time = [
+  "2026-10-04T06:00",
+  "2026-10-04T09:00",
+  "2026-10-04T12:00",
+  "2026-10-04T15:00",
+  "2026-10-04T18:00",
+]
+height_m = [0.8, 2.3, 3.6, 2.1, 0.9]
+
+[chart.wind]
+kind = "bar"
+subtitle = "Peak gusts by watch, knots"
+size = [330, 230]
+x = "watch"
+y = { unit = "kt" }
+series = [{ column = "gust_kt", label = "Gust", color = "jade" }]
+
+[chart.wind.data]
+watch = ["Dawn", "Morning", "Noon", "Evening"]
+gust_kt = [14, 22, 29, 17]

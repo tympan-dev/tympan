@@ -620,6 +620,19 @@ impl Chart {
         offset.map(|o| o.value)
     }
 
+    /// Number of stroke groups this chart may use: grid, series, lines, marks, and
+    /// bands/spans/ranges.
+    #[must_use]
+    pub fn stroke_groups(&self) -> usize {
+        1_usize
+            .saturating_add(self.series.len())
+            .saturating_add(self.lines.len())
+            .saturating_add(self.marks.len())
+            .saturating_add(self.bands.len())
+            .saturating_add(self.spans.len())
+            .saturating_add(self.ranges.len())
+    }
+
     /// What the strokes of a group are: the gridlines, then the series, the reference lines,
     /// the marks and the bands, each in the order written.
     #[must_use]
