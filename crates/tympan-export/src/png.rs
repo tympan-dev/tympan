@@ -71,6 +71,34 @@ const LIGHT: [u16; 256] = [
     60396, 60955, 61517, 62082, 62650, 63221, 63795, 64372, 64952, 65535,
 ];
 
+/// Options for [`png_with_options`], exposing the linear-light vector compositing and
+/// raster-only vertical text-fitting controls alongside the existing [`png`], [`png_at`] and
+/// [`png_bare`] defaults.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PngRenderOptions {
+    /// Physical pixel density for the PNG `pHYs` chunk (`None` or `Some(0)` omits it).
+    pub per_metre: Option<u32>,
+    /// Whether the paper background is omitted (RGBA transparent output).
+    pub bare: bool,
+    /// Whether vector geometry (borders, routes, bends, heads, shapes, charts) is composited
+    /// in linear sRGB light via [`blend_linear`] rather than raw sRGB bytes.
+    pub linear_vectors: bool,
+    /// Whether glyph heights are vertically fitted to device pixel edges (`fit.rs`). Raster
+    /// exports default to `true`; `false` keeps unfitted optical glyph outlines.
+    pub fit_text: bool,
+}
+
+impl Default for PngRenderOptions {
+    fn default() -> Self {
+        Self {
+            per_metre: None,
+            bare: false,
+            linear_vectors: false,
+            fit_text: true,
+        }
+    }
+}
+
 /// The PNG of a drawing in device pixels, 1024 units to a pixel.
 ///
 /// # Errors
@@ -94,7 +122,14 @@ pub fn png_at(
     outlines: &dyn Outlines,
     per_metre: Option<u32>,
 ) -> Result<Vec<u8>, ExportError> {
-    painted(drawing_px, outlines, per_metre, Canvas::new)
+    png_with_options(
+        drawing_px,
+        outlines,
+        PngRenderOptions {
+            per_metre,
+            ..PngRenderOptions::default()
+        },
+    )
 }
 
 /// As [`png_at()`], without the paper ([export RFC, "Without the paper"]): RGBA, where a pixel
@@ -111,25 +146,43 @@ pub fn png_bare(
     outlines: &dyn Outlines,
     per_metre: Option<u32>,
 ) -> Result<Vec<u8>, ExportError> {
-    painted(drawing_px, outlines, per_metre, Canvas::bare)
+    png_with_options(
+        drawing_px,
+        outlines,
+        PngRenderOptions {
+            per_metre,
+            bare: true,
+            ..PngRenderOptions::default()
+        },
+    )
 }
 
-fn painted(
+/// As [`png()`], configured by [`PngRenderOptions`].
+///
+/// # Errors
+///
+/// As [`png()`].
+pub fn png_with_options(
     drawing_px: &Drawing,
     outlines: &dyn Outlines,
-    per_metre: Option<u32>,
-    canvas: impl Fn(u32, u32, Rgb8) -> Result<Canvas, ExportError>,
+    options: PngRenderOptions,
 ) -> Result<Vec<u8>, ExportError> {
     let across = drawing_px.width.checked_div(PIXEL).unwrap_or(0);
     let down = drawing_px.height.checked_div(PIXEL).unwrap_or(0);
     // The height is already a whole number of pixels, so the size checks itself.
     let (width, height) = size(across, down, u64::try_from(across).unwrap_or(0))?;
-    let mut canvas = canvas(width, height, drawing_px.background)?;
+    let mut canvas = if options.bare {
+        Canvas::bare(width, height, drawing_px.background)?
+    } else {
+        Canvas::new(width, height, drawing_px.background)?
+    };
+    canvas.linear_vectors = options.linear_vectors;
+    canvas.fit_text = options.fit_text;
     for op in &drawing_px.ops {
         canvas.cutting = op.parts && canvas.alpha.is_some();
         canvas.op(&op.kind, outlines)?;
     }
-    canvas.encode(per_metre.filter(|&density| density > 0))
+    canvas.encode(options.per_metre.filter(|&density| density > 0))
 }
 
 /// An `i32` as `f32` without a cast, exact below `2^24`.
@@ -172,6 +225,10 @@ pub(crate) struct Canvas {
     paper: Rgb8,
     /// When given, nothing outside these rectangles of whole pixels is painted.
     pub(crate) clip: Option<Vec<Rect>>,
+    /// Whether vector geometry is composited in linear sRGB light via [`blend_linear`].
+    pub(crate) linear_vectors: bool,
+    /// Whether glyph heights are vertically fitted to device pixels (`fit.rs`).
+    pub(crate) fit_text: bool,
 }
 
 /// The colour of each pixel a shape covers.
@@ -284,6 +341,20 @@ fn mix_light(under: u8, over: u8, coverage: u8) -> u8 {
     coded(over_255(kept.saturating_add(added)))
 }
 
+/// Composites `over` onto `under` with `coverage` (`0..=255`) in linear sRGB light via [`LIGHT`].
+///
+/// Blending anti-aliased vector edges in linear light preserves physical energy across diagonal
+/// lines and curved bends, avoiding the sRGB gamma darkening that thins light strokes on dark
+/// grounds.
+#[must_use]
+pub fn blend_linear(under: Rgb8, over: Rgb8, coverage: u8) -> Rgb8 {
+    Rgb8 {
+        r: mix_light(under.r, over.r, coverage),
+        g: mix_light(under.g, over.g, coverage),
+        b: mix_light(under.b, over.b, coverage),
+    }
+}
+
 /// A pixel of text lighter than its ground: between the mix of small type, on the sRGB values
 /// with a raised coverage, and the mix as light, `share` 256ths of the way to the second.
 fn light_text(under: Rgb8, over: Rgb8, coverage: u8, share: u32) -> Rgb8 {
@@ -361,6 +432,8 @@ impl Canvas {
             cutting: false,
             paper: background,
             clip: None,
+            linear_vectors: false,
+            fit_text: true,
         })
     }
 
@@ -467,7 +540,7 @@ impl Canvas {
                 // A line is one path, so that a rule which meets a glyph is one shape with it:
                 // its strength is that of its words, the largest type in it.
                 let size = line.runs().map(|run| run.size).max().unwrap_or(0);
-                self.text(&text(line, *origin, outlines)?, *color, size);
+                self.text(&text(line, *origin, outlines, self.fit_text)?, *color, size);
             }
             OpKind::Rule {
                 from,
@@ -614,9 +687,14 @@ impl Canvas {
                         stop_colour(stops, t.clamp(0.0, 1.0))
                     }
                 };
-                *r = mix(under.r, colour.r, coverage);
-                *g = mix(under.g, colour.g, coverage);
-                *b = mix(under.b, colour.b, coverage);
+                if self.linear_vectors && !on_paper && !matches!(source, Source::Text(..)) {
+                    let mixed = blend_linear(under, colour, coverage);
+                    (*r, *g, *b) = (mixed.r, mixed.g, mixed.b);
+                } else {
+                    *r = mix(under.r, colour.r, coverage);
+                    *g = mix(under.g, colour.g, coverage);
+                    *b = mix(under.b, colour.b, coverage);
+                }
             }
         }
     }
@@ -841,7 +919,12 @@ fn command(c: PathCommand, place: impl Fn(Point) -> Vector) -> Command {
 }
 
 /// The glyphs and rules of a line as one path, so that outlines which touch are covered once.
-fn text(line: &Line, origin: Point, outlines: &dyn Outlines) -> Result<Vec<Command>, ExportError> {
+fn text(
+    line: &Line,
+    origin: Point,
+    outlines: &dyn Outlines,
+    fit_text: bool,
+) -> Result<Vec<Command>, ExportError> {
     let mut path = Vec::new();
     let from_origin = |x: i32, y: i32| Point {
         x: origin.x.saturating_add(x),
@@ -850,7 +933,7 @@ fn text(line: &Line, origin: Point, outlines: &dyn Outlines) -> Result<Vec<Comma
     for part in &line.parts {
         match part {
             Part::Run { at, run } => {
-                glyphs(run, from_origin(at.x, at.y), outlines, &mut path)?;
+                glyphs(run, from_origin(at.x, at.y), outlines, fit_text, &mut path)?;
             }
             // Wound as a font's outer contours are, so that a rule which meets a glyph does
             // not cut a hole in it.
@@ -869,12 +952,13 @@ fn glyphs(
     run: &Run,
     origin: Point,
     outlines: &dyn Outlines,
+    fit_text: bool,
     path: &mut Vec<Command>,
 ) -> Result<(), ExportError> {
     // Pixels in one font unit.
     let scale = pixels(run.size) / f32::from(run.upem.max(1));
     let (left, baseline) = (pixels(origin.x), pixels(origin.y));
-    let fitted = run.fit();
+    let fitted = if fit_text { run.fit() } else { None };
     for glyph in &run.glyphs {
         let outline =
             outlines
@@ -1167,5 +1251,292 @@ mod tests {
         assert_eq!(laid_over(0, 128), (128, 255));
         assert_eq!(laid_over(128, 128), (192, 170));
         assert_eq!(laid_over(0, 0), (0, 0));
+    }
+
+    #[test]
+    fn blend_linear_preserves_light_energy_and_avoids_srgb_gamma_darkening() {
+        let dark_paper = Rgb8 {
+            r: 0x0E,
+            g: 0x13,
+            b: 0x22,
+        };
+        let strokes = [
+            WHITE,
+            Rgb8 {
+                r: 0x7C,
+                g: 0xAE,
+                b: 0xFF,
+            }, // dark blue
+            Rgb8 {
+                r: 0xED,
+                g: 0x6F,
+                b: 0x14,
+            }, // orange
+        ];
+        for stroke in strokes {
+            assert_eq!(blend_linear(dark_paper, stroke, 0), dark_paper);
+            assert_eq!(blend_linear(dark_paper, stroke, 255), stroke);
+            assert_eq!(blend_linear(stroke, stroke, 128), stroke);
+
+            // At 50% coverage on dark paper, linear blending retains ~50% linear light energy,
+            // whereas sRGB blending suffers severe gamma darkening.
+            let lin = blend_linear(dark_paper, stroke, 128);
+            let srgb = Rgb8 {
+                r: mix(dark_paper.r, stroke.r, 128),
+                g: mix(dark_paper.g, stroke.g, 128),
+                b: mix(dark_paper.b, stroke.b, 128),
+            };
+            let energy = |c: Rgb8| light(c.r) + light(c.g) + light(c.b);
+            let target = (energy(dark_paper) + energy(stroke)) / 2;
+            assert!(
+                energy(lin).abs_diff(target) <= 800,
+                "linear blend energy {} should track physical midpoint {target}",
+                energy(lin)
+            );
+            assert!(
+                energy(lin) > energy(srgb) + 10_000,
+                "linear blend ({}) should beat gamma-darkened sRGB ({})",
+                energy(lin),
+                energy(srgb)
+            );
+
+            // Every channel moves monotonically toward `stroke` as coverage increases.
+            for c in 0_u8..255 {
+                let a = blend_linear(dark_paper, stroke, c);
+                let b = blend_linear(dark_paper, stroke, c + 1);
+                assert!(
+                    b.r.abs_diff(stroke.r) <= a.r.abs_diff(stroke.r)
+                        && b.g.abs_diff(stroke.g) <= a.g.abs_diff(stroke.g)
+                        && b.b.abs_diff(stroke.b) <= a.b.abs_diff(stroke.b),
+                    "non-monotonic channel at coverage {c}: {a:?} -> {b:?} toward {stroke:?}"
+                );
+            }
+        }
+    }
+
+    struct NoOutlines;
+    impl Outlines for NoOutlines {
+        fn outline(
+            &self,
+            _instance: tympan_model::text::FontInstance,
+            _glyph: u16,
+        ) -> Option<tympan_model::text::Outline> {
+            None
+        }
+    }
+
+    #[test]
+    fn linear_vector_compositing_removes_gamma_darkening_on_diagonal_and_curved_dark_strokes() {
+        let dark_paper = Rgb8 {
+            r: 0x0E,
+            g: 0x13,
+            b: 0x22,
+        };
+        let blue_stroke = Rgb8 {
+            r: 0x7C,
+            g: 0xAE,
+            b: 0xFF,
+        };
+        let orange_stroke = Rgb8 {
+            r: 0xED,
+            g: 0x6F,
+            b: 0x14,
+        };
+        let pt = |x: i32, y: i32| Point {
+            x: x * PIXEL,
+            y: y * PIXEL,
+        };
+        let ops = [
+            // 45-degree diagonal stroke across the dark canvas.
+            OpKind::Line {
+                points: vec![pt(4, 4), pt(28, 28)],
+                width: 2 * PIXEL,
+                color: blue_stroke,
+                group: 0,
+            },
+            // 90-degree orthogonal route with a curved bend.
+            OpKind::Route {
+                points: vec![pt(4, 24), pt(16, 24), pt(16, 8)],
+                radius: 8 * PIXEL,
+                width: 2 * PIXEL,
+                color: orange_stroke,
+                dash: None,
+                stem: None,
+            },
+        ];
+
+        let mut srgb_canvas = Canvas::new(32, 32, dark_paper).expect("canvas");
+        let mut linear_canvas = Canvas::new(32, 32, dark_paper).expect("canvas");
+        linear_canvas.linear_vectors = true;
+
+        for op in &ops {
+            srgb_canvas.op(op, &NoOutlines).expect("srgb op");
+            linear_canvas.op(op, &NoOutlines).expect("linear op");
+        }
+
+        let mut anti_aliased_pixels = 0_u32;
+        let mut srgb_energy = 0_u64;
+        let mut linear_energy = 0_u64;
+        let energy = |px: &[u8; 3]| u64::from(light(px[0]) + light(px[1]) + light(px[2]));
+        let paper_px = [dark_paper.r, dark_paper.g, dark_paper.b];
+        let blue_px = [blue_stroke.r, blue_stroke.g, blue_stroke.b];
+        let orange_px = [orange_stroke.r, orange_stroke.g, orange_stroke.b];
+
+        let (srgb_pixels, _) = srgb_canvas.data.as_chunks::<3>();
+        let (linear_pixels, _) = linear_canvas.data.as_chunks::<3>();
+        for (s, l) in srgb_pixels.iter().zip(linear_pixels) {
+            if *s == paper_px || *s == blue_px || *s == orange_px {
+                // Fully uncovered paper and fully covered interior pixels match exactly.
+                assert_eq!(s, l);
+                continue;
+            }
+            anti_aliased_pixels += 1;
+            let es = energy(s);
+            let el = energy(l);
+            assert!(
+                el >= es,
+                "linear edge pixel ({l:?}) should never be dimmer than sRGB ({s:?})"
+            );
+            srgb_energy += es;
+            linear_energy += el;
+        }
+        assert!(
+            anti_aliased_pixels > 40,
+            "expected diagonal + curved bend anti-aliased edge pixels, found {anti_aliased_pixels}"
+        );
+        assert!(
+            linear_energy > srgb_energy + 200_000,
+            "linear compositing ({linear_energy}) should significantly exceed gamma-darkened sRGB ({srgb_energy})"
+        );
+
+        // Default `png()` matches `png_with_options(..., PngRenderOptions::default())` byte-for-byte.
+        let drawing = Drawing {
+            width: 32 * PIXEL,
+            height: 32 * PIXEL,
+            background: dark_paper,
+            ops: ops
+                .into_iter()
+                .map(|kind| tympan_model::drawing::Op {
+                    item: 0,
+                    parts: false,
+                    kind,
+                })
+                .collect(),
+        };
+        let default_bytes = png(&drawing, &NoOutlines).expect("default png");
+        let explicit_default =
+            png_with_options(&drawing, &NoOutlines, PngRenderOptions::default()).expect("opt png");
+        assert_eq!(default_bytes, explicit_default);
+        let linear_bytes = png_with_options(
+            &drawing,
+            &NoOutlines,
+            PngRenderOptions {
+                linear_vectors: true,
+                ..PngRenderOptions::default()
+            },
+        )
+        .expect("linear png");
+        assert_ne!(default_bytes, linear_bytes);
+    }
+
+    #[test]
+    fn fit_text_option_controls_raster_vertical_fitting() {
+        use tympan_kernel::fit::{Lines, Takes};
+        use tympan_model::kit::FontId;
+        use tympan_model::text::{FontInstance, Glyph, Heights, Outline};
+
+        struct BarOutline;
+        impl Outlines for BarOutline {
+            fn outline(&self, _instance: FontInstance, _glyph: u16) -> Option<Outline> {
+                // Solid rectangle from y=0 to y=700 (cap height) in 1000-upem font units.
+                Some(Outline {
+                    commands: vec![
+                        PathCommand::MoveTo(Point { x: 0, y: 0 }),
+                        PathCommand::LineTo(Point { x: 400, y: 0 }),
+                        PathCommand::LineTo(Point { x: 400, y: 700 }),
+                        PathCommand::LineTo(Point { x: 0, y: 700 }),
+                        PathCommand::Close,
+                    ],
+                })
+            }
+        }
+
+        // At 13px and 1000 upem, cap=700 is 9.1px unfitted, which vertical fitting snaps to 9.0px.
+        let run = Run {
+            text: "I".to_owned(),
+            instance: FontInstance {
+                font: FontId(0),
+                weight: 400,
+                optical_size: 13 * PIXEL,
+            },
+            upem: 1000,
+            size: 13 * PIXEL,
+            glyphs: vec![Glyph {
+                id: 1,
+                x: 0,
+                y: 0,
+                cluster: 0,
+                takes: Takes {
+                    x: false,
+                    cap: true,
+                },
+            }],
+            advance: 6 * PIXEL,
+            ascent: 10 * PIXEL,
+            descent: 3 * PIXEL,
+            ink: Rect {
+                x0: 0,
+                y0: -10 * PIXEL,
+                x1: 6 * PIXEL,
+                y1: 0,
+            },
+            unfitted: Rect {
+                x0: 0,
+                y0: -10 * PIXEL,
+                x1: 6 * PIXEL,
+                y1: 0,
+            },
+            heights: Some(Heights {
+                lines: Lines {
+                    x: 500,
+                    cap: 700,
+                    over: 15,
+                },
+                high: 700,
+                low: 0,
+                level: true,
+            }),
+        };
+        let drawing = Drawing {
+            width: 16 * PIXEL,
+            height: 16 * PIXEL,
+            background: WHITE,
+            ops: vec![tympan_model::drawing::Op {
+                item: 0,
+                parts: false,
+                kind: OpKind::Glyphs {
+                    line: Line::from(run),
+                    origin: Point {
+                        x: 2 * PIXEL,
+                        y: 12 * PIXEL,
+                    },
+                    color: BLACK,
+                },
+            }],
+        };
+
+        let fitted = png_with_options(&drawing, &BarOutline, PngRenderOptions::default())
+            .expect("fitted png");
+        let unfitted = png_with_options(
+            &drawing,
+            &BarOutline,
+            PngRenderOptions {
+                fit_text: false,
+                ..PngRenderOptions::default()
+            },
+        )
+        .expect("unfitted png");
+        assert_eq!(fitted, png(&drawing, &BarOutline).expect("default png"));
+        assert_ne!(fitted, unfitted);
     }
 }

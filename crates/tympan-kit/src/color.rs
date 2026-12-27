@@ -7,14 +7,18 @@
 //!
 //! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 
+use tympan_model::contrast::{APCA_BODY, apca_lc};
 use tympan_model::kit::Rgb8;
 
 /// A colour in OKLCH: lightness from 0 to 1, chroma, hue in degrees.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub(crate) struct Oklch {
-    pub(crate) l: f64,
-    pub(crate) c: f64,
-    pub(crate) h: f64,
+pub struct Oklch {
+    /// Perceptual lightness in `[0, 1]`.
+    pub l: f64,
+    /// Perceptual chroma (`>= 0`).
+    pub c: f64,
+    /// Hue angle in degrees (`[0, 360)`).
+    pub h: f64,
 }
 
 /// A colour as the kit file gave it: its sRGB bytes and where it sits in OKLCH.
@@ -167,6 +171,125 @@ pub(crate) fn solid(line: Rgb8, paper: Rgb8) -> Rgb8 {
     away(line, paper, SOLID_CONTRAST)
 }
 
+/// Maximum warm hue shift (in degrees, negative = warmer toward terracotta/red) applied to
+/// orange/yellow hues at dark fill lightness.
+const MAX_DARK_WARM_SHIFT: f64 = 10.0;
+/// Lightness floor of Variant B dark solid fills (staying distinct from dark paper).
+const DARK_SOLID_MIN_L: f64 = 0.365;
+/// Lightness ceiling of Variant B dark solid fills (keeping quantized sRGB strictly `<= 0.48`).
+const DARK_SOLID_MAX_L: f64 = 0.475;
+
+/// Hermite smoothstep clamped to `[0, 1]`.
+fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
+    let span = edge1 - edge0;
+    if span <= 0.0 {
+        return 0.0;
+    }
+    let t = ((x - edge0) / span).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Paper-relative OKLab tint mixing: interpolates `paper` toward `base` by `weight` (`0.0` =
+/// pure `paper`, `1.0` = pure `base`) in Cartesian OKLab `(L, a, b)` and gamut-maps back to sRGB.
+///
+/// Because mixing happens in OKLab relative to the theme's `paper`, tinted fills automatically
+/// adapt to non-white papers such as cream (`kits/drafting` light) and blueprint (`kits/drafting`
+/// dark) without hue-wrapping artefacts.
+#[must_use]
+pub fn mix_oklab(paper: Rgb8, base: Rgb8, weight: f64) -> Rgb8 {
+    let t = if weight.is_finite() {
+        weight.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    if t <= 0.0 {
+        return paper;
+    }
+    if t >= 1.0 {
+        return base;
+    }
+    let [lp, ap, bp] = to_oklab(paper);
+    let [lb, ab, bb] = to_oklab(base);
+    let l = lp + (lb - lp) * t;
+    let a = ap + (ab - ap) * t;
+    let b = bp + (bb - bp) * t;
+    to_rgb(Oklch {
+        l: l.clamp(0.0, 1.0),
+        c: libm::hypot(a, b),
+        h: libm::atan2(b, a).to_degrees().rem_euclid(360.0),
+    })
+}
+
+/// Applies the dark-mode warm hue-shift curve to an OKLCH colour.
+///
+/// In dark themes, dark orange and yellow tones (`H` in roughly `48°..95°`) shift subtly warmer
+/// (by up to `-10°` at dark fill lightness `L <= 0.45`, tapering smoothly to `0°` by `L >= 0.65`)
+/// so dark orange fills read as rich amber-terracotta instead of muddy brown. Light mode (`dark ==
+/// false`) and cool/red hues outside the warm band are returned unchanged.
+#[must_use]
+pub fn hue_shifted(lch: Oklch, dark: bool) -> Oklch {
+    if !dark {
+        return lch;
+    }
+    let h = lch.h.rem_euclid(360.0);
+    let hue_weight = smoothstep(25.0, 48.0, h) * (1.0 - smoothstep(95.0, 125.0, h));
+    let light_weight = 1.0 - smoothstep(0.45, 0.65, lch.l);
+    let shift = MAX_DARK_WARM_SHIFT * hue_weight * light_weight;
+    Oklch {
+        l: lch.l,
+        c: lch.c,
+        h: (h - shift).rem_euclid(360.0),
+    }
+}
+
+/// Variant B solid fill derived under APCA (`|L^c| >= 60`).
+///
+/// - In dark mode (`paper` darker than `ink`), returns a deep vibrant chromatic fill in the
+///   Variant B lightness band (`L` in `0.36..=0.48`, with the dark warm hue shift applied) where
+///   light `ink` text clears `|L^c| >= 60` (stepping darker only if a dimmer `ink` requires it).
+/// - In light mode, keeps `base` when light `paper` text already clears `|L^c| >= 60`, otherwise
+///   darkens only as far as needed.
+#[must_use]
+pub fn solid_apca(base: Rgb8, paper: Rgb8, ink: Rgb8) -> Rgb8 {
+    let min_lc = i32::try_from(APCA_BODY).unwrap_or(600);
+    let dark = from_rgb(paper).l < from_rgb(ink).l;
+    let base_lch = from_rgb(base);
+    if dark {
+        let start_l = base_lch.l.clamp(DARK_SOLID_MIN_L, DARK_SOLID_MAX_L);
+        let mut cand = to_rgb(hue_shifted(
+            Oklch {
+                l: start_l,
+                ..base_lch
+            },
+            true,
+        ));
+        if apca_lc(ink, cand).saturating_neg() >= min_lc {
+            return cand;
+        }
+        for n in 1..=SOLID_STEPS {
+            let l = (start_l - 0.005 * f64::from(n)).clamp(0.0, 1.0);
+            cand = to_rgb(hue_shifted(Oklch { l, ..base_lch }, true));
+            if apca_lc(ink, cand).saturating_neg() >= min_lc || l <= 0.0 {
+                break;
+            }
+        }
+        cand
+    } else {
+        if apca_lc(paper, base).saturating_neg() >= min_lc {
+            return base;
+        }
+        let mut cand = base;
+        for n in 1..=SOLID_STEPS {
+            let l = (base_lch.l - 0.005 * f64::from(n)).clamp(0.0, 1.0);
+            cand = to_rgb(Oklch { l, ..base_lch });
+            if apca_lc(paper, cand).saturating_neg() >= min_lc || l <= 0.0 {
+                break;
+            }
+        }
+        cand
+    }
+}
+
 /// The line drawn for a `[colors]` value: the value itself, moved from the paper only as far as
 /// it needs to stand at `least` to 1.
 pub(crate) fn seen(value: Rgb8, paper: Rgb8, least: f64) -> Rgb8 {
@@ -217,8 +340,8 @@ fn encode(linear: f64) -> u8 {
         .unwrap_or(u8::MAX)
 }
 
-/// Where an sRGB colour sits in OKLCH.
-pub(crate) fn from_rgb(rgb: Rgb8) -> Oklch {
+/// Cartesian OKLab `(L, a, b)` of an sRGB colour.
+fn to_oklab(rgb: Rgb8) -> [f64; 3] {
     let (r, g, b) = (decode(rgb.r), decode(rgb.g), decode(rgb.b));
     let l = libm::cbrt(0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b);
     let m = libm::cbrt(0.211_903_498_2 * r + 0.680_699_545_1 * g + 0.107_396_956_6 * b);
@@ -226,6 +349,12 @@ pub(crate) fn from_rgb(rgb: Rgb8) -> Oklch {
     let lightness = 0.210_454_255_3 * l + 0.793_617_785_0 * m - 0.004_072_046_8 * s;
     let a = 1.977_998_495_1 * l - 2.428_592_205_0 * m + 0.450_593_709_9 * s;
     let b = 0.025_904_037_1 * l + 0.782_771_766_2 * m - 0.808_675_766_0 * s;
+    [lightness, a, b]
+}
+
+/// Where an sRGB colour sits in OKLCH.
+pub(crate) fn from_rgb(rgb: Rgb8) -> Oklch {
+    let [lightness, a, b] = to_oklab(rgb);
     Oklch {
         l: lightness,
         c: libm::hypot(a, b),
@@ -278,7 +407,10 @@ pub(crate) fn to_rgb(lch: Oklch) -> Rgb8 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Color, Oklch, Rule, derive, from_rgb, parse, to_rgb};
+    use super::{
+        Color, Oklch, Rule, derive, from_rgb, hue_shifted, mix_oklab, parse, solid_apca, to_rgb,
+    };
+    use tympan_model::contrast::{APCA_BODY, apca_lc};
     use tympan_model::kit::Rgb8;
 
     fn rgb(r: u8, g: u8, b: u8) -> Rgb8 {
@@ -447,5 +579,197 @@ mod tests {
             })
             .collect();
         assert_eq!(once, again);
+    }
+
+    /// The 8 built-in chromatic hues of `kits/tympan/kit.toml`.
+    const BUILTIN_HUES: &[(&str, &str)] = &[
+        ("iris", "#6D37DF"),
+        ("orange", "#ED6F14"),
+        ("jade", "#00A887"),
+        ("blue", "#1E79FF"),
+        ("red", "#D02940"),
+        ("green", "#247E00"),
+        ("pink", "#D446A1"),
+        ("cyan", "#008A99"),
+    ];
+
+    #[test]
+    fn mix_oklab_preserves_endpoints_and_adapts_to_tympan_and_drafting_papers() {
+        let themes = [
+            ("tympan.light", "#FFFFFF", "oklch(0.24 0.045 270)", 0.10),
+            (
+                "tympan.dark",
+                "oklch(0.19 0.032 270)",
+                "oklch(0.95 0.012 275)",
+                0.16,
+            ),
+            ("drafting.light (cream)", "#FBF6EA", "#2B2118", 0.10),
+            ("drafting.dark (blueprint)", "#10315C", "#F2F7FF", 0.16),
+        ];
+
+        for &(theme, paper_spec, ink_spec, weight) in &themes {
+            let paper = color(paper_spec).rgb;
+            let ink = color(ink_spec).rgb;
+            let paper_l = from_rgb(paper).l;
+            for &(name, hex) in BUILTIN_HUES {
+                let base = color(hex).rgb;
+                assert_eq!(mix_oklab(paper, base, 0.0), paper, "{theme} {name} t=0");
+                assert_eq!(mix_oklab(paper, base, 1.0), base, "{theme} {name} t=1");
+                assert_eq!(mix_oklab(paper, base, -0.5), paper, "{theme} {name} t<0");
+                assert_eq!(mix_oklab(paper, base, 1.5), base, "{theme} {name} t>1");
+                assert_eq!(
+                    mix_oklab(paper, base, f64::NAN),
+                    paper,
+                    "{theme} {name} NaN"
+                );
+
+                let tint = mix_oklab(paper, base, weight);
+                assert_ne!(tint, paper, "{theme} {name}: tint must differ from paper");
+                // Lightness moves strictly toward base from paper.
+                let tint_l = from_rgb(tint).l;
+                let base_l = from_rgb(base).l;
+                let expected_l = paper_l + (base_l - paper_l) * weight;
+                assert!(
+                    (tint_l - expected_l).abs() < 0.015,
+                    "{theme} {name}: tint L={tint_l:.4}, expected ~{expected_l:.4}"
+                );
+                // Near-neutral ink remains comfortably legible on every paper-relative tint.
+                let lc = apca_lc(ink, tint).unsigned_abs();
+                assert!(
+                    lc >= 850,
+                    "{theme} {name}: ink on tint L^c={lc} should stay >= 85.0"
+                );
+            }
+        }
+
+        // Cream paper tint stays warmer than white paper tint for the same hue.
+        let white = color("#FFFFFF").rgb;
+        let cream = color("#FBF6EA").rgb;
+        let blue = color("#1E79FF").rgb;
+        let on_white = mix_oklab(white, blue, 0.10);
+        let on_cream = mix_oklab(cream, blue, 0.10);
+        assert_ne!(on_white, on_cream);
+        assert!(
+            on_cream.r > on_cream.b
+                || on_cream.b.saturating_sub(on_cream.r) < on_white.b.saturating_sub(on_white.r)
+        );
+    }
+
+    #[test]
+    fn dark_warm_hue_shift_warms_orange_and_yellow_without_moving_cool_or_light_hues() {
+        let orange = color("#ED6F14").lch;
+        // Light mode is untouched.
+        let light_dark_l = Oklch { l: 0.265, ..orange };
+        assert_eq!(hue_shifted(light_dark_l, false), light_dark_l);
+
+        // Dark fill lightness (e.g. Weather mast at L=0.265) shifts orange warmer by ~-10 deg.
+        let shifted = hue_shifted(light_dark_l, true);
+        let delta = shifted.h - orange.h;
+        assert!(
+            (-10.01..=-9.5).contains(&delta),
+            "dark orange fill should shift ~-10°, got {delta:.2}°"
+        );
+        assert_eq!(shifted.l, light_dark_l.l);
+        assert_eq!(shifted.c, light_dark_l.c);
+
+        // Dark yellow (H=85°) also shifts warmer by -10° at dark fill lightness.
+        let dark_yellow = Oklch {
+            l: 0.35,
+            c: 0.12,
+            h: 85.0,
+        };
+        let shifted_yellow = hue_shifted(dark_yellow, true);
+        assert!(
+            (shifted_yellow.h - 75.0).abs() < 1e-6,
+            "dark yellow should shift to 75°, got {}",
+            shifted_yellow.h
+        );
+
+        // Bright dark-mode strokes (L >= 0.65) do not shift.
+        let bright_orange = Oklch { l: 0.73, ..orange };
+        assert!((hue_shifted(bright_orange, true).h - orange.h).abs() < 1e-9);
+
+        // Cool hues and red are untouched even at dark fill lightness.
+        for &(name, hex) in BUILTIN_HUES {
+            if name == "orange" {
+                continue;
+            }
+            let lch = Oklch {
+                l: 0.30,
+                ..color(hex).lch
+            };
+            let after = hue_shifted(lch, true);
+            assert!(
+                (after.h - lch.h).abs() < 1e-9,
+                "{name} (H={:.2}°) should not shift, got {:.2}°",
+                lch.h,
+                after.h
+            );
+        }
+    }
+
+    #[test]
+    fn solid_apca_produces_variant_b_dark_solids_and_legible_light_solids() {
+        let dark_themes = [
+            (
+                "tympan.dark",
+                "oklch(0.19 0.032 270)",
+                "oklch(0.95 0.012 275)",
+            ),
+            ("drafting.dark (blueprint)", "#10315C", "#F2F7FF"),
+        ];
+        for &(theme, paper_spec, ink_spec) in &dark_themes {
+            let paper = color(paper_spec).rgb;
+            let ink = color(ink_spec).rgb;
+            for &(name, hex) in BUILTIN_HUES {
+                let base = color(hex).rgb;
+                let fill = solid_apca(base, paper, ink);
+                let lch = from_rgb(fill);
+                assert!(
+                    (0.36..=0.48).contains(&lch.l),
+                    "{theme} {name}: Variant B lightness must be in 0.36..=0.48, got {:.4}",
+                    lch.l
+                );
+                let lc = apca_lc(ink, fill);
+                assert!(
+                    lc <= -i32::try_from(APCA_BODY).expect("APCA_BODY fits i32"),
+                    "{theme} {name}: ink on dark solid must clear L^c <= -60.0, got {lc}"
+                );
+                // Must stay chromatic, never crushed to grey.
+                assert!(
+                    lch.c > 0.05,
+                    "{theme} {name}: chroma collapsed to {:.4}",
+                    lch.c
+                );
+            }
+        }
+
+        // Dim custom ink forces dark solid lower inside (or below) the band until |L^c| >= 60.
+        let dim_paper = color("#0E1322").rgb;
+        let dim_ink = color("oklch(0.84 0.01 270)").rgb;
+        for &(name, hex) in BUILTIN_HUES {
+            let fill = solid_apca(color(hex).rgb, dim_paper, dim_ink);
+            let lc = apca_lc(dim_ink, fill);
+            assert!(lc <= -600, "dim ink {name}: expected L^c <= -600, got {lc}");
+        }
+
+        // Light mode (white and drafting cream): light paper text on solid clears |L^c| >= 60.
+        let light_themes = [
+            ("tympan.light", "#FFFFFF", "oklch(0.24 0.045 270)"),
+            ("drafting.light (cream)", "#FBF6EA", "#2B2118"),
+        ];
+        for &(theme, paper_spec, ink_spec) in &light_themes {
+            let paper = color(paper_spec).rgb;
+            let ink = color(ink_spec).rgb;
+            for &(name, hex) in BUILTIN_HUES {
+                let base = color(hex).rgb;
+                let fill = solid_apca(base, paper, ink);
+                let lc = apca_lc(paper, fill);
+                assert!(
+                    lc <= -600,
+                    "{theme} {name}: paper on light solid must clear L^c <= -60.0, got {lc}"
+                );
+            }
+        }
     }
 }

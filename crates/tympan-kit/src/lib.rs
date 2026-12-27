@@ -23,6 +23,7 @@ use tympan_model::diag::Diagnostic;
 use tympan_model::id::Name;
 use tympan_model::kit::Kit;
 
+pub use crate::color::{Oklch, hue_shifted, mix_oklab, solid_apca};
 pub use crate::read::Refused;
 
 /// The SHA-256 of a font file, as a kit states it.

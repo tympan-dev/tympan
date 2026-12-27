@@ -13,7 +13,7 @@ mod svg;
 
 pub use decimal::decimal;
 pub use gif::{GIF_PIXEL_LIMIT, Step, gif, gif_frames};
-pub use png::{png, png_at, png_bare};
+pub use png::{PngRenderOptions, blend_linear, png, png_at, png_bare, png_with_options};
 pub use snapdraw::{
     AREA_LIMIT, ExportError, SIDE_LIMIT, glyph_ink, size, snapped, snapped_scene, symbol_ink,
 };
