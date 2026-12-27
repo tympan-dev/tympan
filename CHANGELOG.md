@@ -57,6 +57,12 @@ on Linux x86_64 only.
 
 ### Fixed
 
+- Sequence `alt` and `else` guards of a frame now align on one shared x coordinate and widen the
+  frame leftward rather than crossing an activation bar
+  ([#399](https://github.com/tympan-dev/tympan/issues/399)).
+- Sequence frame borders and dashed branch dividers now break cleanly around activation bars they
+  cross, including under `--transparent`
+  ([#400](https://github.com/tympan-dev/tympan/issues/400)).
 - A `document` box now accepts a bottom (`s`) port at the lowest point of its wave (`s:1/4`), so
   an edge to a box directly below routes straight down instead of detouring round the side
   ([#401](https://github.com/tympan-dev/tympan/issues/401)).

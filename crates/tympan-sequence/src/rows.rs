@@ -55,6 +55,8 @@ pub(crate) struct Frame {
     pub end: usize,
     /// The frame around it.
     pub parent: Option<usize>,
+    /// The leftmost and rightmost lifelines held by the frame, if any.
+    pub lanes: Option<(usize, usize)>,
     pub rect: Rect,
 }
 
@@ -254,8 +256,22 @@ impl Extent {
 struct Opened {
     frame: usize,
     extent: Extent,
+    /// The leftmost and rightmost lifelines held by the frame, if any.
+    lanes: Option<(usize, usize)>,
     /// The steps with words at the top of it and of its branches, and their widths.
     headers: Vec<(usize, i32)>,
+}
+
+fn join_lanes(a: Option<(usize, usize)>, b: Option<(usize, usize)>) -> Option<(usize, usize)> {
+    match (a, b) {
+        (Some((a0, a1)), Some((b0, b1))) => Some((a0.min(b0), a1.max(b1))),
+        (some, None) | (None, some) => some,
+    }
+}
+
+/// Down to a whole unit.
+fn floor_unit(a: i32) -> i32 {
+    a.div_euclid(1024).saturating_mul(1024)
 }
 
 /// Lays out a sequence whose lifelines are `spaced` apart, the first at 0, below `below`.
@@ -302,6 +318,7 @@ pub(crate) fn lay(
         let reach = |lane: usize| bars::at(&sequence.bars, lane, step, At::All, style.bar_width);
         // What the step takes across, which the frame around it holds.
         let mut across = Extent::NONE;
+        let mut step_lanes: Option<(usize, usize)> = None;
         match &decl.kind {
             StepKind::Message(message) if message.from == message.to => {
                 let x = laid.x(message.from);
@@ -311,6 +328,7 @@ pub(crate) fn lay(
                     end = add(end, add(LOOP_WORDS, width_of(words)));
                 }
                 across.add(sub(x, left), end);
+                step_lanes = Some((message.from, message.from));
             }
             StepKind::Message(message) => {
                 let (low, high) = (message.from.min(message.to), message.from.max(message.to));
@@ -318,6 +336,7 @@ pub(crate) fn lay(
                     sub(laid.x(low), reach(low).0),
                     add(laid.x(high), reach(high).1),
                 );
+                step_lanes = Some((low, high));
             }
             StepKind::Note { first, last, .. } => {
                 let need = add(width_of(words), NOTE_PAD * 2);
@@ -342,6 +361,7 @@ pub(crate) fn lay(
                     });
                 }
                 across.add(low, high);
+                step_lanes = Some((*first, *last));
             }
             StepKind::Gap { .. } => {
                 laid.dotted.push((row.top, row.bottom));
@@ -367,6 +387,7 @@ pub(crate) fn lay(
                     open: step,
                     end: step,
                     parent: open.last().map(|o| o.frame),
+                    lanes: None,
                     rect: Rect {
                         x0: 0,
                         y0: row.top,
@@ -381,6 +402,7 @@ pub(crate) fn lay(
                 open.push(Opened {
                     frame,
                     extent: Extent::NONE,
+                    lanes: None,
                     headers: vec![(step, width)],
                 });
             }
@@ -399,31 +421,42 @@ pub(crate) fn lay(
             laid.right = laid.right.max(across.high);
             if let Some(opened) = open.last_mut() {
                 opened.extent.add(across.low, across.high);
+                opened.lanes = join_lanes(opened.lanes, step_lanes);
             }
         }
         if matches!(decl.kind, StepKind::End)
             && let Some(opened) = open.pop()
         {
             let mut extent = opened.extent;
+            let mut held_lanes = opened.lanes;
             if extent.low > extent.high {
                 extent.add(laid.x(0), laid.x(lanes));
+                held_lanes = Some((0, lanes));
             }
             let x0 = near(sub(extent.low, style.frame_inset));
-            let mut x1 = add(extent.high, style.frame_inset);
-            for &(header, width) in &opened.headers {
-                let x = header_place(&laid, sequence, style.bar_width, header, width, (x0, x1));
+            let x1 = add(extent.high, style.frame_inset);
+            let first = held_lanes
+                .map(|(f, _)| f)
+                .or_else(|| laid.at.iter().position(|&x| x > x0 && x < x1));
+            let (header_x, x0, x1) =
+                headers_place(&laid, style.bar_width, &opened.headers, first, (x0, x1));
+            for &(header, _) in &opened.headers {
                 if let Some(slot) = laid.headers.get_mut(header) {
-                    *slot = Some(x);
+                    *slot = Some(header_x);
                 }
-                x1 = x1.max(add(add(x, width), HEADER_GAP));
             }
             let steps = (laid.frames.get(opened.frame).map_or(step, |f| f.open), step);
             let lanes_at = columns(&laid, sequence, style.bar_width, steps);
-            let (x0, x1) = grown(&lanes_at, (x0, x1), style.margin);
+            let inside_lanes = match first {
+                Some(f) => lanes_at.get(f..).unwrap_or(&[]),
+                None => &lanes_at,
+            };
+            let (x0, x1) = grown(inside_lanes, (x0, x1), style.margin);
             // Lifelines stand on even units, so this passes none.
             let x1 = even_up(x1);
             if let Some(frame) = laid.frames.get_mut(opened.frame) {
                 frame.end = step;
+                frame.lanes = held_lanes;
                 frame.rect.x0 = x0;
                 frame.rect.x1 = x1;
                 frame.rect.y1 = row.bottom;
@@ -432,6 +465,7 @@ pub(crate) fn lay(
             laid.right = laid.right.max(x1);
             if let Some(around) = open.last_mut() {
                 around.extent.add(x0, x1);
+                around.lanes = join_lanes(around.lanes, held_lanes);
             }
         }
     }
@@ -500,14 +534,41 @@ fn grown(columns: &[Column], (mut x0, mut x1): (i32, i32), margin: i32) -> (i32,
 pub(crate) fn crowded(laid: &Laid, sequence: &Sequence, kit: &Kit) -> Vec<i32> {
     let style = kit.sequence;
     let mut more = vec![0; laid.at.len().saturating_sub(1)];
-    let frames = laid.frames.iter().map(|f| (f.rect, (f.open, f.end)));
-    let notes = laid
-        .notes
-        .iter()
-        .enumerate()
-        .filter_map(|(step, note)| note.map(|rect| (rect, (step, step))));
-    for (rect, steps) in frames.chain(notes) {
-        let lanes = columns(laid, sequence, style.bar_width, steps);
+    // Inner frames first, so an outer frame does not widen a gap left of itself while a gap
+    // inside it is still widening for an inner frame that grew left.
+    for frame in laid.frames.iter().rev() {
+        let rect = frame.rect;
+        let lanes = columns(laid, sequence, style.bar_width, (frame.open, frame.end));
+        let growing_inside = frame
+            .lanes
+            .is_some_and(|(f, l)| more.get(f..l).is_some_and(|s| s.iter().any(|&m| m > 0)));
+        let first = frame.lanes.map(|(f, _)| f);
+        for (lane, column) in lanes.iter().enumerate() {
+            let (gap, short) = if column.x >= rect.x1 {
+                let have = sub(column.low, rect.x1);
+                (lane.checked_sub(1), sub(style.margin, have))
+            } else if first.is_some_and(|f| lane.saturating_add(1) == f) {
+                if growing_inside {
+                    continue;
+                }
+                let have = sub(rect.x0, column.high);
+                (Some(lane), sub(style.margin, have))
+            } else if column.x <= rect.x0 && first.is_none_or(|f| lane < f) {
+                let have = sub(rect.x0, column.high);
+                (Some(lane), sub(style.margin, have))
+            } else {
+                continue;
+            };
+            if let Some(slot) = gap.and_then(|g| more.get_mut(g)) {
+                *slot = (*slot).max(short);
+            }
+        }
+    }
+    for (step, note) in laid.notes.iter().enumerate() {
+        let Some(rect) = note else {
+            continue;
+        };
+        let lanes = columns(laid, sequence, style.bar_width, (step, step));
         for (lane, column) in lanes.iter().enumerate() {
             let (gap, short) = if column.x >= rect.x1 {
                 let have = sub(column.low, rect.x1);
@@ -526,48 +587,106 @@ pub(crate) fn crowded(laid: &Laid, sequence: &Sequence, kit: &Kit) -> Vec<i32> {
     more
 }
 
-/// Where the words at the top of a frame or a branch begin: at its left side, or right of a
-/// lifeline in it, wherever they break the least, a bar counting for more than any lifeline;
-/// the leftmost of equals. The frame grows for them by [`HEADER_GROWTH`] at most.
-fn header_place(
+/// The horizontal bounds of an activation bar run.
+pub(crate) fn bar_span(laid: &Laid, run: &Run, width: i32) -> (i32, i32) {
+    let x = laid.x(run.who);
+    let right = bars::reach(run.level, width).1;
+    let x1 = add(x, right);
+    (sub(x1, width), x1)
+}
+
+/// The bars whose vertical extent meets a header step's words (within [`BREAK`]).
+fn bars_at_header(laid: &Laid, bar: i32, step: usize) -> Vec<(usize, i32, i32)> {
+    let row = laid.row(step);
+    let y0 = near(sub(add(row.top, HEADER_PAD), BREAK));
+    let y1 = near(add(sub(row.bottom, HEADER_PAD), BREAK));
+    laid.runs
+        .iter()
+        .filter(|run| run.bottom > y0 && run.top < y1)
+        .map(|run| {
+            let (x0, x1) = bar_span(laid, run, bar);
+            (run.who, x0, x1)
+        })
+        .collect()
+}
+
+/// Where all headers of a frame (its opening guard and every `else` guard) begin: ONE shared x
+/// coordinate suited to the worst/widest of them. Picks the leftmost candidate inside the frame
+/// (growing right by [`HEADER_GROWTH`] at most) that crosses no activation bar and breaks the
+/// fewest lifelines. Where every such place would cross an activation bar, grows the frame to the
+/// left (beyond [`HEADER_GROWTH`] as needed) so the guards stand left of the frame's first
+/// lifeline and never cross an activation bar.
+fn headers_place(
     laid: &Laid,
-    sequence: &Sequence,
     bar: i32,
-    step: usize,
-    width: i32,
+    headers: &[(usize, i32)],
+    first: Option<usize>,
     (x0, x1): (i32, i32),
-) -> i32 {
-    // Each lifeline, how far it reaches with its bars, and what it costs to break.
-    let columns: Vec<(i32, i32, usize)> = laid
+) -> (i32, i32, i32) {
+    let max_width = headers.iter().map(|&(_, w)| w).max().unwrap_or(0);
+    let per_header: Vec<_> = headers
+        .iter()
+        .map(|&(step, width)| (width, bars_at_header(laid, bar, step)))
+        .collect();
+    // Rightmost edge of each lifeline (and any bar on it at any header of this frame).
+    let right_edges: Vec<i32> = laid
         .at
         .iter()
         .enumerate()
-        .map(|(lane, &x)| {
-            let (left, right) = bars::at(&sequence.bars, lane, step, At::All, bar);
-            let cost = if right > 0 {
-                sequence.participants.len().saturating_add(1)
-            } else {
-                1
-            };
-            let left = left.max(0);
-            (sub(sub(x, left), BREAK), add(add(x, right), BREAK), cost)
+        .map(|(lane, &lx)| {
+            per_header
+                .iter()
+                .flat_map(|(_, bars)| bars.iter())
+                .filter(|&&(who, _, _)| who == lane)
+                .map(|&(_, _, rx1)| rx1)
+                .fold(lx, i32::max)
         })
         .collect();
     let at_side = add(x0, HEADER_GAP);
-    let room = add(width, HEADER_GAP);
+    let room = add(max_width, HEADER_GAP);
     let limit = add(x1.max(add(at_side, room)), HEADER_GROWTH);
-    let cost = |x: i32| {
-        let end = add(x, width);
-        columns
-            .iter()
-            .filter(|&&(low, high, _)| end > low && x < high)
-            .fold(0_usize, |sum, c| sum.saturating_add(c.2))
+    let crosses_bar = |x: i32| {
+        per_header.iter().any(|(width, bars)| {
+            let end = add(x, *width);
+            bars.iter()
+                .any(|&(_, rx0, rx1)| end > sub(rx0, BREAK) && x < add(rx1, BREAK))
+        })
     };
-    std::iter::once(at_side)
-        .chain(columns.iter().map(|&(_, high, _)| near(add(high, BREAK))))
+    let lifeline_breaks = |x: i32| {
+        per_header
+            .iter()
+            .map(|(width, _)| {
+                let end = add(x, *width);
+                laid.at
+                    .iter()
+                    .filter(|&&lx| end > sub(lx, BREAK) && x < add(lx, BREAK))
+                    .count()
+            })
+            .fold(0_usize, usize::saturating_add)
+    };
+    let placed = std::iter::once(at_side)
+        .chain(right_edges.iter().map(|&high| near(add(high, BREAK * 2))))
         .filter(|&x| x == at_side || (x > at_side && x < x1 && add(x, room) <= limit))
-        .min_by_key(|&x| (cost(x), x))
-        .unwrap_or(at_side)
+        .filter(|&x| !crosses_bar(x))
+        .min_by_key(|&x| (lifeline_breaks(x), x));
+    if let Some(x) = placed {
+        let x1 = x1.max(add(add(x, max_width), HEADER_GAP));
+        return (x, x0, x1);
+    }
+    // Every place inside the frame crosses an activation bar: grow the frame to the left so all
+    // guards stand cleanly left of the frame's first lifeline (and any bar on it).
+    let first_lane = first.unwrap_or(0);
+    let first_x = laid.x(first_lane);
+    let first_edge = per_header
+        .iter()
+        .flat_map(|(_, bars)| bars.iter())
+        .filter(|&&(who, _, _)| who == first_lane)
+        .map(|&(_, rx0, _)| rx0)
+        .fold(first_x, i32::min);
+    let x = floor_unit(sub(sub(first_edge, BREAK * 2), max_width));
+    let x0 = x0.min(sub(x, HEADER_GAP));
+    let x1 = x1.max(add(add(x, max_width), HEADER_GAP));
+    (x, x0, x1)
 }
 
 /// The words at the top of a frame and of its branches break what runs under them.

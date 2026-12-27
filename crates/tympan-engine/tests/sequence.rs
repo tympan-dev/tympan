@@ -231,3 +231,110 @@ fn each_refused_spelling_has_one_tried_fix_that_rewrites_all_its_lines() {
         "{found:?}"
     );
 }
+
+#[test]
+fn alt_and_else_guards_align_and_frame_rules_break_for_bars() {
+    let carpark = r#"[figure]
+title = "Paying at the car park"
+
+[sequence]
+lifelines = ["driver", "machine", "bank"]
+steps = '''
+driver ->+ machine: ticket and card
+machine -> bank: charge two crowns
+alt the bank says yes
+  bank --> machine: paid
+  machine -->- driver: barrier up
+else it says no
+  bank --> machine: refused
+  machine -> driver: pay at the desk
+end
+'''
+"#;
+    let sources = [
+        ("carpark", carpark),
+        (
+            "lending",
+            include_str!("../../../gallery/showcase/lending.toml"),
+        ),
+        (
+            "parcel",
+            include_str!("../../../gallery/showcase/parcel.toml"),
+        ),
+        (
+            "ferry-seat",
+            include_str!("../../../gallery/showcase/ferry-seat.toml"),
+        ),
+    ];
+    for (name, source) in sources {
+        let outcome = checked(source);
+        assert!(
+            outcome.report.ok(),
+            "{name}: {:?}",
+            outcome.report.diagnostics()
+        );
+        let figure =
+            tympan_source::parse_with("f.toml", source.as_bytes(), &tympan_model::chart::NoData)
+                .expect("parse sequence");
+        let sequence = figure.sequence().expect("sequence figure");
+        let kit = tympan_kit::builtin("light").expect("builtin light kit");
+        let fonts = tympan_text::Fonts::new(&kit.fonts);
+        let placed = tympan_sequence::place(&figure, sequence, &kit, &fonts).expect("place");
+        let drawing = placed.drawing();
+        let bars: Vec<_> = drawing
+            .ops
+            .iter()
+            .filter_map(|op| match &op.kind {
+                tympan_model::drawing::OpKind::Rect { rect, radius, .. } if *radius == 0 => {
+                    Some(*rect)
+                }
+                _ => None,
+            })
+            .collect();
+        for op in &drawing.ops {
+            if let tympan_model::drawing::OpKind::Line { points, .. } = &op.kind
+                && points.len() == 2
+                && points[0].y == points[1].y
+            {
+                let y = points[0].y;
+                let (x0, x1) = (points[0].x.min(points[1].x), points[0].x.max(points[1].x));
+                for bar in &bars {
+                    let inside_y = y >= bar.y0 && y <= bar.y1;
+                    let overlaps_x = x1 > bar.x0 && x0 < bar.x1;
+                    assert!(
+                        !(inside_y && overlaps_x),
+                        "{name}: horizontal rule [{x0}..{x1}] at y={y} crosses bar {bar:?}"
+                    );
+                }
+            }
+        }
+        // On ferry-seat and carpark, check that alt & else guards share one x (within the badge).
+        if matches!(name, "carpark" | "ferry-seat") {
+            let guard_rects: Vec<_> = drawing
+                .ops
+                .iter()
+                .filter_map(|op| match &op.kind {
+                    tympan_model::drawing::OpKind::Glyphs { line, .. } => {
+                        let text: String = line.runs().map(|r| r.text.as_str()).collect();
+                        let rect = placed.scene().items.get(op.item)?.rect;
+                        (text.contains("the bank says yes") || text.contains("it says no"))
+                            .then_some((text, rect))
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(guard_rects.len(), 2, "{name}: {guard_rects:?}");
+            // Neither guard overlaps any activation bar.
+            for (text, grect) in &guard_rects {
+                for bar in &bars {
+                    let overlaps_x = grect.x1 > bar.x0 && grect.x0 < bar.x1;
+                    let overlaps_y = grect.y1 > bar.y0 && grect.y0 < bar.y1;
+                    assert!(
+                        !(overlaps_x && overlaps_y),
+                        "{name}: guard {text:?} {grect:?} crosses bar {bar:?}"
+                    );
+                }
+            }
+        }
+    }
+}

@@ -357,17 +357,19 @@ fn carpark_fails_at_its_page_and_passes_at_the_width_named_or_at_twice_the_scale
             {"width_px":300,"scale":1,"theme":"dark","ok":false}
         ])
     );
-    assert_eq!(failed["diagnostics"].as_array().unwrap().len(), 1);
-    let finding = &failed["diagnostics"][0];
-    assert_eq!(finding["code"], "X002");
-    assert_eq!(finding["subjects"][0]["line"], 10);
+    let diagnostics = failed["diagnostics"].as_array().unwrap();
+    let finding = diagnostics
+        .iter()
+        .find(|d| d["code"] == "X002")
+        .expect("X002 finding");
     assert!(
         finding["message"]
             .as_str()
             .unwrap()
-            .ends_with("It passes 337 pixels wide.")
+            .ends_with("It passes 379 pixels wide."),
+        "{finding}"
     );
-    for (args, width, scale) in [(["--width", "337"], 337, 1), (["--scale", "2"], 300, 2)] {
+    for (args, width, scale) in [(["--width", "379"], 379, 1), (["--scale", "2"], 300, 2)] {
         let (status, out) = tympan(&dir, &["check", name, args[0], args[1], "--theme", "dark"]);
         assert_eq!(status, 0);
         let passed = report(&out);

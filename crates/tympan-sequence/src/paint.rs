@@ -14,7 +14,7 @@ use tympan_model::text::whole;
 
 use crate::bars::{self, At as Bars};
 use crate::measure::{Head, Measured, Words};
-use crate::rows::{BREAK, HEADER_GAP, Laid, clear, crowded, gap_centre, lay};
+use crate::rows::{BREAK, HEADER_GAP, Laid, bar_span, clear, crowded, gap_centre, lay};
 use crate::space::{LOOP_WORDS, Spaced};
 use crate::stroke::strokes;
 use crate::{add, even_up, half, internal, near, sub};
@@ -537,7 +537,8 @@ impl Sheet<'_> {
         }
     }
 
-    /// The bars, each with the paper about it where an arrow passes: the arrow is broken there.
+    /// The bars, each with the paper about it where an arrow or a frame's horizontal border
+    /// passes: the line is broken there.
     fn bars(&mut self, sequence: &Sequence, laid: &Laid, lanes: &Lanes, heads: &[usize]) {
         let width = self.kit.sequence.bar_width;
         let passing: Vec<(usize, usize, i32)> = sequence
@@ -553,12 +554,10 @@ impl Sheet<'_> {
                 | StepKind::Gap { .. } => None,
             })
             .collect();
+        // Every passing cutout before any bar is painted, so a bar never cuts a lower bar on the
+        // same lifeline.
         for run in &laid.runs {
-            let x = laid.x(run.who);
-            let right = bars::reach(run.level, width).1;
-            // A bar further in stands on the right of the one under it, its own width wide.
-            let x1 = add(x, right);
-            let x0 = sub(x1, width);
+            let (x0, x1) = bar_span(laid, run, width);
             let item = heads.get(run.who).copied().unwrap_or(AREA);
             for &(low, high, y) in &passing {
                 if low < run.who && run.who < high && run.top <= y && y <= run.bottom {
@@ -571,6 +570,29 @@ impl Sheet<'_> {
                     self.part(item, rect);
                 }
             }
+            for frame in &laid.frames {
+                if sub(x0, PASS) >= frame.rect.x1 || add(x1, PASS) <= frame.rect.x0 {
+                    continue;
+                }
+                for (y0, y1) in [
+                    (frame.rect.y0, add(frame.rect.y0, 1024)),
+                    (sub(frame.rect.y1, 1024), frame.rect.y1),
+                ] {
+                    if sub(run.top, PASS) < y1 && add(run.bottom, PASS) > y0 {
+                        let rect = Rect {
+                            x0: sub(x0, PASS),
+                            y0: sub(y0, PASS),
+                            x1: add(x1, PASS),
+                            y1: add(y1, PASS),
+                        };
+                        self.part(item, rect);
+                    }
+                }
+            }
+        }
+        for run in &laid.runs {
+            let (x0, x1) = bar_span(laid, run, width);
+            let item = heads.get(run.who).copied().unwrap_or(AREA);
             // A bar runs on behind a note, and stops short of a frame's words. Where it is cut it
             // is drawn a little further, under the note or under paper, so that its end is open:
             // only where it begins and ends is there a line across it.
@@ -861,14 +883,11 @@ pub(crate) fn paint(
                     off: 4 * 1024,
                     grid: 1,
                 };
-                sheet.rule(
-                    item,
-                    point(add(frame.rect.x0, ELSE_INSET)),
-                    point(sub(frame.rect.x1, ELSE_INSET)),
-                    quiet,
-                    0,
-                    Some(dash),
-                );
+                let from = add(frame.rect.x0, ELSE_INSET);
+                let to = sub(frame.rect.x1, ELSE_INSET);
+                for (start, stop) in clear_x(&laid, kit.sequence.bar_width, row.y, from, to, PASS) {
+                    sheet.rule(item, point(start), point(stop), quiet, at, Some(dash));
+                }
                 if let Some(words) = words {
                     let middle = half(add(row.y, row.bottom));
                     let up = sub(middle, half(words.height));
@@ -954,6 +973,36 @@ pub(crate) fn paint(
             format!("The sequence's scene and drawing do not fit: {why:?}."),
         )
     })
+}
+
+/// The horizontal stretches of `from..to` at `y` that clear every activation bar whose rectangle
+/// grown by `room` meets the 1-unit rule at `y`.
+fn clear_x(laid: &Laid, bar_width: i32, y: i32, from: i32, to: i32, room: i32) -> Vec<(i32, i32)> {
+    let half_rule = 512;
+    let mut cuts: Vec<(i32, i32)> = laid
+        .runs
+        .iter()
+        .filter(|run| {
+            sub(run.top, room) < add(y, half_rule) && add(run.bottom, room) > sub(y, half_rule)
+        })
+        .map(|run| {
+            let (x0, x1) = bar_span(laid, run, bar_width);
+            (sub(x0, room), add(x1, room))
+        })
+        .collect();
+    cuts.sort_unstable();
+    let mut stretches = Vec::new();
+    let mut start = from;
+    for (low, high) in cuts {
+        if low > start && start < to {
+            stretches.push((start, low.min(to)));
+        }
+        start = start.max(high);
+    }
+    if start < to {
+        stretches.push((start, to));
+    }
+    stretches
 }
 
 /// Moves everything across by `by`.

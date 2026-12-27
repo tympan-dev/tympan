@@ -94,6 +94,7 @@ fn head(tip: Point, direction: i32, length: i32, width: i32, group: usize) -> St
 pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
     let mut all = Vec::new();
     let mut next = ARROWS;
+    let mut last_rule: Option<(usize, usize)> = None;
     let mut boxes: Vec<usize> = Vec::new();
     for op in &drawing.ops {
         // What follows a line is of that line.
@@ -112,9 +113,15 @@ pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
             } => {
                 let group = if from.x == to.x {
                     *group
+                } else if let Some((same, assigned)) = last_rule
+                    && same == *group
+                {
+                    assigned
                 } else {
+                    let assigned = next;
                     next = next.saturating_add(1);
-                    next.saturating_sub(1)
+                    last_rule = Some((*group, assigned));
+                    assigned
                 };
                 all.push(held(piece(*from, *to, half(add(*width, 1)), group)));
             }
@@ -124,6 +131,7 @@ pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
                 width,
                 ..
             } => {
+                last_rule = None;
                 let from = all.len();
                 route(points, *radius, *width, next, &mut all);
                 for stroke in all.iter_mut().skip(from) {
