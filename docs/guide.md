@@ -78,12 +78,12 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 $ tympan check figure.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
-$ tympan render figure.toml -o figure.png
+$ tympan render figure.toml -o figure.png --width 830
 ```
 
-Set the page with `target = { width_px = 830 }` (830 by default). Without `--format text` you get JSON. Exit status 0: passed. 1: findings. 2: the input could
-not be used (bad TOML, unknown key, bad arguments). A run that fails writes no file. `--theme dark`
-draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
+`check` snaps to `target = { width_px = 830 }` (830 by default). Give `check` and `render` the same `--width PX` and `--scale N` (default 1) to test the PNG's pixels; `render` alone defaults to canvas width.
+Without `--format text` you get JSON; `judged` lists the grids tried. Exit 0: passed. 1: findings (X002: try the width named). 2: unusable input. A failed run writes no file.
+`--theme dark` draws dark; `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 In the dark theme a PNG's text is up to a third heavier than a browser draws the SVG's, which is thin.
 `--transparent` leaves the paper out, for a slide: use the theme nearest its ground (contrast is judged on the theme's paper), and PNG for a chart. `reveal` steps, `--frames`: `tympan guide frames`.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),

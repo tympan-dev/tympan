@@ -11,7 +11,7 @@ use std::path::Path;
 use crate::borders::bordered;
 use crate::support::{generate, parallel, passing, root};
 use serde_json::Value;
-use tympan_engine::{Options, Want, report, run};
+use tympan_engine::{Code, Options, Report, Want, report, run};
 use tympan_export::{SvgOptions, svg};
 use tympan_model::border::Broken;
 use tympan_model::drawing::{Dash, Drawing, Op, OpKind, Stem};
@@ -61,7 +61,11 @@ fn outcome(source: &[u8], theme: &str, want: Want) -> tympan_engine::Outcome {
 /// The plan as it is printed, `Null` where the figure has none.
 fn plan_of(source: &[u8], theme: &str) -> Value {
     let run = outcome(source, theme, Want::Plan);
-    let mut printed: Value = serde_json::from_slice(&report::encode(&run.report)).expect("JSON");
+    printed_plan(&run.report)
+}
+
+fn printed_plan(report: &Report) -> Value {
+    let mut printed: Value = serde_json::from_slice(&report::encode(report)).expect("JSON");
     printed["plan"].take()
 }
 
@@ -835,7 +839,30 @@ fn as_file(plan: &Value, kit: &Kit) -> Built<String> {
 /// have no plan.
 fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
     let file = outcome(source, theme, Want::Svg).artifact?;
-    let run = outcome(source, theme, Want::Plan);
+    let mut run = outcome(source, theme, Want::Plan);
+    // The plain SVG has no pixel grid. If the page is too narrow, require the same
+    // refusal without --plan, then still rebuild this picture at its own width.
+    if run
+        .report
+        .diagnostics()
+        .iter()
+        .any(|d| d.code() == Code::X002)
+    {
+        assert_eq!(run.report.plan(), Some(None));
+        let plain = outcome(source, theme, Want::ReportOnly);
+        assert_eq!(run.report.diagnostics(), plain.report.diagnostics());
+        let width = run.report.canvas().expect("a canvas").width.0;
+        let width = u32::try_from((width + 512) / 1024).expect("a width");
+        run = outcome(
+            source,
+            theme,
+            Want::Check {
+                width: Some(width),
+                scale: 1,
+                plan: true,
+            },
+        );
+    }
     if !run.report.ok() {
         let all = run.report.diagnostics();
         let said: Vec<String> = all
@@ -850,7 +877,7 @@ fn judged(source: &[u8], theme: &str, kit: &Kit) -> Option<Built<()>> {
         return (!refused).then(|| Err(format!("no plan and no refusal: {said:?}")));
     }
     let file = String::from_utf8(file).expect("UTF-8");
-    Some(differs(&plan_of(source, theme), &file, kit))
+    Some(differs(&printed_plan(&run.report), &file, kit))
 }
 
 #[test]

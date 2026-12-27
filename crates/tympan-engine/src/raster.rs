@@ -37,24 +37,20 @@ pub(crate) struct Snapped {
     pub size: Size,
 }
 
-/// The canvas's own width in whole units: the width of a PNG when none is asked for.
-fn natural_width(placed: &Placed) -> u32 {
-    let units = placed.drawing().width.saturating_add(ONE >> 1) >> 10;
+/// A page or canvas in whole pixels before scaling: nearest, ties up, at least one.
+pub(crate) fn whole_width(width: i32) -> u32 {
+    let units = width.saturating_add(ONE >> 1) >> 10;
     u32::try_from(units).unwrap_or(0).max(1)
 }
 
-/// The figure snapped for an export `width` wide at `scale`, when it still passes there.
+/// The figure snapped for the requested pixel grid, when it still passes there.
 pub(crate) fn snap(
     figure: &Figure,
     placed: &Placed,
-    width: Option<u32>,
-    scale: u32,
+    grid: PngOptions,
 ) -> Result<Snapped, Vec<Diagnostic>> {
-    let asked = PngOptions {
-        width_px: width.unwrap_or_else(|| natural_width(placed)),
-        scale,
-    }
-    .pixels();
+    let asked = grid.pixels();
+    let scale = grid.scale;
     let canvas = placed.drawing();
     let (pixels, height) = size(canvas.width, canvas.height, asked)
         .map_err(|error| vec![refused(figure, placed, asked, scale, &error)])?;
@@ -100,7 +96,7 @@ fn density(figure: &Figure, placed: &Placed, pixels: i32) -> u32 {
                 .saturating_mul(10),
             254 * 1024,
         ),
-        None => per_metre(pixels, u64::from(natural_width(placed)), 96),
+        None => per_metre(pixels, u64::from(whole_width(placed.drawing().width)), 96),
     }
 }
 
@@ -792,7 +788,17 @@ most = [10, 20, 20, 20, 20]
             let chart = figure.chart().expect("a chart");
             let placed = tympan_chart::place(&figure, chart, &kit, &fonts).expect("placed");
             let failed: Vec<u32> = (from..past)
-                .filter(|&w| snap(&figure, &placed, Some(w), 1).is_err())
+                .filter(|&w| {
+                    snap(
+                        &figure,
+                        &placed,
+                        PngOptions {
+                            width_px: w,
+                            scale: 1,
+                        },
+                    )
+                    .is_err()
+                })
                 .collect();
             assert_eq!(failed, Vec::<u32>::new(), "{}", chart.name.value);
         }

@@ -1,0 +1,17 @@
+[figure]
+title = "Paying at the car park"
+target = { width_px = 300 }
+
+[sequence]
+lifelines = ["driver", "gate", "bank"]
+steps = '''
+driver -> gate: ticket
+gate -> bank: charge two crowns
+alt the bank says yes
+  bank --> gate: paid
+  gate --> driver: barrier up
+else it says no
+  bank --> gate: refused
+  gate --> driver: pay at the desk
+end
+'''

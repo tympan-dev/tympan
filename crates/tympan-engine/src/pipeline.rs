@@ -9,12 +9,12 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-use tympan_export::{SvgOptions, hex_color, svg};
+use tympan_export::{PngOptions, SvgOptions, hex_color, svg};
 use tympan_kernel::{Finding, Item, Rect, Role, Scene, admit, check};
 use tympan_kit::{KIT_FILE, KitFiles, resolve_with};
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{
-    Bounds, Code, Comparison, Diagnostic, Excused, Geometry, KitInfo, LeftOut, NoPaper,
+    Bounds, Code, Comparison, Diagnostic, Excused, Geometry, JudgedSize, KitInfo, LeftOut, NoPaper,
     PlacedBorder, PlacedGrid, PlacedItem, PlacedRoute, Report, RunInfo, SequenceSummary, Severity,
     Shown, Size, Subject, Units,
 };
@@ -54,8 +54,17 @@ const DEFAULT_THEME: &str = "light";
 /// What a run is to produce.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Want {
-    /// The report alone.
+    /// The report alone, checked at the figure's page width and scale 1.
     ReportOnly,
+    /// Like [`Want::ReportOnly`], with the options of `check`.
+    Check {
+        /// The width before scaling. Absent: the figure's screen page, else 830.
+        width: Option<u32>,
+        /// Device pixels to one of `width`, at least 1.
+        scale: u32,
+        /// Include a drawing plan, as for [`Want::Plan`].
+        plan: bool,
+    },
     /// The report and, if the figure passes, its SVG.
     Svg,
     /// The report and, if the figure passes at this size, its PNG.
@@ -118,6 +127,7 @@ impl Want {
             Want::Bare(Bare::SnappedSvg { width }) => (Want::SnappedSvg { width }, false),
             Want::Bare(Bare::Png { width, scale }) => (Want::Png { width, scale }, false),
             Want::ReportOnly
+            | Want::Check { .. }
             | Want::Svg
             | Want::Png { .. }
             | Want::Gif { .. }
@@ -127,8 +137,34 @@ impl Want {
     }
 
     /// Whether there is a file to write.
-    fn is_file(self) -> bool {
-        !matches!(self, Want::ReportOnly | Want::Plan)
+    pub(crate) fn is_file(self) -> bool {
+        !matches!(self, Want::ReportOnly | Want::Plan | Want::Check { .. })
+    }
+
+    fn plan(self) -> bool {
+        matches!(self, Want::Plan | Want::Check { plan: true, .. })
+    }
+
+    /// The pixel grid to judge. Only a plain SVG has none.
+    fn grid(self, figure: &Figure, placed: &Placed) -> Option<PngOptions> {
+        let page = || {
+            figure
+                .target
+                .as_ref()
+                .and_then(|t| t.screen.as_ref())
+                .map_or(taste::PAGE, |s| raster::whole_width(s.width_px.value))
+        };
+        let (width_px, scale) = match self {
+            Want::ReportOnly | Want::Plan => (page(), 1),
+            Want::Check { width, scale, .. } => (width.unwrap_or_else(page), scale),
+            Want::Png { width, scale } | Want::Gif { width, scale } => (
+                width.unwrap_or_else(|| raster::whole_width(placed.drawing().width)),
+                scale,
+            ),
+            Want::SnappedSvg { width } => (width, 1),
+            Want::Svg | Want::Bare(_) => return None,
+        };
+        Some(PngOptions { width_px, scale })
     }
 }
 
@@ -532,7 +568,7 @@ fn evaluated(
     let unlaid = |info: RunInfo, mut found: Vec<Diagnostic>, also: Vec<Diagnostic>| {
         found.extend(also);
         let mut outcome = failed(info, found);
-        if options.want == Want::Plan {
+        if options.want.plan() {
             outcome.report.set_plan(None);
         }
         Run {
@@ -547,7 +583,7 @@ fn evaluated(
         Ok(figure) => figure,
         Err(mut found) => {
             if let Ok(text) = std::str::from_utf8(source) {
-                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, data, options.theme);
+                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, data, options);
                 fixes::offer_for_source(text, file_name, &pipeline, &mut found);
                 fixes::offer_named(text, &pipeline, &mut found);
                 let repairs = tympan_source::repairs(file_name, source);
@@ -561,10 +597,10 @@ fn evaluated(
         Err(more) => {
             let mut found = more;
             if let Ok(text) = std::str::from_utf8(source) {
-                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, data, options.theme);
+                let pipeline = |text: &[u8]| candidate(parse(text), kit_files, data, options);
                 fixes::offer_for_source(text, file_name, &pipeline, &mut found);
             }
-            offer_for_kit(&figure, kit_files, data, options.theme, &mut found);
+            offer_for_kit(&figure, kit_files, data, options, &mut found);
             return unlaid(info, found, also);
         }
     };
@@ -582,12 +618,12 @@ fn evaluated(
     } = judged(&figure, &kit);
     info.canvas = placed.as_ref().map(canvas_of);
     let passed = found.iter().all(|d| d.severity() != Severity::Error);
+    // A change of arrangement reads the same kit but can change the snapped drawing.
+    let pipeline = |text: &[u8]| match parse(text) {
+        Ok(figure) => ran(trial(&figure, &kit, want)),
+        Err(found) => unplaced(found),
+    };
     if !passed && let Ok(text) = std::str::from_utf8(source) {
-        // The kit does not change with the figure's arrangement, so it is read once.
-        let pipeline = |text: &[u8]| match parse(text) {
-            Ok(figure) => ran(judged(&figure, &kit)),
-            Err(found) => unplaced(found),
-        };
         let boxes = placed.as_ref().map(box_sizes).unwrap_or_default();
         let stopped = placed.is_none();
         let labels = |only: &BTreeSet<&str>| wrap::labels(&figure, &kit, &fonts, text, Some(only));
@@ -603,30 +639,18 @@ fn evaluated(
         && let Some(chart) = figure.chart()
         && let Ok(text) = std::str::from_utf8(source)
     {
-        let pipeline = |text: &[u8]| match parse(text) {
-            Ok(figure) => ran(judged(&figure, &kit)),
-            Err(found) => unplaced(found),
-        };
         fixes::offer_left_out(text, &pipeline, chart, &mut found);
         fixes::offer_unix_time(text, &pipeline, chart, &mut found);
     }
     if let Some(timeline) = figure.timeline()
         && let Ok(text) = std::str::from_utf8(source)
     {
-        let pipeline = |text: &[u8]| match parse(text) {
-            Ok(figure) => ran(judged(&figure, &kit)),
-            Err(found) => unplaced(found),
-        };
         fixes::offer_timeline(text, &pipeline, timeline, &mut found);
     }
     let (said, repairs) = math::check(&figure, &kit);
     if !said.is_empty()
         && let Ok(text) = std::str::from_utf8(source)
     {
-        let pipeline = |text: &[u8]| match parse(text) {
-            Ok(figure) => ran(judged(&figure, &kit)),
-            Err(found) => unplaced(found),
-        };
         let stopped = placed.is_none();
         fixes::offer_math(&figure, text, &pipeline, &repairs, stopped, &mut found);
     }
@@ -638,7 +662,7 @@ fn evaluated(
     {
         // Laid out, and whether it then has neither an error nor type too small for its page.
         let tried = |text: &[u8]| {
-            let judged = judged(&parse(text).ok()?, &kit);
+            let judged = trial(&parse(text).ok()?, &kit, want);
             let holds = !judged
                 .found
                 .iter()
@@ -649,9 +673,12 @@ fn evaluated(
     }
     if passed && let Ok(text) = std::str::from_utf8(source) {
         let pipeline = |text: &[u8]| {
-            let judged = judged(&parse(text).ok()?, &kit);
+            let after = parse(text).ok()?;
+            let judged = judged(&after, &kit);
             let clean = judged.found.iter().all(|d| d.severity() != Severity::Error);
-            judged.placed.filter(|_| clean)
+            let placed = judged.placed.filter(|_| clean)?;
+            let passed = trial_grid(&after, &placed, want).is_ok();
+            Some((placed, passed))
         };
         // Another theme may colour what the run's own does not.
         let themed = |theme: &str| {
@@ -659,7 +686,8 @@ fn evaluated(
             judged(&figure, &kit).placed
         };
         let kit_in = |theme: &str| kit_of(&figure, kit_files, data, theme).ok();
-        let drawn = |text: &[u8], theme: &str| drawn_in(&parse(text).ok()?, kit_files, data, theme);
+        let drawn =
+            |text: &[u8], theme: &str| drawn_in(&parse(text).ok()?, kit_files, data, theme, want);
         found.extend(colors::warnings(&figure, text, &kit, &drawn));
         // Two stated colours can differ in one theme and come out alike in another.
         if !figure.colors.is_empty() && figure.chart().is_some() {
@@ -682,17 +710,12 @@ fn evaluated(
         ));
     }
 
+    let grid = want.grid(&figure, &placed);
     if passed && let Some(chart) = figure.chart() {
-        let natural = info.canvas.as_ref().map_or(0, |c| {
-            u32::try_from(c.width.0.saturating_add(512) >> 10).unwrap_or(0)
-        });
-        let pixels = match want {
-            Want::Png { width, scale } | Want::Gif { width, scale } => {
-                width.unwrap_or(natural).saturating_mul(scale)
-            }
-            Want::SnappedSvg { width } => width,
-            Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => natural,
-        };
+        let pixels = grid.map_or_else(
+            || raster::whole_width(placed.drawing().width),
+            |g| g.width_px.saturating_mul(g.scale),
+        );
         found.extend(tympan_chart::crowded(
             &figure,
             chart,
@@ -718,7 +741,7 @@ fn evaluated(
                     let faint =
                         placed.map(|placed| contrast::findings(&figure, placed, &other.theme));
                     let drawn = |text: &[u8], theme: &str| {
-                        drawn_in(&parse(text).ok()?, kit_files, data, theme)
+                        drawn_in(&parse(text).ok()?, kit_files, data, theme, want)
                     };
                     let moved = colors::warnings(&figure, source, &other, &drawn);
                     themed
@@ -733,8 +756,10 @@ fn evaluated(
         if let Ok(text) = std::str::from_utf8(source) {
             let retry = |fixed: &[u8]| {
                 let after = parse(fixed).ok()?;
-                let result = judged(&after, &kit);
-                if result.found.iter().any(|d| d.severity() == Severity::Error) {
+                let result = trial(&after, &kit, want);
+                if result.found.iter().any(|d| {
+                    d.severity() == Severity::Error && !matches!(d.code(), Code::X001 | Code::X002)
+                }) {
                     return None;
                 }
                 Some((canvas_of(result.placed.as_ref()?), result.found))
@@ -759,7 +784,7 @@ fn evaluated(
         };
         let pipeline = |text: &[u8]| match parse(text) {
             Ok(figure) => {
-                let judged = judged(&figure, &kit);
+                let judged = trial(&figure, &kit, want);
                 let said = asked.and_then(|width| {
                     let placed = judged.placed.as_ref()?;
                     let small = legible::small(
@@ -781,37 +806,56 @@ fn evaluated(
     };
     narrower(None, &mut found);
 
-    let (mut artifact, mut size, mut shown) = (None, None, None);
+    // A check and a size-bound file judge the same drawing. Only the latter encodes it.
+    let mut judged_sizes = Vec::new();
+    let mut snapped = None;
+    if passed && let Some(grid) = grid {
+        let result = raster::snap(&figure, &placed, grid);
+        judged_sizes.push(JudgedSize {
+            width_px: grid.width_px,
+            scale: grid.scale,
+            theme: kit.theme.clone(),
+            ok: result.is_ok(),
+        });
+        match result {
+            Ok(drawing) => snapped = Some(drawing),
+            Err(more) => found.extend(more),
+        }
+    }
+    let passed = passed && (grid.is_none() || snapped.is_some());
+    let shown = snapped
+        .as_ref()
+        .map(|s| legible::shown(&figure, &placed, &s.drawing));
+    let (mut artifact, mut size) = (None, None);
     let mut earlier = Vec::new();
     if passed && want.is_file() {
         let asked = (want, paper, every_frame);
-        match output(asked, &figure, &kit, source, &placed, &fonts) {
+        match output(asked, &figure, &kit, source, &placed, &fonts, snapped) {
             Ok(Written {
                 bytes,
                 size: of,
-                shown: at,
                 earlier: before,
             }) => {
                 earlier = before;
-                (artifact, size, shown) = (Some(bytes), Some(of), at);
-                if let Some(mut warned) =
-                    narrow(want, &figure, &kit, &placed, &found, shown.as_ref())
-                {
-                    let width =
-                        asked_width(want).and_then(|w| i32::try_from(w).ok()?.checked_mul(1024));
-                    narrower(width, std::slice::from_mut(&mut warned));
-                    found.push(warned);
-                }
+                (artifact, size) = (Some(bytes), Some(of));
             }
             Err(more) => found.extend(more),
         }
+    }
+    if passed
+        && (!want.is_file() || artifact.is_some())
+        && let Some(mut warned) = narrow(want, &figure, &kit, &placed, &found, shown.as_ref())
+    {
+        let width = asked_width(want).and_then(|w| i32::try_from(w).ok()?.checked_mul(1024));
+        narrower(width, std::slice::from_mut(&mut warned));
+        found.push(warned);
     }
     let left_out = (!paper && artifact.is_some()).then(|| LeftOut {
         paper: NoPaper::None,
         theme_paper: hex_color(kit.paper),
     });
     let mut drawn = None;
-    if passed && options.want == Want::Plan {
+    if passed && options.want.plan() {
         match plan::build(&figure, &kit, &placed, &fonts, VERSION) {
             Ok(plan) => drawn = Some(plan),
             Err(why) => found.push(*why),
@@ -819,8 +863,9 @@ fn evaluated(
     }
     found.extend(also);
     let mut report = build(info, found);
+    report.set_judged(judged_sizes);
     report.set_excused(excused, |code| catalogue::slug(code).to_owned());
-    if options.want == Want::Plan {
+    if options.want.plan() {
         report.set_plan(drawn);
     }
     if let Some(chart) = figure.chart() {
@@ -869,9 +914,10 @@ fn drawn_in(
     kit_files: Option<&dyn KitFiles>,
     data: &dyn DataFiles,
     theme: &str,
+    want: Want,
 ) -> Option<colors::Drawn> {
     let kit = kit_of(figure, kit_files, data, theme).ok()?;
-    let judged = judged(figure, &kit);
+    let judged = trial(figure, &kit, want);
     let placed = judged.placed.as_ref()?;
     Some(colors::Drawn {
         passed: judged.found.iter().all(|d| d.severity() != Severity::Error),
@@ -897,7 +943,26 @@ struct Judged {
     work: u64,
 }
 
-/// Lays the figure out and judges its scene: the whole of a check after the source and the kit.
+/// A fix may leave the scene sound but introduce a finding on the requested pixel grid.
+fn trial(figure: &Figure, kit: &Kit, want: Want) -> Judged {
+    let mut result = judged(figure, kit);
+    if let Some(placed) = &result.placed
+        && result.found.iter().all(|d| d.severity() != Severity::Error)
+        && let Err(more) = trial_grid(figure, placed, want)
+    {
+        result.found.extend(more);
+    }
+    result
+}
+
+fn trial_grid(figure: &Figure, placed: &Placed, want: Want) -> Result<(), Vec<Diagnostic>> {
+    if let Some(grid) = want.grid(figure, placed) {
+        raster::snap(figure, placed, grid)?;
+    }
+    Ok(())
+}
+
+/// Lays the figure out and judges its scene before snapping.
 fn judged(figure: &Figure, kit: &Kit) -> Judged {
     let (mut found, _) = math::check(figure, kit);
     // Math that cannot be set is not drawn at all, never half drawn.
@@ -1041,14 +1106,14 @@ fn candidate(
     parsed: Result<Figure, Vec<Diagnostic>>,
     kit_files: Option<&dyn KitFiles>,
     data: &dyn DataFiles,
-    theme: &str,
+    options: &Options,
 ) -> Ran {
     let figure = match parsed {
         Ok(figure) => figure,
         Err(found) => return unplaced(found),
     };
-    match kit_of(&figure, kit_files, data, theme) {
-        Ok(kit) => ran(judged(&figure, &kit)),
+    match kit_of(&figure, kit_files, data, options.theme) {
+        Ok(kit) => ran(trial(&figure, &kit, options.want.on_paper().0)),
         Err(found) => unplaced(found),
     }
 }
@@ -1200,7 +1265,7 @@ fn offer_for_kit(
     figure: &Figure,
     kit_files: Option<&dyn KitFiles>,
     data: &dyn DataFiles,
-    theme: &str,
+    options: &Options,
     found: &mut [Diagnostic],
 ) {
     let Ok(files) = kits::files(figure, kit_files, data) else {
@@ -1213,7 +1278,7 @@ fn offer_for_kit(
     };
     let pipeline = |text: &[u8]| {
         let changed = kits::Changed { files, text };
-        candidate(Ok(figure.clone()), Some(&changed), data, theme)
+        candidate(Ok(figure.clone()), Some(&changed), data, options)
     };
     fixes::offer_for_source(text, &name, &pipeline, found);
     for diagnostic in found {
@@ -1241,10 +1306,10 @@ fn themed(figure: &Figure, mut found: Vec<Diagnostic>) -> Vec<Diagnostic> {
     found
 }
 
-/// The width in pixels the command line asks a file for.
+/// The width in pixels the command line asks for.
 fn asked_width(want: Want) -> Option<u32> {
     match want {
-        Want::Png { width, .. } | Want::Gif { width, .. } => width,
+        Want::Check { width, .. } | Want::Png { width, .. } | Want::Gif { width, .. } => width,
         Want::SnappedSvg { width } => Some(width),
         Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => None,
     }
@@ -1280,7 +1345,6 @@ fn narrow(
 struct Written {
     bytes: Vec<u8>,
     size: Size,
-    shown: Option<Shown>,
     /// The files of the frames before the last, when they were asked for.
     earlier: Vec<Vec<u8>>,
 }
@@ -1294,8 +1358,8 @@ fn output(
     source: &[u8],
     placed: &Placed,
     fonts: &Fonts,
+    snapped: Option<raster::Snapped>,
 ) -> Result<Written, Vec<Diagnostic>> {
-    let shown = |drawing: &Drawing| Some(legible::shown(figure, placed, drawing));
     // A snapped file draws something else than the plain one, so its ids are its own.
     let ids = match want {
         Want::SnappedSvg { width } => format!("{}@{width}", kit.theme),
@@ -1304,6 +1368,7 @@ fn output(
         | Want::Png { .. }
         | Want::Gif { .. }
         | Want::ReportOnly
+        | Want::Check { .. }
         | Want::Plan => kit.theme.clone(),
     };
     let svg = |drawing: &Drawing, ids: &str| {
@@ -1325,7 +1390,7 @@ fn output(
         let count = if every_frame { count } else { 1 };
         (1..count).map(|frame| part(whole, frame)).collect()
     };
-    let drawn = |whole: &Drawing, size: Size, shown| {
+    let drawn = |whole: &Drawing, size: Size| {
         // Their ids are their own, so that the frames can stand in one page.
         let earlier = before(whole)
             .iter()
@@ -1334,16 +1399,13 @@ fn output(
         Ok(Written {
             bytes: svg(whole, &ids)?,
             size,
-            shown,
             earlier,
         })
     };
     let canvas = placed.scene().canvas;
-    match want {
-        Want::Png { width, scale } => {
-            let mut snapped = raster::snap(figure, placed, width, scale)?;
+    match (want, snapped) {
+        (Want::Png { .. }, Some(mut snapped)) => {
             let bytes = raster::raster(figure, placed, (&snapped, paper), fonts)?;
-            let shown = shown(&snapped.drawing);
             let mut earlier = Vec::new();
             for (_, part) in before(&snapped.drawing) {
                 snapped.drawing = part;
@@ -1352,12 +1414,10 @@ fn output(
             Ok(Written {
                 bytes,
                 size: snapped.size,
-                shown,
                 earlier,
             })
         }
-        Want::Gif { width, scale } => {
-            let snapped = raster::snap(figure, placed, width, scale)?;
+        (Want::Gif { .. }, Some(snapped)) => {
             let bytes = if stated.is_some() {
                 let frames: Vec<Drawing> = (1..=count)
                     .map(|frame| part(&snapped.drawing, frame).1)
@@ -1369,23 +1429,22 @@ fn output(
             Ok(Written {
                 bytes,
                 size: snapped.size,
-                shown: shown(&snapped.drawing),
                 earlier: Vec::new(),
             })
         }
-        Want::SnappedSvg { width } => {
-            let snapped = raster::snap(figure, placed, Some(width), 1)?;
-            // The snapped drawing is in pixels, 1024 units to one, so the file is in pixels.
-            let at = shown(&snapped.drawing);
-            drawn(&snapped.drawing, snapped.size, at)
-        }
-        Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => {
+        (Want::SnappedSvg { .. }, Some(snapped)) => drawn(&snapped.drawing, snapped.size),
+        (Want::Svg, None) => {
             let size = Size {
                 width: Units(canvas.x1),
                 height: Units(canvas.y1),
             };
-            drawn(placed.drawing(), size, None)
+            drawn(placed.drawing(), size)
         }
+        _ => Err(vec![of_file(
+            &figure.file,
+            Code::I001,
+            "The checked drawing does not match the requested file.".to_owned(),
+        )]),
     }
 }
 

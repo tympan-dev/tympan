@@ -134,6 +134,7 @@ fn drawn(
         Want::Svg => Some("svg".to_owned()),
         Want::Png { width, scale } => Some(format!("png {} {scale}", width.unwrap_or(0))),
         Want::ReportOnly
+        | Want::Check { .. }
         | Want::Plan
         | Want::Bare(_)
         | Want::Gif { .. }
@@ -174,7 +175,7 @@ fn drawn(
             _ => None,
         };
         let mut report = outcome.report;
-        if report.ok() && want != Want::ReportOnly && bytes.is_none() {
+        if report.ok() && want.is_file() && bytes.is_none() {
             let why = "The image could not be stamped, which is a bug in Tympan.";
             report = failure(file_name, Code::I001, why.to_owned());
         }
@@ -213,6 +214,12 @@ fn one_report(reports: &[(&str, Report)]) -> Option<Report> {
         reports
             .iter()
             .flat_map(|(_, r)| r.colors().to_vec())
+            .collect(),
+    );
+    report.set_judged(
+        reports
+            .iter()
+            .flat_map(|(_, r)| r.judged().to_vec())
             .collect(),
     );
     report.set_contrast(

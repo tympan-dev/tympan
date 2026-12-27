@@ -154,7 +154,8 @@ most `2^16` pixels), and every coordinate:
 
 These are about the five functions. That each shape of an export is drawn through them, and that
 snapping leaves no overlap, is what the exporters' tests and the second check of the snapped scene
-hold, not a theorem.
+hold, not a theorem. `check` and a size-bound export use that same second check. The additional
+checks of heads, symbols, round corners and gaps closed by snapping are tested only.
 
 ### The type size on paper
 

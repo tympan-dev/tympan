@@ -230,6 +230,35 @@ fn an_exception_is_used_or_not_whatever_the_run_asks() {
     }
 }
 
+/// A grid too small for any arrangement rules out a fix, not the original warning.
+#[test]
+fn a_failed_snap_neither_stales_an_exception_nor_promises_a_passing_fix() {
+    let want = Want::Check {
+        width: Some(1),
+        scale: 1,
+        plan: false,
+    };
+    let source = include_str!("fixtures/accept/w006.toml");
+    let used = report(source, "", want);
+    assert_eq!(excused(&used), ["W006"]);
+    assert!(codes(&used).contains(&"X002".to_owned()));
+    let before = report(without_allow(source), "", want);
+    let warning = before
+        .diagnostics()
+        .iter()
+        .find(|d| d.code().to_string() == "W006")
+        .unwrap();
+    assert!(warning.fixes.is_empty());
+
+    let old = include_str!("fixtures/accept/w005.toml");
+    let stale = report(old, "", want);
+    let fix = &stale.diagnostics()[0].fixes[0];
+    let after = report(&apply(old, fix.edits()).unwrap(), "", want);
+    assert!(codes(&after).contains(&"X002".to_owned()));
+    assert!(!fix.ok());
+    assert_eq!(fix.errors(), after.counts().error);
+}
+
 #[test]
 fn a_retired_exception_is_migrated_only_when_the_replacement_applies() {
     let old = include_str!("fixtures/accept/w005.toml");

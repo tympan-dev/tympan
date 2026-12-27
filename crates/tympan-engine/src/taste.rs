@@ -32,17 +32,27 @@ const TRIALS: u64 = 24;
 /// The most W001 diagnostics of one run.
 pub(crate) const SHOWN: usize = 10;
 
-/// Candidate sources, laid out until a budget is spent. `pipeline` places one when it passes.
+/// A clean placement and whether it also passes on the requested pixel grid.
+type Candidate<'a> = dyn Fn(&[u8]) -> Option<(Placed, bool)> + 'a;
+
+/// Candidate sources, laid out until a budget is spent.
 pub(crate) struct Tries<'a> {
     pub(crate) source: &'a str,
-    pipeline: &'a dyn Fn(&[u8]) -> Option<Placed>,
+    pipeline: &'a Candidate<'a>,
+    refused: Vec<Vec<Edit>>,
     left: u64,
 }
 
 impl Tries<'_> {
     pub(crate) fn run(&mut self, edits: &[Edit]) -> Option<Placed> {
         self.left = self.left.checked_sub(1)?;
-        (self.pipeline)(apply(self.source, edits)?.as_bytes())
+        let (placed, passed) = (self.pipeline)(apply(self.source, edits)?.as_bytes())?;
+        // A warning such as W006 depends on a better arrangement existing. A pixel grid
+        // can rule out its fix, but must not turn the warning's exception into A001.
+        if !passed {
+            self.refused.push(edits.to_vec());
+        }
+        Some(placed)
     }
 }
 
@@ -557,7 +567,7 @@ pub(crate) fn warnings(
     placed: &Placed,
     theme: &str,
     themed: &dyn Fn(&str) -> Option<Placed>,
-    pipeline: &dyn Fn(&[u8]) -> Option<Placed>,
+    pipeline: &Candidate<'_>,
     work: u64,
 ) -> Vec<Diagnostic> {
     // Every crossing until the fixes are matched to their pairs; the cap comes after, and keeps
@@ -576,6 +586,7 @@ pub(crate) fn warnings(
         let mut tries = Tries {
             source,
             pipeline,
+            refused: Vec::new(),
             left: TRIALS.min(affordable),
         };
         found.extend(needless_bends(figure, placed, &mut tries));
@@ -587,6 +598,11 @@ pub(crate) fn warnings(
         // Last, so that it takes no trial from a warning that was given before it.
         found.extend(off_centre(figure, placed, &mut tries));
         found.extend(crowding::findings(figure, placed, &mut tries));
+        for warning in &mut found {
+            warning
+                .fixes
+                .retain(|fix| !tries.refused.iter().any(|edits| edits == fix.edits()));
+        }
     }
     debug_assert!(found.iter().all(|d| d.severity() == Severity::Warning));
     let rest = found.split_off(crossed);

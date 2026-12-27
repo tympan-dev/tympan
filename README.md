@@ -44,8 +44,9 @@ While the releases page is empty, or to build it yourself (Rust 1.98.0):
 [notes](docs/releases/0.4.0.md). `tympan render figure.toml -o
 figure.svg` lays out a grid of boxes and containers with the built-in kit's fonts, routes the
 edges through the gaps, places their labels, checks the finished geometry and writes an SVG;
-`tympan check figure.toml` prints the JSON report alone. `-o figure.png --width 830` writes a PNG
-snapped to whole pixels for that width, and `-o figure.gif` traces the edges in turn. Where the
+`tympan check figure.toml` checks the pixel grid too, at `target.width_px` or 830 by default,
+and prints only the JSON report. Give `check` and `render` the same `--width` and `--scale` to
+check a particular PNG size. `-o figure.gif` traces the edges in turn. Where the
 layout is not what you want, you can place it by hand: track sizes and gaps, box sizes, alignment
 and offsets, ports, lanes, waypoints and label nudges, each still checked. With
 `[figure.target]` the type size at a placed width is checked. A failing report offers fixes it has

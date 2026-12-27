@@ -2,8 +2,8 @@
 //!
 //! [`run`] is the whole of it: bytes in, a report and perhaps an artifact out. Its parts are the
 //! report ([`report`]), the catalogue of codes ([`catalogue`]), the mapping from kernel findings
-//! to diagnostics ([`findings`]) and the author's exceptions ([`allows`]). A PNG or a snapped SVG
-//! is checked a second time on the pixel grid. For embedding in Markdown: the markers
+//! to diagnostics ([`findings`]) and the author's exceptions ([`allows`]). A check or a size-bound export
+//! judges the scene again on the pixel grid. For embedding in Markdown: the markers
 //! ([`markdown`]), themed and stamped images ([`embed`], [`stamp`]) and their report
 //! ([`mdreport`]). Fixes are tried and errors grouped by their cause in [`fixes`].
 
@@ -45,8 +45,8 @@ pub use tympan_kit::KitFiles;
 pub use tympan_model::chart::DataFiles;
 pub use tympan_model::diag::{
     Artifact, AxisChange, AxisEnds, ChangeOp, ChangedRoute, Changes, ChartChanges, Code,
-    Comparison, Contrast, Diagnostic, Edit, EditOp, Excuse, Excused, Fix, Format, MarkChange,
-    Moved, Nearest, Ratio, Report, Resized, RouteChange, SeriesChange, Severity, SourceChange,
-    Units, ValueChange, ValuePoint,
+    Comparison, Contrast, Diagnostic, Edit, EditOp, Excuse, Excused, Fix, Format, JudgedSize,
+    MarkChange, Moved, Nearest, Ratio, Report, Resized, RouteChange, SeriesChange, Severity,
+    SourceChange, Units, ValueChange, ValuePoint,
 };
 pub use tympan_model::span::{LineIndex, Span};

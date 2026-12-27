@@ -4,7 +4,7 @@
 
 use std::io::Cursor;
 
-use crate::support::overlap::Alone;
+use crate::support::overlap::{Alone, before_snap};
 use crate::support::{generate, passing, setting};
 use tympan_engine::fixes::apply;
 use tympan_engine::{Options, Outcome, Want, run_frames, run_with};
@@ -40,7 +40,7 @@ fn stepped(source: &str) -> Option<String> {
         Some(fix) => apply(&out, fix.edits())?,
         None => out,
     };
-    let passes = drawn(fixed.as_bytes(), Want::ReportOnly, false).report;
+    let passes = before_snap(fixed.as_bytes());
     (passes.ok() && passes.frames().is_some_and(|f| f.len() > 1)).then_some(fixed)
 }
 

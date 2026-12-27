@@ -24,7 +24,9 @@
 //!
 //! Everything else must be apart: not overlapping and not touching.
 
-use tympan_engine::{DataFiles, KitFiles, Options, Outcome, Want, run_with};
+use tympan_engine::{
+    Code, DataFiles, KitFiles, Options, Outcome, Report, Severity, Want, run_with,
+};
 use tympan_export::{size, snapped, snapped_scene};
 use tympan_kernel::Role;
 use tympan_kit::Builtin;
@@ -106,6 +108,45 @@ impl Subject {
 #[must_use]
 pub fn render(source: &[u8], want: Want) -> Outcome {
     render_in(source, want, None)
+}
+
+/// Select the same figures as before `check` snapped to a page. A refusal on the page
+/// must be real, but must not spare a sound scene the audit at other widths.
+#[must_use]
+pub fn before_snap(source: &[u8]) -> Report {
+    let check = render(source, Want::ReportOnly).report;
+    if check.ok() {
+        return check;
+    }
+    let svg = render(source, Want::Svg).report;
+    if svg.ok() {
+        let grid = check.judged().first().expect("the page was checked");
+        assert!(!grid.ok);
+        let snapped = render(
+            source,
+            Want::SnappedSvg {
+                width: grid.width_px,
+            },
+        )
+        .report;
+        assert!(!snapped.ok());
+        let errors = |report: &Report| {
+            report
+                .diagnostics()
+                .iter()
+                .filter(|d| d.severity() == Severity::Error)
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        let failed = errors(&check);
+        assert!(
+            failed
+                .iter()
+                .any(|d| matches!(d.code(), Code::X001 | Code::X002))
+        );
+        assert_eq!(failed, errors(&snapped));
+    }
+    svg
 }
 
 /// [`render`] with the kit of `files`, where it is given.

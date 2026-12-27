@@ -122,7 +122,7 @@ const SCALE: Opt = opt(
     Flag::Scale,
     "--scale",
     "N",
-    "png, gif: device pixels to one of --width (default: 1)",
+    "device pixels per pixel of width (default: 1)",
 );
 const SNAP_WIDTH: Opt = opt(
     Flag::SnapWidth,
@@ -162,7 +162,20 @@ pub const CHECK: Cmd = Cmd {
     usage: "check FIGURE [options]",
     short: "report only",
     about: "Lay out a figure and report on it; nothing is written.",
-    options: &[THEME, KIT, FORMAT, GEOMETRY, PLAN, BEFORE, DENY_WARNINGS],
+    options: &[
+        THEME,
+        KIT,
+        FORMAT,
+        GEOMETRY,
+        PLAN,
+        BEFORE,
+        DENY_WARNINGS,
+        Opt {
+            help: "width to check (default: target.width_px, else 830)",
+            ..WIDTH
+        },
+        SCALE,
+    ],
     example: "check figure.toml --format text",
     exit: JUDGED,
 };
@@ -532,7 +545,7 @@ mod tests {
     #[test]
     fn a_refused_option_names_who_takes_it() {
         for (words, part) in [
-            ("check a.toml --width 830", "an option of render."),
+            ("check a.toml --snap-width 830", "an option of render."),
             ("md check a.md --kit k", "check and render. A kit is named"),
             (
                 "check a.toml -o b.svg",
