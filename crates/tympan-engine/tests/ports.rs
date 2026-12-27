@@ -142,12 +142,13 @@ fn a_refusal_names_the_side_and_who_has_it() {
         found.contains("its left (`w`) side takes one line, a>s has it"),
         "{found}"
     );
-    let foot = "[figure]\nareas = \"\"\"\nd\nb\n\"\"\"\n[box.d]\nlabel = \"Slip\"\n\
-                shape = \"document\"\n[box.b]\nlabel = \"Two\"\n\
+    let foot = "[figure]\nareas = \"\"\"\n. d .\na . b\n\"\"\"\n[box.d]\nlabel = \"Slip\"\n\
+                shape = \"document\"\n[box.a]\nlabel = \"One\"\n[box.b]\nlabel = \"Two\"\n\
+                [[edge]]\nfrom = \"d\"\nto = \"a\"\nfrom_port = \"s\"\n\
                 [[edge]]\nfrom = \"d\"\nto = \"b\"\nfrom_port = \"s\"\n";
     let found = said(foot);
     assert!(
-        found.contains("its bottom (`s`) side takes no such line"),
+        found.contains("its bottom (`s`) side takes one line, d>a has it"),
         "{found}"
     );
     let found = said(LOOP);
@@ -155,4 +156,35 @@ fn a_refusal_names_the_side_and_who_has_it() {
         found.contains("top (`n`) and bottom (`s`) sides"),
         "{found}"
     );
+}
+
+#[test]
+fn a_document_takes_a_straight_line_at_its_bottom() {
+    let source = "[figure]\nareas = \"\"\"\nproofs\npress\n\"\"\"\n\
+                  [box.proofs]\nlabel = \"Proofs\"\nshape = \"document\"\n\
+                  [box.press]\nlabel = \"Press hall\"\n\
+                  [[edge]]\nfrom = \"proofs\"\nto = \"press\"\n";
+    let options = Options {
+        theme: "light",
+        want: Want::Svg,
+        geometry: true,
+    };
+    let result = run("proofs.toml", source.as_bytes(), None, &options);
+    assert!(result.report.ok(), "{:?}", result.report.diagnostics());
+    assert_eq!(result.report.counts().error, 0);
+    let json = serde_json::to_value(&result.report).expect("serialize report");
+    let edges = json["geometry"]["routes"]
+        .as_array()
+        .expect("geometry.routes");
+    let edge = edges
+        .iter()
+        .find(|e| e["id"] == "proofs>press")
+        .expect("proofs>press edge");
+    let points = edge["points"].as_array().expect("edge points");
+    assert_eq!(
+        points.len(),
+        2,
+        "expected a straight 2-point line, got {points:?}"
+    );
+    assert_eq!(points[0][0], points[1][0]);
 }

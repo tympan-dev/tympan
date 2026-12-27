@@ -36,6 +36,12 @@ on Linux x86_64 only.
   keys count too. An exception for the retired W005 gets a tried edit to update or remove it
   ([#384](https://github.com/tympan-dev/tympan/issues/384)).
 
+### Fixed
+
+- A `document` box now accepts a bottom (`s`) port at the lowest point of its wave (`s:1/4`), so
+  an edge to a box directly below routes straight down instead of detouring round the side
+  ([#401](https://github.com/tympan-dev/tympan/issues/401)).
+
 ## [0.4.0]
 
 ### Added

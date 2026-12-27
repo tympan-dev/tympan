@@ -141,7 +141,8 @@ impl SidePorts {
         let (first, across) = (within.0, sub(within.1, within.0));
         let mut usable = (add(within.0, inset), sub(within.1, inset));
         if usable.0 > usable.1 {
-            usable = (middle, middle);
+            let centre = floor_whole(half(add(within.0, within.1)));
+            usable = (centre, centre);
         }
         let count = i64::try_from(wanted.len()).unwrap_or(i64::MAX);
         let slots = add(count, 1);

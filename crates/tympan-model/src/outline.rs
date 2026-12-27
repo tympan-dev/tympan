@@ -111,7 +111,7 @@ pub enum Edge {
 pub enum Span {
     /// Anywhere from the first to the second.
     All(i32, i32),
-    /// Only there, at the middle of the side: one line.
+    /// Only there, at one point on the side: one line.
     Point(i32),
     /// Nowhere.
     Nothing,
@@ -374,7 +374,7 @@ impl BoxShape {
             | (BoxShape::Hexagon | BoxShape::Queue, Edge::Left | Edge::Right) => middle,
             (BoxShape::Cylinder, Edge::Left | Edge::Right) => all(plus(y0, CAP), less(y1, CAP)),
             (BoxShape::Document, Edge::Left | Edge::Right) => all(y0, less(y1, WAVE)),
-            (BoxShape::Document, Edge::Bottom) => Span::Nothing,
+            (BoxShape::Document, Edge::Bottom) => Span::Point(narrow(mid(x0, mid(x0, x1)))),
             (BoxShape::Hexagon, Edge::Top | Edge::Bottom) => all(plus(x0, POINT), less(x1, POINT)),
             (BoxShape::Queue, Edge::Top | Edge::Bottom) => all(plus(x0, CAP), less(x1, CAP)),
         }

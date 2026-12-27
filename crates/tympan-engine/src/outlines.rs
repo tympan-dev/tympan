@@ -144,7 +144,7 @@ fn side(rect: Rect, at: Point) -> Option<(Edge, i32)> {
 fn advice(shape: BoxShape, edge: Edge, port: &str) -> String {
     match (shape, edge) {
         (BoxShape::Document, Edge::Bottom) => {
-            format!("A document has no place for a line at its foot: set {port} to another side.")
+            format!("Set {port} = \"s:1/4\" for the foot's lowest point, or another side.")
         }
         _ => {
             let side = match edge {
