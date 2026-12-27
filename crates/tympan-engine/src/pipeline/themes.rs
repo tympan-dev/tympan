@@ -96,7 +96,7 @@ pub(super) fn review(
     if let Some(placed) = placed {
         review.errors = review.inspect(figure, placed, &kit.theme, want, found);
     }
-    let mut failures = Vec::new();
+    let mut failures: Vec<(&str, Vec<Diagnostic>)> = Vec::new();
     for theme in kit.themes.iter().filter(|t| **t != kit.theme) {
         // Use the placement already needed for contrast. Colours are resolved in the drawing,
         // and even a colour role that exists in one theme can be missing in another.
