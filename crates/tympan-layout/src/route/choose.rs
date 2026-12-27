@@ -24,11 +24,12 @@ use crate::ports::{side_key, sideways};
 use crate::scene::{self, Out};
 use crate::settle;
 
+use super::assign::{crowding_faults, rebalance_candidates, side_fanouts, total_bends};
 use super::coords::geometry;
 use super::paint::{draw, label, short_of_room};
-use super::plans::{advance, crowded, plans, steer};
+use super::plans::{advance, crowded, paired_reciprocal_edges, plans, steer};
 use super::refused::{Full, misfit, no_place, no_progress, over_limit};
-use super::types::{Plan, ROUTING_LIMIT, Shape, Way, frame};
+use super::types::{Geometry, Plan, ROUTING_LIMIT, Shape, Way, frame};
 
 /// How often the figure is arranged again before the demand is taken as settled.
 const ROUNDS: usize = 8;
@@ -257,8 +258,12 @@ fn with_stems(
         .iter()
         .map(|&(container, grid)| (container, grid.areas.value.areas()))
         .collect();
+    let reciprocals = paired_reciprocal_edges(measured);
     let mut forks = fork::find(measured.figure, &grids);
-    forks.retain(|fork| fork.edges.is_disjoint(apart));
+    forks.retain(|fork| fork.edges.is_disjoint(apart) && fork.edges.is_disjoint(&reciprocals));
+    let mut extra = side_fanouts(measured, &grids, &forks, &reciprocals);
+    extra.retain(|fork| fork.edges.is_disjoint(apart));
+    forks.extend(extra);
     // Where a box covers every target of its fork and straight lines reach them all without
     // the stem, they stay as they are.
     if forks.iter().any(|f| f.beside) {
@@ -547,8 +552,12 @@ fn place_as(
             .map(|(p, _)| p)
             .collect();
         if !stuck.is_empty() {
+            let mut moved_plans = BTreeSet::new();
             for p in stuck {
-                if !advance(measured, &mut plans, p, &mut lost) {
+                if moved_plans.contains(&p) {
+                    continue;
+                }
+                if !advance_pair(measured, &mut plans, p, &mut lost, &mut moved_plans) {
                     return Err(if short.is_empty() {
                         no_progress(measured)
                     } else {
@@ -565,13 +574,22 @@ fn place_as(
                     .get(p)
                     .is_some_and(|plan| plan.chosen.saturating_add(1) < plan.ways.len())
             };
-            let which = if movable(late) {
+            let is_straight = |p: usize| {
+                plans
+                    .get(p)
+                    .and_then(Plan::way)
+                    .is_some_and(|w| w.shape == Shape::Straight)
+            };
+            let which = if is_straight(late) && !is_straight(early) && movable(early) {
+                Some(early)
+            } else if movable(late) {
                 Some(late)
             } else {
                 Some(early).filter(|&p| movable(p))
             };
             if let Some(p) = which {
-                if !advance(measured, &mut plans, p, &mut lost) {
+                let mut moved_plans = BTreeSet::new();
+                if !advance_pair(measured, &mut plans, p, &mut lost, &mut moved_plans) {
                     return Err(no_progress(measured));
                 }
             } else {
@@ -619,13 +637,28 @@ fn place_as(
                             && plan.decl.from.value != plan.decl.to.value
                     })
                 };
+                let is_straight = |p: usize| {
+                    plans
+                        .get(p)
+                        .and_then(Plan::way)
+                        .is_some_and(|w| w.shape == Shape::Straight)
+                };
+                let is_around = |p: usize| {
+                    plans
+                        .get(p)
+                        .and_then(Plan::way)
+                        .is_some_and(|w| matches!(w.shape, Shape::Detour | Shape::Lane(_)))
+                };
                 let (early, late) = b.map_or((a, a), |b| (a.min(b), a.max(b)));
-                let which = if !movable(late) && movable(early) {
+                let which = if movable(early)
+                    && ((is_straight(late) && is_around(early)) || !movable(late))
+                {
                     early
                 } else {
                     late
                 };
-                if !advance(measured, &mut plans, which, &mut lost) {
+                let mut moved_plans = BTreeSet::new();
+                if !advance_pair(measured, &mut plans, which, &mut lost, &mut moved_plans) {
                     return Err(no_progress(measured));
                 }
             }
@@ -640,28 +673,267 @@ fn place_as(
                 held = Some(demand);
             }
             None if lost.is_empty() => {
-                let mut arrangement = arrangement;
-                label(
+                let mut best_arr = arrangement;
+                let mut best_found = found;
+                let mut best = finish_placed(
                     measured,
-                    &mut arrangement,
-                    &mut out,
+                    &mut best_arr,
+                    out,
+                    edges,
                     &plans,
-                    &found,
+                    &best_found,
                     &routed,
                 )?;
-                let by = short_of_room(&out, arrangement.border, &plans, &found);
-                if by != (0, 0) {
-                    scene::moved(&mut arrangement, &mut out, by);
+                if !nudged(measured) && held.is_none() && (!settles || moved) && passes(&best) {
+                    rebalance(
+                        measured,
+                        &least,
+                        settles,
+                        &level_lines,
+                        &mut moved,
+                        &mut plans,
+                        &mut best_arr,
+                        &mut best_found,
+                        &mut best,
+                        work,
+                    );
                 }
-                scene::key(measured, &mut arrangement, &mut out)?;
                 if let Some(level) = level {
                     *level = moved;
                 }
-                return scene::finish(measured, &arrangement, out, edges);
+                return Ok(best);
             }
             None => return without_edges(measured, &arrangement, lost),
         }
     }
+}
+
+/// Advances plan `p`, keeping a synchronized paired reciprocal partner on the same corridor index
+/// when both are still advancing together.
+fn advance_pair(
+    measured: &Measured<'_>,
+    plans: &mut [Plan<'_>],
+    p: usize,
+    lost: &mut Vec<Diagnostic>,
+    moved: &mut BTreeSet<usize>,
+) -> bool {
+    let partner = plans.get(p).and_then(|plan| {
+        let rec = plan.reciprocal?;
+        let other = plans.get(rec.partner)?;
+        (other.chosen == plan.chosen && other.chosen.saturating_add(1) < other.ways.len())
+            .then_some(rec.partner)
+    });
+    if !advance(measured, plans, p, lost) {
+        return false;
+    }
+    moved.insert(p);
+    if let Some(q) = partner
+        && !moved.contains(&q)
+    {
+        let _ = advance(measured, plans, q, lost);
+        moved.insert(q);
+    }
+    true
+}
+
+/// Labels, shifts margins, adds the figure key, and finishes a routed scene.
+fn finish_placed(
+    measured: &Measured<'_>,
+    arrangement: &mut Arrangement,
+    mut out: Out,
+    edges: Vec<Edge>,
+    plans: &[Plan<'_>],
+    found: &Geometry,
+    routed: &[usize],
+) -> Result<Placed, Vec<Diagnostic>> {
+    label(measured, arrangement, &mut out, plans, found, routed)?;
+    let by = short_of_room(&out, arrangement.border, plans, found);
+    if by != (0, 0) {
+        scene::moved(arrangement, &mut out, by);
+    }
+    scene::key(measured, arrangement, &mut out)?;
+    scene::finish(measured, arrangement, out, edges)
+}
+
+/// Runs a bounded local side-rebalancing pass when a flat side mixes directions or crowds `>= 3`
+/// ends beside an open neighbour side, accepting only checker-clean moves that do not add
+/// crossings or bends and strictly reduce crowding faults or bends.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "rebalance updates the settled routing state in place without duplicating it"
+)]
+fn rebalance(
+    measured: &Measured<'_>,
+    least: &Demand,
+    settles: bool,
+    level_lines: &[settle::Joined<'_>],
+    moved: &mut bool,
+    plans: &mut [Plan<'_>],
+    best_arr: &mut Arrangement,
+    best_found: &mut Geometry,
+    best: &mut Placed,
+    work: &mut u64,
+) {
+    const MAX_ROUNDS: usize = 6;
+    const MAX_TRIALS: usize = 16;
+    let mut cur_faults = crowding_faults(plans);
+    if cur_faults == 0 {
+        return;
+    }
+    let mut cur_bends = total_bends(&best_found.points);
+    let mut cur_crossings = shape_of(best).0;
+    let mut trials = 0_usize;
+
+    for _ in 0..MAX_ROUNDS {
+        if *work > ROUTING_LIMIT || cur_faults == 0 || trials >= MAX_TRIALS {
+            break;
+        }
+        let candidates = rebalance_candidates(measured, best_arr, plans);
+        if candidates.is_empty() {
+            break;
+        }
+        let mut accepted = false;
+        for (p, way) in candidates {
+            if *work > ROUTING_LIMIT || trials >= MAX_TRIALS {
+                break;
+            }
+            let Some(plan) = plans.get_mut(p) else {
+                continue;
+            };
+            let prev_chosen = plan.chosen;
+            let prev_len = plan.ways.len();
+            let cur_is_elbow = plan.way().is_some_and(|w| w.shape == Shape::Elbow);
+            plan.ways.push(way);
+            plan.chosen = prev_len;
+
+            let new_faults = crowding_faults(plans);
+            if new_faults >= cur_faults || crowded(measured, plans).is_some() {
+                if let Some(plan) = plans.get_mut(p) {
+                    plan.ways.truncate(prev_len);
+                    plan.chosen = prev_chosen;
+                }
+                continue;
+            }
+
+            trials = trials.saturating_add(1);
+            let max_bends = if cur_is_elbow {
+                cur_bends
+            } else {
+                cur_bends.saturating_add(1)
+            };
+            let trial = try_plans(
+                measured,
+                least,
+                settles,
+                level_lines,
+                plans,
+                max_bends,
+                work,
+            );
+            let mut keep = false;
+            if let Some((mut arr, geom, trial_placed, trial_moved)) = trial
+                && passes(&trial_placed)
+            {
+                let new_bends = total_bends(&geom.points);
+                let new_crossings = shape_of(&trial_placed).0;
+                let better = new_crossings <= cur_crossings && new_bends <= max_bends;
+                if better {
+                    *best_arr = arr;
+                    *best_found = geom;
+                    *best = trial_placed;
+                    *moved |= trial_moved;
+                    cur_faults = new_faults;
+                    cur_bends = new_bends;
+                    cur_crossings = new_crossings;
+                    keep = true;
+                    accepted = true;
+                } else {
+                    arr.boxes.clear();
+                }
+            }
+            if !keep && let Some(plan) = plans.get_mut(p) {
+                plan.ways.truncate(prev_len);
+                plan.chosen = prev_chosen;
+            }
+            if accepted {
+                break;
+            }
+        }
+        if !accepted {
+            break;
+        }
+    }
+}
+
+/// Settles one fixed `plans` selection and builds its finished `Placed` figure, returning `None`
+/// if any route fails to draw or fails a check.
+fn try_plans(
+    measured: &Measured<'_>,
+    least: &Demand,
+    settles: bool,
+    level_lines: &[settle::Joined<'_>],
+    plans: &mut [Plan<'_>],
+    max_bends: usize,
+    work: &mut u64,
+) -> Option<(Arrangement, Geometry, Placed, bool)> {
+    let mut demand = least.clone();
+    let mut round = 0_usize;
+    let mut moved = false;
+    let (mut arrangement, found) = loop {
+        let (mut arrangement, short) = measured.arrange_grown(&demand, false).ok()?;
+        if !short.is_empty() {
+            return None;
+        }
+        if settles {
+            moved |= settle::settle(measured, &mut arrangement, level_lines);
+        }
+        steer(measured, &arrangement, plans, false).ok()?;
+        let found = geometry(measured, &arrangement, plans, work);
+        if !found.misfits.is_empty() || *work > ROUTING_LIMIT {
+            return None;
+        }
+        let mut more = demand.clone();
+        more.cover(&found.need);
+        round = round.saturating_add(1);
+        if more == demand || round >= ROUNDS {
+            break (arrangement, found);
+        }
+        demand = more;
+    };
+    if plans
+        .iter()
+        .enumerate()
+        .any(|(p, plan)| plan.way().is_some() && found.points.get(p).is_none_or(Option::is_none))
+        || total_bends(&found.points) > max_bends
+    {
+        return None;
+    }
+    let routed: Vec<usize> = plans
+        .iter()
+        .enumerate()
+        .filter(|(_, plan)| plan.way().is_some())
+        .map(|(p, _)| p)
+        .collect();
+    let (mut out, indexes) = scene::boxes(measured, &arrangement).ok()?;
+    let edges = draw(&mut out, &indexes, plans, &found, measured.kit.neutral.line);
+    if out.items.len() > tympan_kernel::scene::ITEM_LIMIT {
+        return None;
+    }
+    let clash = conflict(measured, &arrangement, &out, edges.clone(), &routed, plans).ok()?;
+    if clash.is_some() {
+        return None;
+    }
+    let placed = finish_placed(
+        measured,
+        &mut arrangement,
+        out,
+        edges,
+        plans,
+        &found,
+        &routed,
+    )
+    .ok()?;
+    Some((arrangement, found, placed, moved))
 }
 
 /// Whether a route takes a lane the figure did not ask for and leaves the canvas: with the

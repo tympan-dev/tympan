@@ -240,8 +240,8 @@ fn newsroom_18_drops_from_four_warnings_to_one_in_one_command() {
     let before = run_with("newsroom-18.toml", &bytes, None, &data, &check_options());
     assert!(before.report.ok());
     assert_eq!(before.report.counts().error, 0);
-    // Four pre-existing warnings plus one crowded-side reading finding.
-    assert_eq!(before.report.counts().warning, 5);
+    // W014 plus two crossing warnings (W017 and W025 are resolved by #390).
+    assert_eq!(before.report.counts().warning, 3);
 
     let fixed = fix(
         "newsroom-18.toml",

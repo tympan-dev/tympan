@@ -16,7 +16,7 @@ use crate::block::{add, even_up, floor_whole, half, rect, sub, to_i32, up_whole}
 use crate::grid::Demand;
 use crate::overrides;
 use crate::place::{Arrangement, Measured};
-use crate::ports::SidePorts;
+use crate::ports::{SidePorts, border};
 
 /// The most work spent finding the routes of one figure, in steps: a point of the lattice a
 /// route is searched on is one, and every edge placed on every pass is [`PLAN_STEPS`]. A count,
@@ -152,6 +152,17 @@ impl Pen {
     }
 }
 
+/// Membership in a paired reciprocal link (`a -> b` and `b -> a` on shared facing/elbow tracks).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct Reciprocal {
+    /// Plan index of the opposite-direction partner edge.
+    pub(super) partner: usize,
+    /// Stable pair identifier, assigned in source order.
+    pub(super) pair: usize,
+    /// True for the earlier edge in source order.
+    pub(super) first: bool,
+}
+
 /// One edge while it is being routed.
 pub(super) struct Plan<'a> {
     /// Routed without the preferences of [`super::place`]'s first attempt.
@@ -163,6 +174,8 @@ pub(super) struct Plan<'a> {
     pub(super) tight: bool,
     /// Where a route through waypoints meets its two boxes.
     pub(super) met: Option<(overrides::Met, overrides::Met)>,
+    /// Paired reciprocal partner, when both facing sides accept two ports.
+    pub(super) reciprocal: Option<Reciprocal>,
     pub(super) number: usize,
     pub(super) decl: &'a EdgeDecl,
     /// The line this one leaves or arrives as.
@@ -356,10 +369,18 @@ impl Sides {
         let room = if port.fixed || hugs {
             ports.room(i)?
         } else {
-            // Not so near a corner that the line seems to leave from it.
+            // Not so near a corner that the line seems to leave from it; if a container heading
+            // masked the middle away, allow the full clear span.
             let (low, high) = ports.room(i)?;
             let (from, to) = ports.clear();
-            (low.max(from), high.min(to))
+            let narrowed = (low.max(from), high.min(to));
+            if narrowed.0 <= narrowed.1 {
+                narrowed
+            } else if ports.clear_spans.as_slice() != [ports.usable] {
+                (low, high)
+            } else {
+                narrowed
+            }
         };
         Some((room, port.at, ports.ports.len(), ports.side))
     }
@@ -441,6 +462,279 @@ impl Sides {
             }
         }
         true
+    }
+
+    /// Places a straight paired reciprocal `(p, q)` on two parallel tracks `pitch` apart, centred
+    /// in the shared room of their facing sides. Returns true if both lines stay straight.
+    pub(super) fn align_reciprocal_straight(
+        &mut self,
+        p: usize,
+        q: usize,
+        pitch: i64,
+        hugs: bool,
+    ) -> bool {
+        let (Some(&[Some(pa), Some(pb)]), Some(&[Some(qa), Some(qb)])) =
+            (self.ends.get(p), self.ends.get(q))
+        else {
+            return false;
+        };
+        // `p` goes `a -> b`, `q` goes `b -> a`: `pa` shares a side with `qb`, `pb` with `qa`.
+        if pa.0 != qb.0 || pb.0 != qa.0 {
+            return false;
+        }
+        let span_for = |side_idx: usize, i0: usize, i1: usize| -> Option<(i64, i64)> {
+            let ports = self.ports.get(side_idx)?;
+            let (first, second) = (i0.min(i1), i0.max(i1));
+            if second != first.saturating_add(1) {
+                return None;
+            }
+            let (lo, _) = ports.room(first)?;
+            let (_, hi) = ports.room(second)?;
+            let (lo, hi) = if hugs || ports.clear_spans.as_slice() != [ports.usable] {
+                (lo, hi)
+            } else {
+                let (c0, c1) = ports.clear();
+                let n = (lo.max(c0), hi.min(c1));
+                if sub(n.1, n.0) >= pitch { n } else { (lo, hi) }
+            };
+            (sub(hi, lo) >= pitch).then_some((lo, hi))
+        };
+        let (Some((la, ha)), Some((lb, hb))) =
+            (span_for(pa.0, pa.1, qb.1), span_for(pb.0, pb.1, qa.1))
+        else {
+            return false;
+        };
+        let low = up_whole(la.max(lb));
+        let high = floor_whole(sub(ha.min(hb), pitch));
+        if low > high {
+            return false;
+        }
+        let side_a = self.ports.get(pa.0).map_or((low, high), |s| s.side);
+        let side_b = self.ports.get(pb.0).map_or((low, high), |s| s.side);
+        let centre = |(s, e): (i64, i64)| half(add(s, e));
+        let mid = if sub(side_b.1, side_b.0) < sub(side_a.1, side_a.0) {
+            centre(side_b)
+        } else {
+            centre(side_a)
+        };
+        let at_first = floor_whole(sub(mid, half(pitch))).clamp(low, high);
+        let at_second = add(at_first, pitch);
+        let set_pair = |sides: &mut Self, side_idx: usize, i_p: usize, i_q: usize| {
+            let (p_at, q_at) = if i_p < i_q {
+                (at_first, at_second)
+            } else {
+                (at_second, at_first)
+            };
+            if let Some(ports) = sides.ports.get_mut(side_idx) {
+                if let Some(port) = ports.ports.get_mut(i_p) {
+                    port.at = p_at;
+                    port.fixed = true;
+                }
+                if let Some(port) = ports.ports.get_mut(i_q) {
+                    port.at = q_at;
+                    port.fixed = true;
+                }
+            }
+        };
+        set_pair(self, pa.0, pa.1, qb.1);
+        set_pair(self, pb.0, pb.1, qa.1);
+        true
+    }
+
+    /// Places the two ends of an elbow paired reciprocal `(p, q)` `pitch` apart on each shared
+    /// side, keeping the outer/inner order established in `sides()`.
+    pub(super) fn align_reciprocal_elbow(&mut self, p: usize, q: usize, pitch: i64) {
+        let (Some(&[Some(pa), Some(pb)]), Some(&[Some(qa), Some(qb)])) =
+            (self.ends.get(p), self.ends.get(q))
+        else {
+            return;
+        };
+        for (side_idx, i_p, i_q) in [(pa.0, pa.1, qb.1), (pb.0, pb.1, qa.1)] {
+            if side_idx != (if side_idx == pa.0 { qb.0 } else { qa.0 }) {
+                continue;
+            }
+            let (first, second) = (i_p.min(i_q), i_p.max(i_q));
+            if second != first.saturating_add(1) {
+                continue;
+            }
+            let Some(ports) = self.ports.get_mut(side_idx) else {
+                continue;
+            };
+            let (Some((lo, _)), Some((_, hi))) = (ports.room(first), ports.room(second)) else {
+                continue;
+            };
+            let low = up_whole(lo);
+            let high = floor_whole(sub(hi, pitch));
+            if low > high {
+                continue;
+            }
+            let mid = ports
+                .ports
+                .get(first)
+                .zip(ports.ports.get(second))
+                .map_or_else(|| half(add(lo, hi)), |(a, b)| half(add(a.at, b.at)));
+            let at_first = floor_whole(sub(mid, half(pitch))).clamp(low, high);
+            let at_second = add(at_first, pitch);
+            if let Some(port) = ports.ports.get_mut(first) {
+                port.at = at_first;
+                port.fixed = true;
+            }
+            if let Some(port) = ports.ports.get_mut(second) {
+                port.at = at_second;
+                port.fixed = true;
+            }
+        }
+    }
+
+    /// Re-spreads remaining unfixed ports evenly around fixed ports on every side.
+    pub(super) fn respread_all(&mut self) {
+        for side in &mut self.ports {
+            side.respread();
+        }
+    }
+
+    /// Slides an unfixed elbow port within its clear room when its leg would otherwise fall short
+    /// of `head_leg(2)` / `tail_leg()` or clip a non-ancestor box along the leg.
+    pub(super) fn nudge_elbow(
+        &mut self,
+        measured: &Measured<'_>,
+        arrangement: &Arrangement,
+        plan: &Plan<'_>,
+        p: usize,
+    ) {
+        let Some(way) = plan.way().filter(|w| w.shape == Shape::Elbow) else {
+            return;
+        };
+        if plan.met.is_some() || plan.reciprocal.is_some() {
+            return;
+        }
+        let (Some(mut from_at), Some(mut to_at)) = (self.at(p, false), self.at(p, true)) else {
+            return;
+        };
+        let from_name = &plan.decl.from.value;
+        let to_name = &plan.decl.to.value;
+        let from_border = border(frame(arrangement, from_name), way.leave);
+        let to_border = border(frame(arrangement, to_name), way.enter);
+        let head_need = up_whole(plan.pen.head_leg(2));
+        let tail_need = up_whole(plan.pen.tail_leg());
+        let outward_dist = |side: Side, b: i64, c: i64| match side {
+            Side::N | Side::W => sub(b, c),
+            Side::E | Side::S => sub(c, b),
+        };
+        let move_toward = |side: Side, b: i64, need: i64| match side {
+            Side::N | Side::W => sub(b, need),
+            Side::E | Side::S => add(b, need),
+        };
+        // Collect non-ancestor boxes that an elbow leg must stay clear of.
+        let mut ignore: BTreeSet<&Name> = BTreeSet::new();
+        for start in [from_name, to_name] {
+            for anc in std::iter::successors(Some(start), |n| measured.figure.parent_of(n)) {
+                ignore.insert(anc);
+            }
+        }
+        let clear = up_whole(add(half(plan.pen.width), 6 * UNIT));
+        let obstacles: Vec<Rect> = arrangement
+            .boxes
+            .iter()
+            .filter(|(name, _)| !ignore.contains(name))
+            .map(|(_, f)| f.rect)
+            .collect();
+
+        // Restrict port room to coordinates that satisfy leg length and clear every obstacle.
+        let pick_clear = |current: i64,
+                          room: (i64, i64),
+                          min_side: Side,
+                          min_border: i64,
+                          min_need: i64,
+                          leg_horizontal: bool,
+                          span: (i64, i64)|
+         -> Option<i64> {
+            let (mut lo, mut hi) = (up_whole(room.0), floor_whole(room.1));
+            let limit = move_toward(min_side, min_border, min_need);
+            match min_side {
+                Side::N | Side::W => hi = hi.min(floor_whole(limit)),
+                Side::E | Side::S => lo = lo.max(up_whole(limit)),
+            }
+            if lo > hi {
+                return None;
+            }
+            let (s0, s1) = (span.0.min(span.1), span.0.max(span.1));
+            let mut blocked: Vec<(i64, i64)> = Vec::new();
+            for &r in &obstacles {
+                let (along0, along1, across0, across1) = if leg_horizontal {
+                    (
+                        i64::from(r.x0),
+                        i64::from(r.x1),
+                        i64::from(r.y0),
+                        i64::from(r.y1),
+                    )
+                } else {
+                    (
+                        i64::from(r.y0),
+                        i64::from(r.y1),
+                        i64::from(r.x0),
+                        i64::from(r.x1),
+                    )
+                };
+                if along1 > sub(s0, clear) && along0 < add(s1, clear) {
+                    blocked.push((sub(across0, clear), add(across1, clear)));
+                }
+            }
+            let ok = |c: i64| lo <= c && c <= hi && !blocked.iter().any(|&(a, b)| a < c && c < b);
+            if ok(current) {
+                return None;
+            }
+            let mut candidates = vec![lo, hi];
+            for &(a, b) in &blocked {
+                candidates.push(floor_whole(a));
+                candidates.push(up_whole(b));
+            }
+            candidates
+                .into_iter()
+                .filter(|&c| ok(c))
+                .min_by_key(|&c| sub(c, current).saturating_abs())
+        };
+
+        let leave_horiz = matches!(way.leave, Side::E | Side::W);
+        // Check `from` port (controls leaving leg's across coord and arriving leg's length).
+        if let Some(&Some((side_idx, i))) = self.ends.get(p).and_then(|e| e.first())
+            && let Some(ports) = self.ports.get_mut(side_idx)
+            && !ports.ports.get(i).is_none_or(|port| port.fixed)
+            && let Some(room) = ports.room(i)
+            && let Some(target) = pick_clear(
+                from_at,
+                room,
+                way.enter,
+                to_border,
+                head_need,
+                leave_horiz,
+                (from_border, to_at),
+            )
+            && let Some(port) = ports.ports.get_mut(i)
+        {
+            port.at = target;
+            from_at = target;
+        }
+        // Check `to` port (controls arriving leg's across coord and leaving leg's length).
+        if let Some(&Some((side_idx, i))) = self.ends.get(p).and_then(|e| e.get(1))
+            && let Some(ports) = self.ports.get_mut(side_idx)
+            && !ports.ports.get(i).is_none_or(|port| port.fixed)
+            && let Some(room) = ports.room(i)
+            && let Some(target) = pick_clear(
+                to_at,
+                room,
+                way.leave,
+                from_border,
+                tail_need,
+                !leave_horiz,
+                (from_at, to_border),
+            )
+            && let Some(port) = ports.ports.get_mut(i)
+        {
+            port.at = target;
+            to_at = target;
+        }
+        let _ = (outward_dist(way.leave, from_border, to_at), from_at);
     }
 }
 

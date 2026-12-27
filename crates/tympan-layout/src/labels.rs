@@ -155,6 +155,8 @@ pub(crate) struct Wanted<'a> {
     /// The only side of the line to stand on, and then not in the padding: true for above a
     /// level leg and right of an upright one.
     pub side: Option<bool>,
+    /// Per-leg outer side preference for a self-loop's outer arc (indexed by leg 0..4).
+    pub outer_sides: Option<[bool; 4]>,
 }
 
 /// A place beside a leg: the start along the leg, and which side.
@@ -209,7 +211,10 @@ impl Wanted<'_> {
         }
     }
 
-    fn sides(&self) -> &'static [bool] {
+    fn sides_for(&self, leg_idx: usize) -> &'static [bool] {
+        if let Some(outer) = self.outer_sides.and_then(|s| s.get(leg_idx).copied()) {
+            return if outer { &[true] } else { &[false] };
+        }
         match self.side {
             Some(true) => &[true],
             Some(false) => &[false],
@@ -399,7 +404,7 @@ fn end_spot(
     to: bool,
     apart: bool,
 ) -> Option<Spot> {
-    let mut all = legs(wanted.points);
+    let mut all: Vec<(usize, Leg)> = legs(wanted.points).into_iter().enumerate().collect();
     if to {
         all.reverse();
     }
@@ -420,14 +425,14 @@ fn end_spot(
     };
     let inner = within(canvas, wanted.border);
     let open = opened(canvas, inner, wanted);
-    for &leg in all.iter().take(2) {
+    for &(leg_idx, leg) in all.iter().take(2) {
         let (start, free) = near(leg);
         let length = wanted.along(leg);
         let low = free.0.max(sub(start, length));
         let high = sub(free.1, length).min(add(start, length));
-        let padding = wanted.side.is_none().then_some(canvas);
+        let padding = (wanted.side.is_none() && wanted.outer_sides.is_none()).then_some(canvas);
         for canvas in [Some(inner), padding, Some(open)].into_iter().flatten() {
-            for &first_side in wanted.sides() {
+            for &first_side in wanted.sides_for(leg_idx) {
                 let blocked = forbidden(out, containers, canvas, wanted, leg, first_side);
                 let at = |start| Spot {
                     leg,
@@ -452,7 +457,7 @@ fn end_spot(
         return None;
     }
     // Nowhere clear: where it belongs, for the checker to say what it meets.
-    let &leg = all.first()?;
+    let &(_, leg) = all.first()?;
     Some(Spot {
         leg,
         first_side: true,
@@ -517,7 +522,40 @@ fn spot(
     // used only where nothing inside it has a place, and the figure is then given room there.
     let inner = within(canvas, wanted.border);
     let open = opened(canvas, inner, wanted);
-    let padding = wanted.side.is_none().then_some(canvas);
+    let padding = (wanted.side.is_none() && wanted.outer_sides.is_none()).then_some(canvas);
+    // When placing along a self-loop's outer arc, try the preferred crown leg with both full
+    // margin and tight gap before falling back to shorter stub legs.
+    if wanted.outer_sides.is_some()
+        && let Some(&leg) = all.get(preferred)
+    {
+        let length = wanted.along(leg);
+        for (margin, canvas) in [
+            (wanted.margin, inner),
+            (wanted.gap, inner),
+            (wanted.gap, open),
+        ] {
+            let margin = if leg.level() { margin } else { wanted.gap };
+            let free = wanted.free(leg, margin);
+            for &first_side in wanted.sides_for(preferred) {
+                let blocked = forbidden(out, containers, canvas, wanted, leg, first_side);
+                let at = clear_start(
+                    centre(leg, preferred, free),
+                    free.0,
+                    sub(free.1, length),
+                    &blocked,
+                );
+                if let Some(start) = at {
+                    return Some(Spot {
+                        leg,
+                        first_side,
+                        start,
+                        length,
+                        clear: true,
+                    });
+                }
+            }
+        }
+    }
     let passes = [
         Some((wanted.margin, inner)),
         Some((wanted.gap, inner)),
@@ -530,7 +568,7 @@ fn spot(
             let margin = if leg.level() { margin } else { wanted.gap };
             let free = wanted.free(leg, margin);
             let length = wanted.along(leg);
-            for &first_side in wanted.sides() {
+            for &first_side in wanted.sides_for(i) {
                 let blocked = forbidden(out, containers, canvas, wanted, leg, first_side);
                 let at = clear_start(centre(leg, i, free), free.0, sub(free.1, length), &blocked);
                 if let Some(start) = at {
@@ -560,6 +598,52 @@ fn spot(
         length,
         clear: false,
     })
+}
+
+/// Whether a self-loop's middle label and end labels all fit cleanly along its outer arc
+/// (`outer_sides`), placing the middle label on the crown first. Nothing is added to `out`.
+pub(crate) fn fits_outer_arc(
+    out: &mut Out,
+    containers: &dyn Fn(usize) -> bool,
+    canvas: Rect,
+    label: &Wanted<'_>,
+    ends: &[Wanted<'_>],
+    outer_sides: [bool; 4],
+) -> bool {
+    let before = out.items.len();
+    for apart in [true, false] {
+        let mut order: Vec<Wanted<'_>> = Vec::with_capacity(ends.len().saturating_add(1));
+        order.push(Wanted {
+            outer_sides: Some(outer_sides),
+            ..*label
+        });
+        for end in ends {
+            order.push(Wanted {
+                outer_sides: Some(outer_sides),
+                ..*end
+            });
+        }
+        let all = order.iter().all(|wanted| {
+            let Some(spot) = spot(out, containers, canvas, wanted, apart).filter(|s| s.clear)
+            else {
+                return false;
+            };
+            let slot = wanted.room(spot);
+            out.items.push(Item {
+                role: Role::Label,
+                rect: slot,
+                slot,
+                parent: None,
+                edge: Some(wanted.edge),
+            });
+            true
+        });
+        out.items.truncate(before);
+        if all {
+            return true;
+        }
+    }
+    false
 }
 
 /// How a line's own label and those of its ends all find a place: the one side of the line
@@ -696,11 +780,13 @@ pub(crate) fn place(
 ) {
     let free = Wanted {
         side: None,
+        outer_sides: None,
         ..*wanted
     };
+    let constrained = wanted.side.is_some() || wanted.outer_sides.is_some();
     let pick = |apart| {
         spot(out, containers, *canvas, wanted, apart)
-            .filter(|s| wanted.side.is_none() || s.clear)
+            .filter(|s| !constrained || s.clear)
             .or_else(|| spot(out, containers, *canvas, &free, apart))
     };
     let Some(spot) = pick(true).or_else(|| pick(false)) else {

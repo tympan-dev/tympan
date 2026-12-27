@@ -81,6 +81,22 @@ on Linux x86_64 only.
 
 ### Changed
 
+- Whole-side port assignment, paired reciprocals, heading-clear ports, and outer-arc self-loop
+  labels ([#390](https://github.com/tympan-dev/tympan/issues/390),
+  [ports per side](docs/rfcs/2026-12-27-ports-per-side.md)):
+  - `SidePorts` subtracts horizontal projections of enclosing container `Frame::heading`s (grown
+    by `kit.spacing.clearance` and arrowhead/stroke half-width) from `usable` spans when a child
+    box's `N` or `S` edge crosses that container border, widening the box via `Demand.boxes` only
+    when no clear span fits; `gallery/tympan/05-school-timetable.toml` retires `to_port = "n:+48"`.
+  - Bare reciprocal edge pairs (`a -> b` and `b -> a`) route together on parallel facing or elbow
+    tracks one `lane_pitch` apart with labels on opposite outer sides; where a facing side takes
+    one point only, one edge takes the point and the other routes by the nearest flat side in at
+    most two bends.
+  - Straight facing lines keep straight-line priority and fixed positions while remaining unfixed
+    ports re-spread across the clear intervals left; flat mixed-direction sides partition
+    interleaved ends with at least `1.5 * apart` between groups or rebalance onto an open adjacent
+    side without adding crossings; 3+ bare fan-out edges on one side share an aligned bus stem;
+    self-loops carrying both middle and end labels group them along the outer arc (`seedbank`).
 - Perceptual contrast evaluation in `tympan check`, `tympan kit check`, heatmap cells, timeline
   arrows and derived solid fills now uses deterministic integer/LUT APCA-W3 `|L^c|` against
   continuous size-and-weight thresholds for text (`W002`) and `Lc 30` for non-text lines (`W026`)

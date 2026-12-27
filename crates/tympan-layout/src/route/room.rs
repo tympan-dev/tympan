@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_kernel::Rect;
-use tympan_model::figure::{PortAt, Side};
+use tympan_model::figure::{Heading, PortAt, Side};
 use tympan_model::geom::Insets;
 use tympan_model::id::Name;
 
@@ -20,7 +20,9 @@ use crate::labels;
 use crate::lanes;
 use crate::outline;
 use crate::place::{Arrangement, Measured};
-use crate::ports::{Bearing, Port as Slot, SidePorts, extent, side_key, sideways};
+use crate::ports::{
+    Bearing, Port as Slot, PortDir, SidePorts, clear_intervals, extent, side_key, sideways,
+};
 
 use super::plans::chain;
 use super::types::{Home, Pen, Plan, Shape, Sides, Trunk, UNIT, Way, fixed_gap, frame};
@@ -264,6 +266,311 @@ pub(super) fn gap_size(
     (start, end)
 }
 
+/// Horizontal heading projections from enclosing containers that block `side` of `name`.
+/// Only applies when `side` is `N` or `S`, `name` stands adjacent to the container's matching
+/// border, and at least one unfixed end on `(name, side)` crosses that border.
+/// Returns `(blocked_intervals, has_centered_heading)`.
+fn heading_blocks(
+    measured: &Measured<'_>,
+    arrangement: &Arrangement,
+    name: &Name,
+    side: Side,
+    ends: &[End],
+    plans: &[Plan<'_>],
+) -> (Vec<(i64, i64)>, bool) {
+    if sideways(side) {
+        return (Vec::new(), false);
+    }
+    let box_rect = frame(arrangement, name);
+    let clearance = i64::from(measured.kit.spacing.clearance).max(0);
+    let ancestors = chain(measured, name);
+    let mut blocked = Vec::new();
+    let mut centered = false;
+    // Walk outward from `name`, stopping once `child` is no longer on its parent's `side` border.
+    for pair in ancestors.windows(2) {
+        let [child, holder] = pair else { break };
+        let Some((grid, area)) = own_area(measured, child) else {
+            break;
+        };
+        let on_border = match side {
+            Side::N => area.row == 0,
+            Side::S => !has_gap_after(measured, grid, false, area),
+            Side::E | Side::W => false,
+        };
+        if !on_border {
+            break;
+        }
+        let Some(heading) = arrangement.boxes.get(*holder).and_then(|f| f.heading) else {
+            continue;
+        };
+        let on_same_side = match side {
+            Side::N => heading.y1 <= box_rect.y0,
+            Side::S => heading.y0 >= box_rect.y1,
+            Side::E | Side::W => false,
+        };
+        if !on_same_side {
+            continue;
+        }
+        // Only mask when at least one unfixed end crosses this container's border.
+        let mut max_half_ink: Option<i64> = None;
+        for end in ends {
+            let Some(plan) = plans.get(end.plan) else {
+                continue;
+            };
+            let asked = if end.target {
+                &plan.decl.to_port
+            } else {
+                &plan.decl.from_port
+            };
+            let explicit = plan.met.is_some()
+                || asked
+                    .as_ref()
+                    .is_some_and(|p| !matches!(p.value.at, PortAt::Auto));
+            if explicit {
+                continue;
+            }
+            let other = if end.target {
+                &plan.decl.from.value
+            } else {
+                &plan.decl.to.value
+            };
+            if chain(measured, other).contains(holder) {
+                continue;
+            }
+            let has_head = if end.target {
+                plan.pen.head.is_some()
+            } else {
+                plan.pen.tail.is_some()
+            };
+            let ink = if has_head {
+                plan.pen.head_width.max(plan.pen.width)
+            } else {
+                plan.pen.width
+            };
+            let half_ink = sub(ink, half(ink));
+            max_half_ink = Some(max_half_ink.map_or(half_ink, |m| m.max(half_ink)));
+        }
+        let Some(half_ink) = max_half_ink else {
+            continue;
+        };
+        let pad = up_whole(add(clearance, half_ink));
+        blocked.push((
+            sub(i64::from(heading.x0), pad),
+            add(i64::from(heading.x1), pad),
+        ));
+        let heading_pos = measured
+            .boxes
+            .get(*holder)
+            .and_then(|b| b.decl.container.as_ref())
+            .and_then(|c| c.heading.as_ref())
+            .map(|h| h.value);
+        if matches!(heading_pos, Some(Heading::N | Heading::S)) {
+            centered = true;
+        }
+    }
+    (blocked, centered)
+}
+
+/// Computes any extra box width needed when container headings mask out too much of `usable`
+/// for `unfixed_count` ports spaced `apart`. Returns `None` when a clear span already fits.
+fn heading_width_demand(
+    usable: (i64, i64),
+    blocked: &[(i64, i64)],
+    centered: bool,
+    box_width: i64,
+    unfixed_count: usize,
+    apart: i64,
+) -> Option<i32> {
+    if blocked.is_empty() || unfixed_count == 0 {
+        return None;
+    }
+    let needed = apart.saturating_mul(i64::try_from(unfixed_count.saturating_sub(1)).unwrap_or(0));
+    let clear = clear_intervals(usable, blocked);
+    let best_whole = clear
+        .iter()
+        .filter_map(|&(a, b)| {
+            let lo = up_whole(a);
+            let hi = floor_whole(b);
+            (lo <= hi).then_some(sub(hi, lo))
+        })
+        .max();
+    if best_whole.is_some_and(|w| w >= needed) {
+        return None;
+    }
+    let deficit = if let Some(best) = best_whole {
+        up_whole(sub(needed, best))
+    } else {
+        let b0 = blocked.iter().map(|&(a, _)| a).min().unwrap_or(usable.0);
+        let b1 = blocked.iter().map(|&(_, b)| b).max().unwrap_or(usable.1);
+        let left_short = sub(usable.0, b0).max(0);
+        let right_short = sub(b1, usable.1).max(0);
+        up_whole(add(left_short.min(right_short), add(needed, 2 * UNIT)))
+    };
+    let grow = if centered {
+        add(deficit, deficit)
+    } else {
+        deficit
+    };
+    Some(to_i32(even_up(add(box_width, grow))))
+}
+
+/// Whether `first` (`p`) should precede `second` (`q`) along `side` for a paired reciprocal.
+fn reciprocal_first_before_second(plans: &[Plan<'_>], p: usize, target_of_p: bool) -> bool {
+    let Some(way) = plans.get(p).and_then(Plan::way) else {
+        return true;
+    };
+    if way.shape != Shape::Elbow {
+        return true;
+    }
+    let out_pos = |s: Side| matches!(s, Side::E | Side::S);
+    if !target_of_p {
+        !out_pos(way.enter)
+    } else {
+        !out_pos(way.leave)
+    }
+}
+
+/// Classifies and sorts `ends` on one side: keeps paired reciprocals adjacent in non-crossing
+/// order, partitions unfixed incoming ends before outgoing ends on flat mixed sides (ordered by
+/// `Bearing` within each group), and returns the split index when an `In`/`Out` group gap applies.
+fn order_side_ends(
+    measured: &Measured<'_>,
+    name: &Name,
+    side: Side,
+    plans: &[Plan<'_>],
+    ends: &mut [End],
+) -> Option<usize> {
+    // Identify reciprocal pairs that have BOTH ends on this side.
+    let mut pair_counts: BTreeMap<usize, usize> = BTreeMap::new();
+    for end in ends.iter() {
+        if let Some(rec) = plans.get(end.plan).and_then(|p| p.reciprocal) {
+            let n = pair_counts.entry(rec.pair).or_insert(0);
+            *n = n.saturating_add(1);
+        }
+    }
+    let dir_of = |end: &End| -> PortDir {
+        if let Some(rec) = plans.get(end.plan).and_then(|p| p.reciprocal)
+            && pair_counts.get(&rec.pair).copied().unwrap_or(0) >= 2
+        {
+            return PortDir::Reciprocal(rec.pair);
+        }
+        if end.target {
+            PortDir::In
+        } else {
+            PortDir::Out
+        }
+    };
+    let is_plain_side = outline::spread(measured, name, side)
+        && ends.iter().all(|end| {
+            let Some(plan) = plans.get(end.plan) else {
+                return false;
+            };
+            let asked = if end.target {
+                &plan.decl.to_port
+            } else {
+                &plan.decl.from_port
+            };
+            let fixed = plan.met.is_some()
+                || plan.at_rows()
+                || asked
+                    .as_ref()
+                    .is_some_and(|p| !matches!(p.value.at, PortAt::Auto));
+            let is_loop = plan.way().is_some_and(|w| w.shape == Shape::Loop);
+            !fixed && !is_loop
+        });
+    let in_count = ends.iter().filter(|e| dir_of(e) == PortDir::In).count();
+    let out_count = ends.iter().filter(|e| dir_of(e) == PortDir::Out).count();
+    let has_recip = ends
+        .iter()
+        .any(|e| matches!(dir_of(e), PortDir::Reciprocal(_)));
+    let mixed = is_plain_side && in_count > 0 && out_count > 0;
+
+    // First sort by bearing (keeping reciprocal pairs adjacent in non-crossing canonical order,
+    // and breaking identical-bearing ties with `In` before `Out`).
+    let dir_tie = |d: PortDir| match d {
+        PortDir::In => 0_u8,
+        PortDir::Reciprocal(_) => 1,
+        PortDir::Out => 2,
+    };
+    let compare_pair = |a: &End, b: &End| -> Option<std::cmp::Ordering> {
+        let (da, db) = (dir_of(a), dir_of(b));
+        if let (PortDir::Reciprocal(pa), PortDir::Reciprocal(pb)) = (da, db)
+            && pa == pb
+        {
+            let ra = plans.get(a.plan).and_then(|p| p.reciprocal);
+            let rb = plans.get(b.plan).and_then(|p| p.reciprocal);
+            if let (Some(ra), Some(rb)) = (ra, rb)
+                && ra.first != rb.first
+            {
+                let (first_end, first_is_a) = if ra.first { (a, true) } else { (b, false) };
+                let first_before =
+                    reciprocal_first_before_second(plans, first_end.plan, first_end.target);
+                return Some(if first_before == first_is_a {
+                    std::cmp::Ordering::Less
+                } else {
+                    std::cmp::Ordering::Greater
+                });
+            }
+        }
+        None
+    };
+
+    ends.sort_by(|a, b| {
+        if let Some(ord) = compare_pair(a, b) {
+            return ord;
+        }
+        a.bearing
+            .order(b.bearing)
+            .then_with(|| dir_tie(dir_of(a)).cmp(&dir_tie(dir_of(b))))
+            .then_with(|| a.plan.cmp(&b.plan))
+    });
+
+    if !mixed {
+        return None;
+    }
+
+    // Check whether `In` and `Out` are already non-interleaved in bearing order (at most one
+    // transition between `In` and `Out`). Never invert a 2-end side or already-grouped side,
+    // since doing so adds crossings and breaks straight lines without reducing interleaving.
+    let mut transitions = 0_usize;
+    let mut split_at: Option<usize> = None;
+    let mut prev_dir: Option<PortDir> = None;
+    for (idx, end) in ends.iter().enumerate() {
+        let d = dir_of(end);
+        if matches!(d, PortDir::In | PortDir::Out) {
+            if let Some(prev) = prev_dir
+                && prev != d
+            {
+                transitions = transitions.saturating_add(1);
+                split_at = Some(idx);
+            }
+            prev_dir = Some(d);
+        }
+    }
+    if transitions <= 1 {
+        return (!has_recip).then_some(split_at).flatten();
+    }
+
+    // Truly interleaved (>= 3 ends): partition into two non-interleaved groups (`In` before `Out`
+    // in reading order, or `Out` before `In` if strictly fewer inversions against bearing order
+    // when a straight line is involved), preserving bearing order within each group.
+    let rank_in_first = |d: PortDir| match d {
+        PortDir::In => 0_u8,
+        PortDir::Reciprocal(_) => 1,
+        PortDir::Out => 2,
+    };
+    ends.sort_by(|a, b| {
+        if let Some(ord) = compare_pair(a, b) {
+            return ord;
+        }
+        rank_in_first(dir_of(a))
+            .cmp(&rank_in_first(dir_of(b)))
+            .then_with(|| a.bearing.order(b.bearing))
+            .then_with(|| a.plan.cmp(&b.plan))
+    });
+    (!has_recip).then_some(in_count)
+}
+
 pub(super) fn sides(
     measured: &Measured<'_>,
     arrangement: &Arrangement,
@@ -320,21 +627,42 @@ pub(super) fn sides(
         ends: vec![[None, None]; plans.len()],
     };
     for ((name, _), (side, mut ends)) in groups {
-        ends.sort_by(|a, b| a.bearing.order(b.bearing).then(a.plan.cmp(&b.plan)));
+        let group_split = order_side_ends(measured, name, side, plans, &mut ends);
         let b = measured.boxes.get(name);
         let inset =
             up_whole(b.map_or(0, |b| i64::from(b.style.radius.max(b.style.stroke)))).max(CORNER);
+        let mut pair_here: BTreeMap<usize, usize> = BTreeMap::new();
+        for end in &ends {
+            if let Some(rec) = plans.get(end.plan).and_then(|p| p.reciprocal) {
+                let n = pair_here.entry(rec.pair).or_insert(0);
+                *n = n.saturating_add(1);
+            }
+        }
+        let paired_here = |plan: &Plan<'_>| {
+            plan.reciprocal
+                .is_some_and(|rec| pair_here.get(&rec.pair).copied().unwrap_or(0) >= 2)
+        };
         let apart = ends
             .iter()
             .filter_map(|e| plans.get(e.plan))
-            .map(|p| p.pen.apart)
+            .map(|p| {
+                if paired_here(p) {
+                    p.pen.apart.max(p.pen.pitch)
+                } else {
+                    p.pen.apart
+                }
+            })
             .max()
             .unwrap_or(0);
         // Level lines that carry their labels here are far enough apart to take one between.
+        // Paired reciprocals put their labels on opposite outer sides, so they do not inflate apart.
         let mut labelled: Vec<i64> = ends
             .iter()
             .filter_map(|end| {
                 let plan = plans.get(end.plan)?;
+                if paired_here(plan) {
+                    return None;
+                }
                 let text = measured.labels.get(&plan.number)?;
                 let count = made.counts.get(end.plan).copied().unwrap_or_default();
                 label_end(plan.way()?, count)
@@ -352,6 +680,9 @@ pub(super) fn sides(
             .collect();
         labelled.extend(ends.iter().filter_map(|end| {
             let plan = plans.get(end.plan)?;
+            if paired_here(plan) {
+                return None;
+            }
             let text = measured.ends.get(&(plan.number, end.target))?;
             let room = add(add(plan.pen.label_gap, plan.pen.label_gap), plan.pen.width);
             let size = if sideways(side) {
@@ -414,12 +745,23 @@ pub(super) fn sides(
                 port.as_ref().map(|p| p.value.at)
             })
             .collect();
+        let free_split = group_split.filter(|&s| {
+            rows.iter().all(Option::is_none) && single.len() == ends.len() && s < free.len()
+        });
         let gaps = i64::try_from(free.len().saturating_sub(1)).unwrap_or(0);
         let side_of = extent(box_frame, side);
         let within = outline::within(measured, name, side, box_frame);
         // What the outline keeps from lines is room the box needs beside them.
         let kept = sub(sub(side_of.1, side_of.0), sub(within.1, within.0)).max(0);
-        let room = add(add(inset, inset), apart.saturating_mul(gaps));
+        let extra_split = if free_split.is_some() {
+            half(add(apart, 1))
+        } else {
+            0
+        };
+        let room = add(
+            add(inset, inset),
+            add(apart.saturating_mul(gaps), extra_split),
+        );
         let length = to_i32(even_up(add(room, kept)));
         if free.len() > 1 {
             let (w, h) = if sideways(side) {
@@ -429,15 +771,40 @@ pub(super) fn sides(
             };
             demand.require_box(name, w, h);
         }
-        let mut ports = SidePorts::spread((side_of, within), inset, apart, &wanted);
-        // Keep a fork's shared stem at the middle of its side so one child cannot pull it off.
-        for (end, port) in free.iter().zip(&mut ports.ports) {
-            if !end.target
-                && plans
-                    .get(end.plan)
-                    .is_some_and(|p| matches!(p.trunk, Some(Trunk::Fork(..))))
-            {
-                port.fixed = true;
+        let (blocked, centered) = heading_blocks(measured, arrangement, name, side, &free, plans);
+        let mut ports = SidePorts::spread_with(
+            (side_of, within),
+            inset,
+            apart,
+            &wanted,
+            &blocked,
+            free_split,
+        );
+        let unfixed_count = wanted
+            .iter()
+            .filter(|w| matches!(w, None | Some(PortAt::Auto)))
+            .count();
+        if let Some(need_w) = heading_width_demand(
+            ports.usable,
+            &blocked,
+            centered,
+            sub(side_of.1, side_of.0),
+            unfixed_count,
+            apart,
+        ) {
+            demand.require_box(name, need_w, 0);
+        }
+        // Keep a solo fork's shared stem at the middle of its side so one child cannot pull it off.
+        // When other ports share the side, allow a straight child to align the stem to its middle.
+        if free.len() == 1 {
+            for (end, port) in free.iter().zip(&mut ports.ports) {
+                if !end.target
+                    && plans
+                        .get(end.plan)
+                        .is_some_and(|p| matches!(p.trunk, Some(Trunk::Fork(..))))
+                {
+                    port.fixed = true;
+                }
             }
         }
         if sideways(side) {
@@ -805,6 +1172,180 @@ pub(super) fn room_beside(
     {
         let (start, end) = gap_size(arrangement, grid, true, column);
         need.require_column_gap(grid, column, to_i32(up_whole(add(sub(end, start), short))));
+    }
+}
+
+/// Ensures paired reciprocals have room on their outer sides (left/right for vertical pairs,
+/// above/below for horizontal pairs) so their labels sit cleanly on opposite outer tracks.
+pub(super) fn room_for_reciprocals(
+    measured: &Measured<'_>,
+    arrangement: &Arrangement,
+    plans: &[Plan<'_>],
+    points: &[Option<Vec<(i64, i64)>>],
+    homes: &BTreeMap<usize, Home>,
+    need: &mut Demand,
+) {
+    for (p, plan) in plans.iter().enumerate() {
+        let Some(rec) = plan.reciprocal else {
+            continue;
+        };
+        let (Some(text), Some(Some(mine)), Some(Some(other)), Some(&(leg, _))) = (
+            measured.labels.get(&plan.number),
+            points.get(p),
+            points.get(rec.partner),
+            homes.get(&p),
+        ) else {
+            continue;
+        };
+        let Some(&[a, b]) = mine.windows(2).nth(leg) else {
+            continue;
+        };
+        let level = a.1 == b.1;
+        let delta = other
+            .windows(2)
+            .filter_map(|w| match w {
+                [pa, pb] if (pa.1 == pb.1) == level => {
+                    let d = if level {
+                        sub(a.1, pa.1)
+                    } else {
+                        sub(a.0, pa.0)
+                    };
+                    (d != 0).then_some((d.saturating_abs(), d))
+                }
+                _ => None,
+            })
+            .min_by_key(|&(dist, _)| dist)
+            .map(|(_, d)| d);
+        let Some(delta) = delta else { continue };
+        let pen = plan.pen;
+        let pad = add(pen.label_gap, add(pen.label_gap, pen.width));
+        if !level {
+            let need_w = up_whole(add(text.width, pad));
+            let (top, bottom) = (a.1.min(b.1), a.1.max(b.1));
+            let x = a.0;
+            if delta < 0 {
+                // Left track: label goes left of x.
+                let mut left_edge = arrangement.border.left;
+                let mut blocker: Option<&Name> = None;
+                for (name, f) in &arrangement.boxes {
+                    let r = f.rect;
+                    if bottom <= i64::from(r.y0) || top >= i64::from(r.y1) {
+                        continue;
+                    }
+                    let x1 = i64::from(r.x1);
+                    if x1 <= x && x1 > left_edge {
+                        left_edge = x1;
+                        blocker = Some(name);
+                    }
+                }
+                let short = sub(need_w, sub(x, left_edge));
+                if short > 0 {
+                    if let Some(name) = blocker
+                        && let Some((grid, area)) = own_area(measured, name)
+                    {
+                        let col = area.column.saturating_add(area.columns).saturating_sub(1);
+                        if has_gap_after(measured, grid, true, area) {
+                            let (s, e) = gap_size(arrangement, grid, true, col);
+                            need.require_column_gap(
+                                grid,
+                                col,
+                                to_i32(up_whole(add(sub(e, s), short))),
+                            );
+                        }
+                    } else {
+                        let grid_left = arrangement
+                            .grids
+                            .get(&plan.grid.cloned())
+                            .and_then(|t| t.columns.first())
+                            .map_or(arrangement.border.left, |t| i64::from(t.start));
+                        let reach = sub(grid_left, sub(x, need_w)).max(short);
+                        need.require_lanes(
+                            plan.grid,
+                            Insets {
+                                left: to_i32(up_whole(reach)),
+                                ..Insets::default()
+                            },
+                        );
+                    }
+                }
+            } else {
+                // Right track: label goes right of x.
+                let mut right_edge: Option<(i64, &Name)> = None;
+                for (name, f) in &arrangement.boxes {
+                    let r = f.rect;
+                    if bottom <= i64::from(r.y0) || top >= i64::from(r.y1) {
+                        continue;
+                    }
+                    let x0 = i64::from(r.x0);
+                    if x0 >= x && right_edge.is_none_or(|(best, _)| x0 < best) {
+                        right_edge = Some((x0, name));
+                    }
+                }
+                if let Some((edge, name)) = right_edge {
+                    let short = sub(need_w, sub(edge, x));
+                    if short > 0
+                        && let Some((grid, area)) = own_area(measured, name)
+                        && let Some(col) = area.column.checked_sub(1)
+                    {
+                        let (s, e) = gap_size(arrangement, grid, true, col);
+                        need.require_column_gap(grid, col, to_i32(up_whole(add(sub(e, s), short))));
+                    }
+                }
+            }
+        } else {
+            let need_h = up_whole(add(text.height(), pad));
+            let (left, right) = (a.0.min(b.0), a.0.max(b.0));
+            let y = a.1;
+            if delta > 0 {
+                // Lower track: label goes below y.
+                for (name, f) in &arrangement.boxes {
+                    let r = f.rect;
+                    if right <= i64::from(r.x0) || left >= i64::from(r.x1) {
+                        continue;
+                    }
+                    let y0 = i64::from(r.y0);
+                    if y0 >= y {
+                        let short = sub(need_h, sub(y0, y));
+                        if short > 0
+                            && let Some((grid, area)) = own_area(measured, name)
+                            && let Some(row) = area.row.checked_sub(1)
+                        {
+                            let (s, e) = gap_size(arrangement, grid, false, row);
+                            need.require_row_gap(
+                                grid,
+                                row,
+                                to_i32(up_whole(add(sub(e, s), short))),
+                            );
+                        }
+                    }
+                }
+            } else {
+                // Upper track: label goes above y.
+                for (name, f) in &arrangement.boxes {
+                    let r = f.rect;
+                    if right <= i64::from(r.x0) || left >= i64::from(r.x1) {
+                        continue;
+                    }
+                    let y1 = i64::from(r.y1);
+                    if y1 <= y {
+                        let short = sub(need_h, sub(y, y1));
+                        if short > 0
+                            && let Some((grid, area)) = own_area(measured, name)
+                        {
+                            let row = area.row.saturating_add(area.rows).saturating_sub(1);
+                            if has_gap_after(measured, grid, false, area) {
+                                let (s, e) = gap_size(arrangement, grid, false, row);
+                                need.require_row_gap(
+                                    grid,
+                                    row,
+                                    to_i32(up_whole(add(sub(e, s), short))),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

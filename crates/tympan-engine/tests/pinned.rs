@@ -49,7 +49,7 @@ fn columns_pinned_at_their_reported_widths_draw_as_before() {
     let source = pinned(
         &format!("\n{OBSERVATORY}"),
         "[figure]",
-        "columns = [160, 292, 292]",
+        "columns = [160, 298, 298]",
     );
     assert_eq!(drawn(&source), drawn(OBSERVATORY));
 }

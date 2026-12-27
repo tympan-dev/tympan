@@ -35,6 +35,7 @@
 //! 6. [`choose`] drives iterative way selection, conflict resolution, stem fallback and settling.
 //! 7. [`refused`] builds diagnostics when an edge has no route, no place, or exceeds limits.
 
+mod assign;
 mod choose;
 mod coords;
 mod loops;

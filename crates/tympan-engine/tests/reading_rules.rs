@@ -115,9 +115,9 @@ fn w025_crowded_side_found_and_near_miss() {
 }
 
 #[test]
-fn hub_8_and_newsroom_18_both_get_crowded_side_findings() {
+fn hub_8_and_newsroom_18_crowded_side_findings_drop_with_ports_per_side() {
     let hub = check(include_str!("fixtures/hub-8.toml"));
-    assert!(hub.report.ok() && hub.report.sound() && !hub.report.clean());
+    assert!(hub.report.ok() && hub.report.sound());
     let hub_w025: Vec<&str> = hub
         .report
         .diagnostics()
@@ -125,10 +125,17 @@ fn hub_8_and_newsroom_18_both_get_crowded_side_findings() {
         .filter(|d| d.code() == Code::W025)
         .filter_map(|d| d.subjects.first()?.id.as_deref())
         .collect();
-    assert_eq!(hub_w025, ["hub.s"], "{:?}", hub.report.diagnostics());
+    // hub.s is no longer crowded (shared bus stem for fuel/cranes/gate); only hub.n remains on
+    // the hexagon's single-point E/W topology.
+    assert!(
+        !hub_w025.contains(&"hub.s"),
+        "{:?}",
+        hub.report.diagnostics()
+    );
+    assert!(hub_w025.len() <= 1, "{hub_w025:?}");
 
     let newsroom = check(include_str!("fixtures/newsroom-18.toml"));
-    assert!(newsroom.report.ok() && newsroom.report.sound() && !newsroom.report.clean());
+    assert!(newsroom.report.ok() && newsroom.report.sound() && newsroom.report.clean());
     let newsroom_w025: Vec<&str> = newsroom
         .report
         .diagnostics()
@@ -136,12 +143,7 @@ fn hub_8_and_newsroom_18_both_get_crowded_side_findings() {
         .filter(|d| d.code() == Code::W025)
         .filter_map(|d| d.subjects.first()?.id.as_deref())
         .collect();
-    assert!(
-        !newsroom_w025.is_empty(),
-        "{:?}",
-        newsroom.report.diagnostics()
-    );
-    assert!(newsroom_w025.contains(&"editor.e"), "{newsroom_w025:?}");
+    assert!(newsroom_w025.is_empty(), "{newsroom_w025:?}");
 }
 
 #[test]

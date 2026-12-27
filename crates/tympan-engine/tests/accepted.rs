@@ -474,7 +474,7 @@ fn an_excused_finding_hides_no_other() {
     };
     let ten = shown(&had);
     assert_eq!(ten.len(), 10);
-    let late = ["c>h", "d>g"];
+    let late = ["b>h", "c>e"];
     assert!(!ten.iter().any(|pair| pair == &late), "{ten:?}");
     let allow = format!(
         "[[allow]]\ncode = \"W001\"\nitems = [\"{}\", \"{}\"]\nreason = \"r\"\n",

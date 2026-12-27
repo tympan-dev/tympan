@@ -29,8 +29,8 @@ use crate::search::Costs;
 use super::loops::{loop_reach, loop_room, loops_apart, set_loops};
 use super::room::{
     air, align_homes, gap_size, label_end, label_need, part_jogs, part_mirrored, require_gap,
-    room_below_title, room_beside, room_between_rows, room_for_ends, runs_through, sides,
-    stretches, upright,
+    room_below_title, room_beside, room_between_rows, room_for_ends, room_for_reciprocals,
+    runs_through, sides, stretches, upright,
 };
 use super::types::{
     Geometry, Home, PLAN_STEPS, Pen, Plan, ROUTING_LIMIT, Shape, Sides, Trunk, UNIT, Way, count,
@@ -371,14 +371,49 @@ pub(super) fn geometry(
     *work = work.saturating_add(count(routed).saturating_mul(PLAN_STEPS));
     let (mut sides, mut need) = sides(measured, arrangement, plans);
     let mut unaligned = BTreeSet::new();
+    let mut paired_aligned = BTreeSet::new();
+    for (p, plan) in plans.iter().enumerate() {
+        let Some(rec) = plan.reciprocal.filter(|r| r.first) else {
+            continue;
+        };
+        let q = rec.partner;
+        let (Some(wp), Some(wq)) = (plan.way(), plans.get(q).and_then(Plan::way)) else {
+            continue;
+        };
+        if wp.leave != wq.enter || wp.enter != wq.leave || wp.shape != wq.shape {
+            continue;
+        }
+        let pitch = plan
+            .pen
+            .pitch
+            .max(plans.get(q).map_or(0, |other| other.pen.pitch));
+        match wp.shape {
+            Shape::Straight => {
+                if sides.align_reciprocal_straight(p, q, pitch, plan.hugs) {
+                    paired_aligned.insert(p);
+                    paired_aligned.insert(q);
+                }
+            }
+            Shape::Elbow => {
+                sides.align_reciprocal_elbow(p, q, pitch);
+                paired_aligned.insert(p);
+                paired_aligned.insert(q);
+            }
+            Shape::Channel(_) | Shape::Lane(_) | Shape::Loop | Shape::Detour | Shape::Via => {}
+        }
+    }
     for run in runs_through(plans, &sides) {
         sides.level(&run, plans);
     }
     for (p, plan) in plans.iter().enumerate() {
+        if paired_aligned.contains(&p) {
+            continue;
+        }
         if plan.way().is_some_and(|w| w.shape == Shape::Straight) {
-            // A fork branch only stays straight when its target already stands under the stem;
-            // otherwise it turns on the distributor bar to enter the target's middle.
+            // A solo pinned fork branch only stays straight when its target already stands under
+            // the stem; when the stem shares a side with other ports, let the straight child align it.
             let fork_off = matches!(plan.trunk, Some(Trunk::Fork(..)))
+                && sides.fixed(p, false)
                 && sides
                     .at(p, false)
                     .zip(sides.at(p, true))
@@ -387,6 +422,10 @@ pub(super) fn geometry(
                 unaligned.insert(p);
             }
         }
+    }
+    sides.respread_all();
+    for (p, plan) in plans.iter().enumerate() {
+        sides.nudge_elbow(measured, arrangement, plan, p);
     }
 
     part_mirrored(plans, &mut sides);
@@ -699,6 +738,7 @@ pub(super) fn geometry(
     }
     align_homes(measured, plans, &points, &mut homes);
     room_between_rows(measured, arrangement, plans, &points, &mut need);
+    room_for_reciprocals(measured, arrangement, plans, &points, &homes, &mut need);
     room_for_ends(measured, arrangement, plans, &points, &mut need);
     room_below_title(measured, arrangement, plans, &points, &mut need);
     Geometry {

@@ -71,7 +71,7 @@ values and that each index row agrees with its file.
 | [Code, bold and italic in labels](2026-12-27-code-and-bold.md) | 2026-12-27 | accepted | in-progress | [#87](https://github.com/tympan-dev/tympan/issues/87) |
 | [Words wrap: balanced line breaking by default at a kit measure](2026-12-27-words-wrap.md) | 2026-12-27 | accepted | in-progress | [#388](https://github.com/tympan-dev/tympan/issues/388) |
 | [Sizes and shapes that fit their words](2026-12-27-sizes-and-shapes.md) | 2026-12-27 | accepted | complete | [#389](https://github.com/tympan-dev/tympan/issues/389) |
-| [Ports assigned per side: whole-side matching, separated directions and paired reciprocals](2026-12-27-ports-per-side.md) | 2026-12-27 | accepted | not-started | [#390](https://github.com/tympan-dev/tympan/issues/390) |
+| [Ports assigned per side: whole-side matching, separated directions and paired reciprocals](2026-12-27-ports-per-side.md) | 2026-12-27 | accepted | complete | [#390](https://github.com/tympan-dev/tympan/issues/390) |
 | [Global constraint-based placement and symmetric alignment across containers](2026-12-27-alignment-by-relation.md) | 2026-12-27 | accepted | not-started | [#391](https://github.com/tympan-dev/tympan/issues/391) |
 | [Reading rules: measured first, blocking by promotion](2026-12-27-reading-rules.md) | 2026-12-27 | accepted | partial | [#392](https://github.com/tympan-dev/tympan/issues/392) |
 | [Editorial look: 830px type scale, unified typeface, APCA colour, linear rendering and hierarchy](2026-12-27-the-look.md) | 2026-12-27 | accepted | in-progress | [#393](https://github.com/tympan-dev/tympan/issues/393) |

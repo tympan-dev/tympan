@@ -2,7 +2,7 @@
 rfc: "2026-12-27-ports-per-side"
 title: "Ports assigned per side: whole-side matching, separated directions and paired reciprocals"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-carbon
   - fable

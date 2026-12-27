@@ -26,10 +26,64 @@ use crate::ports::{border, extent, opposite, side_key, sideways};
 
 use super::loops::{allows_loop, corner_key, free_corners, loop_corners};
 use super::refused::{diagnostic, no_place, no_route, shut_sides};
-use super::types::{Pen, Plan, Shape, Trunk, UNIT, Way, end_name, frame};
+use super::types::{Pen, Plan, Reciprocal, Shape, Trunk, UNIT, Way, end_name, frame};
 use super::ways::{
     detour_ways, facing, has_gap, lane_ways, near_lane, own_area, row_ways, stands_between, ways,
 };
+
+/// Whether an edge has no manual port, lane, waypoint, trunk, or row override and connects two
+/// distinct boxes, making it eligible for reciprocal pairing.
+pub(super) fn is_bare_reciprocal_candidate(decl: &EdgeDecl) -> bool {
+    decl.from.value != decl.to.value
+        && decl.from_port.is_none()
+        && decl.to_port.is_none()
+        && decl.lane.is_none()
+        && decl.via.is_none()
+        && decl.trunk.is_none()
+        && decl.row(false).is_none()
+        && decl.row(true).is_none()
+}
+
+/// Edge numbers that belong to a paired reciprocal whose facing sides accept two ports.
+pub(super) fn paired_reciprocal_edges(measured: &Measured<'_>) -> BTreeSet<usize> {
+    let edges = &measured.figure.edges;
+    let mut used = BTreeSet::new();
+    let mut paired = BTreeSet::new();
+    for (i, a) in edges.iter().enumerate() {
+        if used.contains(&i) || !is_bare_reciprocal_candidate(a) {
+            continue;
+        }
+        let Some((j, _)) = edges
+            .iter()
+            .enumerate()
+            .skip(i.saturating_add(1))
+            .find(|(j, b)| {
+                !used.contains(j)
+                    && is_bare_reciprocal_candidate(b)
+                    && b.from.value == a.to.value
+                    && b.to.value == a.from.value
+            })
+        else {
+            continue;
+        };
+        used.insert(i);
+        used.insert(j);
+        if let Some((_, area_a, area_b)) = common(measured, a) {
+            let single_facing = match facing(area_a, area_b) {
+                (Some(side), None) | (None, Some(side)) => {
+                    outline::single(measured, &a.from.value, side)
+                        || outline::single(measured, &a.to.value, opposite(side))
+                }
+                _ => false,
+            };
+            if !single_facing {
+                paired.insert(i);
+                paired.insert(j);
+            }
+        }
+    }
+    paired
+}
 
 /// The box and everything that holds it, inside out.
 pub(super) fn chain<'a>(measured: &Measured<'a>, name: &'a Name) -> Vec<&'a Name> {
@@ -295,6 +349,33 @@ pub(super) fn plans<'a>(
                         .find(|w| !at_rows || asked(w))
                 }));
             }
+            // Cross-container edges may connect child boxes that stand diagonally even when their
+            // enclosing containers are purely side-by-side or stacked; try 1-bend elbows before
+            // multi-bend detours.
+            if !at_rows && (from != &a.name || to != &b.name) {
+                let cross_elbows: &[(Side, Side)] = match facing(a, b) {
+                    (Some(x), None) => &[
+                        (x, Side::N),
+                        (x, Side::S),
+                        (Side::N, opposite(x)),
+                        (Side::S, opposite(x)),
+                    ],
+                    (None, Some(y)) => &[
+                        (y, Side::E),
+                        (y, Side::W),
+                        (Side::E, opposite(y)),
+                        (Side::W, opposite(y)),
+                    ],
+                    _ => &[],
+                };
+                for &(leave, enter) in cross_elbows {
+                    ways.push(Way {
+                        shape: Shape::Elbow,
+                        leave,
+                        enter,
+                    });
+                }
+            }
             ways.extend(detour_ways(a, b));
             // A trunk leaves one side as one line, so it turns in the gap, not at a corner.
             if decl.trunk.is_some() {
@@ -346,6 +427,7 @@ pub(super) fn plans<'a>(
             hugs: false,
             tight: false,
             met: None,
+            reciprocal: None,
             number,
             decl,
             trunk: match (&decl.trunk, fork_of) {
@@ -371,9 +453,181 @@ pub(super) fn plans<'a>(
         plans.push(plan);
     }
     if found.is_empty() {
+        pair_reciprocals(measured, &mut plans);
         Ok(plans)
     } else {
         Err(found)
+    }
+}
+
+/// Identifies bare reciprocal edge pairs (`a -> b` and `b -> a`) before greedy way selection.
+/// Where both facing sides accept two ports, marks the pair as linked and synchronizes their
+/// candidate ways onto the same corridor; where either facing side takes one point only, gives
+/// the second edge the nearest flat-side 2-bend route first so it never fights for the point.
+fn pair_reciprocals(measured: &Measured<'_>, plans: &mut [Plan<'_>]) {
+    let mut matched = BTreeSet::new();
+    let mut pairs: Vec<(usize, usize)> = Vec::new();
+    for p in 0..plans.len() {
+        if matched.contains(&p) {
+            continue;
+        }
+        let Some(plan_p) = plans.get(p) else { continue };
+        if !is_bare_reciprocal_candidate(plan_p.decl) || plan_p.trunk.is_some() {
+            continue;
+        }
+        let found = plans
+            .iter()
+            .enumerate()
+            .skip(p.saturating_add(1))
+            .find(|(q, plan_q)| {
+                !matched.contains(q)
+                    && is_bare_reciprocal_candidate(plan_q.decl)
+                    && plan_q.trunk.is_none()
+                    && plan_q.decl.from.value == plan_p.decl.to.value
+                    && plan_q.decl.to.value == plan_p.decl.from.value
+            })
+            .map(|(q, _)| q);
+        if let Some(q) = found {
+            matched.insert(p);
+            matched.insert(q);
+            pairs.push((p, q));
+        }
+    }
+    for (pair_id, (p, q)) in pairs.into_iter().enumerate() {
+        let (Some(plan_p), Some(plan_q)) = (plans.get(p), plans.get(q)) else {
+            continue;
+        };
+        let (from, to) = (&plan_p.decl.from.value, &plan_p.decl.to.value);
+        let (a, b) = plan_p.outer;
+        let facing_pair = facing(a, b);
+        let single_facing = match facing_pair {
+            (Some(side), None) | (None, Some(side)) => {
+                outline::single(measured, from, side)
+                    || outline::single(measured, to, opposite(side))
+            }
+            _ => false,
+        };
+        if single_facing {
+            // Single-point facing side: `p` takes the point, `q` leaves by the nearest flat side
+            // with at most two bends, preferring the flat side matching `q`'s direction.
+            let ((Some(side), None) | (None, Some(side))) = facing_pair else {
+                continue;
+            };
+            let q_grid = plan_q.grid;
+            let (qa, qb) = plan_q.outer;
+            let (q_from, q_to) = (&plan_q.decl.from.value, &plan_q.decl.to.value);
+            let single_box = if outline::single(measured, from, side) {
+                from
+            } else {
+                to
+            };
+            let q_is_out = single_box == q_from;
+            let perp: [(Side, Lane); 2] = if sideways(side) {
+                [(Side::N, Lane::Above), (Side::S, Lane::Below)]
+            } else {
+                [(Side::W, Lane::Left), (Side::E, Lane::Right)]
+            };
+            // Score each perpendicular flat side: prefer the side whose other edges on
+            // `single_box` already share `q`'s direction (so we avoid mixed directions).
+            let mut scored: Vec<(i32, Side, Lane)> = perp
+                .into_iter()
+                .filter(|&(s, _)| {
+                    outline::open(measured, q_from, s) && outline::open(measured, q_to, s)
+                })
+                .map(|(s, lane)| {
+                    let mut same = 0_i32;
+                    let mut other = 0_i32;
+                    for (idx, plan) in plans.iter().enumerate() {
+                        if idx == p || idx == q {
+                            continue;
+                        }
+                        if let Some(w) = plan.ways.first() {
+                            if &plan.decl.from.value == single_box && w.leave == s {
+                                if q_is_out {
+                                    same = same.saturating_add(1);
+                                } else {
+                                    other = other.saturating_add(1);
+                                }
+                            }
+                            if &plan.decl.to.value == single_box && w.enter == s {
+                                if !q_is_out {
+                                    same = same.saturating_add(1);
+                                } else {
+                                    other = other.saturating_add(1);
+                                }
+                            }
+                        }
+                    }
+                    // Lower score is tried first: avoid mixing with opposite direction, prefer same.
+                    let score = other.saturating_mul(10).saturating_sub(same);
+                    (score, s, lane)
+                })
+                .collect();
+            scored.sort_by_key(|&(score, _, _)| score);
+            let mut preferred = Vec::new();
+            for (_, s, lane) in scored {
+                let target_lane = near_lane(measured, q_grid, [qa, qb], lane).unwrap_or(lane);
+                let shape = match target_lane {
+                    Lane::Row(n) | Lane::Column(n) => Shape::Channel(n.get().saturating_sub(1)),
+                    Lane::Above | Lane::Below | Lane::Left | Lane::Right => {
+                        Shape::Lane(target_lane)
+                    }
+                };
+                preferred.push(Way {
+                    shape,
+                    leave: s,
+                    enter: s,
+                });
+                preferred.push(Way {
+                    shape: Shape::Detour,
+                    leave: s,
+                    enter: s,
+                });
+            }
+            if let Some(plan_q) = plans.get_mut(q) {
+                plan_q
+                    .ways
+                    .retain(|w| !(w.shape == Shape::Straight && w.leave == opposite(side)));
+                preferred.extend(plan_q.ways.iter().copied());
+                plan_q.ways = preferred;
+            }
+            continue;
+        }
+        // Both facing sides accept two ports: synchronize `q`'s ways to mirror `p`'s ways.
+        let p_ways: Vec<Way> = plan_p
+            .ways
+            .iter()
+            .copied()
+            .filter(|w| {
+                outline::open(measured, to, w.enter) && outline::open(measured, from, w.leave)
+            })
+            .collect();
+        let q_ways: Vec<Way> = p_ways
+            .iter()
+            .map(|w| Way {
+                shape: w.shape,
+                leave: w.enter,
+                enter: w.leave,
+            })
+            .collect();
+        if !p_ways.is_empty() && !q_ways.is_empty() {
+            if let Some(plan_p) = plans.get_mut(p) {
+                plan_p.ways = p_ways;
+                plan_p.reciprocal = Some(Reciprocal {
+                    partner: q,
+                    pair: pair_id,
+                    first: true,
+                });
+            }
+            if let Some(plan_q) = plans.get_mut(q) {
+                plan_q.ways = q_ways;
+                plan_q.reciprocal = Some(Reciprocal {
+                    partner: p,
+                    pair: pair_id,
+                    first: false,
+                });
+            }
+        }
     }
 }
 

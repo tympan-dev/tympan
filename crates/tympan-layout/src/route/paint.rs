@@ -23,7 +23,7 @@ use crate::place::{Arrangement, Measured, Sides as Border};
 use crate::scene::Out;
 
 use super::coords::segment;
-use super::types::{Geometry, Plan, Trunk, UNIT};
+use super::types::{Geometry, Plan, Shape, Trunk, UNIT, Way};
 
 fn point(p: (i64, i64)) -> Point {
     Point {
@@ -519,9 +519,76 @@ fn ends_of<'a>(
                 tail: pen.tail_length,
                 border: border_of(arrangement, plan),
                 side: None,
+                outer_sides: None,
             })
         })
         .collect()
+}
+
+/// Which side of `leg` lies on the outside of a paired reciprocal's parallel tracks: true for
+/// above a level leg or right of an upright one, false for below or left.
+fn reciprocal_outer_side(
+    plans: &[Plan<'_>],
+    geometry: &Geometry,
+    p: usize,
+    leg: usize,
+) -> Option<bool> {
+    let rec = plans.get(p)?.reciprocal?;
+    let mine = geometry.points.get(p)?.as_ref()?;
+    let other = geometry.points.get(rec.partner)?.as_ref()?;
+    let &[a, b] = mine.windows(2).nth(leg)? else {
+        return None;
+    };
+    let level = a.1 == b.1;
+    let best = other
+        .windows(2)
+        .filter_map(|w| match w {
+            [pa, pb] if (pa.1 == pb.1) == level => {
+                let delta = if level {
+                    sub(a.1, pa.1)
+                } else {
+                    sub(a.0, pa.0)
+                };
+                (delta != 0).then_some((delta.saturating_abs(), delta))
+            }
+            _ => None,
+        })
+        .min_by_key(|&(dist, _)| dist);
+    let (_, delta) = best?;
+    if level {
+        // Smaller y is upper track -> outer side is above (true); lower track -> below (false).
+        Some(delta < 0)
+    } else {
+        // Larger x is right track -> outer side is right (true); left track -> left (false).
+        Some(delta > 0)
+    }
+}
+
+/// Per-leg `first_side` values pointing outward from a self-loop's arc.
+fn loop_outer_sides(way: Way, points: &[(i64, i64)]) -> Option<[bool; 4]> {
+    if way.shape != Shape::Loop {
+        return None;
+    }
+    if way.leave != way.enter {
+        let top = way.leave == Side::N;
+        let right = way.enter == Side::E;
+        return Some([!right, top, right, !top]);
+    }
+    let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
+        return None;
+    };
+    match way.leave {
+        Side::N | Side::S => {
+            let crown = way.leave == Side::N;
+            let first_left = first.0 <= last.0;
+            Some([!first_left, crown, first_left, crown])
+        }
+        Side::E | Side::W => {
+            let crown = way.leave == Side::E;
+            let first_above = first.1 <= last.1;
+            Some([first_above, crown, !first_above, crown])
+        }
+    }
 }
 
 /// The canvas grown to keep the margin and padding right of and below the lines: a line round
@@ -604,7 +671,8 @@ pub(super) fn label(
     let margin = crate::place::Sides::new(measured.kit.spacing.margin, 0);
     let mut canvas = around_lines(arrangement, margin, plans, geometry);
     let mut nudged = Vec::new();
-    let mut sides: BTreeMap<usize, (Option<bool>, bool)> = BTreeMap::new();
+    type LabelSideChoice = (Option<bool>, Option<[bool; 4]>, bool);
+    let mut sides: BTreeMap<usize, LabelSideChoice> = BTreeMap::new();
     for (edge, &p) in routed.iter().enumerate() {
         let Some(plan) = plans.get(p) else { continue };
         let (Some(text), Some(Some(points)), Some(&(leg, home))) = (
@@ -640,6 +708,7 @@ pub(super) fn label(
             continue;
         }
         let pen = plan.pen;
+        let recip_side = reciprocal_outer_side(plans, geometry, p, forced.map_or(leg, |(_, l)| l));
         let wanted = labels::Wanted {
             text,
             color: plan.color.text,
@@ -656,19 +725,38 @@ pub(super) fn label(
             tail: pen.tail_length,
             end: None,
             border: border_of(arrangement, plan),
-            side: None,
+            side: recip_side,
+            outer_sides: None,
         };
         let containers = containers(measured, out, plan.decl);
         let ends = ends_of(measured, arrangement, plan, (edge, points));
         let mut wanted = wanted;
-        if !ends.is_empty() && !plan.tight {
+        let outer_arc = plan
+            .way()
+            .and_then(|w| loop_outer_sides(w, points))
+            .filter(|_| !ends.is_empty() && !plan.tight);
+        if let Some(arc) = outer_arc
+            && labels::fits_outer_arc(
+                out,
+                &|i| containers.contains(&i),
+                canvas,
+                &wanted,
+                &ends,
+                arc,
+            )
+        {
+            wanted.outer_sides = Some(arc);
+            sides.insert(plan.number, (None, Some(arc), false));
+        } else if !ends.is_empty() && !plan.tight {
             let within = |i| containers.contains(&i);
             let (side, ends_first) = labels::together(out, &within, canvas, &wanted, &ends);
-            sides.insert(plan.number, (side, ends_first));
+            let side = recip_side.or(side);
+            sides.insert(plan.number, (side, None, ends_first));
             wanted.side = side;
             if ends_first {
                 for end in &ends {
-                    labels::place(out, &within, &mut canvas, end);
+                    let end = labels::Wanted { side, ..*end };
+                    labels::place(out, &within, &mut canvas, &end);
                 }
             }
         }
@@ -690,8 +778,12 @@ pub(super) fn label(
         let chosen = sides.get(&plan.number).copied();
         for wanted in ends_of(measured, arrangement, plan, (edge, points)) {
             let wanted = match chosen {
-                Some((_, true)) => continue,
-                Some((side, false)) => labels::Wanted { side, ..wanted },
+                Some((_, _, true)) => continue,
+                Some((side, outer_sides, false)) => labels::Wanted {
+                    side,
+                    outer_sides,
+                    ..wanted
+                },
                 None => wanted,
             };
             let containers = containers(measured, out, plan.decl);
