@@ -204,7 +204,7 @@ def compare(first: Path, second: Path, root: Path = ROOT):
             images = sum(k.endswith((".svg", ".png", ".gif")) and not k.startswith("run ") for k in a)
             return figure.name + (f" (kit {kit.name})" if kit else ""), differ, images
 
-        with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as pool:
+        with ThreadPoolExecutor(max_workers=min(16, os.cpu_count() or 1)) as pool:
             results = list(pool.map(one, enumerate(drawings)))
     different = [f"{name}: {', '.join(differ)}" for name, differ, _ in results if differ]
     require(not different, "the two builds differ:\n  " + "\n  ".join(different))
@@ -247,33 +247,44 @@ def export(dist: Path) -> tuple[Path, str]:
     return source, commit
 
 
-def in_builder(source: Path, work: Path, commit: str, command: str, network: bool) -> str:
+def in_builder(source: Path, cache: Path, commit: str, command: str, network: bool) -> str:
     for name in ("cargo-home", "static"):
-        (work / name).mkdir(parents=True, exist_ok=True)
+        (cache / name).mkdir(parents=True, exist_ok=True)
     return output(
         "docker", "run", "--rm", *([] if network else ["--network", "none"]),
         "--user", f"{os.getuid()}:{os.getgid()}",
-        "-v", f"{source}:/src:ro", "-v", f"{work / 'cargo-home'}:/cargo", "-v", f"{work / 'static'}:/target",
+        "-v", f"{source}:/src:ro", "-v", f"{cache / 'cargo-home'}:/cargo", "-v", f"{cache / 'static'}:/target",
         "-w", "/src", "-e", "HOME=/tmp", "-e", "CARGO_HOME=/cargo", "-e", "CARGO_TARGET_DIR=/target",
         "-e", f"CARGO_BUILD_JOBS={os.environ.get('CARGO_BUILD_JOBS', '8')}",
         "-e", f"RUSTUP_TOOLCHAIN=1.98.0-{TARGET}", "-e", f"TYMPAN_COMMIT={commit}",
         BUILDER, "sh", "-ec", command)
 
 
-def build(source: Path, work: Path, commit: str) -> tuple[Path, Path, dict]:
-    say(f"static build with musl in {BUILDER.split('@')[0]}@{BUILDER[-12:]}")
-    in_builder(source, work, commit, "cargo fetch --locked", network=True)
-    metadata = json.loads(in_builder(
-        source, work, commit,
-        f"cargo build --release --locked --offline -p tympan --target {TARGET} >&2; "
-        "cp \"$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html\" /target/; "
-        f"cargo metadata --format-version 1 --locked --offline --filter-platform {TARGET}", network=False))
-    static = work / "static" / TARGET / "release/tympan"
+def build(source: Path, cache: Path, commit: str) -> tuple[Path, Path, dict]:
+    say(f"static musl build ({BUILDER.split('@')[0]}@{BUILDER[-12:]}) and ordinary build in parallel")
 
-    say("ordinary build of the same source")
-    run("cargo", "build", "--release", "--locked", "-p", "tympan", cwd=source,
-        env=os.environ | {"CARGO_TARGET_DIR": str(work / "ordinary"), "TYMPAN_COMMIT": commit})
-    return static, work / "ordinary/release/tympan", metadata
+    def build_static() -> tuple[Path, dict]:
+        in_builder(source, cache, commit, "cargo fetch --locked", network=True)
+        metadata = json.loads(in_builder(
+            source, cache, commit,
+            f"cargo build --release --locked --offline -p tympan --target {TARGET} >&2; "
+            "cp \"$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html\" /target/; "
+            f"cargo metadata --format-version 1 --locked --offline --filter-platform {TARGET}", network=False))
+        return cache / "static" / TARGET / "release/tympan", metadata
+
+    def build_ordinary() -> Path:
+        ordinary = cache / "ordinary"
+        ordinary.mkdir(parents=True, exist_ok=True)
+        run("cargo", "build", "--release", "--locked", "-p", "tympan", cwd=source,
+            env=os.environ | {"CARGO_TARGET_DIR": str(ordinary), "TYMPAN_COMMIT": commit})
+        return ordinary / "release/tympan"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f_static = pool.submit(build_static)
+        f_ordinary = pool.submit(build_ordinary)
+        static, metadata = f_static.result()
+        ordinary = f_ordinary.result()
+    return static, ordinary, metadata
 
 
 # --- licences and the archive --------------------------------------------------------
@@ -386,7 +397,7 @@ def in_distributions(dist: Path, work: Path, binary: Path, source: Path, version
             host.append(f"{sha256(work / f'{theme}.{ext}')}  {theme}.{ext}")
     installed = 0
     with serving(work / "served") as server:
-        for image in DISTRIBUTIONS:
+        def check_distro(image: str) -> tuple[str, bool]:
             present = subprocess.run(["docker", "image", "inspect", image], capture_output=True).returncode == 0
             try:
                 if not present:
@@ -404,8 +415,12 @@ def in_distributions(dist: Path, work: Path, binary: Path, source: Path, version
             installer = "INSTALLER" in lines
             if installer:
                 require(lines[-1] == expected, f"{image}: the installed tympan says {lines[-1]!r}")
-                installed += 1
-            say(f"  {image}: runs, same bytes{', installer too' if installer else ''}")
+            return image, installer
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for image, installer in pool.map(check_distro, DISTRIBUTIONS):
+                installed += int(installer)
+                say(f"  {image}: runs, same bytes{', installer too' if installer else ''}")
     require(installed, "no distribution had curl: the installer ran in none")
 
 
@@ -444,18 +459,18 @@ def release(args):
     require(re.search(rf"^## \[{re.escape(version)}\]", (ROOT / "CHANGELOG.md").read_text(), re.M),
             f"CHANGELOG.md has no '## [{version}]' section")
     work = ROOT / "target/release-dist"
+    cache = ROOT / "target/release-cache"
     shutil.rmtree(work, ignore_errors=True)
     source, commit = export(work)
     if args.publish:
         publishable(version, commit)
         say("scripts/gate")
-        plain = {**os.environ, "TYMPAN_GATE_PLAIN": "1"}
-        subprocess.run([ROOT / "scripts/gate"], cwd=ROOT, env=plain, check=True)
+        subprocess.run([ROOT / "scripts/gate"], cwd=ROOT, check=True)
     say(f"tympan {version} at {commit[:12]}")
 
     say("installer tests")
     run(sys.executable, "-I", source / "scripts/test_release.py", cwd=source)
-    static, ordinary, metadata = build(source, work, commit)
+    static, ordinary, metadata = build(source, cache, commit)
     data = static.read_bytes()
     require(is_static(data), "the binary is not statically linked")
     require(b"/home/" not in data, "the binary holds a path under /home")
@@ -469,8 +484,8 @@ def release(args):
     dist = work / "dist"
     dist.mkdir()
     shutil.copy(source / "install.sh", dist)
-    notices = {"THIRD-PARTY.txt": third_party(metadata, work / "cargo-home").encode(),
-               "rust-std-COPYRIGHT.html": (work / "static/COPYRIGHT-library.html").read_bytes()}
+    notices = {"THIRD-PARTY.txt": third_party(metadata, cache / "cargo-home").encode(),
+               "rust-std-COPYRIGHT.html": (cache / "static/COPYRIGHT-library.html").read_bytes()}
     mtime = int(output("git", "log", "-1", "--format=%ct", commit))
     archive = package(source, static, notices, dist, version, mtime)
     say(f"{archive.name}: {archive.stat().st_size} bytes (binary {len(data)}), sha256 {sha256(archive)}")
