@@ -18,6 +18,11 @@ on Linux x86_64 only.
 
 ### Changed
 
+- `check` and `render` check geometry and contrast across the whole kit, including themes
+  other than light and dark. A pixel grid is checked in every theme before a file is written.
+  `--theme` still chooses what to draw and which result appears first. A colour missing only
+  in dark mode now fails even a light-mode check, before it can break Markdown rendering
+  ([#384](https://github.com/tympan-dev/tympan/issues/384)).
 - A narrow figure stays at its own width on a wider page, before `--scale`. This applies to
   `check`, PNG, GIF, snapped SVG and Markdown PNGs. To fill the width as before, add `--upscale`
   or put `upscale=true` in the PNG marker. Otherwise `clamped_from` on the artifact reports a

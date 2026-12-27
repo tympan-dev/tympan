@@ -1,0 +1,7 @@
+[figure]
+kit = "light-only"
+areas = "harbour"
+
+[box.harbour]
+label = "Harbour"
+color = "dawn"

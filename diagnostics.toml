@@ -172,7 +172,7 @@ description = "A font file does not match the SHA-256 in kit.toml. Restore the f
 [K003]
 slug = "unknown-role"
 severity = "error"
-description = "A figure or kit names a role that the kit does not define. Use a role the kit has, or add it to the kit. A misspelt name with one close name is offered as a fix."
+description = "A figure or kit names a role that the kit does not define. Use a role every theme has, or add it to each theme where it is missing. A misspelt name with one close name is offered as a fix."
 
 [K004]
 slug = "bad-colour"
@@ -342,7 +342,7 @@ description = "Two edges cross. Rearranging the areas or using a lane often remo
 [W002]
 slug = "low-contrast"
 severity = "warning"
-description = "A colour pair has little contrast. Choose another role or change the theme of the kit."
+description = "A colour pair has little contrast in the named theme. All kit themes are checked. Choose another role or change the colours of that theme."
 
 [W003]
 slug = "uneven-gaps"
@@ -367,7 +367,7 @@ description = "The output would exceed the size limit. Lower --width or --scale 
 [X002]
 slug = "snapping-finding"
 severity = "error"
-description = "Snapping to pixels at this size made a geometry finding. Check and render at the same --width and --scale, adding --upscale to both to enlarge a figure. Try the passing width named, a larger scale, or more room in the figure."
+description = "Snapping to pixels at this size made a geometry finding. The report lists each theme tried under judged. Check and render at the same --width and --scale, adding --upscale to both to enlarge a figure. Try the passing width named, a larger scale, or more room in the figure."
 
 [X003]
 slug = "stale-embed"

@@ -1,0 +1,6 @@
+kit = 1
+name = "light-only"
+extends = "tympan"
+
+[theme.light.color.dawn]
+base = "#ED6F14"

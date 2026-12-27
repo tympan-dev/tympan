@@ -20,7 +20,7 @@ use crate::changes::crossed;
 use crate::findings::number;
 use crate::fixes::{apply, assign};
 use crate::pipeline::{canvas_of, routes};
-use crate::{contrast, crossing, crowding, detour, gaps, legible};
+use crate::{crossing, crowding, detour, gaps, legible};
 
 /// A README column, in pixels before device scaling.
 pub(crate) const PAGE: u32 = 830;
@@ -560,13 +560,11 @@ pub(crate) fn no_worse(before: &Placed, after: &Placed) -> bool {
         && crossed(after).len() <= crossed(before).len()
 }
 
-/// The warnings of a figure that has no error. `themed` places the figure in another theme.
+/// The arrangement warnings of a figure that has no error.
 pub(crate) fn warnings(
     figure: &Figure,
     source: &[u8],
     placed: &Placed,
-    theme: &str,
-    themed: &dyn Fn(&str) -> Option<Placed>,
     pipeline: &Candidate<'_>,
     work: u64,
 ) -> Vec<Diagnostic> {
@@ -575,12 +573,6 @@ pub(crate) fn warnings(
     let mut found = crossings(figure, placed);
     let crossed = found.len();
     found.extend(long_arrows(figure, placed));
-    found.extend(contrast::findings(figure, placed, theme));
-    for other in ["light", "dark"].into_iter().filter(|&t| t != theme) {
-        if let Some(placed) = themed(other) {
-            found.extend(contrast::findings(figure, &placed, other));
-        }
-    }
     if let Ok(source) = std::str::from_utf8(source) {
         let affordable = ROUTING_LIMIT.checked_div(work).unwrap_or(TRIALS);
         let mut tries = Tries {
