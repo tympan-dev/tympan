@@ -214,6 +214,7 @@ codes! {
     G017 = Geometry 17 "A line ends where the outline of its box is not.";
     G018 = Geometry 18 "An arrow of a timeline that has no way to its item.";
     A001 = Allow 1 "An exception that matches nothing.";
+    A002 = Allow 2 "A key entry that matches nothing drawn.";
     W001 = Taste 1 "Edges cross.";
     W002 = Taste 2 "Low contrast.";
     W003 = Taste 3 "Uneven gaps.";

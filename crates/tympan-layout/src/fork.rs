@@ -7,16 +7,17 @@
 //! and the same heads. An edge that states one of those is left out, and the others may still be
 //! a fork. A target inside another container, or in another row, leaves the box's edges apart.
 //!
-//! The stem says that one thing goes to several places, or that one of several ways is taken.
-//! Labelled edges in different colours are different things and stay apart, except from a
-//! diamond: a decision takes one of its ways.
+//! Every shape forks by the same rule, including labelled edges of different colours and spanning
+//! tree parents above or below their children: the shared stem and distributor bar paint in the
+//! kit's neutral colour when branch colours differ, and each drop carries its own colour and
+//! label.
 //!
 //! Edges from different rows of a table are different lines and stay apart; those from one row
 //! are a fork by the same rule, to the left or right, where a row takes lines.
 //!
-//! A box that stands beside all of its targets, tall or wide enough to reach each by a straight
-//! line, keeps those straight lines: a stem would only bend them. That is known once it is
-//! placed, so here such a fork is only marked.
+//! A tall box that stands beside all of its targets to the left or right, tall enough to reach
+//! each by a straight level line, keeps those straight lines: a stem would only bend them. That
+//! is known once it is placed, so here such a fork is only marked.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -72,14 +73,8 @@ fn level(a: &Area, b: &Area, side: Side) -> bool {
     from < start.saturating_add(size) && start < from.saturating_add(long)
 }
 
-/// The forks of a figure, by the name of the box they leave. `colour` is what an edge's line is
-/// drawn in, and `decides` whether a box is one that takes one of its ways.
-pub(crate) fn find<'a, C: PartialEq>(
-    figure: &'a Figure,
-    grids: &[(Option<&'a Name>, &'a [Area])],
-    colour: impl Fn(&EdgeDecl) -> C,
-    decides: impl Fn(&Name) -> bool,
-) -> Vec<Fork> {
+/// The forks of a figure, by the name of the box they leave.
+pub(crate) fn find<'a>(figure: &'a Figure, grids: &[(Option<&'a Name>, &'a [Area])]) -> Vec<Fork> {
     let mut leaving: BTreeMap<Source<'_>, Vec<(usize, &EdgeDecl)>> = BTreeMap::new();
     for (number, edge) in figure.edges.iter().enumerate() {
         let told = edge.from_port.is_some()
@@ -124,10 +119,6 @@ pub(crate) fn find<'a, C: PartialEq>(
         if found.len() < targets.len() {
             continue;
         }
-        let labelled = edges.iter().any(|(_, e)| e.label.is_some());
-        if labelled && !decides(from) && edges.iter().any(|(_, e)| colour(e) != colour(first)) {
-            continue;
-        }
         let at_rows = row.is_some() || edges.iter().any(|(_, e)| e.row(true).is_some());
         let beyond = side_of(a, &found);
         if let Some(side) = beyond.filter(|side| !at_rows || matches!(side, Side::E | Side::W)) {
@@ -135,7 +126,10 @@ pub(crate) fn find<'a, C: PartialEq>(
                 from: from.clone(),
                 row: row.map(str::to_owned),
                 side,
-                beside: found.iter().all(|t| level(a, t, side)),
+                // Spanning tree parents above or below their children always fork from their
+                // middle; only a tall box standing beside horizontal targets keeps straight lines.
+                beside: matches!(side, Side::E | Side::W)
+                    && found.iter().all(|t| level(a, t, side)),
                 edges: edges.iter().map(|&(number, _)| number).collect(),
             });
         }

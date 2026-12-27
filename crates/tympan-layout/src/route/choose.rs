@@ -13,14 +13,12 @@ use tympan_model::drawing::OpKind;
 use tympan_model::figure::Side;
 use tympan_model::geom::Point;
 use tympan_model::id::ItemRef;
-use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
 
 use crate::block::{add, sub};
 use crate::fork::{self, Fork};
 use crate::grid::Demand;
 use crate::of_file;
-use crate::outline;
 use crate::place::{Arrangement, Measured};
 use crate::ports::{side_key, sideways};
 use crate::scene::{self, Out};
@@ -28,7 +26,7 @@ use crate::settle;
 
 use super::coords::geometry;
 use super::paint::{draw, label, short_of_room};
-use super::plans::{advance, crowded, edge_color, plans, steer};
+use super::plans::{advance, crowded, plans, steer};
 use super::refused::{Full, misfit, no_place, no_progress, over_limit};
 use super::types::{Plan, ROUTING_LIMIT, Shape, Way, frame};
 
@@ -259,12 +257,7 @@ fn with_stems(
         .iter()
         .map(|&(container, grid)| (container, grid.areas.value.areas()))
         .collect();
-    let mut forks = fork::find(
-        measured.figure,
-        &grids,
-        |edge| edge_color(measured, edge).map(|c| c.line),
-        |name| outline::shape_of(measured, name) == BoxShape::Diamond,
-    );
+    let mut forks = fork::find(measured.figure, &grids);
     forks.retain(|fork| fork.edges.is_disjoint(apart));
     // Where a box covers every target of its fork and straight lines reach them all without
     // the stem, they stay as they are.
@@ -660,6 +653,7 @@ fn place_as(
                 if by != (0, 0) {
                     scene::moved(&mut arrangement, &mut out, by);
                 }
+                scene::key(measured, &mut arrangement, &mut out)?;
                 if let Some(level) = level {
                     *level = moved;
                 }

@@ -103,6 +103,7 @@ fn declared(figure: &Figure, item: &ItemRef) -> Span {
             .sequence()
             .and_then(|s| s.steps.get(*n))
             .map(|step| step.span),
+        ItemRef::Key(n, _) => figure.key.get(*n).map(|k| k.label.span),
         ItemRef::Figure | ItemRef::Chart(..) | ItemRef::Sequence => None,
     };
     span.unwrap_or_else(|| Span::new(0, 0))

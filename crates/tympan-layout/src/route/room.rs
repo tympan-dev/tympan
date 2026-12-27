@@ -430,6 +430,16 @@ pub(super) fn sides(
             demand.require_box(name, w, h);
         }
         let mut ports = SidePorts::spread((side_of, within), inset, apart, &wanted);
+        // Keep a fork's shared stem at the middle of its side so one child cannot pull it off.
+        for (end, port) in free.iter().zip(&mut ports.ports) {
+            if !end.target
+                && plans
+                    .get(end.plan)
+                    .is_some_and(|p| matches!(p.trunk, Some(Trunk::Fork(..))))
+            {
+                port.fixed = true;
+            }
+        }
         if sideways(side) {
             spare_straight(plans, &free, &wanted, &mut ports, inset);
         }

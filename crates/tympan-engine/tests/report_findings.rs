@@ -189,6 +189,7 @@ fn figure() -> Figure {
         alt: None,
         kit: None,
         theme: None,
+        edge_color: None,
         grid: grid(
             &[
                 &["stations", "ingest", "validate"],
@@ -206,6 +207,7 @@ fn figure() -> Figure {
             decl("archive", "Archive"),
         ],
         edges: vec![readings, replay, third],
+        key: Vec::new(),
         allows: vec![allow],
         warning_allows: Vec::new(),
         target: None,

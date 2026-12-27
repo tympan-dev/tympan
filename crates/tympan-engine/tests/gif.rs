@@ -101,7 +101,8 @@ fn the_first_frame_is_the_still_and_no_frame_paints_outside_it() {
 
 #[test]
 fn the_edges_are_traced_one_at_a_time_in_the_order_of_the_source() {
-    let (width, frames) = frames(&animation(PIPELINE, 600));
+    let coloured = PIPELINE.replacen("[figure]\n", "[figure]\nedge_color = \"target\"\n", 1);
+    let (width, frames) = frames(&animation(&coloured, 600));
     // A finished edge is held: one frame for each of the four edges.
     let held: Vec<&Image> = frames
         .iter()

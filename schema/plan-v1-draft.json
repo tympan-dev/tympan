@@ -1294,10 +1294,16 @@
           "description": "Whether another edge with the same ends could change the id."
         },
         "from": {
-          "$ref": "#/$defs/end"
+          "anyOf": [
+            { "$ref": "#/$defs/end" },
+            { "type": "null" }
+          ]
         },
         "to": {
-          "$ref": "#/$defs/end"
+          "anyOf": [
+            { "$ref": "#/$defs/end" },
+            { "type": "null" }
+          ]
         },
         "points": {
           "type": "array",

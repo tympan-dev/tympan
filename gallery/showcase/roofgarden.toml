@@ -81,3 +81,24 @@ to = "beds"
 from = "tank"
 to = "glass"
 style = "dashed"
+
+[[key]]
+color = "blue"
+label = "Rainwater"
+
+[[key]]
+color = "jade"
+label = "Today's beds"
+
+[[key]]
+color = "orange"
+border = "dashed"
+label = "Planned next spring"
+
+[[key]]
+style = "dotted"
+label = "Dry weeks only"
+
+[[key]]
+style = "dashed"
+label = "Planned pipe"

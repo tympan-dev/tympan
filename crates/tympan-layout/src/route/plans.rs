@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::figure::{Area, EdgeDecl, Lane, Port, Side};
+use tympan_model::figure::{Area, EdgeColor, EdgeDecl, Lane, Port, Side};
 use tympan_model::geom::Point;
 use tympan_model::head::HeadKind;
 use tympan_model::id::{ItemRef, Name};
@@ -58,18 +58,30 @@ pub(super) fn common<'a>(
     None
 }
 
-/// The colour of an edge: the one it names, else that of the box it enters; `None` when it
-/// names one the kit does not have.
+/// The colour of an edge: the one it names, else `[figure].edge_color` (neutral by default);
+/// `None` when it names a colour the kit does not have.
 pub(super) fn edge_color(measured: &Measured<'_>, decl: &EdgeDecl) -> Option<ColorRole> {
     let kit = measured.kit;
     match &decl.color {
         Some(name) => kit.colors.get(&name.value).copied(),
-        // A container's quiet style colour is for its border, so only one the figure names
-        // counts.
-        None => Some(measured.boxes.get(&decl.to.value).map_or(kit.neutral, |b| {
-            let own = b.decl.color.is_some() || (b.decl.container.is_none() && b.coloured);
-            if own { b.color } else { kit.neutral }
-        })),
+        None => {
+            let mode = measured
+                .figure
+                .edge_color
+                .as_ref()
+                .map_or(EdgeColor::Neutral, |c| c.value);
+            let end = match mode {
+                EdgeColor::Neutral => return Some(kit.neutral),
+                EdgeColor::Target => &decl.to.value,
+                EdgeColor::Source => &decl.from.value,
+            };
+            // A container's quiet style colour is for its border, so only one the figure names
+            // counts.
+            Some(measured.boxes.get(end).map_or(kit.neutral, |b| {
+                let own = b.decl.color.is_some() || (b.decl.container.is_none() && b.coloured);
+                if own { b.color } else { kit.neutral }
+            }))
+        }
     }
 }
 

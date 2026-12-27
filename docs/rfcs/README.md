@@ -67,7 +67,7 @@ values and that each index row agrees with its file.
 | [Check at the size it will be shown, in every theme](2026-12-27-check-at-the-shown-size.md) | 2026-12-27 | accepted | complete | [#384](https://github.com/tympan-dev/tympan/issues/384) |
 | [A command that applies the fixes](2026-12-27-fix-command.md) | 2026-12-27 | accepted | complete | [#385](https://github.com/tympan-dev/tympan/issues/385) |
 | [The figure in words, in every report](2026-12-27-the-figure-in-words.md) | 2026-12-27 | accepted | complete | [#386](https://github.com/tympan-dev/tympan/issues/386) |
-| [Neutral lines, stated edge colour, uniform forks and a figure key](2026-12-27-neutral-lines-and-a-key.md) | 2026-12-27 | accepted | not-started | [#387](https://github.com/tympan-dev/tympan/issues/387) |
+| [Neutral lines, stated edge colour, uniform forks and a figure key](2026-12-27-neutral-lines-and-a-key.md) | 2026-12-27 | accepted | complete | [#387](https://github.com/tympan-dev/tympan/issues/387) |
 | [Code, bold and italic in labels](2026-12-27-code-and-bold.md) | 2026-12-27 | accepted | not-started | [#87](https://github.com/tympan-dev/tympan/issues/87) |
 | [Words wrap: balanced line breaking by default at a kit measure](2026-12-27-words-wrap.md) | 2026-12-27 | accepted | not-started | [#388](https://github.com/tympan-dev/tympan/issues/388) |
 | [Sizes and shapes that fit their words](2026-12-27-sizes-and-shapes.md) | 2026-12-27 | accepted | not-started | [#389](https://github.com/tympan-dev/tympan/issues/389) |

@@ -440,8 +440,8 @@ fn museum_ticket_fits_the_page_before_scaling_unless_asked_to_fill_it() {
         report(&out)
     };
     let checked = run(&["check", "f.toml"]);
-    assert_eq!(checked["canvas"]["width"], 506);
-    assert_eq!(checked["judged"][0]["width_px"], 506);
+    assert_eq!(checked["canvas"]["width"], 546);
+    assert_eq!(checked["judged"][0]["width_px"], 546);
     for (file, flag) in [
         ("f.png", "--width"),
         ("f.gif", "--width"),
@@ -458,7 +458,7 @@ fn museum_ticket_fits_the_page_before_scaling_unless_asked_to_fill_it() {
         ];
         let fitted = run(&args);
         assert_eq!(fitted["artifacts"][0]["clamped_from"], 830);
-        assert_eq!(fitted["artifacts"][0]["width"], 506);
+        assert_eq!(fitted["artifacts"][0]["width"], 546);
         assert_eq!(fitted["judged"], checked["judged"]);
         args.push("--upscale");
         let filled = run(&args);
@@ -482,24 +482,24 @@ fn museum_ticket_fits_the_page_before_scaling_unless_asked_to_fill_it() {
     assert_eq!(
         both["judged"],
         serde_json::json!([
-            {"width_px":506,"scale":2,"theme":"light","ok":true},
-            {"width_px":506,"scale":2,"theme":"dark","ok":true}
+            {"width_px":546,"scale":2,"theme":"light","ok":true},
+            {"width_px":546,"scale":2,"theme":"dark","ok":true}
         ])
     );
     assert_eq!(both["contrast"], checked["contrast"]);
     assert_eq!(both["artifacts"].as_array().unwrap().len(), 2);
     for a in both["artifacts"].as_array().unwrap() {
         assert_eq!(a["clamped_from"], 830);
-        assert_eq!(a["width"], 1012);
+        assert_eq!(a["width"], 1092);
         let png = fs::read(dir.join(a["path"].as_str().unwrap())).unwrap();
-        assert_eq!(png[16..20], 1012_u32.to_be_bytes());
+        assert_eq!(png[16..20], 1092_u32.to_be_bytes());
     }
     args.extend(["--format", "text"]);
     let (status, out) = tympan(&dir, &args);
     assert_eq!(status, 0);
     let text = String::from_utf8(out).unwrap();
     assert_eq!(
-        text.matches("the figure is 506 wide; it was not enlarged to 830: add --upscale")
+        text.matches("the figure is 546 wide; it was not enlarged to 830: add --upscale")
             .count(),
         1
     );

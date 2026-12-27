@@ -74,22 +74,35 @@ fn a_stated_port_takes_one_edge_out_of_the_fork() {
     assert_eq!(stems(&found)[..3], ["library>veg", "library>veg", "-"]);
 }
 
-/// Labelled lines in different colours carry different things: each leaves by itself, unless the
-/// box is a diamond, which takes one of its ways.
+/// Labelled lines in different colours fork from every shape, not only diamonds, and spanning
+/// tree parents fork from their middle.
 #[test]
-fn labelled_lines_of_two_colours_fork_only_from_a_diamond() {
-    let apart = DECISION.replacen("shape = \"diamond\"\n", "", 1);
-    assert_ne!(apart, DECISION);
-    assert_eq!(stems(&routes(&apart)), ["-", "-", "-"]);
+fn labelled_lines_of_two_colours_fork_from_any_shape() {
+    let rect = DECISION.replacen("shape = \"diamond\"\n", "", 1);
+    assert_ne!(rect, DECISION);
+    assert_eq!(stems(&routes(&rect)), ["-", "shelf>hand", "shelf>hand"]);
+    let hex = DECISION.replacen("shape = \"diamond\"\n", "shape = \"hexagon\"\n", 1);
+    let coloured = format!("{hex}\n")
+        .replacen(
+            "label = \"yes\"\n",
+            "label = \"yes\"\ncolor = \"jade\"\n",
+            1,
+        )
+        .replacen("label = \"no\"\n", "label = \"no\"\ncolor = \"red\"\n", 1);
+    let found = routes(&coloured);
+    assert_eq!(stems(&found), ["-", "shelf>hand", "shelf>hand"]);
+    assert!(leave_as_one(&found, 1, 2));
 }
 
 #[test]
-fn labelled_lines_of_one_colour_fork() {
+fn spanning_tree_parent_forks_from_its_middle() {
     let one = DECISION
         .replacen("shape = \"diamond\"\n", "", 1)
         .replace("color = \"pink\"", "color = \"jade\"");
-    // As wide as both its targets, the box reaches each by a straight line and keeps them.
-    assert_eq!(stems(&routes(&one)), ["-", "-", "-"]);
+    // Even though `shelf` spans both its targets, a tree parent forks from its middle.
+    let found = routes(&one);
+    assert_eq!(stems(&found), ["-", "shelf>hand", "shelf>hand"]);
+    assert!(leave_as_one(&found, 1, 2));
 
     let narrow = one.replacen(
         "ask    ask\nshelf  shelf\nhand   wait\n",

@@ -520,7 +520,7 @@ fn snapped_head(drawn: Drawn, leg: Leg, scale: &Scale) -> Result<(i32, i32, Head
 }
 
 /// Where a point of a route lies on the route snapped: on the centre line of its leg, and on a
-/// pixel edge along it.
+/// pixel edge along it, kept clear of the leg's snapped bends.
 fn on_line(points: &[Point], line: &Line, at: Point, scale: &Scale) -> Point {
     let holds = |(from, to): (&Point, &Point)| {
         from.x.min(to.x) <= at.x
@@ -532,11 +532,46 @@ fn on_line(points: &[Point], line: &Line, at: Point, scale: &Scale) -> Point {
         .iter()
         .zip(points.iter().skip(1))
         .position(holds)
-        .and_then(|n| line.legs.get(n));
-    found.map_or_else(
-        || scale.corner(at),
-        |leg| leg.at(scale.edge(leg.along(at)), leg.centre()),
-    )
+        .and_then(|n| Some((n, line.legs.get(n)?)));
+    let Some((n, leg)) = found else {
+        return scale.corner(at);
+    };
+    let raw = scale.edge(leg.along(at));
+    let turns = bends(&line.points, line.radius, line.width);
+    let (Some(&a), Some(&b)) = (line.points.get(n), line.points.get(n.saturating_add(1))) else {
+        return leg.at(raw, leg.centre());
+    };
+    let (start, end) = (leg.along(a), leg.along(b));
+    let mut low = start.min(end);
+    let mut high = start.max(end);
+    // Keep the colour cut on the straight stretch between any snapped bends of this leg.
+    if let Some(prev) = n
+        .checked_sub(1)
+        .and_then(|i| turns.get(i))
+        .copied()
+        .flatten()
+    {
+        let leave = leg.along(prev.leave);
+        if leg.forward {
+            low = low.max(leave);
+        } else {
+            high = high.min(leave);
+        }
+    }
+    if let Some(next) = turns.get(n).copied().flatten() {
+        let enter = leg.along(next.enter);
+        if leg.forward {
+            high = high.min(enter);
+        } else {
+            low = low.max(enter);
+        }
+    }
+    let clamped = if low <= high {
+        raw.clamp(low, high)
+    } else {
+        raw
+    };
+    leg.at(clamped, leg.centre())
 }
 
 /// A route on the grid, with the heads at its end and its start as they are painted.

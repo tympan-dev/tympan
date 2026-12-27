@@ -70,7 +70,8 @@ fn words(figure: &Figure, item: &ItemRef) -> Option<ItemRef> {
         | ItemRef::EdgeMark(_)
         | ItemRef::Chart(..)
         | ItemRef::Step(_)
-        | ItemRef::Sequence => None,
+        | ItemRef::Sequence
+        | ItemRef::Key(..) => None,
     }
 }
 
@@ -108,7 +109,8 @@ fn crowded(figure: &Figure, placed: &Placed) -> Vec<Crowd> {
                 | ItemRef::EndLabel(..)
                 | ItemRef::Chart(..)
                 | ItemRef::Step(_)
-                | ItemRef::Sequence,
+                | ItemRef::Sequence
+                | ItemRef::Key(..),
             )
             | None => continue,
         };
@@ -432,6 +434,11 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
                     edge.map(|e| e.span),
                 )
             }
+            ItemRef::Key(n, _) => (
+                format!("key[{n}].label"),
+                format!("key[{n}].label"),
+                figure.key.get(*n).map(|k| k.label.span),
+            ),
             ItemRef::Figure
             | ItemRef::Box(_)
             | ItemRef::BoxNote(_)

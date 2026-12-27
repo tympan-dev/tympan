@@ -47,6 +47,13 @@ pub fn differences(
     }
     boxes(before, after, &mut found);
     edge_tables(before, after, edges, &mut found);
+    elements(
+        "key",
+        "key",
+        tables(before, "key"),
+        tables(after, "key"),
+        &mut found,
+    );
     allows(before, after, &mut found);
     charts(before, after, &mut found);
     sequence(before, after, &mut found);
@@ -427,6 +434,7 @@ fn known_by<'a, 'i>(kind: &str, of: Version<'a, 'i>) -> Option<(&'static str, Va
         "series" => &["column"],
         "lines" => &["label", "y", "x"],
         "bands" => &["label", "y", "x"],
+        "key" => &["label", "color", "style", "border", "shape"],
         _ => &["label", "x"],
     };
     keys.iter()

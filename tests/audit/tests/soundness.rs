@@ -645,12 +645,20 @@ fn a_fork_is_excused_only_until_it_parts() {
 }
 
 #[test]
-fn lines_of_two_colours_with_labels_may_not_start_as_one() {
+fn lines_of_different_styles_may_not_start_as_one_but_different_colours_may() {
     let file = render(FORK.as_bytes(), Want::Svg).artifact.expect("a file");
     let mut subject = Subject::new(FORK.as_bytes()).expect("an ok figure");
-    // The same drawing, of a source that says the two carry different things.
-    let other = FORK.replacen("to = \"c\"\n", "to = \"c\"\ncolor = \"pink\"\n", 1);
-    subject.figure = Subject::new(other.as_bytes()).expect("an ok figure").figure;
+    // Labelled branches of different colours still fork uniformly from any shape.
+    let coloured = FORK.replacen("to = \"c\"\n", "to = \"c\"\ncolor = \"pink\"\n", 1);
+    subject.figure = Subject::new(coloured.as_bytes())
+        .expect("an ok figure")
+        .figure;
+    assert!(meeting(&subject, &file).is_empty());
+    // Different styles do not share a fork stem.
+    let styled = FORK.replacen("to = \"c\"\n", "to = \"c\"\nstyle = \"dashed\"\n", 1);
+    subject.figure = Subject::new(styled.as_bytes())
+        .expect("an ok figure")
+        .figure;
     assert!(!meeting(&subject, &file).is_empty());
 }
 

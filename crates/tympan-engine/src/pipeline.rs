@@ -38,6 +38,7 @@ use crate::corners;
 use crate::findings::from_findings;
 use crate::fixes::{self, Ran};
 use crate::frames;
+use crate::keys;
 use crate::kits;
 use crate::legible;
 use crate::math;
@@ -851,6 +852,7 @@ fn evaluated(
             labels: &labels,
         };
         fixes::offer(&figure, text, &pipeline, &first, &mut found);
+        keys::offer_removals(&figure, text, &pipeline, &mut found);
     }
     if passed
         && let Some(chart) = figure.chart()
@@ -1244,6 +1246,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     found.extend(taste::screen(figure, kit, &placed));
     found.extend(checked);
     found.extend(outlines::findings(figure, &placed));
+    found.extend(keys::findings(figure, kit));
     if let Some(chart) = figure.chart() {
         found.extend(tympan_chart::findings(
             figure,
@@ -1296,7 +1299,8 @@ fn box_sizes(placed: &Placed) -> BTreeMap<Name, (i64, i64)> {
             | ItemRef::EdgeMark(_)
             | ItemRef::Chart(..)
             | ItemRef::Step(_)
-            | ItemRef::Sequence => None,
+            | ItemRef::Sequence
+            | ItemRef::Key(..) => None,
         })
         .collect()
 }

@@ -55,5 +55,6 @@ to = "shelf"
 from = "dry"
 to = "bin"
 label = "cracked: soak it again"
+color = "red"
 style = "dashed"
 reveal = 8

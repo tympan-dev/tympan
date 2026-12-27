@@ -9,9 +9,9 @@ use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
 use tympan_model::cloud;
 use tympan_model::diag::{Code, Diagnostic, Measurements, Units};
-use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, TrackSpec};
+use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, KeyDecl, TrackSpec};
 use tympan_model::geom::Insets;
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{ItemRef, KeyPart, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
 use tympan_model::near;
 use tympan_model::outline::BoxShape;
@@ -134,6 +134,24 @@ impl MeasuredBox<'_> {
     }
 }
 
+/// What a `[[key]]` entry draws beside its label.
+pub(crate) enum KeySwatch {
+    /// A short horizontal line sample (`style` set).
+    Line {
+        stroke: i32,
+        dash: Option<(i32, i32)>,
+    },
+    /// A small box swatch (`color`, `border`, or `shape` without `style`).
+    Box { style: BoxStyle, shape: BoxShape },
+}
+
+/// One `[[key]]` entry with its roles looked up and its label shaped.
+pub(crate) struct MeasuredKey {
+    pub swatch: KeySwatch,
+    pub color: ColorRole,
+    pub caption: Caption,
+}
+
 pub(crate) struct Measured<'a> {
     pub figure: &'a Figure,
     pub kit: &'a Kit,
@@ -146,6 +164,8 @@ pub(crate) struct Measured<'a> {
     pub labels: BTreeMap<usize, Text>,
     /// The labels next to an end, by edge and whether it is the `to` end.
     pub ends: BTreeMap<(usize, bool), Text>,
+    /// The figure key entries, in source order.
+    pub key: Vec<MeasuredKey>,
     /// The figure's grid first, and every container's after the grid that holds it.
     pub grids: Vec<(Option<&'a Name>, &'a Grid)>,
     /// What the path searches of this figure have found, over every arrangement tried.
@@ -200,7 +220,9 @@ impl<'a> Measured<'a> {
                         .map_or(0, |t| t.lines.len().saturating_mul(3)),
                 )
         });
-        let items = items.saturating_add(figure.edges.len());
+        let items = items
+            .saturating_add(figure.edges.len())
+            .saturating_add(figure.key.len().saturating_mul(2));
         if items > ITEM_LIMIT {
             found.push(of_file(
                 figure,
@@ -227,6 +249,12 @@ impl<'a> Measured<'a> {
         }
 
         let (labels, ends) = edge_labels(figure, kit, measure, &mut found);
+        let key: Vec<MeasuredKey> = figure
+            .key
+            .iter()
+            .enumerate()
+            .filter_map(|(n, decl)| measured_key(figure, kit, n, decl, measure, &mut found))
+            .collect();
 
         let title_lift = title.as_ref().map_or(0, above_capitals);
         let top = Sides::new(kit.spacing.margin, 0).top;
@@ -240,6 +268,7 @@ impl<'a> Measured<'a> {
                 boxes,
                 labels,
                 ends,
+                key,
                 grids,
                 paths: search::Memo::default(),
             })
@@ -1491,7 +1520,95 @@ pub(crate) fn text_fault(
     error.diagnostic(figure, Some(item), &text.path, text.span, &text.value)
 }
 
-fn too_large(figure: &Figure) -> Diagnostic {
+fn measured_key(
+    figure: &Figure,
+    kit: &Kit,
+    index: usize,
+    decl: &KeyDecl,
+    measure: &dyn Measure,
+    found: &mut Vec<Diagnostic>,
+) -> Option<MeasuredKey> {
+    let swatch_item = ItemRef::Key(index, KeyPart::Swatch);
+    let mut unknown = |kind: &str, name: &Located<Name>, ending: String| {
+        let mut diagnostic = Diagnostic::new(
+            Code::K003,
+            format!(
+                "The kit '{}' has no {kind} '{}'{ending}",
+                kit.name, name.value
+            ),
+        );
+        diagnostic
+            .subjects
+            .push(figure.subject(Some(&swatch_item), &name.path, name.span));
+        found.push(diagnostic);
+    };
+    let color = match &decl.color {
+        Some(name) => match kit.colors.get(&name.value) {
+            Some(&color) => Some(color),
+            None => {
+                unknown("colour", name, kit.color_ending(name.value.as_str()));
+                None
+            }
+        },
+        None => Some(kit.neutral),
+    };
+    let swatch = if let Some(name) = &decl.style {
+        let edge_style = if name.value.as_str() == "solid" {
+            Some(&kit.edge)
+        } else {
+            kit.edge_style(name.value.as_str()).or_else(|| {
+                let names = std::iter::once("solid").chain(kit.edge_style_names());
+                let ending = near::ending(name.value.as_str(), names);
+                unknown("edge style", name, ending);
+                None
+            })
+        };
+        edge_style.map(|s| KeySwatch::Line {
+            stroke: s.stroke.max(1),
+            dash: s.dash,
+        })
+    } else {
+        let shape = decl.shape.as_ref().map_or(BoxShape::Rectangle, |s| s.value);
+        let base = if shape == BoxShape::Rectangle {
+            &kit.plain
+        } else {
+            kit.box_style(shape.name()).unwrap_or(&kit.plain)
+        };
+        let border = match &decl.border {
+            Some(name) => kit.border(name.value.as_str()).map(Some).or_else(|| {
+                let ending = near::ending(name.value.as_str(), kit.border_names());
+                unknown("border", name, ending);
+                None
+            }),
+            None => Some(None),
+        };
+        border.map(|border| {
+            let mut style = border.map_or_else(|| base.clone(), |b| b.on(base));
+            style.shape = shape;
+            KeySwatch::Box { style, shape }
+        })
+    };
+    let label_item = ItemRef::Key(index, KeyPart::Label);
+    let caption = match Caption::shape(
+        Some((decl.label.value.as_str(), &kit.text.note)),
+        None,
+        Flush::Left,
+        measure,
+    ) {
+        Ok(caption) => Some(caption),
+        Err((_, error)) => {
+            found.push(text_fault(figure, &label_item, &decl.label, error));
+            None
+        }
+    };
+    Some(MeasuredKey {
+        swatch: swatch?,
+        color: color?,
+        caption: caption?,
+    })
+}
+
+pub(crate) fn too_large(figure: &Figure) -> Diagnostic {
     let limit = i64::from(CANVAS_LIMIT);
     let mut diagnostic = of_file(
         figure,

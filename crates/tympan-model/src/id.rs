@@ -145,6 +145,17 @@ pub enum ItemRef {
     Step(usize),
     /// The area of a sequence: its lifelines and everything on them. It is not drawn.
     Sequence,
+    /// An entry of `[[key]]`: its swatch or its label.
+    Key(usize, KeyPart),
+}
+
+/// Which part of a `[[key]]` entry.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum KeyPart {
+    /// The box swatch or line sample.
+    Swatch,
+    /// Its label.
+    Label,
 }
 
 /// Which word of a row of a table.
@@ -244,6 +255,8 @@ impl fmt::Display for ItemRef {
             ItemRef::Figure => f.write_str("figure.title"),
             ItemRef::Step(n) => write!(f, "step[{n}]"),
             ItemRef::Sequence => f.write_str("sequence"),
+            ItemRef::Key(n, KeyPart::Swatch) => write!(f, "key[{n}]"),
+            ItemRef::Key(n, KeyPart::Label) => write!(f, "key[{n}].label"),
             ItemRef::Box(name) => write!(f, "{name}"),
             ItemRef::BoxLabel(name) => write!(f, "{name}.label"),
             ItemRef::BoxNote(name) => write!(f, "{name}.note"),

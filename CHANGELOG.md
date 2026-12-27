@@ -7,6 +7,17 @@ on Linux x86_64 only.
 
 ### Added
 
+- `[figure]` accepts `edge_color = "neutral"` (default), `"target"` (the 0.4.0 rule) or `"source"`
+  to choose the colour of edges (and table `->` references) that state no `color`
+  ([#387](https://github.com/tympan-dev/tympan/issues/387),
+  [neutral lines and a key](docs/rfcs/2026-12-27-neutral-lines-and-a-key.md)).
+- `[[key]]` adds an ordered, checked figure legend below the grid on diagrams of boxes: each entry
+  gives `label` and at least one of `color`, `style` (`"solid"`, `"dashed"`, `"dotted"`, `"thick"`),
+  `border` or `shape` (not `"text"`), wraps within the grid's width without widening the canvas,
+  emits `box`/`line`/`text` steps in `--plan`, and refuses any entry that matches no drawn box or
+  edge with A002 (`unused-key`, exit 1) offering removal as a tried fix
+  ([#332](https://github.com/tympan-dev/tympan/issues/332),
+  [#387](https://github.com/tympan-dev/tympan/issues/387)).
 - Heat maps (`kind = "heatmap"`), ISO-week calendars (`kind = "heatmap"` with daily `YYYY-MM-DD`
   dates and no `y`), and waffle charts (`kind = "waffle"`): Tympan derives a perceptually
   separated colour ramp from one kit role (or a symmetric diverging pair around `mid`), refuses
@@ -59,6 +70,14 @@ on Linux x86_64 only.
 
 ### Changed
 
+- Edges without `color` now default to the kit's neutral colour (`slate`) instead of inheriting
+  the target box's hue; set `edge_color = "target"` in `[figure]` to restore the 0.4.0 rule
+  ([#387](https://github.com/tympan-dev/tympan/issues/387)).
+- Tree forks now apply uniformly to every box shape (including labelled branches in different
+  colours and spanning tree parents above or below their children), paint the shared stem and
+  entire distributor bar up to each child's turn in `kit.neutral.line` when branch colours differ,
+  and place branch labels on their drop legs
+  ([#387](https://github.com/tympan-dev/tympan/issues/387)).
 - `check` and `render` check geometry and contrast across the whole kit, including themes
   other than light and dark. A pixel grid is checked in every theme before a file is written.
   `--theme` still chooses what to draw and which result appears first. A colour missing only

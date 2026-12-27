@@ -84,7 +84,7 @@ pub(crate) fn read(
         &mut found.sink,
         &["figure", "sequence", "box", "colors"],
         |key, _| {
-            matches!(key, "edge" | "chart" | "allow")
+            matches!(key, "edge" | "chart" | "allow" | "key")
                 .then(|| ": a sequence takes none; take this out.".to_owned())
         },
     );

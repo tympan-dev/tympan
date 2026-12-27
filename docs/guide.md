@@ -54,19 +54,15 @@ lane = "below"
   match `[a-z][a-z0-9_-]*`. A **container** is a box with its own `areas`.
 - Without `label`, a box or container says its id in words: `_` and `-` become spaces and the
   first letter a capital. `[box.rain_gauge]` alone says “Rain gauge”. Write `label = ""` for no words.
-- Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. An edge
-  takes the colour of the box it enters, if that box has a `color`, else grey. Own colours:
-  `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`.
-  A line that would not be seen is drawn lighter or darker. A look of your own: `tympan guide kit`. Symbols: `store`,
-  `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps, but a fix offers the breaks. Type `'`, `"` and
-  `...`: they are set as ’ “ ” and …, but for `5' 10"` after a digit; hyphens stay. Every key:
+- Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. Edges are neutral (`slate`) unless `[[edge]]` states `color` or `[figure]` sets `edge_color = "target"` or `"source"`. Own colours: `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`. A line that would not be seen is drawn lighter or darker. A look of your own: `tympan guide kit`. Symbols: `store`, `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps, but a fix offers the breaks. Type `'`, `"` and `...`: they are set as ’ “ ” and …, but for `5' 10"` after a digit; hyphens stay. Every key:
 
 | Table | Keys |
 |---|---|
-| `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `math` (math between `$`: `tympan guide math`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_px`: the page's pixels, W014 if type is small there; with `min_px`, or on paper `width_mm` and `min_pt`: G011) |
+| `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `edge_color` (`"neutral"`, `"target"`, `"source"`), `math` (math between `$`: `tympan guide math`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_px`: the page's pixels, W014 if type is small there; with `min_px`, or on paper `width_mm` and `min_pt`: G011) |
 | `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `reveal` (the first step it is seen in, for slides), `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`, or `text`: only the words, as a footnote or a remark, flush with the side `align` says), `border` (`"dashed"`: planned; `"dotted"`: a loose group; `"thick"`: the box that matters), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; `member_id: integer -> member.id` draws the line to that row, with crow's feet; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
 | `[[edge]]` | `from`, `to` (equal: a loop; `loan.due`: a row of a table; either may be a list of box ids), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text`, `reveal` |
+| `[[key]]` | `label` and at least one of `color`, `style` (`"solid"`, `"dashed"`, `"dotted"`, `"thick"`), `border`, `shape` (not `"text"`); unused entries fail with A002 |
 
 Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`), `from_head` (`"none"`):
 `none`, `triangle`, `open`, `hollow-triangle`, `diamond`, `hollow-diamond`, `circle`, `hollow-circle`, `cross`,
@@ -78,7 +74,7 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 $ tympan check figure.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
-contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.53 to 1 ('proof>press.label'; needs 4.5)
+contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.72 to 1 ('intake>proof.label'; needs 4.5)
 reading:
   row 1, left to right: Orders, Proof, Press, Dispatch
   row 2: Paper, under Press
@@ -140,7 +136,7 @@ label = "signed off by the client"
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 858 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
-contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.53 to 1 ('proof>press.label'; needs 4.5)
+contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.72 to 1 ('intake>proof.label'; needs 4.5)
 reading:
   row 1, left to right: Orders, Proof, Press, Dispatch
   row 2: Paper, under Press
@@ -184,7 +180,7 @@ label = "signed off\nby the client"
 $ tympan check figure.toml --before before.toml --format text
 figure.toml: ok, 0 error(s), 0 warning(s), canvas 770 x 281
 contrast, light: text on a fill 5.35 to 1 at the least ('intake.note'; needs 4.5), text on the paper 10.07 to 1 ('intake>proof.label'; needs 4.5)
-contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.53 to 1 ('proof>press.label'; needs 4.5)
+contrast, dark: text on a fill 6.6 to 1 at the least ('intake.note'; needs 4.5), text on the paper 11.72 to 1 ('intake>proof.label'; needs 4.5)
 reading:
   row 1, left to right: Orders, Proof, Press, Dispatch
   row 2: Paper, under Press

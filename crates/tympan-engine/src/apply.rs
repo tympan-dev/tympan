@@ -83,7 +83,19 @@ fn is_kept(before: &Report, after: &Report, target: &Key) -> bool {
     if before.ok() && !after.ok() {
         return false;
     }
-    if count_key(after.diagnostics(), target) >= count_key(before.diagnostics(), target) {
+    // Removing `key[n]` shifts later `key[k]` indices down, so count A002 as a whole.
+    let removed = if target.0 == Code::A002 {
+        let count_a002 = |r: &Report| {
+            r.diagnostics()
+                .iter()
+                .filter(|d| d.code() == Code::A002)
+                .count()
+        };
+        count_a002(after) < count_a002(before)
+    } else {
+        count_key(after.diagnostics(), target) < count_key(before.diagnostics(), target)
+    };
+    if !removed {
         return false;
     }
     score(after) < score(before)

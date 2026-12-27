@@ -179,6 +179,8 @@ struct Spoken {
     edges: BTreeSet<usize>,
     /// The steps of the later version that the earlier one has not.
     steps: BTreeSet<usize>,
+    /// Key entries touched by the source changes.
+    keys: BTreeSet<usize>,
     title: bool,
 }
 
@@ -227,8 +229,20 @@ impl Spoken {
             .collect();
         let kept: BTreeSet<usize> = matched_steps(old, new).into_values().collect();
         let steps = new.sequence().map_or(0, |s| s.steps.len());
+        let keys = (0..new.key.len())
+            .filter(|&k| {
+                let path = format!("key[{k}]");
+                source.iter().any(|c| {
+                    c.path == path
+                        || c.path
+                            .strip_prefix(&path)
+                            .is_some_and(|rest| rest.starts_with('.'))
+                })
+            })
+            .collect();
         Spoken {
             steps: (0..steps).filter(|j| !kept.contains(j)).collect(),
+            keys,
             boxes,
             edges,
             title: source.iter().any(|c| c.path == "figure.title"),
@@ -248,6 +262,7 @@ impl Spoken {
             | ItemRef::EndLabel(n, _)
             | ItemRef::EdgeMark(n) => self.edges.contains(n),
             ItemRef::Step(n) => self.steps.contains(n),
+            ItemRef::Key(n, _) => self.keys.contains(n),
             ItemRef::Sequence => false,
         }
     }
@@ -505,7 +520,8 @@ impl Comparer<'_> {
             | ItemRef::BoxLabel(_)
             | ItemRef::BoxNote(_)
             | ItemRef::Row(..)
-            | ItemRef::Sequence => Thing::Item(item.clone()),
+            | ItemRef::Sequence
+            | ItemRef::Key(..) => Thing::Item(item.clone()),
             ItemRef::Step(n) => self.steps.get(n).map_or_else(
                 || Thing::Gone(item.clone()),
                 |&j| Thing::Item(ItemRef::Step(j)),
@@ -545,6 +561,7 @@ impl Comparer<'_> {
                 | ItemRef::EdgeLabel(_)
                 | ItemRef::EndLabel(..)
                 | ItemRef::Step(_)
+                | ItemRef::Key(..)
                 | ItemRef::Sequence => self.spoken.of(item),
             };
         }

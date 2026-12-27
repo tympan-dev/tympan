@@ -10,7 +10,7 @@ use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Drawing, Op, OpKind};
 use tympan_model::figure::{BoxDecl, Figure};
 use tympan_model::geom::Point;
-use tympan_model::id::{ItemRef, Name};
+use tympan_model::id::{ItemRef, KeyPart, Name};
 use tympan_model::kit::{BoxStyle, Kit};
 use tympan_model::outline::{BoxShape, Edge};
 use tympan_model::placed::Placed;
@@ -49,9 +49,16 @@ pub fn dressed(figure: &Figure, kit: &Kit, placed: Placed) -> Placed {
                 ref dash,
                 ..
             } = op.kind
-                && let Some(ItemRef::Box(name)) = placed.items().get(op.item)
             {
-                let shape = named(figure, kit, name);
+                let shape = match placed.items().get(op.item) {
+                    Some(ItemRef::Box(name)) => named(figure, kit, name),
+                    Some(ItemRef::Key(n, KeyPart::Swatch)) => figure
+                        .key
+                        .get(*n)
+                        .and_then(|k| k.shape.as_ref())
+                        .map_or(BoxShape::Rectangle, |s| s.value),
+                    _ => BoxShape::Rectangle,
+                };
                 if shape != BoxShape::Rectangle {
                     op.kind = OpKind::Outline {
                         rect,

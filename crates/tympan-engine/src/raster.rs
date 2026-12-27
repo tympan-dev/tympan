@@ -589,6 +589,8 @@ fn named(figure: &Figure, item: &ItemRef) -> String {
             "the arrowhead of '{}'",
             figure.report_id(&ItemRef::Edge(*n))
         ),
+        ItemRef::Key(n, tympan_model::id::KeyPart::Swatch) => format!("key[{n}]"),
+        ItemRef::Key(n, tympan_model::id::KeyPart::Label) => format!("the label of key[{n}]"),
     }
 }
 
@@ -625,6 +627,13 @@ fn subject(figure: &Figure, item: &ItemRef) -> Option<tympan_model::diag::Subjec
         | ItemRef::EdgeLabel(n)
         | ItemRef::EndLabel(n, _)
         | ItemRef::EdgeMark(n) => (figure.edge_path(*n), figure.edges.get(*n)?.span),
+        ItemRef::Key(n, tympan_model::id::KeyPart::Swatch) => {
+            (format!("key[{n}]"), figure.key.get(*n)?.span)
+        }
+        ItemRef::Key(n, tympan_model::id::KeyPart::Label) => {
+            let label = &figure.key.get(*n)?.label;
+            (label.path.clone(), label.span)
+        }
     };
     Some(figure.subject(Some(item), &path, span))
 }

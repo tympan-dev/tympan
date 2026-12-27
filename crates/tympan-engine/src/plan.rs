@@ -14,10 +14,10 @@ use tympan_kit::font_digest;
 use tympan_model::border::Broken;
 use tympan_model::diag::{Bounds, Code, Diagnostic, KitInfo, Units};
 use tympan_model::drawing::{Op, OpKind};
-use tympan_model::figure::{Align, BoxDecl, Figure, Heading};
+use tympan_model::figure::{Align, BoxDecl, EdgeColor, Figure, Heading};
 use tympan_model::geom::{PathCommand, Point};
 use tympan_model::head::HeadKind;
-use tympan_model::id::{ItemRef, Name, RowPart};
+use tympan_model::id::{ItemRef, KeyPart, Name, RowPart};
 use tympan_model::kit::{ColorRole, Kit, Rgb8, Stroke};
 use tympan_model::outline::BoxShape;
 use tympan_model::placed::Placed;
@@ -225,6 +225,72 @@ impl Builder<'_> {
                 self.symbol(op, name, *origin)?;
                 Some(1)
             }
+            (
+                OpKind::Rect {
+                    rect,
+                    radius,
+                    fill,
+                    stroke,
+                    dash,
+                },
+                ItemRef::Key(n, KeyPart::Swatch),
+            ) => {
+                let least = width(*rect).min(height(*rect));
+                let radius = (*radius).min(least >> 1).max(0);
+                let shape = (BoxShape::Rectangle, Some(Units(radius)), None);
+                self.key_box(*n, *rect, shape, *fill, (*stroke, dash.as_ref()))?;
+                Some(1)
+            }
+            (
+                OpKind::Outline {
+                    rect,
+                    shape,
+                    fill,
+                    stroke,
+                    dash,
+                    ..
+                },
+                ItemRef::Key(n, KeyPart::Swatch),
+            ) => {
+                let svg = self.art(std::slice::from_ref(op), *rect, 0)?;
+                let shape = (*shape, None, Some(svg));
+                self.key_box(*n, *rect, shape, Some(*fill), (*stroke, dash.as_ref()))?;
+                Some(1)
+            }
+            (
+                OpKind::Rule {
+                    from,
+                    to,
+                    width,
+                    color,
+                    dash,
+                    ..
+                },
+                ItemRef::Key(n, KeyPart::Swatch),
+            ) => {
+                let decl = self.figure.key.get(*n)?;
+                let line = Line {
+                    step: self.next(),
+                    reveal: None,
+                    id: format!("key[{n}]"),
+                    positional: false,
+                    from: None,
+                    to: None,
+                    points: vec![at(*from), at(*to)],
+                    legs: way(*from, *to)?.to_owned(),
+                    corner: Units(0),
+                    color: self.color(decl.color.as_ref(), |role| role.line == *color),
+                    stroke: Pen {
+                        color: hex_color(*color),
+                        width: Units(*width),
+                        dash: dash.map(|d| [Units(d.on), Units(d.off)]),
+                    },
+                    shared: Vec::new(),
+                    text: Vec::new(),
+                };
+                self.steps.push(Step::Line(Box::new(line)));
+                Some(1)
+            }
             (OpKind::Route { .. }, ItemRef::Edge(number)) => self.line(op, rest, *number),
             (OpKind::Glyphs { .. }, _) => self.text(item, &what, rest),
             (
@@ -314,6 +380,38 @@ impl Builder<'_> {
         } else {
             Step::Box(frame)
         });
+        Some(())
+    }
+
+    fn key_box(
+        &mut self,
+        index: usize,
+        rect: Rect,
+        (shape, radius, svg): (BoxShape, Option<Units>, Option<String>),
+        fill: Option<Rgb8>,
+        (stroke, dash): (Option<Stroke<Rgb8>>, Option<&Broken>),
+    ) -> Option<()> {
+        let decl = self.figure.key.get(index)?;
+        let color = self.color(decl.color.as_ref(), |role| {
+            fill.is_none_or(|fill| fill == role.fill)
+                && stroke.is_none_or(|stroke| stroke.color == role.line)
+        });
+        let frame = Frame {
+            step: self.next(),
+            reveal: None,
+            id: format!("key[{index}]"),
+            parent: None,
+            shape: shape.name(),
+            place: place(rect, None),
+            radius,
+            color,
+            fill: fill.map(hex_color),
+            border: stroke.map(|stroke| border(stroke, dash)),
+            heading: None,
+            svg,
+            text: Vec::new(),
+        };
+        self.steps.push(Step::Box(frame));
         Some(())
     }
 
@@ -531,18 +629,31 @@ impl Builder<'_> {
         let first = (*whole.first()?, *whole.get(1)?);
         let from = self.end((&decl.from.value, decl.row(false)), first, from)?;
         let to = self.end((&decl.to.value, decl.row(true)), last, to)?;
-        let entered = self.figure.box_named(&decl.to.value);
-        let named = decl
-            .color
-            .as_ref()
-            .or_else(|| entered.and_then(|b| b.color.as_ref()));
+        let named = decl.color.as_ref().or_else(|| {
+            let mode = self
+                .figure
+                .edge_color
+                .as_ref()
+                .map_or(EdgeColor::Neutral, |c| c.value);
+            match mode {
+                EdgeColor::Neutral => None,
+                EdgeColor::Target => self
+                    .figure
+                    .box_named(&decl.to.value)
+                    .and_then(|b| b.color.as_ref()),
+                EdgeColor::Source => self
+                    .figure
+                    .box_named(&decl.from.value)
+                    .and_then(|b| b.color.as_ref()),
+            }
+        });
         let line = Line {
             step: self.next(),
             reveal: None,
             id: self.figure.report_id(&ItemRef::Edge(number)),
             positional: self.figure.edge_id(number).is_some_and(|id| id.positional),
-            from,
-            to,
+            from: Some(from),
+            to: Some(to),
             points: whole.iter().map(|&p| at(p)).collect(),
             legs: legs.concat(),
             corner: Units(*radius),
@@ -756,12 +867,16 @@ impl Builder<'_> {
                 };
                 Some((&label.as_ref()?.value, kind, Some(step)))
             }
+            ItemRef::Key(n, KeyPart::Label) => {
+                Some((&self.figure.key.get(*n)?.label.value, "note", None))
+            }
             ItemRef::Box(_)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)
             | ItemRef::Chart(..)
             | ItemRef::Step(_)
-            | ItemRef::Sequence => None,
+            | ItemRef::Sequence
+            | ItemRef::Key(_, KeyPart::Swatch) => None,
         }
     }
 
@@ -818,12 +933,14 @@ impl Builder<'_> {
             ItemRef::EdgeLabel(n) => of_line(n, "label"),
             ItemRef::EndLabel(n, false) => of_line(n, "from_label"),
             ItemRef::EndLabel(n, true) => of_line(n, "to_label"),
+            ItemRef::Key(_, KeyPart::Label) => Some(("label", "start", None)),
             ItemRef::Box(_)
             | ItemRef::Edge(_)
             | ItemRef::EdgeMark(_)
             | ItemRef::Chart(..)
             | ItemRef::Step(_)
-            | ItemRef::Sequence => None,
+            | ItemRef::Sequence
+            | ItemRef::Key(_, KeyPart::Swatch) => None,
         }
     }
 
@@ -1189,8 +1306,14 @@ fn must_know(steps: &[Step]) -> MustKnow {
                 all.shape.insert(frame.shape);
             }
             Step::Line(line) => {
-                let heads = [&line.from.head, &line.to.head];
-                all.head.extend(heads.into_iter().flatten().map(|h| h.kind));
+                let heads = [line.from.as_ref(), line.to.as_ref()];
+                all.head.extend(
+                    heads
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|e| e.head.as_ref())
+                        .map(|h| h.kind),
+                );
             }
             Step::Text(_) | Step::Table(_) | Step::Symbol(_) => {}
         }

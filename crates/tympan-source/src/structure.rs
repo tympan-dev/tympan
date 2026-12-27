@@ -9,10 +9,12 @@ use tympan_model::chart::Kind;
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{
-    AllowDecl, EdgeDecl, Figure, FigureError, FigureParts, Grid, Lane, StatedColor, Target,
-    WarningAllow,
+    AllowDecl, EdgeDecl, Figure, FigureError, FigureParts, Grid, KeyDecl, Lane, StatedColor,
+    Target, WarningAllow,
 };
 use tympan_model::id::{Name, edge_ids};
+use tympan_model::near;
+use tympan_model::outline::BoxShape;
 use tympan_model::span::{LineIndex, Located, Span};
 
 use crate::areas::{self, Picture};
@@ -134,17 +136,18 @@ pub(crate) fn figure(
     if let Some(node) = section("chart") {
         return chart_figure(sink, parts, root, node, data);
     }
-    let [box_count, edge_count, allow_count] =
-        ["box", "edge", "allow"].map(|key| count(section(key).as_ref()));
+    let [box_count, edge_count, key_count, allow_count] =
+        ["box", "edge", "key", "allow"].map(|key| count(section(key).as_ref()));
     let items = box_count
         .saturating_add(edge_count)
+        .saturating_add(key_count)
         .saturating_add(allow_count);
     if items > MAX_ITEMS {
         sink.whole_file(
             Code::S016,
             format!(
-                "The figure has {box_count} boxes, {edge_count} edges and {allow_count} \
-                 exceptions; at most {MAX_ITEMS} items are accepted."
+                "The figure has {box_count} boxes, {edge_count} edges, {key_count} key entries \
+                 and {allow_count} exceptions; at most {MAX_ITEMS} items are accepted."
             ),
         );
         return Err(sink.finish());
@@ -152,7 +155,7 @@ pub(crate) fn figure(
     let whole = Table::new(root.get_ref(), String::new(), None, Span::default());
     whole.known_keys(
         &mut sink,
-        &["figure", "box", "edge", "allow", "colors"],
+        &["figure", "box", "edge", "key", "allow", "colors"],
         |_, _| None,
     );
     parts.colors = colors(&mut sink, section("colors"));
@@ -224,6 +227,7 @@ pub(crate) fn figure(
             parts.alt = table.string(&mut sink, "alt");
             parts.kit = table.string(&mut sink, "kit");
             parts.theme = table.string(&mut sink, "theme");
+            parts.edge_color = boxes::edge_color(&mut sink, &table);
             parts.math = crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
             let picture = table
                 .require(&mut sink, "areas", "the grid, one line of box ids per row")
@@ -368,6 +372,16 @@ pub(crate) fn figure(
         .enumerate()
         .map(|(n, id)| (id.text.clone(), n))
         .collect();
+    for (n, table, span) in section("key")
+        .map(|node| tables(&mut sink, "key", node))
+        .unwrap_or_default()
+    {
+        let path = format!("key[{n}]");
+        let table = Table::new(table, path.clone(), Some(path), span);
+        if let Some(entry) = key_entry(&mut sink, &table, span) {
+            parts.key.push(entry);
+        }
+    }
     for (n, table, span) in section("allow")
         .map(|node| tables(&mut sink, "allow", node))
         .unwrap_or_default()
@@ -380,6 +394,117 @@ pub(crate) fn figure(
     }
 
     check(sink, parts, &numbers, &places, hidden, no_boxes, revealed)
+}
+
+/// One `[[key]]` table: a label and at least one of `color`, `style`, `border` or `shape`.
+fn key_entry(sink: &mut Sink, table: &Table<'_, '_>, span: Span) -> Option<KeyDecl> {
+    table.known_keys(
+        sink,
+        &["label", "color", "style", "border", "shape"],
+        |_, _| None,
+    );
+    let label = table
+        .require(sink, "label", "what this key entry stands for")
+        .and_then(|field| {
+            let text = table.text(sink, &field)?;
+            if text.trim().is_empty() {
+                table.error(sink, Code::S013, &field, || {
+                    format!("{} must not be empty.", field.path)
+                });
+                return None;
+            }
+            Some(Located::new(text.to_owned(), field.node.span, field.path))
+        });
+    let color = table.color(sink);
+    let style = table.optional_name(sink, "style");
+    let border = table.optional_name(sink, "border");
+    let shape = table.optional_name(sink, "shape").and_then(|name| {
+        let field = table.get("shape")?;
+        let value = name.value.as_str();
+        match BoxShape::from_name(value) {
+            None => {
+                let names: Vec<&str> = BoxShape::names()
+                    .filter(|&n| n != BoxShape::Text.name())
+                    .collect();
+                table.error(sink, Code::S013, &field, || {
+                    let meant = BoxShape::meant_by(value)
+                        .filter(|&s| s != BoxShape::Text)
+                        .map_or_else(
+                            || near::ending(value, names.iter().copied()),
+                            |shape| near::its(value, shape.name()),
+                        );
+                    format!(
+                        "`{value}` is not a key shape: write {}{meant}",
+                        names.join(", ")
+                    )
+                });
+                None
+            }
+            Some(BoxShape::Text) => {
+                table.error(sink, Code::S013, &field, || {
+                    "`shape = \"text\"` is only words and cannot be a key swatch.".to_owned()
+                });
+                None
+            }
+            Some(shape) => Some(Located::new(shape, name.span, name.path)),
+        }
+    });
+    let stated = ["color", "style", "border", "shape"]
+        .into_iter()
+        .any(|k| table.get(k).is_some());
+    if !stated {
+        sink.error(
+            Code::S013,
+            Some(&table.path),
+            Some(&table.path),
+            span,
+            || {
+                format!(
+                    "{} needs at least one of `color`, `style`, `border` or `shape`.",
+                    table.path
+                )
+            },
+        );
+        return None;
+    }
+    if style.is_some() {
+        for conflict in ["border", "shape"] {
+            if let Some(field) = table.get(conflict) {
+                table.error(sink, Code::S013, &field, || {
+                    format!(
+                        "`{conflict}` does not go with `style` in {}: `style` draws a line \
+                         sample.",
+                        table.path
+                    )
+                });
+                return None;
+            }
+        }
+    }
+    let label = label?;
+    // A [[key]] table's span is only its header; extend it through its last key so removing the
+    // table takes the whole block cleanly.
+    let end = [
+        Some(label.span),
+        color.as_ref().map(|v| v.span),
+        style.as_ref().map(|v| v.span),
+        border.as_ref().map(|v| v.span),
+        shape.as_ref().map(|v| v.span),
+    ]
+    .into_iter()
+    .flatten()
+    .map(Span::end)
+    .max()
+    .unwrap_or_else(|| span.end());
+    let whole = Span::new(span.start(), span.end().max(end));
+    Some(KeyDecl {
+        span: whole,
+        label,
+        color,
+        style,
+        border,
+        shape,
+    })
 }
 
 /// The most entries of `[colors]`.
@@ -476,9 +601,11 @@ fn blank(source: &str, file: &str) -> Option<FigureParts> {
         alt: None,
         kit: None,
         theme: None,
+        edge_color: None,
         grid: Grid::new(blank.areas),
         boxes: Vec::new(),
         edges: Vec::new(),
+        key: Vec::new(),
         allows: Vec::new(),
         warning_allows: Vec::new(),
         target: None,
@@ -696,7 +823,7 @@ fn chart_figure(
         &mut sink,
         &["figure", "chart", "colors", "allow"],
         |key, _| {
-            matches!(key, "box" | "edge").then(|| {
+            matches!(key, "box" | "edge" | "key").then(|| {
                 ": a figure with a chart holds nothing else yet; take this out.".to_owned()
             })
         },

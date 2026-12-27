@@ -682,6 +682,35 @@ pub struct ScreenTarget {
     pub min_px: Option<Located<i32>>,
 }
 
+/// What colour an edge takes when it names none of its own.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum EdgeColor {
+    /// The kit's neutral colour (`slate` in the built-in kit).
+    #[default]
+    Neutral,
+    /// The colour of the box the edge enters (the 0.4.0 rule).
+    Target,
+    /// The colour of the box the edge leaves.
+    Source,
+}
+
+/// One `[[key]]` entry: a swatch of a colour, line style, border or shape, with its label.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct KeyDecl {
+    /// The `[[key]]` table itself; its path is `key[n]`.
+    pub span: Span,
+    /// What the entry explains.
+    pub label: Located<String>,
+    /// A kit colour role or `[colors]` name.
+    pub color: Option<Located<Name>>,
+    /// An edge style (`"solid"`, `"dashed"`, `"dotted"`, `"thick"`, or another edge style).
+    pub style: Option<Located<Name>>,
+    /// A box border (`"dashed"`, `"dotted"`, `"thick"`, or another border).
+    pub border: Option<Located<Name>>,
+    /// A box shape (any [`BoxShape`] except [`BoxShape::Text`]).
+    pub shape: Option<Located<BoxShape>>,
+}
+
 /// Everything a figure file says, before [`Figure::new`] has checked it ([source and kit RFC,
 /// "A figure"]).
 ///
@@ -700,12 +729,16 @@ pub struct FigureParts {
     pub kit: Option<Located<String>>,
     /// The kit theme.
     pub theme: Option<Located<String>>,
+    /// What colour an edge takes when it states no `color`.
+    pub edge_color: Option<Located<EdgeColor>>,
     /// The figure's grid.
     pub grid: Grid,
     /// Every box, in source order.
     pub boxes: Vec<BoxDecl>,
     /// Every edge, in source order.
     pub edges: Vec<EdgeDecl>,
+    /// The figure key entries, in source order.
+    pub key: Vec<KeyDecl>,
     /// The declared exceptions of geometry findings, in source order.
     pub allows: Vec<AllowDecl>,
     /// The declared exceptions of warnings, in source order.
@@ -790,7 +823,11 @@ impl Frames {
             | ItemRef::EdgeLabel(n)
             | ItemRef::EndLabel(n, _)
             | ItemRef::EdgeMark(n) => self.edges.get(*n).copied().unwrap_or(1),
-            ItemRef::Figure | ItemRef::Chart(..) | ItemRef::Step(_) | ItemRef::Sequence => 1,
+            ItemRef::Figure
+            | ItemRef::Chart(..)
+            | ItemRef::Step(_)
+            | ItemRef::Sequence
+            | ItemRef::Key(..) => 1,
         }
     }
 }
@@ -1053,7 +1090,8 @@ impl Figure {
             | ItemRef::BoxNote(_)
             | ItemRef::Row(..)
             | ItemRef::Chart(..)
-            | ItemRef::Sequence => item.to_string(),
+            | ItemRef::Sequence
+            | ItemRef::Key(..) => item.to_string(),
         }
     }
 

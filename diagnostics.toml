@@ -334,6 +334,11 @@ slug = "unused-allow"
 severity = "error"
 description = "An allow that excuses nothing. Remove it, or correct its code and items to the finding it is meant for. An allow is used if the drawing has a fault of its code about its items, so two allows for one fault are both used. No amounts are given. For a geometry code the checker's kernel is proved to miss no unused allow and to report none that is used; for a warning's code that is tested only. An allow for a warning is judged only for a figure with no error, against what the figure says by itself: over every theme of the kit, whatever sizes the command line asks."
 
+[A002]
+slug = "unused-key"
+severity = "error"
+description = "An entry of [[key]] matches no box or edge drawn in the figure. Remove it, or correct its color, style, border or shape to match what is drawn. A key with style matches drawn edges; any other matches drawn boxes."
+
 [W001]
 slug = "edges-cross"
 severity = "warning"

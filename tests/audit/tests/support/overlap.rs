@@ -11,7 +11,7 @@
 //!   until they first part;
 //! - so may the branches of a fork from where they leave their box: two edges that the source
 //!   gives no way of their own, alike in style and heads, to targets beyond one side of the
-//!   box, and not labelled in different colours unless the box is a diamond;
+//!   box;
 //! - so may rows that refer (`->`) to one row by one head, back from that row; lines at two
 //!   rows of a box never;
 //! - whatever an `[[allow]]` names (figures with one are left out of the smoke test).
@@ -424,6 +424,9 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                     parts.panels.push(panel);
                     continue;
                 }
+                if matches!(what, ItemRef::Key(..)) {
+                    continue;
+                }
                 let ItemRef::Box(name) = what else {
                     panic!("a frame for {what}")
                 };
@@ -456,6 +459,9 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
                 outline,
                 tips,
             } => {
+                if matches!(what, ItemRef::Key(..)) {
+                    continue;
+                }
                 let ItemRef::Box(name) = what else {
                     panic!("an outline for {what}")
                 };
@@ -1596,7 +1602,7 @@ fn shared_runs(subject: &Subject, parts: &Parts, one: &Way, other: &Way) -> Vec<
     let trunked = trunk.is_some() && trunk == b.trunk.as_ref().map(|t| &t.value);
     let leaving = a.from.value == b.from.value
         && same(one.start, other.start)
-        && (trunked || may_fork(subject, parts, a, b));
+        && (trunked || may_fork(parts, a, b));
     let head = |e: &EdgeDecl| e.to_head.as_ref().map(|h| h.value);
     let refer = a.by_row && b.by_row && a.row(true) == b.row(true) && head(a) == head(b);
     let arriving = (trunked || refer) && a.to.value == b.to.value && same(one.end, other.end);
@@ -1612,9 +1618,8 @@ fn shared_runs(subject: &Subject, parts: &Parts, one: &Way, other: &Way) -> Vec<
 }
 
 /// Whether what the source says of two edges from one box lets them be a fork: neither told its
-/// way, one style and the same heads, both targets beyond one side of the box, and not two
-/// labelled lines of different colours from a box that is no diamond.
-fn may_fork(subject: &Subject, parts: &Parts, a: &EdgeDecl, b: &EdgeDecl) -> bool {
+/// way, one style and the same heads, and both targets beyond one side of the box.
+fn may_fork(parts: &Parts, a: &EdgeDecl, b: &EdgeDecl) -> bool {
     let told = |e: &EdgeDecl| {
         e.trunk.is_some()
             || e.lane.is_some()
@@ -1629,17 +1634,6 @@ fn may_fork(subject: &Subject, parts: &Parts, a: &EdgeDecl, b: &EdgeDecl) -> boo
             e.to_head.as_ref().map(|h| h.value),
         )
     };
-    let decl = |name: &Name| subject.figure.boxes.iter().find(|d| &d.name.value == name);
-    // The kit's colour for the name a line states, else the name its target states, else the
-    // neutral one: two names of one colour are one colour.
-    let colour = |e: &EdgeDecl| {
-        let stated = e
-            .color
-            .as_ref()
-            .or_else(|| decl(&e.to.value)?.color.as_ref());
-        let role = stated.and_then(|c| subject.kit.colors.get(&c.value));
-        role.unwrap_or(&subject.kit.neutral).line
-    };
     let rect = |name: &Name| parts.boxes.iter().find(|p| p.name == name).map(|p| p.rect);
     let (Some(from), Some(one), Some(two)) =
         (rect(&a.from.value), rect(&a.to.value), rect(&b.to.value))
@@ -1651,16 +1645,7 @@ fn may_fork(subject: &Subject, parts: &Parts, a: &EdgeDecl, b: &EdgeDecl) -> boo
         || both(&|t| t.y1 <= from.y0)
         || both(&|t| t.x0 >= from.x1)
         || both(&|t| t.x1 <= from.x0);
-    let diamond = decl(&a.from.value)
-        .and_then(|d| d.style.as_ref())
-        .is_some_and(|s| s.value.as_str() == "diamond");
-    let labelled = a.label.is_some() || b.label.is_some();
-    !told(a)
-        && !told(b)
-        && a.row(false) == b.row(false)
-        && drawn(a) == drawn(b)
-        && one_side
-        && (diamond || !labelled || colour(a) == colour(b))
+    !told(a) && !told(b) && a.row(false) == b.row(false) && drawn(a) == drawn(b) && one_side
 }
 
 /// What two routes that start together cover until they first part, the bends they part by

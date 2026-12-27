@@ -46,6 +46,7 @@ label = "keeps the viable lots"
 from = "test"
 to = "plots"
 label = "replants the weak lots"
+color = "orange"
 
 [[edge]]
 from = "plots"

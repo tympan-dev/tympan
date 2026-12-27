@@ -265,7 +265,8 @@ pub struct Stem {
 /// The two paints of a route with a stem, as the stretches of each: first those in the route's
 /// own colour, then those in the stem's, to be painted over them. `stretches` are the whole
 /// route's ([`dashes`], or the route as one piece), so dashes run on across the change of
-/// colour. The route's own paint reaches `overlap` into the stem, so that no seam shows.
+/// colour. The route's own paint reaches `overlap` into the stem, so that no seam shows, without
+/// reaching into a bend behind `stem.until`.
 #[must_use]
 pub fn parted(
     points: &[Point],
@@ -275,10 +276,17 @@ pub fn parted(
 ) -> (Vec<Stretch>, Vec<Stretch>) {
     let cut = travelled(points, stem.until);
     let by = i64::from(overlap);
+    let (low_limit, high_limit) = straight_bounds(points, stretches, cut);
     let (own, shared) = if stem.at_end {
-        ((i64::MIN, cut.saturating_add(by)), (cut, i64::MAX))
+        (
+            (i64::MIN, cut.saturating_add(by).min(high_limit)),
+            (cut, i64::MAX),
+        )
     } else {
-        ((cut.saturating_sub(by), i64::MAX), (i64::MIN, cut))
+        (
+            (cut.saturating_sub(by).max(low_limit), i64::MAX),
+            (i64::MIN, cut),
+        )
     };
     let clip = |range| {
         stretches
@@ -287,6 +295,27 @@ pub fn parted(
             .collect()
     };
     (clip(own), clip(shared))
+}
+
+/// The straight stretch around `cut` that holds no bend: `own`'s overlap stays inside it so
+/// that it never pokes out behind a rounded corner painted by the stem.
+fn straight_bounds(points: &[Point], stretches: &[Stretch], cut: i64) -> (i64, i64) {
+    let mut low = i64::MIN;
+    let mut high = i64::MAX;
+    for stretch in stretches {
+        for bend in stretch.bends.iter().flatten() {
+            let enter = travelled(points, bend.enter);
+            let leave = travelled(points, bend.leave);
+            let (start, end) = (enter.min(leave), enter.max(leave));
+            if end <= cut {
+                low = low.max(end);
+            }
+            if start >= cut {
+                high = high.min(start);
+            }
+        }
+    }
+    (low, high)
 }
 
 /// How far along a route a point on one of its legs is.

@@ -13,7 +13,7 @@ use tympan_kernel::{Edge, Finding, Item, Rect, Role, Rule, Scene, geom};
 use tympan_model::diag::{Code, Diagnostic, Subject, Units};
 use tympan_model::figure::{BoxDecl, EdgeDecl, Figure, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
-use tympan_model::id::{ChartPart, ItemRef, ItemTable, Name, RowPart};
+use tympan_model::id::{ChartPart, ItemRef, ItemTable, KeyPart, Name, RowPart};
 use tympan_model::span::{Located, Span};
 
 /// The most characters of a label quoted in a message.
@@ -291,7 +291,8 @@ fn own_label(item: &ItemRef) -> ItemRef {
         | ItemRef::Row(..)
         | ItemRef::Chart(..)
         | ItemRef::Step(_)
-        | ItemRef::Sequence => item.clone(),
+        | ItemRef::Sequence
+        | ItemRef::Key(..) => item.clone(),
     }
 }
 
@@ -580,6 +581,16 @@ impl Run<'_> {
                 party.quoted = quoted(&label.value);
                 self.fixed_gap(&mut party, &decl.from.value, &decl.to.value);
                 Some(party)
+            }
+            ItemRef::Key(n, KeyPart::Swatch) => {
+                let decl = self.figure.key.get(*n)?;
+                let name = format!("key[{n}]");
+                Some(new(name.clone(), &name, decl.span))
+            }
+            ItemRef::Key(n, KeyPart::Label) => {
+                let decl = self.figure.key.get(*n)?;
+                let name = format!("the label {} of key[{n}]", quoted(&decl.label.value));
+                Some(new(name, &decl.label.path, decl.label.span))
             }
             ItemRef::EdgeLabel(n) => {
                 let label = self.figure.edges.get(*n)?.label.as_ref()?;
@@ -1398,7 +1409,8 @@ pub(crate) fn timed(figure: &Figure, item: &ItemRef) -> Option<(String, String, 
         | ItemRef::EndLabel(..)
         | ItemRef::EdgeMark(_)
         | ItemRef::Step(_)
-        | ItemRef::Sequence => return None,
+        | ItemRef::Sequence
+        | ItemRef::Key(..) => return None,
     };
     Some((found.0, found.1.clone(), found.2))
 }

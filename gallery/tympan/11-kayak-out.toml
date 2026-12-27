@@ -65,6 +65,7 @@ to = "swim"
 from = "swim"
 to = "lesson"
 label = "no"
+color = "red"
 
 [[edge]]
 from = "swim"
@@ -81,6 +82,7 @@ color = "cyan"
 from = "tide"
 to = "later"
 label = "no"
+color = "red"
 
 [[edge]]
 from = "tide"

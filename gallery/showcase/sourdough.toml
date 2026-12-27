@@ -66,6 +66,7 @@ lane = "above"
 from = "float"
 to = "hungry"
 label = "it has collapsed"
+color = "red"
 
 [[edge]]
 from = "hungry"

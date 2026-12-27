@@ -282,7 +282,8 @@ pub fn stroke_finding(
                 | ItemRef::EndLabel(..)
                 | ItemRef::EdgeMark(_)
                 | ItemRef::Step(_)
-                | ItemRef::Sequence => false,
+                | ItemRef::Sequence
+                | ItemRef::Key(..) => false,
             };
             let remedy = if moved {
                 "Change or take out its label_offset."
@@ -385,7 +386,8 @@ fn on_bars(
             | ItemRef::EndLabel(..)
             | ItemRef::EdgeMark(_)
             | ItemRef::Step(_)
-            | ItemRef::Sequence => None,
+            | ItemRef::Sequence
+            | ItemRef::Key(..) => None,
         };
         let touched = fills.iter().find(|(of, f, _)| {
             let gap = stroke::INK_GAP;

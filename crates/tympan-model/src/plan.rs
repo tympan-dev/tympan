@@ -384,10 +384,10 @@ pub struct Line {
     pub id: String,
     /// Whether another edge with the same ends could change the id.
     pub positional: bool,
-    /// Where it leaves.
-    pub from: End,
-    /// Where it arrives.
-    pub to: End,
+    /// Where it leaves; `None` for a key line sample.
+    pub from: Option<End>,
+    /// Where it arrives; `None` for a key line sample.
+    pub to: Option<End>,
     /// Its corners, from border to border.
     pub points: Vec<At>,
     /// The way each leg runs: `n`, `e`, `s` or `w`.

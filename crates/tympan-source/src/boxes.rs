@@ -7,8 +7,8 @@ use tympan_model::outline::BoxShape;
 use toml::de::DeValue;
 use tympan_model::diag::Code;
 use tympan_model::figure::{
-    Align, Alignment, BoxDecl, Container, Grid, Heading, PrintTarget, ScreenTarget, Target,
-    TrackSpec,
+    Align, Alignment, BoxDecl, Container, EdgeColor, Grid, Heading, PrintTarget, ScreenTarget,
+    Target, TrackSpec,
 };
 use tympan_model::geom::{Insets, Point};
 use tympan_model::id::Name;
@@ -29,7 +29,15 @@ const GRID_KEYS: [&str; 7] = [
     "row_gap",
     "padding",
 ];
-const FIGURE_KEYS: [&str; 6] = ["title", "alt", "kit", "theme", "target", "math"];
+const FIGURE_KEYS: [&str; 7] = [
+    "title",
+    "alt",
+    "kit",
+    "theme",
+    "target",
+    "math",
+    "edge_color",
+];
 const BOX_KEYS: [&str; 17] = [
     "label",
     "table",
@@ -61,6 +69,18 @@ pub(crate) struct Grids<'s> {
 
 pub(crate) fn figure_keys() -> Vec<&'static str> {
     FIGURE_KEYS.iter().chain(&GRID_KEYS).copied().collect()
+}
+
+/// `[figure].edge_color`: `"neutral"` (default), `"target"`, or `"source"`.
+pub(crate) fn edge_color(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<EdgeColor>> {
+    let field = table.get("edge_color")?;
+    let words = [
+        ("neutral", EdgeColor::Neutral),
+        ("target", EdgeColor::Target),
+        ("source", EdgeColor::Source),
+    ];
+    let value = table.word(sink, &field, &words)?;
+    Some(Located::new(value, field.node.span, field.path))
 }
 
 /// Expands a track list, a single size for all gaps, or nothing.

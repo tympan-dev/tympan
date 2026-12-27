@@ -2,7 +2,7 @@
 rfc: "2026-12-27-neutral-lines-and-a-key"
 title: "Neutral lines, stated edge colour, uniform forks and a figure key"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-carbon
   - fable

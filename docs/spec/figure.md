@@ -12,12 +12,12 @@ where there is one. A figure takes one of these forms:
 
 | A figure of | Top-level tables |
 |---|---|
-| boxes | `[figure]`, `[box.<id>]`, `[[edge]]`, `[[allow]]`, `[colors]` |
+| boxes | `[figure]`, `[box.<id>]`, `[[edge]]`, `[[key]]`, `[[allow]]`, `[colors]` |
 | one chart | `[figure]`, `[chart.<id>]`, `[[allow]]`, `[colors]` |
 | one sequence | `[figure]`, `[sequence]`, `[box.<id>]`, `[colors]` |
 | one timeline | `[figure]`, `[chart.<id>]` with `kind = "timeline"`, `[[allow]]`, `[colors]` |
 
-It holds at most 4096 boxes, edges and exceptions together, 16384 cells of `areas`, containers
+It holds at most 4096 boxes, edges, key entries and exceptions together, 16384 cells of `areas`, containers
 32 deep, and 4096 waypoints of `via`.
 
 ### Keys from other diagram languages
@@ -115,6 +115,7 @@ A figure of boxes has these too. A chart or a sequence takes none of them.
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `areas` | areas | required | The grid: each name a box, one line per row |
+| `edge_color` | `"neutral"`, `"target"`, `"source"` | `"neutral"` | Default colour of edges without `color`: kit neutral (`slate`), the target box's colour, or the source box's colour |
 | `columns`, `rows` | array, one `"fit"` or size per track | all `"fit"` | Track sizes |
 | `gap` | `"fit"` or size | the kit's | Every gap |
 | `column_gap`, `row_gap` | `"fit"`, size, or array of one per gap | `gap` | Gaps of one direction |
@@ -246,7 +247,7 @@ from 0, is in a finding's `path` (for a list of ends, `edge[n].to[i]` or `edge[n
 | `id` | name | `from>to` | A name of its own, not a box's (S010) |
 | `label` | string | none | Beside the line |
 | `from_label`, `to_label` | string | none | Small text next to an end |
-| `color` | colour name | that of the box it enters, else grey | The line and its label |
+| `color` | colour name | `[figure].edge_color` (default neutral `slate`) | The line and its label |
 | `style` | name of a kit edge style | `default` | `dashed`, `dotted`, `thick` |
 | `text` | name of a kit text role | `edge` | The type of its labels |
 | `from_port`, `to_port` | port | chosen | The side, and where on it |
@@ -279,6 +280,25 @@ or numbers that leave a frame with nothing new, are S030; the fix writes the lea
 hold. The report gives each frame and what first appears in it under `frames`. `tympan render
 --frames` writes each frame to a file of its own, `-o f.png` giving `f.1.png` on, the last the
 same as without it.
+
+## `[[key]]`
+
+An ordered array of legend entries on a figure of boxes (`key`, refused beside `[chart.*]` or
+`[sequence]`). Drawn as a quiet horizontal row below the grid, flush left with the margin,
+wrapping into rows within the grid's width without widening the canvas. Every entry requires
+`label` and at least one of `color`, `style`, `border` or `shape` (S013). `style` draws a short
+line sample and does not combine with `border` or `shape`; the others draw a small box swatch.
+Every entry is checked against drawn boxes (without `style`) or drawn edges (with `style`): an
+entry that matches nothing drawn is refused with A002 (`unused-key`, exit 1), offering removing
+the `[[key]]` table as a tried fix.
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `label` | string, not empty | required | What this entry explains |
+| `color` | colour name | kit neutral | Colour role or `[colors]` name |
+| `style` | `"solid"`, `"dashed"`, `"dotted"`, `"thick"`, or a kit edge style | none | Draws a line sample matching edges of this style |
+| `border` | name of a kit border (`"dashed"`, `"dotted"`, `"thick"`) | none | Draws a box swatch matching boxes with this border |
+| `shape` | any box shape except `"text"` | none | Draws a box swatch matching boxes of this shape |
 
 ## `[[allow]]`
 

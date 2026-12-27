@@ -525,6 +525,7 @@ to = "shelf"
 [[edge]]
 from = "desk"
 to = "repair"
+color = "jade"
 [[edge]]
 from = "desk"
 to = "sale"

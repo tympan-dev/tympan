@@ -375,8 +375,17 @@ pub(super) fn geometry(
         sides.level(&run, plans);
     }
     for (p, plan) in plans.iter().enumerate() {
-        if plan.way().is_some_and(|w| w.shape == Shape::Straight) && !sides.align(p, plan.hugs) {
-            unaligned.insert(p);
+        if plan.way().is_some_and(|w| w.shape == Shape::Straight) {
+            // A fork branch only stays straight when its target already stands under the stem;
+            // otherwise it turns on the distributor bar to enter the target's middle.
+            let fork_off = matches!(plan.trunk, Some(Trunk::Fork(..)))
+                && sides
+                    .at(p, false)
+                    .zip(sides.at(p, true))
+                    .is_some_and(|(a, b)| a != b);
+            if fork_off || !sides.align(p, plan.hugs) {
+                unaligned.insert(p);
+            }
         }
     }
 
@@ -499,8 +508,17 @@ pub(super) fn geometry(
             };
             let count = sides.counts.get(p).copied().unwrap_or_default();
             // A straight line has its label at the end a Z would.
-            // A branch of a fork is labelled on its drop, where it is by itself.
-            let branch = matches!(plan.trunk, Some(Trunk::Fork(..)));
+            // A branch of a fork (automatic or named trunk) is labelled on its drop, where it is
+            // by itself.
+            let named_fork = matches!(plan.trunk, Some(Trunk::Named(_)))
+                && plans
+                    .iter()
+                    .filter(|other| {
+                        other.trunk == plan.trunk && other.decl.from.value == plan.decl.from.value
+                    })
+                    .count()
+                    > 1;
+            let branch = matches!(plan.trunk, Some(Trunk::Fork(..))) || named_fork;
             let target = branch || label_end(way, count).unwrap_or(count[0] > count[1]);
             let pen = plan.pen;
             // The source is on the low side when the route leaves east or south.

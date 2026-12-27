@@ -348,7 +348,9 @@ impl Painter<'_> {
                 .filter(|s| s["draw"] == "line")
             {
                 for end in ["from", "to"] {
-                    ends.push((point(&line[end]["point"])?, sub(&line["stroke"]["width"])?));
+                    if !line[end].is_null() {
+                        ends.push((point(&line[end]["point"])?, sub(&line["stroke"]["width"])?));
+                    }
                 }
             }
             Ok::<_, String>(ends)
@@ -416,6 +418,9 @@ impl Painter<'_> {
         }
         let last = points.len() - 1;
         for (end, at) in [("from", 0), ("to", last)] {
+            if step[end].is_null() {
+                continue;
+            }
             if point(&step[end]["point"])? != points[at] {
                 return Err(format!("{end} is not where the line ends"));
             }
@@ -450,6 +455,9 @@ impl Painter<'_> {
             stem,
         })?;
         for end in ["to", "from"] {
+            if step[end].is_null() {
+                continue;
+            }
             let head = &step[end]["head"];
             if !head.is_null() {
                 head_agrees(step, head)?;
@@ -643,6 +651,9 @@ fn agrees(plan: &Value) -> Built<()> {
         if draw == "line" {
             line_agrees(step, &boxes)?;
             for end in ["from", "to"].map(|end| &step[end]) {
+                if end.is_null() {
+                    continue;
+                }
                 if let Some(name) = end["row"].as_str() {
                     // It ends in the middle of the row's side.
                     let row = rows.get(&(word(&end["id"])?, name)).ok_or("no such row")?;
@@ -652,7 +663,9 @@ fn agrees(plan: &Value) -> Built<()> {
                 }
             }
             for end in ["from", "to"] {
-                known[2].extend(step[end]["head"]["kind"].as_str());
+                if !step[end].is_null() {
+                    known[2].extend(step[end]["head"]["kind"].as_str());
+                }
             }
         }
         for text in texts(step) {
@@ -665,6 +678,7 @@ fn agrees(plan: &Value) -> Built<()> {
             let named = match role {
                 "title" => part == Some(""),
                 "heading" => part == Some(".label"),
+                "label" if draw == "text" && part == Some("") => true,
                 role => part.and_then(|p| p.strip_prefix('.')) == Some(role),
             };
             need(named, "the role", text)?;
@@ -780,6 +794,9 @@ fn line_agrees(step: &Value, boxes: &BTreeMap<&str, Rect>) -> Built<()> {
     need(step["positional"] == twin, "the kind of id", step)?;
     for end in ["from", "to"] {
         let at = &step[end];
+        if at.is_null() {
+            continue;
+        }
         let rect = boxes.get(word(&at["id"])?).ok_or("a line before its box")?;
         let (p, side) = (point(&at["point"])?, word(&at["side"])?);
         let (on, offset, length) = match side {

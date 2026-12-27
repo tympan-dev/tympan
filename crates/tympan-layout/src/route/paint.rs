@@ -278,7 +278,7 @@ fn paint_stems(ops: &mut [Op], branches: &[Branch<'_>], color: Rgb8) {
                         && other.ends.get(end) == branch.ends.get(end)
                         && other.color != branch.color
                 })
-                .map(|other| together(&points, &along(other), branch.radius))
+                .map(|other| stem_length(&points, &along(other), branch.radius))
                 .max()
                 .unwrap_or(0);
             if shared > 0
@@ -340,6 +340,53 @@ fn near_to(tip: Point, stop: Point) -> bool {
             .saturating_sub(i64::from(stop.y))
             .saturating_abs()
             <= reach
+}
+
+/// How far `a` is painted in the neutral stem colour against another branch `b` of a different
+/// colour on the same trunk: at least what they coincide on, and for a fork/join with a
+/// distributor bar, the entire bar up to `a`'s turn into its drop leg (or up to the bar for a
+/// straight drop through the junction).
+fn stem_length(a: &[Point], b: &[Point], radius: i64) -> i64 {
+    let base = together(a, b, radius);
+    if a.first() != b.first() {
+        return base;
+    }
+    let dir_len = |from: Point, to: Point| {
+        let (dx, dy) = (
+            i64::from(to.x).saturating_sub(i64::from(from.x)),
+            i64::from(to.y).saturating_sub(i64::from(from.y)),
+        );
+        (
+            (dx.signum(), dy.signum()),
+            dx.saturating_abs().saturating_add(dy.saturating_abs()),
+        )
+    };
+    let (Some(&a0), Some(&a1), Some(&b0), Some(&b1)) = (a.first(), a.get(1), b.first(), b.get(1))
+    else {
+        return base;
+    };
+    let (a_dir0, a_len0) = dir_len(a0, a1);
+    let (b_dir0, b_len0) = dir_len(b0, b1);
+    if a_dir0 != b_dir0 || a_len0 == 0 || b_len0 == 0 {
+        return base;
+    }
+    // A 3-leg fork/join branch (stem -> distributor bar -> drop): when another branch of a
+    // different colour shares the stem to the same turn (or goes straight through it), paint the
+    // whole distributor bar up to this branch's turn into its drop leg.
+    if let [_, p1, p2, p3] = a {
+        let shares_bar = (b.len() >= 3 && b1 == *p1) || (b.len() == 2 && b_len0 >= a_len0);
+        if shares_bar {
+            let (_, bar_len) = dir_len(*p1, *p2);
+            let (_, drop_len) = dir_len(*p2, *p3);
+            let turn_radius = radius.min(half(bar_len)).min(half(drop_len));
+            return base.max(sub(add(a_len0, bar_len), turn_radius).max(0));
+        }
+    }
+    // A straight drop through the junction of a fork whose other branch turns at `b1`.
+    if a.len() == 2 && b.len() >= 3 && b_len0 < a_len0 {
+        return base.max(b_len0);
+    }
+    base
 }
 
 /// How far two routes run together from their starts: to where they part, less the corner

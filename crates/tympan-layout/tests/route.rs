@@ -8,7 +8,7 @@ use tympan_layout::layout;
 use tympan_model::diag::{Code, Diagnostic, Units};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::{
-    BoxDecl, Container, EdgeDecl, FigureParts, Port, PortAt, Side, TrackSpec,
+    BoxDecl, Container, EdgeColor, EdgeDecl, FigureParts, Port, PortAt, Side, TrackSpec,
 };
 use tympan_model::geom::Point;
 use tympan_model::id::ItemRef;
@@ -264,28 +264,39 @@ fn an_edge_between_boxes_in_sibling_containers_crosses_both_borders() {
 }
 
 #[test]
-fn an_edge_takes_the_colour_of_the_box_it_enters() {
-    let mut blue = leaf("b", "ab");
-    blue.color = Some(at(name("blue"), "color"));
-    let mut parts = with(
-        &["a b c"],
-        vec![leaf("a", "ab"), blue, leaf("c", "ab")],
-        &[],
-    );
-    let mut jade = edge("b", "c");
-    jade.color = Some(at(name("jade"), "edge[2].color"));
-    parts.edges = vec![edge("a", "b"), edge("b", "a"), jade];
-    let placed = place(parts);
-    let colors: Vec<u8> = placed
-        .drawing()
-        .ops
-        .iter()
-        .filter_map(|op| match &op.kind {
-            OpKind::Route { color, .. } => Some(color.g),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(colors, [10, 0, 20]);
+fn edge_color_defaults_to_neutral_and_honours_target_and_source() {
+    let run = |mode: Option<EdgeColor>| {
+        let mut blue = leaf("b", "ab");
+        blue.color = Some(at(name("blue"), "color"));
+        let mut parts = with(
+            &["a b c"],
+            vec![leaf("a", "ab"), blue, leaf("c", "ab")],
+            &[],
+        );
+        parts.edge_color = mode.map(|m| at(m, "figure.edge_color"));
+        let mut jade = edge("b", "c");
+        jade.color = Some(at(name("jade"), "edge[2].color"));
+        parts.edges = vec![edge("a", "b"), edge("b", "a"), jade];
+        let placed = place(parts);
+        let colors: Vec<u8> = placed
+            .drawing()
+            .ops
+            .iter()
+            .filter_map(|op| match &op.kind {
+                OpKind::Route { color, .. } => Some(color.g),
+                _ => None,
+            })
+            .collect();
+        (colors, placed)
+    };
+    // Default is neutral (g=0); explicit color on edge[2] (jade, g=20) always wins.
+    let (neutral, placed) = run(None);
+    assert_eq!(neutral, [0, 0, 20]);
+    assert_eq!(run(Some(EdgeColor::Neutral)).0, [0, 0, 20]);
+    // Target mode: a->b takes b's blue (10), b->a takes a's neutral (0), b->c keeps jade (20).
+    assert_eq!(run(Some(EdgeColor::Target)).0, [10, 0, 20]);
+    // Source mode: a->b takes a's neutral (0), b->a takes b's blue (10), b->c keeps jade (20).
+    assert_eq!(run(Some(EdgeColor::Source)).0, [0, 10, 20]);
     // There and back again: two level lines, apart.
     let routes = routes(&placed);
     assert_eq!(routes[0][0].1, routes[0][1].1);

@@ -22,6 +22,7 @@ pub mod findings;
 pub mod fixes;
 mod frames;
 mod gaps;
+mod keys;
 pub mod kitcheck;
 mod kits;
 mod legible;

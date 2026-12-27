@@ -20,6 +20,13 @@
         "$ref": "#/$defs/edge"
       }
     },
+    "key": {
+      "type": "array",
+      "description": "Legend entries for diagrams of boxes, checked against what is drawn",
+      "items": {
+        "$ref": "#/$defs/key"
+      }
+    },
     "allow": {
       "type": "array",
       "items": {
@@ -106,6 +113,14 @@
         "math": {
           "description": "Set what stands between dollars as math",
           "type": "boolean"
+        },
+        "edge_color": {
+          "description": "Default edge colour when an edge states no color",
+          "enum": [
+            "neutral",
+            "target",
+            "source"
+          ]
         },
         "target": {
           "description": "Where the figure is shown: a printed page (width_mm and min_pt), a screen (width_px, and min_px or the kit's), or both",
@@ -439,6 +454,53 @@
       "required": [
         "from",
         "to"
+      ],
+      "additionalProperties": false
+    },
+    "key": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "What this entry explains",
+          "type": "string"
+        },
+        "color": {
+          "description": "A colour name or [colors] entry",
+          "type": "string"
+        },
+        "style": {
+          "description": "An edge style (solid, dashed, dotted, thick) for a line sample",
+          "type": "string"
+        },
+        "border": {
+          "description": "A box border (dashed, dotted, thick) for a box swatch",
+          "type": "string"
+        },
+        "shape": {
+          "description": "A box shape (any BoxShape except text) for a box swatch",
+          "enum": [
+            "rectangle",
+            "cylinder",
+            "document",
+            "hexagon",
+            "queue",
+            "diamond",
+            "pill",
+            "oval",
+            "circle",
+            "person",
+            "cloud"
+          ]
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "anyOf": [
+        { "required": ["color"] },
+        { "required": ["style"] },
+        { "required": ["border"] },
+        { "required": ["shape"] }
       ],
       "additionalProperties": false
     },
