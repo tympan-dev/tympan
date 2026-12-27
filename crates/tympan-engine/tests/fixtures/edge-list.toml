@@ -1,0 +1,15 @@
+[figure]
+areas = """
+.     well  .
+barn  house mill
+"""
+
+[box]
+well = { label = "Well" }
+barn = { label = "Barn" }
+house = { label = "House" }
+mill = { label = "Mill" }
+
+[[edge]]
+from = "well"
+to = ["barn", "house", "mill"]

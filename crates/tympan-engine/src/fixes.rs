@@ -556,6 +556,76 @@ pub fn offer_unix_time(
     }
 }
 
+/// The byte offset just past the closing `]` of an array literal, starting at `after`.
+fn array_close(source: &str, after: usize) -> Option<usize> {
+    let rest = source.get(after..)?;
+    let mut chars = rest.char_indices();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            ']' => return Some(after.saturating_add(i).saturating_add(1)),
+            '"' => {
+                while let Some((_, q)) = chars.next() {
+                    if q == '\\' {
+                        chars.next();
+                    } else if q == '"' {
+                        break;
+                    }
+                }
+            }
+            '\'' => {
+                for (_, q) in chars.by_ref() {
+                    if q == '\'' {
+                        break;
+                    }
+                }
+            }
+            '#' => {
+                for (_, q) in chars.by_ref() {
+                    if q == '\n' {
+                        break;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The byte offset at the end of the last key of `edge`'s table, outside any array literal.
+pub(crate) fn edge_end(source: &str, edge: &tympan_model::figure::EdgeDecl) -> usize {
+    let mut last = [edge.from.span, edge.to.span]
+        .into_iter()
+        .chain(edge.label.as_ref().map(|v| v.span))
+        .chain(edge.from_label.as_ref().map(|v| v.span))
+        .chain(edge.to_label.as_ref().map(|v| v.span))
+        .chain(edge.color.as_ref().map(|v| v.span))
+        .chain(edge.style.as_ref().map(|v| v.span))
+        .chain(edge.id.as_ref().map(|v| v.span))
+        .chain(edge.from_port.as_ref().map(|v| v.span))
+        .chain(edge.to_port.as_ref().map(|v| v.span))
+        .chain(edge.from_head.as_ref().map(|v| v.span))
+        .chain(edge.to_head.as_ref().map(|v| v.span))
+        .chain(edge.lane.as_ref().map(|v| v.span))
+        .chain(edge.trunk.as_ref().map(|v| v.span))
+        .chain(edge.via.as_ref().map(|v| v.span))
+        .chain(edge.reveal.as_ref().map(|v| v.span))
+        .map(Span::end)
+        .max()
+        .unwrap_or(0);
+    if edge.list_entry().is_some() {
+        let after = if edge.to.path.ends_with(']') {
+            edge.to.span.end()
+        } else {
+            edge.from.span.end()
+        };
+        if let Some(close) = array_close(source, after) {
+            last = last.max(close);
+        }
+    }
+    last
+}
+
 /// The edit that takes out the key `path` gives at `stated`, when it has its own line or pair.
 pub(crate) fn unassign(source: &str, path: &str, stated: Span) -> Option<Edit> {
     let trial = Trial {
@@ -901,36 +971,72 @@ fn knobs(figure: &Figure) -> Vec<Knob> {
     }
     for (n, edge) in figure.edges.iter().enumerate() {
         let owner = Owner::Edge(n);
-        knob(&mut out, edge.from_port.as_ref(), &owner, |&p| {
-            Kind::Port(p)
-        });
-        knob(&mut out, edge.to_port.as_ref(), &owner, |&p| Kind::Port(p));
-        knob(&mut out, edge.lane.as_ref(), &owner, |&l| Kind::Lane(l));
-        knob(&mut out, edge.via.as_ref(), &owner, |v| {
-            Kind::Via(v.clone())
-        });
-        knob(&mut out, edge.label_at.as_ref(), &owner, |n| {
-            Kind::LabelAt(n.get())
-        });
-        knob(&mut out, edge.label_offset.as_ref(), &owner, |&p| {
-            Kind::Nudge(p)
-        });
+        let push_once = |out: &mut Vec<Knob>, span: Span| out.iter().all(|k| k.span != span);
+        if let Some(p) = edge.from_port.as_ref()
+            && push_once(&mut out, p.span)
+        {
+            knob(&mut out, Some(p), &owner, |&p| Kind::Port(p));
+        }
+        if let Some(p) = edge.to_port.as_ref()
+            && push_once(&mut out, p.span)
+        {
+            knob(&mut out, Some(p), &owner, |&p| Kind::Port(p));
+        }
+        if let Some(l) = edge.lane.as_ref()
+            && push_once(&mut out, l.span)
+        {
+            knob(&mut out, Some(l), &owner, |&l| Kind::Lane(l));
+        }
+        if let Some(via) = edge.via.as_ref()
+            && push_once(&mut out, via.span)
+        {
+            knob(&mut out, Some(via), &owner, |v| Kind::Via(v.clone()));
+        }
+        if let Some(label_at) = edge.label_at.as_ref()
+            && push_once(&mut out, label_at.span)
+        {
+            knob(&mut out, Some(label_at), &owner, |n| Kind::LabelAt(n.get()));
+        }
+        if let Some(label_offset) = edge.label_offset.as_ref()
+            && push_once(&mut out, label_offset.span)
+        {
+            knob(&mut out, Some(label_offset), &owner, |&p| Kind::Nudge(p));
+        }
     }
     out.sort_by_key(|k| k.span);
     out
 }
 
 /// The boxes and edges a diagnostic is about, by its subjects' paths.
-fn about(diagnostic: &Diagnostic) -> (BTreeSet<&str>, BTreeSet<usize>) {
+fn about<'a>(figure: &Figure, diagnostic: &'a Diagnostic) -> (BTreeSet<&'a str>, BTreeSet<usize>) {
     let (mut boxes, mut edges) = (BTreeSet::new(), BTreeSet::new());
     for path in diagnostic.subjects.iter().filter_map(|s| s.path.as_deref()) {
         if let Some(rest) = path.strip_prefix("box.") {
             boxes.insert(rest.split('.').next().unwrap_or(rest));
         }
         if let Some(rest) = path.strip_prefix("edge[")
-            && let Some(n) = rest.split(']').next().and_then(|n| n.parse().ok())
+            && let Some((table_num, after)) = rest.split_once(']')
         {
-            edges.insert(n);
+            let table = format!("edge[{table_num}]");
+            let mut matched = false;
+            if after.starts_with(".to[") || after.starts_with(".from[") {
+                for (i, edge) in figure.edges.iter().enumerate() {
+                    if edge.list_entry() == Some(path) {
+                        edges.insert(i);
+                        matched = true;
+                    }
+                }
+            } else {
+                for (i, edge) in figure.edges.iter().enumerate() {
+                    if edge.table_path() == Some(table.as_str()) {
+                        edges.insert(i);
+                        matched = true;
+                    }
+                }
+            }
+            if !matched && let Ok(n) = table_num.parse::<usize>() {
+                edges.insert(n);
+            }
         }
     }
     (boxes, edges)
@@ -945,7 +1051,7 @@ fn bears(figure: &Figure, knob: &Knob, diagnostic: &Diagnostic) -> u8 {
     if named {
         return 3;
     }
-    let (boxes, edges) = about(diagnostic);
+    let (boxes, edges) = about(figure, diagnostic);
     let ends = |n: usize, name: &Name| {
         figure
             .edges
@@ -955,7 +1061,22 @@ fn bears(figure: &Figure, knob: &Knob, diagnostic: &Diagnostic) -> u8 {
     let on = match &knob.owner {
         Owner::Grid(_) => return 1,
         Owner::Box(name) => boxes.contains(name.as_str()) || edges.iter().any(|&n| ends(n, name)),
-        Owner::Edge(n) => edges.contains(n),
+        Owner::Edge(n) => {
+            edges.contains(n)
+                || figure
+                    .edges
+                    .get(*n)
+                    .and_then(tympan_model::figure::EdgeDecl::table_path)
+                    .is_some_and(|table| {
+                        edges.iter().any(|&m| {
+                            figure
+                                .edges
+                                .get(m)
+                                .and_then(tympan_model::figure::EdgeDecl::table_path)
+                                == Some(table)
+                        })
+                    })
+        }
     };
     if on { 2 } else { 0 }
 }
@@ -984,12 +1105,23 @@ fn centred(
     for diagnostic in found.iter_mut().filter(|d| d.code() == Code::G017) {
         // The subject is the edge's `from` or `to`, whichever end misses.
         let Some((n, end)) = diagnostic.subjects.iter().find_map(|s| {
-            let (edge, end) = s.path.as_deref()?.strip_prefix("edge[")?.split_once("].")?;
-            Some((edge.parse::<usize>().ok()?, end.to_owned()))
+            let path = s.path.as_deref()?;
+            figure.edges.iter().enumerate().find_map(|(i, edge)| {
+                if edge.from.path == path {
+                    Some((i, "from"))
+                } else if edge.to.path == path {
+                    Some((i, "to"))
+                } else {
+                    None
+                }
+            })
         }) else {
             continue;
         };
         let Some(edge) = figure.edges.get(n) else {
+            continue;
+        };
+        let Some(table) = edge.table_path() else {
             continue;
         };
         let port = if end == "from" {
@@ -997,20 +1129,8 @@ fn centred(
         } else {
             edge.to_port.as_ref()
         };
-        let path = format!("edge[{n}].{end}_port");
-        let last = [edge.from.span, edge.to.span]
-            .into_iter()
-            .chain(edge.label.as_ref().map(|v| v.span))
-            .chain(edge.from_label.as_ref().map(|v| v.span))
-            .chain(edge.to_label.as_ref().map(|v| v.span))
-            .chain(edge.color.as_ref().map(|v| v.span))
-            .chain(edge.style.as_ref().map(|v| v.span))
-            .chain(edge.id.as_ref().map(|v| v.span))
-            .chain(edge.from_port.as_ref().map(|v| v.span))
-            .chain(edge.to_port.as_ref().map(|v| v.span))
-            .map(Span::end)
-            .max()
-            .unwrap_or(0);
+        let path = format!("{table}.{end}_port");
+        let last = edge_end(source, edge);
         // The side the message names, then the others.
         let mut values: Vec<String> = diagnostic
             .message
@@ -1495,34 +1615,19 @@ fn additions(trial: &Trial<'_>, figure: &Figure, group: &[&Diagnostic]) -> Vec<V
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     for diagnostic in group.iter().filter(|d| routed.contains(&d.code())) {
-        let (_, edges) = about(diagnostic);
+        let (_, edges) = about(figure, diagnostic);
         for n in edges {
-            if !seen.insert(n) {
-                continue;
-            }
             let Some(edge) = figure.edges.get(n).filter(|edge| !edge.by_row) else {
                 continue;
             };
-            let spans = [
-                Some(edge.from.span),
-                Some(edge.to.span),
-                edge.label.as_ref().map(|v| v.span),
-                edge.from_label.as_ref().map(|v| v.span),
-                edge.to_label.as_ref().map(|v| v.span),
-                edge.color.as_ref().map(|v| v.span),
-                edge.style.as_ref().map(|v| v.span),
-                edge.id.as_ref().map(|v| v.span),
-                edge.from_port.as_ref().map(|v| v.span),
-                edge.to_port.as_ref().map(|v| v.span),
-            ];
-            let last = spans
-                .into_iter()
-                .flatten()
-                .map(Span::end)
-                .max()
-                .unwrap_or(0);
-            let add =
-                |key: &str, value: String| trial.add(&format!("edge[{n}].{key}"), last, value);
+            let table = edge
+                .table_path()
+                .map_or_else(|| format!("edge[{n}]"), str::to_owned);
+            if !seen.insert(table.clone()) {
+                continue;
+            }
+            let last = edge_end(trial.source, edge);
+            let add = |key: &str, value: String| trial.add(&format!("{table}.{key}"), last, value);
             let labelled = edge.label.is_some() && edge.label_at.is_none();
             if labelled && matches!(diagnostic.code(), Code::G005 | Code::G008) {
                 out.extend(
@@ -1582,7 +1687,7 @@ fn unbundled(trial: &mut Trial<'_>, figure: &Figure, group: &[&Diagnostic]) -> O
     let trunks: BTreeSet<&Name> = group
         .iter()
         .filter(|d| routed.contains(&d.code()))
-        .flat_map(|d| about(d).1)
+        .flat_map(|d| about(figure, d).1)
         .filter_map(|n| figure.edges.get(n)?.trunk.as_ref())
         .map(|trunk| &trunk.value)
         .collect();
@@ -1590,8 +1695,9 @@ fn unbundled(trial: &mut Trial<'_>, figure: &Figure, group: &[&Diagnostic]) -> O
         return None;
     }
     let mut edits = Vec::new();
+    let mut seen_trunks = BTreeSet::new();
     for trunk in figure.edges.iter().filter_map(|edge| edge.trunk.as_ref()) {
-        if trunks.contains(&trunk.value) {
+        if trunks.contains(&trunk.value) && seen_trunks.insert(trunk.span) {
             let removal = trial.remove(&trunk.path, trunk.span);
             edits.push(removal.or_else(|| trial.remove_after(&trunk.path, trunk.span))?);
         }

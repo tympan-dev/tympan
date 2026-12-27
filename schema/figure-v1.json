@@ -315,12 +315,26 @@
           "type": "string"
         },
         "from": {
-          "description": "The box the edge leaves, or a row of it as box.row",
-          "type": "string"
+          "description": "The box the edge leaves, a row of it as box.row, or an array of box ids (not with an array in to)",
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
         },
         "to": {
-          "description": "The box the edge enters, or a row of it as box.row",
-          "type": "string"
+          "description": "The box the edge enters, a row of it as box.row, or an array of box ids (not with an array in from)",
+          "type": [
+            "string",
+            "array"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
         },
         "label": {
           "type": "string"

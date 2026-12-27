@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 
+use toml::de::DeTable;
 use tympan_model::diag::Code;
 use tympan_model::figure::{
     AllowDecl, AllowedRule, BoxDecl, EdgeDecl, Fraction, Lane, Port, PortAt, Side, WarningAllow,
@@ -15,8 +16,9 @@ use tympan_model::span::{Located, Span};
 use crate::MAX_ITEMS;
 use crate::boxes::{located_point, point};
 use crate::chart::named_in_a_chart;
+use crate::inside::Repair;
 use crate::number;
-use crate::read::{Field, Table};
+use crate::read::{Field, Table, entries, span_of};
 use crate::sink::{Sink, quote};
 
 const EDGE_KEYS: [&str; 19] = [
@@ -198,41 +200,168 @@ pub(crate) fn head(text: &str) -> Option<Option<HeadKind>> {
     }
 }
 
-/// One `[[edge]]`. `None` when an end is missing or is not a name.
-pub(crate) fn edge(
+/// One end of an edge: a box id, optionally with a row of its table.
+type End = (Located<Name>, Option<Located<String>>);
+
+/// What `from` or `to` read as: a single box (or row), or an array of box ids.
+enum Ends {
+    One(End),
+    Many(Vec<Located<Name>>),
+}
+
+fn read_end(
     sink: &mut Sink,
     table: &Table<'_, '_>,
+    field: &Field<'_, '_>,
     bad: &std::collections::BTreeSet<String>,
-    budget: &mut usize,
-) -> Option<EdgeDecl> {
-    table.known_keys(sink, &EDGE_KEYS, |key, value| {
-        crate::foreign::Place::Edge.hint(key, value)
-    });
-    let mut end = |key: &str, what: &str| {
-        let field = table.require(sink, key, what)?;
+    edge_budget: &mut usize,
+) -> Option<Ends> {
+    if let Some(text) = field.node.value.as_str() {
         // A box whose id is not a name has been reported at its table.
-        if field.node.value.as_str().is_some_and(|t| bad.contains(t)) {
+        if bad.contains(text) {
             return None;
         }
         // `box.row`: whether the row is there is known once every box is read.
-        if let Some((owner, row)) = field.node.value.as_str().and_then(|t| t.split_once('.'))
+        if let Some((owner, row)) = text.split_once('.')
             && let Some(owner) = Name::new(owner)
         {
             if bad.contains(owner.as_str()) {
                 return None;
             }
             let row = Located::new(row.to_owned(), field.node.span, field.path.clone());
-            return Some((Located::new(owner, field.node.span, field.path), Some(row)));
+            return Some(Ends::One((
+                Located::new(owner, field.node.span, field.path.clone()),
+                Some(row),
+            )));
         }
-        table.name(sink, &field).map(|name| (name, None))
-    };
-    let from = end(
-        "from",
-        "the box the edge leaves, or a row of it as `box.row`",
+        return table.name(sink, field).map(|name| Ends::One((name, None)));
+    }
+    if field.node.value.as_array().is_some() {
+        let elements = table.array(sink, field, "an array of box ids")?;
+        if elements.is_empty() {
+            table.error(sink, Code::S013, field, || {
+                format!("{} is empty; give at least one box id.", field.path)
+            });
+            return None;
+        }
+        if elements.len() > *edge_budget {
+            table.error(sink, Code::S016, field, || {
+                format!(
+                    "The figure has more than {MAX_ITEMS} boxes, edges and exceptions together."
+                )
+            });
+            *edge_budget = 0;
+            return None;
+        }
+        *edge_budget = edge_budget.saturating_sub(elements.len());
+        let mut names = Vec::with_capacity(elements.len());
+        for element in &elements {
+            let Some(text) = table.text(sink, element) else {
+                continue;
+            };
+            if bad.contains(text) {
+                continue;
+            }
+            if let Some((owner, _)) = text.split_once('.')
+                && Name::new(owner).is_some()
+            {
+                table.error(sink, Code::S013, element, || {
+                    format!(
+                        "{} = {} names a row of a table; a list of ends takes box ids only. \
+                         Write a separate [[edge]] for a row.",
+                        element.path,
+                        quote(text)
+                    )
+                });
+                continue;
+            }
+            if let Some(name) = table.name(sink, element) {
+                names.push(name);
+            }
+        }
+        return (!names.is_empty()).then_some(Ends::Many(names));
+    }
+    table.wrong_type(
+        sink,
+        field,
+        "a box id, a row `box.row`, or an array of box ids",
     );
-    let to = end("to", "the box the edge enters, or a row of it as `box.row`");
-    let id = table.optional_name(sink, "id");
+    None
+}
+
+/// One `[[edge]]`, which expands to one [`EdgeDecl`] per entry when `from` or `to` is an array.
+/// Empty when an end is missing or cannot be read.
+pub(crate) fn edge(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    bad: &std::collections::BTreeSet<String>,
+    via_budget: &mut usize,
+    edge_budget: &mut usize,
+) -> Vec<EdgeDecl> {
+    table.known_keys(sink, &EDGE_KEYS, |key, value| {
+        crate::foreign::Place::Edge.hint(key, value)
+    });
+    let from_field = table.require(
+        sink,
+        "from",
+        "the box the edge leaves, a row of it as `box.row`, or an array of box ids",
+    );
+    let to_field = table.require(
+        sink,
+        "to",
+        "the box the edge enters, a row of it as `box.row`, or an array of box ids",
+    );
+    let from_is_array = from_field
+        .as_ref()
+        .is_some_and(|f| f.node.value.as_array().is_some());
+    let to_is_array = to_field
+        .as_ref()
+        .is_some_and(|f| f.node.value.as_array().is_some());
+    let both_arrays = from_is_array && to_is_array;
+    if both_arrays && let Some(field) = &to_field {
+        table.error(sink, Code::S013, field, || {
+            format!(
+                "{}.from and {}.to cannot both be arrays; one end of an [[edge]] must be a \
+                 single box.",
+                table.path, table.path
+            )
+        });
+    }
+    let is_list = from_is_array || to_is_array;
+    let from = (!both_arrays)
+        .then_some(from_field.as_ref())
+        .flatten()
+        .and_then(|field| read_end(sink, table, field, bad, edge_budget));
+    let to = (!both_arrays)
+        .then_some(to_field.as_ref())
+        .flatten()
+        .and_then(|field| read_end(sink, table, field, bad, edge_budget));
+    let id = if is_list {
+        if let Some(field) = table.get("id") {
+            table.error(sink, Code::S013, &field, || {
+                format!(
+                    "{} cannot be set on an edge with a list of ends; each edge is named by its \
+                     ends, or write separate [[edge]] tables.",
+                    field.path
+                )
+            });
+        }
+        None
+    } else {
+        table.optional_name(sink, "id")
+    };
     let label = table.string(sink, "label");
+    if is_list
+        && label.is_some()
+        && let Some(field) = table.get("label")
+    {
+        table.error(sink, Code::S013, &field, || {
+            format!(
+                "{} cannot be set on an edge with a list of ends; write separate [[edge]] tables.",
+                field.path
+            )
+        });
+    }
     let from_label = table.string(sink, "from_label");
     let to_label = table.string(sink, "to_label");
     let color = table.color(sink);
@@ -247,7 +376,7 @@ pub(crate) fn edge(
     let lanes = "above, below, left, right, row:<n> or column:<n> (n from 1)";
     let lane = parsed(sink, table, "lane", lane, lanes);
     let trunk = table.optional_name(sink, "trunk");
-    let via = via(sink, table, budget);
+    let via = via(sink, table, via_budget);
     let label_at = table.get("label_at").and_then(|field| {
         let leg = field.node.value.as_integer().and_then(|n| {
             usize::from_str_radix(n.as_str(), n.radix())
@@ -266,6 +395,7 @@ pub(crate) fn edge(
         Some(Located::new(leg?, field.node.span, field.path))
     });
     let label_offset = located_point(sink, table, "label_offset");
+    let reveal = table.reveal(sink);
     if table.get("label").is_none() {
         for key in ["label_at", "label_offset"] {
             if let Some(field) = table.get(key) {
@@ -275,63 +405,237 @@ pub(crate) fn edge(
             }
         }
     }
-    if let (Some((from, _)), Some((to, _)), Some(lane)) = (&from, &to, &lane)
-        && from.value == to.value
-        && matches!(lane.value, Lane::Row(_) | Lane::Column(_))
-        && let Some(field) = table.get("lane")
-    {
-        table.error(sink, Code::S014, &field, || {
-            format!(
-                "{} is the side of a self-loop, which must be above, below, left or right.",
-                field.path
-            )
-        });
-    }
-    let (from, from_row) = from?;
-    let (to, to_row) = to?;
-    for (row, port, key) in [
-        (&from_row, &from_port, "from_port"),
-        (&to_row, &to_port, "to_port"),
-    ] {
-        if let (Some(row), Some(port), Some(field)) = (row, port, table.get(key)) {
-            port_at_row(sink, table, &row.value, port.value, &field);
+    let (Some(from), Some(to)) = (from, to) else {
+        return Vec::new();
+    };
+    let build = |span, from, from_row, to, to_row| {
+        let mut decl = EdgeDecl::new(span, from, to);
+        decl.from_row = from_row;
+        decl.to_row = to_row;
+        decl.id = id.clone();
+        decl.label = (!is_list).then(|| label.clone()).flatten();
+        decl.from_label = from_label.clone();
+        decl.to_label = to_label.clone();
+        decl.color = color.clone();
+        decl.style = style.clone();
+        decl.text = text.clone();
+        decl.from_port = from_port.clone();
+        decl.to_port = to_port.clone();
+        decl.from_head = from_head.clone();
+        decl.to_head = to_head.clone();
+        decl.lane = lane.clone();
+        decl.trunk = trunk.clone();
+        decl.via = via.clone();
+        decl.label_at = (!is_list).then(|| label_at.clone()).flatten();
+        decl.label_offset = (!is_list).then(|| label_offset.clone()).flatten();
+        decl.reveal = reveal.clone();
+        decl
+    };
+    let check_loop_lane = |sink: &mut Sink, any_loop: bool| {
+        if any_loop
+            && let Some(lane) = &lane
+            && matches!(lane.value, Lane::Row(_) | Lane::Column(_))
+            && let Some(field) = table.get("lane")
+        {
+            table.error(sink, Code::S014, &field, || {
+                format!(
+                    "{} is the side of a self-loop, which must be above, below, left or right.",
+                    field.path
+                )
+            });
         }
+    };
+    match (from, to) {
+        (Ends::One((from, from_row)), Ends::One((to, to_row))) => {
+            *edge_budget = edge_budget.saturating_sub(1);
+            check_loop_lane(sink, from.value == to.value);
+            for (row, port, key) in [
+                (&from_row, &from_port, "from_port"),
+                (&to_row, &to_port, "to_port"),
+            ] {
+                if let (Some(row), Some(port), Some(field)) = (row, port, table.get(key)) {
+                    port_at_row(sink, table, &row.value, port.value, &field);
+                }
+            }
+            if from.value == to.value
+                && from_row.is_some()
+                && let Some(lane) = &lane
+                && matches!(lane.value, Lane::Above | Lane::Below)
+                && let Some(field) = table.get("lane")
+            {
+                table.error(sink, Code::S014, &field, || {
+                    format!(
+                        "{} is the side of a line between two rows of one box, which must be left \
+                         or right.",
+                        field.path
+                    )
+                });
+            }
+            vec![build(table.span, from, from_row, to, to_row)]
+        }
+        (Ends::One((from, from_row)), Ends::Many(tos)) => {
+            check_loop_lane(sink, tos.iter().any(|to| to.value == from.value));
+            if let (Some(row), Some(port), Some(field)) =
+                (&from_row, &from_port, table.get("from_port"))
+            {
+                port_at_row(sink, table, &row.value, port.value, &field);
+            }
+            tos.into_iter()
+                .map(|to| build(to.span, from.clone(), from_row.clone(), to, None))
+                .collect()
+        }
+        (Ends::Many(froms), Ends::One((to, to_row))) => {
+            check_loop_lane(sink, froms.iter().any(|from| from.value == to.value));
+            if let (Some(row), Some(port), Some(field)) = (&to_row, &to_port, table.get("to_port"))
+            {
+                port_at_row(sink, table, &row.value, port.value, &field);
+            }
+            froms
+                .into_iter()
+                .map(|from| build(from.span, from, None, to.clone(), to_row.clone()))
+                .collect()
+        }
+        (Ends::Many(_), Ends::Many(_)) => Vec::new(),
     }
-    if from.value == to.value
-        && from_row.is_some()
-        && let Some(lane) = &lane
-        && matches!(lane.value, Lane::Above | Lane::Below)
-        && let Some(field) = table.get("lane")
-    {
-        table.error(sink, Code::S014, &field, || {
-            format!(
-                "{} is the side of a line between two rows of one box, which must be left or \
-                 right.",
-                field.path
-            )
-        });
+}
+
+/// Proposes expanding an `[[edge]]` table with a list of ends and a `label` into separate
+/// `[[edge]]` tables, copying every other key.
+pub(crate) fn label_repair(
+    repairs: &mut Vec<Repair>,
+    source: &str,
+    path: &str,
+    item: &str,
+    de_table: &DeTable<'_>,
+    table_span: Span,
+) {
+    let all = entries(de_table);
+    let find = |key: &str| all.iter().find(|(k, _, _)| *k == key).copied();
+    if find("id").is_some() {
+        return;
     }
-    let mut decl = EdgeDecl::new(table.span, from, to);
-    decl.from_row = from_row;
-    decl.to_row = to_row;
-    decl.id = id;
-    decl.label = label;
-    decl.from_label = from_label;
-    decl.to_label = to_label;
-    decl.color = color;
-    decl.style = style;
-    decl.text = text;
-    decl.from_port = from_port;
-    decl.to_port = to_port;
-    decl.from_head = from_head;
-    decl.to_head = to_head;
-    decl.lane = lane;
-    decl.trunk = trunk;
-    decl.via = via;
-    decl.label_at = label_at;
-    decl.label_offset = label_offset;
-    decl.reveal = table.reveal(sink);
-    Some(decl)
+    let Some((_, _, label_node)) = find("label") else {
+        return;
+    };
+    if label_node.value.as_str().is_none() {
+        return;
+    }
+    let (Some((_, _, from)), Some((_, _, to))) = (find("from"), find("to")) else {
+        return;
+    };
+    let (list_key, elements) = match (from.value.as_array(), to.value.as_array()) {
+        (Some(items), None) if to.value.as_str().is_some() => ("from", items),
+        (None, Some(items)) if from.value.as_str().is_some() => ("to", items),
+        _ => return,
+    };
+    if elements.is_empty() {
+        return;
+    }
+    let raw_elements: Option<Vec<&str>> = elements
+        .iter()
+        .map(|el| {
+            let text = el.get_ref().as_str()?;
+            Name::new(text)?;
+            let span = span_of(el);
+            source.get(span.start()..span.end())
+        })
+        .collect();
+    let Some(raw_elements) = raw_elements else {
+        return;
+    };
+    let Some(header) = source.get(table_span.start()..table_span.end()) else {
+        return;
+    };
+    let (whole_span, replacement) = if header.starts_with('{') {
+        let mut tables = Vec::with_capacity(raw_elements.len());
+        for raw_end in &raw_elements {
+            let mut pairs = Vec::with_capacity(all.len());
+            for &(key, key_span, node) in &all {
+                let pair = if key == list_key {
+                    let Some(prefix) = source.get(key_span.start()..node.span.start()) else {
+                        return;
+                    };
+                    format!("{prefix}{raw_end}")
+                } else {
+                    let Some(raw) = source.get(key_span.start()..node.span.end()) else {
+                        return;
+                    };
+                    raw.to_owned()
+                };
+                pairs.push(pair);
+            }
+            tables.push(format!("{{ {} }}", pairs.join(", ")));
+        }
+        (table_span, tables.join(", "))
+    } else {
+        let line_start = |at: usize| {
+            let start = source
+                .get(..at)
+                .and_then(|s| s.rfind('\n'))
+                .map_or(0, |i| i.saturating_add(1));
+            if source.get(start..at).is_some_and(|s| s.trim().is_empty()) {
+                start
+            } else {
+                at
+            }
+        };
+        let header_start = line_start(table_span.start());
+        let Some(header_line) = source.get(header_start..table_span.end()) else {
+            return;
+        };
+        let Some(end) = all.iter().map(|(_, _, node)| node.span.end()).max() else {
+            return;
+        };
+        if end < header_start {
+            return;
+        }
+        let nl = if source.contains("\r\n") {
+            "\r\n"
+        } else {
+            "\n"
+        };
+        let mut tables = Vec::with_capacity(raw_elements.len());
+        for raw_end in &raw_elements {
+            let mut lines = Vec::with_capacity(all.len().saturating_add(1));
+            lines.push(header_line.to_owned());
+            for &(key, key_span, node) in &all {
+                let start = line_start(key_span.start());
+                let line = if key == list_key {
+                    let Some(prefix) = source.get(start..node.span.start()) else {
+                        return;
+                    };
+                    format!("{prefix}{raw_end}")
+                } else {
+                    let Some(raw) = source.get(start..node.span.end()) else {
+                        return;
+                    };
+                    raw.to_owned()
+                };
+                lines.push(line);
+            }
+            tables.push(lines.join(nl));
+        }
+        (
+            Span::new(header_start, end),
+            tables.join(&format!("{nl}{nl}")),
+        )
+    };
+    let title = if raw_elements.len() == 1 {
+        format!("Write {path} with a single end")
+    } else {
+        format!(
+            "Write {path} as {} separate [[edge]] tables",
+            raw_elements.len()
+        )
+    };
+    repairs.push(Repair {
+        code: Code::S013,
+        id: item.to_owned(),
+        path: format!("{path}.label"),
+        title,
+        edits: vec![(whole_span, replacement)],
+        keys: vec![path.to_owned()],
+    });
 }
 
 const ITEM_FORMS: &str = "a box id (also <id>.label, <id>.note, and of a table <id>.<row>, \
@@ -399,18 +703,34 @@ fn word_of_a_table(text: &str, boxes: &[BoxDecl]) -> Option<ItemRef> {
 }
 
 /// The `[[edge]]` tables by their number in the file, each with its id where that is certain: the
-/// table was read, and either states an id or had every table above it read, since a table that was
-/// not read may be a twin of it. `numbers` are those of `edges`, the ones read, and `ids` theirs.
+/// table was read as one edge, and either states an id or had every table above it read, since a
+/// table that was not read may be a twin of it. `numbers` are those of `edges`, the ones read,
+/// and `ids` theirs.
 pub(crate) fn by_number(
     tables: usize,
     numbers: &[usize],
     edges: &[&EdgeDecl],
     ids: &[EdgeId],
 ) -> Vec<Option<String>> {
+    let mut counts = vec![0_usize; tables];
+    for &n in numbers {
+        if let Some(slot) = counts.get_mut(n) {
+            *slot = slot.saturating_add(1);
+        }
+    }
+    let mut all_above = vec![false; tables];
+    let mut ok = true;
+    for (slot, &c) in all_above.iter_mut().zip(&counts) {
+        *slot = ok;
+        ok &= c > 0;
+    }
     let mut known = vec![None; tables];
-    for (at, ((&n, edge), id)) in numbers.iter().zip(edges).zip(ids).enumerate() {
-        if let Some(slot) = known.get_mut(n)
-            && (at == n || edge.id.is_some())
+    for ((&n, edge), id) in numbers.iter().zip(edges).zip(ids) {
+        let single = counts.get(n).copied() == Some(1);
+        let certain = all_above.get(n).copied().unwrap_or(false) || edge.id.is_some();
+        if single
+            && certain
+            && let Some(slot) = known.get_mut(n)
         {
             *slot = Some(id.text.clone());
         }

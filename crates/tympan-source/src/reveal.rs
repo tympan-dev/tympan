@@ -6,12 +6,12 @@
 //!
 //! [frames RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-frames.md
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_model::diag::Code;
 use tympan_model::figure::{Figure, Frames};
 use tympan_model::id::ItemRef;
-use tympan_model::span::Located;
+use tympan_model::span::{Located, Span};
 
 use crate::inside::Repair;
 use crate::sink::{Sink, quote};
@@ -48,9 +48,17 @@ pub(crate) fn check(sink: &mut Sink, figure: &Figure, repairs: &mut Vec<Repair>)
         return;
     }
 
-    let edits: Vec<(&Stated<'_>, u8)> = stated
-        .iter()
-        .map(|s| (s, rank(s.least)))
+    // Several expanded edges from one list share a single `reveal` key: keep the highest `least`.
+    let mut by_span: BTreeMap<Span, (&Stated<'_>, u8)> = BTreeMap::new();
+    for s in &stated {
+        by_span
+            .entry(s.reveal.span)
+            .and_modify(|(_, least)| *least = (*least).max(s.least))
+            .or_insert((s, s.least));
+    }
+    let edits: Vec<(&Stated<'_>, u8)> = by_span
+        .into_values()
+        .map(|(s, least)| (s, rank(least)))
         .filter(|(s, number)| s.reveal.value != *number)
         .collect();
     let title = match edits.as_slice() {

@@ -14,7 +14,7 @@ use tympan_model::span::LineIndex;
 
 use crate::changes::crossed;
 use crate::detour::lengths;
-use crate::fixes::{assign, unassign};
+use crate::fixes::{assign, edge_end, unassign};
 use crate::pipeline::{canvas_of, routes};
 use crate::taste::{SHOWN, Tries};
 
@@ -167,20 +167,24 @@ fn lanes(source: &str, n: usize, edge: &EdgeDecl) -> Vec<Candidate> {
     if edge.by_row {
         return Vec::new();
     }
-    let path = format!("edge[{n}].lane");
+    let table = edge
+        .table_path()
+        .map_or_else(|| format!("edge[{n}]"), str::to_owned);
+    let path = format!("{table}.lane");
     if let Some(lane) = &edge.lane {
         let edit = unassign(source, &path, lane.span);
         return edit
-            .map(|e| (format!("Remove edge[{n}].lane"), vec![e]))
+            .map(|e| (format!("Remove {table}.lane"), vec![e]))
             .into_iter()
             .collect();
     }
+    let after = edge_end(source, edge);
     ["above", "below", "left", "right"]
         .into_iter()
         .filter_map(|side| {
             let value = format!("\"{side}\"");
-            let edit = assign(source, &path, None, edge.from.span.end(), value)?;
-            Some((format!("Set edge[{n}].lane = \"{side}\""), vec![edit]))
+            let edit = assign(source, &path, None, after, value)?;
+            Some((format!("Set {table}.lane = \"{side}\""), vec![edit]))
         })
         .collect()
 }
@@ -190,6 +194,10 @@ fn ports(source: &str, n: usize, edge: &EdgeDecl) -> Vec<Candidate> {
     if edge.by_row {
         return Vec::new();
     }
+    let table = edge
+        .table_path()
+        .map_or_else(|| format!("edge[{n}]"), str::to_owned);
+    let after = edge_end(source, edge);
     let mut found = Vec::new();
     let ends = [
         (
@@ -209,10 +217,10 @@ fn ports(source: &str, n: usize, edge: &EdgeDecl) -> Vec<Candidate> {
             &["n", "s", "e", "w"]
         };
         for side in sides {
-            let path = format!("edge[{n}].{key}");
+            let path = format!("{table}.{key}");
             let value = format!("\"{side}\"");
-            if let Some(edit) = assign(source, &path, None, edge.from.span.end(), value) {
-                found.push((format!("Set edge[{n}].{key} = \"{side}\""), vec![edit]));
+            if let Some(edit) = assign(source, &path, None, after, value) {
+                found.push((format!("Set {table}.{key} = \"{side}\""), vec![edit]));
             }
         }
     }

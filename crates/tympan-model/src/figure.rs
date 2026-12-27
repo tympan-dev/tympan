@@ -530,6 +530,33 @@ impl EdgeDecl {
         let row = if target { &self.to_row } else { &self.from_row };
         row.as_ref().map(|row| row.value.as_str())
     }
+
+    /// The path of the entry when this edge comes from a list in `from` or `to`
+    /// (`edge[0].to[1]` or `edge[0].from[1]`), or `None` for a single-end edge.
+    #[must_use]
+    pub fn list_entry(&self) -> Option<&str> {
+        if self.to.path.ends_with(']') {
+            Some(self.to.path.as_str())
+        } else if self.from.path.ends_with(']') {
+            Some(self.from.path.as_str())
+        } else {
+            None
+        }
+    }
+
+    /// The path of the `[[edge]]` table that states this edge (`edge[0]`), or `None` for a
+    /// row-stated edge or one built without a source path.
+    #[must_use]
+    pub fn table_path(&self) -> Option<&str> {
+        if self.by_row {
+            return None;
+        }
+        self.from
+            .path
+            .strip_suffix(".from")
+            .or_else(|| self.to.path.strip_suffix(".to"))
+            .filter(|p| p.starts_with("edge[") && p.ends_with(']'))
+    }
 }
 
 /// A geometry rule an author may excuse: the kernel's rules G001 to G009 ([kernel RFC,
@@ -1072,12 +1099,22 @@ impl Figure {
         Some(Frames { boxes, edges })
     }
 
-    /// Where the source states edge `n`: its table `edge[n]`, or the table of the box whose row
-    /// refers to another.
+    /// Where the source states edge `n`: its table `edge[k]`, its list entry `edge[k].to[i]` or
+    /// `edge[k].from[i]`, or the table of the box whose row refers to another.
     #[must_use]
     pub fn edge_path(&self, n: usize) -> String {
-        let by_row = self.parts.edges.get(n).filter(|edge| edge.by_row);
-        by_row.map_or_else(|| format!("edge[{n}]"), |edge| edge.from.path.clone())
+        let Some(edge) = self.parts.edges.get(n) else {
+            return format!("edge[{n}]");
+        };
+        if edge.by_row {
+            edge.from.path.clone()
+        } else if let Some(entry) = edge.list_entry() {
+            entry.to_owned()
+        } else if let Some(table) = edge.table_path() {
+            table.to_owned()
+        } else {
+            format!("edge[{n}]")
+        }
     }
 
     /// A diagnostic subject pointing at a place in this figure's source

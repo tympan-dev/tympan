@@ -237,11 +237,12 @@ An edge without an `id` is named by its ends as written: `desk>shelf`, a loop `p
 rows `loan.member_id>member.id`. A second and third edge from `desk` to `shelf` are `desk>shelf~2`
 and `desk>shelf~3`, in the order written; `shelf>desk` is another. The line a row states is
 `loan.member_id.line`. An edge written above renames none, except such a twin. `edge[n]`, its place
-from 0, is in a finding's `path`; in an `[[allow]]` it is S029, with a fix that writes the id.
+from 0, is in a finding's `path` (for a list of ends, `edge[n].to[i]` or `edge[n].from[i]`); in an
+`[[allow]]` it is S029, with a fix that writes the id.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `from`, `to` | box id, or `box.row` | required | The ends; equal for a loop. `loan.due` is a row of a [table](#table) |
+| `from`, `to` | box id, `box.row`, or array of box ids | required | The ends; equal for a loop. `loan.due` is a row of a [table](#table). Either `from` or `to`, not both, may be a non-empty array of box ids (no rows), which expands to one edge per id in the order written with every other key copied; `id` and `label` are refused (S013; `label` offers the separate `[[edge]]` tables as a tried fix) |
 | `id` | name | `from>to` | A name of its own, not a box's (S010) |
 | `label` | string | none | Beside the line |
 | `from_label`, `to_label` | string | none | Small text next to an end |

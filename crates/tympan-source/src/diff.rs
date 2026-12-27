@@ -183,14 +183,120 @@ fn tables<'a, 'i>(of: Version<'a, 'i>, key: &str) -> Vec<Version<'a, 'i>> {
         .collect()
 }
 
-/// `from -> to`, to say which edge came or went.
-fn ends(edge: Version<'_, '_>) -> String {
-    let end = |key| {
-        value(edge, key)
+/// One written edge, expanded from an `[[edge]]` table whose `from` or `to` may be an array.
+#[derive(Clone, Copy)]
+struct ExpandedEdge<'a, 'i> {
+    table_index: usize,
+    table: Version<'a, 'i>,
+    list_end: Option<(&'static str, usize)>,
+    from: Option<Value<'a, 'i>>,
+    to: Option<Value<'a, 'i>>,
+}
+
+impl<'a, 'i> ExpandedEdge<'a, 'i> {
+    fn path(self) -> String {
+        match self.list_end {
+            Some((key, idx)) => format!("edge[{}].{key}[{idx}]", self.table_index),
+            None => format!("edge[{}]", self.table_index),
+        }
+    }
+
+    fn table_path(self) -> String {
+        format!("edge[{}]", self.table_index)
+    }
+
+    /// `from -> to`, to say which edge came or went.
+    fn ends(self) -> String {
+        let from = self
+            .from
             .and_then(|v| v.get_ref().as_str())
-            .unwrap_or_default()
-    };
-    format!("{} -> {}", end("from"), end("to"))
+            .unwrap_or_default();
+        let to = self
+            .to
+            .and_then(|v| v.get_ref().as_str())
+            .unwrap_or_default();
+        format!("{from} -> {to}")
+    }
+
+    fn value(self, key: &str) -> Option<Value<'a, 'i>> {
+        match key {
+            "from" => self.from,
+            "to" => self.to,
+            _ => value(self.table, key),
+        }
+    }
+}
+
+fn expanded_edges<'a, 'i>(of: Version<'a, 'i>) -> Vec<ExpandedEdge<'a, 'i>> {
+    let mut out = Vec::new();
+    for (table_index, table) in tables(of, "edge").into_iter().enumerate() {
+        let from = value(table, "from");
+        let to = value(table, "to");
+        if let Some(items) = to.and_then(|v| v.get_ref().as_array()) {
+            for (idx, item) in items.iter().enumerate() {
+                out.push(ExpandedEdge {
+                    table_index,
+                    table,
+                    list_end: Some(("to", idx)),
+                    from,
+                    to: Some(item),
+                });
+            }
+        } else if let Some(items) = from.and_then(|v| v.get_ref().as_array()) {
+            for (idx, item) in items.iter().enumerate() {
+                out.push(ExpandedEdge {
+                    table_index,
+                    table,
+                    list_end: Some(("from", idx)),
+                    from: Some(item),
+                    to,
+                });
+            }
+        } else {
+            out.push(ExpandedEdge {
+                table_index,
+                table,
+                list_end: None,
+                from,
+                to,
+            });
+        }
+    }
+    out
+}
+
+fn edge_keys(old: ExpandedEdge<'_, '_>, new: ExpandedEdge<'_, '_>, found: &mut Vec<SourceChange>) {
+    let mut all = names(Some(old.table));
+    all.extend(names(Some(new.table)));
+    let table_path = new.table_path();
+    for key in all {
+        let (a, b) = (old.value(&key), new.value(&key));
+        let same = match (a, b) {
+            (Some(a), Some(b)) => meaning(&key, a.get_ref()) == meaning(&key, b.get_ref()),
+            _ => false,
+        };
+        if same {
+            continue;
+        }
+        let op = match (a, b) {
+            (None, _) => ChangeOp::Add,
+            (_, None) => ChangeOp::Remove,
+            _ => ChangeOp::Set,
+        };
+        let path = match (new.list_end, key.as_str()) {
+            (Some((list_key, _)), k) if k == list_key => new.path(),
+            _ => format!("{table_path}.{key}"),
+        };
+        let change = SourceChange {
+            op,
+            path,
+            old: a.map(|a| quoted(old.table, a)),
+            new: b.map(|b| quoted(new.table, b)),
+        };
+        if !found.contains(&change) {
+            found.push(change);
+        }
+    }
 }
 
 /// The positions, among `old`, of the longest run that kept its order; the rest moved.
@@ -223,34 +329,30 @@ fn edge_tables(
     edges: &[(Option<usize>, Option<usize>)],
     found: &mut Vec<SourceChange>,
 ) {
-    let (a, b) = (tables(old, "edge"), tables(new, "edge"));
+    let (a, b) = (expanded_edges(old), expanded_edges(new));
     let paired: Vec<usize> = edges.iter().filter_map(|&(was, is)| is.and(was)).collect();
     let kept = in_order(&paired);
     for &(was, is) in edges {
-        match (at(&a, was), at(&b, is), was, is) {
-            (Some(x), Some(y), Some(i), Some(j)) => {
-                let path = format!("edge[{j}]");
+        let old_edge = was.and_then(|i| a.get(i).copied());
+        let new_edge = is.and_then(|j| b.get(j).copied());
+        match (old_edge, new_edge, was) {
+            (Some(x), Some(y), Some(i)) => {
+                let path = y.path();
                 if !kept.contains(&i) {
-                    let old = Some(format!("edge[{i}]"));
-                    found.push(whole(ChangeOp::Move, path.clone(), old, Some(path.clone())));
+                    let old_path = Some(x.path());
+                    found.push(whole(ChangeOp::Move, path.clone(), old_path, Some(path)));
                 }
-                keys(&path, x, y, found);
+                edge_keys(x, y, found);
             }
-            (_, Some(y), _, Some(j)) => {
-                let path = format!("edge[{j}]");
-                found.push(whole(ChangeOp::Add, path, None, Some(ends(y))));
+            (_, Some(y), _) => {
+                found.push(whole(ChangeOp::Add, y.path(), None, Some(y.ends())));
             }
-            (Some(x), _, Some(i), _) => {
-                let path = format!("edge[{i}]");
-                found.push(whole(ChangeOp::Remove, path, Some(ends(x)), None));
+            (Some(x), _, _) => {
+                found.push(whole(ChangeOp::Remove, x.path(), Some(x.ends()), None));
             }
             _ => {}
         }
     }
-}
-
-fn at<'a, 'i>(list: &[Version<'a, 'i>], i: Option<usize>) -> Option<Version<'a, 'i>> {
-    i.and_then(|i| list.get(i).copied())
 }
 
 /// The settings of each chart: its own keys, those of `y`, and its series, lines, bands and

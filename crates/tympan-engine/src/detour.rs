@@ -10,7 +10,7 @@ use tympan_model::placed::Placed;
 
 use crate::changes::crossed;
 use crate::findings::number;
-use crate::fixes::{assign, unassign};
+use crate::fixes::{assign, edge_end, unassign};
 use crate::pipeline::{canvas_of, routes};
 use crate::taste::Tries;
 
@@ -56,8 +56,11 @@ fn candidates(source: &str, n: usize, edge: &EdgeDecl) -> Vec<(String, Edit)> {
     if edge.by_row {
         return Vec::new();
     }
+    let table = edge
+        .table_path()
+        .map_or_else(|| format!("edge[{n}]"), str::to_owned);
     let without = |key: &str, span| {
-        let edit = unassign(source, &format!("edge[{n}].{key}"), span)?;
+        let edit = unassign(source, &format!("{table}.{key}"), span)?;
         Some((format!("Remove `{key}`"), edit))
     };
     let lane = edge.lane.as_ref().and_then(|l| without("lane", l.span));
@@ -65,12 +68,13 @@ fn candidates(source: &str, n: usize, edge: &EdgeDecl) -> Vec<(String, Edit)> {
     if edge.lane.is_some() || edge.via.is_some() {
         return lane.into_iter().chain(via).collect();
     }
+    let after = edge_end(source, edge);
     ["above", "below", "left", "right"]
         .into_iter()
         .filter_map(|side| {
-            let path = format!("edge[{n}].lane");
+            let path = format!("{table}.lane");
             let value = format!("\"{side}\"");
-            let edit = assign(source, &path, None, edge.from.span.end(), value)?;
+            let edit = assign(source, &path, None, after, value)?;
             Some((format!("Set lane = \"{side}\""), edit))
         })
         .collect()

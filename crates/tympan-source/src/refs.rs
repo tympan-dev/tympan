@@ -3,7 +3,7 @@
 //!
 //! [tables RFC, "Lines at a row"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-24-tables-and-classes.md#lines-at-a-row
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_model::diag::Code;
 use tympan_model::figure::EdgeDecl;
@@ -76,11 +76,14 @@ pub(crate) fn check(
     edges: &[(usize, &EdgeDecl)],
 ) {
     let ids = edge_ids(edges.iter().map(|&(_, edge)| edge));
+    let mut seen_unknown = BTreeSet::new();
+    let mut seen_twice = BTreeSet::new();
     for (&(_, edge), id) in edges.iter().zip(ids) {
         let id = id.text;
         for (end, row) in [(&edge.from, &edge.from_row), (&edge.to, &edge.to_row)] {
             if let Some(row) = row
                 && let Some(table) = missing(sink, tables, end, &row.value)
+                && seen_unknown.insert(row.span)
             {
                 unknown(sink, repairs, &id, (edge, end, row), table);
             }
@@ -96,7 +99,7 @@ pub(crate) fn check(
                 )
             });
         }
-        if !edge.by_row {
+        if !edge.by_row && seen_twice.insert(edge.from.span) {
             twice(sink, repairs, source, tables, &id, edge);
         }
     }

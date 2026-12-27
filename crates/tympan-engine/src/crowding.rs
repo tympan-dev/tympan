@@ -13,7 +13,7 @@ use tympan_model::placed::Placed;
 use tympan_model::span::Span;
 
 use crate::findings::number;
-use crate::fixes::assign;
+use crate::fixes::{assign, edge_end};
 use crate::pipeline::{canvas_of, routes};
 use crate::taste::{Tries, no_worse};
 
@@ -269,11 +269,14 @@ fn port(
     let shift = i32::try_from(off.saturating_add(by.by)).ok()?;
     let sign = if shift < 0 { "" } else { "+" };
     let value = format!("\"{letter}:{sign}{}\"", number(shift));
+    let table = edge
+        .table_path()
+        .map_or_else(|| format!("edge[{n}]"), str::to_owned);
     let edit = assign(
         source,
-        &format!("edge[{n}].{key}"),
+        &format!("{table}.{key}"),
         stated.map(|p| p.span),
-        edge.to.span.end(),
+        edge_end(source, edge),
         value.clone(),
     )?;
     Some((
@@ -316,9 +319,13 @@ fn candidates(
         let Some(edge) = figure.edges.get(n) else {
             return Vec::new();
         };
+        let table = edge
+            .table_path()
+            .map_or_else(|| format!("edge[{n}]"), str::to_owned);
+        let after = edge_end(source, edge);
         let set = |key: &str, stated: Option<Span>, value: String| {
-            let path = format!("edge[{n}].{key}");
-            let edit = assign(source, &path, stated, edge.to.span.end(), value.clone())?;
+            let path = format!("{table}.{key}");
+            let edit = assign(source, &path, stated, after, value.clone())?;
             Some(vec![(
                 format!(
                     "Set {key} = {value} on '{}'",
@@ -402,17 +409,27 @@ pub(crate) fn findings(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) 
                 format!("box.{}.label", name.as_str()),
                 figure.box_named(name).map(|b| b.label.span),
             ),
-            ItemRef::EdgeLabel(n) => (
-                format!("The label of '{}'", figure.report_id(&ItemRef::Edge(*n))),
-                format!("edge[{n}].label"),
-                figure.edges.get(*n).map(|e| e.span),
-            ),
+            ItemRef::EdgeLabel(n) => {
+                let edge = figure.edges.get(*n);
+                let table = edge
+                    .and_then(EdgeDecl::table_path)
+                    .map_or_else(|| format!("edge[{n}]"), str::to_owned);
+                (
+                    format!("The label of '{}'", figure.report_id(&ItemRef::Edge(*n))),
+                    format!("{table}.label"),
+                    edge.map(|e| e.span),
+                )
+            }
             ItemRef::EndLabel(n, at_to) => {
                 let key = if *at_to { "to_label" } else { "from_label" };
+                let edge = figure.edges.get(*n);
+                let table = edge
+                    .and_then(EdgeDecl::table_path)
+                    .map_or_else(|| format!("edge[{n}]"), str::to_owned);
                 (
                     format!("The {key} of '{}'", figure.report_id(&ItemRef::Edge(*n))),
-                    format!("edge[{n}].{key}"),
-                    figure.edges.get(*n).map(|e| e.span),
+                    format!("{table}.{key}"),
+                    edge.map(|e| e.span),
                 )
             }
             ItemRef::Figure

@@ -85,7 +85,10 @@ impl Place {
                     key_span,
                     "to_head".to_owned(),
                 ),
-                Answer::Rename(to) if value.get_ref().as_str().is_some() => {
+                Answer::Rename(to)
+                    if value.get_ref().as_str().is_some()
+                        || (matches!(self, Self::Edge) && value.get_ref().as_array().is_some()) =>
+                {
                     (format!("Rename {path} to {to}"), key_span, to.to_owned())
                 }
                 Answer::Direction => {

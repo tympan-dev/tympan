@@ -1,8 +1,10 @@
 # Trees and decisions
 
-Write one bare edge from the box to each of its children. Where all the children stand on one side
-of it and start in one row (or column), the lines leave as one stem and part. There is no key for
-it. The stem says that one thing goes to several places, or that one of several ways is taken.
+Write `to` (or `from`) as a list of box ids, or write one bare edge from the box to each of its
+children. A list expands to one edge per id in the order written, copying every other key (except
+`id` and `label`, which need separate `[[edge]]` tables). Where all the children stand on one side
+of the box and start in one row (or column), the lines leave as one stem and part. There is no key
+for it. The stem says that one thing goes to several places, or that one of several ways is taken.
 
 So the edges fork when they carry no labels, or are all of one colour, or leave a `diamond`.
 Labelled edges in different colours are different things, and each leaves by itself. Labels of a
@@ -37,15 +39,7 @@ label = "Flowers"
 
 [[edge]]
 from = "library"
-to = "veg"
-
-[[edge]]
-from = "library"
-to = "herbs"
-
-[[edge]]
-from = "library"
-to = "flowers"
+to = ["veg", "herbs", "flowers"]
 ```
 
 ## A decision

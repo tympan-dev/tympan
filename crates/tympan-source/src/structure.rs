@@ -300,8 +300,10 @@ pub(crate) fn figure(
 
     // `edge[n]` keeps the source number even when an edge is unreadable.
     let mut numbers = Vec::new();
-    let mut ids = BTreeMap::new();
     let mut via_budget = MAX_ITEMS;
+    let mut edge_budget = MAX_ITEMS
+        .saturating_sub(box_count)
+        .saturating_sub(allow_count);
     for (n, table, span) in section("edge")
         .map(|node| tables(&mut sink, "edge", node))
         .unwrap_or_default()
@@ -312,12 +314,15 @@ pub(crate) fn figure(
             .find(|(k, _)| k.get_ref() == "id")
             .and_then(|(_, v)| v.get_ref().as_str())
             .and_then(Name::new);
-        if let Some(id) = &id {
-            ids.entry(id.clone()).or_insert(n);
-        }
         let item = id.map_or_else(|| path.clone(), |id| id.to_string());
         let table = Table::new(table, path, Some(item), span);
-        if let Some(edge) = edges::edge(&mut sink, &table, &grids.bad, &mut via_budget) {
+        for edge in edges::edge(
+            &mut sink,
+            &table,
+            &grids.bad,
+            &mut via_budget,
+            &mut edge_budget,
+        ) {
             numbers.push(n);
             parts.edges.push(edge);
         }
@@ -518,16 +523,31 @@ pub(crate) fn repairs(
     }
     let tables: Tables<'_> = read.iter().map(|(n, table)| (n, table.as_ref())).collect();
     let mut edges = Vec::new();
-    let mut budget = MAX_ITEMS;
+    let mut via_budget = MAX_ITEMS;
+    let mut edge_budget = MAX_ITEMS;
     for (n, table, span) in section("edge")
         .map(|node| self::tables(&mut sink, "edge", node))
         .unwrap_or_default()
     {
         let path = format!("edge[{n}]");
+        let id = table
+            .iter()
+            .find(|(k, _)| k.get_ref() == "id")
+            .and_then(|(_, v)| v.get_ref().as_str())
+            .and_then(Name::new);
+        let item = id.map_or_else(|| path.clone(), |id| id.to_string());
         Place::Edge.repairs(&mut repairs, source, &path, table);
-        let table = Table::new(table, path, None, span);
-        let edge = edges::edge(&mut sink, &table, &BTreeSet::new(), &mut budget);
-        edges.extend(edge.map(|edge| (n, edge)));
+        edges::label_repair(&mut repairs, source, &path, &item, table, span);
+        let table = Table::new(table, path, Some(item), span);
+        for edge in edges::edge(
+            &mut sink,
+            &table,
+            &BTreeSet::new(),
+            &mut via_budget,
+            &mut edge_budget,
+        ) {
+            edges.push((n, edge));
+        }
     }
     let written = edges.len();
     let stated = tables
@@ -828,6 +848,7 @@ fn check(
         Ok(figure) => figure,
         Err(errors) => {
             let mut twice = BTreeSet::new();
+            let mut unknown_ends = BTreeSet::new();
             for error in errors {
                 match error {
                     // TOML refuses a second table of one name before this; track lists are
@@ -860,7 +881,7 @@ fn check(
                             continue;
                         };
                         for end in [from, to] {
-                            if declared.contains(&end.value) {
+                            if declared.contains(&end.value) || !unknown_ends.insert(end.span) {
                                 continue;
                             }
                             let name = &end.value;
@@ -1009,6 +1030,7 @@ fn lanes(sink: &mut Sink, figure: &Figure, numbers: &[usize]) {
         chain.push(None);
         chain
     };
+    let mut reported_lanes = BTreeSet::new();
     for (i, edge) in figure.edges.iter().enumerate() {
         let Some(lane) = &edge.lane else { continue };
         let (n, word) = match lane.value {
@@ -1039,7 +1061,7 @@ fn lanes(sink: &mut Sink, figure: &Figure, numbers: &[usize]) {
         } else {
             grid.areas.value.columns()
         };
-        if n < tracks {
+        if n < tracks || !reported_lanes.insert((lane.span, owner.clone())) {
             continue;
         }
         let number = numbers.get(i).copied().unwrap_or(i);

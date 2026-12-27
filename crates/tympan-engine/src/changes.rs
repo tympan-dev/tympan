@@ -202,12 +202,25 @@ impl Spoken {
             .filter(|c| c.op == tympan_model::diag::ChangeOp::Move)
             .map(|c| c.path.as_str())
             .collect();
+        let table_touched = |table: &str| {
+            source.iter().any(|c| {
+                c.path
+                    .strip_prefix(table)
+                    .and_then(|rest| rest.strip_prefix('.'))
+                    .is_some_and(|key| !key.starts_with("to[") && !key.starts_with("from["))
+            })
+        };
         let edges = pairs
             .iter()
             .enumerate()
             .filter(|(j, was)| {
                 let path = new.edge_path(*j);
-                was.is_none() || touched(&path) || moved_edges.contains(path.as_str())
+                let by_table = new
+                    .edges
+                    .get(*j)
+                    .and_then(tympan_model::figure::EdgeDecl::table_path)
+                    .is_some_and(table_touched);
+                was.is_none() || touched(&path) || by_table || moved_edges.contains(path.as_str())
             })
             .map(|(j, _)| j)
             .collect();

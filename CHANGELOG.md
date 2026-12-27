@@ -16,6 +16,12 @@ on Linux x86_64 only.
   against the original file; a new `[[allow]]` is never written
   ([#385](https://github.com/tympan-dev/tympan/issues/385),
   [fix command](docs/rfcs/2026-12-27-fix-command.md)).
+- `to` (or `from`, not both) in `[[edge]]` may be a list of box ids: `to = ["barn", "house",
+  "mill"]` expands to one edge per id in the order written, copying every other key. Edge names
+  are as if written apart (`well>barn`, `well>house`, `well>mill`); `id` and `label` are refused
+  on a list edge (`label` offers the separate `[[edge]]` tables as a tried fix), and
+  `check --before`, findings and fixes name the entry (`edge[0].to[1]`)
+  ([#405](https://github.com/tympan-dev/tympan/issues/405)).
 - A box or container without `label` shows its id in words: `[box.rain_gauge]` alone says
   “Rain gauge”. Both `_` and `-` become spaces. `label = ""` still leaves the box without words,
   and tables and lifelines still use the id as written
