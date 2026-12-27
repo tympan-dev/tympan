@@ -402,7 +402,7 @@ description = "Tympan could not finish: the command line could not be used, a fi
 [W005]
 slug = "small-on-a-page"
 severity = "warning"
-description = "Shown 1000 pixels wide, the smallest label is under 10 pixels high. Stack boxes that stand side by side, break long labels, or state a target. Where breaking the widest labels at their spaces clears it, that is offered as a tried fix."
+description = "Retired: this warned of a label under 10 pixels on a page of 1000. W014 now checks all type. An old exception gets a tried fix to accept W014 on the default page or remove the exception."
 
 [W006]
 slug = "needless-bend"
@@ -442,7 +442,7 @@ description = "A label holds a dollar sign followed by a command, and the figure
 [W014]
 slug = "small-type"
 severity = "warning"
-description = "At the width asked for, on the command line or as the figure's width_px, the smallest type is under the kit's floor (min_px, 8 pixels unless the kit says). Make the canvas narrower, as the message says how wide it may be, or show the figure wider. A figure that states no width is not judged. Where breaking the widest labels at their spaces narrows the canvas enough, that is offered as a tried fix."
+description = "At the width asked for (830 pixels by default), the smallest type, including headings and table keys, is under the kit's floor (min_px, 8 pixels unless the kit says). Make the canvas narrower, as the message says how wide it may be, or show the figure wider. Where breaking the widest labels at their spaces narrows the canvas enough, that is offered as a tried fix."
 
 [W015]
 slug = "value-left-out"

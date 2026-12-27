@@ -105,11 +105,11 @@ fn type_under_what_a_page_asks_is_an_error_that_breaks_cure() {
 }
 
 #[test]
-fn a_canvas_too_wide_for_a_page_of_a_thousand_is_offered_breaks() {
+fn a_canvas_too_wide_for_the_default_page_is_offered_breaks() {
     let long = "The store room under the east stairs where the returned volumes wait to be \
                 sorted by hand before they go back up to the reading room shelves on the upper floor";
     let source = desk("", FRONT, &workshop(long));
-    cures(&source, "W005", &["box.shop.label"]);
+    cures(&source, "W014", &["box.shop.label"]);
 }
 
 #[test]

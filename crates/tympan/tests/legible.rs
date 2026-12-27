@@ -47,8 +47,8 @@ fn codes(report: &Value) -> Vec<&str> {
 fn a_width_asked_for_that_makes_type_small_is_warned_of_and_no_other() {
     let dir = scratch("legible-width", &wide());
     let own = tympan(&dir, &["render", "f.toml", "-o", "f.png"]);
-    // At its own size only the older word about a page of 1000 is said.
-    assert_eq!(codes(&own), ["W005"], "{own}");
+    // The file is natural size, but its default page is 830 pixels wide.
+    assert_eq!(codes(&own), ["W014"], "{own}");
     let shown = &own["artifacts"][0];
     assert_eq!(shown["type_px"]["heading"], 12.0, "{own}");
     assert_eq!(shown["type_px"]["label"], 17.0, "{own}");
@@ -59,7 +59,7 @@ fn a_width_asked_for_that_makes_type_small_is_warned_of_and_no_other() {
     assert_eq!(codes(&small), ["W014"], "{small}");
     let message = small["diagnostics"][0]["message"].as_str().unwrap();
     assert!(
-        message.starts_with("Shown 830 pixels wide, a container's heading is "),
+        message.starts_with("Shown 830 pixels wide, a heading or table key is "),
         "{message}"
     );
     assert!(
@@ -130,7 +130,7 @@ fn a_kit_states_its_own_floor() {
             "render", "f.toml", "--kit", "k", "-o", "f.png", "--width", "830",
         ],
     );
-    assert_eq!(codes(&report), ["W005"], "{report}");
+    assert!(codes(&report).is_empty(), "{report}");
 }
 
 /// Scripts and the parts of a fraction are set smaller than their note by design: the note is

@@ -1,0 +1,10 @@
+[figure]
+areas = "store"
+
+[box.store]
+label = "Map store"
+areas = "shelf"
+min_width = 1234
+
+[box.shelf]
+label = "Shelves"

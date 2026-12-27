@@ -11,10 +11,12 @@
 //! [source and kit RFC, "Declared exceptions"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#declared-exceptions
 
 use tympan_kernel::{Allow, Finding, Rule};
-use tympan_model::diag::{Code, Diagnostic, Excuse, Excused};
+use tympan_model::diag::{Code, Diagnostic, Edit, EditOp, Excuse, Excused, Fix, Size};
 use tympan_model::figure::{AllowDecl, Figure, WarningAllow};
 use tympan_model::id::{ChartPart, ItemRef, ItemTable};
-use tympan_model::span::Span;
+use tympan_model::span::{LineIndex, Span};
+
+use crate::{fixes, legible};
 
 /// What the exceptions of a figure amount to on one scene.
 #[derive(Debug, Default)]
@@ -153,6 +155,78 @@ pub(crate) fn excuse_warnings(
         diagnostic.subjects.push(subject);
         diagnostic
     }));
+}
+
+/// A W005 exception used to name the whole figure. Migrate that reason only to the
+/// corresponding default-page finding, never to a different page or a command-line width.
+/// Try one edit per run: a file may have arbitrarily many stale exceptions.
+pub(crate) fn retired(
+    figure: &Figure,
+    source: &str,
+    found: &mut [Diagnostic],
+    retry: impl FnOnce(&[u8]) -> Option<(Size, Vec<Diagnostic>)>,
+) {
+    let Some(old) = figure
+        .warning_allows
+        .iter()
+        .find(|a| a.code.value == Code::W005)
+    else {
+        return;
+    };
+    let path = format!("allow[{}]", old.index);
+    let replace = found.iter().any(legible::default_page)
+        && old.items.first().is_some_and(|i| i.value == "figure");
+    let errors = found
+        .iter()
+        .filter(|d| d.code() == Code::A001)
+        .count()
+        .saturating_sub(1);
+    let Some(stale) = found.iter_mut().find(|d| {
+        d.code() == Code::A001 && d.subjects.first().and_then(|s| s.path.as_ref()) == Some(&path)
+    }) else {
+        return;
+    };
+    stale
+        .message
+        .push_str(" W005 has been retired; W014 now checks all text.");
+    let (edit, title) = if replace {
+        let Some(edit) = fixes::assign(
+            source,
+            &old.code.path,
+            Some(old.code.span),
+            0,
+            "\"W014\"".to_owned(),
+        ) else {
+            return;
+        };
+        (edit, format!("Change {path}.code to W014"))
+    } else {
+        let span = old.span;
+        let edit = Edit {
+            path: path.clone(),
+            op: EditOp::Remove,
+            old: source.get(span.start()..span.end()).map(str::to_owned),
+            value: None,
+            line: LineIndex::new(source).position(span.start()).line,
+            span,
+            text: String::new(),
+            file: None,
+        };
+        (edit, format!("Remove the retired exception {path}"))
+    };
+    let edits = vec![edit];
+    let Some(text) = fixes::apply(source, &edits) else {
+        return;
+    };
+    let Some((canvas, after)) = retry(text.as_bytes()) else {
+        return;
+    };
+    if replace && !after.iter().any(legible::default_page) {
+        return;
+    }
+    stale
+        .fixes
+        .push(Fix::tried(title, edits, errors, Some(canvas)));
 }
 
 /// The exception as an entry of `excused` gives it.

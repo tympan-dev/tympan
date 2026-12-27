@@ -61,6 +61,11 @@ is never written at a `color` (S005). A label breaks at `\n`; nothing wraps.
 | `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
 | `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's; a chart is made to fit by its `size`. On paper and on a screen alike, a line of math counts at the size of its words: scripts are not counted |
 
+Without `width_px` the screen page is 830 pixels wide. A narrower canvas is judged at its own
+width. All type counts, including titles, container headings and table keys. The kit's floor is
+8 pixels unless it says otherwise. A requested `--width` replaces the default page, not an
+explicit requirement.
+
 A figure of boxes has these too. A chart or a sequence takes none of them.
 
 | Key | Type | Default | Meaning |
@@ -261,7 +266,6 @@ any order; another number of them is S015.
 | W002 | the faint text | `"a.label"` |
 | W003 | the three boxes of the two spaces | `"a", "b", "c"` |
 | W004 | the line that goes the long way | `"desk>shelf"` |
-| W005 | `figure` | `"figure"` |
 | W006 | the line that bends | `"rain>water"` |
 | W007 | the `y` keys of the two levels; in a timeline the `x` keys | `"chart.c.lines[0].y", "chart.c.lines[1].y"`; `"chart.c.lines[0].x", "chart.c.bands[0].x[1]"` |
 | W008 | the two `color` keys | `"chart.c.series[0].color", "chart.c.series[1].color"` |
@@ -270,7 +274,7 @@ any order; another number of them is S015.
 | W011 | the colour: its key in `[colors]` | `"colors.brand"` |
 | W012 | the label | `"a.label"` |
 | W013 | the label | `"a.label"` |
-| W014 | the figure's own width; only with `target.width_px` and no `min_px` | `"figure.target.width_px"` |
+| W014 | the figure's page, without `min_px` | `"figure.target.width_px"` if stated, `"figure"` for the default |
 | W015 | the chart | `"chart.c"` |
 | W016 | the x column | `"chart.c.x"` |
 | W017 | the line off the middle | `"camera>frames"` |
@@ -285,6 +289,9 @@ theme of the kit uses it. So a warning that depends on a width given on the comm
 be accepted: the W009 of points that share a column of pixels, and the W014 of `--width`, which is
 given and counted as always. Warnings are given only for a figure with no error, and only there
 is such an exception judged. A fix that would leave an exception unused is not offered.
+
+W005 is retired. An old exception for it gets A001 with a tried edit: change the code to W014
+if the default page still gives that warning, otherwise remove the exception.
 
 ## `[colors]`
 

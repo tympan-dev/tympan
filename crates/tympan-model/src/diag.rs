@@ -306,7 +306,10 @@ impl Code {
             10 => (1, "the column of the hidden series"),
             11 => (1, "the colour"),
             12 | 13 => (1, "the label"),
-            14 => (1, "`figure.target.width_px`"),
+            14 => (
+                1,
+                "`figure.target.width_px`, or `figure` for the default page",
+            ),
             15 => (1, "the chart"),
             16 => (1, "the x column"),
             17 => (1, "the edge"),
