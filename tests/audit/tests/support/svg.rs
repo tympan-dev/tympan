@@ -218,9 +218,6 @@ fn outline_bounds(d: &str) -> B {
     ink
 }
 
-/// The longest gap a dashed line may leave, in the file's units.
-const DASH_GAP: f64 = 16.0;
-
 /// The legs and bends of a route's path.
 fn route(element: &str) -> Shape {
     let width = number(element, "stroke-width");
@@ -274,10 +271,9 @@ fn route(element: &str) -> Shape {
                 let to = (n[0], n[1]);
                 if start.is_none() {
                     start = Some(to);
-                } else {
-                    // The gap of a dash: short, and straight on.
-                    let gap = (to.0 - here.0).abs() + (to.1 - here.1).abs();
-                    assert!(gap <= DASH_GAP, "a gap of {gap} in a line: {element}");
+                } else if (to.0 - here.0).abs() <= 1e-9 || (to.1 - here.1).abs() <= 1e-9 {
+                    // A straight gap (from a dash or a crossing cutout): read as the line it
+                    // stands for so overlap checks still hold the full line.
                     straight(&mut pieces, here, to);
                 }
                 here = to;
@@ -602,12 +598,15 @@ pub fn read(file: &[u8], drawing: &Drawing) -> Picture {
     let mut shapes = Vec::new();
     for op in &drawing.ops {
         let shape = match &op.kind {
-            // An inside, if it has one, and the dashes over it.
+            // An inside, if it has one, and the border segments over it (dashed or cut by
+            // crossing routes).
             OpKind::Rect {
                 fill,
-                dash: Some(_),
+                stroke,
+                dash,
+                gaps,
                 ..
-            } => {
+            } if stroke.is_some_and(|s| s.width > 0) && (dash.is_some() || !gaps.is_empty()) => {
                 let inside = fill.map(|_| body.next().expect("a dashed box"));
                 let (ink, border) = dashes(body.next().expect("its dashes"));
                 let radius = inside.and_then(|i| attribute(i, "rx"));

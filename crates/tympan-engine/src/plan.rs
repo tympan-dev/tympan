@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use tympan_export::{artwork, hex_color, outline_data};
+use tympan_export::{artwork_on, hex_color, outline_data};
 use tympan_kernel::{INK_GAP, Item, Rect, Role};
 use tympan_kit::font_digest;
 use tympan_model::border::Broken;
@@ -201,6 +201,7 @@ impl Builder<'_> {
                     fill,
                     stroke,
                     dash,
+                    ..
                 },
                 ItemRef::Box(name),
             ) => {
@@ -237,6 +238,7 @@ impl Builder<'_> {
                     fill,
                     stroke,
                     dash,
+                    ..
                 },
                 ItemRef::Key(n, KeyPart::Swatch),
             ) => {
@@ -321,7 +323,14 @@ impl Builder<'_> {
     /// Entries as a small SVG at `view`; `part` tells the pictures of one step apart.
     fn art(&self, ops: &[Op], view: Rect, part: usize) -> Option<String> {
         let ids = format!("s{}-{part}-", self.next());
-        artwork(ops, view, self.fonts, &ids).ok()
+        artwork_on(
+            ops,
+            view,
+            self.placed.drawing().background,
+            self.fonts,
+            &ids,
+        )
+        .ok()
     }
 
     /// The kit's name of a colour with these tints; the one the author wrote, if it is one.
@@ -398,7 +407,8 @@ impl Builder<'_> {
         let (parent, place) = self.within(name, rect)?;
         let color = self.color(decl.color.as_ref(), |role| {
             fill.is_none_or(|fill| fill == role.fill)
-                && stroke.is_none_or(|stroke| stroke.color == role.line)
+                && stroke
+                    .is_none_or(|stroke| stroke.color == role.line || stroke.color == role.border)
         });
         let said =
             !decl.label.value.is_empty() || decl.note.as_ref().is_some_and(|n| !n.value.is_empty());
@@ -442,7 +452,8 @@ impl Builder<'_> {
         let decl = self.figure.key.get(index)?;
         let color = self.color(decl.color.as_ref(), |role| {
             fill.is_none_or(|fill| fill == role.fill)
-                && stroke.is_none_or(|stroke| stroke.color == role.line)
+                && stroke
+                    .is_none_or(|stroke| stroke.color == role.line || stroke.color == role.border)
         });
         let frame = Frame {
             step: self.next(),
@@ -524,7 +535,10 @@ impl Builder<'_> {
             place,
             radius: Units(paper.radius),
             color: self.color(decl.color.as_ref(), |role| {
-                role.solid == solid && stroke.is_none_or(|stroke| stroke.color == role.line)
+                role.solid == solid
+                    && stroke.is_none_or(|stroke| {
+                        stroke.color == role.line || stroke.color == role.border
+                    })
             }),
             fill: hex_color(paper.fill?),
             border: stroke.map(|stroke| border(stroke, dash)),
@@ -627,6 +641,7 @@ impl Builder<'_> {
             color,
             dash,
             stem,
+            ..
         } = &op.kind
         else {
             return None;
@@ -1052,6 +1067,7 @@ fn paint_of(op: &Op) -> Option<Paint<'_>> {
         fill,
         stroke,
         dash,
+        ..
     } = &op.kind
     else {
         return None;

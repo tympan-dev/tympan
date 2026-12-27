@@ -314,6 +314,7 @@ fn looked(name: &str, drawing: &Drawing, file: &[u8], scale: i32) -> (Seen, Vec<
                 fill,
                 stroke: Some(stroke),
                 dash: Some(_),
+                ..
             } => {
                 // What a table stands on is drawn before its border.
                 let ground = fill.unwrap_or(drawing.background);

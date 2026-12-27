@@ -23,8 +23,10 @@
 //! [type RFC, "Light text"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-type-on-the-grid.md#light-text
 
 use tympan_kernel::fit;
-use tympan_model::border::dashed;
-use tympan_model::drawing::{Bend, Drawing, OpKind, Stretch, area_outline, bends, dashes, parted};
+use tympan_model::border::border_ring;
+use tympan_model::drawing::{
+    Bend, Drawing, OpKind, Stretch, area_outline, bends, cut_stretches, dashes, parted,
+};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stop};
 use tympan_model::text::{Line, Outlines, Part, Run};
@@ -457,11 +459,14 @@ impl Canvas {
                 fill,
                 stroke,
                 dash,
-            } => match dashed(*rect, *radius, *stroke, dash.as_ref()) {
+                gaps,
+            } => match border_ring(*rect, *radius, *stroke, dash.as_ref(), gaps) {
                 None => self.rect(*rect, *radius, *fill, stroke.map(|s| (s.width, s.color))),
-                Some(dashes) => {
+                Some(border) => {
                     self.rect(*rect, *radius, *fill, None);
-                    self.symbol(Point { x: 0, y: 0 }, &[dashes], Join::Miter);
+                    if !border.path.is_empty() {
+                        self.symbol(Point { x: 0, y: 0 }, &[border], Join::Miter);
+                    }
                 }
             },
             OpKind::Route {
@@ -470,45 +475,46 @@ impl Canvas {
                 width,
                 color,
                 dash,
-                stem: Some(stem),
+                stem,
+                gaps,
             } => {
-                let whole = match dash {
-                    Some(dash) => dashes(points, *radius, *width, *dash),
-                    None => vec![Stretch {
-                        points: points.clone(),
-                        bends: bends(points, *radius, *width),
-                    }],
-                };
-                let (own, shared) = parted(points, &whole, *stem, *width);
-                for (part, color) in [(own, *color), (shared, stem.color)] {
-                    let path: Vec<Command> = part
-                        .iter()
-                        .flat_map(|s| route(&s.points, &s.bends, *width))
-                        .collect();
-                    self.fill(&path, Fill::NonZero, color);
-                }
-            }
-            OpKind::Route {
-                points,
-                radius,
-                width,
-                color,
-                dash,
-                stem: None,
-            } => match dash {
-                None => {
+                if dash.is_none() && stem.is_none() && gaps.is_empty() {
                     let turns = bends(points, *radius, *width);
                     self.fill(&route(points, &turns, *width), Fill::NonZero, *color);
+                } else {
+                    let whole = match dash {
+                        Some(dash) => dashes(points, *radius, *width, *dash),
+                        None => vec![Stretch {
+                            points: points.clone(),
+                            bends: bends(points, *radius, *width),
+                        }],
+                    };
+                    let whole = if gaps.is_empty() {
+                        whole
+                    } else {
+                        cut_stretches(points, *radius, *width, &whole, gaps)
+                    };
+                    match stem {
+                        Some(stem) => {
+                            let (own, shared) = parted(points, &whole, *stem, *width);
+                            for (part, color) in [(own, *color), (shared, stem.color)] {
+                                let path: Vec<Command> = part
+                                    .iter()
+                                    .flat_map(|s| route(&s.points, &s.bends, *width))
+                                    .collect();
+                                self.fill(&path, Fill::NonZero, color);
+                            }
+                        }
+                        None => {
+                            let path: Vec<Command> = whole
+                                .iter()
+                                .flat_map(|s| route(&s.points, &s.bends, *width))
+                                .collect();
+                            self.fill(&path, Fill::NonZero, *color);
+                        }
+                    }
                 }
-                Some(dash) => {
-                    let pieces = dashes(points, *radius, *width, *dash);
-                    let path: Vec<Command> = pieces
-                        .iter()
-                        .flat_map(|s| route(&s.points, &s.bends, *width))
-                        .collect();
-                    self.fill(&path, Fill::NonZero, *color);
-                }
-            },
+            }
             OpKind::Head {
                 kind,
                 tip,
@@ -1363,6 +1369,7 @@ mod tests {
                 color: orange_stroke,
                 dash: None,
                 stem: None,
+                gaps: Vec::new(),
             },
         ];
 

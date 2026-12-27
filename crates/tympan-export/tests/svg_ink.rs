@@ -278,6 +278,7 @@ fn route(points: Vec<Point>, radius: i32, width: i32) -> Op {
             color,
             dash: None,
             stem: None,
+            gaps: Vec::new(),
         };
     }
     op
@@ -301,6 +302,7 @@ fn a_box_paints_only_inside_its_rectangle() {
                         fill: fill.filter(|_| filled),
                         stroke: stroke.map(|s| Stroke { width, ..s }),
                         dash: Broken::of(dash),
+                        gaps: Vec::new(),
                     };
                 }
                 if width > 0 || filled {

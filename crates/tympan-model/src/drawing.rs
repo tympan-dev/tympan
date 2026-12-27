@@ -16,6 +16,12 @@ use crate::head::{HeadKind, HeadSize};
 use crate::kit::{Rgb8, Shape, Stroke};
 use crate::text::Line as Shaped;
 
+/// The paper gap left on each side of a foreground stroke at a route crossing or container-border
+/// crossing: `2.5` scene units in sub-units ([the look RFC]).
+///
+/// [the look RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-look.md
+pub const CROSSING_GAP: i32 = 2560;
+
 /// What one entry paints ([export RFC, "Design and boundaries"]).
 ///
 /// [export RFC, "Design and boundaries"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-export-and-snapping.md#design-and-boundaries
@@ -34,6 +40,8 @@ pub enum OpKind {
         /// The pattern of a border that is not solid; [`crate::border::ring`] says what is
         /// painted, over an inside that then reaches to `rect`.
         dash: Option<Broken>,
+        /// Cutout rectangles along the border where routes cross it.
+        gaps: Vec<Rect>,
     },
     /// A box that is not drawn as its rectangle: [`BoxShape::painted`] says what is painted.
     Outline {
@@ -69,6 +77,8 @@ pub enum OpKind {
         dash: Option<Dash>,
         /// Where it is painted in another colour.
         stem: Option<Stem>,
+        /// Cutout rectangles along straight legs where later routes cross this one.
+        gaps: Vec<Rect>,
     },
     /// An arrowhead that is not the filled triangle.
     Head {
@@ -561,6 +571,342 @@ pub(crate) fn fitted(length: i64, dash: Dash) -> Vec<(i64, i64)> {
             (gaps(n), gaps(n.saturating_add(1)))
         })
         .collect()
+}
+
+/// Subtracts crossing `gaps` from `stretches` along `points`, leaving bends intact.
+#[must_use]
+pub fn cut_stretches(
+    points: &[Point],
+    radius: i32,
+    width: i32,
+    stretches: &[Stretch],
+    gaps: &[Rect],
+) -> Vec<Stretch> {
+    if gaps.is_empty() {
+        return stretches.to_vec();
+    }
+    let turns = bends(points, radius, width);
+    let mut intervals: Vec<(i64, i64)> = Vec::new();
+    let mut before = 0_i64;
+    let leg_count = points.len().saturating_sub(1);
+    for (i, pair) in points.windows(2).enumerate() {
+        let [from, to] = *pair else { continue };
+        let len = distance(from, to);
+        if len <= 0 {
+            continue;
+        }
+        // Keep cuts strictly inside the straight portion between adjoining bends.
+        let start_inset = i
+            .checked_sub(1)
+            .and_then(|prev| turns.get(prev).copied().flatten())
+            .map_or(0_i64, |b| i64::from(b.radius));
+        let end_inset = if i.saturating_add(1) < leg_count {
+            turns
+                .get(i)
+                .copied()
+                .flatten()
+                .map_or(0_i64, |b| i64::from(b.radius))
+        } else {
+            0
+        };
+        let straight_low = before.saturating_add(start_inset);
+        let straight_high = before.saturating_add(len).saturating_sub(end_inset);
+        if straight_low < straight_high {
+            for gap in gaps {
+                let cut = if from.y == to.y {
+                    if gap.y0 <= from.y && from.y <= gap.y1 {
+                        let lo = from.x.min(to.x).max(gap.x0);
+                        let hi = from.x.max(to.x).min(gap.x1);
+                        if lo < hi {
+                            let d0 = i64::from(lo).saturating_sub(i64::from(from.x)).abs();
+                            let d1 = i64::from(hi).saturating_sub(i64::from(from.x)).abs();
+                            Some((
+                                before.saturating_add(d0.min(d1)),
+                                before.saturating_add(d0.max(d1)),
+                            ))
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                } else if from.x == to.x {
+                    if gap.x0 <= from.x && from.x <= gap.x1 {
+                        let lo = from.y.min(to.y).max(gap.y0);
+                        let hi = from.y.max(to.y).min(gap.y1);
+                        if lo < hi {
+                            let d0 = i64::from(lo).saturating_sub(i64::from(from.y)).abs();
+                            let d1 = i64::from(hi).saturating_sub(i64::from(from.y)).abs();
+                            Some((
+                                before.saturating_add(d0.min(d1)),
+                                before.saturating_add(d0.max(d1)),
+                            ))
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                if let Some((a, b)) = cut {
+                    let a = a.max(straight_low);
+                    let b = b.min(straight_high);
+                    if a < b {
+                        intervals.push((a, b));
+                    }
+                }
+            }
+        }
+        before = before.saturating_add(len);
+    }
+    if intervals.is_empty() {
+        return stretches.to_vec();
+    }
+    intervals.sort_unstable();
+    let mut merged: Vec<(i64, i64)> = Vec::new();
+    for (a, b) in intervals {
+        if let Some(last) = merged.last_mut()
+            && a <= last.1
+        {
+            last.1 = last.1.max(b);
+        } else {
+            merged.push((a, b));
+        }
+    }
+    let mut keeps: Vec<(i64, i64)> = Vec::new();
+    let mut cursor = i64::MIN;
+    for (a, b) in merged {
+        if cursor < a {
+            keeps.push((cursor, a));
+        }
+        cursor = b;
+    }
+    keeps.push((cursor, i64::MAX));
+    let mut out = Vec::new();
+    for range in keeps {
+        for stretch in stretches {
+            if let Some(part) = clipped(points, stretch, range) {
+                out.push(part);
+            }
+        }
+    }
+    out
+}
+
+/// Clears crossing cutouts on every route and box border in `ops`.
+pub fn clear_crossings(ops: &mut [Op]) {
+    for op in ops {
+        match &mut op.kind {
+            OpKind::Rect { gaps, .. } | OpKind::Route { gaps, .. } => gaps.clear(),
+            OpKind::Outline { .. }
+            | OpKind::Head { .. }
+            | OpKind::Polygon { .. }
+            | OpKind::Area { .. }
+            | OpKind::Glyphs { .. }
+            | OpKind::Rule { .. }
+            | OpKind::Line { .. }
+            | OpKind::Dot { .. }
+            | OpKind::Symbol { .. } => {}
+        }
+    }
+}
+
+/// Whether any route or box border in `ops` carries crossing cutouts.
+#[must_use]
+pub fn has_crossings(ops: &[Op]) -> bool {
+    ops.iter().any(|op| match &op.kind {
+        OpKind::Rect { gaps, .. } | OpKind::Route { gaps, .. } => !gaps.is_empty(),
+        OpKind::Outline { .. }
+        | OpKind::Head { .. }
+        | OpKind::Polygon { .. }
+        | OpKind::Area { .. }
+        | OpKind::Glyphs { .. }
+        | OpKind::Rule { .. }
+        | OpKind::Line { .. }
+        | OpKind::Dot { .. }
+        | OpKind::Symbol { .. } => false,
+    })
+}
+
+/// Computes `gap`-wide cutouts on each background route segment crossed orthogonally by a later
+/// route of a different edge, and on each box/container border crossed strictly by a later route.
+pub fn apply_crossings(ops: &mut [Op], gap: i32) {
+    let gap = gap.max(0);
+    // Snapshot route geometries: (op_index, item, points, width).
+    let routes: Vec<(usize, usize, Vec<Point>, i32)> = ops
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, op)| match &op.kind {
+            OpKind::Route { points, width, .. } if *width > 0 && points.len() >= 2 => {
+                Some((idx, op.item, points.clone(), *width))
+            }
+            OpKind::Route { .. }
+            | OpKind::Rect { .. }
+            | OpKind::Outline { .. }
+            | OpKind::Head { .. }
+            | OpKind::Polygon { .. }
+            | OpKind::Glyphs { .. }
+            | OpKind::Rule { .. }
+            | OpKind::Line { .. }
+            | OpKind::Area { .. }
+            | OpKind::Dot { .. }
+            | OpKind::Symbol { .. } => None,
+        })
+        .collect();
+    if routes.is_empty() {
+        return;
+    }
+
+    // 1. Route-route orthogonal crossings: background (earlier) route breaks for foreground (later).
+    let mut route_gaps: Vec<(usize, Rect)> = Vec::new();
+    for (ai, (a_op, a_item, a_pts, a_w)) in routes.iter().enumerate() {
+        let a_low = half(*a_w);
+        let a_high = a_w.saturating_sub(a_low);
+        for (b_op, b_item, b_pts, b_w) in routes.iter().skip(ai.saturating_add(1)) {
+            if a_item == b_item || b_op <= a_op {
+                continue;
+            }
+            let b_low = half(*b_w);
+            let b_high = b_w.saturating_sub(b_low);
+            for a_leg in a_pts.windows(2) {
+                let [a0, a1] = *a_leg else { continue };
+                let a_horiz = a0.y == a1.y && a0.x != a1.x;
+                let a_vert = a0.x == a1.x && a0.y != a1.y;
+                if !a_horiz && !a_vert {
+                    continue;
+                }
+                for b_leg in b_pts.windows(2) {
+                    let [b0, b1] = *b_leg else { continue };
+                    if a_horiz && b0.x == b1.x && b0.y != b1.y {
+                        let (ax0, ax1) = (a0.x.min(a1.x), a0.x.max(a1.x));
+                        let (by0, by1) = (b0.y.min(b1.y), b0.y.max(b1.y));
+                        if ax0 < b0.x && b0.x < ax1 && by0 < a0.y && a0.y < by1 {
+                            route_gaps.push((
+                                *a_op,
+                                Rect {
+                                    x0: b0.x.saturating_sub(b_low).saturating_sub(gap),
+                                    y0: a0.y.saturating_sub(a_low).saturating_sub(1),
+                                    x1: b0.x.saturating_add(b_high).saturating_add(gap),
+                                    y1: a0.y.saturating_add(a_high).saturating_add(1),
+                                },
+                            ));
+                        }
+                    } else if a_vert && b0.y == b1.y && b0.x != b1.x {
+                        let (ay0, ay1) = (a0.y.min(a1.y), a0.y.max(a1.y));
+                        let (bx0, bx1) = (b0.x.min(b1.x), b0.x.max(b1.x));
+                        if ay0 < b0.y && b0.y < ay1 && bx0 < a0.x && a0.x < bx1 {
+                            route_gaps.push((
+                                *a_op,
+                                Rect {
+                                    x0: a0.x.saturating_sub(a_low).saturating_sub(1),
+                                    y0: b0.y.saturating_sub(b_low).saturating_sub(gap),
+                                    x1: a0.x.saturating_add(a_high).saturating_add(1),
+                                    y1: b0.y.saturating_add(b_high).saturating_add(gap),
+                                },
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (op_idx, cut) in route_gaps {
+        if let Some(Op {
+            kind: OpKind::Route { gaps, .. },
+            ..
+        }) = ops.get_mut(op_idx)
+        {
+            gaps.push(cut);
+        }
+    }
+
+    // 2. Route-container-border crossings: break a bordered Rect where a later route strictly
+    // straddles one of its sides.
+    for (rect_idx, op) in ops.iter_mut().enumerate() {
+        let OpKind::Rect {
+            rect,
+            radius,
+            stroke: Some(border),
+            gaps,
+            ..
+        } = &mut op.kind
+        else {
+            continue;
+        };
+        if border.width <= 0 {
+            continue;
+        }
+        let bw = border.width;
+        let round = (*radius)
+            .min(half(rect.x1.saturating_sub(rect.x0)))
+            .min(half(rect.y1.saturating_sub(rect.y0)))
+            .max(0);
+        for &(r_idx, _, ref pts, r_w) in &routes {
+            if r_idx <= rect_idx {
+                continue;
+            }
+            let r_low = half(r_w);
+            let r_high = r_w.saturating_sub(r_low);
+            for leg in pts.windows(2) {
+                let [p0, p1] = *leg else { continue };
+                if p0.y == p1.y && p0.x != p1.x {
+                    let (lx0, lx1) = (p0.x.min(p1.x), p0.x.max(p1.x));
+                    let y = p0.y;
+                    if y <= rect.y0.saturating_add(round) || y >= rect.y1.saturating_sub(round) {
+                        continue;
+                    }
+                    for side_x in [rect.x0, rect.x1] {
+                        if lx0 < side_x && side_x < lx1 {
+                            let y0 = y
+                                .saturating_sub(r_low)
+                                .saturating_sub(gap)
+                                .max(rect.y0.saturating_add(round));
+                            let y1 = y
+                                .saturating_add(r_high)
+                                .saturating_add(gap)
+                                .min(rect.y1.saturating_sub(round));
+                            if y0 < y1 {
+                                gaps.push(Rect {
+                                    x0: side_x.saturating_sub(bw).saturating_sub(1),
+                                    y0,
+                                    x1: side_x.saturating_add(bw).saturating_add(1),
+                                    y1,
+                                });
+                            }
+                        }
+                    }
+                } else if p0.x == p1.x && p0.y != p1.y {
+                    let (ly0, ly1) = (p0.y.min(p1.y), p0.y.max(p1.y));
+                    let x = p0.x;
+                    if x <= rect.x0.saturating_add(round) || x >= rect.x1.saturating_sub(round) {
+                        continue;
+                    }
+                    for side_y in [rect.y0, rect.y1] {
+                        if ly0 < side_y && side_y < ly1 {
+                            let x0 = x
+                                .saturating_sub(r_low)
+                                .saturating_sub(gap)
+                                .max(rect.x0.saturating_add(round));
+                            let x1 = x
+                                .saturating_add(r_high)
+                                .saturating_add(gap)
+                                .min(rect.x1.saturating_sub(round));
+                            if x0 < x1 {
+                                gaps.push(Rect {
+                                    x0,
+                                    y0: side_y.saturating_sub(bw).saturating_sub(1),
+                                    x1,
+                                    y1: side_y.saturating_add(bw).saturating_add(1),
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Half of a length, rounded down.

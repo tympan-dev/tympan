@@ -28,7 +28,9 @@ use tympan_kernel::geom::intersects;
 use tympan_kernel::snap::{Ratio, ratio, snap, snap_rect, snap_span, snap_width};
 use tympan_kernel::{Item, Role, Scene};
 use tympan_model::border::{Broken, join};
-use tympan_model::drawing::{Bend, Dash, Drawing, Op, OpKind, Stem, bends};
+use tympan_model::drawing::{
+    Bend, CROSSING_GAP, Dash, Drawing, Op, OpKind, Stem, apply_crossings, bends, has_crossings,
+};
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::head::{HeadKind, HeadSize};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
@@ -721,6 +723,9 @@ pub fn snapped(drawing: &Drawing, canvas_width: i32, pixels: i32) -> Result<Draw
         .collect();
     // Lines end where they do on the grid.
     join(&mut ops);
+    if has_crossings(&drawing.ops) {
+        apply_crossings(&mut ops, scale.near(CROSSING_GAP));
+    }
     Ok(Drawing {
         width: scale.edge(drawing.width),
         height: scale.edge(drawing.height),
@@ -868,6 +873,7 @@ fn snapped_op(
             fill,
             stroke,
             dash,
+            ..
         } => OpKind::Rect {
             rect: scale.rect(*rect),
             radius: scale.radius(*radius),
@@ -880,6 +886,7 @@ fn snapped_op(
                 solid_to: b.solid_to.map(|y| scale.edge(y)),
                 ..Broken::new(scale.dash(b.dash))
             }),
+            gaps: Vec::new(),
         },
         OpKind::Outline {
             rect,
@@ -908,6 +915,7 @@ fn snapped_op(
             color,
             dash,
             stem,
+            ..
         } => {
             let line = plan.lines.get(&n);
             OpKind::Route {
@@ -928,6 +936,7 @@ fn snapped_op(
                     ),
                     ..stem
                 }),
+                gaps: Vec::new(),
             }
         }
         OpKind::Head {

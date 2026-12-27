@@ -472,4 +472,11 @@ pub fn centred(middle: i32, capitals: i32) -> i32 {
 pub trait Outlines {
     /// The glyph's path in this cut, or `None` when the font or glyph does not exist.
     fn outline(&self, instance: FontInstance, glyph: u16) -> Option<Outline>;
+
+    /// The glyph's dark-theme optical cut (using the variable font's `GRAD` axis when present,
+    /// or `+35` `wght` centred horizontally on the nominal advance). Defaults to
+    /// [`Outlines::outline`].
+    fn dark_outline(&self, instance: FontInstance, glyph: u16) -> Option<Outline> {
+        self.outline(instance, glyph)
+    }
 }

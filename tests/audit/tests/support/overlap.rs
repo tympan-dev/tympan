@@ -557,6 +557,8 @@ fn parts<'a>(subject: &'a Subject, picture: &Picture) -> Parts<'a> {
 enum What {
     /// The frame of the group this step opens.
     Frame(usize),
+    /// The corner badge of a group opening or `else` branch.
+    Badge(usize),
     Note,
     /// A bar of this lane.
     Bar(usize),
@@ -584,6 +586,14 @@ fn panel(
     let what = match what {
         ItemRef::Step(at) => match sequence.steps.get(*at)?.kind {
             StepKind::Note { .. } => What::Note,
+            StepKind::Else { .. } => What::Badge(*at),
+            StepKind::Open { .. } => {
+                if parts.panels.iter().any(|p| p.what == What::Frame(*at)) {
+                    What::Badge(*at)
+                } else {
+                    What::Frame(*at)
+                }
+            }
             _ => What::Frame(*at),
         },
         ItemRef::Box(name) if parts.boxes.iter().any(|b| b.name == name) => {
@@ -1443,6 +1453,11 @@ fn panels(
         .iter()
         .filter(|s| matches!(s.kind, StepKind::Open { .. }))
         .count();
+    let elses = sequence
+        .steps
+        .iter()
+        .filter(|s| matches!(s.kind, StepKind::Else { .. }))
+        .count();
     let notes = sequence
         .steps
         .iter()
@@ -1453,10 +1468,17 @@ fn panels(
         .iter()
         .filter(|p| matches!(p.what, What::Frame(_)))
         .count();
+    let badges = parts
+        .panels
+        .iter()
+        .filter(|p| matches!(p.what, What::Badge(_)))
+        .count();
     let boxed = parts.panels.iter().filter(|p| p.what == What::Note).count();
-    if frames != opens || boxed != notes {
+    if frames != opens || badges != opens + elses || boxed != notes {
         found.push(format!(
-            "sequence: {frames} frames for {opens} groups, {boxed} notes for {notes}"
+            "sequence: {frames} frames for {opens} groups, {badges} badges for {} labels, \
+             {boxed} notes for {notes}",
+            opens + elses
         ));
     }
     for panel in &parts.panels {
@@ -1464,7 +1486,7 @@ fn panels(
         let what = match panel.what {
             What::Frame(_) => "a frame",
             What::Note => "a note",
-            What::Bar(_) | What::Paper => continue,
+            What::Badge(_) | What::Bar(_) | What::Paper => continue,
         };
         for (lane, &middle) in middles.iter().enumerate() {
             let (low, high) = parts
@@ -1527,6 +1549,27 @@ fn clear(parts: &Parts, found: &mut Vec<String>) {
         for arrow in &parts.arrows {
             if arrow.pieces.iter().any(|p| meet(p.ink(), note.rect)) {
                 found.push(format!("edge-box: arrow {} meets a note", arrow.edge));
+            }
+        }
+    }
+    for badge in parts
+        .panels
+        .iter()
+        .filter(|p| matches!(p.what, What::Badge(_)))
+    {
+        if parts
+            .lifelines
+            .iter()
+            .any(|&line| overlap(line, badge.rect))
+        {
+            found.push("edge-box: a lifeline runs into a frame badge".to_owned());
+        }
+        for arrow in &parts.arrows {
+            if arrow.pieces.iter().any(|p| meet(p.ink(), badge.rect)) {
+                found.push(format!(
+                    "edge-box: arrow {} meets a frame badge",
+                    arrow.edge
+                ));
             }
         }
     }

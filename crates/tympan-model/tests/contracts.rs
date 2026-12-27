@@ -264,6 +264,7 @@ fn a_placed_figure_fits_together() {
             color: Rgb8 { r: 0, g: 0, b: 0 },
             dash: None,
             stem: None,
+            gaps: Vec::new(),
         },
     };
     let drawing = |ops| Drawing {
@@ -320,6 +321,7 @@ fn a_bend_holds_its_curve_and_is_an_item() {
             color: Rgb8 { r: 0, g: 0, b: 0 },
             dash: None,
             stem: None,
+            gaps: Vec::new(),
         },
     };
     assert_eq!(op(8).items(), 5..10);

@@ -7,8 +7,8 @@ use tympan_model::figure::{Areas, BoxDecl, Figure, FigureParts, Grid};
 use tympan_model::geom::{Insets, PathCommand, Point};
 use tympan_model::id::Name;
 use tympan_model::kit::{
-    BoxStyle, ColorRole, EdgeStyle, FontData, FontId, KitParts, Ports, Rgb8, Shape, Spacing,
-    Symbol, TableStyle, TextRoles, TextStyle, Tone,
+    BoxStyle, ColorRole, EdgeStyle, FontData, FontId, KitParts, Ports, Rgb8, RoleStyles, Shape,
+    Spacing, Symbol, TableStyle, TextRoles, TextStyle, Tone,
 };
 use tympan_model::placed::Placed;
 use tympan_model::span::{LineIndex, Located, Span};
@@ -133,6 +133,7 @@ fn color(n: u8) -> ColorRole {
     ColorRole {
         fill: rgb(1),
         line: rgb(2),
+        border: rgb(2),
         text: rgb(3),
         solid: rgb(4),
     }
@@ -217,6 +218,8 @@ pub fn kit_parts() -> KitParts {
             b: 90,
         },
         neutral: color(0),
+        panel_depths: [color(0); 3],
+        role_styles: RoleStyles::default(),
         colors: BTreeMap::from([(name("blue"), color(10)), (name("jade"), color(20))]),
         moved: std::collections::BTreeMap::new(),
         themes: Vec::new(),

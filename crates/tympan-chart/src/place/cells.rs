@@ -977,6 +977,7 @@ fn push_box(
             fill,
             stroke,
             dash: None,
+            gaps: Vec::new(),
         },
     });
     item
@@ -2081,6 +2082,7 @@ mod tests {
         let flat = ColorRole {
             fill: rgb(120, 120, 120),
             line: rgb(125, 125, 125),
+            border: rgb(125, 125, 125),
             solid: rgb(125, 125, 125),
             text: rgb(130, 130, 130),
         };
@@ -2091,6 +2093,7 @@ mod tests {
         let blue_light = ColorRole {
             fill: rgb(234, 243, 255),
             line: rgb(30, 121, 255),
+            border: rgb(30, 121, 255),
             solid: rgb(18, 100, 224),
             text: rgb(24, 62, 136),
         };
@@ -2106,6 +2109,7 @@ mod tests {
         let orange_light = ColorRole {
             fill: rgb(254, 241, 232),
             line: rgb(237, 111, 20),
+            border: rgb(237, 111, 20),
             solid: rgb(186, 80, 5),
             text: rgb(122, 54, 8),
         };

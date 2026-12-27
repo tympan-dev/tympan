@@ -24,9 +24,9 @@ use std::fmt;
 
 use tympan_kernel::fit;
 use tympan_kernel::geom::{height, width};
-use tympan_model::border::dashed;
+use tympan_model::border::border_ring;
 use tympan_model::drawing::{
-    Bend, Drawing, Op, OpKind, Stretch, area_outline, bends, dashes, parted,
+    Bend, Drawing, Op, OpKind, Stretch, area_outline, bends, cut_stretches, dashes, parted,
 };
 use tympan_model::geom::{PathCommand, Point, Rect};
 use tympan_model::kit::{Paint, Rgb8, Shape, Stroke};
@@ -87,6 +87,7 @@ pub fn svg(
 ) -> Result<Vec<u8>, SvgError> {
     let mut writer = Writer {
         outlines,
+        background: drawing.background,
         prefix: id_prefix(options.id_prefix),
         defs: String::new(),
         body: String::new(),
@@ -136,8 +137,35 @@ pub fn artwork(
     outlines: &dyn Outlines,
     prefix: &str,
 ) -> Result<String, SvgError> {
+    artwork_on(
+        ops,
+        view,
+        Rgb8 {
+            r: 255,
+            g: 255,
+            b: 255,
+        },
+        outlines,
+        prefix,
+    )
+}
+
+/// As [`artwork`], given the drawing's paper colour so dark-theme optical weight compensation
+/// matches the full SVG export.
+///
+/// # Errors
+///
+/// As [`svg`].
+pub fn artwork_on(
+    ops: &[Op],
+    view: Rect,
+    background: Rgb8,
+    outlines: &dyn Outlines,
+    prefix: &str,
+) -> Result<String, SvgError> {
     let mut writer = Writer {
         outlines,
+        background,
         prefix: id_prefix(prefix),
         defs: String::new(),
         body: String::new(),
@@ -174,9 +202,10 @@ pub fn hex_color(color: Rgb8) -> String {
     hex(color)
 }
 
-/// What tells one definition of a glyph from another: its cut, itself, and where it is fitted
-/// the size, its height over the baseline, and whether it takes the lowercase line.
-type Defined = (FontInstance, u16, Option<(i32, i32, bool)>);
+/// What tells one definition of a glyph from another: its cut, itself, where it is fitted the
+/// size, its height over the baseline, whether it takes the lowercase line, and whether dark-theme
+/// optical weight compensation is active.
+type Defined = (FontInstance, u16, Option<(i32, i32, bool)>, bool);
 
 /// One sub-unit in scene units, `1 / 1024`, which is exact.
 const SUBUNIT: &str = "0.0009765625";
@@ -184,6 +213,7 @@ const SUBUNIT: &str = "0.0009765625";
 /// The file being written.
 struct Writer<'a> {
     outlines: &'a dyn Outlines,
+    background: Rgb8,
     prefix: String,
     defs: String,
     body: String,
@@ -232,11 +262,14 @@ impl Writer<'_> {
                 fill,
                 stroke,
                 dash,
-            } => match dashed(*rect, *radius, *stroke, dash.as_ref()) {
+                gaps,
+            } => match border_ring(*rect, *radius, *stroke, dash.as_ref(), gaps) {
                 None => self.rect(*rect, *radius, *fill, *stroke),
-                Some(dashes) => {
+                Some(border) => {
                     self.rect(*rect, *radius, *fill, None);
-                    self.symbol(Point { x: 0, y: 0 }, &[dashes], "");
+                    if !border.path.is_empty() {
+                        self.symbol(Point { x: 0, y: 0 }, &[border], "");
+                    }
                 }
             },
             OpKind::Route {
@@ -245,41 +278,35 @@ impl Writer<'_> {
                 width,
                 color,
                 dash,
-                stem: Some(stem),
+                stem,
+                gaps,
             } => {
                 let drawn = half(*width).saturating_mul(2);
-                let whole = match dash {
-                    Some(dash) => dashes(points, *radius, drawn, *dash),
-                    None => vec![Stretch {
-                        points: points.clone(),
-                        bends: bends(points, *radius, drawn),
-                    }],
-                };
-                let (own, shared) = parted(points, &whole, *stem, drawn);
-                self.dashed(&own, *width, *color);
-                self.dashed(&shared, *width, stem.color);
-            }
-            OpKind::Route {
-                points,
-                radius,
-                width,
-                color,
-                dash: None,
-                stem: None,
-            } => {
-                let turns = bends(points, *radius, half(*width).saturating_mul(2));
-                self.route(points, &turns, *width, *color);
-            }
-            OpKind::Route {
-                points,
-                radius,
-                width,
-                color,
-                dash: Some(dash),
-                stem: None,
-            } => {
-                let drawn = half(*width).saturating_mul(2);
-                self.dashed(&dashes(points, *radius, drawn, *dash), *width, *color);
+                if dash.is_none() && stem.is_none() && gaps.is_empty() {
+                    let turns = bends(points, *radius, drawn);
+                    self.route(points, &turns, *width, *color);
+                } else {
+                    let whole = match dash {
+                        Some(dash) => dashes(points, *radius, drawn, *dash),
+                        None => vec![Stretch {
+                            points: points.clone(),
+                            bends: bends(points, *radius, drawn),
+                        }],
+                    };
+                    let whole = if gaps.is_empty() {
+                        whole
+                    } else {
+                        cut_stretches(points, *radius, drawn, &whole, gaps)
+                    };
+                    match stem {
+                        Some(stem) => {
+                            let (own, shared) = parted(points, &whole, *stem, drawn);
+                            self.dashed(&own, *width, *color);
+                            self.dashed(&shared, *width, stem.color);
+                        }
+                        None => self.dashed(&whole, *width, *color),
+                    }
+                }
             }
             OpKind::Head {
                 kind,
@@ -410,17 +437,19 @@ impl Writer<'_> {
         self.stroked(&line_data(points, turns), width, color);
     }
 
-    /// The pieces of a dashed line, as one path of many subpaths.
+    /// The pieces of a dashed or interrupted line, as one path of many subpaths.
     fn dashed(&mut self, stretches: &[Stretch], width: i32, color: Rgb8) {
         let width = half(width).saturating_mul(2);
-        if width <= 0 {
+        if width <= 0 || stretches.is_empty() {
             return;
         }
         let d: String = stretches
             .iter()
             .map(|s| line_data(&s.points, &s.bends))
             .collect();
-        self.stroked(&d, width, color);
+        if !d.is_empty() {
+            self.stroked(&d, width, color);
+        }
     }
 
     fn stroked(&mut self, d: &str, width: i32, color: Rgb8) {
@@ -490,21 +519,25 @@ impl Writer<'_> {
 
     fn run(&mut self, run: &Run, origin: Point, color: Rgb8) -> Result<(), SvgError> {
         let mut uses = String::new();
-        let fitted = run.fit().is_some();
+        // Standard SVGs emit pure unfitted optical glyph outlines; only explicitly snapped
+        // drawings (`heights.level == true`) apply vertical pixel-fitting.
+        let fitted = optical_fit(run);
+        let dark =
+            fitted.is_none() && luma(self.background) < 128 && luma(color) > luma(self.background);
         for glyph in &run.glyphs {
-            let Some(id) = self.glyph(run, glyph)? else {
+            let Some(id) = self.glyph(run, glyph, fitted, dark)? else {
                 continue;
             };
             uses.push_str(&format!("<use href=\"#{id}\" x=\"{}\"", glyph.x));
             // A fitted definition stands at its height already.
-            if glyph.y != 0 && !fitted {
+            if glyph.y != 0 && fitted.is_none() {
                 uses.push_str(&format!(" y=\"{}\"", glyph.y));
             }
             uses.push_str("/>");
         }
         if !uses.is_empty() {
             let scale = font_scale(run.size, run.upem);
-            let upright = if fitted { SUBUNIT } else { &scale };
+            let upright = if fitted.is_some() { SUBUNIT } else { &scale };
             // Glyphs have y upwards, the drawing downwards: the second factor flips them.
             self.body.push_str(&format!(
                 "<g transform=\"translate({}) scale({scale} -{upright})\" fill=\"{}\">{uses}</g>\n",
@@ -516,20 +549,27 @@ impl Writer<'_> {
     }
 
     /// The id of a glyph's definition, written on first use; `None` for a blank glyph.
-    fn glyph(&mut self, run: &Run, glyph: &Glyph) -> Result<Option<String>, SvgError> {
-        let fitted = run.fit();
+    fn glyph(
+        &mut self,
+        run: &Run,
+        glyph: &Glyph,
+        fitted: Option<fit::Fit>,
+        dark: bool,
+    ) -> Result<Option<String>, SvgError> {
         let apart = fitted.map(|_| (run.size, glyph.y, glyph.takes.x));
-        let defined = (run.instance, glyph.id, apart);
+        let defined = (run.instance, glyph.id, apart, dark);
         if let Some(known) = self.glyphs.get(&defined) {
             return Ok(known.clone());
         }
-        let outline =
-            self.outlines
-                .outline(run.instance, glyph.id)
-                .ok_or(SvgError::MissingOutline {
-                    instance: run.instance,
-                    glyph: glyph.id,
-                })?;
+        let outline = if dark {
+            self.outlines.dark_outline(run.instance, glyph.id)
+        } else {
+            self.outlines.outline(run.instance, glyph.id)
+        }
+        .ok_or(SvgError::MissingOutline {
+            instance: run.instance,
+            glyph: glyph.id,
+        })?;
         let id = (!outline.commands.is_empty())
             .then(|| format!("{}-g{}", self.prefix, self.glyphs.len()));
         if let Some(id) = &id {
@@ -638,6 +678,23 @@ fn line_data(points: &[Point], turns: &[Option<Bend>]) -> String {
 
 fn half(length: i32) -> i32 {
     length.checked_div(2).unwrap_or(0)
+}
+
+/// Only snapped runs (`heights.level == true`) apply vertical pixel-fitting in SVG.
+fn optical_fit(run: &Run) -> Option<fit::Fit> {
+    run.heights
+        .is_some_and(|h| h.level)
+        .then(|| run.fit())
+        .flatten()
+}
+
+/// Rec. 709 luma of an sRGB colour, `0..=255`.
+fn luma(c: Rgb8) -> u32 {
+    u32::from(c.r)
+        .saturating_mul(54)
+        .saturating_add(u32::from(c.g).saturating_mul(183))
+        .saturating_add(u32::from(c.b).saturating_mul(19))
+        >> 8
 }
 
 fn pair(p: Point) -> String {

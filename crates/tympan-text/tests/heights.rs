@@ -183,7 +183,13 @@ fn type_whose_capitals_are_under_four_pixels_is_not_fitted() {
     let under = run(&fonts, "Hx", FontId(0), 5851, 500);
     let over = run(&fonts, "Hx", FontId(0), 5852, 500);
     assert!(under.fit().is_none() && over.fit().is_some());
-    assert_eq!(under.ink, under.unfitted);
+    assert_eq!(under.painted(), under.unfitted);
+    assert!(
+        under.ink.x0 <= under.unfitted.x0
+            && under.ink.y0 <= under.unfitted.y0
+            && under.ink.x1 >= under.unfitted.x1
+            && under.ink.y1 >= under.unfitted.y1
+    );
 }
 
 /// The flat tops of small letters, in every face and at every size, end on a whole pixel, or

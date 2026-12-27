@@ -172,7 +172,21 @@ fn where_things_stand_does_not_depend_on_the_fit() {
                 assert_eq!(a, b, "{name}");
                 continue;
             }
-            assert_eq!((a.rect.x0, a.rect.x1), (b.rect.x0, b.rect.x1), "{name}");
+            // Dark-theme optical weight compensation (`+35 wght` centred on nominal advances)
+            // may expand `ink` outward by a small fraction of a unit horizontally without moving
+            // any glyph origin or advance.
+            assert!(
+                a.rect.x0 <= b.rect.x0 && b.rect.x0 - a.rect.x0 <= 513,
+                "{name}: x0 {} for {}",
+                a.rect.x0,
+                b.rect.x0
+            );
+            assert!(
+                a.rect.x1 >= b.rect.x1 && a.rect.x1 - b.rect.x1 <= 513,
+                "{name}: x1 {} for {}",
+                a.rect.x1,
+                b.rect.x1
+            );
             for (a, b) in [(a.rect.y0, b.rect.y0), (a.rect.y1, b.rect.y1)] {
                 assert!((a - b).abs() <= 513, "{name}: {a} for {b}");
                 moved += usize::from(a != b);

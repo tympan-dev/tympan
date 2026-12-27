@@ -146,6 +146,7 @@ Write `label = ""` for no words. A table keeps its id as written for its default
 | `shape` | `"circle"`, `"cloud"`, `"cylinder"`, `"diamond"`, `"document"`, `"hexagon"`, `"oval"`, `"person"`, `"pill"`, `"queue"`, `"rectangle"`, `"text"` | `"rectangle"` | The outline, or `"text"`: only the words; not with `style` or on a container |
 | `style` | name of a kit box style | `plain` or `container` | How it is drawn |
 | `border` | name of a kit border: `"dashed"`, `"dotted"`, `"thick"` | the style's own | Its border; see below |
+| `role` | `"primary"` or `"quiet"` | none | Visual emphasis, valid on any `shape`: `"primary"` steps up to a heavier border and deeper fill; `"quiet"` recedes with a fainter border and muted text |
 | `text` | name of a kit text role | `box` | The type of its label |
 | `width`, `height` | size above 0 | fit | A size, which may be too small (G004); see below for diamonds and ovals |
 | `min_width`, `min_height` | size | none | At least this; not above `width`, `height` |

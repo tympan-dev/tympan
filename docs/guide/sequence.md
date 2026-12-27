@@ -50,8 +50,8 @@ color = "orange"
 ```console
 $ tympan check flow.toml --format text
 flow.toml: ok, 0 error(s), 0 warning(s), canvas 628 x 770
-contrast, light: text on a fill Lc 85.5 at the least ('note.lanes-are-held-for-ten-minutes'; needs Lc 65), text on the paper Lc 87.5 ('loop.for-each-lane'; needs Lc 70), lines Lc 56.3 ('rota'; needs Lc 30)
-contrast, dark: text on a fill Lc 77.1 at the least ('note.lanes-are-held-for-ten-minutes'; needs Lc 65), text on the paper Lc 80.4 ('loop.for-each-lane'; needs Lc 70), lines Lc 41.5 ('climber'; needs Lc 30)
+contrast, light: text on a fill Lc 82.6 at the least ('loop.for-each-lane'; needs Lc 70), text on the paper Lc 93.4 ('climber>desk.a-lane-on-friday'; needs Lc 65), lines Lc 56.3 ('rota'; needs Lc 30)
+contrast, dark: text on a fill Lc 79.7 at the least ('loop.for-each-lane'; needs Lc 70), text on the paper Lc 79.5 ('climber>desk.a-lane-on-friday'; needs Lc 65), lines Lc 41.5 ('climber'; needs Lc 30)
 reading:
   4 lifelines, left to right: Climber, Front desk, Lane rota, Till; 8 messages; frames: loop, alt
 $ tympan render flow.toml -o flow.png

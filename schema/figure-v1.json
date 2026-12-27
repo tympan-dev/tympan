@@ -251,6 +251,13 @@
           "description": "A border of the kit: dashed, dotted, thick",
           "type": "string"
         },
+        "role": {
+          "description": "Visual emphasis of the box, valid on any shape",
+          "enum": [
+            "primary",
+            "quiet"
+          ]
+        },
         "text": {
           "type": "string"
         },

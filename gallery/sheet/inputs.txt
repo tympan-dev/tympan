@@ -44,25 +44,25 @@ b3e254368f67dd00 baseline/04-parcel-lockers.typst.1660.png
 0f3dbe058bc89d48 sheet/04-parcel-lockers.830.png
 ea488419ac91a598 sheet/04-parcel-lockers.crops.png
 05-school-timetable: points ["staff", "staff>collect.label"] [(58, 89), (186, 120)] [(38, 67), (221, 75)]
-fdacc583d381dba4 05-school-timetable pixels 830x318
+256bfa0db3f463b4 05-school-timetable pixels 830x318
 da853d29c7d2c623 d2/05-school-timetable.d2
 5fa0af639f7f682d typst/05-school-timetable.typ
 db399204f0ed0063 baseline/05-school-timetable.d2.830.png
 1ab5ce913fb5d107 baseline/05-school-timetable.d2.1660.png
 3bec38ef593049b1 baseline/05-school-timetable.typst.830.png
 0e1a978feea0dda5 baseline/05-school-timetable.typst.1660.png
-292eca0666e39992 sheet/05-school-timetable.830.png
+4a96b78e18d7212c sheet/05-school-timetable.830.png
 f91aa76ebafd4b6c sheet/05-school-timetable.crops.png
 06-greenhouse: points ["tank", "tank>valve.label"] [(65, 185), (191, 193)] [(49, 132), (177, 141)]
-f67d05fa17a422dd 06-greenhouse pixels 830x347
+0ffd70be0a2cac13 06-greenhouse pixels 830x347
 13da4faa8fb046a9 d2/06-greenhouse.d2
 8ce9fec473dbe49e typst/06-greenhouse.typ
 fc67de35d867dc94 baseline/06-greenhouse.d2.830.png
 99e206d2a25ff4b9 baseline/06-greenhouse.d2.1660.png
 289a7ceb11deb4e3 baseline/06-greenhouse.typst.830.png
 7a823aa09849ed67 baseline/06-greenhouse.typst.1660.png
-80db6e69e1b98028 sheet/06-greenhouse.830.png
-13fb263bc6ba6d23 sheet/06-greenhouse.crops.png
+3b10b0b86868543e sheet/06-greenhouse.830.png
+05a41b71f6921463 sheet/06-greenhouse.crops.png
 07-book-loan-states: points ["available", "overdue>available.label"] [(25, 67), (414, 75)] [(28, 172), (406, 287)]
 f01c0927a7cdd133 07-book-loan-states pixels 782x347
 eb5f9ab1874584e8 d2/07-book-loan-states.d2
@@ -94,14 +94,14 @@ b53c33027a90c61b baseline/09-seed-library.d2.830.png
 b5e3d2fee86c0b61 sheet/09-seed-library.830.png
 f168a488e8db7180 sheet/09-seed-library.crops.png
 10-ferry-terminal: points ["web", "web>bookings.label"] [(18, 48), (173, 52)] [(18, 57), (136, 64)]
-56ad1ffa7db1a68e 10-ferry-terminal pixels 830x328
+024d51c18d1926a3 10-ferry-terminal pixels 830x328
 3854d67ec75e7973 d2/10-ferry-terminal.d2
 8fa0f13f805f960f typst/10-ferry-terminal.typ
 088c8254c5393e15 baseline/10-ferry-terminal.d2.830.png
 1303ffe237c516ab baseline/10-ferry-terminal.d2.1660.png
 becd56c421344bcf baseline/10-ferry-terminal.typst.830.png
 d9cf6c1955eb7635 baseline/10-ferry-terminal.typst.1660.png
-c492a264154a97c3 sheet/10-ferry-terminal.830.png
+6646e3b00ebd4b2e sheet/10-ferry-terminal.830.png
 3dd0e307e080c96b sheet/10-ferry-terminal.crops.png
 11-kayak-out: points ["ask", "swim>lesson.label"] [(293, 76), (545, 204)] [(293, 76), (545, 197)]
 e75265eedaacdafa 11-kayak-out pixels 800x637

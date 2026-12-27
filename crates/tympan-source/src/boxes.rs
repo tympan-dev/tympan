@@ -7,8 +7,8 @@ use tympan_model::outline::BoxShape;
 use toml::de::DeValue;
 use tympan_model::diag::Code;
 use tympan_model::figure::{
-    Align, Alignment, BoxDecl, Container, EdgeColor, Grid, Heading, PrintTarget, ScreenTarget,
-    Target, TrackSpec,
+    Align, Alignment, BoxDecl, BoxRole, Container, EdgeColor, Grid, Heading, PrintTarget,
+    ScreenTarget, Target, TrackSpec,
 };
 use tympan_model::geom::{Insets, Point};
 use tympan_model::id::Name;
@@ -39,7 +39,7 @@ const FIGURE_KEYS: [&str; 8] = [
     "edge_color",
     "wrap",
 ];
-const BOX_KEYS: [&str; 18] = [
+const BOX_KEYS: [&str; 19] = [
     "label",
     "table",
     "note",
@@ -48,6 +48,7 @@ const BOX_KEYS: [&str; 18] = [
     "style",
     "shape",
     "border",
+    "role",
     "text",
     "width",
     "height",
@@ -344,6 +345,13 @@ fn alignment(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<Alignment
     Some(Located::new(value, field.node.span, field.path))
 }
 
+fn box_role(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<BoxRole>> {
+    let field = table.get("role")?;
+    let words = [("primary", BoxRole::Primary), ("quiet", BoxRole::Quiet)];
+    let value = table.word(sink, &field, &words)?;
+    Some(Located::new(value, field.node.span, field.path))
+}
+
 fn heading(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<Heading>> {
     let field = table.get("heading")?;
     let words = [
@@ -445,6 +453,7 @@ pub(crate) fn declared(
     decl.style = table.optional_name(sink, "style");
     shape(sink, table, &mut decl);
     decl.border = table.optional_name(sink, "border");
+    decl.role = box_role(sink, table);
     if decl.asks_words()
         && decl.label.value.trim().is_empty()
         && decl.note.as_ref().is_none_or(|n| n.value.trim().is_empty())

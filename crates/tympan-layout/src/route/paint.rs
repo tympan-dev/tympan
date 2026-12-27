@@ -132,6 +132,7 @@ pub(super) fn draw(
                 color: plan.color.line,
                 dash: pen.dash.map(|(on, off)| Dash { on, off, grid: 1 }),
                 stem: None,
+                gaps: Vec::new(),
             },
         });
         for &(kind, tip, (dx, dy)) in &ends {

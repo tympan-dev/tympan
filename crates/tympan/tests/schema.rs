@@ -302,9 +302,10 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
     let dir = scratch("schema-kit");
     let kit = "kit = 1\nname = \"k\"\nextends = \"tympan\"\nzz = 1\n[font.sans]\nzz = 1\n\
                [text.box]\nzz = 1\n[box.plain]\nzz = 1\n[edge.default]\nzz = 1\n\
-               [border.fine]\nzz = 1\n\
+               [border.fine]\nzz = 1\n[role]\nzz = 1\n[role.primary]\nzz = 1\n\
                [spacing]\nzz = 1\n[theme.light]\nzz = 1\n[theme.light.derive]\nzz = 1\n\
-               [theme.light.derive.fill]\nzz = 1\n[theme.light.color.blue]\nzz = 1\n\
+               [theme.light.derive.fill]\nzz = 1\n[theme.light.panel_depth]\nzz = 1\n\
+               [theme.light.color.blue]\nzz = 1\n\
                [symbol.store]\nzz = 1\nports = { zz = 1 }\n\
                [math]\nzz = 1\n[sequence]\nzz = 1\n[timeline]\nzz = 1\n[table]\nzz = 1\n";
     fs::create_dir_all(dir.join("k")).unwrap();
@@ -323,6 +324,8 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
         ("box.plain", "/properties/box/additionalProperties"),
         ("edge.default", "/properties/edge/additionalProperties"),
         ("border.fine", "/properties/border/additionalProperties"),
+        ("role", "/properties/role"),
+        ("role.primary", "/properties/role/properties/primary"),
         ("spacing", "/properties/spacing"),
         ("math", "/properties/math"),
         ("sequence", "/properties/sequence"),
@@ -336,6 +339,10 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
         (
             "theme.light.derive.fill",
             "/properties/theme/additionalProperties/properties/derive/properties/fill",
+        ),
+        (
+            "theme.light.panel_depth",
+            "/properties/theme/additionalProperties/properties/panel_depth",
         ),
         (
             "theme.light.color.blue",
@@ -355,8 +362,8 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
         );
     }
     let mut asked: BTreeSet<String> = named.iter().map(|(_, p)| (*p).to_owned()).collect();
-    // The three rules of a theme are one reader.
-    for rule in ["line", "text"] {
+    // The four derivation rules of a theme are one reader, and both role styles are one reader.
+    for rule in ["line", "text", "border"] {
         let base = "/properties/theme/additionalProperties/properties/derive/properties";
         assert_eq!(
             schema.pointer(&format!("{base}/{rule}")),
@@ -364,6 +371,11 @@ fn the_kit_schema_has_the_keys_the_reader_reads() {
         );
         asked.insert(format!("{base}/{rule}"));
     }
+    assert_eq!(
+        schema.pointer("/properties/role/properties/quiet"),
+        schema.pointer("/properties/role/properties/primary")
+    );
+    asked.insert("/properties/role/properties/quiet".to_owned());
     let mut all = BTreeSet::new();
     tables(&schema, "", &mut all);
     assert_eq!(all, asked, "every table of the schema is asked about");

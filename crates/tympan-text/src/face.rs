@@ -7,8 +7,16 @@ use skrifa::metrics::Metrics;
 use skrifa::outline::DrawSettings;
 use skrifa::string::StringId;
 use skrifa::{FontRef, GlyphId, MetadataProvider};
+use tympan_model::geom::Point;
 use tympan_model::kit::FontId;
 use tympan_model::text::{FontInstance, Lines, Outline};
+
+/// Default `GRAD` value for dark-theme optical SVG weight compensation when the font provides a
+/// `GRAD` axis.
+const DARK_GRAD: f32 = 35.0;
+/// Weight step (`+35 wght`) for dark-theme optical SVG weight compensation when the font has a
+/// `wght` axis but no `GRAD` axis.
+const DARK_WGHT_DELTA: u16 = 35;
 
 use crate::heights;
 use crate::outline::{self, Bounds, Recorder};
@@ -85,6 +93,103 @@ impl Face {
             .unwrap_or(1000);
         weight.clamp(min, max)
     }
+
+    /// Whether this face exposes a variable `GRAD` (grade) axis.
+    pub(crate) fn has_grad(&self) -> bool {
+        FontRef::new(&self.bytes).is_ok_and(|tables| {
+            tables
+                .axes()
+                .iter()
+                .any(|axis| axis.tag() == skrifa::Tag::new(b"GRAD"))
+        })
+    }
+
+    /// The dark-theme optical cut of this face: uses `GRAD` when present (preserving advances),
+    /// otherwise `+35` `wght` clamped to the font's weight range. Returns `None` when the face
+    /// has neither axis or is already at its maximum weight.
+    pub(crate) fn at_dark(&self, instance: FontInstance) -> Option<Located<'_>> {
+        let tables = FontRef::new(&self.bytes).ok()?;
+        let optical = scene_units(instance.optical_size);
+        if let Some(grad_axis) = tables
+            .axes()
+            .iter()
+            .find(|axis| axis.tag() == skrifa::Tag::new(b"GRAD"))
+        {
+            let grad = DARK_GRAD.clamp(grad_axis.min_value(), grad_axis.max_value());
+            if (grad - grad_axis.default_value()).abs() < 0.5 {
+                return None;
+            }
+            let font = self
+                .base
+                .instance_builder()
+                .variations([
+                    Variation::new(Tag::new(b"wght"), f32::from(instance.weight)),
+                    Variation::new(Tag::new(b"opsz"), optical),
+                    Variation::new(Tag::new(b"GRAD"), grad),
+                ])
+                .build();
+            return Some(Located {
+                id: instance.font,
+                tables,
+                font,
+            });
+        }
+        let has_wght = tables
+            .axes()
+            .iter()
+            .any(|axis| axis.tag() == skrifa::Tag::new(b"wght"));
+        if !has_wght {
+            return None;
+        }
+        let dark_weight = self.clamp_weight(instance.weight.saturating_add(DARK_WGHT_DELTA));
+        if dark_weight == instance.weight {
+            return None;
+        }
+        let font = self
+            .base
+            .instance_builder()
+            .variations([
+                Variation::new(Tag::new(b"wght"), f32::from(dark_weight)),
+                Variation::new(Tag::new(b"opsz"), optical),
+            ])
+            .build();
+        Some(Located {
+            id: instance.font,
+            tables,
+            font,
+        })
+    }
+}
+
+/// Shifts every point of an outline horizontally by `dx` font units.
+pub(crate) fn shift_outline(outline: Outline, dx: i32) -> Outline {
+    if dx == 0 {
+        return outline;
+    }
+    let shift = |p: Point| Point {
+        x: p.x.saturating_add(dx),
+        y: p.y,
+    };
+    let commands = outline
+        .commands
+        .into_iter()
+        .map(|cmd| match cmd {
+            tympan_model::geom::PathCommand::MoveTo(p) => {
+                tympan_model::geom::PathCommand::MoveTo(shift(p))
+            }
+            tympan_model::geom::PathCommand::LineTo(p) => {
+                tympan_model::geom::PathCommand::LineTo(shift(p))
+            }
+            tympan_model::geom::PathCommand::QuadTo(a, p) => {
+                tympan_model::geom::PathCommand::QuadTo(shift(a), shift(p))
+            }
+            tympan_model::geom::PathCommand::CubicTo(a, b, p) => {
+                tympan_model::geom::PathCommand::CubicTo(shift(a), shift(b), shift(p))
+            }
+            tympan_model::geom::PathCommand::Close => tympan_model::geom::PathCommand::Close,
+        })
+        .collect();
+    Outline { commands }
 }
 
 /// Sub-units as the scene units the optical size axis is in, 1024 to one.

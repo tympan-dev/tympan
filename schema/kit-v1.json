@@ -182,6 +182,61 @@
         "additionalProperties": false
       }
     },
+    "role": {
+      "description": "Optional visual emphasis styles for box role = \"primary\" | \"quiet\"",
+      "type": "object",
+      "properties": {
+        "primary": {
+          "type": "object",
+          "properties": {
+            "stroke": {
+              "description": "Border width in scene units, a multiple of 0.125",
+              "type": "number"
+            },
+            "solid": {
+              "type": "boolean"
+            },
+            "fill_shift": {
+              "description": "Tint shift in percent, -100 to 100",
+              "type": "integer"
+            },
+            "border_strength": {
+              "description": "Percentage of line colour kept on the border, 1 to 100",
+              "type": "integer"
+            },
+            "muted_text": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "quiet": {
+          "type": "object",
+          "properties": {
+            "stroke": {
+              "description": "Border width in scene units, a multiple of 0.125",
+              "type": "number"
+            },
+            "solid": {
+              "type": "boolean"
+            },
+            "fill_shift": {
+              "description": "Tint shift in percent, -100 to 100",
+              "type": "integer"
+            },
+            "border_strength": {
+              "description": "Percentage of line colour kept on the border, 1 to 100",
+              "type": "integer"
+            },
+            "muted_text": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "border": {
       "type": "object",
       "additionalProperties": {
@@ -440,6 +495,14 @@
                   "chroma": {
                     "description": "0 to 4",
                     "type": "number"
+                  },
+                  "mix": {
+                    "description": "Paper-relative OKLab mix weight, 0 to 1",
+                    "type": "number"
+                  },
+                  "hue_shift": {
+                    "description": "Apply dark-mode warm hue shift curve",
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -454,6 +517,14 @@
                   "chroma": {
                     "description": "0 to 4",
                     "type": "number"
+                  },
+                  "mix": {
+                    "description": "Paper-relative OKLab mix weight, 0 to 1",
+                    "type": "number"
+                  },
+                  "hue_shift": {
+                    "description": "Apply dark-mode warm hue shift curve",
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -468,9 +539,65 @@
                   "chroma": {
                     "description": "0 to 4",
                     "type": "number"
+                  },
+                  "mix": {
+                    "description": "Paper-relative OKLab mix weight, 0 to 1",
+                    "type": "number"
+                  },
+                  "hue_shift": {
+                    "description": "Apply dark-mode warm hue shift curve",
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
+              },
+              "border": {
+                "type": "object",
+                "properties": {
+                  "lightness": {
+                    "description": "0 to 1",
+                    "type": "number"
+                  },
+                  "chroma": {
+                    "description": "0 to 4",
+                    "type": "number"
+                  },
+                  "mix": {
+                    "description": "Paper-relative OKLab mix weight, 0 to 1",
+                    "type": "number"
+                  },
+                  "hue_shift": {
+                    "description": "Apply dark-mode warm hue shift curve",
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "panel_depth": {
+            "description": "Optional 3-level container tones by nesting depth (0, 1, 2+)",
+            "type": "object",
+            "properties": {
+              "fills": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "flat": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
@@ -489,6 +616,10 @@
                   "type": "string"
                 },
                 "line": {
+                  "description": "#RRGGBB or oklch(L C H)",
+                  "type": "string"
+                },
+                "border": {
                   "description": "#RRGGBB or oklch(L C H)",
                   "type": "string"
                 },

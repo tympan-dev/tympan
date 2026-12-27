@@ -59,8 +59,8 @@ changes against before.toml:
   what the edit names:
     moved 1 left, 9 up: visits.mark[0].label
     moved 1 left, 21 down: visits.series[0].label
-    resized visits.series[0].value: 24.88 x 10.34 -> 25.94 x 10.34, its corner 1 left, 21 down
-    resized visits.mark[0].note: 106.57 x 13.51 -> 114.79 x 13.51, its corner 8.43 left, 9 up
+    resized visits.series[0].value: 24.92 x 10.34 -> 25.98 x 10.34, its corner 1 left, 21 down
+    resized visits.mark[0].note: 106.6 x 13.51 -> 114.86 x 13.51, its corner 8.48 left, 9 up
   what followed:
     moved 23 down: visits.band[0].label
     moved 40 down: visits.line[0].label

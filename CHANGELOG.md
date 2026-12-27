@@ -7,6 +7,29 @@ on Linux x86_64 only.
 
 ### Added
 
+- Editorial visual hierarchy, crossing cutouts, pure optical SVGs, and calm sequences
+  ([#393](https://github.com/tympan-dev/tympan/issues/393),
+  [the look](docs/rfcs/2026-12-27-the-look.md)):
+  - `[box.<id>]` accepts optional `role = "primary" | "quiet"` on any shape, container or table to
+    promote focal boxes (heavier border and deeper fill by default) or recede background ones
+    (paper fill, calmer border, muted text); kits may customise both via `[role.primary]` and
+    `[role.quiet]`.
+  - Nested `panel` containers step across three depth tones (`panel_depths[0..=2]`, defaulting to
+    `>= 0.02` OKLab lightness steps per level, lifting depth 2+ to paper on light themes),
+    customisable via `[theme.<t>.panel_depth]` (`fills`, `lines`, or `flat = true`).
+  - `[theme.<t>.derive]` adds paper-relative OKLab `mix` and `hue_shift` rules and an optional
+    `border` derivation (with explicit `border` overrides in `[theme.<t>.color.<c>]`), keeping
+    box borders calmer than edge routes while checked under APCA `W026`.
+  - Orthogonal crossings between different edge routes and crossings of routes over container
+    borders leave clean 2.5-unit geometric cutouts on the background stroke in SVG and PNG
+    (preserving transparency under `--transparent` and container fills inside nested groups).
+  - Standard SVG exports emit pure unfitted optical glyph outlines (keeping `fit.rs` vertical
+    pixel-fitting strictly on raster PNG/GIF and snapped-SVG exports) and apply variable-font
+    `GRAD` (or `+35 wght` centred on nominal advances) on dark-theme SVGs with `Run::ink`
+    outward-unioned so every painted outline stays inside its checked `Role::Label` rectangle.
+  - Sequence lifelines and uncoloured messages default to neutral `slate` while participant headers
+    keep their box colour, and `alt` / `else` / `opt` / `loop` frame headers draw inside framed
+    corner badges checked by the kernel.
 - Font fallback lists and inline markup in labels
   ([#409](https://github.com/tympan-dev/tympan/issues/409),
   [#87](https://github.com/tympan-dev/tympan/issues/87),

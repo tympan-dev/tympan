@@ -340,6 +340,7 @@ pub(super) fn draw(
                 color,
                 dash: None,
                 stem: None,
+                gaps: Vec::new(),
             },
         });
         let half = across >> 1;

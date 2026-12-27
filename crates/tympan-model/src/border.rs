@@ -185,8 +185,9 @@ fn strips(rect: Rect, at: Point, wide: i32, border: i32) -> Vec<Rect> {
     found
 }
 
-/// The dashed border of a rectangle as something to paint over its inside, with butt ends and
-/// mitred joins; `None` where there is no pattern, or no inside for a gap to show.
+/// The dashed or crossing-cut border of a rectangle as something to paint over its inside, with
+/// butt ends and mitred joins; `None` where the border is solid with no crossing cutouts, or no
+/// inside for a gap to show.
 #[must_use]
 pub fn dashed(
     rect: Rect,
@@ -194,13 +195,29 @@ pub fn dashed(
     stroke: Option<Stroke<Rgb8>>,
     broken: Option<&Broken>,
 ) -> Option<Shape<Rgb8>> {
-    let (stroke, broken) = (stroke.filter(|s| s.width > 0)?, broken?);
+    border_ring(rect, radius, stroke, broken, &[])
+}
+
+/// As [`dashed`], also omitting `gaps` where crossing routes pass through the border (whether
+/// the border is solid or dashed).
+#[must_use]
+pub fn border_ring(
+    rect: Rect,
+    radius: i32,
+    stroke: Option<Stroke<Rgb8>>,
+    broken: Option<&Broken>,
+    gaps: &[Rect],
+) -> Option<Shape<Rgb8>> {
+    let stroke = stroke.filter(|s| s.width > 0)?;
+    if broken.is_none() && gaps.is_empty() {
+        return None;
+    }
     let least = rect
         .x1
         .saturating_sub(rect.x0)
         .min(rect.y1.saturating_sub(rect.y0));
     (stroke.width.saturating_mul(2) < least).then(|| Shape {
-        path: ring(rect, radius, stroke.width, broken),
+        path: ring_cut(rect, radius, stroke.width, broken, gaps),
         fill: None,
         stroke: Some(stroke),
         round_caps: false,
@@ -213,6 +230,18 @@ pub fn dashed(
 /// `rect`.
 #[must_use]
 pub fn ring(rect: Rect, radius: i32, width: i32, broken: &Broken) -> Vec<PathCommand> {
+    ring_cut(rect, radius, width, Some(broken), &[])
+}
+
+/// Perimeter path of a rectangle's border, supporting dashed borders (`broken`), crossing cutouts
+/// (`gaps`), or both.
+fn ring_cut(
+    rect: Rect,
+    radius: i32,
+    width: i32,
+    broken: Option<&Broken>,
+    gaps: &[Rect],
+) -> Vec<PathCommand> {
     let inset = width.max(0).saturating_add(1) >> 1;
     let (x0, y0) = (rect.x0.saturating_add(inset), rect.y0.saturating_add(inset));
     let (x1, y1) = (rect.x1.saturating_sub(inset), rect.y1.saturating_sub(inset));
@@ -230,7 +259,13 @@ pub fn ring(rect: Rect, radius: i32, width: i32, broken: &Broken) -> Vec<PathCom
     let mut sides = Vec::new();
     let mut from = at(left, y0);
     for (enter, corner, leave) in corners {
-        sides.extend(headed(from, enter, broken));
+        match broken {
+            Some(b) => sides.extend(headed(from, enter, b)),
+            None => sides.push(Side {
+                solid: true,
+                ..Side::straight(from, enter)
+            }),
+        }
         if round > 0 {
             sides.push(Side {
                 solid: true,
@@ -240,7 +275,7 @@ pub fn ring(rect: Rect, radius: i32, width: i32, broken: &Broken) -> Vec<PathCom
         from = leave;
     }
     let sides = sides.into_iter().filter(|side| side.length > 0).collect();
-    painted(&[(sides, true)], broken)
+    painted_cut(&[(sides, true)], broken, gaps)
 }
 
 /// A straight side of a rectangle, in two where it is solid down to a level: the part under it
@@ -592,9 +627,18 @@ fn smooth(before: &Side, after: &Side) -> bool {
 
 /// The dashes of paths, each given as its sides and whether it is closed.
 fn painted(parts: &[(Vec<Side>, bool)], broken: &Broken) -> Vec<PathCommand> {
+    painted_cut(parts, Some(broken), &[])
+}
+
+/// Like [`painted`], supporting optional dash `broken` and crossing `gaps`.
+fn painted_cut(
+    parts: &[(Vec<Side>, bool)],
+    broken: Option<&Broken>,
+    gaps: &[Rect],
+) -> Vec<PathCommand> {
     let mut path = Vec::new();
     for (sides, closed) in parts {
-        let mut pieces = pieces(sides, *closed, broken);
+        let mut pieces = pieces_cut(sides, *closed, broken, gaps);
         // One that nothing breaks is closed as it was, for its last join.
         let whole = *closed && pieces.len() == 1;
         // The last dash of a closed path runs on into the first.
@@ -607,8 +651,10 @@ fn painted(parts: &[(Vec<Side>, bool)], broken: &Broken) -> Vec<PathCommand> {
             *first = (start, commands);
         }
         for (start, commands) in pieces {
-            path.push(PathCommand::MoveTo(start));
-            path.extend(commands);
+            if !commands.is_empty() {
+                path.push(PathCommand::MoveTo(start));
+                path.extend(commands);
+            }
         }
         if whole {
             path.push(PathCommand::Close);
@@ -617,13 +663,87 @@ fn painted(parts: &[(Vec<Side>, bool)], broken: &Broken) -> Vec<PathCommand> {
     path
 }
 
+/// Intervals along straight `side` covered by crossing `gaps`.
+fn crossing_intervals(side: &Side, gaps: &[Rect]) -> Vec<(i64, i64)> {
+    if !side.straight || gaps.is_empty() || side.length <= 0 {
+        return Vec::new();
+    }
+    let [from, _, _, to] = side.points;
+    let mut out = Vec::new();
+    for gap in gaps {
+        let cut = if from.y == to.y {
+            if gap.y0 <= from.y && from.y <= gap.y1 {
+                let lo = from.x.min(to.x).max(gap.x0);
+                let hi = from.x.max(to.x).min(gap.x1);
+                if lo < hi {
+                    let d0 = i64::from(lo).saturating_sub(i64::from(from.x)).abs();
+                    let d1 = i64::from(hi).saturating_sub(i64::from(from.x)).abs();
+                    Some((d0.min(d1), d0.max(d1)))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else if from.x == to.x {
+            if gap.x0 <= from.x && from.x <= gap.x1 {
+                let lo = from.y.min(to.y).max(gap.y0);
+                let hi = from.y.max(to.y).min(gap.y1);
+                if lo < hi {
+                    let d0 = i64::from(lo).saturating_sub(i64::from(from.y)).abs();
+                    let d1 = i64::from(hi).saturating_sub(i64::from(from.y)).abs();
+                    Some((d0.min(d1), d0.max(d1)))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some((a, b)) = cut {
+            let a = a.clamp(0, side.length);
+            let b = b.clamp(0, side.length);
+            if a < b {
+                out.push((a, b));
+            }
+        }
+    }
+    out
+}
+
+/// Merges overlapping or touching gap intervals.
+fn merge_intervals(mut intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
+    intervals.sort_unstable();
+    let mut merged: Vec<(i64, i64)> = Vec::new();
+    for (a, b) in intervals {
+        if a >= b {
+            continue;
+        }
+        if let Some(last) = merged.last_mut()
+            && a <= last.1
+        {
+            last.1 = last.1.max(b);
+        } else {
+            merged.push((a, b));
+        }
+    }
+    merged
+}
+
 /// The unbroken pieces of a path from its start to its end, each as where it starts and what
 /// follows.
-fn pieces(sides: &[Side], closed: bool, broken: &Broken) -> Vec<(Point, Vec<PathCommand>)> {
+fn pieces_cut(
+    sides: &[Side],
+    closed: bool,
+    broken: Option<&Broken>,
+    gaps: &[Rect],
+) -> Vec<(Point, Vec<PathCommand>)> {
     let Some(first) = sides.first() else {
         return Vec::new();
     };
-    let on = i64::from(broken.dash.on);
+    let on = broken.map_or(0, |b| i64::from(b.dash.on));
     // How much of a dash the side after a joint begins with: half where the two run on.
     let into = |before: Option<&Side>, after: Option<&Side>| match (before, after) {
         (Some(a), Some(b)) if !a.solid && !b.solid && smooth(a, b) => on >> 1,
@@ -633,22 +753,38 @@ fn pieces(sides: &[Side], closed: bool, broken: &Broken) -> Vec<(Point, Vec<Path
     let mut done = Vec::new();
     let mut open = (first.on(0), Vec::new());
     for (n, side) in sides.iter().enumerate() {
-        let before = n.checked_sub(1).map_or(last, |m| sides.get(m));
-        let next = sides.get(n.saturating_add(1));
-        let after = next.or_else(|| sides.first().filter(|_| closed));
-        let ends = [into(before, Some(side)), into(Some(side), after)];
-        let mut from = 0;
-        for (stop, start) in side.gaps(broken.dash, ends) {
-            if side.met((stop, start), &broken.ends) {
-                continue;
+        let mut side_gaps = crossing_intervals(side, gaps);
+        if let Some(broken) = broken {
+            let before = n.checked_sub(1).map_or(last, |m| sides.get(m));
+            let next = sides.get(n.saturating_add(1));
+            let after = next.or_else(|| sides.first().filter(|_| closed));
+            let ends = [into(before, Some(side)), into(Some(side), after)];
+            for (stop, start) in side.gaps(broken.dash, ends) {
+                if !side.met((stop, start), &broken.ends) {
+                    side_gaps.push((stop, start));
+                }
             }
-            open.1.push(side.part(from, stop).1);
-            done.push(std::mem::replace(&mut open, (side.on(start), Vec::new())));
+        }
+        let side_gaps = merge_intervals(side_gaps);
+        let mut from = 0;
+        for (stop, start) in side_gaps {
+            if stop > from {
+                open.1.push(side.part(from, stop).1);
+            }
+            if !open.1.is_empty() {
+                done.push(std::mem::replace(&mut open, (side.on(start), Vec::new())));
+            } else {
+                open = (side.on(start), Vec::new());
+            }
             from = start;
         }
-        open.1.push(side.part(from, side.length).1);
+        if from < side.length {
+            open.1.push(side.part(from, side.length).1);
+        }
     }
-    done.push(open);
+    if !open.1.is_empty() {
+        done.push(open);
+    }
     done
 }
 
@@ -791,6 +927,7 @@ mod tests {
                         fill: Some(INK),
                         stroke: Some(stroke),
                         dash: Some(dashed()),
+                        gaps: Vec::new(),
                     },
                 },
                 Op {
@@ -809,6 +946,7 @@ mod tests {
                         color: INK,
                         dash: None,
                         stem: None,
+                        gaps: Vec::new(),
                     },
                 },
             ];

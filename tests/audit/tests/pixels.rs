@@ -175,6 +175,12 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
         x: p.x * ZOOM,
         y: p.y * ZOOM,
     };
+    let zoomed_rect = |r: &Rect| Rect {
+        x0: r.x0 * ZOOM - from.0,
+        y0: r.y0 * ZOOM - from.1,
+        x1: r.x1 * ZOOM - from.0,
+        y1: r.y1 * ZOOM - from.1,
+    };
     match &op.kind {
         OpKind::Rect {
             rect,
@@ -182,13 +188,9 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
             fill,
             stroke,
             dash,
+            gaps,
         } => OpKind::Rect {
-            rect: Rect {
-                x0: rect.x0 * ZOOM - from.0,
-                y0: rect.y0 * ZOOM - from.1,
-                x1: rect.x1 * ZOOM - from.0,
-                y1: rect.y1 * ZOOM - from.1,
-            },
+            rect: zoomed_rect(rect),
             radius: radius * ZOOM,
             fill: *fill,
             stroke: stroke.map(|mut s| {
@@ -196,6 +198,7 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
                 s
             }),
             dash: dash.as_ref().map(|b| broken(b, from)),
+            gaps: gaps.iter().map(zoomed_rect).collect(),
         },
         OpKind::Route {
             points,
@@ -204,6 +207,7 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
             color,
             dash,
             stem,
+            gaps,
         } => OpKind::Route {
             points: points.iter().map(|p| at(*p)).collect(),
             radius: radius * ZOOM,
@@ -218,6 +222,7 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
                 s.until = at(s.until);
                 s
             }),
+            gaps: gaps.iter().map(zoomed_rect).collect(),
         },
         OpKind::Outline {
             rect,
@@ -464,7 +469,10 @@ pub fn in_the_svg(
     const NONE: f64 = 1.0 / 1_048_576.0;
     for (number, (op, shape)) in drawing.ops.iter().zip(&picture.shapes).enumerate() {
         let fitted = matches!(&op.kind, OpKind::Glyphs { line, .. }
-            if line.parts.len() == 1 && line.runs().all(|run| run.fit().is_some()));
+            if line.parts.len() == 1
+                && line
+                    .runs()
+                    .all(|run| run.heights.is_some_and(|h| h.level) && run.fit().is_some()));
         let upright = if fitted { NONE } else { SLACK };
         let rects: Vec<B> = op.items().map(|i| units(scene.items[i].rect)).collect();
         let inks: Vec<B> = match shape {

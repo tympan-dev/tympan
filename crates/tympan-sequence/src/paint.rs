@@ -14,7 +14,9 @@ use tympan_model::text::whole;
 
 use crate::bars::{self, At as Bars};
 use crate::measure::{Head, Measured, Words};
-use crate::rows::{BREAK, HEADER_GAP, Laid, bar_span, clear, crowded, gap_centre, lay};
+use crate::rows::{
+    BREAK, HEADER_GAP, Laid, badge_height, badge_width, bar_span, clear, crowded, gap_centre, lay,
+};
 use crate::space::{LOOP_WORDS, Spaced};
 use crate::stroke::strokes;
 use crate::{add, even_up, half, internal, near, sub};
@@ -182,10 +184,11 @@ impl Sheet<'_> {
                 radius: head.style.radius,
                 fill: Some(head.color.fill),
                 stroke: (border > 0).then_some(Stroke {
-                    color: head.color.line,
+                    color: head.color.border,
                     width: border,
                 }),
                 dash: None,
+                gaps: Vec::new(),
             },
         });
         let padding = head.style.padding;
@@ -289,6 +292,7 @@ impl Sheet<'_> {
                 color,
                 dash,
                 stem: None,
+                gaps: Vec::new(),
             },
         });
     }
@@ -380,7 +384,6 @@ fn mix(from: Rgb8, to: Rgb8, percent: i32) -> Rgb8 {
 
 struct Lanes {
     lines: Vec<Rgb8>,
-    words: Vec<Rgb8>,
     fills: Vec<Rgb8>,
 }
 
@@ -396,7 +399,7 @@ struct Said<'a> {
 
 impl Sheet<'_> {
     /// One message in its row; its arrow ends on the faces of the bars there.
-    fn message(&mut self, sequence: &Sequence, said: Said<'_>, laid: &Laid, lanes: &Lanes) {
+    fn message(&mut self, sequence: &Sequence, said: Said<'_>, laid: &Laid) {
         let Said {
             step,
             message,
@@ -404,11 +407,8 @@ impl Sheet<'_> {
             gap,
             holder,
         } = said;
-        let ink = self.kit.ink;
-        let (line, text) = (
-            color_of(&lanes.lines, message.from, ink),
-            color_of(&lanes.words, message.from, ink),
-        );
+        // Sequence messages without explicit colour default to calm neutral `slate`.
+        let (line, text) = (self.kit.neutral.line, self.kit.neutral.text);
         let dash = self.dash(message.reply);
         let row = laid.row(step);
         let item = ItemRef::Step(step);
@@ -655,6 +655,7 @@ impl Sheet<'_> {
                 fill,
                 stroke,
                 dash: None,
+                gaps: Vec::new(),
             },
         });
     }
@@ -670,8 +671,56 @@ impl Sheet<'_> {
                 fill: Some(self.kit.paper),
                 stroke: None,
                 dash: None,
+                gaps: Vec::new(),
             },
         });
+    }
+
+    /// A crisp framed corner badge for `ALT`/`ELSE`/`OPT`/`LOOP`, checked as a child box of its
+    /// frame, returning its width.
+    fn badge(
+        &mut self,
+        x: i32,
+        middle: i32,
+        kind: Words,
+        holder: usize,
+        what: ItemRef,
+        border_color: Rgb8,
+    ) -> i32 {
+        let bw = badge_width(Some(&kind));
+        let bh = badge_height(Some(&kind));
+        let y0 = near(sub(middle, half(bh)));
+        let rect = Rect {
+            x0: x,
+            y0,
+            x1: add(x, bw),
+            y1: add(y0, bh),
+        };
+        let inner = Rect {
+            x0: add(rect.x0, 1024),
+            y0: add(rect.y0, 1024),
+            x1: sub(rect.x1, 1024),
+            y1: sub(rect.y1, 1024),
+        };
+        let badge_item = self.item(Role::Box, rect, inner, Some(holder), what.clone());
+        let fill = self.kit.panel_depths[0].fill;
+        let stroke = Stroke {
+            color: border_color,
+            width: 1024,
+        };
+        self.rect(badge_item, rect, 3 * 1024, Some(fill), Some(stroke));
+        let up = sub(middle, half(kind.height));
+        let centre = At::Centre(half(add(rect.x0, rect.x1)));
+        self.text(
+            kind,
+            centre,
+            up,
+            self.kit.muted,
+            Some(badge_item),
+            Some(inner),
+            what,
+        );
+        bw
     }
 
     /// A box that is not a participant's: a frame or a note.
@@ -798,7 +847,6 @@ pub(crate) fn paint(
     let colors: Vec<ColorRole> = measured.heads.iter().map(|h| h.color).collect();
     let lanes = Lanes {
         lines: colors.iter().map(|c| c.line).collect(),
-        words: colors.iter().map(|c| c.text).collect(),
         fills: colors.iter().map(|c| c.fill).collect(),
     };
     let mut heads = Vec::with_capacity(measured.heads.len());
@@ -826,9 +874,10 @@ pub(crate) fn paint(
             .unwrap_or(AREA)
     };
 
-    for (group, &color) in lanes.lines.iter().enumerate() {
-        let color = mix(kit.paper, color, kit.sequence.lifeline);
-        sheet.lifeline(group, below, &laid, color);
+    // Sequence lifelines default to calm neutral `slate`; participant headers keep their own hue.
+    let lifeline_color = mix(kit.paper, kit.neutral.line, kit.sequence.lifeline);
+    for group in 0..lanes.lines.len() {
+        sheet.lifeline(group, below, &laid, lifeline_color);
     }
 
     let mut notes = Vec::new();
@@ -848,18 +897,14 @@ pub(crate) fn paint(
                     gap,
                     holder: item,
                 };
-                sheet.message(sequence, said, &laid, &lanes);
+                sheet.message(sequence, said, &laid);
             }
             StepKind::Open { .. } => {
                 let middle = half(add(row.top, row.bottom));
                 let mut x = laid.headers.get(at).copied().flatten().unwrap_or(0);
                 if let Some(kind) = kind {
-                    let width = kind.width;
-                    let up = sub(middle, half(kind.height));
-                    let color = kit.muted;
-                    let what = ItemRef::Step(at);
-                    sheet.text(kind, At::Left(x), up, color, Some(item), None, what);
-                    x = add(x, add(width, HEADER_GAP));
+                    let bw = sheet.badge(x, middle, kind, item, ItemRef::Step(at), quiet);
+                    x = add(x, add(bw, HEADER_GAP));
                 }
                 if let Some(words) = words {
                     let up = sub(middle, half(words.height));
@@ -888,12 +933,16 @@ pub(crate) fn paint(
                 for (start, stop) in clear_x(&laid, kit.sequence.bar_width, row.y, from, to, PASS) {
                     sheet.rule(item, point(start), point(stop), quiet, at, Some(dash));
                 }
+                let middle = half(add(row.y, row.bottom));
+                let mut x = laid.headers.get(at).copied().flatten().unwrap_or(0);
+                if let Some(kind) = kind {
+                    let bw = sheet.badge(x, middle, kind, item, ItemRef::Step(at), quiet);
+                    x = add(x, add(bw, HEADER_GAP));
+                }
                 if let Some(words) = words {
-                    let middle = half(add(row.y, row.bottom));
                     let up = sub(middle, half(words.height));
-                    let x = At::Left(laid.headers.get(at).copied().flatten().unwrap_or(0));
                     let what = ItemRef::Step(at);
-                    sheet.text(words, x, up, kit.ink, Some(item), None, what);
+                    sheet.text(words, At::Left(x), up, kit.ink, Some(item), None, what);
                 }
             }
             StepKind::Note { first, last, .. } => {

@@ -158,6 +158,7 @@ pub fn a_box() -> Op {
                 width: 1536,
             }),
             dash: None,
+            gaps: Vec::new(),
         },
     }
 }
@@ -174,6 +175,7 @@ pub fn a_route() -> Op {
             color: TEAL,
             dash: None,
             stem: None,
+            gaps: Vec::new(),
         },
     }
 }

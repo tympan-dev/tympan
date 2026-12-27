@@ -325,6 +325,7 @@ fn frame(kit: &Kit, b: &MeasuredBox<'_>, outer: Rect, item: usize, out: &mut Out
                 fill,
                 stroke,
                 dash,
+                gaps: Vec::new(),
             },
         });
     };

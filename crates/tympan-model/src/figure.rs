@@ -269,6 +269,17 @@ pub struct Alignment {
     pub y: Align,
 }
 
+/// Visual emphasis of a box ([the look RFC]).
+///
+/// [the look RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-look.md
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum BoxRole {
+    /// Focal point: heavier border and stronger tint.
+    Primary,
+    /// Supporting or background box: fainter border and muted text.
+    Quiet,
+}
+
 /// One `[box.<id>]` table ([source and kit RFC, "Rules of the format" and "Overrides"]).
 ///
 /// [source and kit RFC, "Rules of the format" and "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#rules-of-the-format
@@ -290,6 +301,8 @@ pub struct BoxDecl {
     pub by_shape: bool,
     /// A border of the kit.
     pub border: Option<Located<Name>>,
+    /// Visual emphasis (`primary` or `quiet`), valid on any shape.
+    pub role: Option<Located<BoxRole>>,
     /// A kit text role for the label.
     pub text: Option<Located<Name>>,
     /// Present exactly when the box has `areas`.
@@ -329,6 +342,7 @@ impl BoxDecl {
             style: None,
             by_shape: false,
             border: None,
+            role: None,
             text: None,
             container: None,
             table: None,

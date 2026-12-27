@@ -320,7 +320,7 @@ impl Painter<'_> {
         Ok(all)
     }
 
-    fn frame(&self, step: &Value) -> Built<Vec<String>> {
+    fn frame(&self, step: &Value, gaps: &[Rect]) -> Built<Vec<String>> {
         let border = &step["border"];
         if step["shape"] != "rectangle" {
             let svg = word(&step["svg"])?;
@@ -333,7 +333,7 @@ impl Painter<'_> {
             return Ok(self.parts(svg));
         }
         let at = rect(&step["rect"])?;
-        self.block(at, sub(&step["radius"])?, &step["fill"], (border, at))
+        self.block(at, sub(&step["radius"])?, &step["fill"], (border, at), gaps)
     }
 
     /// A rectangle, with the border of the box at `whole`.
@@ -343,6 +343,7 @@ impl Painter<'_> {
         radius: i32,
         fill: &Value,
         (border, whole): (&Value, Rect),
+        gaps: &[Rect],
     ) -> Built<Vec<String>> {
         // The picture closes the gaps that lines end in; the pattern is the plan's.
         let ends = || {
@@ -388,6 +389,7 @@ impl Painter<'_> {
                 })
             },
             dash,
+            gaps: gaps.to_vec(),
         })
     }
 
@@ -400,19 +402,19 @@ impl Painter<'_> {
         let none = (&Value::Null, at);
         let solid = border.get("dash").is_none();
         let under = if solid { border } else { &Value::Null };
-        let mut all = self.block(at, radius, &step["fill"], (under, at))?;
-        all.extend(self.block(strip, round, &head["fill"], none)?);
+        let mut all = self.block(at, radius, &step["fill"], (under, at), &[])?;
+        all.extend(self.block(strip, round, &head["fill"], none, &[])?);
         if round > 0 {
             let y0 = strip.y1 - round;
-            all.extend(self.block(Rect { y0, ..strip }, 0, &head["fill"], none)?);
+            all.extend(self.block(Rect { y0, ..strip }, 0, &head["fill"], none, &[])?);
         }
         if !border.is_null() {
-            all.extend(self.block(at, radius, &Value::Null, (border, at))?);
+            all.extend(self.block(at, radius, &Value::Null, (border, at), &[])?);
         }
         Ok(all)
     }
 
-    fn line(&self, step: &Value) -> Built<Vec<String>> {
+    fn line(&self, step: &Value, gaps: &[Rect]) -> Built<Vec<String>> {
         let mut points: Vec<Point> = list(&step["points"])
             .iter()
             .map(point)
@@ -457,6 +459,7 @@ impl Painter<'_> {
                 }),
             },
             stem,
+            gaps: gaps.to_vec(),
         })?;
         for end in ["to", "from"] {
             if step[end].is_null() {
@@ -472,6 +475,85 @@ impl Painter<'_> {
         Ok(all)
     }
 
+    /// Computes crossing cutouts across the plan's container/box frames and routes, keyed by
+    /// step index, matching `tympan_model::drawing::apply_crossings`.
+    fn crossing_gaps(&self) -> Built<BTreeMap<usize, Vec<Rect>>> {
+        let mut ops = Vec::new();
+        let mut step_of = Vec::new();
+        for (idx, step) in list(&self.plan["steps"]).iter().enumerate() {
+            match word(&step["draw"])? {
+                "container" | "box" => {
+                    if step["shape"] != "rectangle" || step["border"].is_null() {
+                        continue;
+                    }
+                    let border = &step["border"];
+                    ops.push(Op {
+                        item: idx,
+                        parts: false,
+                        kind: OpKind::Rect {
+                            rect: rect(&step["rect"])?,
+                            radius: sub(&step["radius"])?,
+                            fill: match &step["fill"] {
+                                Value::Null => None,
+                                fill => Some(color(fill)?),
+                            },
+                            stroke: Some(Stroke {
+                                color: color(&border["color"])?,
+                                width: sub(&border["width"])?,
+                            }),
+                            dash: None,
+                            gaps: Vec::new(),
+                        },
+                    });
+                    step_of.push(idx);
+                }
+                "line" if !step["from"].is_null() || !step["to"].is_null() => {
+                    let mut points: Vec<Point> = list(&step["points"])
+                        .iter()
+                        .map(point)
+                        .collect::<Result<_, _>>()?;
+                    if points.len() < 2 {
+                        continue;
+                    }
+                    let last = points.len() - 1;
+                    for (end, at) in [("from", 0), ("to", last)] {
+                        if !step[end].is_null() && !step[end]["head"].is_null() {
+                            points[at] = point(&step[end]["head"]["line_to"])?;
+                        }
+                    }
+                    let stroke = &step["stroke"];
+                    ops.push(Op {
+                        item: idx,
+                        parts: false,
+                        kind: OpKind::Route {
+                            points,
+                            radius: sub(&step["corner"])?,
+                            width: sub(&stroke["width"])?,
+                            color: color(&stroke["color"])?,
+                            dash: None,
+                            stem: None,
+                            gaps: Vec::new(),
+                        },
+                    });
+                    step_of.push(idx);
+                }
+                _ => {}
+            }
+        }
+        tympan_model::drawing::apply_crossings(&mut ops, tympan_model::drawing::CROSSING_GAP);
+        let mut out = BTreeMap::new();
+        for (op, idx) in ops.into_iter().zip(step_of) {
+            let gaps = match op.kind {
+                OpKind::Rect { gaps, .. } | OpKind::Route { gaps, .. } => gaps,
+                _ => Vec::new(),
+            };
+            if !gaps.is_empty() {
+                out.insert(idx, gaps);
+            }
+        }
+        Ok(out)
+    }
+
     /// The elements of the picture: those of boxes, symbols and lines in their order, and
     /// those of texts, which the plan gives with their box or line.
     fn picture(&self) -> Built<(Vec<String>, Vec<String>)> {
@@ -482,13 +564,15 @@ impl Painter<'_> {
             canvas["height"],
             word(&canvas["paper"])?
         ))];
+        let gaps = self.crossing_gaps()?;
         let mut words = Vec::new();
-        for step in list(&self.plan["steps"]) {
+        for (idx, step) in list(&self.plan["steps"]).iter().enumerate() {
+            let step_gaps = gaps.get(&idx).map_or(&[][..], Vec::as_slice);
             things.extend(match word(&step["draw"])? {
-                "container" | "box" => self.frame(step)?,
+                "container" | "box" => self.frame(step, step_gaps)?,
                 "table" => self.table(step)?,
                 "symbol" | "chart" => self.parts(word(&step["svg"])?),
-                "line" => self.line(step)?,
+                "line" => self.line(step, step_gaps)?,
                 "text" => Vec::new(),
                 other => return Err(format!("an unknown step {other}")),
             });

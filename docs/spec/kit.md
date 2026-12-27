@@ -267,8 +267,11 @@ A theme holds every colour. All themes are checked whichever one is drawn.
 | `muted` | colour | yes | Notes and headings |
 | `neutral` | colour role | yes | The role of a thing that names none |
 | `line_contrast` | number, 1 to 7 | no, 3 | What a line made from a `[colors]` value needs against `paper`. The built-in dark theme states 4.5 |
-| `derive.fill`, `derive.line`, `derive.text` | `{ lightness = 0..1, chroma = 0..4 }`, each part optional | no | How a tint is made from a base: an absolute OKLCH lightness and a multiple of the base's chroma |
-| `color.<name>` | `{ base, fill, line, text, solid }`, each a colour, each optional | no | A colour role |
+| `derive.fill`, `derive.line`, `derive.border`, `derive.text` | `{ lightness = 0..1, chroma = 0..4, mix = 0..1, hue_shift = bool }`, each part optional | no | How a tint is made from a base: absolute OKLCH lightness and chroma multiplier, or paper-relative OKLab `mix` weight toward the base, with optional dark-mode warm `hue_shift`; `border` derives a calmer default box border while `line` keeps full-chroma routes |
+| `panel_depth` | `{ fills = [c0, c1, c2], lines = [l0, l1, l2] }` or `{ flat = true }` | no | Container tones at nesting depths 0, 1 and 2+; omitted, steps automatically by `|ΔL| >= 0.02` from `panel` |
+| `color.<name>` | `{ base, fill, line, border, text, solid }`, each a colour, each optional | no | A colour role |
+
+Optional `[role.primary]` and `[role.quiet]` tables at the top level tune `[box.<id>]` `role = "primary" | "quiet"` with `stroke`, `solid`, `fill_shift` (`-100..=100`), `border_strength` (`1..=100`) and `muted_text`; omitted, `primary` uses a 2-unit full-chroma border and deeper fill, and `quiet` uses a fainter border, paper wash and `muted` text.
 
 A role has four tones: `fill` behind text, `line` for borders and routes, `text` for words, and
 `solid`, an area that holds text in the colour of the paper (a bar). `fill`, `line` and `text`

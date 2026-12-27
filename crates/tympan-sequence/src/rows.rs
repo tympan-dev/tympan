@@ -24,7 +24,13 @@ const BAR_OVER: i32 = 8 * 1024;
 const BAR_CLEAR: i32 = 5 * 1024;
 /// Above and below the words at the top of a frame or a branch.
 const HEADER_PAD: i32 = 6 * 1024;
-/// Between a frame's side and its words, and between its kind and the words beside it.
+/// Horizontal padding inside a frame's `ALT`/`ELSE`/`OPT`/`LOOP` corner badge.
+pub(crate) const BADGE_PAD_X: i32 = 6 * 1024;
+/// Vertical padding inside a frame's `ALT`/`ELSE`/`OPT`/`LOOP` corner badge.
+pub(crate) const BADGE_PAD_Y: i32 = 3 * 1024;
+/// Vertical breathing room between a badge and its frame border or branch rule.
+const BADGE_MARGIN_Y: i32 = 4 * 1024;
+/// Between a frame's side and its words, and between its badge and the words beside it.
 pub(crate) const HEADER_GAP: i32 = 8 * 1024;
 /// How much wider a frame is made so that its words stand clear of a lifeline.
 const HEADER_GROWTH: i32 = 32 * 1024;
@@ -102,6 +108,16 @@ fn width_of(words: Option<&Words>) -> i32 {
     words.map_or(0, |w| w.width)
 }
 
+/// Width of a framed `ALT`/`ELSE`/`OPT`/`LOOP` corner badge, rounded up to even whole units.
+pub(crate) fn badge_width(kind: Option<&Words>) -> i32 {
+    kind.map_or(0, |k| even_up(add(k.width, BADGE_PAD_X * 2)))
+}
+
+/// Height of a framed `ALT`/`ELSE`/`OPT`/`LOOP` corner badge, rounded up to even whole units.
+pub(crate) fn badge_height(kind: Option<&Words>) -> i32 {
+    kind.map_or(0, |k| even_up(add(k.height, BADGE_PAD_Y * 2)))
+}
+
 impl Laid {
     pub(crate) fn x(&self, lane: usize) -> i32 {
         self.at.get(lane).copied().unwrap_or(0)
@@ -119,12 +135,15 @@ fn rows(sequence: &Sequence, measured: &Measured<'_>, kit: &Kit, below: i32) -> 
     let apart = add(kit.spacing.clearance.max(10 * 1024), 2048);
     let mut y = add(below, UNDER_HEADS);
     let mut rows = Vec::with_capacity(sequence.steps.len());
+    let mut prev_badge = false;
     for (at, step) in sequence.steps.iter().enumerate() {
         let words = measured.words.get(at).and_then(Option::as_ref);
         let kind = measured.kinds.get(at).and_then(Option::as_ref);
-        let header = add(height_of(words).max(height_of(kind)), HEADER_PAD * 2);
+        let header =
+            add(height_of(words), HEADER_PAD * 2).max(add(badge_height(kind), BADGE_MARGIN_Y * 2));
         let row = match &step.kind {
             StepKind::Message(message) if message.from == message.to => {
+                prev_badge = false;
                 let top = near(add(y, BEFORE));
                 let leg = near(add(top, style.loop_height));
                 let middle = half(add(top, leg));
@@ -137,6 +156,7 @@ fn rows(sequence: &Sequence, measured: &Measured<'_>, kit: &Kit, below: i32) -> 
                 }
             }
             StepKind::Message(_) => {
+                prev_badge = false;
                 let top = add(y, BEFORE);
                 let arrow = near(add(add(top, height_of(words)), OVER_ARROW));
                 y = add(arrow, AFTER);
@@ -147,6 +167,7 @@ fn rows(sequence: &Sequence, measured: &Measured<'_>, kit: &Kit, below: i32) -> 
                 }
             }
             StepKind::Open { .. } => {
+                prev_badge = true;
                 let top = near(add(y, apart));
                 y = near(add(top, header));
                 Row {
@@ -156,7 +177,9 @@ fn rows(sequence: &Sequence, measured: &Measured<'_>, kit: &Kit, below: i32) -> 
                 }
             }
             StepKind::Else { .. } => {
-                let line = near(add(y, FRAME_END));
+                let gap = if prev_badge { apart } else { FRAME_END };
+                prev_badge = true;
+                let line = near(add(y, gap));
                 y = near(add(line, header));
                 Row {
                     top: line,
@@ -165,6 +188,7 @@ fn rows(sequence: &Sequence, measured: &Measured<'_>, kit: &Kit, below: i32) -> 
                 }
             }
             StepKind::End => {
+                prev_badge = false;
                 let bottom = near(add(y, FRAME_END));
                 y = add(bottom, apart);
                 Row {
@@ -174,6 +198,7 @@ fn rows(sequence: &Sequence, measured: &Measured<'_>, kit: &Kit, below: i32) -> 
                 }
             }
             StepKind::Note { .. } => {
+                prev_badge = false;
                 let top = near(add(y, apart));
                 let bottom = near(add(top, add(height_of(words), NOTE_PAD_Y * 2)));
                 y = add(bottom, apart);
@@ -184,6 +209,7 @@ fn rows(sequence: &Sequence, measured: &Measured<'_>, kit: &Kit, below: i32) -> 
                 }
             }
             StepKind::Gap { .. } => {
+                prev_badge = false;
                 let top = near(add(y, BEFORE));
                 let tall = add(height_of(words), HEADER_PAD * 2).max(GAP_ROW);
                 let bottom = near(add(top, tall));
@@ -395,7 +421,7 @@ pub(crate) fn lay(
                         y1: row.top,
                     },
                 });
-                let mut width = width_of(kind);
+                let mut width = badge_width(kind);
                 if width_of(words) > 0 {
                     width = add(width, add(HEADER_GAP, width_of(words)));
                 }
@@ -407,10 +433,14 @@ pub(crate) fn lay(
                 });
             }
             StepKind::Else { .. } => {
+                let mut width = badge_width(kind);
+                if width_of(words) > 0 {
+                    width = add(width, add(HEADER_GAP, width_of(words)));
+                }
                 if let Some(opened) = open.last_mut()
-                    && width_of(words) > 0
+                    && width > 0
                 {
-                    opened.headers.push((step, width_of(words)));
+                    opened.headers.push((step, width));
                 }
             }
             StepKind::End => {}
@@ -595,11 +625,11 @@ pub(crate) fn bar_span(laid: &Laid, run: &Run, width: i32) -> (i32, i32) {
     (sub(x1, width), x1)
 }
 
-/// The bars whose vertical extent meets a header step's words (within [`BREAK`]).
+/// The bars whose vertical extent meets a header step's badge or words (within [`BREAK`]).
 fn bars_at_header(laid: &Laid, bar: i32, step: usize) -> Vec<(usize, i32, i32)> {
     let row = laid.row(step);
-    let y0 = near(sub(add(row.top, HEADER_PAD), BREAK));
-    let y1 = near(add(sub(row.bottom, HEADER_PAD), BREAK));
+    let y0 = near(sub(add(row.top, BADGE_MARGIN_Y), BREAK));
+    let y1 = near(add(sub(row.bottom, BADGE_MARGIN_Y), BREAK));
     laid.runs
         .iter()
         .filter(|run| run.bottom > y0 && run.top < y1)
@@ -689,7 +719,7 @@ fn headers_place(
     (x, x0, x1)
 }
 
-/// The words at the top of a frame and of its branches break what runs under them.
+/// The badges and words at the top of a frame and of its branches break what runs under them.
 fn words_of_frames(laid: &mut Laid, sequence: &Sequence, measured: &Measured<'_>) {
     let mut found = Vec::new();
     for (step, decl) in sequence.steps.iter().enumerate() {
@@ -699,22 +729,23 @@ fn words_of_frames(laid: &mut Laid, sequence: &Sequence, measured: &Measured<'_>
         let words = measured.words.get(step).and_then(Option::as_ref);
         let kind = measured.kinds.get(step).and_then(Option::as_ref);
         let width = match &decl.kind {
-            StepKind::Open { .. } if width_of(words) > 0 => {
-                add(add(width_of(kind), HEADER_GAP), width_of(words))
+            StepKind::Open { .. } | StepKind::Else { .. } if width_of(words) > 0 => {
+                add(add(badge_width(kind), HEADER_GAP), width_of(words))
             }
-            StepKind::Open { .. } => width_of(kind),
-            StepKind::Message(_)
-            | StepKind::Else { .. }
-            | StepKind::End
-            | StepKind::Note { .. }
-            | StepKind::Gap { .. } => width_of(words),
+            StepKind::Open { .. } | StepKind::Else { .. } => badge_width(kind),
+            StepKind::Message(_) | StepKind::End | StepKind::Note { .. } | StepKind::Gap { .. } => {
+                width_of(words)
+            }
         };
         let row = laid.row(step);
+        let middle = half(add(row.top, row.bottom));
+        let tall = badge_height(kind).max(height_of(words));
+        let y0 = near(sub(middle, half(tall)));
         found.push(Rect {
             x0,
-            y0: add(row.top, HEADER_PAD),
+            y0,
             x1: add(x0, width),
-            y1: sub(row.bottom, HEADER_PAD),
+            y1: add(y0, tall),
         });
     }
     laid.blockers.extend(found);

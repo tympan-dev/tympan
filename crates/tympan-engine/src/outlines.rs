@@ -48,6 +48,7 @@ pub fn dressed(figure: &Figure, kit: &Kit, placed: Placed) -> Placed {
                 fill: Some(fill),
                 stroke,
                 ref dash,
+                ..
             } = op.kind
             {
                 let shape = match placed.items().get(op.item) {

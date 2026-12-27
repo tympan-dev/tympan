@@ -39,7 +39,7 @@ use tympan_model::text::{
     Takes, TextError, merge_missing,
 };
 
-use crate::face::{Face, Located};
+use crate::face::{Face, Located, shift_outline};
 use crate::figures::Figures;
 use crate::marks::Set;
 use crate::outline::Bounds;
@@ -93,6 +93,32 @@ impl Fonts {
             .as_ref()
             .and_then(|face| face.at(instance))
             .ok_or(TextError::BadFont(id))
+    }
+
+    fn located_dark(&self, instance: FontInstance) -> Option<(Located<'_>, bool)> {
+        let face = self.faces.get(&instance.font)?.as_ref()?;
+        let dark = face.at_dark(instance)?;
+        Some((dark, face.has_grad()))
+    }
+
+    /// Draws `glyph` in the dark-theme optical cut, centred horizontally on its nominal advance
+    /// when `wght` compensation is used instead of `GRAD`.
+    fn draw_dark(
+        nominal: &Located<'_>,
+        dark: &Located<'_>,
+        has_grad: bool,
+        glyph: u16,
+    ) -> Option<(Outline, Option<Bounds>)> {
+        let (outline, bounds) = dark.draw(glyph)?;
+        let dx = if has_grad {
+            0
+        } else {
+            let nom_adv = nominal.advance(glyph).unwrap_or(0);
+            let dark_adv = dark.advance(glyph).unwrap_or(nom_adv);
+            let half_diff = nom_adv.saturating_sub(dark_adv).checked_div(2).unwrap_or(0);
+            i32::try_from(half_diff).unwrap_or(0)
+        };
+        Some((shift_outline(outline, dx), bounds.map(|b| b.moved(dx, 0))))
     }
 
     fn clamp_weight(&self, id: FontId, weight: u16) -> u16 {
@@ -585,9 +611,11 @@ impl Fonts {
             .borrow_mut()
             .entry(instance)
             .or_insert_with(|| located.lines());
-        // Of each glyph, the box of its points and whether it reaches the lowercase line.
-        let mut seen: BTreeMap<u16, (Option<Bounds>, bool)> = BTreeMap::new();
+        let dark = self.located_dark(instance);
+        // Of each glyph: nominal bounds, dark-compensated bounds, and whether it reaches x-height.
+        let mut seen: BTreeMap<u16, (Option<Bounds>, Option<Bounds>, bool)> = BTreeMap::new();
         let mut ink: Option<Bounds> = None;
+        let mut dark_ink: Option<Bounds> = None;
         // In font units; `clusters` counts the clusters already set, for the tracking.
         let (mut pen_x, mut pen_y, mut clusters) = (0_i128, 0_i128, 0_i128);
         let mut following = infos.iter().skip(1);
@@ -613,13 +641,19 @@ impl Fonts {
                     cap: true,
                 },
             };
-            let (bounds, reaches) = match seen.get(&id) {
+            let (bounds, dark_bounds, reaches) = match seen.get(&id) {
                 Some(known) => *known,
                 None => {
                     let (outline, bounds) = located.draw(id).ok_or_else(bad)?;
+                    let dark_bounds = dark
+                        .as_ref()
+                        .and_then(|(dark_loc, has_grad)| {
+                            Self::draw_dark(located, dark_loc, *has_grad, id)
+                        })
+                        .and_then(|(_, b)| b);
                     let reaches = lines.is_some_and(|lines| heights::reaches(&outline, &lines));
-                    seen.insert(id, (bounds, reaches));
-                    (bounds, reaches)
+                    seen.insert(id, (bounds, dark_bounds, reaches));
+                    (bounds, dark_bounds, reaches)
                 }
             };
             let glyph = Glyph {
@@ -631,6 +665,9 @@ impl Fonts {
             };
             if let Some(bounds) = bounds {
                 Bounds::grow(&mut ink, bounds.moved(glyph.x, glyph.y));
+            }
+            if let Some(dark_bounds) = dark_bounds {
+                Bounds::grow(&mut dark_ink, dark_bounds.moved(glyph.x, glyph.y));
             }
             glyphs.push(glyph);
 
@@ -660,6 +697,10 @@ impl Fonts {
             None => None,
         };
         let unfitted = ink_box(ink, size, per_em).map_err(ShapeFail::Error)?;
+        let dark_unfitted = dark_ink
+            .map(|b| ink_box(b, size, per_em))
+            .transpose()
+            .map_err(ShapeFail::Error)?;
 
         let mut run = Run {
             text: text.to_owned(),
@@ -676,7 +717,14 @@ impl Fonts {
             unfitted,
             heights,
         };
-        run.ink = run.painted();
+        // `Run::ink` is the outward-rounded union of nominal unfitted, dark-compensated unfitted,
+        // and fitted glyph boxes so both pure optical (light & dark) SVGs and fitted rasters stay
+        // strictly inside the checked `Role::Label` rectangle.
+        let mut combined = union_rect(Some(unfitted), run.painted());
+        if let Some(dark_rect) = dark_unfitted {
+            combined = union_rect(Some(combined), dark_rect);
+        }
+        run.ink = combined;
         Ok(run)
     }
 }
@@ -703,6 +751,14 @@ impl Outlines for Fonts {
     fn outline(&self, instance: FontInstance, glyph: u16) -> Option<Outline> {
         let (outline, _) = self.located(instance).ok()?.draw(glyph)?;
         Some(outline)
+    }
+
+    fn dark_outline(&self, instance: FontInstance, glyph: u16) -> Option<Outline> {
+        let nominal = self.located(instance).ok()?;
+        if let Some((dark, has_grad)) = self.located_dark(instance) {
+            return Self::draw_dark(&nominal, &dark, has_grad, glyph).map(|(outline, _)| outline);
+        }
+        nominal.draw(glyph).map(|(outline, _)| outline)
     }
 }
 

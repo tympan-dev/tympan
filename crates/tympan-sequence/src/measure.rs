@@ -323,7 +323,8 @@ pub(crate) fn measure<'a>(
                 set(words, &kit.text.edge),
                 set(group.word(), &kit.text.group),
             ),
-            StepKind::Else { words } | StepKind::Note { words, .. } | StepKind::Gap { words } => {
+            StepKind::Else { words } => (set(words, &kit.text.edge), set("else", &kit.text.group)),
+            StepKind::Note { words, .. } | StepKind::Gap { words } => {
                 (set(words, &kit.text.edge), None)
             }
             StepKind::End => (None, None),

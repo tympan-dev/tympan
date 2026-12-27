@@ -752,10 +752,11 @@ fn box_rect(figure: &Figure, frame: Rect, canvas: Rect, margin: Insets, title_wi
     if figure.chart().is_some() || figure.timeline().is_some() {
         return boxed(frame, canvas, margin);
     }
+    let slack = U.min(margin.left);
     Rect {
-        x0: frame.x0,
+        x0: frame.x0.saturating_sub(slack),
         y0: margin.top.min(frame.y0),
-        x1: up(frame.x1.max(frame.x0.saturating_add(title_width))),
+        x1: up(frame.x1.max(frame.x0.saturating_add(title_width))).saturating_add(U),
         y1: up(frame.y1),
     }
 }

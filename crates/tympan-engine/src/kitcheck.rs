@@ -144,6 +144,7 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
         let ColorRole {
             fill,
             line,
+            border,
             text,
             solid,
         } = *role;
@@ -180,6 +181,16 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
                 (line, paper),
                 APCA_NON_TEXT,
             );
+            if border != line {
+                measure(
+                    Code::W026,
+                    format!("{path}.border"),
+                    sheet.clone(),
+                    &format!("The border of `{name}` on paper"),
+                    (border, paper),
+                    APCA_NON_TEXT,
+                );
+            }
         }
     }
     found

@@ -13,10 +13,11 @@ use tympan_kernel::scene::{CANVAS_LIMIT, ITEM_LIMIT};
 use tympan_kernel::tracks::Placed as Track;
 use tympan_kernel::{Edge, Item, Rect, Role, Scene};
 use tympan_model::diag::{Code, Diagnostic, Units};
-use tympan_model::drawing::{Dash, Drawing, Op, OpKind};
+use tympan_model::drawing::{CROSSING_GAP, Dash, Drawing, Op, OpKind, apply_crossings};
+use tympan_model::figure::Figure;
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, ItemTable, KeyPart, Name};
-use tympan_model::kit::{BoxStyle, Rgb8};
+use tympan_model::kit::{BoxStyle, ColorRole, Rgb8};
 use tympan_model::outline::BoxShape;
 use tympan_model::placed::{GridSizes, Placed};
 use tympan_model::text::whole;
@@ -154,6 +155,17 @@ pub(crate) enum Side {
     Right(i64),
 }
 
+/// Nesting depth of a box: `0` at the top level, `1` inside one container, etc.
+fn container_depth(figure: &Figure, name: &Name) -> usize {
+    let mut depth = 0_usize;
+    let mut at = figure.parent_of(name);
+    while let Some(parent) = at {
+        depth = depth.saturating_add(1);
+        at = figure.parent_of(parent);
+    }
+    depth
+}
+
 /// The boxes and their captions, and the index of every box's item.
 pub(crate) fn boxes<'a>(
     measured: &Measured<'a>,
@@ -185,12 +197,24 @@ pub(crate) fn boxes<'a>(
                 table.draw(measured.kit, b, frame.rect, index, &mut out);
                 continue;
             }
+            let depth =
+                (b.decl.container.is_some() && b.decl.color.is_none() && b.decl.style.is_none())
+                    .then(|| container_depth(measured.figure, name));
+            let (painted_color, muted_text) = draw::box_paint(measured.kit, b.decl, b.color, depth);
             // Words alone have nothing painted round them or under them.
             if b.style.shape != BoxShape::Text {
                 out.ops
-                    .push(draw::frame(index, frame.rect, &b.style, b.color));
+                    .push(draw::frame(index, frame.rect, &b.style, painted_color));
             }
-            contents(measured, b, frame, index, &mut out);
+            contents(
+                measured,
+                b,
+                frame,
+                index,
+                painted_color,
+                muted_text,
+                &mut out,
+            );
         }
     }
     if !out.found.is_empty() {
@@ -428,10 +452,11 @@ pub(crate) fn scene(
 pub(crate) fn finish(
     measured: &Measured<'_>,
     arrangement: &Arrangement,
-    out: Out,
+    mut out: Out,
     edges: Vec<Edge>,
 ) -> Result<Placed, Vec<Diagnostic>> {
     let canvas = arrangement.canvas;
+    apply_crossings(&mut out.ops, CROSSING_GAP);
     let scene = scene(measured, arrangement, out.items, edges);
     let drawing = Drawing {
         width: canvas.x1,
@@ -502,6 +527,8 @@ fn contents(
     b: &MeasuredBox<'_>,
     frame: &Frame,
     index: usize,
+    painted_color: ColorRole,
+    muted_text: bool,
     out: &mut Out,
 ) {
     let outer = frame.rect;
@@ -612,7 +639,7 @@ fn contents(
             item,
             symbol,
             (to_i32(origin.0), to_i32(origin.1)),
-            b.color,
+            painted_color,
             measured.kit,
         ));
     }
@@ -649,7 +676,7 @@ fn contents(
     };
     let split = add(room_top, caption.split).clamp(top, bottom);
     let name = &b.decl.name.value;
-    let color = if b.decl.container.is_some() && !b.coloured {
+    let color = if muted_text || (b.decl.container.is_some() && !b.coloured) {
         measured.kit.muted
     } else if words && !b.coloured {
         // The quieter role is as quiet as a note.
@@ -660,7 +687,7 @@ fn contents(
             measured.kit.ink
         }
     } else {
-        b.color.text
+        painted_color.text
     };
     let quiet = if words && b.coloured {
         b.color.text
@@ -760,17 +787,34 @@ pub(crate) fn moved(arrangement: &mut Arrangement, out: &mut Out, (dx, dy): (i32
             continue;
         }
         match &mut op.kind {
-            OpKind::Rect { rect: r, dash, .. } | OpKind::Outline { rect: r, dash, .. } => {
+            OpKind::Rect {
+                rect: r,
+                dash,
+                gaps,
+                ..
+            } => {
                 rect(r);
+                gaps.iter_mut().for_each(rect);
                 if let Some(broken) = dash {
                     broken.ends.iter_mut().for_each(rect);
                     // The head of a table, round which its border is solid, moves too.
                     broken.solid_to = broken.solid_to.map(|y| y.saturating_add(dy));
                 }
             }
-            OpKind::Route { points, .. }
-            | OpKind::Polygon { points, .. }
-            | OpKind::Line { points, .. } => points.iter_mut().for_each(point),
+            OpKind::Outline { rect: r, dash, .. } => {
+                rect(r);
+                if let Some(broken) = dash {
+                    broken.ends.iter_mut().for_each(rect);
+                    broken.solid_to = broken.solid_to.map(|y| y.saturating_add(dy));
+                }
+            }
+            OpKind::Route { points, gaps, .. } => {
+                points.iter_mut().for_each(point);
+                gaps.iter_mut().for_each(rect);
+            }
+            OpKind::Polygon { points, .. } | OpKind::Line { points, .. } => {
+                points.iter_mut().for_each(point);
+            }
             OpKind::Area { upper, lower, .. } => {
                 upper.iter_mut().chain(lower).for_each(point);
             }

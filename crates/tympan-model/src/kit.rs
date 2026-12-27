@@ -135,13 +135,66 @@ pub struct Rgb8 {
 pub struct ColorRole {
     /// Behind text.
     pub fill: Rgb8,
-    /// Borders and routes.
+    /// Routes and emphasized borders.
     pub line: Rgb8,
+    /// Default box border; equals `line` when the kit states no calmer border derivation.
+    pub border: Rgb8,
     /// Text on `fill` or on paper.
     pub text: Rgb8,
     /// An area that holds text in the colour of the paper: `line`, moved from the paper in
     /// lightness until that text reads at 4.5 to 1.
     pub solid: Rgb8,
+}
+
+/// How a box's [`crate::figure::BoxRole`] alters its appearance ([the look RFC]).
+///
+/// [the look RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-look.md
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct BoxRoleStyle {
+    /// Border width in sub-units; absent keeps the box style's own stroke.
+    pub stroke: Option<i32>,
+    /// Whether to draw with the colour role's `solid` fill and high-contrast text on it.
+    pub solid: bool,
+    /// Fill tint adjustment in percent (`-100..=100`): positive mixes `fill` toward `line`
+    /// (deeper tint), negative mixes `fill` toward `paper` (`-100` = `paper`).
+    pub fill_shift: i8,
+    /// Border colour strength (`1..=100`): percentage of `line` (the rest is `paper`). `100`
+    /// keeps full `line`.
+    pub border_strength: u8,
+    /// Whether the label uses `kit.muted` instead of the role's `text`.
+    pub muted_text: bool,
+}
+
+/// Emphasis styles for `[box.<id>]` `role = "primary" | "quiet"` ([the look RFC]).
+///
+/// [the look RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-look.md
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RoleStyles {
+    /// `role = "primary"`.
+    pub primary: BoxRoleStyle,
+    /// `role = "quiet"`.
+    pub quiet: BoxRoleStyle,
+}
+
+impl Default for RoleStyles {
+    fn default() -> RoleStyles {
+        RoleStyles {
+            primary: BoxRoleStyle {
+                stroke: Some(2 * 1024),
+                solid: false,
+                fill_shift: 14,
+                border_strength: 100,
+                muted_text: false,
+            },
+            quiet: BoxRoleStyle {
+                stroke: None,
+                solid: false,
+                fill_shift: -100,
+                border_strength: 70,
+                muted_text: true,
+            },
+        }
+    }
 }
 
 /// A line of a `[colors]` value moved in lightness until it has 3 to 1 against the paper
@@ -567,6 +620,10 @@ pub struct KitParts {
     pub muted: Rgb8,
     /// The colours of a thing that names no colour role.
     pub neutral: ColorRole,
+    /// Container colour roles by nesting depth (0 = outermost, 1 = nested, 2 = 2+ levels deep).
+    pub panel_depths: [ColorRole; 3],
+    /// Emphasis styles for box `role = "primary" | "quiet"`.
+    pub role_styles: RoleStyles,
     /// The colour roles.
     pub colors: BTreeMap<Name, ColorRole>,
     /// The `[colors]` whose line, as written, would not be seen on this theme's paper, and

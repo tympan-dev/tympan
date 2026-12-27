@@ -107,6 +107,7 @@ fn a_border_is_solid_pixels_of_one_colour_with_nothing_beside_it() {
                 width: 2 * PX,
             }),
             dash: None,
+            gaps: Vec::new(),
         }],
     ));
     let column: Vec<Rgb8> = (2..8).map(|y| image.at(20, y)).collect();
@@ -133,6 +134,7 @@ fn bent(width: i32) -> Image {
             color: INK,
             dash: None,
             stem: None,
+            gaps: Vec::new(),
         }],
     ))
 }
@@ -201,6 +203,7 @@ fn arrow(line: i32) -> Drawing {
                 color: INK,
                 dash: None,
                 stem: None,
+                gaps: Vec::new(),
             },
             OpKind::Polygon {
                 points: vec![tip, wing(1), wing(-1)],
@@ -312,6 +315,7 @@ fn equal_strokes_stay_equal() {
             width: 1536,
         }),
         dash: None,
+        gaps: Vec::new(),
     };
     let source = drawing(
         200_000,
@@ -419,6 +423,7 @@ fn stemmed() -> (Drawing, Rgb8) {
             at_end: false,
             color: STEM,
         }),
+        gaps: Vec::new(),
     };
     (drawing(120 * PX, 100 * PX, vec![route]), STEM)
 }
@@ -519,6 +524,7 @@ fn what_parts_is_cut_out_and_not_painted() {
         fill: Some(FILL),
         stroke: None,
         dash: None,
+        gaps: Vec::new(),
     };
     let mut parted = drawing(20 * PX, 20 * PX, vec![ground, dot(8, PAPER), dot(4, INK)]);
     let at = |(wide, all): &(usize, Vec<[u8; 4]>), x: usize| all[10 * wide + x];

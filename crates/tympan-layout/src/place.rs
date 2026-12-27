@@ -11,7 +11,9 @@ use tympan_kernel::{Rect, SUBUNITS_PER_UNIT};
 use tympan_model::breaks;
 use tympan_model::cloud;
 use tympan_model::diag::{Code, Diagnostic, Measurements, Units};
-use tympan_model::figure::{Align, Area, BoxDecl, Figure, Grid, Heading, KeyDecl, TrackSpec};
+use tympan_model::figure::{
+    Align, Area, BoxDecl, BoxRole, Figure, Grid, Heading, KeyDecl, TrackSpec,
+};
 use tympan_model::geom::Insets;
 use tympan_model::id::{ItemRef, KeyPart, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
@@ -1346,6 +1348,7 @@ fn measured_box<'a>(
         let color = ColorRole {
             fill: kit.paper,
             line: border_line,
+            border: border_line,
             text: kit.ink,
             solid: kit.neutral.solid,
         };
@@ -1483,7 +1486,19 @@ fn measured_box<'a>(
         found.push(diagnostic);
         return None;
     }
-    let style = border.map_or_else(|| style.clone(), |border| border.on(style));
+    let mut style = border.map_or_else(|| style.clone(), |border| border.on(style));
+    if decl.border.is_none()
+        && style.shape != BoxShape::Text
+        && let Some(role) = decl.role.as_ref().map(|r| r.value)
+    {
+        let rs = match role {
+            BoxRole::Primary => kit.role_styles.primary,
+            BoxRole::Quiet => kit.role_styles.quiet,
+        };
+        if let Some(stroke) = rs.stroke {
+            style.stroke = stroke;
+        }
+    }
 
     let flush = match decl.container.as_ref().and_then(|c| c.heading.as_ref()) {
         // Beside a symbol, two texts centred on each other would leave it a ragged edge.

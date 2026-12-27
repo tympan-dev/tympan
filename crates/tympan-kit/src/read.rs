@@ -11,9 +11,9 @@ use tympan_model::diag::{Code, Diagnostic, Location, Subject};
 use tympan_model::geom::{Insets, Point, Rect};
 use tympan_model::id::Name;
 use tympan_model::kit::{
-    ArrowHead, BorderStyle, BoxStyle, ColorRole, EdgeStyle, Feature, FontData, FontId, Kit,
-    KitParts, MathFace, Moved, Ports, Rgb8, SequenceStyle, Spacing, Symbol, TableStyle, TextRoles,
-    TextStyle, TimelineStyle,
+    ArrowHead, BorderStyle, BoxRoleStyle, BoxStyle, ColorRole, EdgeStyle, Feature, FontData,
+    FontId, Kit, KitParts, MathFace, Moved, Ports, Rgb8, RoleStyles, SequenceStyle, Spacing,
+    Symbol, TableStyle, TextRoles, TextStyle, TimelineStyle,
 };
 use tympan_model::near;
 use tympan_model::span::{LineIndex, Span};
@@ -1244,7 +1244,7 @@ fn rule(faults: &mut Faults, derive: Option<Node<'_>>, key: &str) -> Option<Opti
     };
     let path = derive.path_of(key);
     let node = Node { table, path: &path };
-    node.only(faults, &["lightness", "chroma"]);
+    node.only(faults, &["lightness", "chroma", "mix", "hue_shift"]);
     let mut part = |key: &str, most: f64| match node.table.get(key) {
         None => Some(None),
         Some(value) => {
@@ -1264,10 +1264,201 @@ fn rule(faults: &mut Faults, derive: Option<Node<'_>>, key: &str) -> Option<Opti
     };
     let lightness = part("lightness", 1.0);
     let chroma = part("chroma", 4.0);
+    let mix = part("mix", 1.0);
+    let hue_shift = node.flag(faults, "hue_shift");
     Some(Some(Rule {
         lightness: lightness?,
         chroma: chroma?,
+        mix: mix?,
+        hue_shift,
     }))
+}
+
+/// `[role.primary]` and `[role.quiet]`: optional box emphasis overrides.
+fn role_styles(faults: &mut Faults, root: Node<'_>) -> Option<RoleStyles> {
+    let mut out = RoleStyles::default();
+    let Some(value) = root.table.get("role") else {
+        return Some(out);
+    };
+    let Some(table) = value.as_table() else {
+        root.wrong(faults, "role", value, "a table");
+        return None;
+    };
+    let node = Node {
+        table,
+        path: "role",
+    };
+    node.only(faults, &["primary", "quiet"]);
+    let mut ok = true;
+    for (name, slot) in [("primary", &mut out.primary), ("quiet", &mut out.quiet)] {
+        let Some(entry) = table.get(name) else {
+            continue;
+        };
+        let Some(child) = entry.as_table() else {
+            node.wrong(faults, name, entry, "a table");
+            ok = false;
+            continue;
+        };
+        let path = node.path_of(name);
+        let child_node = Node {
+            table: child,
+            path: &path,
+        };
+        match box_role_style(faults, child_node, *slot) {
+            Some(style) => *slot = style,
+            None => ok = false,
+        }
+    }
+    ok.then_some(out)
+}
+
+fn box_role_style(faults: &mut Faults, node: Node<'_>, base: BoxRoleStyle) -> Option<BoxRoleStyle> {
+    node.only(
+        faults,
+        &[
+            "stroke",
+            "solid",
+            "fill_shift",
+            "border_strength",
+            "muted_text",
+        ],
+    );
+    let stroke = match node.table.get("stroke") {
+        None => Some(base.stroke),
+        Some(_) => node.length(faults, "stroke", 0).map(Some),
+    };
+    let solid = match node.table.get("solid") {
+        None => Some(base.solid),
+        Some(Value::Boolean(v)) => Some(*v),
+        Some(other) => {
+            node.wrong(faults, "solid", other, "true or false");
+            None
+        }
+    };
+    let fill_shift = match node.table.get("fill_shift") {
+        None => Some(base.fill_shift),
+        Some(value) => {
+            let v = value
+                .as_integer()
+                .and_then(|n| i8::try_from(n).ok())
+                .filter(|n| (-100..=100).contains(n));
+            if v.is_none() {
+                faults.shape(
+                    &node.path_of("fill_shift"),
+                    "`fill_shift` must be a whole number from -100 to 100".to_owned(),
+                );
+            }
+            v
+        }
+    };
+    let border_strength = match node.table.get("border_strength") {
+        None => Some(base.border_strength),
+        Some(value) => {
+            let v = value
+                .as_integer()
+                .and_then(|n| u8::try_from(n).ok())
+                .filter(|n| (1..=100).contains(n));
+            if v.is_none() {
+                faults.shape(
+                    &node.path_of("border_strength"),
+                    "`border_strength` must be a whole number from 1 to 100".to_owned(),
+                );
+            }
+            v
+        }
+    };
+    let muted_text = match node.table.get("muted_text") {
+        None => Some(base.muted_text),
+        Some(Value::Boolean(v)) => Some(*v),
+        Some(other) => {
+            node.wrong(faults, "muted_text", other, "true or false");
+            None
+        }
+    };
+    Some(BoxRoleStyle {
+        stroke: stroke?,
+        solid: solid?,
+        fill_shift: fill_shift?,
+        border_strength: border_strength?,
+        muted_text: muted_text?,
+    })
+}
+
+/// Optional `[theme.<t>.panel_depth]`: 3 container tones by depth, or `flat = true`.
+fn panel_depths(
+    faults: &mut Faults,
+    node: Node<'_>,
+    panel: ColorRole,
+    paper: Rgb8,
+    ink: Rgb8,
+) -> Option<[ColorRole; 3]> {
+    let Some(value) = node.table.get("panel_depth") else {
+        return Some(color::default_panel_depths(panel, paper, ink));
+    };
+    let Some(table) = value.as_table() else {
+        node.wrong(faults, "panel_depth", value, "a table");
+        return None;
+    };
+    let path = node.path_of("panel_depth");
+    let pd = Node { table, path: &path };
+    pd.only(faults, &["fills", "lines", "flat"]);
+    let flat = pd.flag(faults, "flat");
+    let has_fills = table.contains_key("fills");
+    let has_lines = table.contains_key("lines");
+    if flat && (has_fills || has_lines) {
+        faults.shape(
+            &pd.path_of("flat"),
+            "`flat = true` cannot be combined with `fills` or `lines`".to_owned(),
+        );
+        return None;
+    }
+    if flat {
+        return Some([panel, panel, panel]);
+    }
+    let read_three = |faults: &mut Faults, key: &str| -> Option<[Rgb8; 3]> {
+        let value = pd.table.get(key)?;
+        let Some(items) = value.as_array() else {
+            pd.wrong(faults, key, value, "an array of 3 colours");
+            return None;
+        };
+        if items.len() != 3 {
+            faults.shape(
+                &pd.path_of(key),
+                format!("`{key}` must have exactly 3 colours (depths 0, 1 and 2+)"),
+            );
+            return None;
+        }
+        let mut parsed = Vec::with_capacity(3);
+        for item in items {
+            let Some(text) = item.as_str() else {
+                pd.wrong(faults, key, item, "a colour string");
+                return None;
+            };
+            match color::parse(text) {
+                Some(c) => parsed.push(c.rgb),
+                None => {
+                    faults.add(Code::K004, &pd.path_of(key), color::why_not(text));
+                    return None;
+                }
+            }
+        }
+        parsed.try_into().ok()
+    };
+    let mut depths = color::default_panel_depths(panel, paper, ink);
+    if has_fills {
+        let fills = read_three(faults, "fills")?;
+        for (slot, fill) in depths.iter_mut().zip(fills) {
+            slot.fill = fill;
+        }
+    }
+    if has_lines {
+        let lines = read_three(faults, "lines")?;
+        for (slot, line) in depths.iter_mut().zip(lines) {
+            slot.line = line;
+            slot.border = line;
+        }
+    }
+    Some(depths)
 }
 
 /// The colours of one theme.
@@ -1276,6 +1467,7 @@ struct Theme {
     ink: Rgb8,
     muted: Rgb8,
     neutral: ColorRole,
+    panel_depths: [ColorRole; 3],
     colors: BTreeMap<Name, ColorRole>,
     moved: BTreeMap<Name, Moved>,
 }
@@ -1376,6 +1568,7 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
             "derive",
             "color",
             "line_contrast",
+            "panel_depth",
         ],
     );
     let floor = match node.table.get("line_contrast") {
@@ -1406,7 +1599,7 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
                 table,
                 path: &derive_path,
             };
-            derive.only(faults, &["fill", "line", "text"]);
+            derive.only(faults, &["fill", "line", "text", "border"]);
             Some(Some(derive))
         }
         Some(other) => {
@@ -1419,14 +1612,24 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
             rule(faults, derive, "fill"),
             rule(faults, derive, "line"),
             rule(faults, derive, "text"),
+            rule(faults, derive, "border"),
         ]
     });
+    let dark = paper.zip(ink).is_some_and(|(p, i)| p.lch.l < i.lch.l);
+    let paper_rgb = paper.map_or(
+        Rgb8 {
+            r: 255,
+            g: 255,
+            b: 255,
+        },
+        |p| p.rgb,
+    );
     let mut colors = BTreeMap::new();
     let mut colors_ok = true;
     for (name, table) in node.children(faults, "color") {
         let path = join(&node.path_of("color"), name);
         let role = Node { table, path: &path };
-        role.only(faults, &["base", "fill", "line", "text", "solid"]);
+        role.only(faults, &["base", "fill", "line", "text", "solid", "border"]);
         let Some(key) = Name::new(name) else {
             colors_ok = false;
             faults.shape(&path, format!("`{name}` is not a name ([a-z][a-z0-9_-]*)"));
@@ -1442,7 +1645,7 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
             }
             let rule = rules.and_then(|rules| rules.get(at).copied()).flatten()?;
             match base? {
-                Some(base) => Some(color::derive(base, rule)),
+                Some(base) => Some(color::derive_on(base, rule, paper_rgb, dark)),
                 None => {
                     faults.add(
                         Code::K004,
@@ -1456,8 +1659,22 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
         let fill = tint(faults, "fill", 0);
         let line = tint(faults, "line", 1);
         let text = tint(faults, "text", 2);
-        match (fill, line, text) {
-            (Some(fill), Some(line), Some(text)) => {
+        let border = if role.table.contains_key("border") {
+            colour(faults, role, "border").map(|c| c.rgb)
+        } else {
+            let border_rule = rules
+                .and_then(|rules| rules.get(3).copied())
+                .flatten()
+                .flatten();
+            match (border_rule, base) {
+                (Some(rule), Some(Some(base))) => {
+                    Some(color::derive_on(base, Some(rule), paper_rgb, dark))
+                }
+                _ => line,
+            }
+        };
+        match (fill, line, border, text) {
+            (Some(fill), Some(line), Some(border), Some(text)) => {
                 // Stated only where the derived tone would be taken for another hue's.
                 let solid = if role.table.contains_key("solid") {
                     colour(faults, role, "solid").map_or(line, |c| c.rgb)
@@ -1469,6 +1686,7 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
                     ColorRole {
                         fill,
                         line,
+                        border,
                         text,
                         solid,
                     },
@@ -1482,7 +1700,7 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
         for Extra { name, value } in extra {
             let tint = |at: usize| {
                 let rule = rules.get(at).copied().flatten().flatten();
-                color::derive(*value, rule)
+                color::derive_on(*value, rule, paper.rgb, dark)
             };
             // The theme's rule for lines is for its own hues: a stated value is its own line.
             let (fill, text) = (tint(0), tint(2));
@@ -1491,10 +1709,17 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
             if line != from {
                 moved.insert(name.clone(), Moved { from, to: line });
             }
+            let border = rules
+                .get(3)
+                .copied()
+                .flatten()
+                .flatten()
+                .map_or(line, |r| color::derive_on(*value, Some(r), paper.rgb, dark));
             let solid = color::solid(line, paper.rgb);
             let role = ColorRole {
                 fill,
                 line,
+                border,
                 text,
                 solid,
             };
@@ -1512,11 +1737,19 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
         }
         role
     });
+    let panel_base = Name::new("panel")
+        .and_then(|n| colors.get(&n).copied())
+        .or(neutral);
+    let panel_depths = match (panel_base, paper, ink) {
+        (Some(base), Some(p), Some(i)) => panel_depths(faults, node, base, p.rgb, i.rgb),
+        _ => None,
+    };
     Some(Theme {
         paper: paper?.rgb,
         ink: ink?.rgb,
         muted: muted?.rgb,
         neutral: neutral?,
+        panel_depths: panel_depths?,
         colors: colors_ok.then_some(colors)?,
         moved,
     })
@@ -1902,6 +2135,7 @@ fn parts(
             "font",
             "text",
             "box",
+            "role",
             "edge",
             "border",
             "spacing",
@@ -1929,6 +2163,7 @@ fn parts(
         text_style(faults, node, &fonts)
     });
     let boxes = styles(faults, root, "box", &["plain", "container"], box_style);
+    let roles_cfg = role_styles(faults, root);
     let borders = styles(faults, root, "border", &[], border_style);
     let edges = styles(faults, root, "edge", &["default"], edge_style);
     let spacing = root.child(faults, "spacing").and_then(|table| {
@@ -2064,6 +2299,8 @@ fn parts(
         ink: theme.ink,
         muted: theme.muted,
         neutral: theme.neutral,
+        panel_depths: theme.panel_depths,
+        role_styles: roles_cfg?,
         colors: theme.colors,
         moved: theme.moved,
         themes: names.iter().map(|&name| name.to_owned()).collect(),

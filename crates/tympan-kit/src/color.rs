@@ -8,7 +8,7 @@
 //! [source and kit RFC, "A kit"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#a-kit
 
 use tympan_model::contrast::{APCA_BODY, apca_lc};
-use tympan_model::kit::Rgb8;
+use tympan_model::kit::{ColorRole, Rgb8};
 
 /// A colour in OKLCH: lightness from 0 to 1, chroma, hue in degrees.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -29,11 +29,14 @@ pub(crate) struct Color {
 }
 
 /// How a tint is made from a role's base: an absolute lightness and a multiple of the base's
-/// chroma. An absent part keeps the base's.
+/// chroma, or a paper-relative OKLab `mix` weight, with optional dark-mode warm `hue_shift`.
+/// An absent part keeps the base's.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub(crate) struct Rule {
     pub(crate) lightness: Option<f64>,
     pub(crate) chroma: Option<f64>,
+    pub(crate) mix: Option<f64>,
+    pub(crate) hue_shift: bool,
 }
 
 /// The largest chroma a kit may write; the sRGB gamut ends below 0.33.
@@ -109,18 +112,119 @@ fn parse_hex(hex: &str) -> Option<Rgb8> {
 }
 
 /// The tint a rule makes of a base. Without a rule, the base as written.
+#[cfg(test)]
 pub(crate) fn derive(base: Color, rule: Option<Rule>) -> Rgb8 {
-    match rule {
-        None
-        | Some(Rule {
-            lightness: None,
-            chroma: None,
-        }) => base.rgb,
-        Some(rule) => to_rgb(Oklch {
-            l: rule.lightness.unwrap_or(base.lch.l),
-            c: base.lch.c * rule.chroma.unwrap_or(1.0),
-            h: base.lch.h,
-        }),
+    derive_on(
+        base,
+        rule,
+        Rgb8 {
+            r: 255,
+            g: 255,
+            b: 255,
+        },
+        false,
+    )
+}
+
+/// The tint a rule makes of a base on a theme with `paper` and dark polarity `dark`.
+/// Supports paper-relative OKLab `mix`, OKLCH `lightness`/`chroma`, and dark warm `hue_shift`.
+pub(crate) fn derive_on(base: Color, rule: Option<Rule>, paper: Rgb8, dark: bool) -> Rgb8 {
+    let Some(rule) = rule else {
+        return base.rgb;
+    };
+    if rule.lightness.is_none() && rule.chroma.is_none() && rule.mix.is_none() && !rule.hue_shift {
+        return base.rgb;
+    }
+    if let Some(weight) = rule.mix {
+        let mixed = mix_oklab(paper, base.rgb, weight);
+        if !rule.hue_shift && rule.chroma.is_none() && rule.lightness.is_none() {
+            return mixed;
+        }
+        let mut lch = from_rgb(mixed);
+        if let Some(l) = rule.lightness {
+            lch.l = l;
+        }
+        if let Some(c) = rule.chroma {
+            lch.c *= c;
+        }
+        if rule.hue_shift {
+            lch = hue_shifted(lch, dark);
+        }
+        return to_rgb(lch);
+    }
+    let mut lch = Oklch {
+        l: rule.lightness.unwrap_or(base.lch.l),
+        c: base.lch.c * rule.chroma.unwrap_or(1.0),
+        h: base.lch.h,
+    };
+    if rule.hue_shift {
+        lch = hue_shifted(lch, dark);
+    }
+    to_rgb(lch)
+}
+
+/// Default 3-level container panel depths derived from the theme's base `panel` role, keeping
+/// `|ΔL| >= 0.02` between adjacent nesting depths (`0`, `1`, `2+`).
+pub(crate) fn default_panel_depths(panel: ColorRole, paper: Rgb8, ink: Rgb8) -> [ColorRole; 3] {
+    let dark = from_rgb(paper).l < from_rgb(ink).l;
+    let fill0 = from_rgb(panel.fill);
+    let line0 = from_rgb(panel.line);
+    let border0 = from_rgb(panel.border);
+    let shift_l = |lch: Oklch, delta: f64, min_c: f64| {
+        to_rgb(Oklch {
+            l: (lch.l + delta).clamp(0.0, 1.0),
+            c: lch.c.max(min_c),
+            h: lch.h,
+        })
+    };
+    if dark {
+        let fill1 = shift_l(fill0, 0.026, fill0.c);
+        let line1 = shift_l(line0, 0.03, line0.c);
+        let border1 = shift_l(border0, 0.03, border0.c);
+        let fill2 = shift_l(fill0, 0.054, fill0.c);
+        let line2 = shift_l(line0, 0.06, line0.c);
+        let border2 = shift_l(border0, 0.06, border0.c);
+        [
+            panel,
+            ColorRole {
+                fill: fill1,
+                line: line1,
+                border: border1,
+                ..panel
+            },
+            ColorRole {
+                fill: fill2,
+                line: line2,
+                border: border2,
+                ..panel
+            },
+        ]
+    } else {
+        let fill1 = shift_l(fill0, -0.024, 0.006);
+        let line1 = shift_l(line0, -0.03, line0.c);
+        let border1 = shift_l(border0, -0.03, border0.c);
+        let fill1_l = from_rgb(fill1).l;
+        let paper_l = from_rgb(paper).l;
+        // Depth 2+ lifts back to a clean inner card on the tinted depth-1 ground when paper is
+        // at least 0.02 lighter than depth 1; otherwise steps down a further 0.024.
+        let fill2 = if (paper_l - fill1_l).abs() >= 0.02 {
+            paper
+        } else {
+            shift_l(fill0, -0.048, 0.006)
+        };
+        [
+            panel,
+            ColorRole {
+                fill: fill1,
+                line: line1,
+                border: border1,
+                ..panel
+            },
+            ColorRole {
+                fill: fill2,
+                ..panel
+            },
+        ]
     }
 }
 
@@ -579,6 +683,8 @@ mod tests {
         let rule = Rule {
             lightness: Some(0.4),
             chroma: Some(0.5),
+            mix: None,
+            hue_shift: false,
         };
         let tint = from_rgb(derive(base, Some(rule)));
         assert!((tint.l - 0.4).abs() < 0.01);

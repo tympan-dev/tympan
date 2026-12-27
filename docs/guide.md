@@ -59,7 +59,7 @@ lane = "below"
 | Table | Keys |
 |---|---|
 | `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `edge_color` (`"neutral"`, `"target"`, `"source"`), `math` (math between `$`: `tympan guide math`), `wrap` (`true` or `false`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_px`: the page's pixels, W014 if type is small there; with `min_px`, or on paper `width_mm` and `min_pt`: G011) |
-| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `reveal` (the first step it is seen in, for slides), `wrap`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`, or `text`: only the words, as a footnote or a remark, flush with the side `align` says), `border` (`"dashed"`: planned; `"dotted"`: a loose group; `"thick"`: the box that matters), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; `member_id: integer -> member.id` draws the line to that row, with crow's feet; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
+| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `role` (`"primary"` for focus, `"quiet"` for background), `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `reveal` (the first step it is seen in, for slides), `wrap`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`, or `text`: only the words, as a footnote or a remark, flush with the side `align` says), `border` (`"dashed"`: planned; `"dotted"`: a loose group; `"thick"`: the box that matters), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; `member_id: integer -> member.id` draws the line to that row, with crow's feet; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
 | `[[edge]]` | `from`, `to` (equal: a loop; `loan.due`: a row of a table; either may be a list of box ids), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text`, `reveal`, `wrap` |
 | `[[key]]` | `label` and at least one of `color`, `style` (`"solid"`, `"dashed"`, `"dotted"`, `"thick"`), `border`, `shape` (not `"text"`); unused entries fail with A002 |
@@ -151,7 +151,7 @@ changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
   canvas: 816 x 281 -> 904 x 281
   what the edit names:
-    resized proof>press.label: 66.04 x 13.68 -> 154.04 x 13.68, its corner 0.07 left
+    resized proof>press.label: 66.08 x 13.68 -> 154.08 x 13.68, its corner 0.07 left
     same path, new lengths: proof>press
   what followed:
     moved 88 right: paper>press, press>dispatch, press, dispatch, paper
@@ -195,7 +195,7 @@ changes against before.toml:
   source: figure.column_gap added ["fit", 88, "fit"]
   source: edge[1].label "signed off" -> "signed off\nby the client"
   what the edit names:
-    resized proof>press.label: 66.04 x 13.68 -> 82.7 x 31.51, its corner 8.21 left, 18 up
+    resized proof>press.label: 66.08 x 13.68 -> 82.74 x 31.51, its corner 8.21 left, 18 up
   unmoved: 13 other(s)
 ```
 
@@ -249,12 +249,12 @@ reading:
   1 of 1 lines run right or down; 0 cross
 
 error G004 label-overflow at broken.toml:5:9
-  The label "Front desk of the library" of box 'desk' is 57.08 units wider than the room reserved for it (195.08 x 16.5 against 138 x 24) and sticks out by 28.11 units on the left and 28.98 units on the right (set here: width = 180 on 'desk').
+  The label "Front desk of the library" of box 'desk' is 57.17 units wider than the room reserved for it (195.17 x 16.5 against 138 x 24) and sticks out by 28.14 units on the left and 29.03 units on the right (set here: width = 180 on 'desk').
   fix: Set box.desk.width from 180 to 238 (line 5): tried, ok
   fix: Set box.desk.label to "Front desk\nof the library" (line 4): tried, ok
 
 error G002 outside-parent at broken.toml:5:9
-  The label "Front desk of the library" of box 'desk' reaches onto or past the border of its enclosing box 'desk' by 8.11 units on the left and 8.98 units on the right (set here: width = 180 on 'desk').
+  The label "Front desk of the library" of box 'desk' reaches onto or past the border of its enclosing box 'desk' by 8.14 units on the left and 9.03 units on the right (set here: width = 180 on 'desk').
   follows from the G004 at line 5: fix that one
 ```
 

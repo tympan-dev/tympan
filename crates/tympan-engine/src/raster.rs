@@ -997,6 +997,7 @@ most = [10, 20, 20, 20, 20]
                     fill: None,
                     stroke: None,
                     dash: None,
+                    gaps: Vec::new(),
                 },
             };
             let drawing = Drawing {
@@ -1058,6 +1059,7 @@ most = [10, 20, 20, 20, 20]
                             fill: None,
                             stroke: None,
                             dash: None,
+                            gaps: Vec::new(),
                         },
                     },
                     Op {
@@ -1075,6 +1077,7 @@ most = [10, 20, 20, 20, 20]
             fill: None,
             stroke: None,
             dash: None,
+            gaps: Vec::new(),
         };
         assert_eq!(found(square), [(1, 0)]);
         for shape in [BoxShape::Pill, BoxShape::Oval, BoxShape::Diamond] {

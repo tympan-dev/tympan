@@ -850,6 +850,7 @@ fn placed(
                     width: border,
                 }),
                 dash: None,
+                gaps: Vec::new(),
             }
         };
         sheet.ops.push(Op {
