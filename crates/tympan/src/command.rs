@@ -5,11 +5,12 @@ use std::ffi::OsString;
 use std::panic::{UnwindSafe, catch_unwind};
 
 use tympan_engine::{
-    Artifact, Bare, Before, Code, Format as ArtifactFormat, KitFiles, Options, Report, Severity,
-    VERSION, Want, catalogue, failure, report, run_against_with, run_frames, run_with,
+    Artifact, Bare, Before, Code, FixOptions, Format as ArtifactFormat, KitFiles, Options, Report,
+    Severity, VERSION, Want, catalogue, failure, fix, report, run_against_with, run_frames,
+    run_with,
 };
 
-use crate::args::{self, Command, Format, Job, Output};
+use crate::args::{self, Command, FixJob, Format, Job, Output};
 use crate::files::{self, DirData, DirKit};
 use crate::human;
 use crate::{kit, markdown, themes};
@@ -81,6 +82,7 @@ pub fn execute(arguments: Vec<OsString>) -> Printed {
         Ok(Command::Schema(format)) => schema(&format),
         Ok(Command::Explain(code)) => explain(&code),
         Ok(Command::Run(job)) => carry_out(&job),
+        Ok(Command::Fix(job)) => carry_out_fix(&job),
         Ok(Command::Md(job)) => markdown::carry_out(&job),
         Err(message) => refused("", Code::S019, message),
     }
@@ -325,6 +327,84 @@ fn carry_out(job: &Job) -> Printed {
         }
     }
     printed(&outcome.report, job.format, job.deny_warnings)
+}
+
+fn carry_out_fix(job: &FixJob) -> Printed {
+    let name = job.figure.to_string_lossy();
+    let fail = |code: Code, message: String| {
+        printed(
+            &failure(&name, code, message),
+            job.format,
+            job.deny_warnings,
+        )
+    };
+    let source = match files::read_source(&job.figure) {
+        Ok(source) => source,
+        Err(error) => {
+            return fail(
+                Code::S018,
+                format!("The figure could not be read: {error}."),
+            );
+        }
+    };
+    let kit = match &job.kit {
+        Some(dir) if !dir.is_dir() => {
+            return fail(
+                Code::S019,
+                format!("'{}' is not a kit directory.", dir.display()),
+            );
+        }
+        Some(dir) => Some(DirKit(dir.clone())),
+        None => None,
+    };
+    let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });
+    let data = DirData::of(&job.figure);
+    let options = FixOptions {
+        check: Options {
+            theme: &job.theme,
+            want: Want::Check {
+                width: job.width,
+                scale: job.scale,
+                upscale: job.upscale,
+                plan: false,
+            },
+            geometry: false,
+        },
+        codes: job.codes.clone(),
+        pick: job.pick,
+        dry_run: job.dry_run,
+    };
+    let fixed = fix(&name, &source, kit_files, &data, &options);
+    if !job.dry_run
+        && let Some(fixed_text) = &fixed.source
+    {
+        let dest = job.out.as_deref().unwrap_or(&job.figure);
+        if let Err(error) = files::write_atomic(dest, fixed_text.as_bytes()) {
+            return fail(
+                Code::S018,
+                format!(
+                    "The output '{}' could not be written: {error}.",
+                    dest.display()
+                ),
+            );
+        }
+    }
+    match job.format {
+        Format::Json => printed(&fixed.report, Format::Json, job.deny_warnings),
+        Format::Text => {
+            let mut out = human::render(&fixed.report);
+            if job.dry_run
+                && let (Ok(before), Some(after)) =
+                    (std::str::from_utf8(&source), fixed.source.as_deref())
+            {
+                out.push_str(&human::unified_diff(&name, before, after));
+            }
+            Printed {
+                out: out.into_bytes(),
+                status: status(&fixed.report, job.deny_warnings),
+            }
+        }
+    }
 }
 
 #[cfg(test)]

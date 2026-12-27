@@ -8,6 +8,7 @@
 //! ([`mdreport`]). Fixes are tried and errors grouped by their cause in [`fixes`].
 
 pub mod allows;
+mod apply;
 pub mod catalogue;
 mod changes;
 mod colors;
@@ -38,15 +39,15 @@ mod taste;
 mod wrap;
 
 pub use pipeline::{
-    Bare, Before, Options, Outcome, VERSION, Want, failure, judge, judge_excusing, run,
-    run_against, run_against_with, run_frames, run_with,
+    Bare, Before, FixOptions, Fixed, Options, Outcome, VERSION, Want, failure, fix, judge,
+    judge_excusing, run, run_against, run_against_with, run_frames, run_with,
 };
 pub use tympan_kit::KitFiles;
 pub use tympan_model::chart::DataFiles;
 pub use tympan_model::diag::{
-    Artifact, AxisChange, AxisEnds, ChangeOp, ChangedRoute, Changes, ChartChanges, Code,
-    Comparison, Contrast, Diagnostic, Edit, EditOp, Excuse, Excused, Fix, Format, JudgedSize,
-    MarkChange, Moved, Nearest, Ratio, Report, Resized, RouteChange, SeriesChange, Severity,
-    SourceChange, Units, ValueChange, ValuePoint,
+    AppliedFix, Artifact, AxisChange, AxisEnds, ChangeOp, ChangedRoute, Changes, ChartChanges,
+    Code, Comparison, Contrast, Diagnostic, Edit, EditOp, Excuse, Excused, Fix, Format, JudgedSize,
+    MarkChange, Moved, Nearest, NotKeptFix, Ratio, Report, Resized, RouteChange, SeriesChange,
+    Severity, SourceChange, Units, ValueChange, ValuePoint,
 };
 pub use tympan_model::span::{LineIndex, Span};

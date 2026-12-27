@@ -4,6 +4,8 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
+use tympan_engine::Code;
+
 use crate::markdown::{self, MdJob};
 use crate::options::{self, Cmd, Flag, Given, Read};
 
@@ -56,6 +58,27 @@ pub struct Job {
     pub before: Option<PathBuf>,
 }
 
+/// A run of `fix`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FixJob {
+    pub figure: PathBuf,
+    /// Where to write the fixed figure; absent overwrites `figure`.
+    pub out: Option<PathBuf>,
+    /// Codes to limit the run to (`--code`); empty means all codes.
+    pub codes: Vec<Code>,
+    /// 1-based fix index (`--fix N`).
+    pub pick: Option<usize>,
+    pub dry_run: bool,
+    pub kit: Option<PathBuf>,
+    /// Empty when not given.
+    pub theme: String,
+    pub width: Option<u32>,
+    pub scale: u32,
+    pub upscale: bool,
+    pub format: Format,
+    pub deny_warnings: bool,
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
     /// The help that was asked for, of the program or of a command.
@@ -68,6 +91,7 @@ pub enum Command {
     Schema(String),
     Explain(String),
     Run(Job),
+    Fix(FixJob),
     Md(MdJob),
 }
 
@@ -97,6 +121,7 @@ pub fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
         Some("render") => command(&options::RENDER, arguments, |operands, given| {
             job(true, operands, given)
         }),
+        Some("fix") => command(&options::FIX, arguments, fix_job),
         Some("md") => markdown::parse(arguments),
         Some("kit") => match arguments.next().as_deref().and_then(OsStr::to_str) {
             Some("check") => command(&options::KIT_CHECK, arguments, kit_check),
@@ -173,6 +198,9 @@ pub struct Settings {
     geometry: bool,
     plan: bool,
     pub deny_warnings: bool,
+    codes: Vec<Code>,
+    fix: Option<usize>,
+    dry_run: bool,
 }
 
 impl Settings {
@@ -203,6 +231,24 @@ impl Settings {
                 Flag::Geometry => all.geometry = true,
                 Flag::Plan => all.plan = true,
                 Flag::DenyWarnings => all.deny_warnings = true,
+                Flag::Code => {
+                    let parsed = value.to_str().and_then(Code::parse).ok_or_else(|| {
+                        format!(
+                            "'{}' is not a diagnostic code, such as G004.",
+                            value.to_string_lossy()
+                        )
+                    })?;
+                    all.codes.push(parsed);
+                }
+                Flag::Fix => {
+                    let index = value
+                        .to_str()
+                        .and_then(|v| v.parse::<usize>().ok())
+                        .filter(|&n| n > 0)
+                        .ok_or_else(|| format!("'{name}' is a whole number of at least 1."))?;
+                    once(name, &mut all.fix, index)?;
+                }
+                Flag::DryRun => all.dry_run = true,
             }
         }
         Ok(all)
@@ -243,6 +289,40 @@ fn alone(command: Command, next: Option<OsString>) -> Result<Command, String> {
             extra.to_string_lossy()
         )),
     }
+}
+
+fn fix_job(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, String> {
+    let settings = Settings::of(given)?;
+    let mut operands = operands.into_iter();
+    let figure = operands
+        .next()
+        .map(PathBuf::from)
+        .ok_or("No figure file was given.")?;
+    if let Some(next) = operands.next() {
+        return Err(format!(
+            "This command takes one figure, and '{}' follows '{}'.",
+            next.to_string_lossy(),
+            figure.display()
+        ));
+    }
+    if settings.fix.is_some() && settings.codes.len() != 1 {
+        return Err("'--fix' needs one '--code', such as --code G004 --fix 2.".to_owned());
+    }
+    let format = settings.format();
+    Ok(Command::Fix(FixJob {
+        figure,
+        out: settings.out,
+        codes: settings.codes,
+        pick: settings.fix,
+        dry_run: settings.dry_run,
+        kit: settings.kit,
+        theme: settings.theme.unwrap_or_default(),
+        width: settings.width,
+        scale: settings.scale.unwrap_or(1),
+        upscale: settings.upscale,
+        format,
+        deny_warnings: settings.deny_warnings,
+    }))
 }
 
 fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, String> {
@@ -408,6 +488,16 @@ mod tests {
             panic!("refused");
         };
         assert_eq!(job.figure, PathBuf::from("-odd.toml"));
+        let Ok(Command::Fix(job)) =
+            parsed("fix a.toml --code G004 --code W006 --dry-run -o b.toml --format text")
+        else {
+            panic!("refused");
+        };
+        assert_eq!(job.figure, PathBuf::from("a.toml"));
+        assert_eq!(job.out, Some(PathBuf::from("b.toml")));
+        assert_eq!(job.codes, vec![Code::G004, Code::W006]);
+        assert!(job.dry_run);
+        assert_eq!(job.format, Format::Text);
     }
 
     #[test]
@@ -502,6 +592,13 @@ mod tests {
             "explain",
             "--version extra",
             "guide charts more",
+            "fix",
+            "fix a.toml b.toml",
+            "fix a.toml --fix 2",
+            "fix a.toml --code G004 --code W006 --fix 2",
+            "fix a.toml --code BAD",
+            "fix a.toml --code G004 --fix 0",
+            "fix a.toml --geometry",
         ] {
             assert!(parsed(line).is_err(), "{line}");
         }

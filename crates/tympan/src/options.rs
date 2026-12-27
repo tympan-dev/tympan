@@ -21,6 +21,9 @@ pub enum Flag {
     Themes,
     Transparent,
     Frames,
+    Code,
+    Fix,
+    DryRun,
 }
 
 /// One option of a command.
@@ -158,6 +161,27 @@ const FRAMES: Opt = opt(
     "svg, png: a file to each `reveal` frame, f.1.png on",
 );
 
+const CODE: Opt = opt(
+    Flag::Code,
+    "--code",
+    "CODE",
+    "fix: limit to this code (repeatable)",
+);
+
+const FIX_INDEX: Opt = opt(
+    Flag::Fix,
+    "--fix",
+    "N",
+    "fix: take the Nth fix (needs one --code)",
+);
+
+const DRY_RUN: Opt = opt(
+    Flag::DryRun,
+    "--dry-run",
+    "",
+    "fix: report what would change; write nothing",
+);
+
 const JUDGED: [&str; 3] = [
     "the figure passed",
     "it has findings",
@@ -209,6 +233,31 @@ pub const RENDER: Cmd = Cmd {
         FRAMES,
     ],
     example: "render figure.toml -o figure.png --width 830",
+    exit: JUDGED,
+};
+
+pub const FIX: Cmd = Cmd {
+    name: "fix",
+    usage: "fix FIGURE [options]",
+    short: "apply tried fixes to a figure",
+    about: "Apply tried fixes to a figure, checking after each; keep only improvements.",
+    options: &[
+        CODE,
+        FIX_INDEX,
+        DRY_RUN,
+        out("write the fixed figure to OUT (default: in place)"),
+        THEME,
+        KIT,
+        FORMAT,
+        DENY_WARNINGS,
+        Opt {
+            help: "width to check (default: target.width_px, else 830)",
+            ..WIDTH
+        },
+        SCALE,
+        UPSCALE,
+    ],
+    example: "fix figure.toml --dry-run --format text",
     exit: JUDGED,
 };
 
@@ -289,8 +338,8 @@ pub const SCHEMA: Cmd = Cmd {
 };
 
 /// Every command, in the order `tympan --help` lists them.
-pub const COMMANDS: [&Cmd; 8] = [
-    &CHECK, &RENDER, &MD_RENDER, &MD_CHECK, &EXPLAIN, &GUIDE, &KIT_CHECK, &SCHEMA,
+pub const COMMANDS: [&Cmd; 9] = [
+    &CHECK, &RENDER, &FIX, &MD_RENDER, &MD_CHECK, &EXPLAIN, &GUIDE, &KIT_CHECK, &SCHEMA,
 ];
 
 /// An option that was given.
@@ -518,14 +567,16 @@ mod tests {
                     Flag::Kit => "house",
                     Flag::Format => "text",
                     Flag::Before => "old.toml",
-                    Flag::Width | Flag::Scale | Flag::SnapWidth => "2",
+                    Flag::Width | Flag::Scale | Flag::SnapWidth | Flag::Fix => "2",
+                    Flag::Code => "G004",
                     Flag::Themes => "light,dark",
                     Flag::Transparent
                     | Flag::Upscale
                     | Flag::Frames
                     | Flag::Geometry
                     | Flag::Plan
-                    | Flag::DenyWarnings => "",
+                    | Flag::DenyWarnings
+                    | Flag::DryRun => "",
                 };
                 let mut without = vec![command.name, "a.toml"];
                 if command.name == RENDER.name && option.flag != Flag::Out {
@@ -534,6 +585,9 @@ mod tests {
                         _ => "-o b.png",
                     };
                     without.push(drawn);
+                }
+                if command.name == FIX.name && option.flag == Flag::Fix {
+                    without.push("--code G004");
                 }
                 for name in [option.short, option.long] {
                     if name.is_empty() {
@@ -556,10 +610,13 @@ mod tests {
     fn a_refused_option_names_who_takes_it() {
         for (words, part) in [
             ("check a.toml --snap-width 830", "an option of render."),
-            ("md check a.md --kit k", "check and render. A kit is named"),
+            (
+                "md check a.md --kit k",
+                "check, render and fix. A kit is named",
+            ),
             (
                 "check a.toml -o b.svg",
-                "an option of render and kit check.",
+                "an option of render, fix and kit check.",
             ),
             (
                 "guide --format text",
@@ -568,7 +625,7 @@ mod tests {
             ("check --bogus", "not an option of 'check'. See"),
             (
                 "--theme=dark check",
-                "'--theme' is an option of check and render",
+                "'--theme' is an option of check, render and fix",
             ),
             ("check a.toml --geometry=1", "takes no value"),
         ] {

@@ -1294,7 +1294,44 @@ pub struct Report {
     #[serde(skip_serializing_if = "Comparison::not_asked")]
     changes: Comparison,
     #[serde(skip_serializing_if = "Option::is_none")]
+    applied: Option<Vec<AppliedFix>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    not_kept: Option<Vec<NotKeptFix>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fixed_source: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<Option<Box<Plan>>>,
+}
+
+/// A fix that `tympan fix` applied and kept ([fix command RFC]).
+///
+/// [fix command RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-fix-command.md
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct AppliedFix {
+    /// The diagnostic's code.
+    pub code: Code,
+    /// What the change is, in words.
+    pub title: String,
+    /// The edits that were applied.
+    pub edits: Vec<Edit>,
+}
+
+/// A fix that `tympan fix` tried and did not keep because the figure was not improved
+/// ([fix command RFC]).
+///
+/// [fix command RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-fix-command.md
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct NotKeptFix {
+    /// The diagnostic's code.
+    pub code: Code,
+    /// What the change would have done, in words.
+    pub title: String,
+    /// The edits that were tried.
+    pub edits: Vec<Edit>,
+    /// Errors in the figure after applying the fix.
+    pub errors: usize,
+    /// Warnings in the figure after applying the fix.
+    pub warnings: usize,
 }
 
 /// One check on the pixel grid, whether or not an artifact was requested.
@@ -1440,6 +1477,9 @@ impl Report {
             colors: Vec::new(),
             contrast: Vec::new(),
             changes: Comparison::NotAsked,
+            applied: None,
+            not_kept: None,
+            fixed_source: None,
             plan: None,
         }
     }
@@ -1643,6 +1683,40 @@ impl Report {
     /// counts and the diagnostics stay as they are.
     pub fn set_changes(&mut self, changes: Comparison) {
         self.changes = changes;
+    }
+
+    /// Fixes applied and kept by `tympan fix`; `None` outside a `fix` run.
+    #[must_use]
+    pub fn applied(&self) -> Option<&[AppliedFix]> {
+        self.applied.as_deref()
+    }
+
+    /// Records the fixes applied by `tympan fix`.
+    pub fn set_applied(&mut self, applied: Vec<AppliedFix>) {
+        self.applied = Some(applied);
+    }
+
+    /// Fixes tried by `tympan fix` and not kept; `None` outside a `fix` run.
+    #[must_use]
+    pub fn not_kept(&self) -> Option<&[NotKeptFix]> {
+        self.not_kept.as_deref()
+    }
+
+    /// Records the fixes not kept by `tympan fix`.
+    pub fn set_not_kept(&mut self, not_kept: Vec<NotKeptFix>) {
+        self.not_kept = Some(not_kept);
+    }
+
+    /// The rewritten figure source under `tympan fix --dry-run`: `None` outside `--dry-run`,
+    /// `Some(None)` when unchanged, `Some(Some(text))` when changed.
+    #[must_use]
+    pub fn fixed_source(&self) -> Option<Option<&str>> {
+        self.fixed_source.as_ref().map(Option::as_deref)
+    }
+
+    /// Records the rewritten source for `tympan fix --dry-run` (`None` when unchanged).
+    pub fn set_fixed_source(&mut self, source: Option<String>) {
+        self.fixed_source = Some(source);
     }
 
     /// The drawing plan: `None` when none was asked for, `Some(None)` when there is none.

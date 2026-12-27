@@ -29,6 +29,7 @@ use tympan_model::span::Located;
 use tympan_text::Fonts;
 
 use crate::allows;
+use crate::apply::{self, LoopOutcome, Step};
 use crate::catalogue;
 use crate::changes::{self, Laid};
 use crate::colors;
@@ -361,8 +362,9 @@ pub fn run_against_with(
             None
         }
     };
-    let Run { mut outcome, laid } =
-        carried_out(file_name, source, kit_files, data, options, false, also);
+    let Run {
+        mut outcome, laid, ..
+    } = carried_out(file_name, source, kit_files, data, options, false, also);
     let changes = match (earlier, laid, std::str::from_utf8(source)) {
         (Some((figure, placed, text)), Some((now, at)), Ok(source)) => {
             let old = Laid {
@@ -385,6 +387,155 @@ pub fn run_against_with(
     };
     outcome.report.set_changes(changes);
     outcome
+}
+
+pub use crate::apply::{FixOptions, Fixed};
+
+/// Applies tried fixes to `source` one after another, checking after each and keeping a fix only
+/// when its target diagnostic is gone and the figure is strictly better ([fix command RFC]).
+///
+/// The returned report is that of the final figure, with `applied`, `not_kept`, `changes` against
+/// the original source, and (when `options.dry_run`) `fixed_source`. `Fixed::source` is `Some`
+/// only when at least one fix was kept.
+///
+/// [fix command RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-fix-command.md
+#[must_use]
+pub fn fix(
+    file_name: &str,
+    source: &[u8],
+    kit_files: Option<&dyn KitFiles>,
+    data: &dyn DataFiles,
+    options: &FixOptions<'_>,
+) -> Fixed {
+    const BEFORE_NAME: &str = "the file as it was";
+    if let Some(pick) = options.pick
+        && (pick == 0 || options.codes.len() != 1)
+    {
+        return Fixed {
+            report: failure(
+                file_name,
+                Code::S019,
+                "'--fix' needs one '--code', such as --code G004 --fix 2.".to_owned(),
+            ),
+            source: None,
+        };
+    }
+
+    let initial_reading = Recording::of(data);
+    let initial = carried_out(
+        file_name,
+        source,
+        kit_files,
+        &initial_reading,
+        &options.check,
+        false,
+        Vec::new(),
+    );
+
+    let Ok(initial_text) = std::str::from_utf8(source) else {
+        let mut report = initial.outcome.report;
+        report.set_changes(Comparison::Impossible);
+        report.set_applied(Vec::new());
+        report.set_not_kept(Vec::new());
+        if options.dry_run {
+            report.set_fixed_source(None);
+        }
+        return Fixed {
+            report,
+            source: None,
+        };
+    };
+
+    let initial_laid = initial.laid;
+    let initial_step = Step {
+        report: initial.outcome.report,
+        work: initial.work,
+        allows: initial.allows,
+    };
+
+    let looped = apply::loop_fixes(initial_text, initial_step, options, |candidate_text| {
+        let reading = Recording::of(data);
+        let run = carried_out(
+            file_name,
+            candidate_text.as_bytes(),
+            kit_files,
+            &reading,
+            &options.check,
+            false,
+            Vec::new(),
+        );
+        let step = Step {
+            report: run.outcome.report,
+            work: run.work,
+            allows: run.allows,
+        };
+        (step, (run.laid, reading))
+    });
+
+    let LoopOutcome {
+        final_step,
+        final_payload,
+        fixed_text,
+        applied,
+        not_kept,
+    } = match looped {
+        Ok(outcome) => outcome,
+        Err(message) => {
+            return Fixed {
+                report: failure(file_name, Code::S019, message),
+                source: None,
+            };
+        }
+    };
+
+    let mut report = final_step.report;
+    let changes = match (&initial_laid, &final_payload, fixed_text.as_deref()) {
+        (
+            Some((old_fig, old_placed)),
+            Some((Some((new_fig, new_placed)), final_reading)),
+            Some(new_text),
+        ) if Kind::of(old_fig) == Kind::of(new_fig) && old_fig.timeline().is_none() => {
+            let old = Laid {
+                figure: old_fig,
+                placed: old_placed,
+                source: initial_text,
+            };
+            let new = Laid {
+                figure: new_fig,
+                placed: new_placed,
+                source: new_text,
+            };
+            let mut compared = changes::compare(BEFORE_NAME, old, new, routes);
+            if let Some(chart) = &mut compared.chart {
+                chart.shared_files = final_reading.shared_with(&initial_reading);
+            }
+            Comparison::Made(Box::new(compared))
+        }
+        (Some((fig, placed)), None, None) if fig.timeline().is_none() => {
+            let same = Laid {
+                figure: fig,
+                placed,
+                source: initial_text,
+            };
+            let mut compared = changes::compare(BEFORE_NAME, same, same, routes);
+            if let Some(chart) = &mut compared.chart {
+                chart.shared_files = initial_reading.shared_with(&initial_reading);
+            }
+            Comparison::Made(Box::new(compared))
+        }
+        _ => Comparison::Impossible,
+    };
+
+    report.set_changes(changes);
+    report.set_applied(applied);
+    report.set_not_kept(not_kept);
+    if options.dry_run {
+        report.set_fixed_source(fixed_text.clone());
+    }
+    Fixed {
+        report,
+        source: fixed_text,
+    }
 }
 
 /// Files read through `files`, noting which file each data path is.
@@ -529,6 +680,8 @@ fn fonts_of(figure: &Figure, kit: &Kit) -> Fonts {
 struct Run {
     outcome: Outcome,
     laid: Option<(Figure, Placed)>,
+    work: u64,
+    allows: Option<usize>,
 }
 
 /// [`evaluated`], and of its fixes only those that leave every exception used: one whose
@@ -606,7 +759,11 @@ fn evaluated(
     every_frame: bool,
     also: Vec<Diagnostic>,
 ) -> Run {
-    let unlaid = |info: RunInfo, mut found: Vec<Diagnostic>, also: Vec<Diagnostic>| {
+    let unlaid = |info: RunInfo,
+                  mut found: Vec<Diagnostic>,
+                  also: Vec<Diagnostic>,
+                  work: u64,
+                  allows: Option<usize>| {
         found.extend(also);
         let mut outcome = failed(info, found);
         if options.want.plan() {
@@ -615,6 +772,8 @@ fn evaluated(
         Run {
             outcome,
             laid: None,
+            work,
+            allows,
         }
     };
     let (want, paper) = options.want.on_paper();
@@ -630,9 +789,15 @@ fn evaluated(
                 let repairs = tympan_source::repairs(file_name, source);
                 fixes::offer_repairs(text, &pipeline, &repairs, &mut found);
             }
-            return unlaid(info, found, also);
+            return unlaid(info, found, also, 0, None);
         }
     };
+    let allows_count = Some(
+        figure
+            .allows
+            .len()
+            .saturating_add(figure.warning_allows.len()),
+    );
     let kit = match kit_of(&figure, kit_files, data, options.theme) {
         Ok(kit) => kit,
         Err(more) => {
@@ -642,7 +807,7 @@ fn evaluated(
                 fixes::offer_for_source(text, file_name, &pipeline, &mut found);
             }
             offer_for_kit(&figure, kit_files, data, options, &mut found);
-            return unlaid(info, found, also);
+            return unlaid(info, found, also, 0, allows_count);
         }
     };
     info.kit = Some(KitInfo {
@@ -706,7 +871,7 @@ fn evaluated(
         fixes::offer_math(&figure, text, &pipeline, &repairs, stopped, &mut found);
     }
     let Some(placed) = placed else {
-        return unlaid(info, found, also);
+        return unlaid(info, found, also, work, allows_count);
     };
     if found.iter().any(legible::of_page)
         && let Ok(text) = std::str::from_utf8(source)
@@ -929,6 +1094,8 @@ fn evaluated(
             earlier,
         },
         laid: Some((figure, placed)),
+        work,
+        allows: allows_count,
     }
 }
 

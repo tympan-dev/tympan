@@ -75,7 +75,7 @@ pub struct Ran {
 pub type Pipeline<'a> = dyn Fn(&[u8]) -> Ran + 'a;
 
 /// An error as two runs can compare it: its code and what it is about.
-type Key = (Code, Vec<String>);
+pub(crate) type Key = (Code, Vec<String>);
 
 /// Two unknown keys on the same item (such as `source` and `target`) have independent fixes.
 fn subject_key(code: Code, subject: &Subject) -> Option<&str> {
@@ -86,7 +86,7 @@ fn subject_key(code: Code, subject: &Subject) -> Option<&str> {
     }
 }
 
-fn key(diagnostic: &Diagnostic) -> Key {
+pub(crate) fn key(diagnostic: &Diagnostic) -> Key {
     let mut about: Vec<String> = diagnostic
         .subjects
         .iter()

@@ -236,13 +236,13 @@ error G002 outside-parent at broken.toml:5:9
     "edits": [ { "path": "box.desk.width", "op": "set", "line": 5, "text": "238" } ] } ] } ] }
 ```
 
-**Apply the first fix** unless you have a reason not to (`edits` give `span`, the bytes, and `text`; no command applies them). It was run, but
-A diagnostic with `cause` follows from another: fix that one. See `tympan explain CODE`, `COMMAND --help`.
-Otherwise: `S` codes, fix the line named; G001 to G003, a smaller `offset` or a wider gap; G004, G005, a wider box or gap,
-`\n`, `label_at`; G006 to G008, G012, a `lane`, port, `trunk` or neighbouring cells; G010, a larger size or `"fit"`.
+```console
+$ tympan fix broken.toml
+```
+**`tympan fix` applies tried fixes**, checking after each and keeping only improvements (`--dry-run` previews, `--code CODE --fix N` chooses another, `-o OUT` writes elsewhere; never writes an `[[allow]]`). A diagnostic with `cause` follows from another: fix that one; see `tympan explain CODE`, `COMMAND --help`.
+Otherwise: `S` codes, fix the line named; G001–G003, smaller `offset` or wider gap; G004–G005, wider box or gap, `\n`, `label_at`; G006–G008, G012, `lane`, port, `trunk` or neighbouring cells; G010, larger size or `"fit"`.
 
-If a finding is intended, say so in the source with a reason: an `[[allow]]` table with `code` (G001 to G009, or a warning's), `items`
-(the ids of the finding's `subjects`) and `reason`. One that matches nothing is an error (A001), so never add one ahead of time.
+If a finding is intended, declare an `[[allow]]` with `code` (G001–G009 or a warning), `items` (the ids of its `subjects`) and `reason`; an unused one is A001, so never add one ahead of time.
 
 ## Sequences, charts and other topics
 

@@ -368,6 +368,27 @@
         "additionalProperties": false
       }
     },
+    "applied": {
+      "description": "Fixes applied and kept by `tympan fix`",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/applied_fix"
+      }
+    },
+    "not_kept": {
+      "description": "Fixes tried by `tympan fix` that did not improve the figure",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/not_kept_fix"
+      }
+    },
+    "fixed_source": {
+      "description": "The rewritten figure source under `tympan fix --dry-run`; null when unchanged",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "plan": {
       "description": "Asked for with --plan: null unless the report is ok. What is inside is described by the schema it names, a draft until that says otherwise.",
       "type": [
@@ -997,6 +1018,60 @@
         "line",
         "span",
         "text"
+      ],
+      "additionalProperties": false
+    },
+    "applied_fix": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edit"
+          }
+        }
+      },
+      "required": [
+        "code",
+        "title",
+        "edits"
+      ],
+      "additionalProperties": false
+    },
+    "not_kept_fix": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edit"
+          }
+        },
+        "errors": {
+          "type": "integer"
+        },
+        "warnings": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "title",
+        "edits",
+        "errors",
+        "warnings"
       ],
       "additionalProperties": false
     },

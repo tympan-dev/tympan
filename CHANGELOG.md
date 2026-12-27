@@ -7,6 +7,15 @@ on Linux x86_64 only.
 
 ### Added
 
+- `tympan fix FIGURE` applies tried fixes one after another, checking after each and keeping a fix
+  only when its target diagnostic is gone and the figure is strictly better, writing the file
+  atomically at the end only when something was kept. `--code` (repeatable) limits to those codes,
+  `--fix N` with one `--code` and one matching diagnostic chooses its Nth fix, `--dry-run` writes
+  nothing (printing `fixed_source` in JSON or a unified diff in text), and `-o OUT` writes
+  elsewhere. The report gains optional `applied`, `not_kept` and `fixed_source` keys and `changes`
+  against the original file; a new `[[allow]]` is never written
+  ([#385](https://github.com/tympan-dev/tympan/issues/385),
+  [fix command](docs/rfcs/2026-12-27-fix-command.md)).
 - A box or container without `label` shows its id in words: `[box.rain_gauge]` alone says
   “Rain gauge”. Both `_` and `-` become spaces. `label = ""` still leaves the box without words,
   and tables and lifelines still use the id as written
