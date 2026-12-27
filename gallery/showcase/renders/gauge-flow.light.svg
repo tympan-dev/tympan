@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="830" height="514" viewBox="0 0 830 514" role="img">
 <title>Mill Bridge gauge pipeline</title>
 <desc>Weir sensor feeds a data logger, which plots hourly river level against the 2.4 m flood watch threshold and triggers an alert when exceeded.</desc>
-<metadata>tympan-digest: fnv1a128:c2d146b815be2740cbcc4df38859b429</metadata>
+<metadata>tympan-digest: fnv1a128:f4fdbd19a1cbcd98f8f5638d7181f950</metadata>
 <defs>
 <path id="t533d26f6fbcda01b-g0" d="M66 0L66 18432L311 18432L432 2369L450 2369L571 18432L816 18432L816 0L688 0L688 15877L670 15877L550 0L332 0L212 15877L194 15877L194 0Z"/>
 <path id="t533d26f6fbcda01b-g1" d="M70 0L70 13312L196 13312L196 0ZM133 14767Q99 14767 76 15319Q52 15872 52 16775Q52 17679 76 18231Q99 18804 133 18804Q168 18804 191 18231Q214 17679 214 16775Q214 15872 191 15319Q168 14767 133 14767Z"/>

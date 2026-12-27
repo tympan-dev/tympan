@@ -5,6 +5,8 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.5.0]
+
 ### Added
 
 - Charts inside a diagram and several charts in one figure: `[chart.<id>]` ids can be named in
