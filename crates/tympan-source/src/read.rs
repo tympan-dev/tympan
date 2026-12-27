@@ -238,7 +238,12 @@ impl<'a, 'i> Table<'a, 'i> {
 
     /// `color`: the name of a colour. A value written there is told where values go.
     pub(crate) fn color(&self, sink: &mut Sink) -> Option<Located<Name>> {
-        let field = self.get("color")?;
+        self.color_key(sink, "color")
+    }
+
+    /// A colour name under `key` (such as `color`, `low_color`, `high_color`).
+    pub(crate) fn color_key(&self, sink: &mut Sink, key: &str) -> Option<Located<Name>> {
+        let field = self.get(key)?;
         if let Some(text) = field.node.value.as_str()
             && is_value(text)
         {

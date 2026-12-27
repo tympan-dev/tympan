@@ -211,6 +211,14 @@ pub enum ChartPart {
     ItemLabel(usize),
     /// The name of a lane of a timeline.
     Lane(usize),
+    /// A cell box of a heat map, calendar or waffle chart.
+    Cell(usize),
+    /// The value written inside a heat map cell.
+    CellValue(usize),
+    /// A colour swatch in a heat map or waffle key.
+    KeySwatch(usize),
+    /// A label in a heat map or waffle key.
+    KeyLabel(usize),
     /// Something drawn and not written, which an `[[allow]]` may name.
     Drawn(Drawn),
 }
@@ -256,6 +264,10 @@ impl fmt::Display for ItemRef {
                 ChartPart::Item(n) => write!(f, "{name}.item[{n}]"),
                 ChartPart::ItemLabel(n) => write!(f, "{name}.item[{n}].label"),
                 ChartPart::Lane(n) => write!(f, "{name}.lane[{n}]"),
+                ChartPart::Cell(n) => write!(f, "{name}.cell[{n}]"),
+                ChartPart::CellValue(n) => write!(f, "{name}.cell[{n}].value"),
+                ChartPart::KeySwatch(n) => write!(f, "{name}.key[{n}].swatch"),
+                ChartPart::KeyLabel(n) => write!(f, "{name}.key[{n}].label"),
                 ChartPart::Subtitle => write!(f, "{name}.subtitle"),
                 ChartPart::YTitle => write!(f, "{name}.y.title"),
                 ChartPart::XTitle => write!(f, "{name}.x.title"),

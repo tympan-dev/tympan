@@ -2,7 +2,7 @@
 rfc: "2026-12-27-cells-in-a-grid"
 title: "Cells in a grid: heat maps, calendars and waffle charts"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-neon
 created: 2026-12-27

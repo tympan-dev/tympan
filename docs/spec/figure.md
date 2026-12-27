@@ -351,7 +351,7 @@ One chart is the whole figure (S010 for a second). Every column it names is in t
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `kind` | `"line"`, `"bar"`, `"area"` or `"scatter"` | `"line"` | What is drawn |
+| `kind` | `"line"`, `"bar"`, `"area"`, `"scatter"`, `"heatmap"` or `"waffle"` | `"line"` | What is drawn (see below for heat maps, waffle charts and timelines) |
 | `data` | table of columns, or a `.csv` or `.json` file name | required | [Data](#data) |
 | `x` | column name, or `{ column, title, unit, time, scale }` | required | Along the x axis; `title` is set under it, `unit` follows a number in a label and on the last x label, and is S013 on dates and names; `time` is `"unix"` or `"unix-ms"`; `scale`, for the numbers of a scatter chart, is `"linear"` or `"log"` |
 | `separator` | `","`, `";"` or `"\t"` | `","` | What separates the fields of a `.csv` file; never guessed |
@@ -420,6 +420,45 @@ visitors = [120, 135]
 
 Or a file beside the figure, named by a relative path without `..` (S020), at most 8 MiB and
 65536 values drawn: CSV with a header row (`separator`, `decimal`), or JSON as an object of arrays or an array of objects.
+Inline data may also be written as an array of row tables (`data = [{ x = "...", y = "...", v = 1 }]`).
+
+## Heat maps and calendars: `[chart.<id>]` with `kind = "heatmap"`
+
+A 2D grid of coloured cells with a verified perceptual colour ramp and a stepped horizontal key
+below the grid ([cells-in-a-grid RFC](../rfcs/2026-12-27-cells-in-a-grid.md)).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | `"heatmap"` | required | Heat map or ISO-week calendar |
+| `data` | array of row tables, table of columns, or `.csv`/`.json` file | required | The cell values (`separator` and `decimal` apply to `.csv`) |
+| `x` | column name | required | X category column, or daily dates `YYYY-MM-DD` when `y` is omitted |
+| `y` | column name | none | Y category column; omit for an ISO-week calendar (7 weekday rows `Mon`..`Sun`, up to 53 weeks) |
+| `value` | column name | required | Numeric cell value column |
+| `x_order`, `y_order` | array of distinct strings | first-seen order | Explicit category order on a matrix heat map |
+| `color` | colour name | `"blue"` | Sequential ramp colour role |
+| `steps` | whole number `2` to `6` | `5` | Number of discrete ramp buckets; neighbouring steps must clear `OKLab` distance 8.0 (S012 otherwise, naming the maximum) |
+| `range` | `[min, max]` | from data | Pinned scale domain; any value outside it is S012 |
+| `mid` | number | none | Midpoint for a symmetric diverging scale through neutral |
+| `low_color`, `high_color` | colour name | `"blue"`, `"orange"` | Low and high colour roles for a diverging scale (require `mid`) |
+| `values` | true or false | false | Write each cell's formatted value centred inside its cell, picking `ink` or `paper` by contrast; cells too small omit text with W015 |
+| `unit` | string | none | Unit written on the stepped key |
+| `subtitle`, `size` | | | As in any chart |
+
+Duplicate `(x, y)` pairs or duplicate calendar dates are S012 naming both rows. Missing pairs
+render as empty outline-only cells on `paper`. Grids above 400 cells (or 53 calendar weeks) are
+S016.
+
+## Waffle charts: `[chart.<id>]` with `kind = "waffle"`
+
+A grid of equal unit squares filled deterministically column-major, bottom-to-top, left-to-right,
+with a checked swatch legend below the grid ([cells-in-a-grid RFC](../rfcs/2026-12-27-cells-in-a-grid.md)).
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `kind` | `"waffle"` | required | Waffle chart |
+| `rows`, `columns` | positive whole numbers | `10`, `10` | Grid size; `rows * columns` at most 400 (S016) |
+| `parts` | 1 to 16 of `{ label, count, color }` | required | Named shares; `sum(count) > rows * columns` is S012, remaining cells render as empty neutral cells |
+| `subtitle`, `size` | | | As in any chart |
 
 ## A timeline: `[chart.<id>]` with `kind = "timeline"`
 

@@ -1,0 +1,13 @@
+[figure]
+title = "Daily telescope hours at the hillside dome"
+alt = "Calendar heat map of clear observing hours across 2026, highest in late summer and early autumn."
+
+[chart.sky]
+kind = "heatmap"
+subtitle = "Clear observing hours a night in 2026"
+x = "date"
+value = "hours"
+color = "jade"
+steps = 4
+unit = "h"
+data = "sky-hours.csv"

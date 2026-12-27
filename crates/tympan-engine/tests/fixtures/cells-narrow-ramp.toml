@@ -1,0 +1,14 @@
+[figure]
+title = "Narrow ramp"
+
+[chart.narrow]
+kind = "heatmap"
+x = "hour"
+y = "day"
+value = "loaves"
+color = "fog"
+steps = 5
+data = [
+  { day = "Mon", hour = "06:00", loaves = 10 },
+  { day = "Mon", hour = "08:00", loaves = 40 },
+]

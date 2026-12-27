@@ -59,7 +59,12 @@
     "chart": {
       "type": "object",
       "additionalProperties": {
-        "anyOf": [{ "$ref": "#/$defs/chart" }, { "$ref": "#/$defs/timeline" }]
+        "anyOf": [
+          { "$ref": "#/$defs/chart" },
+          { "$ref": "#/$defs/timeline" },
+          { "$ref": "#/$defs/heatmap" },
+          { "$ref": "#/$defs/waffle" }
+        ]
       }
     },
     "sequence": {
@@ -695,6 +700,193 @@
       ],
       "description": "A timeline: spans and milestones in lanes on a time axis"
     },
+    "heatmap": {
+      "type": "object",
+      "description": "A categorical 2D matrix heat map or an ISO-week daily calendar",
+      "properties": {
+        "kind": {
+          "const": "heatmap"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "data": {
+          "description": "Columns, row objects, or a .csv or .json file beside the figure",
+          "type": [
+            "string",
+            "object",
+            "array"
+          ]
+        },
+        "separator": {
+          "description": "What separates the fields of a .csv file",
+          "enum": [
+            ",",
+            ";",
+            "\t"
+          ]
+        },
+        "decimal": {
+          "description": "The decimal mark of the numbers of a .csv file",
+          "enum": [
+            ".",
+            ","
+          ]
+        },
+        "x": {
+          "description": "Column of x categories, or daily dates YYYY-MM-DD when y is omitted",
+          "type": "string"
+        },
+        "y": {
+          "description": "Column of y categories; omit for an ISO-week calendar",
+          "type": "string"
+        },
+        "value": {
+          "description": "Column of numeric cell values",
+          "type": "string"
+        },
+        "x_order": {
+          "description": "Explicit left-to-right order of x categories",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "y_order": {
+          "description": "Explicit top-to-bottom order of y categories",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "color": {
+          "description": "Kit colour role for a sequential ramp (default blue)",
+          "type": "string"
+        },
+        "steps": {
+          "description": "Number of discrete ramp buckets (2 to 6, default 5)",
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 6
+        },
+        "range": {
+          "description": "Pinned [min, max] scale domain",
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "mid": {
+          "description": "Midpoint for a symmetric diverging scale",
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "low_color": {
+          "description": "Low-end colour role for a diverging scale (default blue)",
+          "type": "string"
+        },
+        "high_color": {
+          "description": "High-end colour role for a diverging scale (default orange)",
+          "type": "string"
+        },
+        "values": {
+          "description": "Write each cell's formatted value centred inside its cell",
+          "type": "boolean"
+        },
+        "unit": {
+          "description": "Unit written after values and on the key",
+          "type": "string"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "kind",
+        "data",
+        "x",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "waffle": {
+      "type": "object",
+      "description": "A grid of equal unit squares filled by named parts",
+      "properties": {
+        "kind": {
+          "const": "waffle"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "rows": {
+          "description": "Grid rows (default 10)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 400
+        },
+        "columns": {
+          "description": "Grid columns (default 10)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 400
+        },
+        "parts": {
+          "description": "Named parts filling the grid in order",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "color": {
+                "description": "A colour name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "kind",
+        "parts"
+      ],
+      "additionalProperties": false
+    },
     "chart": {
       "type": "object",
       "properties": {
@@ -710,14 +902,12 @@
           "type": "string"
         },
         "data": {
-          "description": "Columns, or a .csv or .json file beside the figure",
+          "description": "Columns, row objects, or a .csv or .json file beside the figure",
           "type": [
             "string",
-            "object"
-          ],
-          "additionalProperties": {
-            "type": "array"
-          }
+            "object",
+            "array"
+          ]
         },
         "by": { "type": "string", "description": "Line charts: the column that names each row's series, for data with one value a row. `series` is then one entry naming the column of values." },
         "panels": { "type": "boolean", "description": "Line charts: each series in its own plot, on shared scales. Up to 16 series." },

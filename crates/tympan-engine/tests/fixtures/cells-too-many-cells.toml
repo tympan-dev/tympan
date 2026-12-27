@@ -1,0 +1,8 @@
+[figure]
+title = "Too many squares"
+
+[chart.big]
+kind = "waffle"
+rows = 21
+columns = 20
+parts = [{ label = "A", count = 10 }]

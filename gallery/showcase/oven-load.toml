@@ -1,0 +1,53 @@
+[figure]
+title = "Bakehouse oven load"
+alt = "Loaves baked per two-hour shift from Monday to Saturday, peaking on Friday and Saturday mornings; Saturday 16:00 is closed."
+
+[chart.load]
+kind = "heatmap"
+subtitle = "Loaves baked by day and shift"
+x = "hour"
+y = "day"
+value = "loaves"
+x_order = ["06:00", "08:00", "10:00", "12:00", "14:00", "16:00"]
+y_order = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+color = "orange"
+steps = 5
+values = true
+unit = "loaves"
+data = [
+  { day = "Mon", hour = "06:00", loaves = 18 },
+  { day = "Mon", hour = "08:00", loaves = 34 },
+  { day = "Mon", hour = "10:00", loaves = 26 },
+  { day = "Mon", hour = "12:00", loaves = 22 },
+  { day = "Mon", hour = "14:00", loaves = 14 },
+  { day = "Mon", hour = "16:00", loaves = 9 },
+  { day = "Tue", hour = "06:00", loaves = 21 },
+  { day = "Tue", hour = "08:00", loaves = 38 },
+  { day = "Tue", hour = "10:00", loaves = 29 },
+  { day = "Tue", hour = "12:00", loaves = 25 },
+  { day = "Tue", hour = "14:00", loaves = 16 },
+  { day = "Tue", hour = "16:00", loaves = 11 },
+  { day = "Wed", hour = "06:00", loaves = 24 },
+  { day = "Wed", hour = "08:00", loaves = 41 },
+  { day = "Wed", hour = "10:00", loaves = 33 },
+  { day = "Wed", hour = "12:00", loaves = 28 },
+  { day = "Wed", hour = "14:00", loaves = 19 },
+  { day = "Wed", hour = "16:00", loaves = 12 },
+  { day = "Thu", hour = "06:00", loaves = 27 },
+  { day = "Thu", hour = "08:00", loaves = 46 },
+  { day = "Thu", hour = "10:00", loaves = 37 },
+  { day = "Thu", hour = "12:00", loaves = 31 },
+  { day = "Thu", hour = "14:00", loaves = 22 },
+  { day = "Thu", hour = "16:00", loaves = 15 },
+  { day = "Fri", hour = "06:00", loaves = 36 },
+  { day = "Fri", hour = "08:00", loaves = 58 },
+  { day = "Fri", hour = "10:00", loaves = 49 },
+  { day = "Fri", hour = "12:00", loaves = 40 },
+  { day = "Fri", hour = "14:00", loaves = 32 },
+  { day = "Fri", hour = "16:00", loaves = 24 },
+  { day = "Sat", hour = "06:00", loaves = 44 },
+  { day = "Sat", hour = "08:00", loaves = 64 },
+  { day = "Sat", hour = "10:00", loaves = 55 },
+  { day = "Sat", hour = "12:00", loaves = 39 },
+  { day = "Sat", hour = "14:00", loaves = 20 },
+]

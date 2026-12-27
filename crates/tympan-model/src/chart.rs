@@ -14,6 +14,8 @@ use crate::span::{Located, Span};
 pub const MAX_VALUES: usize = 65_536;
 /// The most points of a scatter chart: past them nearly all lie under others.
 pub const MAX_POINTS: usize = 20_000;
+/// The most cells of a heat map, calendar or waffle chart.
+pub const MAX_CELLS: usize = 400;
 /// The most series of one chart.
 pub const MAX_SERIES: usize = 8;
 /// With a panel a series, a chart takes more.
@@ -427,6 +429,88 @@ pub enum Kind {
     Area,
     /// A point for each value, which no line joins.
     Scatter,
+    /// A 2D matrix of categories, or an ISO-week daily calendar.
+    Heatmap,
+    /// A grid of equal unit squares filled by named parts.
+    Waffle,
+}
+
+/// How a heat map's cells are arranged.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum HeatmapLayout {
+    /// Two categorical axes: `x_categories` across (columns) and `y_categories` down (rows).
+    Matrix {
+        /// Column categories, left to right.
+        x_categories: Vec<String>,
+        /// Row categories, top to bottom.
+        y_categories: Vec<String>,
+        /// Values in row-major order (`row * x_categories.len() + col`); `None` for missing pairs.
+        cells: Vec<Option<Number>>,
+    },
+    /// ISO-week calendar grid: 7 weekday rows (Mon = 0 .. Sun = 6) by `weeks` columns.
+    Calendar {
+        /// Days from 1970-01-01 of the Monday starting week 0.
+        first_monday: i64,
+        /// Number of week columns (1..=53).
+        weeks: usize,
+        /// Earliest date present in the data (days from 1970-01-01).
+        first_day: i64,
+        /// Latest date present in the data (days from 1970-01-01).
+        last_day: i64,
+        /// Values in row-major order (`weekday * weeks + week`); `None` for missing days.
+        cells: Vec<Option<Number>>,
+    },
+}
+
+/// Specification of a heat map (`kind = "heatmap"`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct HeatmapSpec {
+    /// Matrix or ISO-week calendar.
+    pub layout: HeatmapLayout,
+    /// The column holding numeric cell values.
+    pub value_column: Located<String>,
+    /// The y category column (absent for calendar heat maps).
+    pub y_column: Option<Located<String>>,
+    /// Optional unit written after values and on the key.
+    pub unit: Option<Located<String>>,
+    /// Sequential ramp colour role (default `"blue"`).
+    pub color: Option<Located<Name>>,
+    /// Number of discrete ramp buckets (`2..=6`, default `5`).
+    pub steps: Located<usize>,
+    /// Optional pinned `[min, max]` scale domain.
+    pub range: Option<Located<(Number, Number)>>,
+    /// Optional diverging midpoint.
+    pub mid: Option<Located<Number>>,
+    /// Low-end colour role for a diverging scale (default `"blue"`).
+    pub low_color: Option<Located<Name>>,
+    /// High-end colour role for a diverging scale (default `"orange"`).
+    pub high_color: Option<Located<Name>>,
+    /// Whether to write each cell's formatted value centred inside its cell.
+    pub values: bool,
+    /// Number of data rows read.
+    pub data_rows: usize,
+}
+
+/// One named share of a waffle chart.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct WafflePart {
+    /// What the part is called in the legend.
+    pub label: Located<String>,
+    /// How many unit squares this part fills.
+    pub count: Located<usize>,
+    /// Optional kit colour role.
+    pub color: Option<Located<Name>>,
+}
+
+/// Specification of a waffle chart (`kind = "waffle"`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct WaffleSpec {
+    /// Number of rows (default `10`).
+    pub rows: Located<usize>,
+    /// Number of columns (default `10`).
+    pub columns: Located<usize>,
+    /// Named parts, in source order.
+    pub parts: Vec<WafflePart>,
 }
 
 /// How a bar chart is laid out.
@@ -497,6 +581,10 @@ pub struct Chart {
     pub columns: Option<Located<usize>>,
     /// Width and height of the chart box in sub-units; the default when absent.
     pub size: Option<Located<(i32, i32)>>,
+    /// Heat map details, present only for [`Kind::Heatmap`].
+    pub heatmap: Option<HeatmapSpec>,
+    /// Waffle chart details, present only for [`Kind::Waffle`].
+    pub waffle: Option<WaffleSpec>,
 }
 
 impl Chart {
@@ -523,6 +611,10 @@ impl Chart {
             | ChartPart::Item(_)
             | ChartPart::ItemLabel(_)
             | ChartPart::Lane(_)
+            | ChartPart::Cell(_)
+            | ChartPart::CellValue(_)
+            | ChartPart::KeySwatch(_)
+            | ChartPart::KeyLabel(_)
             | ChartPart::Drawn(_) => None,
         };
         offset.map(|o| o.value)

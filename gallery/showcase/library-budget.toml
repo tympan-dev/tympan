@@ -1,0 +1,15 @@
+[figure]
+title = "How the town library budget is spent"
+alt = "100-square waffle chart showing 52% on new books, 28% on the building, 14% on events and 6% in reserve."
+
+[chart.budget]
+kind = "waffle"
+subtitle = "Share of annual spending (100 squares = 100%)"
+rows = 10
+columns = 10
+parts = [
+  { label = "New books", count = 52, color = "blue" },
+  { label = "Building", count = 28, color = "jade" },
+  { label = "Events", count = 14, color = "orange" },
+  { label = "Reserve", count = 6, color = "slate" },
+]

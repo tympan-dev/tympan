@@ -248,6 +248,51 @@
             },
             "description": "The columns of a stack of areas whose layers have no place high enough for their names, which stand at the right."
           },
+          "cells": {
+            "type": "object",
+            "description": "Cell counts of a heat map, calendar or waffle chart.",
+            "properties": {
+              "rows": {
+                "type": "integer"
+              },
+              "columns": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "filled": {
+                "type": "integer"
+              },
+              "empty": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "rows",
+              "columns",
+              "total",
+              "filled",
+              "empty"
+            ],
+            "additionalProperties": false
+          },
+          "domain": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Formatted [min, max] value domain of a heat map."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Formatted step thresholds of a heat map."
+          },
           "tested_only": {
             "type": "array",
             "items": {

@@ -37,8 +37,8 @@ features, apart from the requests below ([P38](decisions.md#accepted-after-the-c
 | Entity-relation tables, UML classes | yes | by hand | tables with **lines from row to row**, keys and crow's feet from the rows; classes and more joins later (#88) |
 | Emphasis, code, lists in boxes | Markdown and code | yes | bold, italic and inline code active (#87); lists and syntax colouring later |
 | Wrapping and more scripts | partly | yes | tried line breaks **yes**; automatic wrapping (#388), Greek and Cyrillic (#409) active; Arabic, Hebrew and CJK later (#45) |
-| Charts from data (line, bar, area, scatter) | lines, partly | by package | **line, bar, area, stacked area, ranges between columns, scatter and small multiples** ([compared](../../gallery/showcase/README.md)) |
-| Charts inside diagrams, several charts, heat maps | partly | by package | active (#232, #331) |
+| Charts from data (line, bar, area, scatter, heatmap, waffle) | lines, partly | by package | **line, bar, area, stacked area, ranges between columns, scatter, small multiples, matrix heat maps, ISO-week calendars and waffle charts** (#331; [compared](../../gallery/showcase/README.md)) |
+| Charts inside diagrams, several charts | partly | by package | active (#232) |
 | Steps and scenarios | yes | by hand | steps: `reveal`, `--frames` and a GIF with fades (#89); changes and removals later |
 | Timelines: lanes, spans, milestones | no | by package | **bars, milestones, arrows, days and stretches that matter** (#326); lanes of boxes without a time axis **yes**, as containers |
 | Reuse across figures | classes, vars, imports | functions | kits **yes**; variables and imports not planned (#90) |

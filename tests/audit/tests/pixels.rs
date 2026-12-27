@@ -745,6 +745,10 @@ pub fn of_a_chart(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec
         of_points(name, subject, values, faults);
         return;
     }
+    if matches!(chart.kind, Kind::Heatmap | Kind::Waffle) {
+        of_cells(name, subject, faults);
+        return;
+    }
     let stacked = matches!(chart.kind, Kind::Area) && chart.bars.stack;
     // Data lines are the wide ones: rules and leaders are one unit.
     let corners: usize = drawing
@@ -896,6 +900,39 @@ fn of_bars(name: &str, subject: &Subject, bands: usize, values: usize, faults: &
     }
 }
 
+/// A cell-grid chart's own promises: every cell rect is drawn, and no label cuts across the edge
+/// of a cell (either completely outside all cells, or completely inside its own cell).
+fn of_cells(name: &str, subject: &Subject, faults: &mut Vec<String>) {
+    let drawing = subject.placed.drawing();
+    let rects: Vec<Rect> = drawing
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Rect { rect, .. } => Some(*rect),
+            _ => None,
+        })
+        .collect();
+    if rects.is_empty() {
+        faults.push(format!("{name}: cell-grid chart drew no cell rectangles"));
+        return;
+    }
+    let scene = subject.placed.scene();
+    for (n, item) in scene.items.iter().enumerate() {
+        if item.role != Role::Label {
+            continue;
+        }
+        let r = item.rect;
+        let cut = rects.iter().any(|c| {
+            let over = r.x0 < c.x1 && r.x1 > c.x0 && r.y0 < c.y1 && r.y1 > c.y0;
+            over && !(r.x0 >= c.x0 && r.x1 <= c.x1 && r.y0 >= c.y0 && r.y1 <= c.y1)
+        });
+        if cut {
+            let what = subject.placed.items().get(n).expect("an item");
+            faults.push(format!("{name}: a cell border cuts the label {what}"));
+        }
+    }
+}
+
 /// The most a channel of the first frame may differ from the still: the GIF has 255 colours.
 const GIF_MOST: u8 = 32;
 
@@ -983,4 +1020,98 @@ fn ink_stays_inside_what_was_checked() {
             .join("\n")
     );
     assert!(gifs >= 10, "only {gifs} animations were compared");
+}
+
+struct ShowcaseFiles(std::path::PathBuf);
+
+impl tympan_engine::DataFiles for ShowcaseFiles {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        std::fs::read(self.0.join(path)).ok()
+    }
+}
+
+#[test]
+fn cell_grid_showcase_passes_pixel_audit() {
+    let showcase = crate::support::root().join("gallery/showcase");
+    let data = ShowcaseFiles(showcase.clone());
+    let mut faults = Vec::new();
+    for name in ["oven-load", "sky-hours", "library-budget"] {
+        let base = std::fs::read_to_string(showcase.join(format!("{name}.toml"))).expect("source");
+        for theme in ["light", "dark"] {
+            // Pin the theme in `[figure]` so Subject::reading and render draw that theme.
+            let themed =
+                base.replacen("[figure]\n", &format!("[figure]\ntheme = \"{theme}\"\n"), 1);
+            let source = themed.as_bytes();
+            let label = format!("{name} ({theme})");
+            let subject = Subject::reading(source, &tympan_kit::Builtin, &data).expect("placed");
+            let fonts = Fonts::new(&subject.kit.fonts);
+            alone(&label, &subject, &fonts, &mut faults);
+            of_a_chart(&label, &subject, &fonts, &mut faults);
+            let svg = tympan_engine::run_with(
+                "figure.toml",
+                source,
+                None,
+                &data,
+                &Options {
+                    theme,
+                    want: Want::Svg,
+                    geometry: false,
+                },
+            );
+            assert!(svg.report.ok(), "{label}: {:?}", svg.report.diagnostics());
+            let file = svg.artifact.expect("svg");
+            in_the_svg(
+                &label,
+                subject.placed.drawing(),
+                subject.placed.scene(),
+                &file,
+                &mut faults,
+            );
+            for width in [None, Some(480), Some(830)] {
+                let png = tympan_engine::run_with(
+                    "figure.toml",
+                    source,
+                    None,
+                    &data,
+                    &Options {
+                        theme,
+                        want: Want::Png {
+                            width,
+                            scale: 1,
+                            upscale: true,
+                        },
+                        geometry: false,
+                    },
+                );
+                assert!(
+                    png.report.ok(),
+                    "{label} at {width:?}: {:?}",
+                    png.report.diagnostics()
+                );
+                let written = png.artifact.expect("png");
+                let drawing = subject.placed.drawing();
+                let natural = u32::try_from((drawing.width + PIXEL / 2) / PIXEL).expect("width");
+                let asked = u64::from(width.unwrap_or(natural));
+                let (across, _) = size(drawing.width, drawing.height, asked).expect("size");
+                let across = i32::try_from(across).expect("width");
+                let on_grid = snapped(drawing, drawing.width, across).expect("snaps");
+                let scene =
+                    snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snap");
+                words(&label, &on_grid, &scene, &fonts, &mut faults);
+                let rects: Vec<[i64; 4]> = scene
+                    .items
+                    .iter()
+                    .map(|i| [i.rect.x0, i.rect.y0, i.rect.x1, i.rect.y1].map(i64::from))
+                    .collect();
+                let (strays, first, _) = decode(&written).strays(on_grid.background, &rects, 1);
+                if strays > 0 {
+                    faults.push(format!(
+                        "{label}: PNG at {width:?} has {strays} pixels outside snapped scene, \
+                         first at {first:?}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
 }

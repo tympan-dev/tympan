@@ -923,12 +923,27 @@ pub struct Geometry {
     pub grids: Vec<PlacedGrid>,
 }
 
+/// Cell counts of a heat map, calendar or waffle chart.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct CellSummary {
+    /// Grid rows.
+    pub rows: usize,
+    /// Grid columns.
+    pub columns: usize,
+    /// Total cells drawn.
+    pub total: usize,
+    /// Filled cells.
+    pub filled: usize,
+    /// Empty cells.
+    pub empty: usize,
+}
+
 /// What a report says of one chart ([charts RFC, "Report and codes"]).
 ///
 /// [charts RFC, "Report and codes"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-charts.md#report-and-codes
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct ChartSummary {
-    /// `line`, `bar` or `area`.
+    /// `line`, `bar`, `area`, `scatter`, `heatmap` or `waffle`.
     pub kind: String,
     /// Its id.
     pub id: String,
@@ -940,6 +955,15 @@ pub struct ChartSummary {
     /// which stand at the right.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub named_at_right: Vec<String>,
+    /// Cell counts of a heat map, calendar or waffle chart.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cells: Option<CellSummary>,
+    /// Value domain `[min, max]` of a heat map.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub domain: Option<[String; 2]>,
+    /// Discrete step thresholds of a heat map.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<String>,
     /// The codes of this chart that no theorem stands behind yet.
     pub tested_only: Vec<Code>,
 }

@@ -1,0 +1,13 @@
+[figure]
+title = "Duplicate matrix cell"
+
+[chart.dup]
+kind = "heatmap"
+x = "hour"
+y = "day"
+value = "loaves"
+data = [
+  { day = "Mon", hour = "06:00", loaves = 18 },
+  { day = "Mon", hour = "08:00", loaves = 30 },
+  { day = "Mon", hour = "06:00", loaves = 22 },
+]

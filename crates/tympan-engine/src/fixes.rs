@@ -330,7 +330,11 @@ fn lie_down(source: &str, pipeline: &Pipeline<'_>, chart: &Chart, found: &mut [D
     let target: Vec<Key> = found.iter().filter(|d| crowded(d)).map(key).collect();
     let standing = match chart.kind {
         ChartKind::Bar => !chart.bars.horizontal,
-        ChartKind::Line | ChartKind::Area | ChartKind::Scatter => false,
+        ChartKind::Line
+        | ChartKind::Area
+        | ChartKind::Scatter
+        | ChartKind::Heatmap
+        | ChartKind::Waffle => false,
     };
     if !standing || target.is_empty() {
         return;
@@ -468,7 +472,7 @@ pub fn offer_left_out(
     };
     let after = chart.name.span.end();
     let mut candidates = Vec::new();
-    if !chart.bars.horizontal {
+    if chart.kind == ChartKind::Bar && !chart.bars.horizontal {
         let path = format!("chart.{}.horizontal", chart.name.value);
         let edit = trial.add(&path, after, "true".to_owned());
         candidates.push((format!("Set {path} to true"), edit));

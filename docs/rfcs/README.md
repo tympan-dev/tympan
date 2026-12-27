@@ -77,4 +77,4 @@ values and that each index row agrees with its file.
 | [Editorial look: 830px type scale, unified typeface, APCA colour, linear rendering and hierarchy](2026-12-27-the-look.md) | 2026-12-27 | accepted | not-started | [#393](https://github.com/tympan-dev/tympan/issues/393) |
 | [Settled collision rules in the kernel: own-route heads, snapped merges and strokes on boxes](2026-12-27-settled-rules-in-the-kernel.md) | 2026-12-27 | accepted | not-started | [#394](https://github.com/tympan-dev/tympan/issues/394) |
 | [tympan arrange: the grid is searched for, then written down](2026-12-27-arrange.md) | 2026-12-27 | accepted | not-started | [#42](https://github.com/tympan-dev/tympan/issues/42) |
-| [Cells in a grid: heat maps, calendars and waffle charts](2026-12-27-cells-in-a-grid.md) | 2026-12-27 | accepted | not-started | [#331](https://github.com/tympan-dev/tympan/issues/331) |
+| [Cells in a grid: heat maps, calendars and waffle charts](2026-12-27-cells-in-a-grid.md) | 2026-12-27 | accepted | complete | [#331](https://github.com/tympan-dev/tympan/issues/331) |

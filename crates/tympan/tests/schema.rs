@@ -121,7 +121,16 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
                     spans = [{ zz = 1 }]\npoints = [{ zz = 1 }]\n\
                     lines = [{ x = 1, zz = 1 }]\nbands = [{ x = [1, 2], zz = 1 }]\n";
     fs::write(dir.join("timeline.toml"), timeline).unwrap();
+    let heatmap = "[figure]\ntitle = \"T\"\nzz = 1\n[chart.c]\nkind = \"heatmap\"\nzz = 1\n\
+                   x = \"h\"\ny = \"d\"\nvalue = \"v\"\n\
+                   data = [{ d = \"Mon\", h = \"06:00\", v = 1 }]\n";
+    fs::write(dir.join("heatmap.toml"), heatmap).unwrap();
+    let waffle = "[figure]\ntitle = \"T\"\nzz = 1\n[chart.c]\nkind = \"waffle\"\nzz = 1\n\
+                  parts = [{ label = \"A\", count = 10, zz = 1 }]\n";
+    fs::write(dir.join("waffle.toml"), waffle).unwrap();
     let timeline = tympan(&dir, &["check", "timeline.toml"]);
+    let heatmap = tympan(&dir, &["check", "heatmap.toml"]);
+    let waffle = tympan(&dir, &["check", "waffle.toml"]);
     let [boxes, line, bar, area, scatter, sequence] =
         ["boxes", "line", "bar", "area", "scatter", "sequence"]
             .map(|f| tympan(&dir, &["check", &format!("{f}.toml")]));
@@ -207,6 +216,22 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
         assert_eq!(read_keys(&timeline, path), keys(pointer), "{path}");
     }
 
+    assert_eq!(
+        read_keys(&heatmap, "chart.c"),
+        keys("/$defs/heatmap"),
+        "heatmap"
+    );
+    assert_eq!(
+        read_keys(&waffle, "chart.c"),
+        keys("/$defs/waffle"),
+        "waffle"
+    );
+    assert_eq!(
+        read_keys(&waffle, "chart.c.parts[0]"),
+        keys("/$defs/waffle/properties/parts/items"),
+        "waffle.parts[0]"
+    );
+
     let mut asked: BTreeSet<String> = inner.iter().map(|(_, p)| (*p).to_owned()).collect();
     asked.extend(timelines.map(|(_, p)| p.to_owned()));
     asked.extend(
@@ -217,6 +242,9 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
             "/$defs/box",
             "/$defs/edge",
             "/$defs/chart",
+            "/$defs/heatmap",
+            "/$defs/waffle",
+            "/$defs/waffle/properties/parts/items",
             "/$defs/sequence",
             "/properties/allow/items",
         ]

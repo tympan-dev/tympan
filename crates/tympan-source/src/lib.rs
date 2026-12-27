@@ -24,6 +24,7 @@
 
 mod areas;
 mod boxes;
+mod cells;
 mod chart;
 mod csv;
 mod diff;

@@ -74,9 +74,9 @@ fn oklab(color: Rgb8) -> [i64; 3] {
     ]
 }
 
-/// The distance in `OKLab` times a hundred, in tenths, rounded down.
+/// The distance in `OKLab` in millionths, rounded down.
 #[must_use]
-pub fn tenths(a: Rgb8, b: Rgb8) -> u32 {
+pub(crate) fn millionths(a: Rgb8, b: Rgb8) -> u64 {
     let squared = oklab(a)
         .into_iter()
         .zip(oklab(b))
@@ -85,7 +85,13 @@ pub fn tenths(a: Rgb8, b: Rgb8) -> u32 {
             d.saturating_mul(d)
         })
         .fold(0_u128, u128::saturating_add);
-    u32::try_from(squared.isqrt().checked_div(1_000).unwrap_or(0)).unwrap_or(u32::MAX)
+    u64::try_from(squared.isqrt()).unwrap_or(u64::MAX)
+}
+
+/// The distance in `OKLab` times a hundred, in tenths, rounded down.
+#[must_use]
+pub fn tenths(a: Rgb8, b: Rgb8) -> u32 {
+    u32::try_from(millionths(a, b).checked_div(1_000).unwrap_or(0)).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]

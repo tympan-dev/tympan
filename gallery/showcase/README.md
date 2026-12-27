@@ -51,6 +51,9 @@ The first is also written for D2 ([picture](d2/lending.png), [source](d2/lending
 | [After a long eruption, a long wait](renders/geyser.light.png), [source](geyser.toml) | 1,501 points in two crowds, deeper where more lie, one named | [picture](typst/geyser.png), [source](typst/geyser.typ) |
 | [Will the river reach the footpath?](renders/river.light.png), [source](river.toml) | a forecast's likely range inside a wider one, over them the line and a level | [picture](typst/river.png), [source](typst/river.typ) |
 | [Rain at six stations](renders/rain.light.png), [source](rain.toml) | a plot a station from data with one reading a row, one month missing | [picture](typst/rain.png), [source](typst/rain.typ) |
+| [Bakehouse oven load](renders/oven-load.light.png), [source](oven-load.toml) | categorical matrix heat map with perceptual orange ramp, centred values and an empty slot | — |
+| [Daily telescope hours](renders/sky-hours.light.png), [source](sky-hours.toml) | full-year ISO-week calendar heat map in jade with month headers and maintenance gaps | — |
+| [Town library budget](renders/library-budget.light.png), [source](library-budget.toml) | 100-square waffle chart filled column-major with a checked swatch legend | — |
 
 In the Typst sources every name and note in the plot is placed by hand, in data coordinates.
 `typst/render.sh` draws them.

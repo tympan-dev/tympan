@@ -1,0 +1,11 @@
+[figure]
+title = "Too many waffle squares"
+
+[chart.over]
+kind = "waffle"
+rows = 10
+columns = 10
+parts = [
+  { label = "A", count = 70, color = "blue" },
+  { label = "B", count = 35, color = "orange" },
+]

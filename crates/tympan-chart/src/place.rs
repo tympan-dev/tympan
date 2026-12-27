@@ -26,6 +26,7 @@ use crate::stroke::{self, Stroke};
 
 mod area;
 mod bar;
+pub(crate) mod cells;
 mod panels;
 mod range;
 pub(crate) mod scatter;
@@ -33,6 +34,7 @@ mod span;
 pub(crate) mod stack;
 mod timeline;
 
+pub use cells::{MIN_STEP_APART, diverging_ramp, pick_text_color, sequential_ramp};
 pub use panels::default_size;
 pub use range::tints;
 pub use scatter::tones;
@@ -1499,6 +1501,7 @@ pub fn place(
 ) -> Result<Placed, Vec<Diagnostic>> {
     match chart.kind {
         Kind::Bar => return bar::place(figure, chart, kit, measure),
+        Kind::Heatmap | Kind::Waffle => return cells::place(figure, chart, kit, measure),
         Kind::Area => {
             if let Some(found) = not_zero(figure, chart) {
                 return Err(vec![found]);

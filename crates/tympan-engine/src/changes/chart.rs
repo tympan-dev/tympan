@@ -225,6 +225,10 @@ impl Matched {
             | ChartPart::Item(_)
             | ChartPart::ItemLabel(_)
             | ChartPart::Lane(_)
+            | ChartPart::Cell(_)
+            | ChartPart::CellValue(_)
+            | ChartPart::KeySwatch(_)
+            | ChartPart::KeyLabel(_)
             | ChartPart::Drawn(_) => part,
         })
     }
@@ -298,6 +302,10 @@ pub(super) fn named(
         ChartPart::Item(_)
         | ChartPart::ItemLabel(_)
         | ChartPart::Lane(_)
+        | ChartPart::Cell(_)
+        | ChartPart::CellValue(_)
+        | ChartPart::KeySwatch(_)
+        | ChartPart::KeyLabel(_)
         | ChartPart::XTick(_)
         | ChartPart::XPeriod(_)
         | ChartPart::YTick(_)

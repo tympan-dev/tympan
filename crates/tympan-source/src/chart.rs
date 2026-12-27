@@ -25,10 +25,10 @@ use crate::{csv, json};
 const MOST_OF_A_KIND: usize = 16;
 
 /// The columns of the data, in order: a name and one cell of text a row, `None` where empty.
-struct Data {
+pub(crate) struct Data {
     columns: Vec<csv::Column>,
     /// How a message names the place of the data.
-    place: String,
+    pub(crate) place: String,
     /// `decimal = ","`: a number's decimals follow a comma.
     comma: bool,
     /// The row of the file each row here came from, where `by` gathered them; else empty.
@@ -37,7 +37,7 @@ struct Data {
 
 impl Data {
     /// The row of the file that row `n` here is, counted from 1 without the header.
-    fn row_number(&self, n: usize) -> usize {
+    pub(crate) fn row_number(&self, n: usize) -> usize {
         self.rows.get(n).copied().unwrap_or(n).saturating_add(1)
     }
 
@@ -67,7 +67,7 @@ impl Data {
 }
 
 /// A column named by the chart, with where it was named.
-fn column<'d>(
+pub(crate) fn column<'d>(
     sink: &mut Sink,
     table: &Table<'_, '_>,
     data: &'d Data,
@@ -154,6 +154,12 @@ pub(crate) fn chart(
     let path = table.path.clone();
     let at = table.span;
     let kind = chart_kind(sink, table);
+    if kind == Some(Kind::Heatmap) {
+        return crate::cells::heatmap(sink, table, named, files);
+    }
+    if kind == Some(Kind::Waffle) {
+        return crate::cells::waffle(sink, table, named);
+    }
     let shared = [
         "kind",
         "subtitle",
@@ -195,7 +201,7 @@ pub(crate) fn chart(
     let data = data(sink, table, files);
     let by = match kind {
         Some(Kind::Line) => table.string(sink, "by"),
-        Some(Kind::Bar | Kind::Area | Kind::Scatter) | None => None,
+        Some(Kind::Bar | Kind::Area | Kind::Scatter | Kind::Heatmap | Kind::Waffle) | None => None,
     };
     let names = table.string(sink, "names");
     let XKey {
@@ -257,6 +263,7 @@ pub(crate) fn chart(
             }
             categories(sink, table, &data, &x_name, cells)
         }
+        Kind::Heatmap | Kind::Waffle => None,
     });
     let mut drawn = Vec::new();
     let mut whole = true;
@@ -403,6 +410,8 @@ pub(crate) fn chart(
         ranges,
         marks,
         size,
+        heatmap: None,
+        waffle: None,
     })
 }
 
@@ -493,7 +502,7 @@ fn alone(
     })
 }
 
-/// `kind = "line"`, the default, `"bar"` or `"area"`.
+/// `kind = "line"`, the default, `"bar"`, `"area"`, `"scatter"`, `"heatmap"` or `"waffle"`.
 fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
     let Some(field) = table.get("kind") else {
         return Some(Kind::Line);
@@ -503,9 +512,12 @@ fn chart_kind(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Kind> {
         "bar" => Some(Kind::Bar),
         "area" => Some(Kind::Area),
         "scatter" => Some(Kind::Scatter),
+        "heatmap" => Some(Kind::Heatmap),
+        "waffle" => Some(Kind::Waffle),
         other => {
             let message = format!(
-                "{} is {}; it is \"line\", \"bar\", \"area\", \"scatter\" or \"timeline\".",
+                "{} is {}; it is \"line\", \"bar\", \"area\", \"scatter\", \"heatmap\", \
+                 \"waffle\" or \"timeline\".",
                 field.path,
                 quote(other)
             );
@@ -1637,11 +1649,11 @@ fn dialect(sink: &mut Sink, table: &Table<'_, '_>) -> Dialect {
     dialect
 }
 
-fn data(sink: &mut Sink, table: &Table<'_, '_>, files: &dyn DataFiles) -> Option<Data> {
+pub(crate) fn data(sink: &mut Sink, table: &Table<'_, '_>, files: &dyn DataFiles) -> Option<Data> {
     let field = table.require(
         sink,
         "data",
-        "a .csv or .json file beside the figure, or a table of columns",
+        "a .csv or .json file beside the figure, a table of columns, or an array of rows",
     )?;
     let dialect = dialect(sink, table);
     let is_csv = matches!(field.node.value, DeValue::String(path) if path.ends_with(".csv"));
@@ -1657,16 +1669,70 @@ fn data(sink: &mut Sink, table: &Table<'_, '_>, files: &dyn DataFiles) -> Option
     }
     match field.node.value {
         DeValue::Table(inner) => inline(sink, table, &field, inner),
+        DeValue::Array(_) => inline_rows(sink, table, &field),
         DeValue::String(path) => file(sink, table, &field, path, files, &dialect),
-        DeValue::Integer(_)
-        | DeValue::Float(_)
-        | DeValue::Boolean(_)
-        | DeValue::Datetime(_)
-        | DeValue::Array(_) => {
-            table.wrong_type(sink, &field, "a file name or a table of columns");
+        DeValue::Integer(_) | DeValue::Float(_) | DeValue::Boolean(_) | DeValue::Datetime(_) => {
+            table.wrong_type(
+                sink,
+                &field,
+                "a file name, a table of columns, or an array of rows",
+            );
             None
         }
     }
+}
+
+/// Inline data written as an array of row tables, e.g. `[{ day = "Mon", hour = "06:00", loaves = 18 }]`.
+fn inline_rows(sink: &mut Sink, table: &Table<'_, '_>, field: &Field<'_, '_>) -> Option<Data> {
+    let elements = table.array(sink, field, "an array of row tables")?;
+    if elements.len() > MAX_VALUES {
+        table.error(sink, Code::S016, field, || {
+            format!(
+                "{} has {} rows; at most {MAX_VALUES} are accepted.",
+                field.path,
+                elements.len()
+            )
+        });
+        return None;
+    }
+    let mut names: Vec<String> = Vec::new();
+    let mut rows: Vec<BTreeMap<String, Option<String>>> = Vec::with_capacity(elements.len());
+    for element in elements {
+        let Some(inner) = element.node.value.as_table() else {
+            table.wrong_type(sink, &element, "a table of one row's fields");
+            return None;
+        };
+        let inner = Table::new(inner, element.path, table.id.clone(), element.node.span);
+        let mut record: BTreeMap<String, Option<String>> = BTreeMap::new();
+        for (name, cell) in inner.fields() {
+            let Some(text) = written(cell.node.value) else {
+                inner.wrong_type(sink, &cell, "a number, a date, text or nan");
+                return None;
+            };
+            let missing = text.is_empty() || text.trim_start_matches(['+', '-']) == "nan";
+            if !names.iter().any(|n| n == name) {
+                names.push(name.to_owned());
+            }
+            record.insert(name.to_owned(), (!missing).then_some(text));
+        }
+        rows.push(record);
+    }
+    let columns = names
+        .into_iter()
+        .map(|name| {
+            let cells = rows
+                .iter()
+                .map(|record| record.get(&name).cloned().flatten())
+                .collect();
+            (name, cells)
+        })
+        .collect();
+    Some(Data {
+        columns,
+        comma: false,
+        place: "the inline data".to_owned(),
+        rows: Vec::new(),
+    })
 }
 
 fn inline(
@@ -1958,7 +2024,7 @@ fn gathered(
 }
 
 /// Reports a cell of the data, naming its row from 1 as the file counts them without the header.
-fn bad_cell(
+pub(crate) fn bad_cell(
     sink: &mut Sink,
     table: &Table<'_, '_>,
     data: &Data,
@@ -1990,7 +2056,7 @@ fn bad_cell(
     );
 }
 
-fn y_values(
+pub(crate) fn y_values(
     sink: &mut Sink,
     table: &Table<'_, '_>,
     data: &Data,
@@ -2252,7 +2318,12 @@ fn unix_times(
     })
 }
 
-fn no_rows(sink: &mut Sink, table: &Table<'_, '_>, data: &Data, named: &Located<String>) {
+pub(crate) fn no_rows(
+    sink: &mut Sink,
+    table: &Table<'_, '_>,
+    data: &Data,
+    named: &Located<String>,
+) {
     sink.error(
         Code::S021,
         table.id.as_deref(),
@@ -2412,6 +2483,10 @@ pub(crate) fn named_in_a_chart(text: &str, chart: &Name) -> Option<ItemRef> {
                 ("mark", "") => ChartPart::Drawn(Drawn::Mark(n)),
                 ("mark", ".label") => ChartPart::Mark(n),
                 ("mark", ".note") => ChartPart::MarkNote(n),
+                ("cell", "") => ChartPart::Cell(n),
+                ("cell", ".value") => ChartPart::CellValue(n),
+                ("key", ".swatch") => ChartPart::KeySwatch(n),
+                ("key", ".label") => ChartPart::KeyLabel(n),
                 _ => return None,
             }
         }

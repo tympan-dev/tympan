@@ -25,26 +25,11 @@ month = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05"]
 people = [310, 340, nan, 980, 620]
 ```
 
-`data` may instead name a `.csv` or `.json` file beside the figure: `data = "visits.csv"`. A line's `x` rises: numbers,
-or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00` (a space for the `T`, seconds and fractions to a
-microsecond are read). Times may end in `Z`, `+02:00` or `UTC` if every row ends alike; they are shown as written, so
-export in UTC if offsets differ. Unix time needs `x = { column = "t", time = "unix" }` (or `"unix-ms"`). A `.csv` with
-semicolons takes `separator = ";"`, and `decimal = ","` for numbers written `1,5`. A missing value is left empty (`nan`
-inline, `null` in JSON) and leaves a gap; `NA` is refused. A series that ends early dates its last value. `x` as `{
-column = "t", title = "Time, UTC" }` titles the axis. `y` takes `from`, `to`, `title`, `unit` (written in labels and on
-the top y label) and `scale = "log"`; a series takes `end_label = false`. A `{x}` date is as coarse as all x are: `Jun
-2025` where each begins a month. A mark's `x` is a value, `"max"` or `"min"` (with `series` if several). `[figure] target`
-says where it is shown; `size = [width, height]` resizes it. Up to 8 series. Labels place themselves; `label_offset = [dx, dy]` on a mark, line or `y` band nudges
-one, and `[[allow]]` excuses a G013 with `items = ["c.mark[0].label", "c.series[0]"]`. Not yet: several charts.
+`data` may instead name a `.csv` or `.json` file beside the figure: `data = "visits.csv"`. A line's `x` rises: numbers, or dates written `2026`, `2026-03`, `2026-03-01` or `2026-03-01T14:00` (a space for `T`, seconds and fractions to a microsecond). Times may end in `Z`, `+02:00` or `UTC` if every row ends alike; export in UTC if offsets differ. Unix time needs `x = { column = "t", time = "unix" }` (or `"unix-ms"`). A `.csv` with semicolons takes `separator = ";"`, and `decimal = ","` for `1,5`. A missing value is empty (`nan` inline, `null` in JSON) and leaves a gap; `NA` is refused. A series that ends early dates its last value. `x` as `{ column = "t", title = "Time, UTC" }` titles the axis. `y` takes `from`, `to`, `title`, `unit` and `scale = "log"`; a series takes `end_label = false`. A `{x}` date is as coarse as all x are. A mark's `x` is a value, `"max"` or `"min"` (with `series` if several). `[figure] target` says where it is shown; `size = [width, height]` resizes it. Up to 8 series. `label_offset = [dx, dy]` on a mark, line or `y` band nudges it; `[[allow]]` excuses a G013 with `items = ["c.mark[0].label", "c.series[0]"]`.
 
 ## A plot for each series
 
-Past a handful of lines, `panels = true` gives each series its own small plot on shared scales, up to 16, headed by its
-name and last value; `columns` is chosen if absent. Data with one value a row, as exports write it, takes `by`: `x =
-"time"`, `by = "station"` and one entry `series = [{ column = "rain_mm" }]`. Rows come in any order, series stand in
-the order their names first appear (`{ value = "Saltmarsh", label = "Salt marsh", color = "red" }` sets one apart), and
-a time with no row, or no value, is a gap. A line or band, over x too, is in every plot and named once; a mark names
-its series, as `series = "North"`.
+Past a handful of lines, `panels = true` gives each series its own plot on shared scales, up to 16, headed by its name and last value; `columns` is chosen if absent. Long-form data takes `by`: `x = "time"`, `by = "station"` and one `series = [{ column = "rain_mm" }]`. Rows come in any order, series stand in first-seen order (`{ value = "Saltmarsh", label = "Salt marsh", color = "red" }` sets one apart), and missing rows leave a gap. A line or band is in every plot and named once; a mark names its `series`.
 
 ## Refining a chart
 
@@ -80,12 +65,11 @@ changes against before.toml:
   unmoved: 3 other(s)
 ```
 
-Series are matched by `column` and rows by their `x`. Each version reads the data file beside it: to compare data, keep the old figure and its
-data file together in a folder of their own. Where both name one file, the comparison says so, since what the file held before is not known.
+Series are matched by `column` and rows by their `x`. To compare external data files, keep the old figure and its data file together in their own folder.
 
 ## Bar charts
 
-`kind = "bar"` draws bars over categories: `x` is then any text, each once, drawn in the order written.
+`kind = "bar"` draws bars over categories: `x` is any text, each once, in the order written.
 
 ```toml bars.toml
 [figure]
@@ -98,24 +82,15 @@ series = [{ column = "north", label = "North" }, { column = "south", label = "So
 data = { fruit = ["Apples", "Pears", "Plums"], north = [128, 84, 46], south = [96, 112, 31] }
 ```
 
-Bars start at zero, so a `y.from` or `y.to` that leaves it out is G015. `stack = true` piles the series, with each
-stack's total; a stack with parts on both sides of zero shows none. `horizontal = true` lays the bars down, which suits
-long or many names: names that do not fit are refused, never turned or cut. Each value is written at its bar and then
-there is no axis; `values = false` draws the axis instead. A series' name stands on its bars, or in a key when there is
-no room.
+Bars start at zero (`y.from`/`y.to` leaving it out is G015). `stack = true` piles series with totals; `horizontal = true` lays bars down; `values = false` draws the axis instead of bar values.
 
 ## Area charts
 
-`kind = "area"` fills one series from its line to zero: an amount, as of snow or stock. `lines` and `marks` work as in
-a line chart, a missing value is a gap, `bands` are refused. The axis holds zero: a `y.from` above it is G015.
-
-With `stack = true` several series pile up to a whole, the first at the foot: put the steadiest there. Every value must
-be given, 0 for none, and none is below zero (S021); there are no `marks`. A name stands in its layer, or at the right
-if the layer is too thin; the report lists those in `named_at_right`. Leave a total out: it is the top (W019).
+`kind = "area"` fills one series to zero (`bands` are refused; `y.from` above zero is G015). With `stack = true` several series pile up to a whole: every value must be >= 0 (S021), no `marks`, leave totals out (W019); thin layers are named at the right (`named_at_right`).
 
 ## Scatter charts
 
-`kind = "scatter"` draws a point for each value and joins none: `x` is numbers or times in any order.
+`kind = "scatter"` draws a point for each value (`x` in any order, up to 20,000 points, S016).
 
 ```toml towns.toml
 [figure]
@@ -131,20 +106,43 @@ marks = [{ name = "Northby", label = "{name}", note = "{y} libraries" }]
 data = { town = ["Ash", "Northby", "Oxley"], people = [900, 6100, 38000], libraries = [1, 11, 6] }
 ```
 
-`names` is a column naming the rows: a mark finds its point by `name`, and `{name}` writes it. Name the few that
-matter. Several series are groups, each a column with gaps where a row is another's, named in a key. A deeper tone means
-more points there, but only in a chart of one series; two or more keep plain hues, and tone says nothing. W009 counts
-the points hidden by others; past 20,000 points a chart is refused (S016).
+`names` names rows for marks (`{name}`). Several series draw a key; one series deepens tone where points overlap (W009 counts hidden points).
+
+## Heat maps, calendars and waffle charts
+
+`kind = "heatmap"` draws a 2D category grid (`x`, `y`, `value`, optional `x_order`/`y_order`, `color`, `steps` 2–6, `range`, diverging `mid`/`low_color`/`high_color`, `values`, `unit`), or an ISO-week calendar (7 weekday rows, up to 53 weeks) when `x` is `YYYY-MM-DD` dates and `y` is omitted. `kind = "waffle"` fills a `rows` × `columns` grid (default 10 × 10, cap 400 cells, S016) column-major bottom-to-top from `parts = [{ label, count, color }]`.
+
+```toml oven.toml
+[figure]
+title = "Bakehouse oven load"
+[chart.load]
+kind = "heatmap"
+x = "hour"
+y = "day"
+value = "loaves"
+color = "orange"
+steps = 4
+values = true
+unit = "loaves"
+data = [
+  { day = "Mon", hour = "06:00", loaves = 18 }, { day = "Mon", hour = "08:00", loaves = 42 },
+  { day = "Tue", hour = "06:00", loaves = 24 }, { day = "Tue", hour = "08:00", loaves = 51 },
+]
+```
+
+```toml budget.toml
+[figure]
+title = "Library budget"
+[chart.budget]
+kind = "waffle"
+parts = [{ label = "Books", count = 64, color = "blue" }, { label = "Events", count = 36, color = "jade" }]
+```
+
+```console
+$ tympan check oven.toml
+$ tympan check budget.toml
+```
 
 ## Spans of x
 
-`bands` also takes a span of the x axis, in a line or a bar chart: `{ x = ["2026-03", "2026-04"], label = "Works" }`,
-or two categories, both included. Its name stands over it (beside it for lying bars). Spans with the same label are
-named once. Two spans may not cross.
-
-`bands = [{ y = ["low", "high"], label = "8 in 10" }]` names two columns and draws the range between them, as of a
-forecast, in a line chart. Give it its line's `color`. A row without both is a gap. Up to three may lie inside one
-another at every row, in one colour: each is a step deeper, so `label` each (W020). Ranges that cross are refused.
-
-In a figure with `math = true` the title, subtitle, axis title and unit, series names and the labels and notes of
-lines, bands and marks take math between `$`; data does not.
+`bands` also takes `{ x = [from, to], label = "Works" }` on a line or bar chart, or `{ y = ["low", "high"], label = "8 in 10" }` for up to three nested ranges between columns in one `color` (W020 without `label`). With `math = true`, titles, units, series names and labels take math between `$`; data does not.

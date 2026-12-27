@@ -7,6 +7,17 @@ on Linux x86_64 only.
 
 ### Added
 
+- Heat maps (`kind = "heatmap"`), ISO-week calendars (`kind = "heatmap"` with daily `YYYY-MM-DD`
+  dates and no `y`), and waffle charts (`kind = "waffle"`): Tympan derives a perceptually
+  separated colour ramp from one kit role (or a symmetric diverging pair around `mid`), refuses
+  ramps whose neighbouring steps fall below `OKLab` distance 8.0 (S012), prints centred cell
+  values with automatic `ink`/`paper` contrast selection when `values = true` (omitting cells too
+  small with W015), draws empty outline-only cells for missing pairs, enforces duplicate-cell and
+  range checks (S012) and the 400-cell / 53-week cap (S016), fills waffle squares column-major
+  bottom-to-top with a checked swatch legend, and reports cell counts, value domain and step
+  thresholds in `report.charts`
+  ([#331](https://github.com/tympan-dev/tympan/issues/331),
+  [cells in a grid](docs/rfcs/2026-12-27-cells-in-a-grid.md)).
 - `tympan fix FIGURE` applies tried fixes one after another, checking after each and keeping a fix
   only when its target diagnostic is gone and the figure is strictly better, writing the file
   atomically at the end only when something was kept. `--code` (repeatable) limits to those codes,

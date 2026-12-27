@@ -27,8 +27,8 @@ use tympan_model::span::Span;
 
 pub use apart::tenths as distance_to_the_eye;
 pub use place::{
-    Widening, default_size, place, place_timeline, timeline_findings, timeline_stroke_finding,
-    tints, tones, widenings,
+    MIN_STEP_APART, Widening, default_size, diverging_ramp, pick_text_color, place, place_timeline,
+    sequential_ramp, timeline_findings, timeline_stroke_finding, tints, tones, widenings,
 };
 
 /// A scene unit; a data line is wider.
@@ -110,13 +110,56 @@ pub fn findings(
     found
 }
 
-/// W015: a bar chart that writes its values has some with no room, and did not write them.
+/// W015: a bar chart or heat map that writes its values has some with no room, and did not write
+/// them.
 fn left_out(
     figure: &Figure,
     chart: &Chart,
     scene: &Scene,
     items: &ItemTable,
 ) -> Option<Diagnostic> {
+    if chart.kind == Kind::Heatmap {
+        let spec = chart.heatmap.as_ref()?;
+        if !spec.values {
+            return None;
+        }
+        let written: BTreeSet<&ItemRef> = (0..scene.items.len())
+            .filter_map(|n| items.get(n))
+            .collect();
+        let part = |idx| ItemRef::Chart(chart.name.value.clone(), ChartPart::CellValue(idx));
+        let mut missing: Vec<String> = place::cells::filled_cell_names(spec)
+            .into_iter()
+            .filter(|(idx, _)| !written.contains(&part(*idx)))
+            .map(|(_, label)| label)
+            .collect();
+        let all = missing.len();
+        if all == 0 {
+            return None;
+        }
+        let rest = all.saturating_sub(SHOWN);
+        missing.truncate(SHOWN);
+        let more = if rest == 0 {
+            String::new()
+        } else {
+            format!(" and {rest} more")
+        };
+        let mut diagnostic = Diagnostic::new(
+            Code::W015,
+            format!(
+                "{all} cell value{} of {} {} no room and {} not written: {}{more}. Give the chart \
+                 a larger `size`, or set `values = false`.",
+                if all == 1 { "" } else { "s" },
+                chart.name.value,
+                if all == 1 { "has" } else { "have" },
+                if all == 1 { "is" } else { "are" },
+                missing.join(", "),
+            ),
+        );
+        diagnostic
+            .subjects
+            .push(figure.subject(None, &chart.name.path, chart.name.span));
+        return Some(diagnostic);
+    }
     if chart.kind != Kind::Bar || !chart.bars.values {
         return None;
     }
@@ -282,7 +325,7 @@ fn bars<'a>(
 ) -> impl Iterator<Item = ((usize, usize), Rect, Rgb8)> + 'a {
     let which = match chart.kind {
         Kind::Bar => place::fills(chart),
-        Kind::Line | Kind::Area | Kind::Scatter => Vec::new(),
+        Kind::Line | Kind::Area | Kind::Scatter | Kind::Heatmap | Kind::Waffle => Vec::new(),
     };
     let fills = drawing.ops.iter().filter_map(|op| match &op.kind {
         OpKind::Polygon { points, fill } => {
@@ -485,12 +528,15 @@ pub fn alike_to_the_eye(a: Rgb8, b: Rgb8) -> bool {
     apart::tenths(a, b) < APART
 }
 
-/// W008: two series whose colours the author stated, and which are the same or look nearly so.
-/// The colours Tympan gives never warn.
+/// W008: two series (or waffle parts) whose colours the author stated, and which are the same
+/// or look nearly so. The colours Tympan gives never warn.
 fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
     // Panels share a hue on purpose: each has its heading.
-    if chart.panels {
+    if chart.panels || chart.kind == Kind::Heatmap {
         return Vec::new();
+    }
+    if chart.kind == Kind::Waffle {
+        return alike_waffle(figure, chart, drawing);
     }
     let drawn = |n: usize| {
         drawing.ops.iter().find_map(|op| match &op.kind {
@@ -546,6 +592,85 @@ fn alike(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
             if place::stack::is(chart) && n.abs_diff(*m) > 1 {
                 return None;
             }
+            let distance = apart::tenths(*color, *other);
+            (distance < APART).then_some((first, distance))
+        });
+        let Some((first, distance)) = near else {
+            continue;
+        };
+        let how = if distance == 0 {
+            "are the same colour".to_owned()
+        } else {
+            format!(
+                "look nearly alike ({}.{} apart, under {})",
+                distance.div_euclid(10),
+                distance.rem_euclid(10),
+                APART.div_euclid(10)
+            )
+        };
+        let mut diagnostic = Diagnostic::new(
+            Code::W008,
+            format!(
+                "{} ({}) and {} ({}) {how}. Give one another colour, or remove `color` and \
+                 Tympan picks colours that differ.",
+                first.path, first.value, second.path, second.value
+            ),
+        );
+        for color in [first, second] {
+            diagnostic
+                .subjects
+                .push(figure.subject(None, &color.path, color.span));
+        }
+        found.push(diagnostic);
+    }
+    figure.keep_most(&mut found, SHOWN);
+    found
+}
+
+/// W008 for waffle parts whose colours the author stated.
+fn alike_waffle(figure: &Figure, chart: &Chart, drawing: &Drawing) -> Vec<Diagnostic> {
+    let Some(spec) = &chart.waffle else {
+        return Vec::new();
+    };
+    let swatch_fills: Vec<Rgb8> = drawing
+        .ops
+        .iter()
+        .filter_map(|op| match &op.kind {
+            OpKind::Rect {
+                fill: Some(color),
+                stroke: None,
+                ..
+            } => Some(*color),
+            OpKind::Rect { .. }
+            | OpKind::Line { .. }
+            | OpKind::Rule { .. }
+            | OpKind::Dot { .. }
+            | OpKind::Route { .. }
+            | OpKind::Head { .. }
+            | OpKind::Polygon { .. }
+            | OpKind::Area { .. }
+            | OpKind::Glyphs { .. }
+            | OpKind::Outline { .. }
+            | OpKind::Symbol { .. } => None,
+        })
+        .collect();
+    // Swatch rects follow the filled cells, one per part.
+    let total_filled: usize = spec
+        .parts
+        .iter()
+        .fold(0_usize, |acc, p| acc.saturating_add(p.count.value));
+    let stated: Vec<_> = spec
+        .parts
+        .iter()
+        .enumerate()
+        .filter_map(|(n, p)| {
+            let color = swatch_fills.get(total_filled.saturating_add(n)).copied()?;
+            Some((p.color.as_ref()?, color))
+        })
+        .collect();
+    let mut found = Vec::new();
+    for (at, (second, color)) in stated.iter().enumerate() {
+        let near = stated.iter().take(at).find_map(|(first, other)| {
             let distance = apart::tenths(*color, *other);
             (distance < APART).then_some((first, distance))
         });
@@ -821,7 +946,10 @@ pub fn looks_like_unix_time(chart: &Chart) -> Option<&'static str> {
     let XColumn::Numbers(all) = &chart.x else {
         return None;
     };
-    if chart.kind == Kind::Bar || chart.x_unit.is_some() || all.len() < 2 {
+    if matches!(chart.kind, Kind::Bar | Kind::Heatmap | Kind::Waffle)
+        || chart.x_unit.is_some()
+        || all.len() < 2
+    {
         return None;
     }
     let (first, last) = (all.iter().min()?.parts(), all.iter().max()?.parts());
@@ -874,7 +1002,10 @@ fn group_name(chart: &Chart, group: usize) -> String {
 
 /// W019: a series of a stack that is, exactly and in every row, the sum of all the others.
 fn counted_twice(figure: &Figure, chart: &Chart) -> Option<Diagnostic> {
-    if !chart.bars.stack || chart.kind == Kind::Line || chart.series.len() < 3 {
+    if !chart.bars.stack
+        || matches!(chart.kind, Kind::Line | Kind::Heatmap | Kind::Waffle)
+        || chart.series.len() < 3
+    {
         return None;
     }
     let value = |s: &Series, row: usize| s.values.get(row).copied().flatten().map(Number::parts);
@@ -974,6 +1105,52 @@ fn named_at_right(chart: &Chart, placed: &Placed) -> Vec<String> {
 /// What a report says a chart holds.
 #[must_use]
 pub fn summary(chart: &Chart, placed: &Placed) -> ChartSummary {
+    let cells = place::cells::cell_summary(chart);
+    let (domain, steps, rows, tested_only) = match chart.kind {
+        Kind::Heatmap => {
+            let (domain, steps, rows, has_values) = match &chart.heatmap {
+                Some(spec) => {
+                    let scale = place::cells::HeatmapScale::of(spec);
+                    (
+                        Some(scale.domain_strings()),
+                        scale.step_strings(),
+                        spec.data_rows,
+                        spec.values,
+                    )
+                }
+                None => (None, Vec::new(), 0, false),
+            };
+            let tested = has_values.then_some(Code::W015).into_iter().collect();
+            (domain, steps, rows, tested)
+        }
+        Kind::Waffle => {
+            let rows = chart.waffle.as_ref().map_or(0, |w| w.parts.len());
+            (None, Vec::new(), rows, vec![Code::W008])
+        }
+        Kind::Line | Kind::Bar | Kind::Area | Kind::Scatter => {
+            let tested = [
+                Code::G013,
+                Code::G016,
+                Code::W007,
+                Code::W008,
+                Code::W009,
+                Code::W010,
+            ]
+            .into_iter()
+            .chain((chart.kind == Kind::Bar).then_some(Code::W015))
+            .chain((chart.kind != Kind::Bar).then_some(Code::W016))
+            .chain((chart.bars.stack && chart.kind != Kind::Line).then_some(Code::W019))
+            .chain(
+                chart
+                    .ranges
+                    .iter()
+                    .any(|r| r.inside.is_some())
+                    .then_some(Code::W020),
+            )
+            .collect();
+            (None, Vec::new(), chart.x.len(), tested)
+        }
+    };
     ChartSummary {
         id: chart.name.value.to_string(),
         kind: match chart.kind {
@@ -981,9 +1158,11 @@ pub fn summary(chart: &Chart, placed: &Placed) -> ChartSummary {
             Kind::Bar => "bar",
             Kind::Area => "area",
             Kind::Scatter => "scatter",
+            Kind::Heatmap => "heatmap",
+            Kind::Waffle => "waffle",
         }
         .to_owned(),
-        rows: chart.x.len(),
+        rows,
         series: chart
             .series
             .iter()
@@ -995,25 +1174,9 @@ pub fn summary(chart: &Chart, placed: &Placed) -> ChartSummary {
             })
             .collect(),
         named_at_right: named_at_right(chart, placed),
-        tested_only: [
-            Code::G013,
-            Code::G016,
-            Code::W007,
-            Code::W008,
-            Code::W009,
-            Code::W010,
-        ]
-        .into_iter()
-        .chain((chart.kind == Kind::Bar).then_some(Code::W015))
-        .chain((chart.kind != Kind::Bar).then_some(Code::W016))
-        .chain((chart.bars.stack && chart.kind != Kind::Line).then_some(Code::W019))
-        .chain(
-            chart
-                .ranges
-                .iter()
-                .any(|r| r.inside.is_some())
-                .then_some(Code::W020),
-        )
-        .collect(),
+        cells,
+        domain,
+        steps,
+        tested_only,
     }
 }
