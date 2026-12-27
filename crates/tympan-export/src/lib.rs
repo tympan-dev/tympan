@@ -50,6 +50,19 @@ pub fn per_metre(pixels: u64, across: u64, per_inch: u64) -> u32 {
 }
 
 impl PngOptions {
+    /// Fit the page to the canvas without changing its device pixel density.
+    #[must_use]
+    pub fn fit(self, natural: u32, upscale: bool) -> Self {
+        if upscale {
+            self
+        } else {
+            Self {
+                width_px: self.width_px.min(natural),
+                ..self
+            }
+        }
+    }
+
     /// The device pixels across.
     #[must_use]
     pub fn pixels(self) -> u64 {

@@ -58,6 +58,7 @@ fn every_vocabulary_figure_passes_at_both_widths_in_both_themes() {
                 let want = Want::Png {
                     width: Some(width),
                     scale: 1,
+                    upscale: true,
                 };
                 let options = Options {
                     theme,

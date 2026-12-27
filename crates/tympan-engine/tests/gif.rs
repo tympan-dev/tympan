@@ -27,6 +27,7 @@ fn animation(source: &str, width: u32) -> Vec<u8> {
     let want = Want::Gif {
         width: Some(width),
         scale: 1,
+        upscale: true,
     };
     made(source, want).artifact.unwrap()
 }
@@ -59,6 +60,7 @@ fn still(source: &str, width: u32) -> Image {
     let want = Want::Png {
         width: Some(width),
         scale: 1,
+        upscale: true,
     };
     let bytes = made(source, want).artifact.unwrap();
     let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
@@ -147,6 +149,7 @@ fn a_gif_is_refused_as_a_png_is() {
         let want = Want::Gif {
             width: Some(width),
             scale: 1,
+            upscale: true,
         };
         let outcome = made(PIPELINE, want);
         assert!(outcome.artifact.is_none());
@@ -163,6 +166,7 @@ fn stills(source: &str, width: u32) -> Vec<Image> {
         want: Want::Png {
             width: Some(width),
             scale: 1,
+            upscale: true,
         },
         geometry: false,
     };
@@ -250,6 +254,7 @@ fn a_stepped_gif_past_the_limit_of_all_its_frames_is_refused() {
     let want = Want::Gif {
         width: Some(10_000),
         scale: 1,
+        upscale: true,
     };
     let outcome = made(STEPPED, want);
     assert!(outcome.artifact.is_none());

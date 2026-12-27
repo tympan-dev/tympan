@@ -30,7 +30,18 @@ fn codes(report: &Report) -> Vec<String> {
 fn tables_in_a_container_and_beside_plain_boxes_pass() {
     for theme in ["light", "dark"] {
         for width in [None, Some(830), Some(1660)] {
-            for want in [Want::Png { width, scale: 1 }, Want::Gif { width, scale: 1 }] {
+            for want in [
+                Want::Png {
+                    width,
+                    scale: 1,
+                    upscale: true,
+                },
+                Want::Gif {
+                    width,
+                    scale: 1,
+                    upscale: true,
+                },
+            ] {
                 let outcome = drawn(LIBRARY, theme, want);
                 assert!(outcome.report.ok(), "{theme} {width:?}");
                 assert_eq!(codes(&outcome.report), [""; 0], "{theme} {width:?}");

@@ -15,9 +15,9 @@ use std::path::PathBuf;
 
 use tympan_engine::{DataFiles, Options, Want, run_with};
 
-/// What is cropped from one figure. The points are in the 830 px render: the top left corner of
-/// one box and the middle of one edge label. Tympan's come from its own geometry; the other
-/// tools' are read off their committed renders, so look again when a baseline changes.
+/// What is cropped from one figure: the top left corner of one box and the middle of one edge
+/// label. Tympan's points come from its own geometry; the other tools' are read off their
+/// committed 830 px renders, so look again when a baseline changes.
 struct Figure {
     name: &'static str,
     /// The box and the label, by their ids in `--geometry`.
@@ -114,7 +114,7 @@ const GUTTER: u32 = 32;
 const RULE: [u8; 3] = [0x9a, 0x9a, 0x9a];
 const WHITE: [u8; 3] = [0xff, 0xff, 0xff];
 
-/// The size of a crop in the 1660 px render, and how far it is enlarged: 800%.
+/// The size of a crop in the 2x render, and how far it is enlarged: 800%.
 const CROP: (u32, u32) = (64, 32);
 const ZOOM: u32 = 8;
 
@@ -244,10 +244,10 @@ fn render(name: &str, source: &[u8], theme: &str, want: Want) -> (Vec<u8>, serde
     (outcome.artifact.expect("a file"), report)
 }
 
-/// The top left corner of a box, or the middle of a label, in the 1660 px render.
-fn point(report: &serde_json::Value, id: &str, centre: bool) -> (u32, u32) {
+/// The top left corner of a box, or the middle of a label, at the width actually drawn.
+fn point(report: &serde_json::Value, width: u32, id: &str, centre: bool) -> (u32, u32) {
     let number = |v: &serde_json::Value| v.as_f64().expect("a number");
-    let scale = 1660.0 / number(&report["canvas"]["width"]);
+    let scale = f64::from(width) / number(&report["canvas"]["width"]);
     let items = report["geometry"]["items"].as_array().expect("items");
     let item = items.iter().find(|i| i["id"] == id).expect("the item");
     let part = if centre { 0.5 } else { 0.0 };
@@ -273,6 +273,7 @@ fn made(figure: &Figure) -> Vec<(String, Vec<u8>)> {
             let want = Want::Png {
                 width: Some(830),
                 scale,
+                upscale: false,
             };
             let (png, report) = render(name, &source, theme, want);
             if theme == "light" {
@@ -297,14 +298,14 @@ fn made(figure: &Figure) -> Vec<(String, Vec<u8>)> {
         files.push((format!("{to}/{name}.{width}.png"), Image::row(&parts).png()));
     }
     let report = at.expect("a light render");
-    let own = Image::read(shown.last().expect("the 1660 px render"));
+    let own = Image::read(shown.last().expect("the 2x render"));
     let twice = |(x, y): (u32, u32)| (2 * x, 2 * y);
     // The rule's row, then the label's; the tools in the order of the renders above.
     let rows: Vec<Image> = [false, true]
         .into_iter()
         .enumerate()
         .map(|(row, label)| {
-            let mine = point(&report, figure.ids[row], label);
+            let mine = point(&report, own.width, figure.ids[row], label);
             Image::row(&[
                 own.crop(mine),
                 baseline("d2", 1660).crop(twice(figure.d2[row])),
@@ -362,6 +363,7 @@ fn block(figure: &Figure) -> String {
     let want = Want::Png {
         width: Some(830),
         scale: 1,
+        upscale: false,
     };
     let (png, _) = render(name, &source, "light", want);
     let shown = Image::read(&png);
@@ -500,6 +502,7 @@ fn outdated(name: &str) -> Vec<String> {
     let small = Want::Png {
         width: Some(830),
         scale: 1,
+        upscale: false,
     };
     let mut made = vec![
         ("light.svg", "light", Want::Svg),
@@ -510,6 +513,7 @@ fn outdated(name: &str) -> Vec<String> {
         let gif = Want::Gif {
             width: Some(830),
             scale: 1,
+            upscale: false,
         };
         made.push(("light.gif", "light", gif));
     }

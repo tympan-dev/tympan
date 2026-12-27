@@ -171,6 +171,13 @@ snap itself. It is omitted when no snap was attempted. For now, a width larger t
 still enlarges it, as for `render`; step 3 changes both together. Step 4 extends the check from
 the selected theme to every theme.
 
+**Implementation, step 3.** Fit the page once in `Want::grid` with `PngOptions::fit` before
+snapping, so the report, chart warnings, tried edits and export use the same grid. The optional
+`clamped_from` is a whole pixel count (`u32`, like `--width`), not fixed-point `Units`, which
+would overflow for large page widths. `check` and `md check` accept `--upscale` too, to reproduce
+the rendering request. The marker's explicit `upscale=true` or `upscale=false` wins. Capped PNG
+requests have a distinct stamp so an old, enlarged file cannot count as current.
+
 **Order.** Step 1 first of all the set: other finish lines read its verdict.
 
 **Finish line**: no figure of the gallery or the benchmark passes `check` and

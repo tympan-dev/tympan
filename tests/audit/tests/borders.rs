@@ -367,6 +367,7 @@ fn a_line_that_ends_at_a_dashed_border_meets_ink() {
             let want = Want::Png {
                 width: Some(width),
                 scale: 1,
+                upscale: true,
             };
             let file = render(source, want).artifact.expect("ok");
             looked(name, &grid, &file, scale)

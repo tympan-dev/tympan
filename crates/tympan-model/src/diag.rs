@@ -762,6 +762,9 @@ pub struct Artifact {
     /// For a file whose size is in pixels: what a reader of it gets.
     #[serde(flatten)]
     pub shown: Option<Shown>,
+    /// The requested page width in pixels, only when limited to the natural width.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clamped_from: Option<u32>,
     /// For a file drawn without its paper.
     #[serde(flatten)]
     pub left_out: Option<LeftOut>,

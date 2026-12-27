@@ -58,6 +58,12 @@ fn against(root: &Value, schema: &Value, value: &Value, at: &str) -> Result<(), 
             "enum" if !want.as_array().is_some_and(|w| w.contains(value)) => {
                 return fail("not one of the values");
             }
+            "minimum" => {
+                let minimum = want.as_f64().ok_or("a bad minimum")?;
+                if value.as_f64().is_some_and(|n| n < minimum) {
+                    return fail("below the minimum");
+                }
+            }
             "minItems" | "maxItems" => {
                 let limit = want.as_u64().ok_or("a bad limit")?;
                 if let Some(list) = value.as_array() {

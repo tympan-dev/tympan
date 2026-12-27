@@ -32,6 +32,7 @@ pub fn check(job: &KitJob) -> Printed {
         Some(_) if png => Want::Png {
             width: None,
             scale: 1,
+            upscale: false,
         },
         Some(_) => Want::Svg,
     };
@@ -85,6 +86,7 @@ pub fn check(job: &KitJob) -> Printed {
                     height: size.height,
                     shown: image.shown.clone(),
                     left_out: None,
+                    clamped_from: None,
                 });
                 debug_assert!(recorded);
             }

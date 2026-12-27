@@ -33,6 +33,7 @@ fn a_chart_passes_and_counts_what_is_missing() {
     let png = Want::Png {
         width: None,
         scale: 2,
+        upscale: false,
     };
     for want in [Want::Svg, png] {
         let (ok, json, drawn) = report(&figure(""), want);
@@ -107,7 +108,11 @@ fn golden_svg_in_both_themes() {
     ignore = "PNG bytes are promised on Linux x86_64 only"
 )]
 fn golden_png() {
-    let png = |scale| Want::Png { width: None, scale };
+    let png = |scale| Want::Png {
+        width: None,
+        scale,
+        upscale: true,
+    };
     golden("light.png", "light", png(1));
     golden("light@2x.png", "light", png(2));
     golden("dark.png", "dark", png(1));
@@ -440,6 +445,7 @@ fn reference_lines_that_read_as_one_are_a_warning() {
         Want::Png {
             width: None,
             scale: 1,
+            upscale: false,
         },
     );
     assert!(ok && drawn, "a warning does not stop a raster: {json}");
@@ -549,6 +555,7 @@ fn json_data_draws_the_same_chart_as_the_same_data_inline() {
         want: Want::Png {
             width: None,
             scale: 1,
+            upscale: false,
         },
         geometry: false,
     };
@@ -601,6 +608,7 @@ fn points_that_share_a_pixel_column_are_a_warning_at_that_width() {
     let wide = Want::Png {
         width: Some(830),
         scale: 4,
+        upscale: true,
     };
     let (ok, json, drawn) = report(&source, wide);
     assert!(

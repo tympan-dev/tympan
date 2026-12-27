@@ -36,7 +36,15 @@ fn render(dir: &Path, width: u32) -> Value {
     let width = width.to_string();
     let output = Command::new(env!("CARGO_BIN_EXE_tympan"))
         .args([
-            "render", "f.toml", "--kit", "k", "-o", "f.png", "--width", &width,
+            "render",
+            "f.toml",
+            "--kit",
+            "k",
+            "-o",
+            "f.png",
+            "--width",
+            &width,
+            "--upscale",
         ])
         .current_dir(dir)
         .output()

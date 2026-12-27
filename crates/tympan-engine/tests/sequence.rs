@@ -104,6 +104,7 @@ fn a_picture_of_any_width_is_checked_on_its_pixels() {
             want: Want::Png {
                 width: Some(asked),
                 scale: 1,
+                upscale: true,
             },
             geometry: false,
         };
@@ -129,6 +130,7 @@ fn lines_at_the_sides_and_the_foot_stay_in_on_whole_pixels() {
             want: Want::Png {
                 width: Some(asked),
                 scale: 1,
+                upscale: true,
             },
             geometry: false,
         };

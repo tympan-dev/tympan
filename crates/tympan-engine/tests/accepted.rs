@@ -199,17 +199,25 @@ fn an_exception_names_the_code_and_every_subject() {
 /// output and at every width asked on the command line.
 #[test]
 fn an_exception_is_used_or_not_whatever_the_run_asks() {
-    let png = |width| Want::Png { width, scale: 1 };
+    let png = |width| Want::Png {
+        width,
+        scale: 1,
+        upscale: true,
+    };
     let wants = [
         Want::ReportOnly,
         Want::Svg,
         png(Some(120)),
         png(Some(640)),
         png(Some(4000)),
-        Want::SnappedSvg { width: 200 },
+        Want::SnappedSvg {
+            width: 200,
+            upscale: true,
+        },
         Want::Bare(Bare::Png {
             width: Some(120),
             scale: 1,
+            upscale: true,
         }),
     ];
     for (code, source) in ACCEPTED {
@@ -236,6 +244,7 @@ fn a_failed_snap_neither_stales_an_exception_nor_promises_a_passing_fix() {
     let want = Want::Check {
         width: Some(1),
         scale: 1,
+        upscale: false,
         plan: false,
     };
     let source = include_str!("fixtures/accept/w006.toml");
@@ -290,6 +299,7 @@ fn a_width_asked_is_warned_of_beside_what_is_excused() {
         Want::Png {
             width: Some(500),
             scale: 1,
+            upscale: false,
         },
     );
     assert_eq!(excused(&narrow), ["W014"]);
@@ -306,6 +316,7 @@ fn a_chart_accepts_the_w014_of_its_own_page() {
     let want = Want::Png {
         width: Some(190),
         scale: 1,
+        upscale: false,
     };
     let narrow = report(chart, "", want);
     assert_eq!(excused(&narrow), ["W014"]);

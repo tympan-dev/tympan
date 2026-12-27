@@ -57,8 +57,18 @@ pub fn render(report: &Report) -> String {
         .chain(report.excused().iter().map(excused_entry))
         .chain(moved)
         .chain(std::iter::once(changed))
+        .chain(clamping(report, "add --upscale"))
         .chain(written)
         .collect()
+}
+
+/// One note per figure, even when writing several frames or themes.
+pub fn clamping(report: &Report, advice: &str) -> Option<String> {
+    let asked = report.artifacts().iter().find_map(|a| a.clamped_from)?;
+    let width = report.judged().first()?.width_px;
+    Some(format!(
+        "the figure is {width} wide; it was not enlarged to {asked}: {advice}\n"
+    ))
 }
 
 /// `contrast, light: ...`, or `None` for a figure without text.

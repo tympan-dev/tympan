@@ -53,6 +53,7 @@ fn every_math_figure_passes_at_both_widths_in_both_themes() {
                 let want = Want::Png {
                     width: Some(width),
                     scale: 1,
+                    upscale: true,
                 };
                 let outcome = check(source, theme, want);
                 assert!(

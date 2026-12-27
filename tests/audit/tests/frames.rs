@@ -83,6 +83,7 @@ fn frames_differ_only_where_later_things_are_painted() {
         let want = Want::Png {
             width: None,
             scale: 2,
+            upscale: false,
         };
         let outcome = drawn(source.as_bytes(), want, true);
         let last = outcome.artifact.expect("drawn");

@@ -499,6 +499,7 @@ fn golden_in_both_themes() {
     let png = Want::Png {
         width: None,
         scale: 1,
+        upscale: true,
     };
     for theme in ["light", "dark"] {
         golden(&format!("ranges-{theme}.svg"), theme, Want::Svg);

@@ -150,6 +150,7 @@ fn a_width_asked_on_the_command_line_is_offered_breaks_as_the_figures_own_is() {
         want: Want::Png {
             width: Some(340),
             scale: 1,
+            upscale: false,
         },
         geometry: false,
     };

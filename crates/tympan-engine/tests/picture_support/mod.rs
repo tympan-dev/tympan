@@ -6,7 +6,11 @@ use tympan_engine::{Options, Outcome, Want, run};
 pub fn made(source: &str, theme: &str, width: Option<u32>, scale: u32) -> Outcome {
     let options = Options {
         theme,
-        want: Want::Png { width, scale },
+        want: Want::Png {
+            width,
+            scale,
+            upscale: true,
+        },
         geometry: true,
     };
     run("f.toml", source.as_bytes(), None, &options)

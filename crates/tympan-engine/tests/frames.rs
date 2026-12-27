@@ -173,6 +173,7 @@ fn a_reveal_moves_nothing_and_a_comparison_says_it_changed() {
         want: Want::Png {
             width: None,
             scale: 1,
+            upscale: false,
         },
         geometry: false,
     };

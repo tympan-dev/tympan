@@ -99,6 +99,7 @@ fn golden_png_in_both_themes() {
     let png = Want::Png {
         width: None,
         scale: 1,
+        upscale: true,
     };
     golden("area-light.png", "light", png);
     golden("area-dark.png", "dark", png);
@@ -268,6 +269,7 @@ fn every_pixel_away_from_the_lines_is_fill_inside_and_paper_outside() {
             want: Want::Png {
                 width: Some(width),
                 scale: 1,
+                upscale: true,
             },
             geometry: false,
         };

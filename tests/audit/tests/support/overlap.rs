@@ -126,6 +126,7 @@ pub fn before_snap(source: &[u8]) -> Report {
             source,
             Want::SnappedSvg {
                 width: grid.width_px,
+                upscale: false,
             },
         )
         .report;
@@ -627,7 +628,15 @@ pub fn detect_snapped(source: &[u8], width: u32) -> Option<Vec<String>> {
 /// [`detect_snapped`] with the kit of `files`.
 #[must_use]
 pub fn detect_snapped_in(source: &[u8], width: u32, files: &dyn KitFiles) -> Option<Vec<String>> {
-    let file = render_in(source, Want::SnappedSvg { width }, Some(files)).artifact?;
+    let file = render_in(
+        source,
+        Want::SnappedSvg {
+            width,
+            upscale: true,
+        },
+        Some(files),
+    )
+    .artifact?;
     let subject = Subject::in_kit(source, files).expect("an ok figure is placed");
     let drawing = subject.placed.drawing();
     let (across, _) = size(drawing.width, drawing.height, u64::from(width)).expect("a size");

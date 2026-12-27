@@ -242,7 +242,7 @@ fn paths_stay_inside_the_repository_and_bad_markers_are_reported() {
 #[test]
 fn a_marker_can_ask_for_png() {
     let dir = scratch("md-png");
-    let page = "<!-- tympan: figs/one.toml format=png width=300 scale=2 -->\n";
+    let page = "<!-- tympan: figs/one.toml format=png width=300 scale=2 upscale=true -->\n";
     fs::write(dir.join("page.md"), page).unwrap();
     let (status, report, _) = md(&dir, &["render", "page.md"]);
     assert_eq!(status, 0, "{report:#}");
@@ -266,6 +266,7 @@ fn a_marker_can_ask_for_png() {
         "300",
         "--scale",
         "2",
+        "--upscale",
     ];
     assert_eq!(tympan(&dir, &line).0, 0);
     assert_eq!(fs::read(dir.join("figs/one.dark.png")).unwrap(), dark);
@@ -277,6 +278,84 @@ fn a_marker_can_ask_for_png() {
     .unwrap();
     let (status, _, codes) = md(&dir, &["check", "page.md"]);
     assert_eq!((status, codes), (1, vec!["X003".to_owned()]));
+}
+
+#[test]
+fn a_png_is_shown_at_its_judged_width_with_or_without_upscale() {
+    let dir = scratch("md-png-width");
+    let page = "<!-- tympan: figs/one.toml format=png width=300 scale=2 -->\n";
+    fs::write(dir.join("page.md"), page).unwrap();
+    let (status, report, codes) = md(&dir, &["render", "page.md", "--deny-warnings"]);
+    assert_eq!((status, codes), (0, vec![]), "{report:#}");
+    let inner = &report["files"][0]["figures"][0]["report"];
+    assert_eq!(inner["canvas"]["width"], 212);
+    for index in [0, 1] {
+        assert_eq!(inner["judged"][index]["width_px"], 212);
+        assert_eq!(inner["artifacts"][index]["width"], 424);
+        assert_eq!(inner["artifacts"][index]["clamped_from"], 300);
+    }
+    let clamped = read(dir.join("page.md"));
+    assert!(clamped.contains("width=\"212\" src=\"figs/one.light.png\""));
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 0);
+
+    let (status, report, codes) = md(&dir, &["check", "--upscale", "page.md"]);
+    assert_eq!((status, codes), (1, vec!["X003".to_owned()]));
+    let file = &report["files"][0];
+    assert!(
+        file["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .ends_with("Run: tympan md render --upscale page.md")
+    );
+    assert_eq!(file["figures"][0]["markup"], "stale");
+    for index in [0, 1] {
+        assert_eq!(file["figures"][0]["images"][index]["state"], "stale");
+    }
+    assert_eq!(read(dir.join("page.md")), clamped);
+    assert_eq!(md(&dir, &["render", "--upscale", "page.md"]).0, 0);
+    let enlarged = read(dir.join("page.md"));
+    assert!(enlarged.contains("width=\"300\" src=\"figs/one.light.png\""));
+    assert_eq!(md(&dir, &["check", "--upscale", "page.md"]).0, 0);
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 1);
+
+    // An explicit marker overrides the command line for both checking and rendering.
+    fs::write(
+        dir.join("page.md"),
+        enlarged.replace("scale=2", "scale=2 upscale=false"),
+    )
+    .unwrap();
+    assert_eq!(md(&dir, &["check", "--upscale", "page.md"]).0, 1);
+    let (status, text) = tympan(
+        &dir,
+        &["md", "render", "--upscale", "page.md", "--format", "text"],
+    );
+    assert_eq!(status, 0);
+    let text = String::from_utf8(text).unwrap();
+    assert!(
+        text.contains("not enlarged to 300: set upscale=true in the marker"),
+        "{text}"
+    );
+    assert_eq!(
+        read(dir.join("page.md")),
+        clamped.replace("scale=2", "scale=2 upscale=false")
+    );
+    assert_eq!(md(&dir, &["check", "--upscale", "page.md"]).0, 0);
+    assert_eq!(md(&dir, &["check", "page.md"]).0, 0);
+}
+
+#[test]
+fn changing_upscale_at_natural_width_stales_only_the_png_files() {
+    let dir = scratch("md-png-stamp");
+    let page = "<!-- tympan: figs/one.toml format=png width=212 -->\n";
+    fs::write(dir.join("page.md"), page).unwrap();
+    assert_eq!(md(&dir, &["render", "page.md"]).0, 0);
+    let (status, report, codes) = md(&dir, &["check", "page.md", "--upscale"]);
+    assert_eq!((status, codes), (1, vec!["X003".to_owned()]));
+    let figure = &report["files"][0]["figures"][0];
+    assert_eq!(figure["markup"], "current");
+    for index in [0, 1] {
+        assert_eq!(figure["images"][index]["state"], "stale");
+    }
 }
 
 #[test]

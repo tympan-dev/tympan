@@ -26,6 +26,8 @@ pub struct Image {
     pub size: Option<Size>,
     /// What a reader gets of an image whose size is in pixels.
     pub shown: Option<Shown>,
+    /// The requested page width when the page would have enlarged the canvas.
+    pub clamped_from: Option<u32>,
     /// What the report says of an image drawn without its paper.
     pub left_out: Option<LeftOut>,
     /// The frames before the last, which is `bytes`: only of [`embed_frames`].
@@ -132,7 +134,19 @@ fn drawn(
     // What the digest says of the kind of image; `None` for one that is not stamped.
     let kind = match want.on_paper().0 {
         Want::Svg => Some("svg".to_owned()),
-        Want::Png { width, scale } => Some(format!("png {} {scale}", width.unwrap_or(0))),
+        Want::Png {
+            width,
+            scale,
+            upscale,
+        } => {
+            // Old stamps promised an exact width. A capped page is a different request.
+            let mode = if upscale || width.is_none() {
+                ""
+            } else {
+                " fit"
+            };
+            Some(format!("png {} {scale}{mode}", width.unwrap_or(0)))
+        }
         Want::ReportOnly
         | Want::Check { .. }
         | Want::Plan
@@ -187,6 +201,7 @@ fn drawn(
             size: outcome.size,
             shown: outcome.shown,
             left_out: outcome.left_out,
+            clamped_from: outcome.clamped_from,
             earlier,
         });
     }

@@ -45,9 +45,12 @@ def briefs(tuning):
     return [(p, p.name in held) for p in paths if not tuning or p.name not in held]
 
 
-def render(tympan, source, image):
+def render(tympan, source, image, *, upscale=False):
+    size = ["--width", "830"]
+    if upscale:
+        size.append("--upscale")
     report = subprocess.run(
-        [tympan, "render", source.name, "--width", "830", "-o", image],
+        [tympan, "render", source.name, *size, "-o", image],
         cwd=source.parent,
         check=False,
         stdout=subprocess.PIPE,
@@ -86,11 +89,14 @@ def packet_id(folder):
 def prepare(tympan, folder):
     gallery = ROOT.parent / "gallery"
     sources = sorted((gallery / "tympan").glob("*.toml"))[:10]
+    # Only the blind packet has to match two fixed-width baselines. Older binaries
+    # (including 0.4.0) already enlarged by default and do not accept --upscale.
+    help_text = subprocess.check_output([tympan, "render", "--help"], text=True)
     images = []
     with TemporaryDirectory() as tmp:
         for source in sources:
             image = Path(tmp) / "figure.png"
-            render(tympan, source, image)
+            render(tympan, source, image, upscale="--upscale" in help_text)
             images.append(anonymous_png(image))
             for tool in ("d2", "typst"):
                 images.append(

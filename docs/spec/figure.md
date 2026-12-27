@@ -87,6 +87,17 @@ the type-size rule. Both options take positive whole numbers; the scale defaults
 without `--width` still uses the canvas width. X001 (size limit) and X002 (snapping finding)
 fail either command with exit status 1.
 
+For `check`, PNG, GIF and SVG with `--snap-width`, the page width is a maximum. Limit it to
+canvas width (rounded as above) before multiplying by the device scale. `--upscale` permits
+enlargement. A 506-unit figure at `--width 830 --scale 2` is 1012 device pixels wide, or 1660
+with `--upscale`. In the first case the artifact records `clamped_from: 830`; this is not a
+warning. A plain SVG retains its own size.
+
+Markdown PNG markers write the fitted width before scaling on `<img>`. An explicit
+`upscale=true` or `upscale=false` on the marker takes precedence over `--upscale` on `md render`
+and `md check`. Use the same options on both; the PNG stamp includes the width policy. SVG
+markers have no width attribute.
+
 The report's `judged` lists the grids tried in theme order. Each entry gives `width_px` before
 scaling, `scale`, `theme` and `ok` for that grid. The list is absent when no grid was tried,
 including a plain SVG and an error that prevented snapping. `canvas` and `--geometry` remain in
