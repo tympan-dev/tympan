@@ -1,0 +1,14 @@
+[figure]
+direction = "right"
+areas = "desk shelf"
+[box]
+desk = { label = "Desk" }
+shelf = { label = "Shelf" }
+[[edge]]
+from = "desk"
+to = "shelf"
+bidirectional = true
+[[edge]]
+from = "shelf"
+to = "desk"
+arrow = "none"

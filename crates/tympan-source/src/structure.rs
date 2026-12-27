@@ -17,6 +17,7 @@ use tympan_model::span::{LineIndex, Located, Span};
 
 use crate::areas::{self, Picture};
 use crate::boxes::{self, Grids};
+use crate::foreign::Place;
 use crate::inside::Repair;
 use crate::read::{Node, Table, bad_name, entries, kind, span_of};
 use crate::refs::{self, Tables};
@@ -216,7 +217,9 @@ pub(crate) fn figure(
     match section("figure").map(|node| (node, node.value.as_table())) {
         Some((node, Some(table))) => {
             let table = Table::new(table, "figure".to_owned(), None, node.span);
-            table.known_keys(&mut sink, &boxes::figure_keys(), |_, _| None);
+            table.known_keys(&mut sink, &boxes::figure_keys(), |key, value| {
+                Place::Figure.hint(key, value)
+            });
             parts.title = table.string(&mut sink, "title");
             parts.alt = table.string(&mut sink, "alt");
             parts.kit = table.string(&mut sink, "kit");
@@ -479,7 +482,7 @@ fn blank(source: &str, file: &str) -> Option<FigureParts> {
     })
 }
 
-/// The rewrites a sequence's `steps`, or the tables of a figure of boxes, might take.
+/// The rewrites a sequence or a figure of boxes might take.
 pub(crate) fn repairs(
     sink: Sink,
     source: &str,
@@ -499,9 +502,15 @@ pub(crate) fn repairs(
     if section("chart").is_some() {
         return repairs;
     }
+    if let Some(table) = section("figure").and_then(|node| node.value.as_table()) {
+        Place::Figure.repairs(&mut repairs, source, "figure", table);
+    }
     let mut read = Vec::new();
     for (id, _, node) in boxes.map(entries).unwrap_or_default() {
-        let table = node.value.as_table().and_then(|t| t.get("table"));
+        let table = node.value.as_table().and_then(|t| {
+            Place::Box.repairs(&mut repairs, source, &format!("box.{id}"), t);
+            t.get("table")
+        });
         let table = table
             .filter(|t| t.get_ref().as_str().is_some())
             .map(|table| crate::rows::read(&mut sink, &mut repairs, source, span_of(table), id));
@@ -514,7 +523,9 @@ pub(crate) fn repairs(
         .map(|node| self::tables(&mut sink, "edge", node))
         .unwrap_or_default()
     {
-        let table = Table::new(table, format!("edge[{n}]"), None, span);
+        let path = format!("edge[{n}]");
+        Place::Edge.repairs(&mut repairs, source, &path, table);
+        let table = Table::new(table, path, None, span);
         let edge = edges::edge(&mut sink, &table, &BTreeSet::new(), &mut budget);
         edges.extend(edge.map(|edge| (n, edge)));
     }

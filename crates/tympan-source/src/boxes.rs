@@ -388,13 +388,15 @@ pub(crate) fn declared(
 ) -> (BoxDecl, Option<Picture>) {
     let valid: Vec<&str> = BOX_KEYS.iter().chain(&GRID_KEYS).copied().collect();
     table.known_keys(sink, &valid, |key, value| {
-        matches!(value, DeValue::Table(_)).then(|| {
-            format!(
-                ". Boxes are not nested: write [box.<id>] for each and name the children in \
-                 {}.areas; {} is not a key.",
-                table.path,
-                quote(key)
-            )
+        crate::foreign::Place::Box.hint(key, value).or_else(|| {
+            matches!(value, DeValue::Table(_)).then(|| {
+                format!(
+                    ". Boxes are not nested: write [box.<id>] for each and name the children in \
+                     {}.areas; {} is not a key.",
+                    table.path,
+                    quote(key)
+                )
+            })
         })
     });
     let rows = table.get("table");

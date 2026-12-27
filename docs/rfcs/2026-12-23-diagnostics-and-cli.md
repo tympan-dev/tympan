@@ -6,7 +6,7 @@ implementation: in-progress
 authors:
   - claude
 created: 2026-12-23
-updated: 2026-12-25
+updated: 2026-12-27
 issue: https://github.com/tympan-dev/tympan/issues/4
 milestone: "0.6.0"
 supersedes: []
@@ -203,6 +203,9 @@ offered is the very bytes that were run.
   message says `; its purple is` and the name, and that name is the fix. It is a suggestion and
   never an alias, so a source has one way to say a thing. Where no name is an honest match, no
   word is listed.
+- **A key from another diagram language.** S003 gives the [Tympan equivalent](../spec/figure.md#keys-from-other-diagram-languages)
+  and the fix where there is one (#406). Each key has its own path: an edge with both `source`
+  and `target` can have one corrected while the other still needs attention.
 - **A misspelt name.** A colour, box or edge style, text role, symbol, theme or shape that does
   not exist, with exactly one close name (at most a third of the letters differ, a swap of
   neighbours counts once, case not at all): that name. With none or with several close, no fix:

@@ -7,8 +7,8 @@ This file is the definition of the figure format;
 
 ## The file
 
-TOML 1.1, UTF-8, at most 1 MiB. A table or key that is not listed here is refused (S003), with
-the near name. A figure is one of three things:
+TOML 1.1, UTF-8, at most 1 MiB. An unknown table or key is refused (S003), with a near name
+where there is one. A figure takes one of these forms:
 
 | A figure of | Top-level tables |
 |---|---|
@@ -19,6 +19,20 @@ the near name. A figure is one of three things:
 
 It holds at most 4096 boxes, edges and exceptions together, 16384 cells of `areas`, containers
 32 deep, and 4096 waypoints of `via`.
+
+### Keys from other diagram languages
+
+In a figure of boxes, S003 answers these keys with what to write instead. They are not aliases.
+Where the change is known, Tympan tries it before offering it as a fix.
+
+| Where | Refused | What to write |
+|---|---|---|
+| `[figure]` | `direction`, `rankdir`, `layout` | Remove the key. The order in `areas` says the direction. |
+| `[[edge]]` | `bidirectional = true`, `both = true`, `dir = "both"` | `from_head = "triangle"` |
+| `[[edge]]` | `arrow`, `arrowhead`, `head` | `to_head` with the same head, e.g. `to_head = "none"`. For any other value the message lists the heads. |
+| `[[edge]]` | `source`, `target` | `from`, `to`, respectively |
+| `[box.<id>]` | `name`, `title` | `label` |
+| `[box.<id>]` | `group`, `parent`, `children` | A container is a box with its own `areas`. Tympan does not guess the arrangement. |
 
 ## Values
 

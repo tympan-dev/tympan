@@ -28,6 +28,7 @@ mod chart;
 mod csv;
 mod diff;
 mod edges;
+mod foreign;
 mod inside;
 mod json;
 mod number;
@@ -111,8 +112,8 @@ pub fn parse_with(
     structure::figure(sink, text, &root, file_name, data, &mut Vec::new())
 }
 
-/// The rewrites that might answer the findings [`parse`] has of a sequence's `steps`, of the
-/// `table` of a box or of an edge that names a row, for the caller to try. Empty for a chart.
+/// The rewrites that might answer the findings of [`parse`], including keys from other
+/// diagram languages, for the caller to try. Empty for a chart.
 #[must_use]
 pub fn repairs(file_name: &str, bytes: &[u8]) -> Vec<Repair> {
     let Some(text) = std::str::from_utf8(bytes)

@@ -186,6 +186,18 @@ fn port_at_row(
     });
 }
 
+pub(crate) fn heads() -> String {
+    let names: Vec<&str> = HeadKind::names().collect();
+    format!("none, {}", names.join(", "))
+}
+
+pub(crate) fn head(text: &str) -> Option<Option<HeadKind>> {
+    match text {
+        "none" => Some(None),
+        _ => HeadKind::from_name(text).map(Some),
+    }
+}
+
 /// One `[[edge]]`. `None` when an end is missing or is not a name.
 pub(crate) fn edge(
     sink: &mut Sink,
@@ -193,7 +205,9 @@ pub(crate) fn edge(
     bad: &std::collections::BTreeSet<String>,
     budget: &mut usize,
 ) -> Option<EdgeDecl> {
-    table.known_keys(sink, &EDGE_KEYS, |_, _| None);
+    table.known_keys(sink, &EDGE_KEYS, |key, value| {
+        crate::foreign::Place::Edge.hint(key, value)
+    });
     let mut end = |key: &str, what: &str| {
         let field = table.require(sink, key, what)?;
         // A box whose id is not a name has been reported at its table.
@@ -228,14 +242,6 @@ pub(crate) fn edge(
                  from the middle in multiples of 0.125 (\"n:+12\")";
     let from_port = parsed(sink, table, "from_port", port, ports);
     let to_port = parsed(sink, table, "to_port", port, ports);
-    let heads = || {
-        let names: Vec<&str> = HeadKind::names().collect();
-        format!("none, {}", names.join(", "))
-    };
-    let head = |text: &str| match text {
-        "none" => Some(None),
-        _ => HeadKind::from_name(text).map(Some),
-    };
     let from_head = parsed(sink, table, "from_head", head, &heads());
     let to_head = parsed(sink, table, "to_head", head, &heads());
     let lanes = "above, below, left, right, row:<n> or column:<n> (n from 1)";

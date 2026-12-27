@@ -77,11 +77,20 @@ pub type Pipeline<'a> = dyn Fn(&[u8]) -> Ran + 'a;
 /// An error as two runs can compare it: its code and what it is about.
 type Key = (Code, Vec<String>);
 
+/// Two unknown keys on the same item (such as `source` and `target`) have independent fixes.
+fn subject_key(code: Code, subject: &Subject) -> Option<&str> {
+    if code == Code::S003 {
+        subject.path.as_deref()
+    } else {
+        subject.id.as_deref().or(subject.path.as_deref())
+    }
+}
+
 fn key(diagnostic: &Diagnostic) -> Key {
     let mut about: Vec<String> = diagnostic
         .subjects
         .iter()
-        .filter_map(|s| s.id.clone().or_else(|| s.path.clone()))
+        .filter_map(|s| subject_key(diagnostic.code(), s).map(str::to_owned))
         .collect();
     about.sort();
     about.dedup();
@@ -2092,7 +2101,7 @@ pub fn offer_for_source(
     suggestions(source, Some(file), pipeline, true, found);
 }
 
-/// The rewrites of a sequence's `steps` that the source proposes, each tried: one is offered
+/// The rewrites that the source proposes, each tried: one is offered
 /// when its finding is gone and it brought no other.
 pub fn offer_repairs(
     source: &str,
@@ -2116,7 +2125,7 @@ pub fn offer_repairs(
         let Some(diagnostic) = found.iter_mut().find(|d| {
             d.code() == repair.code
                 && d.subjects.first().is_some_and(|s| {
-                    s.id.as_deref() == Some(repair.id.as_str())
+                    subject_key(repair.code, s) == Some(repair.id.as_str())
                         && s.path.as_deref() == Some(repair.path.as_str())
                 })
         }) else {

@@ -11,6 +11,10 @@ on Linux x86_64 only.
   “Rain gauge”. Both `_` and `-` become spaces. `label = ""` still leaves the box without words,
   and tables and lifelines still use the id as written
   ([#404](https://github.com/tympan-dev/tympan/issues/404)).
+- For common keys from other diagram languages, S003 now says what to write instead and offers
+  a tried fix where possible. For example, `bidirectional = true` becomes `from_head = "triangle"`,
+  and `direction` is removed because the order in `areas` says it
+  ([#406](https://github.com/tympan-dev/tympan/issues/406)).
 
 ### Changed
 

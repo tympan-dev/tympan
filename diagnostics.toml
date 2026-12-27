@@ -17,7 +17,7 @@ description = "The file is not valid TOML. Correct the syntax at the reported li
 [S003]
 slug = "unknown-key"
 severity = "error"
-description = "A key or table that the format does not have. Remove it or correct its spelling; unknown keys are never ignored."
+description = "A key or table that the format does not have. Remove it or correct its spelling. For familiar keys from other diagram languages the message says what to write instead. Unknown keys are never ignored."
 
 [S004]
 slug = "wrong-type"

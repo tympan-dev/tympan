@@ -19,7 +19,7 @@ use crate::sink::{Sink, plural};
 pub struct Repair {
     /// The finding's code.
     pub code: Code,
-    /// The id of the finding's subject.
+    /// The id of the finding's subject, or its path for an unknown key.
     pub id: String,
     /// The path of the finding's subject, such as `sequence.steps`.
     pub path: String,
