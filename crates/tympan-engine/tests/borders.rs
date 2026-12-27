@@ -148,19 +148,34 @@ fn the_geometry_and_the_plan_give_the_border() {
 /// and clears it.
 #[test]
 fn a_round_corner_is_judged_under_the_border() {
-    let held = |border: &str| {
+    let held = |border: &str, want| {
         let source = format!(
             "[figure]\nalt = \"A crate of jars.\"\nareas = \"crate\"\n[box.crate]\nlabel = \"\"\n\
              areas = \"jar\"\npadding = 0\n{border}[box.jar]\nlabel = \"Quince\"\n\
              style = \"cylinder\"\n"
         );
-        drawn(&source, Want::ReportOnly).1
+        drawn(&source, want).1
     };
-    let (plain, thick) = (held(""), held("border = \"thick\"\n"));
+    let enlarged = |width| Want::Check {
+        width,
+        scale: 1,
+        upscale: true,
+        plan: false,
+    };
+    let border = "border = \"thick\"\n";
+    let (plain, thick) = (held("", enlarged(None)), held(border, enlarged(None)));
     let found = codes(&plain);
     assert_eq!(found.len(), 1, "{plain}");
     assert_eq!(found[0].0, "K009", "{plain}");
     assert_eq!(codes(&thick), [], "{thick}");
+    // A sound scene at 830 can still cross the corner on the natural grid.
+    let natural = held(border, Want::ReportOnly);
+    assert_eq!(natural["judged"][0]["width_px"], 164);
+    let found = codes(&natural);
+    assert_eq!(found.len(), 1, "{natural}");
+    assert_eq!(found[0].0, "X002");
+    assert!(found[0].1.contains("--width 184 --scale 1 --upscale"));
+    assert_eq!(codes(&held(border, enlarged(Some(184)))), []);
 }
 
 /// A participant of a sequence takes no border; it is refused by name.
