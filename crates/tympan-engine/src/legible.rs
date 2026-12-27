@@ -1,7 +1,5 @@
 //! How large the type is where a figure is shown: said of every file of a size in pixels, and
-//! judged against a floor when a size is asked for, on the command line or by
-//! `[figure.target]`'s `width_px`. A figure that states no width is not judged: at one unit to a
-//! pixel its type is the size the kit drew it.
+//! judged against a floor on the figure's page (830 pixels by default) and at a requested width.
 
 use std::collections::BTreeMap;
 
@@ -94,15 +92,21 @@ pub(crate) fn shown(figure: &Figure, placed: &Placed, snapped: &Drawing) -> Show
     }
 }
 
-/// Whether `diagnostic` is the screen page's own, G011 or W014 at its `width_px` or `min_px`.
+/// Whether `diagnostic` is the screen page's own, including the default page.
 pub(crate) fn of_page(diagnostic: &Diagnostic) -> bool {
     matches!(diagnostic.code(), Code::G011 | Code::W014)
         && diagnostic.subjects.first().is_some_and(|s| {
             matches!(
                 s.path.as_deref(),
-                Some("figure.target.width_px" | "figure.target.min_px")
+                Some("figure" | "figure.target.width_px" | "figure.target.min_px")
             )
         })
+}
+
+/// Only the implicit screen page gives a W014 on `figure` itself.
+pub(crate) fn default_page(diagnostic: &Diagnostic) -> bool {
+    diagnostic.code() == Code::W014
+        && diagnostic.subjects.first().and_then(|s| s.path.as_deref()) == Some("figure")
 }
 
 /// A candidate source laid out, and whether its type then holds with no error.
@@ -281,7 +285,7 @@ impl Small {
     pub(crate) fn said(&self, code: Code, thin: bool) -> Diagnostic {
         let what = match self.kind {
             TypeKind::Title => "the title",
-            TypeKind::Heading => "a container's heading",
+            TypeKind::Heading => "a heading or table key",
             TypeKind::Label => "a box's label",
             TypeKind::Note => "a note",
             TypeKind::Edge => "the label of a line",

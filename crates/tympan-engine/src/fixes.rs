@@ -23,9 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tympan_layout::ROUTING_LIMIT;
 use tympan_model::chart::{Chart, Kind as ChartKind};
-use tympan_model::diag::{
-    Class, Code, Diagnostic, Edit, EditOp, Fix, Severity, Size, Subject, Units,
-};
+use tympan_model::diag::{Class, Code, Diagnostic, Edit, EditOp, Fix, Severity, Size, Subject};
 use tympan_model::figure::{Figure, Grid, Lane, Port, PortAt, Side, TrackSpec};
 use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, Name};
@@ -1653,7 +1651,7 @@ fn wrap_title(edits: &[Edit]) -> String {
     format!("Set {}", parts.join(" and "))
 }
 
-/// Type too small for where the figure is shown, W005, W014 or G011, is tried with the widest
+/// Type too small for where the figure is shown, W014 or G011, is tried with the widest
 /// labels broken into lines. It comes after a fix that is there already, and `run`'s findings
 /// say whether this one is gone.
 pub(crate) fn offer_wrapped(
@@ -1661,11 +1659,9 @@ pub(crate) fn offer_wrapped(
     source: &str,
     pipeline: &Pipeline<'_>,
     labels: &dyn Fn() -> Vec<wrap::Label>,
-    widest: Units,
     found: &mut [Diagnostic],
 ) {
-    let open =
-        |d: &Diagnostic| too_small(d.code()) && d.fixes.len() < MAX_OFFERED && within(d, widest);
+    let open = |d: &Diagnostic| too_small(d.code()) && d.fixes.len() < MAX_OFFERED && within(d);
     if !found.iter().any(open) {
         return;
     }
@@ -1718,18 +1714,17 @@ pub(crate) fn offer_wrapped(
 
 /// Whether breaks could cure `diagnostic` at all. A label of one line with [`wrap::MORE`] breaks
 /// is no narrower than a part in one more than that of what it was, and nothing else of a canvas
-/// shrinks: a canvas that many times too wide stays too wide. `widest` is the widest canvas that
-/// would do where the diagnostic does not say.
-fn within(diagnostic: &Diagnostic, widest: Units) -> bool {
+/// shrinks: a canvas that many times too wide stays too wide.
+fn within(diagnostic: &Diagnostic) -> bool {
     let measured = |name| diagnostic.measurements.get(name).map(|u| i64::from(u.0));
-    let widest = measured("widest_canvas").unwrap_or(i64::from(widest.0));
+    let widest = measured("widest_canvas").unwrap_or(i64::MAX);
     let parts = i64::try_from(wrap::MORE).map_or(i64::MAX, |more| more.saturating_add(1));
     measured("canvas_width").is_none_or(|canvas| canvas <= widest.saturating_mul(parts))
 }
 
 /// Whether `code` says that type is too small for where the figure is shown.
 pub(crate) fn too_small(code: Code) -> bool {
-    matches!(code, Code::W005 | Code::W014 | Code::G011)
+    matches!(code, Code::W014 | Code::G011)
 }
 
 /// What a group's fixes go by besides its errors: each box as placed, and each label.

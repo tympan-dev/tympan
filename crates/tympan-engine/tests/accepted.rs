@@ -12,7 +12,7 @@ const ACCEPTED: [(&str, &str); 26] = [
     ("W002", include_str!("fixtures/accept/w002.toml")),
     ("W003", include_str!("fixtures/accept/w003.toml")),
     ("W004", include_str!("fixtures/accept/w004.toml")),
-    ("W005", include_str!("fixtures/accept/w005.toml")),
+    ("W014", include_str!("fixtures/accept/w014-default.toml")),
     ("W006", include_str!("fixtures/accept/w006.toml")),
     ("W007", include_str!("fixtures/accept/w007.toml")),
     ("W008", include_str!("fixtures/accept/w008.toml")),
@@ -230,7 +230,28 @@ fn an_exception_is_used_or_not_whatever_the_run_asks() {
     }
 }
 
-/// W005 is the figure's own and stays excused at a narrow width, where the W014 of the command
+#[test]
+fn a_retired_exception_is_migrated_only_when_the_replacement_applies() {
+    let old = include_str!("fixtures/accept/w005.toml");
+    let shorter = old.replace("A rather long name", "A");
+    for (source, expected) in [(old, vec!["W014"]), (shorter.as_str(), vec![])] {
+        let report = checked(source);
+        assert!(!report.ok(), "{report:?}");
+        let unused = report
+            .diagnostics()
+            .iter()
+            .find(|d| d.code().to_string() == "A001")
+            .unwrap();
+        assert_eq!(unused.fixes.len(), 1, "{unused:?}");
+        let fixed = apply(source, unused.fixes[0].edits()).unwrap();
+        assert!(!fixed.contains("W005"));
+        let after = checked(&fixed);
+        assert!(after.ok(), "{fixed}: {after:?}");
+        assert_eq!(excused(&after), expected);
+    }
+}
+
+/// The default page stays excused at a narrow width, where the W014 of the command
 /// line is given as always.
 #[test]
 fn a_width_asked_is_warned_of_beside_what_is_excused() {
@@ -242,7 +263,7 @@ fn a_width_asked_is_warned_of_beside_what_is_excused() {
             scale: 1,
         },
     );
-    assert_eq!(excused(&narrow), ["W005"]);
+    assert_eq!(excused(&narrow), ["W014"]);
     assert_eq!(codes(&narrow), ["W014"]);
     assert_eq!(narrow.counts().warning, 1);
 }
@@ -282,15 +303,13 @@ fn a_warning_of_the_runs_own_width_is_refused() {
     let screen = ACCEPTED[13]
         .1
         .replace("width_px = 300", "width_px = 300\nmin_px = 8");
-    let none = ACCEPTED[0].1.replace("code = \"W001\"", "code = \"W014\"");
-    let none = none.replace(
-        "\"flour>mixer\", \"water>oven\"",
-        "\"figure.target.width_px\"",
-    );
+    let none = ACCEPTED[4]
+        .1
+        .replace("[\"figure\"]", "[\"figure.target.width_px\"]");
+    assert_eq!(codes(&checked(&none)), ["A001", "W014"]);
     for (source, said) in [
         (line, "only the points a scatter chart hides"),
         (screen, "only the W014 of the figure's own"),
-        (none, "only the W014 of the figure's own"),
     ] {
         let found = checked(&source);
         assert_eq!(codes(&found), ["S015"], "{found:?}");

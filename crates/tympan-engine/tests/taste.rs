@@ -94,14 +94,35 @@ fn a_crossing_that_a_swap_removes_carries_it() {
 }
 
 #[test]
-fn a_row_too_wide_for_a_page_is_w005() {
+fn a_row_too_wide_for_a_page_is_w014() {
     let names: Vec<String> = (0..9).map(|n| format!("b{n}")).collect();
     let boxes: String = names
         .iter()
         .map(|n| format!("[box.{n}]\nlabel = \"A rather long name\"\n"))
         .collect();
     let source = format!("[figure]\nareas = \"{}\"\n{boxes}", names.join(" "));
-    assert_eq!(codes(&checked(&source)), ["W005"]);
+    assert_eq!(codes(&checked(&source)), ["W014"]);
+}
+
+#[test]
+fn headings_count_even_when_no_page_is_stated() {
+    let source = include_str!("fixtures/w014-heading.toml");
+    let outcome = checked(source);
+    assert_eq!(codes(&outcome), ["W014"]);
+    let message = &outcome.report.diagnostics()[0].message;
+    assert!(
+        message.contains("830 pixels wide") && message.contains("7.7 pixels high"),
+        "{message}"
+    );
+    assert!(message.contains("1290 units wide"), "{message}");
+    let at = |width| {
+        checked(&source.replace(
+            "[figure]",
+            &format!("[figure]\ntarget = {{ width_px = {width} }}"),
+        ))
+    };
+    assert_eq!(codes(&at(859)), ["W014"]);
+    assert!(codes(&at(860)).is_empty());
 }
 
 /// Fan-outs step aside to stay apart and are left alone; the dense figure's crossings stand.

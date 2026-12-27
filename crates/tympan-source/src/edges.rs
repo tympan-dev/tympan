@@ -613,12 +613,26 @@ pub(crate) fn allow(
     }) = code
     {
         let items = warning_subjects(sink, table, named, warning);
+        let reason = reason?;
+        // A named table's span is just its header. The migration of a retired exception
+        // may need to remove the whole table, including an array written on several lines.
+        let mut whole = table.span;
+        if warning == Code::W005 {
+            let end = table
+                .get("items")?
+                .node
+                .span
+                .end()
+                .max(reason.span.end())
+                .max(span.end());
+            whole = Span::new(whole.start(), whole.end().max(end));
+        }
         return Some(Allowed::Warning(WarningAllow {
             index: n,
-            span: table.span,
+            span: whole,
             code: Located::new(warning, span, path),
             items: items?,
-            reason: reason?,
+            reason,
         }));
     }
     // Which items a warning has is known by its code, and here there is none.

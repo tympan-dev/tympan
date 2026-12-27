@@ -685,10 +685,9 @@ fn any_arrows_are_drawn_or_refused_by_name() {
         }
         crossed += usize::from(said.iter().any(|d| d.starts_with("W001")));
         assert!(
-            said.iter()
-                .all(|d| ["G004", "G018", "W001", "W005", "W014", "W021"]
-                    .iter()
-                    .any(|c| d.starts_with(c))),
+            said.iter().all(|d| ["G004", "G018", "W001", "W014", "W021"]
+                .iter()
+                .any(|c| d.starts_with(c))),
             "{body}: {said:?}"
         );
     }

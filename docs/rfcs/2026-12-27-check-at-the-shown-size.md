@@ -2,7 +2,7 @@
 rfc: "2026-12-27-check-at-the-shown-size"
 title: "Check at the size it will be shown, in every theme"
 status: accepted
-implementation: not-started
+implementation: in-progress
 authors:
   - fable
   - gemini-carbon

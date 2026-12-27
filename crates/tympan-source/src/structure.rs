@@ -587,9 +587,9 @@ fn cannot_be_accepted(code: Code, target: Option<&Target>, scatter: bool) -> Opt
              column of pixels depend on the width the chart is drawn at",
         );
     }
-    if code == Code::W014 && screen.is_none_or(|s| s.min_px.is_some()) {
+    if code == Code::W014 && screen.is_some_and(|s| s.min_px.is_some()) {
         return Some(
-            "only the W014 of the figure's own `target.width_px`, stated without `min_px`, can be \
+            "only the W014 of the figure's own page (default or stated without `min_px`) can be \
              accepted: a width given on the command line is that run's own",
         );
     }

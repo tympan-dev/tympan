@@ -730,9 +730,25 @@ fn evaluated(
                 .collect()
         };
         allows::excuse_warnings(&figure, &mut found, &mut excused, elsewhere);
+        if let Ok(text) = std::str::from_utf8(source) {
+            let retry = |fixed: &[u8]| {
+                let after = parse(fixed).ok()?;
+                let result = judged(&after, &kit);
+                if result.found.iter().any(|d| d.severity() == Severity::Error) {
+                    return None;
+                }
+                Some((canvas_of(result.placed.as_ref()?), result.found))
+            };
+            allows::retired(&figure, text, &mut found, &retry);
+        }
     }
     let passed = passed && found.iter().all(|d| d.code() != Code::A001);
 
+    // The requested width replaces the default, not a page the author stated. Decide this
+    // after matching exceptions so an exception for the default never goes stale on export.
+    if asked_width(want).is_some() {
+        found.retain(|d| !legible::default_page(d));
+    }
     // Type too small for where the figure is shown, after what else was offered for it.
     let narrower = |asked: Option<i32>, found: &mut [Diagnostic]| {
         if !found.iter().any(|d| fixes::too_small(d.code())) {
@@ -744,12 +760,15 @@ fn evaluated(
         let pipeline = |text: &[u8]| match parse(text) {
             Ok(figure) => {
                 let judged = judged(&figure, &kit);
-                // What is said of a figure that passed: of a page of 1000, or of the width
-                // asked for.
-                let said = judged.placed.as_ref().and_then(|placed| match asked {
-                    Some(width) => legible::small(&figure, placed, width, kit.min_px)
-                        .map(|small| small.said(Code::W014, false)),
-                    None => taste::small_type(&figure, placed),
+                let said = asked.and_then(|width| {
+                    let placed = judged.placed.as_ref()?;
+                    let small = legible::small(
+                        &figure,
+                        placed,
+                        width.min(placed.drawing().width),
+                        kit.min_px,
+                    )?;
+                    Some(small.said(Code::W014, false))
                 });
                 let mut run = ran(judged);
                 run.found.extend(said);
@@ -758,8 +777,7 @@ fn evaluated(
             Err(found) => unplaced(found),
         };
         let labels = || wrap::labels(&figure, &kit, &fonts, text, None);
-        let widest = taste::widest_page(&figure, &placed);
-        fixes::offer_wrapped(&figure, text, &pipeline, &labels, widest, found);
+        fixes::offer_wrapped(&figure, text, &pipeline, &labels, found);
     };
     narrower(None, &mut found);
 
@@ -782,8 +800,6 @@ fn evaluated(
                     let width =
                         asked_width(want).and_then(|w| i32::try_from(w).ok()?.checked_mul(1024));
                     narrower(width, std::slice::from_mut(&mut warned));
-                    // What W005 says of a page of 1000 is now said of the width asked for.
-                    found.retain(|d| d.code() != Code::W005);
                     found.push(warned);
                 }
             }
@@ -1248,7 +1264,12 @@ fn narrow(
         return None;
     }
     let width = i32::try_from(u64::from(asked).saturating_mul(1024)).ok()?;
-    let small = legible::small(figure, placed, width, kit.min_px)?;
+    let small = legible::small(
+        figure,
+        placed,
+        width.min(placed.drawing().width),
+        kit.min_px,
+    )?;
     // Routes are meant to read as the stronger line.
     let thin = kit.edge.stroke > kit.plain.stroke
         && shown.is_some_and(|s| s.route_px.is_some() && s.route_px <= s.border_px);

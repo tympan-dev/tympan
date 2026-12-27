@@ -11,7 +11,7 @@ use tympan_layout::ROUTING_LIMIT;
 use tympan_model::diag::{Code, Diagnostic, Edit, Fix, Severity, Size, Units};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::{Align, Figure};
-use tympan_model::id::{ItemRef, Name, RowPart};
+use tympan_model::id::{ItemRef, Name};
 use tympan_model::kit::Kit;
 use tympan_model::placed::Placed;
 use tympan_model::span::Span;
@@ -22,10 +22,8 @@ use crate::fixes::{apply, assign};
 use crate::pipeline::{canvas_of, routes};
 use crate::{contrast, crossing, crowding, detour, gaps, legible};
 
-/// The width a page shows a figure at, and the least height in its pixels that the text of a
-/// label should keep there.
-const PAGE: i64 = 1000;
-const LEGIBLE: i64 = 10;
+/// A README column, in pixels before device scaling.
+pub(crate) const PAGE: u32 = 830;
 
 /// The most candidates laid out in looking for bends that need not be there. A figure whose
 /// routes are costly gets fewer, so that the search never costs more than one routing limit.
@@ -48,20 +46,8 @@ impl Tries<'_> {
     }
 }
 
-/// The size of the smallest text in sub-units; headings and the title only when `all`. A line
-/// counts at the size it is set in, as on a screen: its scripts are not counted.
-fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i32> {
-    let heading = |what: Option<&ItemRef>| {
-        let container = |name: &Name| {
-            figure
-                .box_named(name)
-                .is_some_and(|b| b.container.is_some())
-        };
-        matches!(
-            what,
-            Some(ItemRef::Figure | ItemRef::Row(_, _, RowPart::Keys))
-        ) || matches!(what, Some(ItemRef::BoxLabel(name)) if container(name))
-    };
+/// The smallest text in sub-units. Count a line at the size it is set in, not its scripts.
+fn smallest(placed: &Placed) -> Option<i32> {
     placed
         .drawing()
         .ops
@@ -70,8 +56,7 @@ fn smallest(figure: &Figure, placed: &Placed, all: bool) -> Option<i32> {
             let OpKind::Glyphs { line, .. } = &op.kind else {
                 return None;
             };
-            let counted = all || !heading(placed.items().get(op.item));
-            counted.then_some(line.em)
+            Some(line.em)
         })
         .min()
 }
@@ -94,7 +79,7 @@ fn tenths(numerator: i128, denominator: i128) -> String {
 /// worked out here.
 pub(crate) fn target(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
     let target = figure.target.as_ref()?.print.as_ref()?;
-    let em = smallest(figure, placed, true)?;
+    let em = smallest(placed)?;
     let (mm, min_pt) = (&target.width_mm, &target.min_pt);
     if print_size_holds(em, mm.value, min_pt.value, placed.drawing().width) {
         return None;
@@ -139,53 +124,25 @@ pub(crate) fn target(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
 /// The screen page of `[figure.target]`: G011 where the figure states its own `min_px`, else
 /// W014 against the kit's floor. A figure narrower than the page is shown at its own size.
 pub(crate) fn screen(figure: &Figure, kit: &Kit, placed: &Placed) -> Option<Diagnostic> {
-    let screen = figure.target.as_ref()?.screen.as_ref()?;
-    let width = screen.width_px.value.min(placed.drawing().width);
-    let (floor, code, subject) = match &screen.min_px {
-        Some(min) => (min.value, Code::G011, min),
-        None => (kit.min_px, Code::W014, &screen.width_px),
+    let screen = figure.target.as_ref().and_then(|t| t.screen.as_ref());
+    let width = screen.map_or(i32::try_from(PAGE).ok()?.checked_mul(1024)?, |s| {
+        s.width_px.value
+    });
+    let (floor, code, path, span) = match screen {
+        Some(s) => match &s.min_px {
+            Some(min) => (min.value, Code::G011, min.path.as_str(), min.span),
+            None => (
+                kit.min_px,
+                Code::W014,
+                s.width_px.path.as_str(),
+                s.width_px.span,
+            ),
+        },
+        None => (kit.min_px, Code::W014, "figure", Span::default()),
     };
+    let width = width.min(placed.drawing().width);
     let mut diagnostic = legible::small(figure, placed, width, floor)?.said(code, false);
-    diagnostic
-        .subjects
-        .push(figure.subject(None, &subject.path, subject.span));
-    Some(diagnostic)
-}
-
-/// The widest canvas on which `placed` would pass W005 with the type it has.
-pub(crate) fn widest_page(figure: &Figure, placed: &Placed) -> Units {
-    let em = i64::from(smallest(figure, placed, false).unwrap_or(0));
-    let widest = em.saturating_mul(PAGE).checked_div(LEGIBLE).unwrap_or(0);
-    Units(i32::try_from(widest).unwrap_or(i32::MAX))
-}
-
-/// W005: without a stated target, a canvas so wide that labels shown on a page are too small to
-/// read.
-pub(crate) fn small_type(figure: &Figure, placed: &Placed) -> Option<Diagnostic> {
-    if figure.target.is_some() {
-        return None;
-    }
-    let em = i64::from(smallest(figure, placed, false)?);
-    let canvas = i64::from(placed.drawing().width);
-    if em.saturating_mul(PAGE) >= canvas.saturating_mul(LEGIBLE) {
-        return None;
-    }
-    let message = format!(
-        "Shown {PAGE} pixels wide, the smallest label is {} pixels high, under {LEGIBLE}: the \
-         canvas is {} units wide. Stack boxes that stand side by side, or break long labels.",
-        tenths(
-            i128::from(em).saturating_mul(i128::from(PAGE)),
-            i128::from(canvas)
-        ),
-        number(placed.drawing().width),
-    );
-    let mut diagnostic = Diagnostic::new(Code::W005, message);
-    diagnostic
-        .subjects
-        .push(figure.subject(None, "figure", Span::new(0, 0)));
-    diagnostic
-        .measurements
-        .set("canvas_width", Units(placed.drawing().width));
+    diagnostic.subjects.push(figure.subject(None, path, span));
     Some(diagnostic)
 }
 
@@ -608,7 +565,6 @@ pub(crate) fn warnings(
     let mut found = crossings(figure, placed);
     let crossed = found.len();
     found.extend(long_arrows(figure, placed));
-    found.extend(small_type(figure, placed));
     found.extend(contrast::findings(figure, placed, theme));
     for other in ["light", "dark"].into_iter().filter(|&t| t != theme) {
         if let Some(placed) = themed(other) {
