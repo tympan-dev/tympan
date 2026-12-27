@@ -19,7 +19,7 @@ use tympan_model::span::Span;
 
 use crate::changes::crossed;
 use crate::findings::number;
-use crate::fixes::{apply, assign};
+use crate::fixes::{apply, assign, unassign};
 use crate::pipeline::{canvas_of, routes};
 use crate::{crossing, crowding, detour, gaps, legible, reading};
 
@@ -286,8 +286,80 @@ fn straighter(before: &Placed, after: &Placed, edge: usize) -> bool {
         && crossed(after).len() <= crossed(before).len()
 }
 
-/// W006: an edge that steps aside, though aligning or nudging one of its boxes would draw it
-/// straight and leave everything else no worse. Only a move that was tried is offered.
+/// Builds the TOML value and edits to set `align_with` on `decl` for `axis` (`"x"` or `"y"`),
+/// removing any conflicting `offset` or conflicting `align` on that axis.
+fn align_with_edits(
+    source: &str,
+    decl: &tympan_model::figure::BoxDecl,
+    x_target: Option<&Name>,
+    y_target: Option<&Name>,
+) -> Option<(String, Vec<Edit>)> {
+    let existing = decl.align_with.as_ref();
+    let final_x = x_target.or_else(|| existing.and_then(|a| a.x.as_ref()).map(|l| &l.value));
+    let final_y = y_target.or_else(|| existing.and_then(|a| a.y.as_ref()).map(|l| &l.value));
+    let mut parts = Vec::new();
+    if let Some(x) = final_x {
+        parts.push(format!("x = \"{}\"", x.as_str()));
+    }
+    if let Some(y) = final_y {
+        parts.push(format!("y = \"{}\"", y.as_str()));
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    let value = format!("{{ {} }}", parts.join(", "));
+    let name = decl.name.value.as_str();
+    let mut edits = Vec::new();
+    if let Some(off) = &decl.offset {
+        edits.push(unassign(source, &off.path, off.span)?);
+    }
+    if let Some(al) = &decl.align {
+        let written = source.get(al.span.start()..al.span.end()).unwrap_or("");
+        let scalar = !written.trim_start().starts_with('[');
+        let both_center = al.value.x == Align::Center && al.value.y == Align::Center;
+        let x_conflicts =
+            final_x.is_some() && (scalar || both_center || al.value.x != Align::Center);
+        let y_conflicts =
+            final_y.is_some() && (scalar || both_center || al.value.y != Align::Center);
+        if x_conflicts || y_conflicts {
+            let keep_x = if x_conflicts {
+                Align::Center
+            } else {
+                al.value.x
+            };
+            let keep_y = if y_conflicts {
+                Align::Center
+            } else {
+                al.value.y
+            };
+            if keep_x == Align::Center && keep_y == Align::Center {
+                edits.push(unassign(source, &al.path, al.span)?);
+            } else {
+                let replacement = format!("[\"{}\", \"{}\"]", word(keep_x), word(keep_y));
+                edits.push(assign(
+                    source,
+                    &al.path,
+                    Some(al.span),
+                    decl.label.span.end(),
+                    replacement,
+                )?);
+            }
+        }
+    }
+    let after = decl.label.span.end();
+    edits.push(assign(
+        source,
+        &format!("box.{name}.align_with"),
+        existing.map(|a| a.span),
+        after,
+        value.clone(),
+    )?);
+    Some((format!("align_with = {value}"), edits))
+}
+
+/// W006: an edge that steps aside, though aligning one of its boxes with `align_with` would draw
+/// it straight and leave everything else no worse. Only a move that was tried is offered, and
+/// never a pixel `offset`.
 fn needless_bends(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     let all = routes(placed);
@@ -330,63 +402,20 @@ fn needless_bends(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Ve
             .first()
             .zip(points.get(1))
             .is_some_and(|(a, b)| a.get(1) == b.get(1));
-        // How far the last corner is across from the first: what a nudge has to make up.
-        let step = points.first().zip(points.last()).and_then(|(a, b)| {
-            let axis = usize::from(level);
-            Some(b.get(axis)?.0.saturating_sub(a.get(axis)?.0))
-        });
-        let ends: [(&Name, i32); 2] = [(&edge.to.value, -1), (&edge.from.value, 1)];
-        let mut tried = |name: &Name, key: &str, stated: Option<Span>, value: String| {
+        let ends: [(&Name, &Name); 2] = [
+            (&edge.to.value, &edge.from.value),
+            (&edge.from.value, &edge.to.value),
+        ];
+        let fix = ends.into_iter().find_map(|(name, other)| {
             let decl = figure.box_named(name)?;
-            let edit = assign(
-                tries.source,
-                &format!("box.{}.{key}", name.as_str()),
-                stated,
-                decl.label.span.end(),
-                value.clone(),
-            )?;
-            let edits = vec![edit];
+            let (x_target, y_target) = if level {
+                (None, Some(other))
+            } else {
+                (Some(other), None)
+            };
+            let (what, edits) = align_with_edits(tries.source, decl, x_target, y_target)?;
             let after = tries.run(&edits)?;
-            let what = format!("{key} = {value}");
             straighter(placed, &after, n).then(|| (name.clone(), what, edits, canvas_of(&after)))
-        };
-        let aligned = ends.into_iter().find_map(|(name, _)| {
-            let stated = figure.box_named(name)?.align.as_ref();
-            let now = stated.map(|a| a.value).unwrap_or_default();
-            // Stretching a box is another look, not the same one without the step.
-            let tries = [Align::Center, Align::Start, Align::End];
-            tries.into_iter().find_map(|to| {
-                if to == if level { now.y } else { now.x } {
-                    return None;
-                }
-                // A box fills its column unless it is placed, and `stretch` says the same.
-                let across = if stated.is_some() {
-                    word(now.x)
-                } else {
-                    "stretch"
-                };
-                let value = if level {
-                    format!("[\"{across}\", \"{}\"]", word(to))
-                } else {
-                    format!("[\"{}\", \"{}\"]", word(to), word(now.y))
-                };
-                tried(name, "align", stated.map(|a| a.span), value)
-            })
-        });
-        // Where no alignment does it, a nudge by the height of the step may.
-        let fix = aligned.or_else(|| {
-            ends.into_iter().find_map(|(name, sign)| {
-                let by = step?.saturating_mul(sign);
-                if figure.box_named(name)?.offset.is_some() {
-                    return None;
-                }
-                let value = if level {
-                    format!("[0, {}]", number(by))
-                } else {
-                    format!("[{}, 0]", number(by))
-                };
-                tried(name, "offset", None, value)
-            })
         });
         let Some((name, what, edits, canvas)) = fix else {
             continue;
@@ -486,8 +515,9 @@ fn off_middle(figure: &Figure, placed: &Placed) -> Vec<Off> {
     routes(placed).iter().filter_map(off).collect()
 }
 
-/// W017: a straight line that meets one box in the middle and the other off it, though moving
-/// one of them brings both middles into line and leaves everything else no worse.
+/// W017: a straight line that meets one box in the middle and the other off it, though
+/// `align_with` brings both middles into line and leaves everything else no worse. Never emits a
+/// pixel `offset`.
 fn off_centre(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Diagnostic> {
     let mut found = Vec::new();
     let off = off_middle(figure, placed);
@@ -508,34 +538,26 @@ fn off_centre(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Di
         {
             continue;
         }
-        let ends = [(&edge.to.value, -1_i64), (&edge.from.value, 1)];
-        let fix = ends.into_iter().find_map(|(name, sign)| {
+        let ends = [
+            (&edge.to.value, &edge.from.value),
+            (&edge.from.value, &edge.to.value),
+        ];
+        let fix = ends.into_iter().find_map(|(name, other)| {
             let decl = figure.box_named(name)?;
-            let stated = decl.offset.as_ref();
-            let was = stated.map_or((0, 0), |o| (o.value.x, o.value.y));
-            let by = i32::try_from(apart.saturating_mul(sign)).ok()?;
-            let (x, y) = if level {
-                (was.0, was.1.saturating_add(by))
+            let (x_target, y_target) = if level {
+                (None, Some(other))
             } else {
-                (was.0.saturating_add(by), was.1)
+                (Some(other), None)
             };
-            let value = format!("[{}, {}]", number(x), number(y));
-            let edit = assign(
-                tries.source,
-                &format!("box.{}.offset", name.as_str()),
-                stated.map(|o| o.span),
-                decl.label.span.end(),
-                value.clone(),
-            )?;
-            let edits = vec![edit];
+            let (what, edits) = align_with_edits(tries.source, decl, x_target, y_target)?;
             let after = tries.run(&edits)?;
             let still = off_middle(figure, &after);
             let better = still.iter().all(|o| o.edge != n)
                 && still.len() < off.len()
                 && no_worse(placed, &after);
-            better.then(|| (name.clone(), value, edits, canvas_of(&after)))
+            better.then(|| (name.clone(), what, edits, canvas_of(&after)))
         });
-        let Some((name, value, edits, canvas)) = fix else {
+        let Some((name, what, edits, canvas)) = fix else {
             continue;
         };
         let item = ItemRef::Edge(n);
@@ -543,7 +565,7 @@ fn off_centre(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Di
             Code::W017,
             format!(
                 "'{}' runs straight between boxes whose middles are {} units apart, so it meets \
-                 one off its middle: offset = {value} on box '{}' brings them into line.",
+                 one off its middle: {what} on box '{}' brings them into line.",
                 figure.report_id(&item),
                 number(i32::try_from(apart.saturating_abs()).unwrap_or(i32::MAX)),
                 name.as_str()
@@ -553,7 +575,7 @@ fn off_centre(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Di
             .subjects
             .push(figure.subject(Some(&item), &figure.edge_path(n), edge.span));
         diagnostic.fixes.push(Fix::tried(
-            format!("Set offset = {value} on box '{}'", name.as_str()),
+            format!("Set {what} on box '{}'", name.as_str()),
             edits,
             0,
             Some(canvas),
@@ -563,18 +585,247 @@ fn off_centre(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Di
     found
 }
 
-/// Whether no edge of `after` bends more than it did, nothing crosses more and nothing is larger.
-pub(crate) fn no_worse(before: &Placed, after: &Placed) -> bool {
+/// Box centres `(cx, cy)` in sub-units from a placed scene.
+fn box_centres(placed: &Placed) -> BTreeMap<&Name, (i64, i64)> {
+    placed
+        .scene()
+        .items
+        .iter()
+        .zip(placed.items().iter())
+        .filter_map(|(item, what)| {
+            let ItemRef::Box(name) = what else {
+                return None;
+            };
+            let cx = i64::from(item.rect.x0).saturating_add(i64::from(item.rect.x1)) >> 1;
+            let cy = i64::from(item.rect.y0).saturating_add(i64::from(item.rect.y1)) >> 1;
+            Some((name, (cx, cy)))
+        })
+        .collect()
+}
+
+/// W027: a hand `offset` that is redundant (removing it keeps the layout straight) or
+/// replaceable by a symmetric `align_with` relation, with the rewrite as a tried fix.
+fn replaceable_offsets(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    let before_centres = box_centres(placed);
+    let before_off = off_middle(figure, placed);
+    let before_routes = routes(placed);
+    let is_off = |edge: usize| before_off.iter().any(|o| o.edge == edge);
+
+    for decl in &figure.boxes {
+        let Some(off) = &decl.offset else {
+            continue;
+        };
+        if decl.align_with.is_some() {
+            continue;
+        }
+        let name = &decl.name.value;
+        let (ox, oy) = (off.value.x, off.value.y);
+        let Some(&(bcx, bcy)) = before_centres.get(name) else {
+            continue;
+        };
+
+        // 1. Check whether removing `offset` outright keeps the arrangement at least as good.
+        if let Some(remove) = unassign(tries.source, &off.path, off.span) {
+            let edits = vec![remove];
+            if let Some(after) = tries.run(&edits) {
+                let after_off = off_middle(figure, &after);
+                let after_centres = box_centres(&after);
+                let same_place = after_centres.get(name).is_some_and(|&(acx, acy)| {
+                    acx.saturating_sub(bcx).saturating_abs() <= SEEN
+                        && acy.saturating_sub(bcy).saturating_abs() <= SEEN
+                });
+                let kept_straight = kept_straight_incident(
+                    figure,
+                    name,
+                    (ox != 0, oy != 0),
+                    &before_centres,
+                    &before_routes,
+                    &routes(&after),
+                    &is_off,
+                    &after_off,
+                );
+                let redundant = (ox == 0 && oy == 0) || same_place || kept_straight;
+                if redundant
+                    && routes_no_worse(placed, &after)
+                    && after_off.len() <= before_off.len()
+                {
+                    let item = ItemRef::Box(name.clone());
+                    let mut diagnostic = Diagnostic::new(
+                        Code::W027,
+                        format!(
+                            "The offset on box '{}' is redundant: removing it leaves the \
+                             arrangement as straight.",
+                            name.as_str()
+                        ),
+                    );
+                    diagnostic
+                        .subjects
+                        .push(figure.subject(Some(&item), &off.path, off.span));
+                    diagnostic.fixes.push(Fix::tried(
+                        format!("Remove offset on box '{}'", name.as_str()),
+                        edits,
+                        0,
+                        Some(canvas_of(&after)),
+                    ));
+                    found.push(diagnostic);
+                    continue;
+                }
+            }
+        }
+
+        // 2. Otherwise check whether `offset` aligns this box's centre with another box and can
+        //    be replaced by a symmetric `align_with`.
+        let aligned_partner = |want_x: bool| -> Option<&Name> {
+            let target = if want_x { bcx } else { bcy };
+            let matches = |other: &Name| {
+                let other_nudged = figure
+                    .box_named(other)
+                    .and_then(|b| b.offset.as_ref())
+                    .is_some_and(|o| {
+                        if want_x {
+                            o.value.x != 0
+                        } else {
+                            o.value.y != 0
+                        }
+                    });
+                other != name
+                    && !other_nudged
+                    && before_centres.get(other).is_some_and(|&(ocx, ocy)| {
+                        let coord = if want_x { ocx } else { ocy };
+                        coord.saturating_sub(target).saturating_abs() <= SEEN
+                    })
+            };
+            // Prefer a box directly joined by an edge.
+            figure
+                .edges
+                .iter()
+                .filter_map(|e| {
+                    if &e.from.value == name {
+                        Some(&e.to.value)
+                    } else if &e.to.value == name {
+                        Some(&e.from.value)
+                    } else {
+                        None
+                    }
+                })
+                .find(|other| matches(other))
+                .or_else(|| {
+                    figure
+                        .boxes
+                        .iter()
+                        .map(|b| &b.name.value)
+                        .find(|other| matches(other))
+                })
+        };
+        let x_target = (ox != 0).then(|| aligned_partner(true)).flatten();
+        let y_target = (oy != 0).then(|| aligned_partner(false)).flatten();
+        if (ox != 0 && x_target.is_none()) || (oy != 0 && y_target.is_none()) {
+            continue;
+        }
+        if x_target.is_none() && y_target.is_none() {
+            continue;
+        }
+        let Some((what, edits)) = align_with_edits(tries.source, decl, x_target, y_target) else {
+            continue;
+        };
+        let Some(after) = tries.run(&edits) else {
+            continue;
+        };
+        let after_off = off_middle(figure, &after);
+        if routes_no_worse(placed, &after) && after_off.len() <= before_off.len() {
+            let item = ItemRef::Box(name.clone());
+            let mut diagnostic = Diagnostic::new(
+                Code::W027,
+                format!(
+                    "The offset on box '{}' can be replaced by {what}, which stays aligned as \
+                     labels change.",
+                    name.as_str()
+                ),
+            );
+            diagnostic
+                .subjects
+                .push(figure.subject(Some(&item), &off.path, off.span));
+            diagnostic.fixes.push(Fix::tried(
+                format!("Replace offset with {what} on box '{}'", name.as_str()),
+                edits,
+                0,
+                Some(canvas_of(&after)),
+            ));
+            found.push(diagnostic);
+        }
+    }
+    found
+}
+
+/// Whether `name` had a straight, centred incident edge along the nudged axis before that is
+/// still straight and centred after removing `offset`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "compares incident straightness and centring before and after removing offset"
+)]
+fn kept_straight_incident(
+    figure: &Figure,
+    name: &Name,
+    (moved_x, moved_y): (bool, bool),
+    before_centres: &BTreeMap<&Name, (i64, i64)>,
+    before: &[(usize, Vec<[Units; 2]>)],
+    after: &[(usize, Vec<[Units; 2]>)],
+    before_is_off: &dyn Fn(usize) -> bool,
+    after_off: &[Off],
+) -> bool {
+    before.iter().any(|(edge_idx, pts)| {
+        let Some(edge) = figure.edges.get(*edge_idx) else {
+            return false;
+        };
+        if &edge.from.value != name && &edge.to.value != name {
+            return false;
+        }
+        let [[_, y0], [_, y1]] = pts.as_slice() else {
+            return false;
+        };
+        let level = y0 == y1;
+        let matches_axis = (level && moved_y) || (!level && moved_x);
+        if !matches_axis || before_is_off(*edge_idx) {
+            return false;
+        }
+        let centred_before = before_centres
+            .get(&edge.from.value)
+            .zip(before_centres.get(&edge.to.value))
+            .is_some_and(|(&(fx, fy), &(tx, ty))| {
+                let diff = if level {
+                    fy.saturating_sub(ty).saturating_abs()
+                } else {
+                    fx.saturating_sub(tx).saturating_abs()
+                };
+                diff <= SEEN
+            });
+        if !centred_before {
+            return false;
+        }
+        let still_straight = after
+            .iter()
+            .find(|(idx, _)| idx == edge_idx)
+            .is_some_and(|(_, p)| p.len() == 2);
+        still_straight && after_off.iter().all(|o| o.edge != *edge_idx)
+    })
+}
+
+/// Whether no edge of `after` bends more than it did and nothing crosses more.
+fn routes_no_worse(before: &Placed, after: &Placed) -> bool {
     let (was, is) = (bends(before), bends(after));
-    let (old, new): (Size, Size) = (canvas_of(before), canvas_of(after));
     is.len() == was.len()
         && is
             .iter()
             .zip(&was)
             .all(|(&(n, now), &(m, had))| n == m && now <= had)
-        && new.width.0 <= old.width.0
-        && new.height.0 <= old.height.0
         && crossed(after).len() <= crossed(before).len()
+}
+
+/// Whether no edge of `after` bends more than it did, nothing crosses more and nothing is larger.
+pub(crate) fn no_worse(before: &Placed, after: &Placed) -> bool {
+    let (old, new): (Size, Size) = (canvas_of(before), canvas_of(after));
+    routes_no_worse(before, after) && new.width.0 <= old.width.0 && new.height.0 <= old.height.0
 }
 
 /// The arrangement warnings of a figure that has no error.
@@ -607,6 +858,7 @@ pub(crate) fn warnings(
         found.extend(gaps::findings(figure, placed, &mut tries));
         // Last, so that it takes no trial from a warning that was given before it.
         found.extend(off_centre(figure, placed, &mut tries));
+        found.extend(replaceable_offsets(figure, placed, &mut tries));
         found.extend(crowding::findings(figure, placed, &mut tries));
         for warning in &mut found {
             warning

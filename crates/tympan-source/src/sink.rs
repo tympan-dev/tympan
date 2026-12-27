@@ -80,6 +80,11 @@ impl Sink {
         self.found.is_empty() && self.dropped == 0
     }
 
+    /// The 1-based line number where `span` starts.
+    pub(crate) fn line_of(&self, span: Span) -> usize {
+        self.lines.position(span.start()).line
+    }
+
     /// The diagnostics in source order.
     pub(crate) fn finish(mut self) -> Vec<Diagnostic> {
         self.found.sort_by_key(|(span, d)| (*span, d.code()));

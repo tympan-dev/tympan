@@ -232,7 +232,7 @@ fn first_fix_not_kept_and_second_kept() {
 }
 
 #[test]
-fn newsroom_18_drops_from_four_warnings_to_one_in_one_command() {
+fn newsroom_18_drops_warnings_in_one_command() {
     let path = root().join("docs/studies/critique-0.4.0/newsroom-18.toml");
     let bytes = fs::read(&path).unwrap();
     let data = Beside(path.parent().unwrap().to_owned());
@@ -240,8 +240,8 @@ fn newsroom_18_drops_from_four_warnings_to_one_in_one_command() {
     let before = run_with("newsroom-18.toml", &bytes, None, &data, &check_options());
     assert!(before.report.ok());
     assert_eq!(before.report.counts().error, 0);
-    // W014 plus two crossing warnings (W017 and W025 are resolved by #390).
-    assert_eq!(before.report.counts().warning, 3);
+    // W014 plus two crossing warnings (W017 and W025 are resolved by #390 and #391).
+    assert_eq!(before.report.counts().warning, 4);
 
     let fixed = fix(
         "newsroom-18.toml",

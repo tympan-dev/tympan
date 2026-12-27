@@ -101,7 +101,7 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
     let dir = scratch("schema-figure");
     let boxes = "zz = 1\n[figure]\nareas = \"g b\"\nzz = 1\ntarget = { zz = 1 }\n\
                  [box.g]\nlabel = \"G\"\nareas = \"a\"\nzz = 1\n[box.a]\nlabel = \"A\"\n\
-                 [box.b]\nlabel = \"B\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nzz = 1\n\
+                 [box.b]\nlabel = \"B\"\nalign_with = { zz = 1 }\n[[edge]]\nfrom = \"a\"\nto = \"b\"\nzz = 1\n\
                  [[key]]\nlabel = \"K\"\ncolor = \"blue\"\nzz = 1\n\
                  [[allow]]\nzz = 1\n";
     let chart = "[figure]\ntitle = \"T\"\nzz = 1\n[chart.c]\nkind = \"KIND\"\nzz = 1\n\
@@ -154,6 +154,10 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
         keys("/$defs/figure/properties/target")
     );
     assert_eq!(read_keys(&boxes, "box.g"), keys("/$defs/box"));
+    assert_eq!(
+        read_keys(&boxes, "box.b.align_with"),
+        keys("/$defs/box/properties/align_with")
+    );
     assert_eq!(read_keys(&boxes, "edge[0]"), keys("/$defs/edge"));
     assert_eq!(read_keys(&boxes, "key[0]"), keys("/$defs/key"));
     assert_eq!(
@@ -242,6 +246,7 @@ fn the_figure_schema_has_the_keys_the_reader_reads() {
             "/$defs/figure",
             "/$defs/figure/properties/target",
             "/$defs/box",
+            "/$defs/box/properties/align_with",
             "/$defs/edge",
             "/$defs/key",
             "/$defs/chart",

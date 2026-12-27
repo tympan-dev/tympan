@@ -8,7 +8,6 @@ archive archive  archive
 
 [box.people]
 label = "Astronomers"
-offset = [36, 11]
 note = "anywhere"
 color = "blue"
 
@@ -22,12 +21,10 @@ camera
 """
 [box.mast]
 label = "Weather mast"
-min_height = 68
 note = "cloud, wind, damp"
 color = "orange"
 [box.scope]
 label = "Telescope"
-min_height = 68
 color = "iris"
 [box.camera]
 label = "Camera"
@@ -35,24 +32,20 @@ color = "iris"
 
 [box.desk]
 label = "Night desk"
-offset = [0, 104]
-align = ["center", "start"]
+align = "center"
 areas = """
 requests scheduler
 """
 [box.requests]
 label = "Requests"
-min_height = 68
 shape = "queue"
 color = "blue"
 [box.scheduler]
 label = "Scheduler"
-min_height = 68
 note = "what can be seen now"
 color = "iris"
 [box.reducer]
 label = "Calibration"
-offset = [12, 0]
 color = "jade"
 
 [box.archive]
@@ -63,12 +56,10 @@ catalogue  reducer  frames
 """
 [box.frames]
 label = "Raw frames"
-offset = [168, 0]
 shape = "cylinder"
 color = "jade"
 [box.catalogue]
 label = "Star catalogue"
-offset = [-171, 0]
 shape = "cylinder"
 color = "jade"
 

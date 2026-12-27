@@ -2,7 +2,7 @@
 rfc: "2026-12-27-alignment-by-relation"
 title: "Global constraint-based placement and symmetric alignment across containers"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - fable
   - gemini-carbon

@@ -42,7 +42,7 @@ to = "shelf"
 
 ```console
 $ tympan check lanes.toml --format text
-lanes.toml: ok, 0 error(s), 0 warning(s), canvas 526 x 527
+lanes.toml: ok, 0 error(s), 0 warning(s), canvas 542 x 527
 contrast, light: text on a fill Lc 84.5 at the least ('van.label'; needs Lc 70), text on the paper Lc 103.3 ('figure.title'; needs Lc 45), lines Lc 56.3 ('van'; needs Lc 30)
 contrast, dark: text on a fill Lc 76.4 at the least ('bakery.label'; needs Lc 70), text on the paper Lc 96.1 ('figure.title'; needs Lc 45), lines Lc 40.3 ('load'; needs Lc 30)
 reading:

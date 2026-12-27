@@ -247,7 +247,7 @@ fn a_fix_for_a_narrow_box_leaves_its_default_label_alone() {
 }
 
 #[test]
-fn a_tried_offset_goes_after_the_header_of_an_empty_box() {
+fn a_tried_align_with_goes_after_the_header_of_an_empty_box() {
     let source = "[figure]\nareas = 'camera frames'\n[box.camera]\noffset = [0, 10]\n\
                   [box.frames] # keep\n[[edge]]\nfrom = 'camera'\nto = 'frames'\n";
     let report = check(source);
@@ -256,9 +256,25 @@ fn a_tried_offset_goes_after_the_header_of_an_empty_box() {
     let changed = keeps_its_promise(source, warning, &warning.fixes[0]);
     assert_eq!(
         changed,
-        source.replace("# keep", "# keep\noffset = [0, 10]")
+        source.replace("offset = [0, 10]", "align_with = { y = \"frames\" }")
     );
     assert!(check(&changed).diagnostics().is_empty());
+
+    // Inserting align_with into an empty box table keeps its trailing comment on the header line.
+    let empty_box = "[figure]\nareas = 'camera frames tall'\n\
+                     [box.tall]\nlabel = \"One\\nTwo\\nThree\\nFour\\nFive\"\n\
+                     [box.camera]\nalign = ['center', 'start']\n\
+                     [box.frames] # keep\nalign = ['center', 'end']\n\
+                     [[edge]]\nfrom = 'camera'\nto = 'frames'\n";
+    let report2 = check(empty_box);
+    let w006 = report2
+        .diagnostics()
+        .iter()
+        .find(|d| d.code().to_string() == "W006")
+        .expect("W006");
+    let changed2 = keeps_its_promise(empty_box, w006, &w006.fixes[0]);
+    assert!(changed2.contains("[box.frames] # keep\n"), "{changed2}");
+    assert!(changed2.contains("align_with = { y ="), "{changed2}");
 }
 
 #[test]

@@ -7,8 +7,8 @@ use tympan_model::outline::BoxShape;
 use toml::de::DeValue;
 use tympan_model::diag::Code;
 use tympan_model::figure::{
-    Align, Alignment, BoxDecl, BoxRole, Container, EdgeColor, Grid, Heading, PrintTarget,
-    ScreenTarget, Target, TrackSpec,
+    Align, AlignWith, Alignment, BoxDecl, BoxRole, Container, EdgeColor, Grid, Heading,
+    PrintTarget, ScreenTarget, Target, TrackSpec,
 };
 use tympan_model::geom::{Insets, Point};
 use tympan_model::id::Name;
@@ -39,7 +39,7 @@ const FIGURE_KEYS: [&str; 8] = [
     "edge_color",
     "wrap",
 ];
-const BOX_KEYS: [&str; 19] = [
+const BOX_KEYS: [&str; 20] = [
     "label",
     "table",
     "note",
@@ -55,6 +55,7 @@ const BOX_KEYS: [&str; 19] = [
     "min_width",
     "min_height",
     "align",
+    "align_with",
     "offset",
     "reveal",
     "wrap",
@@ -352,6 +353,89 @@ fn box_role(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<BoxRole>> 
     Some(Located::new(value, field.node.span, field.path))
 }
 
+fn align_with(sink: &mut Sink, table: &Table<'_, '_>, decl: &BoxDecl) -> Option<AlignWith> {
+    let field = table.get("align_with")?;
+    let Some(raw) = field.node.value.as_table() else {
+        table.wrong_type(sink, &field, "a table { x = \"id\", y = \"id\" }");
+        return None;
+    };
+    let inner = Table::new(raw, field.path.clone(), table.id.clone(), field.node.span);
+    inner.known_keys(sink, &["x", "y"], |_, _| None);
+    let x = inner.optional_name(sink, "x");
+    let y = inner.optional_name(sink, "y");
+    if x.is_none() && y.is_none() && inner.get("x").is_none() && inner.get("y").is_none() {
+        table.error(sink, Code::S013, &field, || {
+            format!("{} must name at least one of `x` or `y`.", field.path)
+        });
+        return None;
+    }
+    let self_name = &decl.name.value;
+    for (axis, target) in [("x", &x), ("y", &y)] {
+        if let Some(target) = target
+            && target.value == *self_name
+        {
+            sink.error(
+                Code::S013,
+                table.id.as_deref(),
+                Some(&target.path),
+                target.span,
+                || {
+                    format!(
+                        "{} cannot align {} with itself on the {axis} axis.",
+                        target.path,
+                        quote(self_name.as_str())
+                    )
+                },
+            );
+        }
+    }
+    if let Some(offset) = &decl.offset {
+        let line = sink.line_of(offset.span);
+        table.error(sink, Code::S013, &field, || {
+            format!(
+                "{} does not go with `offset` (line {line}): remove `offset` or `align_with`.",
+                field.path
+            )
+        });
+    }
+    if let Some(align_loc) = &decl.align {
+        let scalar = table
+            .get("align")
+            .is_some_and(|f| f.node.value.as_array().is_none());
+        let both_center = align_loc.value.x == Align::Center && align_loc.value.y == Align::Center;
+        let line = sink.line_of(align_loc.span);
+        for (axis, target, align_axis) in
+            [("x", &x, align_loc.value.x), ("y", &y, align_loc.value.y)]
+        {
+            if let Some(target) = target
+                && (scalar || both_center || align_axis != Align::Center)
+            {
+                sink.error(
+                    Code::S013,
+                    table.id.as_deref(),
+                    Some(&target.path),
+                    target.span,
+                    || {
+                        format!(
+                            "{} conflicts with `align` on the {axis} axis (line {line}): remove \
+                             `align` on that axis or remove `{}`.",
+                            target.path, target.path
+                        )
+                    },
+                );
+            }
+        }
+    }
+    if x.is_none() && y.is_none() {
+        return None;
+    }
+    Some(AlignWith {
+        span: field.node.span,
+        x,
+        y,
+    })
+}
+
 fn heading(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<Heading>> {
     let field = table.get("heading")?;
     let words = [
@@ -491,6 +575,7 @@ pub(crate) fn declared(
     }
     decl.align = alignment(sink, table);
     decl.offset = located_point(sink, table, "offset");
+    decl.align_with = align_with(sink, table, &decl);
     decl.reveal = table.reveal(sink);
     decl.wrap = table.boolean(sink, "wrap");
 

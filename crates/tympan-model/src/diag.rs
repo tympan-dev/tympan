@@ -243,6 +243,7 @@ codes! {
     W024 = Taste 24 "A leaf box has no edge joining it or any container around it.";
     W025 = Taste 25 "A side of a box is crowded by its line ends.";
     W026 = Taste 26 "Faint line.";
+    W027 = Taste 27 "A hand offset is redundant or replaceable by align_with.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -330,6 +331,7 @@ impl Code {
             24 => (1, "the box with no edges"),
             25 => (1, "the box side, such as `hub.s`"),
             26 => (1, "the box, edge or line that is faint"),
+            27 => (1, "the box with a replaceable offset"),
             _ => return None,
         })
     }

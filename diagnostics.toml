@@ -422,7 +422,7 @@ description = "Retired: this warned of a label under 10 pixels on a page of 1000
 [W006]
 slug = "needless-bend"
 severity = "warning"
-description = "An edge steps aside although aligning or nudging one of its boxes would draw it straight. The fix offered was tried."
+description = "An edge steps aside although aligning one of its boxes with align_with would draw it straight. The fix offered was tried."
 
 [W008]
 slug = "series-alike"
@@ -472,7 +472,7 @@ description = "Every x of a line chart is a whole number, rising, that is a time
 [W017]
 slug = "off-centre-line"
 severity = "warning"
-description = "A straight line between two boxes meets one of them in the middle and the other off it, because their middles are a few units apart, which reads as a mistake. The offset the message gives brings them into line; it is offered as a fix only when it was tried and left no edge with more bends, the canvas no larger and no more crossings."
+description = "A straight line between two boxes meets one of them in the middle and the other off it, because their middles are a few units apart, which reads as a mistake. Setting align_with brings them into line; it is offered as a fix only when it was tried and left no edge with more bends, the canvas no larger and no more crossings."
 
 [W018]
 slug = "crowded-words"
@@ -519,3 +519,8 @@ description = "A side of a box is crowded: two line ends lie closer than 12 unit
 slug = "faint-line"
 severity = "warning"
 description = "A border, route or chart line has too little contrast against what is painted behind it in the named theme. All kit themes are checked. Choose another colour role or change the line colour of that theme."
+
+[W027]
+slug = "replaceable-offset"
+severity = "warning"
+description = "A hand offset on a box is redundant because automatic alignment already places it, or can be replaced by a symmetric align_with relation that survives edits. Remove the offset or use align_with."

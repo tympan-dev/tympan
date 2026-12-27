@@ -50,7 +50,6 @@ pub use types::ROUTING_LIMIT;
 
 pub(crate) use choose::place;
 pub(crate) use types::count;
-pub(crate) use ways::own_area;
 
 #[cfg(test)]
 mod tests {

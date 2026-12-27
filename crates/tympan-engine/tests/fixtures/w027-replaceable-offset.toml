@@ -1,0 +1,32 @@
+[figure]
+areas = """
+yard
+shed
+"""
+
+[box.yard]
+label = "Bee yard"
+heading = "nw"
+areas = "hives frames"
+
+[box.shed]
+label = "Honey shed"
+heading = "nw"
+areas = "jars spinner"
+
+[box.hives]
+label = "Hives"
+
+[box.frames]
+label = "Full frames"
+
+[box.jars]
+label = "Jars on the shelf"
+
+[box.spinner]
+label = "Spinner"
+offset = [0, 0]
+
+[[edge]]
+from = "frames"
+to = "spinner"

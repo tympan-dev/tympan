@@ -424,7 +424,11 @@ impl<'m> Around<'m> {
                 .copied()
                 .chain([sides_of(self.own.0), sides_of(self.own.1)])
                 .map(|r| grown(r, self.clear))
-                .chain(self.headings.iter().map(|&h| grown(sides_of(h), 4 * 1024)))
+                .chain(
+                    self.headings
+                        .iter()
+                        .map(|&h| grown(sides_of(h), self.near.max(4 * 1024))),
+                )
                 .chain(self.title)
                 .chain(self.heads.iter().copied())
                 .collect(),

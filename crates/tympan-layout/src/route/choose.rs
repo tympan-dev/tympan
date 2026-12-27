@@ -20,9 +20,8 @@ use crate::fork::{self, Fork};
 use crate::grid::Demand;
 use crate::of_file;
 use crate::place::{Arrangement, Measured};
-use crate::ports::{side_key, sideways};
+use crate::ports::sideways;
 use crate::scene::{self, Out};
-use crate::settle;
 
 use super::assign::{crowding_faults, rebalance_candidates, side_fanouts, total_bends};
 use super::coords::geometry;
@@ -322,8 +321,7 @@ fn choose(
     // Each way of choosing is tried with room and care for labels (air beside upright ones, the
     // padding kept, one side for the three of a line) and, where the checker refuses that,
     // without: none of these refuses a figure.
-    let mut kind = Kind::default();
-    let mut placed = place_as(measured, forks, apart, kind, None, work);
+    let mut placed = place_as(measured, forks, apart, Kind::default(), work);
     let labelled = measured
         .figure
         .edges
@@ -338,25 +336,14 @@ fn choose(
             if other == Kind::default() || (tight && !labelled) {
                 continue;
             }
-            match place_as(measured, forks, apart, other, None, work) {
-                Ok(found) if passes(&found) => (placed, kind) = (Ok(found), other),
-                _ => {}
+            if let Ok(found) = place_as(measured, forks, apart, other, work)
+                && passes(&found)
+            {
+                placed = Ok(found);
             }
         }
     }
-    if *work > ROUTING_LIMIT {
-        return placed;
-    }
-    // Gaps pinned at the sizes of a figure whose boxes stand level may only fit that figure:
-    // it is tried whether or not the other passes.
-    let first = placed.as_ref().ok().filter(|p| passes(p));
-    let mut moved = false;
-    match place_as(measured, forks, apart, kind, Some(&mut moved), work) {
-        Ok(level) if moved && passes(&level) && first.is_none_or(|f| no_worse(&level, f)) => {
-            Ok(level)
-        }
-        _ => placed,
-    }
+    placed
 }
 
 /// How the ways of a figure are chosen.
@@ -370,16 +357,9 @@ struct Kind {
     tight: bool,
 }
 
-/// Whether `a` has no more crossings than `b`, and no more legs.
-fn no_worse(a: &Placed, b: &Placed) -> bool {
-    let (crossings, legs) = shape_of(a);
-    let (most, longest) = shape_of(b);
-    crossings <= most && legs <= longest
-}
-
 /// A line that was to run straight between two boxes which are level no longer, one well
 /// above the other, turns once instead: it leaves sideways and enters from below or above.
-fn turn_up(arrangement: &Arrangement, plans: &mut [Plan<'_>]) {
+fn turn_up(baseline: &Arrangement, arrangement: &Arrangement, plans: &mut [Plan<'_>]) {
     // A row takes no line from above or below.
     for plan in plans.iter_mut().filter(|plan| plan.rows[1].is_none()) {
         let straight = plan
@@ -387,6 +367,11 @@ fn turn_up(arrangement: &Arrangement, plans: &mut [Plan<'_>]) {
             .iter()
             .find(|w| w.shape == Shape::Straight && sideways(w.leave));
         let Some(&way) = straight else { continue };
+        let was_from = frame(baseline, &plan.decl.from.value);
+        let was_to = frame(baseline, &plan.decl.to.value);
+        if was_to.y1 < was_from.y0 || was_to.y0 > was_from.y1 {
+            continue;
+        }
         let from = frame(arrangement, &plan.decl.from.value);
         let to = frame(arrangement, &plan.decl.to.value);
         let enter = if to.y1 < from.y0 {
@@ -443,7 +428,6 @@ fn place_as(
     forks: &[Fork],
     apart: &BTreeSet<usize>,
     Kind { plain, hugs, tight }: Kind,
-    level: Option<&mut bool>,
     work: &mut u64,
 ) -> Result<Placed, Vec<Diagnostic>> {
     let mut plans = plans(measured, plain, forks, apart)?;
@@ -451,32 +435,10 @@ fn place_as(
         plan.hugs = hugs;
         plan.tight = tight;
     }
-    // The boxes a straight level line could join, and whether any box is to move for it.
-    let level_lines: Vec<settle::Joined<'_>> = plans
-        .iter()
-        .filter_map(|plan| {
-            let way = plan
-                .ways
-                .iter()
-                .find(|w| w.shape == Shape::Straight && sideways(w.leave))?;
-            Some([
-                (&plan.decl.from.value, side_key(way.leave), plan.rows[0]),
-                (&plan.decl.to.value, side_key(way.enter), plan.rows[1]),
-            ])
-        })
-        .collect();
-    let mut moved = false;
-    let settles = level.is_some();
     let arrange = |demand: &Demand, held| measured.arrange(demand, held);
-    let mut least = Demand::default();
-    if settles {
-        let (natural, _) = measured.arrange_grown(&least, false)?;
-        least = settle::room(measured, &natural, &level_lines);
-        let (mut arrangement, _) = measured.arrange_grown(&least, false)?;
-        if settle::settle(measured, &mut arrangement, &level_lines) {
-            turn_up(&arrangement, &mut plans);
-        }
-    }
+    let least = Demand::default();
+    let (baseline, initial, _) = measured.arrange_pair(&least, false)?;
+    turn_up(&baseline, &initial, &mut plans);
     let mut lost = Vec::new();
     // The ways are chosen, and the gaps and box sizes settled, with no box nudged; then the
     // offsets are applied with those sizes held, so that a nudge moves nothing it does not
@@ -486,10 +448,7 @@ fn place_as(
     // plan moves only forward until the offsets are applied, which happens once.
     loop {
         let (arrangement, found, demand, short) = if let Some(demand) = &held {
-            let mut arrangement = arrange(demand, true)?;
-            if settles {
-                moved |= settle::settle(measured, &mut arrangement, &level_lines);
-            }
+            let arrangement = arrange(demand, true)?;
             steer(measured, &arrangement, &mut plans, true)?;
             let found = geometry(measured, &arrangement, &plans, work);
             (arrangement, found, demand.clone(), Vec::new())
@@ -501,10 +460,7 @@ fn place_as(
                 // are judged at the size they ask for all the same: a way that is then given
                 // up takes its demand with it, and the pinned size is refused only if the ways
                 // that stay need more.
-                let (mut arrangement, short) = measured.arrange_grown(&demand, false)?;
-                if settles {
-                    moved |= settle::settle(measured, &mut arrangement, &level_lines);
-                }
+                let (arrangement, short) = measured.arrange_grown(&demand, false)?;
                 steer(measured, &arrangement, &mut plans, false)?;
                 let found = geometry(measured, &arrangement, &plans, work);
                 let mut more = demand.clone();
@@ -684,22 +640,16 @@ fn place_as(
                     &best_found,
                     &routed,
                 )?;
-                if !nudged(measured) && held.is_none() && (!settles || moved) && passes(&best) {
+                if !nudged(measured) && held.is_none() && passes(&best) {
                     rebalance(
                         measured,
                         &least,
-                        settles,
-                        &level_lines,
-                        &mut moved,
                         &mut plans,
                         &mut best_arr,
                         &mut best_found,
                         &mut best,
                         work,
                     );
-                }
-                if let Some(level) = level {
-                    *level = moved;
                 }
                 return Ok(best);
             }
@@ -758,16 +708,9 @@ fn finish_placed(
 /// Runs a bounded local side-rebalancing pass when a flat side mixes directions or crowds `>= 3`
 /// ends beside an open neighbour side, accepting only checker-clean moves that do not add
 /// crossings or bends and strictly reduce crowding faults or bends.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "rebalance updates the settled routing state in place without duplicating it"
-)]
 fn rebalance(
     measured: &Measured<'_>,
     least: &Demand,
-    settles: bool,
-    level_lines: &[settle::Joined<'_>],
-    moved: &mut bool,
     plans: &mut [Plan<'_>],
     best_arr: &mut Arrangement,
     best_found: &mut Geometry,
@@ -821,17 +764,9 @@ fn rebalance(
             } else {
                 cur_bends.saturating_add(1)
             };
-            let trial = try_plans(
-                measured,
-                least,
-                settles,
-                level_lines,
-                plans,
-                max_bends,
-                work,
-            );
+            let trial = try_plans(measured, least, plans, max_bends, work);
             let mut keep = false;
-            if let Some((mut arr, geom, trial_placed, trial_moved)) = trial
+            if let Some((mut arr, geom, trial_placed)) = trial
                 && passes(&trial_placed)
             {
                 let new_bends = total_bends(&geom.points);
@@ -841,7 +776,6 @@ fn rebalance(
                     *best_arr = arr;
                     *best_found = geom;
                     *best = trial_placed;
-                    *moved |= trial_moved;
                     cur_faults = new_faults;
                     cur_bends = new_bends;
                     cur_crossings = new_crossings;
@@ -870,22 +804,16 @@ fn rebalance(
 fn try_plans(
     measured: &Measured<'_>,
     least: &Demand,
-    settles: bool,
-    level_lines: &[settle::Joined<'_>],
     plans: &mut [Plan<'_>],
     max_bends: usize,
     work: &mut u64,
-) -> Option<(Arrangement, Geometry, Placed, bool)> {
+) -> Option<(Arrangement, Geometry, Placed)> {
     let mut demand = least.clone();
     let mut round = 0_usize;
-    let mut moved = false;
     let (mut arrangement, found) = loop {
-        let (mut arrangement, short) = measured.arrange_grown(&demand, false).ok()?;
+        let (arrangement, short) = measured.arrange_grown(&demand, false).ok()?;
         if !short.is_empty() {
             return None;
-        }
-        if settles {
-            moved |= settle::settle(measured, &mut arrangement, level_lines);
         }
         steer(measured, &arrangement, plans, false).ok()?;
         let found = geometry(measured, &arrangement, plans, work);
@@ -933,7 +861,7 @@ fn try_plans(
         &routed,
     )
     .ok()?;
-    Some((arrangement, found, placed, moved))
+    Some((arrangement, found, placed))
 }
 
 /// Whether a route takes a lane the figure did not ask for and leaves the canvas: with the

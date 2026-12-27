@@ -7,6 +7,14 @@ on Linux x86_64 only.
 
 ### Added
 
+- `[box.<id>]` accepts `align_with = { x = "<id>", y = "<id>" }` to pin horizontal and/or vertical
+  centres symmetrically equal across containers (refusing unknown targets with `S012`,
+  self-alignment or conflict with `offset` or `align` on that axis with `S013`, and unsatisfiable
+  hard constraint chains with `G010`) ([#391](https://github.com/tympan-dev/tympan/issues/391),
+  [alignment by relation](docs/rfcs/2026-12-27-alignment-by-relation.md)).
+- New warning `W027` (`replaceable-offset`) flags a hand `offset` that is now redundant or
+  replaceable by `align_with`, offering the removal or `align_with` rewrite as a tried fix
+  ([#391](https://github.com/tympan-dev/tympan/issues/391)).
 - Editorial visual hierarchy, crossing cutouts, pure optical SVGs, and calm sequences
   ([#393](https://github.com/tympan-dev/tympan/issues/393),
   [the look](docs/rfcs/2026-12-27-the-look.md)):
@@ -81,6 +89,15 @@ on Linux x86_64 only.
 
 ### Changed
 
+- Box placement now runs a deterministic global 1D separation-constraint solver across all nested
+  containers on X and Y (retiring greedy `settle.rs` while leaving the Lean-proved `tympan-kernel`
+  untouched): cross-container straight edges, fork centring, sibling container row matching and
+  table row-to-row joins are solved simultaneously, straightening figures such as
+  `gallery/showcase/observatory.toml` (with all five `offset` and four `min_height` overrides
+  removed) and `gallery/showcase/bakery.toml` (`Delivery bicycle -> Quay café`) automatically.
+  Tried fixes for `W006` and `W017` now offer `align_with` rather than pixel `offset`s
+  ([#391](https://github.com/tympan-dev/tympan/issues/391),
+  [alignment by relation](docs/rfcs/2026-12-27-alignment-by-relation.md)).
 - Whole-side port assignment, paired reciprocals, heading-clear ports, and outer-arc self-loop
   labels ([#390](https://github.com/tympan-dev/tympan/issues/390),
   [ports per side](docs/rfcs/2026-12-27-ports-per-side.md)):

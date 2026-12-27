@@ -76,11 +76,11 @@ impl Sides {
         }
     }
 
-    fn across(self) -> i64 {
+    pub(crate) fn across(self) -> i64 {
         add(self.left, self.right)
     }
 
-    fn down(self) -> i64 {
+    pub(crate) fn down(self) -> i64 {
         add(self.top, self.bottom)
     }
 }
@@ -109,7 +109,7 @@ impl MeasuredBox<'_> {
     /// How far words without a box hang out of their cell at the side they are flush with, left
     /// and right: their side padding, so that the words and not the air round them line up with
     /// the boxes of the column. That air is still theirs: the checker judges the whole frame.
-    fn hang(&self) -> (i64, i64) {
+    pub(crate) fn hang(&self) -> (i64, i64) {
         if self.style.shape == BoxShape::Text {
             let padding = self.style.padding;
             (i64::from(padding.left), i64::from(padding.right))
@@ -119,7 +119,7 @@ impl MeasuredBox<'_> {
     }
 
     /// The symbol and caption side by side, a whole table, or an embedded chart's content rect.
-    fn head(&self) -> (i64, i64) {
+    pub(crate) fn head(&self) -> (i64, i64) {
         if let Some(content) = self.chart_content {
             return content;
         }
@@ -183,19 +183,31 @@ pub(crate) struct Measured<'a> {
 
 /// The size of a box before it is stretched to its cell.
 #[derive(Clone, Copy, Default)]
-struct Size {
-    width: i64,
-    height: i64,
+pub(crate) struct Size {
+    pub width: i64,
+    pub height: i64,
 }
 
-struct SizedGrid {
-    columns: Vec<Track>,
-    rows: Vec<Track>,
-    width: i64,
-    height: i64,
+pub(crate) struct SizedGrid {
+    pub columns: Vec<Track>,
+    pub rows: Vec<Track>,
+    pub width: i64,
+    pub height: i64,
     /// Between a container's border and its grid and heading; the figure's padding.
-    inset: Sides,
-    lanes: Sides,
+    pub inset: Sides,
+    pub lanes: Sides,
+    /// Hard minimum column gaps (pre-span widening, from kit/clearance/demand).
+    pub col_gaps_min: Vec<i64>,
+    /// Hard minimum row gaps (pre-span widening, from kit/clearance/demand).
+    pub row_gaps_min: Vec<i64>,
+    /// Whether each column gap is fixed by the author.
+    pub col_gap_fixed: Vec<bool>,
+    /// Whether each row gap is fixed by the author.
+    pub row_gap_fixed: Vec<bool>,
+    /// Fixed column sizes that did not misfit.
+    pub col_fixed: Vec<Option<i64>>,
+    /// Fixed row sizes that did not misfit.
+    pub row_fixed: Vec<Option<i64>>,
 }
 
 impl<'a> Measured<'a> {
@@ -336,6 +348,16 @@ impl<'a> Measured<'a> {
         demand: &Demand,
         nudged: bool,
     ) -> Result<(Arrangement, Vec<Diagnostic>), Vec<Diagnostic>> {
+        let (_, arrangement, found) = self.arrange_pair(demand, nudged)?;
+        Ok((arrangement, found))
+    }
+
+    /// Computes both the baseline (pre-global-alignment) and globally-aligned placements.
+    pub(crate) fn arrange_pair(
+        &self,
+        demand: &Demand,
+        nudged: bool,
+    ) -> Result<(Arrangement, Arrangement, Vec<Diagnostic>), Vec<Diagnostic>> {
         let mut found = Vec::new();
         let none = GridDemand::default();
         let mut sizes: BTreeMap<&Name, Size> = BTreeMap::new();
@@ -392,8 +414,9 @@ impl<'a> Measured<'a> {
             }
             sized.insert(container, done);
         }
-        let arrangement = self.place(&sizes, &sized, nudged)?;
-        Ok((arrangement, found))
+        let baseline = self.place_baseline(&sizes, &sized, false)?;
+        let arrangement = crate::global::place(self, demand, &sizes, &sized, &baseline, nudged)?;
+        Ok((baseline, arrangement, found))
     }
 
     /// A cloud keeps its proportion: what the author fixes or raises of one side takes the other
@@ -751,7 +774,7 @@ impl<'a> Measured<'a> {
     }
 
     /// The height a heading takes from its container, the gap under it included.
-    fn band(&self, b: &MeasuredBox<'_>, head_height: i64) -> i64 {
+    pub(crate) fn band(&self, b: &MeasuredBox<'_>, head_height: i64) -> i64 {
         // A symbol may fill the band to its last unit: a kit with little or no gap under a
         // heading still parts it from what the container holds.
         let least = if b.symbol.is_some() {
@@ -792,6 +815,8 @@ impl<'a> Measured<'a> {
             i64::from(spacing.row_gap).max(clearance),
             Some(&demand.row_gaps),
         );
+        let col_gaps_min = column_gaps.clone();
+        let row_gaps_min = row_gaps.clone();
         let extents = |across: bool| -> Vec<Extent> {
             let extent = |area: &Area| {
                 let size = sizes.get(&area.name)?;
@@ -819,7 +844,7 @@ impl<'a> Measured<'a> {
             }
             all
         };
-        let columns = self.tracks(
+        let (columns, col_misfit) = self.tracks(
             (container, "Column"),
             areas.columns(),
             grid.columns.as_deref(),
@@ -829,8 +854,9 @@ impl<'a> Measured<'a> {
             &[],
             found,
         );
+        let open_cols = open_gaps(areas.columns(), grid.column_gaps.as_deref());
         let open = open_gaps(areas.rows(), grid.row_gaps.as_deref());
-        let rows = self.tracks(
+        let (rows, row_misfit) = self.tracks(
             (container, "Row"),
             areas.rows(),
             grid.rows.as_deref(),
@@ -840,6 +866,21 @@ impl<'a> Measured<'a> {
             found,
         );
         let (columns, rows) = (columns?, rows?);
+        let active_fixed = |count: usize, specs: Option<&[Located<TrackSpec>]>, misfit: bool| {
+            (0..count)
+                .map(|i| {
+                    if misfit {
+                        return None;
+                    }
+                    match specs.and_then(|list| list.get(i))?.value {
+                        TrackSpec::Fixed(size) => Some(floor_whole(i64::from(size).max(0))),
+                        TrackSpec::Fit => None,
+                    }
+                })
+                .collect()
+        };
+        let col_fixed = active_fixed(areas.columns(), grid.columns.as_deref(), col_misfit);
+        let row_fixed = active_fixed(areas.rows(), grid.rows.as_deref(), row_misfit);
 
         let style = container
             .and_then(|name| self.boxes.get(name))
@@ -857,6 +898,12 @@ impl<'a> Measured<'a> {
             rows,
             inset: Sides::new(padding.unwrap_or_default(), style.map_or(0, |s| s.stroke)),
             lanes: Sides::new(demand.lanes, 0),
+            col_gaps_min,
+            row_gaps_min,
+            col_gap_fixed: open_cols.into_iter().map(|is_open| !is_open).collect(),
+            row_gap_fixed: open.into_iter().map(|is_open| !is_open).collect(),
+            col_fixed,
+            row_fixed,
         })
     }
 
@@ -876,17 +923,17 @@ impl<'a> Measured<'a> {
         gaps: &mut [i64],
         open: &[bool],
         found: &mut Vec<Diagnostic>,
-    ) -> Option<Vec<Track>> {
+    ) -> (Option<Vec<Track>>, bool) {
         let before = gaps.to_vec();
         let result = axis(count, specs, extents, gaps, open);
         let misfit = matches!(result, Err(AxisError::Misfit(..)));
         let tracks = self.fitted(container, axis_name, specs, result, found);
         if !misfit {
-            return tracks;
+            return (tracks, false);
         }
         gaps.copy_from_slice(&before);
         let result = axis(count, None, extents, gaps, open);
-        self.fitted(container, axis_name, None, result, found)
+        (self.fitted(container, axis_name, None, result, found), true)
     }
 
     /// What [`axis`] made of an axis, or `None` when the figure is too large. A misfit is
@@ -949,7 +996,7 @@ impl<'a> Measured<'a> {
         }
     }
 
-    fn place(
+    fn place_baseline(
         &self,
         sizes: &BTreeMap<&Name, Size>,
         sized: &BTreeMap<Option<&Name>, SizedGrid>,

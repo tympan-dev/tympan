@@ -24,6 +24,7 @@ use tympan_kernel::SUBUNITS_PER_UNIT;
 /// One whole scene unit in sub-units (`1024`).
 pub(crate) const WHOLE_UNIT: i64 = 1024;
 /// One even scene unit in sub-units (`2048`), keeping box centres on whole units.
+#[cfg(test)]
 pub(crate) const EVEN_UNIT: i64 = 2048;
 
 const _: () = assert!(SUBUNITS_PER_UNIT == 1024);
@@ -115,6 +116,7 @@ pub(crate) struct Solution {
 
 impl Solution {
     /// Position of `var` in sub-units.
+    #[cfg(test)]
     pub(crate) fn get(&self, var: Var) -> i64 {
         self.positions.get(var.0).copied().unwrap_or(0)
     }
@@ -231,6 +233,7 @@ impl Solution {
 
     /// Projects the solved positions onto even scene units (`2048` sub-units) while preserving
     /// every hard constraint.
+    #[cfg(test)]
     pub(crate) fn round_even(&self, solver: &Solver) -> Result<Vec<i64>, SolveError> {
         self.round_to(solver, EVEN_UNIT)
     }
@@ -259,6 +262,7 @@ impl Solver {
     }
 
     /// Number of variables registered so far.
+    #[cfg(test)]
     pub(crate) fn var_count(&self) -> usize {
         self.var_count
     }
@@ -899,7 +903,12 @@ impl ReducedSystem {
         let mut z_cur = z0;
         let mut forest = forest0;
         let mut feasible = false;
+        let mut seen_phase1: std::collections::BTreeSet<Vec<bool>> =
+            std::collections::BTreeSet::new();
         for _ in 0..warm_limit {
+            if !seen_phase1.insert(active.clone()) {
+                break;
+            }
             let mut violated: Vec<(usize, i128)> = Vec::new();
             for (idx, ineq) in self.ineqs.iter().enumerate() {
                 let zl = z_cur.get(ineq.left).copied().unwrap_or(0);
@@ -993,8 +1002,13 @@ impl ReducedSystem {
             .saturating_add(1)
             .saturating_mul(32);
         let mut last_split: Option<usize> = None;
+        let mut seen_phase2: std::collections::BTreeSet<Vec<bool>> =
+            std::collections::BTreeSet::new();
 
         for _ in 0..max_iters {
+            if !seen_phase2.insert(active.clone()) {
+                break;
+            }
             let z_star = self.solve_blocks(&forest);
 
             // Check if `z_star` is feasible for all inequalities; otherwise find exact blocking

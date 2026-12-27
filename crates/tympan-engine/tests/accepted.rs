@@ -7,7 +7,7 @@ use tympan_engine::fixes::apply;
 use tympan_engine::{Bare, KitFiles, Options, Report, Want, run};
 
 /// Each code with a figure whose one warning of that code is excused.
-const ACCEPTED: [(&str, &str); 31] = [
+const ACCEPTED: [(&str, &str); 32] = [
     ("W001", include_str!("fixtures/accept/w001.toml")),
     ("W002", include_str!("fixtures/accept/w002.toml")),
     ("W003", include_str!("fixtures/accept/w003.toml")),
@@ -39,6 +39,7 @@ const ACCEPTED: [(&str, &str); 31] = [
     ("W024", include_str!("fixtures/accept/w024.toml")),
     ("W025", include_str!("fixtures/accept/w025.toml")),
     ("W026", include_str!("fixtures/accept/w026.toml")),
+    ("W027", include_str!("fixtures/accept/w027.toml")),
 ];
 
 /// The kit `w002.toml` names: the built-in one with a text too faint in its dark theme.

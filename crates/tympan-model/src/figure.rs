@@ -280,6 +280,19 @@ pub enum BoxRole {
     Quiet,
 }
 
+/// Symmetric alignment with another box on one or both axes ([alignment-by-relation RFC]).
+///
+/// [alignment-by-relation RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-alignment-by-relation.md
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct AlignWith {
+    /// Span of the `align_with` value itself.
+    pub span: Span,
+    /// Box whose horizontal centre equals this box's horizontal centre.
+    pub x: Option<Located<Name>>,
+    /// Box whose vertical centre equals this box's vertical centre.
+    pub y: Option<Located<Name>>,
+}
+
 /// One `[box.<id>]` table ([source and kit RFC, "Rules of the format" and "Overrides"]).
 ///
 /// [source and kit RFC, "Rules of the format" and "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#rules-of-the-format
@@ -319,6 +332,8 @@ pub struct BoxDecl {
     pub min_height: Option<Located<i32>>,
     /// Place within a larger cell.
     pub align: Option<Located<Alignment>>,
+    /// Symmetric alignment with another box's centre on x and/or y.
+    pub align_with: Option<AlignWith>,
     /// Displacement from the aligned position.
     pub offset: Option<Located<Point>>,
     /// The first frame the box is in, as written.
@@ -351,6 +366,7 @@ impl BoxDecl {
             min_width: None,
             min_height: None,
             align: None,
+            align_with: None,
             offset: None,
             reveal: None,
             wrap: None,
@@ -838,6 +854,8 @@ pub enum FigureError {
     UnknownRow(usize),
     /// A list of tracks or gaps does not have one entry per track or gap.
     TrackCount(Option<Name>),
+    /// `align_with` on a box names a box that is not declared.
+    UnknownAlignWith(Name),
 }
 
 /// The frame each box and edge of a figure is first in ([`Figure::frames`]).
@@ -958,6 +976,13 @@ impl Figure {
         for decl in &parts.boxes {
             if !reached.contains(&decl.name.value) {
                 errors.push(FigureError::NotPlaced(decl.name.value.clone()));
+            }
+            if let Some(aw) = &decl.align_with {
+                for target in [&aw.x, &aw.y].into_iter().flatten() {
+                    if !index.contains_key(&target.value) {
+                        errors.push(FigureError::UnknownAlignWith(decl.name.value.clone()));
+                    }
+                }
             }
         }
 

@@ -609,3 +609,66 @@ fn text_whose_ink_fills_its_room_stands_where_the_room_is() {
         [(43 * U, 59 * U + 3 * U / 4)]
     );
 }
+
+#[test]
+fn fifty_box_multi_container_global_placement_is_fast_and_exact() {
+    use std::time::Instant;
+    use tympan_model::figure::{AlignWith, EdgeDecl};
+
+    // 5 sibling containers x 10 leaf boxes = 50 leaf boxes + 5 containers, with 20 cross-container
+    // edges and an explicit cross-container align_with.
+    let mut boxes = Vec::new();
+    let mut edges = Vec::new();
+    for c in 0..5 {
+        let rows: Vec<String> = (0..5).map(|r| format!("b{c}_{r}_0 b{c}_{r}_1")).collect();
+        let row_refs: Vec<&str> = rows.iter().map(String::as_str).collect();
+        boxes.push(container(
+            &format!("c{c}"),
+            &format!("Group {c}"),
+            &row_refs,
+        ));
+        for r in 0..5 {
+            for k in 0..2 {
+                let mut decl = leaf(&format!("b{c}_{r}_{k}"), &format!("Node {c}.{r}.{k}"));
+                if c == 4 && r == 2 && k == 1 {
+                    decl.align_with = Some(AlignWith {
+                        span: tympan_model::span::Span::new(0, 1),
+                        x: None,
+                        y: Some(at(name("b0_2_0"), "box.b4_2_1.align_with.y")),
+                    });
+                }
+                boxes.push(decl);
+            }
+        }
+    }
+    for c in 0..4 {
+        for r in 0..5 {
+            edges.push(EdgeDecl::new(
+                tympan_model::span::Span::new(0, 1),
+                at(name(&format!("b{c}_{r}_1")), "edge.from"),
+                at(name(&format!("b{}_{r}_0", c + 1)), "edge.to"),
+            ));
+        }
+    }
+    let mut p = parts(&["c0 c1 c2 c3 c4"], boxes);
+    p.edges = edges;
+    let fig = figure(p);
+    let k = kit();
+    // Full layout passes the kernel checker and honours explicit align_with.
+    let placed = layout(&fig, &k, &Fake).expect("placed");
+    assert_eq!(findings(&placed), []);
+    let a = boxed(&placed, "b0_2_0");
+    let b = boxed(&placed, "b4_2_1");
+    assert_eq!(a.y0 + a.y1, b.y0 + b.y1, "explicit align_with.y must hold");
+
+    // Measure pure global placement (arrange: measure + X/Y constraint solve).
+    let _ = arrange(&fig, &k, &Fake, &Demand::default()).expect("arranged");
+    let start = Instant::now();
+    let _ = arrange(&fig, &k, &Fake, &Demand::default()).expect("arranged");
+    let elapsed = start.elapsed();
+    let limit_ms = 5;
+    assert!(
+        elapsed.as_millis() < limit_ms,
+        "50-box global placement took {elapsed:?} (limit {limit_ms} ms)"
+    );
+}

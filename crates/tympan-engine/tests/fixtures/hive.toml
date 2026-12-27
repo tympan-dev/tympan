@@ -1,0 +1,17 @@
+[figure]
+areas = """
+yard
+shed
+"""
+
+[box]
+yard = { label = "Bee yard", heading = "nw", areas = "hives frames" }
+shed = { label = "Honey shed", heading = "nw", areas = "jars spinner" }
+hives = { label = "Hives" }
+frames = { label = "Full frames" }
+jars = { label = "Jars on the shelf" }
+spinner = { label = "Spinner" }
+
+[[edge]]
+from = "frames"
+to = "spinner"

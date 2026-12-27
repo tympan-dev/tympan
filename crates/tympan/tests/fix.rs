@@ -212,7 +212,7 @@ fn fix_code_and_fix_index_and_error_statuses() {
 }
 
 #[test]
-fn newsroom_18_cli_fixes_from_four_to_one_warning_and_respects_deny_warnings() {
+fn newsroom_18_cli_fixes_warnings_and_respects_deny_warnings() {
     let (status, stdout) = tympan(
         &root(),
         &[
@@ -226,7 +226,7 @@ fn newsroom_18_cli_fixes_from_four_to_one_warning_and_respects_deny_warnings() {
     let parsed = report(&stdout);
     assert_eq!(parsed["ok"], Value::Bool(true));
     assert_eq!(parsed["counts"]["error"], 0);
-    // Unfixed warning plus crowded-side reading finding.
+    // W014 fixed and W025 cured by #390+#391; two crossings remain.
     assert_eq!(parsed["counts"]["warning"], 2);
     assert!(parsed["fixed_source"].is_string());
 }

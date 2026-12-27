@@ -33,7 +33,7 @@
         "type": "object",
         "properties": {
           "code": {
-            "description": "G001 to G009 (and G013 with charts), in a standalone chart G001, G002, G004, G005 or G013, in a timeline none; or a warning, W001 to W025",
+            "description": "G001 to G009 (and G013 with charts), in a standalone chart G001, G002, G004, G005 or G013, in a timeline none; or a warning, W001 to W027",
             "type": "string"
           },
           "items": {
@@ -279,6 +279,25 @@
             "string",
             "array"
           ]
+        },
+        "align_with": {
+          "description": "Symmetric centre alignment with another box on x and/or y",
+          "type": "object",
+          "properties": {
+            "x": {
+              "description": "Box id whose horizontal centre equals this box's",
+              "type": "string"
+            },
+            "y": {
+              "description": "Box id whose vertical centre equals this box's",
+              "type": "string"
+            }
+          },
+          "anyOf": [
+            { "required": ["x"] },
+            { "required": ["y"] }
+          ],
+          "additionalProperties": false
         },
         "offset": {
           "type": "array",

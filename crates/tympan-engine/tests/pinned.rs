@@ -46,12 +46,19 @@ fn a_row_pinned_at_its_reported_height_draws_as_before() {
 /// labels.
 #[test]
 fn columns_pinned_at_their_reported_widths_draw_as_before() {
+    let was = drawn(OBSERVATORY);
+    let cols: Vec<String> = was["grids"][0]["columns"]
+        .as_array()
+        .expect("root columns")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     let source = pinned(
         &format!("\n{OBSERVATORY}"),
         "[figure]",
-        "columns = [160, 298, 298]",
+        &format!("columns = [{}]", cols.join(", ")),
     );
-    assert_eq!(drawn(&source), drawn(OBSERVATORY));
+    assert_eq!(drawn(&source), was);
 }
 
 /// A size that is really too small is refused, and the size the refusal names holds.

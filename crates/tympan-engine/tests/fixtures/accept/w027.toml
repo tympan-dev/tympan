@@ -1,0 +1,20 @@
+[figure]
+areas = """
+a b
+"""
+
+[box.a]
+label = "Alpha"
+
+[box.b]
+label = "Beta"
+offset = [0, 0]
+
+[[edge]]
+from = "a"
+to = "b"
+
+[[allow]]
+code = "W027"
+items = ["b"]
+reason = "Meant, for this test."

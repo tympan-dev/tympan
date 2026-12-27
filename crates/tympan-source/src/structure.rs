@@ -416,6 +416,32 @@ pub(crate) fn figure(
             });
         }
     }
+    if !no_boxes {
+        for decl in &parts.boxes {
+            let Some(aw) = &decl.align_with else {
+                continue;
+            };
+            for target in [&aw.x, &aw.y].into_iter().flatten() {
+                if !declared.contains(&target.value) {
+                    let name = &target.value;
+                    sink.error(
+                        Code::S012,
+                        Some(decl.name.value.as_str()),
+                        Some(&target.path),
+                        target.span,
+                        || {
+                            format!(
+                                "{} is {}, which is not a box{}",
+                                target.path,
+                                quote(name.as_str()),
+                                or_boxes(name, &declared)
+                            )
+                        },
+                    );
+                }
+            }
+        }
+    }
 
     // `edge[n]` keeps the source number even when an edge is unreadable.
     let mut numbers = Vec::new();
@@ -1104,10 +1130,12 @@ fn check(
             for error in errors {
                 match error {
                     // TOML refuses a second table of one name before this; track lists are
-                    // set only when they match; undeclared names are reported above.
+                    // set only when they match; undeclared names and align_with targets are
+                    // reported above.
                     FigureError::DuplicateBox(_)
                     | FigureError::TrackCount(_)
-                    | FigureError::UndeclaredArea { .. } => {}
+                    | FigureError::UndeclaredArea { .. }
+                    | FigureError::UnknownAlignWith(_) => {}
                     FigureError::DuplicateEdgeId(i) => {
                         let Some(((Some(id), ..), ..)) = ends.get(i) else {
                             continue;

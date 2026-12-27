@@ -59,7 +59,7 @@ lane = "below"
 | Table | Keys |
 |---|---|
 | `[figure]` | `title`, `alt`, `areas`, `theme`, `kit`, `edge_color` (`"neutral"`, `"target"`, `"source"`), `math` (math between `$`: `tympan guide math`), `wrap` (`true` or `false`), `columns`, `rows`, `gap` (one size for all), `column_gap`, `row_gap`, `padding` (room inside the edge), `target` (`width_px`: the page's pixels, W014 if type is small there; with `min_px`, or on paper `width_mm` and `min_pt`: G011) |
-| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `role` (`"primary"` for focus, `"quiet"` for background), `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `offset`, `reveal` (the first step it is seen in, for slides), `wrap`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`, or `text`: only the words, as a footnote or a remark, flush with the side `align` says), `border` (`"dashed"`: planned; `"dotted"`: a loose group; `"thick"`: the box that matters), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; `member_id: integer -> member.id` draws the line to that row, with crow's feet; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
+| `[box.<id>]` | `label`, `note` (a quieter line), `color`, `role` (`"primary"` for focus, `"quiet"` for background), `symbol`, `width`, `height`, `min_width`, `min_height`, `align`, `align_with` (`{ x = "id", y = "id" }`: pin centres equal symmetrically across containers), `offset`, `reveal` (the first step it is seen in, for slides), `wrap`, `shape` (`cylinder`, `document`, `hexagon`, `queue`, `diamond`, `pill`, `oval`, `circle`, `person`, `cloud`, or `text`: only the words, as a footnote or a remark, flush with the side `align` says), `border` (`"dashed"`: planned; `"dotted"`: a loose group; `"thick"`: the box that matters), `style`, `text`, `table` (a table of data: a string with a row to a line, `id: integer PK`, `code: text unique`, `... 3 more columns`; `member_id: integer -> member.id` draws the line to that row, with crow's feet; its head is the `label` or the id; no `note`, `symbol`, `shape`, `style`, `text` or `areas` beside it) |
 | a container, also | `areas`, `heading` (`"nw"`, `"n"`, `"ne"`, `"sw"`, `"s"`, `"se"`), `columns`, `rows`, `gap`, `column_gap`, `row_gap`, `padding` |
 | `[[edge]]` | `from`, `to` (equal: a loop; `loan.due`: a row of a table; either may be a list of box ids), `id`, `label`, `from_label`, `to_label` (small text next to an end, such as `1` or `0..*`), `color`, `lane`, `from_port`, `to_port`, `from_head`, `to_head`, `trunk`, `via`, `label_at`, `label_offset`, `style`, `text`, `reveal`, `wrap` |
 | `[[key]]` | `label` and at least one of `color`, `style` (`"solid"`, `"dashed"`, `"dotted"`, `"thick"`), `border`, `shape` (not `"text"`); unused entries fail with A002 |
@@ -96,7 +96,7 @@ Exit 0: passed. 1: findings (X002: try the width named). 2: unusable input. A fa
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
 a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math without
 its key (W013), small type including headings and table keys (W014), a bar value left out (W015), Unix times (W016), a line off a
-box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020), a timeline arrow with too many turns (W021), a duplicate edge (W022), faint lines (W026).
+box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020), a timeline arrow with too many turns (W021), a duplicate edge (W022), faint lines (W026), a redundant or replaceable `offset` (W027).
 
 ## Choosing an arrangement
 
@@ -217,6 +217,7 @@ Take the first row that can say it.
 | "That column should be wider / all alike" | `columns = ["fit", 240, "fit"]` (rows: `rows`) |
 | "This box bigger" | `min_width`, `min_height` (or `width`, `height`, which can be too small) |
 | "Top of the cell / fill the cell" | `align = "start"`, `"end"`, `"center"`, `"stretch"`, or `["start", "center"]` for x and y |
+| "Line up two boxes across containers" | `align_with = { x = "other" }` or `{ y = "other" }` (symmetric; survives label edits) |
 | "Go round the other way" | `lane = "above"`, `"below"`, `"left"`, `"right"`, `"row:1"` (the gap after row 1), `"column:2"` |
 | "Leave from that side" | `from_port = "s"`, `to_port = "w:1/3"` or `"n:+12"` |
 | "Not on the shared stem" | a `from_port` on that edge |

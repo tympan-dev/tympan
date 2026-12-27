@@ -33,11 +33,17 @@ fn a_line_off_the_middle_is_offered_the_move_that_centres_it() {
     };
     assert_eq!(warning.code(), Code::W017);
     assert!(
-        warning.message.contains("offset = [0, 0] on box 'frames'"),
+        warning
+            .message
+            .contains("align_with = { x = \"camera\" } on box 'frames'"),
         "{}",
         warning.message
     );
-    assert_eq!(check(&apart(0)), []);
+    let fixed = tympan_engine::fixes::apply(&apart(20), warning.fixes[0].edits())
+        .expect("align_with fix applies");
+    assert_eq!(check(&fixed), [], "{fixed}");
+    // A zero offset is redundant (W027), not W017.
+    assert!(check(&apart(0)).iter().all(|d| d.code() != Code::W017));
 }
 
 /// Far enough to the side is another arrangement, not a miss.

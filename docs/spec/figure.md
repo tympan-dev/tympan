@@ -150,7 +150,8 @@ Write `label = ""` for no words. A table keeps its id as written for its default
 | `text` | name of a kit text role | `box` | The type of its label |
 | `width`, `height` | size above 0 | fit | A size, which may be too small (G004); see below for diamonds and ovals |
 | `min_width`, `min_height` | size | none | At least this; not above `width`, `height` |
-| `align` | `"start"`, `"center"`, `"end"`, `"stretch"`, or `[x, y]` of them | fills the column, level in its row | Where it stands in its cells |
+| `align` | `"start"`, `"center"`, `"end"`, `"stretch"`, or `[x, y]` of them | centred for leaves; stretched for containers | Where it stands in its cells |
+| `align_with` | `{ x = "<id>", y = "<id>" }` (at least one) | none | Symmetric hard centre equality with another box; not with `offset`, nor with `align` on the same axis (S013) |
 | `offset` | `[x, y]` | `[0, 0]` | Moves the box, what it holds and the lines that end on it |
 | `reveal` | whole number 1 to 64 | 1, or what holds it says | The first [frame](#frames) it is in |
 | `wrap` | true or false | `[figure].wrap` | Automatically wrap this box's `label` and `note`; overrides `[figure].wrap` |
@@ -361,6 +362,7 @@ any order; another number of them is S015.
 | W024 | the isolated leaf box (requires `max`) | `"stray"` |
 | W025 | the crowded box side (requires `max`) | `"hub.s"` |
 | W026 | the box, edge or chart line that is faint | `"a"`, `"a>b"` |
+| W027 | the box with a redundant or replaceable `offset` | `"spinner"` |
 
 Whether such an exception is used is judged by what the figure says by itself: the sizes given
 on a command line do not enter it, and a warning of colour (W002, W008, W011, W026) that arises in any
