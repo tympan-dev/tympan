@@ -22,7 +22,7 @@ issue or PR.
 ## Implement and qualify
 
 Tympan targets Linux x86_64. Install Rust 1.98.0 (`rust-toolchain.toml`), Python 3.11+,
-`cargo install cargo-tauten --version 0.10.1 --locked` and `cargo install cargo-deny --locked`.
+`cargo install cargo-tauten --version 0.12.0 --locked` and `cargo install cargo-deny --locked`.
 
 ```sh
 scripts/gate

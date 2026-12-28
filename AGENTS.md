@@ -30,7 +30,7 @@ scripts/proofs            # after any kernel or proofs/ change: refresh, commit,
 cargo tauten check        # must report 0 errors; tauten-baseline.json is empty and never grows
 ```
 
-Needs Rust 1.98.0, cargo-tauten 0.10.x, cargo-deny and Python 3.11+. The gate runs offline.
+Needs Rust 1.98.0, cargo-tauten 0.12.0, cargo-deny and Python 3.11+. The gate runs offline.
 `AGENTS.tauten.md` is the generated tauten profile (do not edit; `cargo tauten init
 --refresh-profile`). Where it and this file disagree, this file wins.
 

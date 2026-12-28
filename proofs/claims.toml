@@ -240,7 +240,7 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/scene.rs"
 function = "admit"
 lean = "tympan_kernel.scene.admit"
-theorems = ["Tympan.Kernel.admit_spec", "Tympan.Kernel.admit_total", "Tympan.Kernel.admitted", "Tympan.Kernel.edges_le_items"]
+theorems = ["Tympan.Kernel.admit_spec", "Tympan.Kernel.admit_total", "Tympan.Kernel.admitted"]
 total = "Tympan.Kernel.admit_spec"
 mutants = ["admit-one-item-too-many", "admit-one-allow-too-many", "admit-parent-may-be-later", "admit-negative-clearance", "admit-box-slot-outside-the-box", "admit-stroke-groups-go-back", "admit-stroke-group-with-two-parents"]
 
@@ -288,14 +288,13 @@ file = "crates/tympan-kernel/src/check.rs"
 before = "next = parent_of(whole, p);"
 after = "next = None;"
 
-# The rule lemmas are listed beside the end theorems: a mutant of a rule stops `Check.lean`, so
-# `Sound.lean`, which imports it, is never built and only the lemma shows as broken.
+# End-to-end theorems over `check` (the helper rule lemmas remain proved and audited in Proofs/).
 [[claim]]
 crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/check.rs"
 function = "check"
 lean = "tympan_kernel.check.check"
-theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_nested", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.check_sound_strokes", "Tympan.Kernel.check_sound_stroke_canvas", "Tympan.Kernel.check_sound_stroke_parent", "Tympan.Kernel.names_spec", "Tympan.Kernel.require_apart_spec", "Tympan.Kernel.overlaps_of_spec", "Tympan.Kernel.box_overlap_spec", "Tympan.Kernel.outside_canvas_spec", "Tympan.Kernel.inside_parent_spec", "Tympan.Kernel.outside_parent_spec", "Tympan.Kernel.label_overflow_spec", "Tympan.Kernel.obstructs_spec", "Tympan.Kernel.collisions_of_spec", "Tympan.Kernel.label_collision_spec", "Tympan.Kernel.excess_exact", "Tympan.Kernel.require_inside_exact", "Tympan.Kernel.outside_canvas_exact", "Tympan.Kernel.inside_parent_exact", "Tympan.Kernel.outside_parent_exact", "Tympan.Kernel.label_overflow_exact", "Tympan.Kernel.require_apart_exact", "Tympan.Kernel.overlaps_of_exact", "Tympan.Kernel.box_overlap_exact", "Tympan.Kernel.collisions_of_exact", "Tympan.Kernel.label_collision_exact", "Tympan.Kernel.check_exact", "Tympan.Kernel.check_complete", "Tympan.Kernel.check_exact_spec", "Tympan.Kernel.names_exact", "Tympan.Kernel.is_excused_exact", "Tympan.Kernel.unexcused_exact", "Tympan.Kernel.is_used_exact", "Tympan.Kernel.unused_allows_exact", "Tympan.Kernel.require_inside_once", "Tympan.Kernel.require_apart_once", "Tympan.Kernel.outside_canvas_once", "Tympan.Kernel.inside_parent_once", "Tympan.Kernel.outside_parent_once", "Tympan.Kernel.overlaps_of_once", "Tympan.Kernel.box_overlap_once", "Tympan.Kernel.label_overflow_once", "Tympan.Kernel.collisions_of_once", "Tympan.Kernel.label_collision_once"]
+theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_nested", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.check_sound_joined", "Tympan.Kernel.check_sound_apart", "Tympan.Kernel.check_sound_start", "Tympan.Kernel.check_sound_end", "Tympan.Kernel.check_sound_marks", "Tympan.Kernel.check_sound_through_box", "Tympan.Kernel.check_sound_along_border", "Tympan.Kernel.check_sound_over_label", "Tympan.Kernel.check_sound_edges", "Tympan.Kernel.check_sound_strokes", "Tympan.Kernel.check_sound_stroke_canvas", "Tympan.Kernel.check_sound_stroke_parent", "Tympan.Kernel.check_exact", "Tympan.Kernel.check_complete", "Tympan.Kernel.check_exact_spec"]
 mutants = ["check-box-one-short-of-clearance", "check-clearance-dropped", "check-pair-loop-one-short", "check-allow-by-rule-alone", "check-slot-on-one-axis", "check-canvas-ignores-slot", "check-parent-is-the-canvas", "check-parent-counts-its-border", "check-labels-never-meet-boxes", "check-excuses-a-label-and-group-swapped", "check-excess-adds-both-sides", "check-clearance-amount-of-the-other-axis", "check-boxes-too-near-at-the-clearance", "check-collision-width-for-height", "check-overflow-of-marks-too", "check-parent-holds-segments", "check-allow-swapped-only-for-the-first", "check-excused-first-item-still-reported", "check-first-exception-always-unused", "check-unused-allow-names-two"]
 
 [[mutant]]
@@ -429,7 +428,7 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/stroke.rs"
 function = "stroke_meets"
 lean = "tympan_kernel.stroke.stroke_meets"
-theorems = ["Tympan.Kernel.stroke_meets_iff", "Tympan.Kernel.stroke_meets_total", "Tympan.Kernel.comes_iff", "Tympan.Kernel.Seg.hit_iff", "Tympan.Kernel.side_spec"]
+theorems = ["Tympan.Kernel.stroke_meets_iff", "Tympan.Kernel.stroke_meets_total", "Tympan.Kernel.Seg.hit_iff", "Tympan.Kernel.side_spec"]
 total = "Tympan.Kernel.stroke_meets_total"
 mutants = ["stroke-touching-the-low-side-meets", "stroke-touching-the-high-side-meets", "stroke-line-through-a-corner-meets", "stroke-one-corner-left-out", "stroke-half-width-dropped"]
 
@@ -468,7 +467,7 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/stroke.rs"
 function = "check_strokes"
 lean = "tympan_kernel.stroke.check_strokes"
-theorems = ["Tympan.Kernel.check_strokes_spec", "Tympan.Kernel.outside_canvas_strokes_spec", "Tympan.Kernel.outside_parent_strokes_spec", "Tympan.Kernel.strokes_on_spec", "Tympan.Kernel.on_labels_spec", "Tympan.Kernel.group_scan_spec", "Tympan.Kernel.strokes_sorted", "Tympan.Kernel.sweeps_within", "Tympan.Kernel.group_scan_only", "Tympan.Kernel.report_group_exact", "Tympan.Kernel.outside_canvas_strokes_exact", "Tympan.Kernel.outside_parent_strokes_exact", "Tympan.Kernel.strokes_on_exact", "Tympan.Kernel.on_labels_exact", "Tympan.Kernel.check_strokes_exact", "Tympan.Kernel.check_strokes_once", "Tympan.Kernel.outside_canvas_strokes_once", "Tympan.Kernel.outside_parent_strokes_once", "Tympan.Kernel.strokes_on_once", "Tympan.Kernel.on_labels_once"]
+theorems = ["Tympan.Kernel.check_strokes_spec", "Tympan.Kernel.outside_canvas_strokes_spec", "Tympan.Kernel.outside_parent_strokes_spec", "Tympan.Kernel.strokes_on_spec", "Tympan.Kernel.on_labels_spec", "Tympan.Kernel.sweeps_within", "Tympan.Kernel.group_scan_only", "Tympan.Kernel.report_group_exact", "Tympan.Kernel.outside_canvas_strokes_exact", "Tympan.Kernel.outside_parent_strokes_exact", "Tympan.Kernel.strokes_on_exact", "Tympan.Kernel.on_labels_exact", "Tympan.Kernel.check_strokes_exact", "Tympan.Kernel.check_strokes_once", "Tympan.Kernel.outside_canvas_strokes_once", "Tympan.Kernel.outside_parent_strokes_once", "Tympan.Kernel.strokes_on_once", "Tympan.Kernel.on_labels_once"]
 mutants = ["stroke-skips-the-next-group", "stroke-label-loop-one-short", "stroke-ink-without-its-width", "stroke-finding-with-an-amount", "stroke-every-item-is-a-label", "stroke-parent-named-is-the-group", "stroke-outside-canvas-named-twice-over", "stroke-loose-without-leaving", "stroke-label-group-reported-again"]
 
 [[mutant]]
@@ -536,7 +535,7 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/route.rs"
 function = "check_routes"
 lean = "tympan_kernel.route.check_routes"
-theorems = ["Tympan.Kernel.check_routes_spec", "Tympan.Kernel.require_clear_spec", "Tympan.Kernel.require_disjoint_spec", "Tympan.Kernel.has_area_spec", "Tympan.Kernel.axis_spec", "Tympan.Kernel.near_spec", "Tympan.Kernel.run_along_spec", "Tympan.Kernel.holds_an_end_spec", "Tympan.Kernel.least_from_box_spec", "Tympan.Kernel.box_met_spec", "Tympan.Kernel.edge_through_box_spec", "Tympan.Kernel.goes_past_spec", "Tympan.Kernel.crosses_spec", "Tympan.Kernel.is_crossing_spec", "Tympan.Kernel.place_spec", "Tympan.Kernel.leg_spec", "Tympan.Kernel.same_leg_spec", "Tympan.Kernel.holds_spec", "Tympan.Kernel.one_port_spec", "Tympan.Kernel.common_legs_spec", "Tympan.Kernel.legs_on_run_spec", "Tympan.Kernel.shared_legs_spec", "Tympan.Kernel.arrives_spec", "Tympan.Kernel.leaves_spec", "Tympan.Kernel.is_head_spec", "Tympan.Kernel.on_run_spec", "Tympan.Kernel.has_mark_spec", "Tympan.Kernel.shared_head_spec", "Tympan.Kernel.shared_heads_spec", "Tympan.Kernel.stands_on_spec", "Tympan.Kernel.shared_ink_spec", "Tympan.Kernel.share_trunk_spec", "Tympan.Kernel.overlapped_after_spec", "Tympan.Kernel.edge_overlap_spec", "Tympan.Kernel.labels_met_spec", "Tympan.Kernel.edge_over_label_spec", "Tympan.Kernel.is_square_spec", "Tympan.Kernel.corner_spec", "Tympan.Kernel.join_spec", "Tympan.Kernel.across_end_on_spec", "Tympan.Kernel.end_on_spec", "Tympan.Kernel.is_joined_at_spec", "Tympan.Kernel.free_end_on_spec", "Tympan.Kernel.starts_on_spec", "Tympan.Kernel.opposite_ends_on_spec", "Tympan.Kernel.ends_on_spec", "Tympan.Kernel.break_between_spec", "Tympan.Kernel.loose_mark_spec", "Tympan.Kernel.route_broken_spec", "Tympan.Kernel.check_sound_joined", "Tympan.Kernel.check_sound_apart", "Tympan.Kernel.check_sound_start", "Tympan.Kernel.check_sound_end", "Tympan.Kernel.check_sound_marks", "Tympan.Kernel.check_sound_through_box", "Tympan.Kernel.check_sound_along_border", "Tympan.Kernel.check_sound_over_label", "Tympan.Kernel.check_sound_edges", "Tympan.Kernel.require_clear_exact", "Tympan.Kernel.require_disjoint_exact", "Tympan.Kernel.run_along_first", "Tympan.Kernel.box_met_exact", "Tympan.Kernel.boxes_met_exact", "Tympan.Kernel.edge_through_box_exact", "Tympan.Kernel.overlapped_after_exact", "Tympan.Kernel.edge_overlap_exact", "Tympan.Kernel.labels_met_exact", "Tympan.Kernel.edge_over_label_exact", "Tympan.Kernel.push_broken_exact", "Tympan.Kernel.break_between_exact", "Tympan.Kernel.breaks_of_exact", "Tympan.Kernel.loose_mark_exact", "Tympan.Kernel.route_broken_exact", "Tympan.Kernel.check_routes_exact", "Tympan.Kernel.check_routes_once", "Tympan.Kernel.require_clear_once", "Tympan.Kernel.require_disjoint_once", "Tympan.Kernel.box_met_once", "Tympan.Kernel.boxes_met_once", "Tympan.Kernel.edge_through_box_once", "Tympan.Kernel.overlapped_after_once", "Tympan.Kernel.edge_overlap_once", "Tympan.Kernel.labels_met_once", "Tympan.Kernel.edge_over_label_once", "Tympan.Kernel.break_between_once", "Tympan.Kernel.breaks_of_once", "Tympan.Kernel.loose_mark_once", "Tympan.Kernel.route_broken_once"]
+theorems = ["Tympan.Kernel.check_routes_spec", "Tympan.Kernel.check_routes_exact", "Tympan.Kernel.check_routes_once"]
 mutants = ["route-segment-keeps-no-gap-from-boxes", "route-ignores-the-bottom-border", "route-trunk-without-a-shared-end", "route-trunk-excuses-the-whole-route", "route-trunk-excuses-past-the-parting", "route-crossing-on-one-side-only", "route-label-without-its-room", "route-loose-mark-looks-one-further", "route-overlap-of-segments-two-apart", "route-corner-need-not-end-the-down-segment", "route-end-inside-a-box-that-is-not-around", "route-end-where-the-segment-turns", "route-single-segment-ends-on-one-box", "route-gap-amount-of-the-other-axis", "route-too-near-at-the-distance", "route-no-ink-is-near", "route-border-side-out-of-order", "route-met-width-for-height", "route-next-segment-meets-itself", "route-an-edge-overlaps-itself"]
 
 [[mutant]]
@@ -685,7 +684,7 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/snap.rs"
 function = "snap"
 lean = "tympan_kernel.snap.snap"
-theorems = ["Tympan.Kernel.snap_spec", "Tympan.Kernel.snap_monotone", "Tympan.Kernel.snap_near", "Tympan.Kernel.snap_whole", "Tympan.Kernel.times_spec", "Tympan.Kernel.floor_div_spec", "Tympan.Kernel.narrow_spec", "Tympan.Kernel.four_bytes", "Tympan.Kernel.low_bytes"]
+theorems = ["Tympan.Kernel.snap_spec", "Tympan.Kernel.snap_monotone", "Tympan.Kernel.snap_near", "Tympan.Kernel.snap_whole", "Tympan.Kernel.times_spec", "Tympan.Kernel.floor_div_spec", "Tympan.Kernel.narrow_spec"]
 mutants = ["snap-rounds-the-wrong-way", "snap-rounds-toward-zero", "snap-low-overflow-takes-the-high-end"]
 
 [[mutant]]
@@ -805,7 +804,7 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/fit.rs"
 function = "fit"
 lean = "tympan_kernel.fit.fit"
-theorems = ["Tympan.Kernel.fit_spec", "Tympan.Kernel.fit_monotone", "Tympan.Kernel.fit_bounds", "Tympan.Kernel.fit_covers", "Tympan.Kernel.fit_on_grid", "Tympan.Kernel.fit_level", "Tympan.Kernel.fit_near", "Tympan.Kernel.value_mono", "Tympan.Kernel.scaled_spec", "Tympan.Kernel.between_spec", "Tympan.Kernel.under_spec", "Tympan.Kernel.past_spec", "Tympan.Kernel.one_line_spec", "Tympan.Kernel.both_lines_spec"]
+theorems = ["Tympan.Kernel.fit_spec", "Tympan.Kernel.fit_monotone", "Tympan.Kernel.fit_bounds", "Tympan.Kernel.fit_covers", "Tympan.Kernel.fit_on_grid", "Tympan.Kernel.fit_level", "Tympan.Kernel.fit_near", "Tympan.Kernel.scaled_spec", "Tympan.Kernel.between_spec", "Tympan.Kernel.under_spec", "Tympan.Kernel.past_spec", "Tympan.Kernel.one_line_spec", "Tympan.Kernel.both_lines_spec"]
 mutants = ["fit-band-end-takes-the-slope-above", "fit-lowercase-band-end-takes-the-slope-above", "fit-levels-far-below-the-baseline", "fit-proportion-starts-from-the-top"]
 
 [[mutant]]
@@ -1005,3 +1004,907 @@ name = "tracks-take-the-content-size"
 file = "crates/tympan-kernel/src/tracks.rs"
 before = "Ok(fixed)\n"
 after = "Ok(track.content)\n"
+
+# Temporary amendments for 0.12.0 migration (retired after recording claims.json).
+[[amend]]
+file = "crates/tympan-kernel/src/scene.rs"
+function = "admit"
+kind = "theorem"
+name = "Tympan.Kernel.edges_le_items"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.names_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.require_apart_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.overlaps_of_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.box_overlap_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.outside_canvas_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.inside_parent_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.outside_parent_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.label_overflow_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.obstructs_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.collisions_of_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.label_collision_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.excess_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.require_inside_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.outside_canvas_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.inside_parent_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.outside_parent_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.label_overflow_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.require_apart_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.overlaps_of_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.box_overlap_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.collisions_of_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.label_collision_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.names_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.is_excused_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.unexcused_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.is_used_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.unused_allows_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.require_inside_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.require_apart_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.outside_canvas_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.inside_parent_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.outside_parent_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.overlaps_of_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.box_overlap_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.label_overflow_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.collisions_of_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/check.rs"
+function = "check"
+kind = "theorem"
+name = "Tympan.Kernel.label_collision_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/stroke.rs"
+function = "stroke_meets"
+kind = "theorem"
+name = "Tympan.Kernel.comes_iff"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/stroke.rs"
+function = "check_strokes"
+kind = "theorem"
+name = "Tympan.Kernel.group_scan_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/stroke.rs"
+function = "check_strokes"
+kind = "theorem"
+name = "Tympan.Kernel.strokes_sorted"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.require_clear_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.require_disjoint_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.has_area_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.axis_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.near_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.run_along_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.holds_an_end_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.least_from_box_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.box_met_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.edge_through_box_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.goes_past_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.crosses_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.is_crossing_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.place_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.leg_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.same_leg_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.holds_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.one_port_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.common_legs_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.legs_on_run_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.shared_legs_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.arrives_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.leaves_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.is_head_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.on_run_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.has_mark_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.shared_head_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.shared_heads_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.stands_on_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.shared_ink_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.share_trunk_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.overlapped_after_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.edge_overlap_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.labels_met_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.edge_over_label_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.is_square_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.corner_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.join_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.across_end_on_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.end_on_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.is_joined_at_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.free_end_on_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.starts_on_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.opposite_ends_on_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.ends_on_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.break_between_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.loose_mark_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.route_broken_spec"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.require_clear_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.require_disjoint_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.run_along_first"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.box_met_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.boxes_met_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.edge_through_box_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.overlapped_after_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.edge_overlap_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.labels_met_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.edge_over_label_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.push_broken_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.break_between_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.breaks_of_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.loose_mark_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.route_broken_exact"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.require_clear_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.require_disjoint_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.box_met_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.boxes_met_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.edge_through_box_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.overlapped_after_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.edge_overlap_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.labels_met_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.edge_over_label_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.break_between_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.breaks_of_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.loose_mark_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.route_broken_once"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/snap.rs"
+function = "snap"
+kind = "theorem"
+name = "Tympan.Kernel.four_bytes"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/snap.rs"
+function = "snap"
+kind = "theorem"
+name = "Tympan.Kernel.low_bytes"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/fit.rs"
+function = "fit"
+kind = "theorem"
+name = "Tympan.Kernel.value_mono"
+reason = "Migrate to tauten 0.12.0 in-Lean calibration (TautenMachine.Calibrate): remove internal helper and pure-math lemmas that were listed only for the old file-level lake build mutant runner; all end-to-end theorems remain claimed and every helper lemma remains proved and audited in Proofs/."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.check_sound_joined"
+reason = "Moved from check_routes to check, where all other check_sound_* theorems live (subject is tympan_kernel.check.check)."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.check_sound_apart"
+reason = "Moved from check_routes to check, where all other check_sound_* theorems live (subject is tympan_kernel.check.check)."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.check_sound_start"
+reason = "Moved from check_routes to check, where all other check_sound_* theorems live (subject is tympan_kernel.check.check)."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.check_sound_end"
+reason = "Moved from check_routes to check, where all other check_sound_* theorems live (subject is tympan_kernel.check.check)."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.check_sound_marks"
+reason = "Moved from check_routes to check, where all other check_sound_* theorems live (subject is tympan_kernel.check.check)."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.check_sound_through_box"
+reason = "Moved from check_routes to check, where all other check_sound_* theorems live (subject is tympan_kernel.check.check)."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.check_sound_along_border"
+reason = "Moved from check_routes to check, where all other check_sound_* theorems live (subject is tympan_kernel.check.check)."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.check_sound_over_label"
+reason = "Moved from check_routes to check, where all other check_sound_* theorems live (subject is tympan_kernel.check.check)."
+
+[[amend]]
+file = "crates/tympan-kernel/src/route.rs"
+function = "check_routes"
+kind = "theorem"
+name = "Tympan.Kernel.check_sound_edges"
+reason = "Moved from check_routes to check, where all other check_sound_* theorems live (subject is tympan_kernel.check.check)."

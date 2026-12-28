@@ -57,12 +57,12 @@ def emit(**fields) -> None:
 
 def tools_report() -> None:
     """Print what the gate runs on (`tool` lines), before the `tools` stage:
-    the image ID `proofs/run.sh` resolved, and the versions of Lean, Charon
+    the base ID `proofs/run.sh` resolved, and the versions of Lean, Charon
     and Aeneas. A ship-level run reuses recorded kills only while these are
     the recorded ones."""
-    image = os.environ.get("TAUTEN_PROOFS_IMAGE_ID")
-    if image:
-        emit(tool="proofs-image", identity=image)
+    base = os.environ.get("TAUTEN_PROOFS_TOOLCHAIN_ID")
+    if base:
+        emit(tool="proofs-toolchain", identity=base)
     for name, command in (("lean", ["lean", "--version"]), ("charon", ["charon", "version"]),
                           ("aeneas", ["aeneas", "-version"])):
         try:
@@ -502,10 +502,10 @@ def gate(only: set[str] | None = None) -> int:
     print(audit.stdout, file=sys.stderr)
     audited = set()
     for match in AXIOMS.finditer(audit.stdout):
-        axioms = {a.strip() for a in match.group("axioms").split(",") if a.strip()}
+        axioms = sorted({a.strip() for a in match.group("axioms").split(",") if a.strip()})
         name = match.group("name")
         audited.add(name)
-        emit(theorem=name, status="ok" if axioms <= ALLOWED else "fail")
+        emit(theorem=name, status="ok" if set(axioms) <= ALLOWED else "fail", axioms=axioms)
     for match in TOTAL.finditer(audit.stdout):
         emit(total=match.group("theorem"), function=match.group("function"))
     for match in TOTAL_UNDER.finditer(audit.stdout):
@@ -529,6 +529,15 @@ def gate(only: set[str] | None = None) -> int:
         emit(stage="audit", status="fail")
         return 1
     emit(stage="audit", status="ok")
+
+    cal_mode = os.environ.get("TAUTEN_CALIBRATE", "lean")
+    cal_mod = None
+    if (PROOFS / "Proofs" / "TautenCalibrate.lean").is_file():
+        cal_mod = "Proofs.TautenCalibrate"
+    elif (PROOFS / "lakefile.toml").is_file() and "TautenMachine" in (PROOFS / "lakefile.toml").read_text():
+        cal_mod = "TautenMachine.Calibrate"
+    if cal_mode == "lean" and cal_mod is not None:
+        return calibrate_in_lean(config, only, cal_mod)
 
     named = {t for claim in config.get("claim", []) for t in claim.get("theorems", [])}
     specs = [m for m in config.get("mutant", []) if only is None or m["name"] in only]
@@ -556,6 +565,74 @@ def gate(only: set[str] | None = None) -> int:
     return 0 if survivors == 0 else 1
 
 
+def calibrate_in_lean(config: dict, only: set[str] | None, cal_mod: str = "Proofs.TautenCalibrate") -> int:
+    """Single-session in-Lean proof calibration (RFC 2026-12-28-in-lean-proof-calibration, #208)."""
+    log(f"in-Lean calibration ({cal_mod})")
+    lines = [
+        "import Proofs",
+        f"import {cal_mod}",
+        "open Tauten.Calibrate",
+        "",
+        "def calSpecs : List ClaimSpec := [",
+    ]
+    selected = 0
+    for claim in config.get("claim", []):
+        if "inherit" in claim or not claim.get("lean"):
+            continue
+        mutants = claim.get("mutants", [])
+        if only is not None:
+            mutants = [m for m in mutants if m in only]
+            if not mutants:
+                continue
+        selected += 1
+        fn = claim["lean"]
+        thms = ", ".join("`" + t for t in claim.get("theorems", []))
+        tot = f"some `{claim['total']}" if "total" in claim else "none"
+        muts = ", ".join(json.dumps(m) for m in mutants)
+        lines.append(
+            "  { " + f"fn := `{fn}, theorems := [{thms}], total := {tot}, mutants := [{muts}]" + " },"
+        )
+    lines.append("]")
+    lines.append("run_cmd runCalibration `Extracted `Proofs calSpecs")
+    if selected == 0:
+        if only:
+            emit(stage="mutants", status="fail", detail=f"unknown mutant(s): {', '.join(sorted(only))}")
+            return 1
+        emit(stage="mutants", status="ok")
+        return 0
+    with tempfile.NamedTemporaryFile("w", suffix=".lean", dir=PROOFS, delete=False) as handle:
+        handle.write("\n".join(lines) + "\n")
+        driver = Path(handle.name)
+    try:
+        res = run(["lake", "env", "lean", str(driver)], PROOFS)
+    finally:
+        driver.unlink(missing_ok=True)
+    print(res.stdout, file=sys.stderr)
+    pattern = re.compile(
+        r"^CALIBRATE_MUTANT\s+(?P<name>\S+)\s+(?P<status>killed|survived)\s+\[(?P<broken>[^\]]*)\]",
+        re.M,
+    )
+    seen: dict[str, tuple[str, list[str]]] = {}
+    for m in pattern.finditer(res.stdout):
+        name = m.group("name")
+        status = m.group("status")
+        broken = [b.strip() for b in m.group("broken").split(",") if b.strip()]
+        if name in seen:
+            ps, pb = seen[name]
+            seen[name] = ("killed" if ps == "killed" and status == "killed" else "survived", sorted(set(pb) | set(broken)))
+        else:
+            seen[name] = (status, broken)
+    survivors = 0
+    for name, (status, broken) in seen.items():
+        if status != "killed":
+            survivors += 1
+        emit(mutant=name, status=status, broken=broken, calibration="in-lean")
+    ok = res.returncode == 0 and survivors == 0 and bool(seen)
+    emit(stage="mutants", status="ok" if ok else "fail")
+    log("proofs gate (in-Lean): " + ("OK" if ok else f"{survivors} mutant(s) not killed"))
+    return 0 if ok else 1
+
+
 def extract_tar() -> int:
     crates = claims().get("gate", {}).get("crates", [])
     fresh = Path(tempfile.mkdtemp(prefix="refresh-"))
@@ -569,6 +646,9 @@ def extract_tar() -> int:
 
 
 def main(args: list[str]) -> int:
+    if len(args) >= 2 and args[0] == "--calibrate":
+        os.environ["TAUTEN_CALIBRATE"] = args[1]
+        args = args[2:]
     if args == ["--extract-tar"]:
         return extract_tar()
     if args == ["--preflight"]:

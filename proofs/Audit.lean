@@ -1,6 +1,6 @@
 import Lean
 import Proofs
-import Proofs.TautenTotal
+import TautenMachine.Total
 
 /-!
 # Axiom audit and total-theorem check (tauten proofs template)
