@@ -71,6 +71,7 @@ pub const MAX_DIAGNOSTICS: usize = 100;
 ///
 /// The `S` diagnostics of the file, in source order, never an empty list. Their slugs are empty
 /// until they are put in a report.
+#[tauten::pure]
 pub fn parse(file_name: &str, bytes: &[u8]) -> Result<Figure, Vec<Diagnostic>> {
     parse_with(file_name, bytes, &NoData)
 }
@@ -80,6 +81,7 @@ pub fn parse(file_name: &str, bytes: &[u8]) -> Result<Figure, Vec<Diagnostic>> {
 /// # Errors
 ///
 /// As [`parse`].
+#[tauten::pure]
 pub fn parse_with(
     file_name: &str,
     bytes: &[u8],
@@ -115,6 +117,7 @@ pub fn parse_with(
 
 /// The rewrites that might answer the findings of [`parse`], including keys from other
 /// diagram languages, for the caller to try. Empty for a chart.
+#[tauten::pure]
 #[must_use]
 pub fn repairs(file_name: &str, bytes: &[u8]) -> Vec<Repair> {
     let Some(text) = std::str::from_utf8(bytes)

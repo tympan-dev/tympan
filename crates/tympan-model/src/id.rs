@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::figure::EdgeDecl;
+use crate::refined::NonEmptyId;
 
 /// A name matching `[a-z][a-z0-9_-]*` ([source and kit RFC, "Rules of the format"]): a box id,
 /// an edge id, a trunk, or a kit role.
@@ -27,6 +28,12 @@ impl Name {
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+
+    /// This name as a [`NonEmptyId`] refinement when within the bounded length.
+    #[must_use]
+    pub fn as_refined_id(&self) -> Option<NonEmptyId> {
+        NonEmptyId::try_new(self.0.clone())
     }
 }
 

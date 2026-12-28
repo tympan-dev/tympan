@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 tympan-engine = { workspace = true }
+tauten = { workspace = true }
 
 # musl's allocator gives memory back to the kernel as soon as a size group empties, which made
 # the static binary draw far slower than an ordinary build (#211). Rust, no C. The version is

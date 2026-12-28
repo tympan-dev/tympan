@@ -44,6 +44,7 @@ pub mod outline;
 pub mod path;
 pub mod placed;
 pub mod plan;
+pub mod refined;
 pub mod sequence;
 pub mod span;
 pub mod table;

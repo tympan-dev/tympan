@@ -83,6 +83,7 @@ pub use route::ROUTING_LIMIT;
 ///
 /// Every diagnostic found: a missing role or glyph, a fixed track smaller than its content, or
 /// a figure too large to place.
+#[tauten::pure]
 pub fn arrange(
     figure: &Figure,
     kit: &Kit,
@@ -105,6 +106,7 @@ pub fn arrange(
 /// gap smaller than the edges that turn in it, S017 for waypoints that would make a route
 /// slant, G009 for a port off its side, and S016 for a figure whose routes take more than
 /// [`ROUTING_LIMIT`] to find.
+#[tauten::pure]
 pub fn layout(
     figure: &Figure,
     kit: &Kit,
@@ -115,6 +117,7 @@ pub fn layout(
 
 /// [`layout`], with the routing work it took, in the units of [`ROUTING_LIMIT`]. The same
 /// figure always takes the same work.
+#[tauten::pure]
 pub fn layout_counted(
     figure: &Figure,
     kit: &Kit,
@@ -126,6 +129,7 @@ pub fn layout_counted(
 /// [`layout_counted`], given pre-measured content rectangles `(width, height)` in sub-units for
 /// boxes holding embedded charts (`decl.is_chart`). Layout treats each chart box like a plain box
 /// holding that content rectangle; the engine translates the chart's drawing and scene into it.
+#[tauten::pure]
 pub fn layout_with_charts(
     figure: &Figure,
     kit: &Kit,

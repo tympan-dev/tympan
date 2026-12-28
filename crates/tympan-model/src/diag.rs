@@ -1636,6 +1636,7 @@ fn sort(diagnostics: &mut Vec<Diagnostic>) {
 /// The report of one run ([diagnostics RFC, "The report"]).
 ///
 /// [diagnostics RFC, "The report"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#the-report-tympanreportv1
+#[tauten::persisted]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct Report {
     schema: &'static str,

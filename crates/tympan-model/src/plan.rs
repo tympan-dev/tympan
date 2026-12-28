@@ -48,6 +48,7 @@ impl Serialize for Share {
 pub type At = [Units; 2];
 
 /// A plan: everything there is to draw of one figure in one theme.
+#[tauten::persisted]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize)]
 pub struct Plan {
     /// [`SCHEMA`].

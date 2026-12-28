@@ -20,9 +20,9 @@ pub fn check(job: &KitJob) -> Printed {
             job.deny_warnings,
         )
     };
-    if !job.kit.is_dir() {
+    let Some(dir_kit) = DirKit::open(job.kit.clone()) else {
         return fail(Code::S019, format!("'{shown}' is not a kit directory."));
-    }
+    };
     let png = job
         .out
         .as_deref()
@@ -39,7 +39,7 @@ pub fn check(job: &KitJob) -> Printed {
     let source = job.out.as_deref().map(|out| out.with_extension("toml"));
     let name = source.as_deref().map(Path::to_string_lossy);
     let name = name.as_deref().unwrap_or(SPECIMEN);
-    let mut checked = check_kit(name, &DirKit(job.kit.clone()), want);
+    let mut checked = check_kit(name, &dir_kit, want);
     let (Some(out), Some(source)) = (&job.out, &source) else {
         return printed(&checked.drawn.report, job.format, job.deny_warnings);
     };

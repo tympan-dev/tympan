@@ -1,5 +1,8 @@
 //! Exact numbers: from the written digits to a count of 1024ths, or a refusal. No float.
 
+#[cfg(test)]
+use tympan_model::refined::{NonNegSubUnits, PositiveSubUnits};
+
 /// Sub-units to a scene unit (and to one millimetre or point of a target).
 const SCALE: i128 = 1024;
 /// The largest magnitude of a length, in scene units: the kernel's largest canvas.
@@ -132,6 +135,20 @@ pub(crate) fn integer(digits: &str, radix: u32) -> Result<i32, Refusal> {
         .ok_or(Refusal::TooLarge)
 }
 
+/// Parses a non-negative TOML decimal into a [`NonNegSubUnits`] refinement.
+#[cfg(test)]
+pub(crate) fn decimal_non_neg(text: &str) -> Result<NonNegSubUnits, Refusal> {
+    let raw = decimal(text)?;
+    NonNegSubUnits::try_new(raw).ok_or(Refusal::TooLarge)
+}
+
+/// Parses a strictly positive TOML decimal into a [`PositiveSubUnits`] refinement.
+#[cfg(test)]
+pub(crate) fn decimal_positive(text: &str) -> Result<PositiveSubUnits, Refusal> {
+    let raw = decimal(text)?;
+    PositiveSubUnits::try_new(raw).ok_or(Refusal::TooLarge)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Refusal, decimal, integer};
@@ -178,5 +195,19 @@ mod tests {
                 .explain("-0.1")
                 .ends_with("such as -0 or -0.125")
         );
+    }
+
+    #[test]
+    fn refined_decimal_constructors_enforce_sign_and_bounds() {
+        use super::{decimal_non_neg, decimal_positive};
+        use tympan_model::refined::{NonNegSubUnits, PositiveSubUnits};
+
+        assert_eq!(decimal_non_neg("0"), Ok(NonNegSubUnits::lit::<0>()));
+        assert_eq!(decimal_non_neg("1.5").unwrap().get(), 1536);
+        assert_eq!(decimal_non_neg("-1"), Err(Refusal::TooLarge));
+
+        assert_eq!(decimal_positive("0"), Err(Refusal::TooLarge));
+        assert_eq!(decimal_positive("1"), Ok(PositiveSubUnits::lit::<1024>()));
+        assert_eq!(decimal_positive("-0.5"), Err(Refusal::TooLarge));
     }
 }

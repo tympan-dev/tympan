@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use tauten::brand::{BrandedVec, Id, with_brand};
 use tympan_kernel::tracks::{Placed, Track, TrackError, size_tracks};
 use tympan_model::figure::TrackSpec;
 use tympan_model::geom::Insets;
@@ -132,6 +133,7 @@ pub(crate) enum AxisError {
 
 /// The gaps of one axis: a fixed gap as written (down to a whole unit), else the largest of
 /// the kit's gap, the clearance and the demand (up to a whole unit).
+#[tauten::ensures(result.len() == count.saturating_sub(1))]
 pub(crate) fn gaps(
     count: usize,
     specs: Option<&[Located<TrackSpec>]>,
@@ -148,10 +150,11 @@ pub(crate) fn gaps(
                 }
             },
         )
-        .collect()
+        .collect::<Vec<_>>()
 }
 
 /// Which gaps of an axis may grow: those the figure does not fix.
+#[tauten::ensures(result.len() == count.saturating_sub(1))]
 pub(crate) fn open_gaps(count: usize, specs: Option<&[Located<TrackSpec>]>) -> Vec<bool> {
     (0..count.saturating_sub(1))
         .map(|i| {
@@ -160,11 +163,27 @@ pub(crate) fn open_gaps(count: usize, specs: Option<&[Located<TrackSpec>]>) -> V
                 Some(TrackSpec::Fixed(_))
             )
         })
-        .collect()
+        .collect::<Vec<_>>()
+}
+
+/// Per-track sizing state stored inside a [`BrandedVec`] so track indices cannot be mixed with
+/// gap indices (`tauten::brand::Brand<'id>`).
+#[derive(Clone, Copy)]
+struct TrackSlot {
+    content: i64,
+    fixed: Option<i64>,
+}
+
+/// Per-gap sizing state stored inside a distinct [`BrandedVec`].
+#[derive(Clone, Copy)]
+struct GapSlot {
+    size: i64,
+    open: bool,
 }
 
 /// Sizes and places the tracks of one axis from 0. What a box that spans tracks lacks goes to
 /// the gaps in its span that `open` marks, and to the tracks when it marks none.
+#[tauten::requires(gaps.len() == count.saturating_sub(1) && open.len() <= count.saturating_sub(1))]
 pub(crate) fn axis(
     count: usize,
     specs: Option<&[Located<TrackSpec>]>,
@@ -172,37 +191,73 @@ pub(crate) fn axis(
     gaps: &mut [i64],
     open: &[bool],
 ) -> Result<Vec<Placed>, AxisError> {
-    let fixed: Vec<Option<i64>> = (0..count)
-        .map(|i| match specs.and_then(|list| list.get(i))?.value {
-            TrackSpec::Fixed(size) => Some(floor_whole(i64::from(size).max(0))),
-            TrackSpec::Fit => None,
-        })
-        .collect();
-    let mut content = vec![0_i64; count];
-    for extent in boxes.iter().filter(|e| e.span == 1) {
-        if let Some(c) = content.get_mut(extent.first) {
-            *c = (*c).max(extent.size);
-        }
-    }
-    let mut spanning: Vec<&Extent> = boxes.iter().filter(|e| e.span > 1).collect();
-    spanning.sort_by_key(|e| e.span);
-    let mut misfits = Vec::new();
-    for extent in spanning {
-        widen(extent, &mut content, &fixed, gaps, open, &mut misfits);
-    }
+    let (mut tracks, final_gaps, mut misfits) = with_brand(|track_brand| {
+        with_brand(|gap_brand| {
+            let mut track_slots = BrandedVec::new(track_brand);
+            let mut track_ids = Vec::with_capacity(count);
+            for i in 0..count {
+                let fixed = specs
+                    .and_then(|list| list.get(i))
+                    .and_then(|spec| match spec.value {
+                        TrackSpec::Fixed(size) => Some(floor_whole(i64::from(size).max(0))),
+                        TrackSpec::Fit => None,
+                    });
+                track_ids.push(track_slots.push(TrackSlot { content: 0, fixed }));
+            }
 
-    let mut tracks: Vec<Track> = content
-        .iter()
-        .zip(&fixed)
-        .map(|(&c, f)| Track {
-            content: to_i32(c),
-            fixed: f.map(to_i32),
+            let mut gap_slots = BrandedVec::new(gap_brand);
+            let mut gap_ids = Vec::with_capacity(gaps.len());
+            for (i, &size) in gaps.iter().enumerate() {
+                let is_open = open.get(i).copied().unwrap_or(false);
+                gap_ids.push(gap_slots.push(GapSlot {
+                    size,
+                    open: is_open,
+                }));
+            }
+
+            for extent in boxes.iter().filter(|e| e.span == 1) {
+                if let Some(&tid) = track_ids.get(extent.first) {
+                    let slot = track_slots.get_mut(tid);
+                    slot.content = slot.content.max(extent.size);
+                }
+            }
+            let mut spanning: Vec<&Extent> = boxes.iter().filter(|e| e.span > 1).collect();
+            spanning.sort_by_key(|e| e.span);
+            let mut misfits = Vec::new();
+            for extent in spanning {
+                widen(
+                    extent,
+                    &mut track_slots,
+                    &track_ids,
+                    &mut gap_slots,
+                    &gap_ids,
+                    &mut misfits,
+                );
+            }
+
+            for (slot_out, &gid) in gaps.iter_mut().zip(&gap_ids) {
+                *slot_out = gap_slots.get(gid).size;
+            }
+            let kernel_tracks: Vec<Track> = track_ids
+                .iter()
+                .map(|&tid| {
+                    let slot = track_slots.get(tid);
+                    Track {
+                        content: to_i32(slot.content),
+                        fixed: slot.fixed.map(to_i32),
+                    }
+                })
+                .collect();
+            let kernel_gaps: Vec<i32> = gap_ids
+                .iter()
+                .map(|&gid| to_i32(gap_slots.get(gid).size))
+                .collect();
+            (kernel_tracks, kernel_gaps, misfits)
         })
-        .collect();
-    let gaps: Vec<i32> = gaps.iter().map(|&g| to_i32(g)).collect();
+    });
     // The kernel names one misfit at a time: release that track and ask again.
     loop {
-        match size_tracks(0, &tracks, &gaps) {
+        match size_tracks(0, &tracks, &final_gaps) {
             Ok(placed) if misfits.is_empty() => return Ok(placed),
             Ok(placed) => return Err(AxisError::Misfit(misfits, placed)),
             Err(TrackError::Misfit {
@@ -228,26 +283,31 @@ pub(crate) fn axis(
 
 /// Gives a spanning box the room it lacks, evenly to the open gaps it spans, or else to the
 /// fit tracks, in steps of two units so that boxes and tracks stay even.
-fn widen(
+fn widen<'t, 'g>(
     extent: &Extent,
-    content: &mut [i64],
-    fixed: &[Option<i64>],
-    gaps: &mut [i64],
-    open: &[bool],
+    tracks: &mut BrandedVec<'t, TrackSlot>,
+    track_ids: &[Id<'t, usize>],
+    gaps: &mut BrandedVec<'g, GapSlot>,
+    gap_ids: &[Id<'g, usize>],
     misfits: &mut Vec<Misfit>,
 ) {
     let range = extent.first..extent.first.saturating_add(extent.span);
     let inner = extent.first..range.end.saturating_sub(1);
-    let mut have = gaps
-        .get(inner.clone())
-        .map_or(0, |g| g.iter().fold(0, |sum, &v| add(sum, v)));
-    let mut free = Vec::new();
+    let mut have = gap_ids.get(inner.clone()).map_or(0, |slice| {
+        slice
+            .iter()
+            .fold(0, |sum, &gid| add(sum, gaps.get(gid).size))
+    });
+    let mut free_tracks = Vec::new();
     for i in range {
-        match fixed.get(i).copied().flatten() {
-            Some(size) => have = add(have, size),
-            None => {
-                have = add(have, content.get(i).copied().unwrap_or(0));
-                free.push(i);
+        if let Some(&tid) = track_ids.get(i) {
+            let slot = tracks.get(tid);
+            match slot.fixed {
+                Some(size) => have = add(have, size),
+                None => {
+                    have = add(have, slot.content);
+                    free_tracks.push(tid);
+                }
             }
         }
     }
@@ -255,18 +315,18 @@ fn widen(
     if short <= 0 {
         return;
     }
-    let between: Vec<usize> = inner
-        .filter(|&i| open.get(i).copied().unwrap_or(false))
+    let open_between: Vec<Id<'g, usize>> = inner
+        .filter_map(|i| gap_ids.get(i).copied().filter(|&gid| gaps.get(gid).open))
         .collect();
-    let (sizes, free) = if between.is_empty() {
-        (content, free)
+    let count = if open_between.is_empty() {
+        free_tracks.len()
     } else {
-        (gaps, between)
+        open_between.len()
     };
-    let Ok(tracks) = i64::try_from(free.len()) else {
+    let Ok(slots) = i64::try_from(count) else {
         return;
     };
-    if tracks == 0 {
+    if slots == 0 {
         misfits.push(Misfit {
             track: extent.first,
             content: extent.size,
@@ -276,13 +336,21 @@ fn widen(
     }
     let step = even_up(1);
     let steps = quotient(even_up(short), step);
-    let each = quotient(steps, tracks);
-    let mut rest = sub(steps, each.saturating_mul(tracks));
-    for i in free {
-        let extra = i64::from(rest > 0);
-        rest = sub(rest, extra);
-        if let Some(c) = sizes.get_mut(i) {
-            *c = add(*c, add(each, extra).saturating_mul(step));
+    let each = quotient(steps, slots);
+    let mut rest = sub(steps, each.saturating_mul(slots));
+    if !open_between.is_empty() {
+        for gid in open_between {
+            let extra = i64::from(rest > 0);
+            rest = sub(rest, extra);
+            let slot = gaps.get_mut(gid);
+            slot.size = add(slot.size, add(each, extra).saturating_mul(step));
+        }
+    } else {
+        for tid in free_tracks {
+            let extra = i64::from(rest > 0);
+            rest = sub(rest, extra);
+            let slot = tracks.get_mut(tid);
+            slot.content = add(slot.content, add(each, extra).saturating_mul(step));
         }
     }
 }

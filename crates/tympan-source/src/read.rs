@@ -5,6 +5,7 @@ use toml::de::{DeTable, DeValue};
 use tympan_model::diag::Code;
 use tympan_model::id::Name;
 use tympan_model::near::closest;
+use tympan_model::refined::{NonNegSubUnits, PositiveSubUnits, RevealFrame};
 use tympan_model::span::{Located, Span};
 
 use crate::number::{self, Refusal};
@@ -244,7 +245,8 @@ impl<'a, 'i> Table<'a, 'i> {
         };
         let value = u8::from_str_radix(written.as_str(), written.radix())
             .ok()
-            .filter(|n| (1..=64).contains(n));
+            .and_then(RevealFrame::try_new)
+            .map(RevealFrame::get);
         if value.is_none() {
             self.error(sink, Code::S013, &field, || {
                 format!("{} must be a whole number from 1 to 64.", field.path)
@@ -296,8 +298,14 @@ impl<'a, 'i> Table<'a, 'i> {
             }
         };
         let broken = match held {
-            Ok(v) if least == Least::Above0 && v <= 0 => "must be above 0".to_owned(),
-            Ok(v) if least == Least::Zero && v < 0 => "must not be negative".to_owned(),
+            Ok(v) if least == Least::Above0 => match PositiveSubUnits::try_new(v) {
+                Some(refined) => return Some(refined.get()),
+                None => "must be above 0".to_owned(),
+            },
+            Ok(v) if least == Least::Zero => match NonNegSubUnits::try_new(v) {
+                Some(refined) => return Some(refined.get()),
+                None => "must not be negative".to_owned(),
+            },
             Ok(v) => return Some(v),
             Err(Refusal::TooLarge) => Refusal::TooLarge.explain(""),
             Err(refusal) => refusal.explain(text),

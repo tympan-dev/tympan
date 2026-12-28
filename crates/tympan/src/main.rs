@@ -1,9 +1,10 @@
 //! The `tympan` command line ([diagnostics RFC, "Commands"]).
 //!
 //! This is the only code that touches the world. It reads the figure, hands its bytes to
-//! [`tympan_engine::run`], writes the artifact through a temporary file renamed into place and
-//! prints the report. Every failure is a report on standard output with exit status 1 or 2,
-//! bad arguments and a panic included.
+//! [`tympan_engine::run`], publishes artifacts atomically through [`tauten::durable`] and
+//! [`tauten::cap`] capabilities minted inside `#[tauten::startup]`, and prints the report.
+//! Every failure is a report on standard output with exit status 1 or 2, bad arguments and a
+//! panic included.
 //!
 //! [diagnostics RFC, "Commands"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#commands
 
@@ -18,7 +19,10 @@ mod themes;
 
 use std::ffi::OsString;
 use std::io::Write;
+use std::path::Path;
 use std::process::ExitCode;
+
+use tauten::cap::{CapError, ReadDir, WriteDir};
 
 /// In the static binary, in place of musl's allocator, which returns memory to the kernel as
 /// soon as a size group empties and so pays an `mmap` and a `munmap` for many an allocation
@@ -31,6 +35,19 @@ static ALLOCATOR: dlmalloc::GlobalDlmalloc = dlmalloc::GlobalDlmalloc;
 
 use crate::command::{Printed, guarded};
 
+/// Mints a read-only directory capability at the CLI startup boundary (`TAU-S050`).
+#[tauten::startup]
+pub(crate) fn open_read_dir(root: &Path) -> Result<ReadDir, CapError> {
+    ReadDir::open(root)
+}
+
+/// Mints a read-write directory capability at the CLI startup boundary (`TAU-S050`).
+#[tauten::startup]
+pub(crate) fn open_write_dir(root: &Path) -> Result<WriteDir, CapError> {
+    WriteDir::open(root)
+}
+
+#[tauten::startup]
 fn main() -> ExitCode {
     // A panic becomes a report: the default hook would put a bare message in its place.
     std::panic::set_hook(Box::new(|_| {}));

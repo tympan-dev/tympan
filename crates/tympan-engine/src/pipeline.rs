@@ -283,6 +283,7 @@ pub fn failure(file_name: &str, code: Code, message: String) -> Report {
 /// instead of the built-in one; a figure that names another kit than the built-in one is refused
 /// without them. A chart that names a data file is refused: give its files to [`run_with`].
 #[must_use]
+#[tauten::pure]
 pub fn run(
     file_name: &str,
     source: &[u8],
@@ -294,6 +295,7 @@ pub fn run(
 
 /// [`run`], reading the data files a chart names through `data`.
 #[must_use]
+#[tauten::pure]
 pub fn run_with(
     file_name: &str,
     source: &[u8],
@@ -319,6 +321,7 @@ pub fn run_with(
 ///
 /// [frames RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-25-frames.md
 #[must_use]
+#[tauten::pure]
 pub fn run_frames(
     file_name: &str,
     source: &[u8],
@@ -353,6 +356,7 @@ pub struct Before<'a> {
 ///
 /// [diagnostics RFC, "What changed since an earlier version"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-diagnostics-and-cli.md#what-changed-since-an-earlier-version
 #[must_use]
+#[tauten::pure]
 pub fn run_against(
     file_name: &str,
     source: &[u8],
@@ -368,6 +372,7 @@ pub fn run_against(
 /// [`run_against`], reading the data files a chart names, and the kit a figure names, through
 /// `data` for this version and through `data_before` for the earlier one.
 #[must_use]
+#[tauten::pure]
 pub fn run_against_with(
     file_name: &str,
     source: &[u8],
@@ -435,6 +440,7 @@ pub use crate::apply::{FixOptions, Fixed};
 ///
 /// [fix command RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-fix-command.md
 #[must_use]
+#[tauten::pure]
 pub fn fix(
     file_name: &str,
     source: &[u8],
@@ -1438,6 +1444,7 @@ fn candidate(
 /// for each finding that no `[[allow]]` excuses and for each `[[allow]]` that excuses nothing.
 /// `items` says what each scene item stands for; any exception already in `scene` is replaced.
 #[must_use]
+#[tauten::pure]
 pub fn judge(figure: &Figure, scene: &Scene, items: &ItemTable) -> Vec<Diagnostic> {
     judge_excusing(figure, scene, items).0
 }
@@ -1445,6 +1452,7 @@ pub fn judge(figure: &Figure, scene: &Scene, items: &ItemTable) -> Vec<Diagnosti
 /// [`judge`], and what the figure's exceptions excuse: the findings that `check` gives without
 /// them and not with them, each described as if it had been reported.
 #[must_use]
+#[tauten::pure]
 pub fn judge_excusing(
     figure: &Figure,
     scene: &Scene,

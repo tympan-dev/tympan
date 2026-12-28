@@ -245,13 +245,15 @@ fn carry_out(job: &Job) -> Printed {
         );
     }
     let kit = match &job.kit {
-        Some(dir) if !dir.is_dir() => {
-            return fail(
-                Code::S019,
-                format!("'{}' is not a kit directory.", dir.display()),
-            );
-        }
-        Some(dir) => Some(DirKit(dir.clone())),
+        Some(dir) => match DirKit::open(dir.clone()) {
+            Some(kit) => Some(kit),
+            None => {
+                return fail(
+                    Code::S019,
+                    format!("'{}' is not a kit directory.", dir.display()),
+                );
+            }
+        },
         None => None,
     };
     let options = Options {
@@ -369,13 +371,15 @@ fn carry_out_fix(job: &FixJob) -> Printed {
         }
     };
     let kit = match &job.kit {
-        Some(dir) if !dir.is_dir() => {
-            return fail(
-                Code::S019,
-                format!("'{}' is not a kit directory.", dir.display()),
-            );
-        }
-        Some(dir) => Some(DirKit(dir.clone())),
+        Some(dir) => match DirKit::open(dir.clone()) {
+            Some(kit) => Some(kit),
+            None => {
+                return fail(
+                    Code::S019,
+                    format!("'{}' is not a kit directory.", dir.display()),
+                );
+            }
+        },
         None => None,
     };
     let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });

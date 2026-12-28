@@ -29,9 +29,11 @@ extra_cargo=()
 if [ "${CARGO_NET_OFFLINE:-}" = "true" ]; then
     extra_cargo=(-- --offline)
 fi
+mkdir -p "${HOME}/.cargo/registry" "${HOME}/.cargo/git"
 exec docker run --rm \
     -v "$root:/workspace:${mount_mode}" \
     -v "${HOME}/.cargo/registry:/root/.cargo/registry:ro" \
+    -v "${HOME}/.cargo/git:/root/.cargo/git:ro" \
     -v tympan-tauten-v2-target:/cache/tauten-v2 \
     -w /workspace \
     "$image" \

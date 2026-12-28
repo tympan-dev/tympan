@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 tympan-kernel = { workspace = true }
 tympan-model = { workspace = true }
+tauten = { workspace = true }
 tympan-source = { workspace = true }
 tympan-kit = { workspace = true }
 tympan-text = { workspace = true }

@@ -21,6 +21,7 @@ use crate::geom::{Insets, Point};
 use crate::head::HeadKind;
 use crate::id::{ChartPart, EdgeId, ItemRef, Name, edge_ids};
 use crate::outline::BoxShape;
+use crate::refined::GridDim;
 use crate::sequence::Sequence;
 use crate::span::{LineIndex, Located, Span};
 use crate::table::Table;
@@ -74,6 +75,7 @@ impl Areas {
     /// # Errors
     ///
     /// The first [`AreasError`].
+    #[tauten::ensures(result.as_ref().is_ok_and(|a| a.columns() >= 1 && a.rows() >= 1) || result.is_err())]
     pub fn new(cells: Vec<Vec<Option<Name>>>) -> Result<Areas, AreasError> {
         let columns = cells.first().map_or(0, Vec::len);
         if columns == 0 {
@@ -130,10 +132,22 @@ impl Areas {
         self.columns
     }
 
+    /// The number of columns as a bounded [`GridDim`] refinement.
+    #[must_use]
+    pub fn columns_refined(&self) -> Option<GridDim> {
+        GridDim::try_new(self.columns)
+    }
+
     /// The number of rows, at least 1.
     #[must_use]
     pub fn rows(&self) -> usize {
         self.cells.len()
+    }
+
+    /// The number of rows as a bounded [`GridDim`] refinement.
+    #[must_use]
+    pub fn rows_refined(&self) -> Option<GridDim> {
+        GridDim::try_new(self.cells.len())
     }
 
     /// The named rectangles, in order of first appearance.

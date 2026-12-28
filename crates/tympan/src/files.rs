@@ -1,10 +1,17 @@
 //! The files of a run.
+//!
+//! Directory reads are confined with [`tauten::cap::ReadDir`] and atomic writes publish through
+//! [`tauten::durable::publish_atomic`] backed by [`tauten::cap::WriteDir`] (write temp -> fsync
+//! temp -> rename -> fsync dir) so partial writes never leave stale or truncated figures.
 
+use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::MetadataExt;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
+use tauten::cap::{ReadDir, WriteDir};
+use tauten::durable::{PublishStorage, StorageError, publish_atomic};
 use tympan_engine::{DataFiles, KitFiles};
 
 /// More than a figure or a kit file may be, so that what is too large is still told apart, and
@@ -32,18 +39,31 @@ pub fn read_earlier(path: &Path) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// A kit in a directory.
-pub struct DirKit(pub PathBuf);
+/// A kit in a directory, confined by a [`ReadDir`] capability minted at startup.
+pub struct DirKit {
+    shown: PathBuf,
+    cap: ReadDir,
+}
+
+impl DirKit {
+    /// Opens a kit directory through the startup [`ReadDir`] capability boundary.
+    pub fn open(path: PathBuf) -> Option<DirKit> {
+        let cap = crate::open_read_dir(&path).ok()?;
+        Some(DirKit { shown: path, cap })
+    }
+}
 
 impl KitFiles for DirKit {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
-        let path = self.0.join(path);
-        // A kit is a directory of plain files; a device or a pipe in it would never end.
-        path.is_file().then(|| read(&path).ok()).flatten()
+        // Confine relative kit lookups inside the kit's `ReadDir` root (rejecting `..` and
+        // symlink escapes) and read only plain files up to `MOST` bytes.
+        let bytes = self.cap.read(path).ok()?;
+        let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        (len <= MOST).then_some(bytes)
     }
 
     fn name_of(&self, path: &str) -> String {
-        self.0.join(path).to_string_lossy().into_owned()
+        self.shown.join(path).to_string_lossy().into_owned()
     }
 }
 
@@ -52,6 +72,7 @@ impl KitFiles for DirKit {
 pub struct DirData {
     directory: PathBuf,
     root: Option<PathBuf>,
+    root_cap: Option<ReadDir>,
     /// The directory as reports name it: none for a figure that Markdown names.
     shown: PathBuf,
 }
@@ -63,6 +84,7 @@ impl DirData {
         DirData {
             directory: parent.unwrap_or(Path::new(".")).to_owned(),
             root: None,
+            root_cap: None,
             shown: parent.map(Path::to_owned).unwrap_or_default(),
         }
     }
@@ -70,9 +92,11 @@ impl DirData {
     /// The resolved `directory` of a figure that a Markdown file names: nothing outside `root`
     /// is read.
     pub fn within(directory: PathBuf, root: &Path) -> DirData {
+        let root_cap = crate::open_read_dir(root).ok();
         DirData {
             directory,
             root: Some(root.to_owned()),
+            root_cap,
             shown: PathBuf::new(),
         }
     }
@@ -88,14 +112,21 @@ impl DirData {
 
 impl DataFiles for DirData {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
-        let mut path = self.directory.join(path);
+        let mut resolved = self.directory.join(path);
         if let Some(root) = &self.root {
-            path = fs::canonicalize(&path).ok()?;
-            if !path.starts_with(root) {
+            resolved = fs::canonicalize(&resolved).ok()?;
+            if !resolved.starts_with(root) {
                 return None;
             }
+            if let Some(cap) = &self.root_cap
+                && let Ok(rel) = resolved.strip_prefix(cap.root())
+            {
+                let bytes = cap.read(rel).ok()?;
+                let len = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+                return (len <= MOST).then_some(bytes);
+            }
         }
-        path.is_file().then(|| read(&path).ok()).flatten()
+        resolved.is_file().then(|| read(&resolved).ok()).flatten()
     }
 
     fn identity(&self, path: &str) -> Option<String> {
@@ -148,37 +179,141 @@ pub fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Writes `bytes` to a new file beside `dest` and renames it into place, so that `dest` is
-/// either what it was or the whole of `bytes`.
+/// Rejects any path component other than a single plain filename inside a [`WriteDir`] root.
+fn plain_file_name(name: &str) -> Result<&Path, StorageError> {
+    let p = Path::new(name);
+    let mut comps = p.components();
+    match (comps.next(), comps.next()) {
+        (Some(Component::Normal(_)), None) => Ok(p),
+        _ => Err(StorageError::Io(format!(
+            "refused non-local file name `{name}`"
+        ))),
+    }
+}
+
+/// Real filesystem [`PublishStorage`] backed by a [`WriteDir`] capability.
+///
+/// Implements the four crash-safe atomic publish steps (`write_temp` -> `sync_temp` -> `rename`
+/// -> `sync_dir`) confined strictly within `dir.root()`.
+struct DirPublishStorage {
+    dir: WriteDir,
+}
+
+impl DirPublishStorage {
+    fn new(dir: WriteDir) -> Self {
+        Self { dir }
+    }
+
+    fn path_of(&self, name: &str) -> Result<PathBuf, StorageError> {
+        let rel = plain_file_name(name)?;
+        Ok(self.dir.root().join(rel))
+    }
+}
+
+impl PublishStorage for DirPublishStorage {
+    fn write_temp(&self, temp_name: &str, bytes: &[u8]) -> Result<(), StorageError> {
+        let path = self.path_of(temp_name)?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .map_err(|e| StorageError::Io(e.to_string()))?;
+        file.write_all(bytes)
+            .map_err(|e| StorageError::Io(e.to_string()))
+    }
+
+    fn sync_temp(&self, temp_name: &str) -> Result<(), StorageError> {
+        let path = self.path_of(temp_name)?;
+        let file = File::open(&path).map_err(|e| StorageError::Io(e.to_string()))?;
+        file.sync_all().map_err(|e| StorageError::Io(e.to_string()))
+    }
+
+    fn rename(&self, temp_name: &str, target_name: &str) -> Result<(), StorageError> {
+        let from = self.path_of(temp_name)?;
+        let to = self.path_of(target_name)?;
+        if fs::metadata(&to).is_ok_and(|m| m.is_dir()) {
+            return Err(StorageError::Io(
+                io::Error::from(io::ErrorKind::IsADirectory).to_string(),
+            ));
+        }
+        fs::rename(&from, &to).map_err(|e| StorageError::Io(e.to_string()))
+    }
+
+    fn sync_dir(&self) -> Result<(), StorageError> {
+        let dir = File::open(self.dir.root()).map_err(|e| StorageError::Io(e.to_string()))?;
+        dir.sync_all().map_err(|e| StorageError::Io(e.to_string()))
+    }
+
+    fn read(&self, name: &str) -> Result<Vec<u8>, StorageError> {
+        let rel = plain_file_name(name)?;
+        self.dir
+            .read(rel)
+            .map_err(|e| StorageError::Io(e.to_string()))
+    }
+}
+
+fn open_existing_write_dir(directory: &Path) -> io::Result<WriteDir> {
+    if !directory.is_dir() {
+        return Err(io::Error::from(io::ErrorKind::NotFound));
+    }
+    crate::open_write_dir(directory).map_err(|e| io::Error::other(e.to_string()))
+}
+
+fn reserve_temp_name(directory: &Path) -> io::Result<String> {
+    let mut attempt = 0_u32;
+    loop {
+        let name = format!(".tympan-{}-{attempt}.tmp", std::process::id());
+        if !directory.join(&name).exists() {
+            return Ok(name);
+        }
+        if attempt >= 100 {
+            return Err(io::Error::from(io::ErrorKind::AlreadyExists));
+        }
+        attempt = attempt.saturating_add(1);
+    }
+}
+
+/// Writes `bytes` to a new file beside `dest`, fsyncs the temporary file, atomically renames it
+/// into place, and fsyncs the parent directory via [`tauten::durable::publish_atomic`].
 pub fn write_atomic(dest: &Path, bytes: &[u8]) -> io::Result<()> {
     let directory = dest
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let (temporary, mut file) = create_beside(directory)?;
-    let written = file
-        .write_all(bytes)
-        .and_then(|()| file.sync_all())
-        .and_then(|()| fs::rename(&temporary, dest));
-    if written.is_err() {
-        // The write's error is the one to report; a leftover file is harmless.
-        drop(fs::remove_file(&temporary));
+    let target_name = dest
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid output file name"))?;
+    let write_dir = open_existing_write_dir(directory)?;
+    let root = write_dir.root().to_path_buf();
+    let temp_name = reserve_temp_name(&root)?;
+    let storage = DirPublishStorage::new(write_dir);
+    let published = publish_atomic(&storage, &temp_name, target_name, bytes);
+    if let Err(err) = published {
+        // The write's error is the one to report; a leftover temp file is cleaned best-effort.
+        drop(fs::remove_file(root.join(&temp_name)));
+        return Err(io::Error::other(err.to_string()));
     }
-    written
+    Ok(())
 }
 
-/// Writes several files as one: each beside its place first, and none is moved into place
-/// until all are written. On failure, the path that failed and why.
+/// Writes several files as one: each is written and fsynced beside its target through a
+/// [`WriteDir`] capability first, none is moved into place until all are ready, and each
+/// touched directory is fsynced after rename. On failure, the path that failed and why.
 pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Error)> {
-    let mut written = Vec::with_capacity(files.len());
+    let mut staged: Vec<(PathBuf, PathBuf, PathBuf)> = Vec::with_capacity(files.len());
+    let mut dirs_to_sync: BTreeSet<PathBuf> = BTreeSet::new();
     let mut failed = None;
     for (dest, bytes) in files {
         let directory = dest
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
-        let done = create_beside(directory).and_then(|(temporary, mut file)| {
-            written.push(temporary);
+        let done = open_existing_write_dir(directory).and_then(|write_dir| {
+            let root = write_dir.root().to_path_buf();
+            let (temporary, mut file) = create_beside(&root)?;
+            staged.push((root.clone(), temporary, dest.clone()));
+            dirs_to_sync.insert(root);
             file.write_all(bytes).and_then(|()| file.sync_all())
         });
         // A directory in the way would stop the moving half way.
@@ -192,9 +327,17 @@ pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Er
         }
     }
     if failed.is_none() {
-        for (temporary, (dest, _)) in written.iter().zip(files) {
+        for (_, temporary, dest) in &staged {
             if let Err(error) = fs::rename(temporary, dest) {
                 failed = Some((dest.clone(), error));
+                break;
+            }
+        }
+    }
+    if failed.is_none() {
+        for dir in &dirs_to_sync {
+            if let Err(error) = File::open(dir).and_then(|f| f.sync_all()) {
+                failed = Some((dir.clone(), error));
                 break;
             }
         }
@@ -202,7 +345,7 @@ pub fn write_together(files: &[(PathBuf, &[u8])]) -> Result<(), (PathBuf, io::Er
     let Some(failed) = failed else {
         return Ok(());
     };
-    for temporary in written {
+    for (_, temporary, _) in staged {
         // The write's error is the one to report; a leftover file is harmless.
         drop(fs::remove_file(temporary));
     }
@@ -227,5 +370,48 @@ fn create_beside(directory: &Path) -> io::Result<(PathBuf, File)> {
             }
             Err(error) => return Err(error),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tauten::durable::{FailPoint, FakeFs};
+
+    #[test]
+    fn durable_publish_passes_fake_fs_conformance_and_fault_injection() {
+        let fake = FakeFs::new();
+        publish_atomic(&fake, "out.svg.tmp", "out.svg", b"<svg/>").unwrap();
+        assert_eq!(fake.verify_publish_conformance(true), Ok(()));
+        assert_eq!(fake.read("out.svg").unwrap(), b"<svg/>");
+
+        for point in [
+            FailPoint::WriteTemp,
+            FailPoint::SyncTemp,
+            FailPoint::Rename,
+            FailPoint::SyncDir,
+        ] {
+            let f = FakeFs::new();
+            f.fail_next(point);
+            let res = publish_atomic(&f, "out.svg.tmp", "out.svg", b"<svg/>");
+            assert!(res.is_err());
+            assert_eq!(f.verify_publish_conformance(false), Ok(()));
+        }
+    }
+
+    #[test]
+    fn dir_kit_and_write_atomic_confine_to_capabilities() {
+        let base = std::env::temp_dir().join(format!("tympan-cap-files-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let target = base.join("kit.toml");
+        write_atomic(&target, b"kit = 1\n").unwrap();
+        let kit = DirKit::open(base.clone()).unwrap();
+        assert_eq!(
+            kit.read("kit.toml").as_deref(),
+            Some(b"kit = 1\n".as_slice())
+        );
+        assert_eq!(kit.read("../etc/passwd"), None);
+        let _ = fs::remove_dir_all(&base);
     }
 }

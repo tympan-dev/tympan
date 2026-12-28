@@ -257,10 +257,10 @@ impl<'a> Page<'a> {
             None => None,
             Some(written) => {
                 let dir = inside(written)?;
-                if !dir.is_dir() {
+                let Some(kit) = DirKit::open(dir) else {
                     return Err(format!("'{written}' is not a kit directory."));
-                }
-                Some(DirKit(dir))
+                };
+                Some(kit)
             }
         };
         // The images lie beside the source as the marker writes it, which may not be where a

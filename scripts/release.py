@@ -312,8 +312,14 @@ def third_party(metadata: dict, cargo_home: Path) -> str:
     out = ["Third-party Rust crates linked into tympan, with the licence files they ship.\n"]
     for package in linked_packages(metadata):
         directory = cargo_home / Path(package["manifest_path"]).parent.relative_to("/cargo")
-        files = sorted(f for f in directory.iterdir()
-                       if f.is_file() and re.match(r"(?i)(licen[cs]e|copying|copyright|notice|unlicense)", f.name))
+        files = []
+        probe = directory
+        while probe != cargo_home and probe.is_dir():
+            files = sorted(f for f in probe.iterdir()
+                           if f.is_file() and re.match(r"(?i)(licen[cs]e|copying|copyright|notice|unlicense)", f.name))
+            if files:
+                break
+            probe = probe.parent
         require(files, f"{package['name']} {package['version']} ships no licence file: add its text by hand")
         out.append(f"\n{'=' * 78}\n{package['name']} {package['version']}  ({package['license']})\n{'=' * 78}\n")
         for file in files:

@@ -23,6 +23,14 @@ on Linux x86_64 only.
 
 ### Changed
 
+- Adopted the `tauten` 2.0 (`v2.0.3`) runtime library & Sovel macros while keeping
+  `tympan-kernel` zero-dependency `no_std`: `#[tauten::startup]` + `tauten::cap::{ReadDir, WriteDir}`
+  and crash-safe `tauten::durable::publish_atomic` (with directory fsync and `FakeFs` conformance
+  tests) in the `tympan` CLI; `#[tauten::refined(..., serde)]` bounds in `tympan-model` and
+  `tympan-source`; `#[tauten::persisted]` on `Report` and `Plan`; `#[tauten::pure]` and
+  `#[tauten::requires]`/`#[tauten::ensures]` on stage contracts; and generative
+  `tauten::brand::Brand<'id>` / `BrandedVec` track/gap index isolation in `tympan-layout`
+  ([#421](https://github.com/tympan-dev/tympan/issues/421)).
 - Migrated workspace static analysis and kernel proof verification from Tauten 0.12 to Tauten 2.0
   (`v2.0.3`): compiler-backed MIR effect and crate-boundary lock (`tauten.v2.toml`), transitive
   persisted ADT shape lock (`tauten-persisted.lock` for `Report` and `Plan`), zero-unsafe audit,
