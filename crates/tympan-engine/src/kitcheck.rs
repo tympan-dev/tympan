@@ -10,7 +10,9 @@ use tympan_model::chart::DataFiles;
 use tympan_model::diag::{Code, Diagnostic, Report, RunInfo, Subject};
 use tympan_model::kit::{ColorRole, Kit, Rgb8};
 
-use crate::contrast::{APCA_BODY, APCA_NON_TEXT, GRIDLINES, apca_threshold, format_lc, hex, lc};
+use crate::contrast::{
+    APCA_BODY, APCA_NON_TEXT, GRIDLINES, apca_threshold, format_lc, hex, lc, solid_ink,
+};
 use crate::embed::{Embedded, embed};
 use crate::{KitFiles, VERSION, Want, catalogue};
 
@@ -164,12 +166,21 @@ fn colours(kit: &Kit, file: &str, pairs: &mut BTreeSet<String>) -> Vec<Diagnosti
             (text, paper),
             edge_least,
         );
+        let on_solid = solid_ink(paper, kit.ink, solid);
+        let (solid_ground, solid_what) = if on_solid == paper {
+            (sheet.clone(), format!("Paper on the solid of `{name}`"))
+        } else {
+            (
+                format!("{base}.ink"),
+                format!("Ink on the solid of `{name}`"),
+            )
+        };
         measure(
             Code::W002,
             format!("{path}.solid"),
-            sheet.clone(),
-            &format!("Paper on the solid of `{name}`"),
-            (paper, solid),
+            solid_ground,
+            &solid_what,
+            (on_solid, solid),
             solid_least,
         );
         if name != GRIDLINES {

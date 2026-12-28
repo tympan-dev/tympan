@@ -1,6 +1,6 @@
 [figure]
 title = "Paying at the car park"
-target = { width_px = 300 }
+target = { width_px = 150 }
 
 [sequence]
 lifelines = ["driver", "gate", "bank"]

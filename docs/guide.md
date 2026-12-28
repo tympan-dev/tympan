@@ -54,7 +54,7 @@ lane = "below"
   match `[a-z][a-z0-9_-]*`. A **container** is a box with its own `areas`.
 - Without `label`, a box or container says its id in words: `_` and `-` become spaces and the
   first letter a capital. `[box.rain_gauge]` alone says “Rain gauge”. Write `label = ""` for no words.
-- Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. Edges are neutral (`slate`) unless `[[edge]]` states `color` or `[figure]` sets `edge_color = "target"` or `"source"`. Own colours: `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`. A line that would not be seen is drawn lighter or darker. A look of your own: `tympan guide kit`. Symbols: `store`, `queue`, `service`, `document`, `screen`. `\n` breaks a line; nothing wraps, but a fix offers the breaks. Type `'`, `"` and `...`: they are set as ’ “ ” and …, but for `5' 10"` after a digit; hyphens stay. Every key:
+- Colours: `blue`, `iris`, `jade`, `orange`, `red`, `green`, `pink`, `cyan`, `slate`. Edges are neutral (`slate`) unless `[[edge]]` states `color` or `[figure]` sets `edge_color = "target"` or `"source"`. Own colours: `[colors]` with `brand = "#B4530F"`, then `color = "brand"`; a value is never written at `color`. A line that would not be seen is drawn lighter or darker. A look of your own: `tympan guide kit`. Symbols: `store`, `queue`, `service`, `document`, `screen`. Long labels wrap automatically (`wrap = false` turns it off; `\n` forces a break). Inline `` `code` ``, `**bold**` and `*italic*` work in labels (`\`` and `\*` escape). Type `'`, `"` and `...`: they are set as ’ “ ” and …, but for `5' 10"` after a digit; hyphens stay. Every key:
 
 | Table | Keys |
 |---|---|
@@ -72,9 +72,9 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 
 ```console
 $ tympan check figure.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 816 x 281
-contrast, light: text on a fill Lc 79.4 at the least ('intake.note'; needs Lc 75), text on the paper Lc 93.4 ('intake>proof.label'; needs Lc 65), lines Lc 56.3 ('paper'; needs Lc 30)
-contrast, dark: text on a fill Lc 78.1 at the least ('intake.note'; needs Lc 75), text on the paper Lc 79.5 ('intake>proof.label'; needs Lc 65), lines Lc 41.5 ('press'; needs Lc 30)
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 550 x 260
+contrast, light: text on a fill Lc 92.4 at the least ('intake.note'; needs Lc 80), text on the paper Lc 100.1 ('intake>proof.label'; needs Lc 75), lines Lc 47.3 ('paper'; needs Lc 30)
+contrast, dark: text on a fill Lc 84.3 at the least ('intake.note'; needs Lc 80), text on the paper Lc 89.6 ('intake>proof.label'; needs Lc 75), lines Lc 34.1 ('press'; needs Lc 30)
 reading:
   row 1, left to right: Orders, Proof, Press, Dispatch
   row 2: Paper, under Press
@@ -114,9 +114,8 @@ Put joined boxes in neighbouring cells:
 | A lane for each actor (swimlanes) | A container for each lane: `tympan guide recipes` |
 | A tree or a decision | Children in one row or column on one side, a bare edge each: the lines share a stem |
 
-**Aiming for a width.** Box text is 16 units, edge labels 14, and type shrinks with the picture. For 1000 px keep
-the canvas under 1100: fewer columns (stack a container's children, bend a pipeline into a second row) and `\n` in
-long labels; then `render --width 1000` and look.
+**Aiming for a width.** Box text is 14 units, edge labels 12, and figures target 830 px by default. Keep
+the canvas under 830 to draw at 1:1 without downscaling: fewer columns (stack a container's children, bend a pipeline into a second row); long labels wrap automatically. Then `render --width 830` and look.
 
 ## Refining without disturbing the rest
 
@@ -134,9 +133,9 @@ label = "signed off by the client"
 
 ```console
 $ tympan check figure.toml --before before.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 904 x 281
-contrast, light: text on a fill Lc 79.4 at the least ('intake.note'; needs Lc 75), text on the paper Lc 93.4 ('intake>proof.label'; needs Lc 65), lines Lc 56.3 ('paper'; needs Lc 30)
-contrast, dark: text on a fill Lc 78.1 at the least ('intake.note'; needs Lc 75), text on the paper Lc 79.5 ('intake>proof.label'; needs Lc 65), lines Lc 41.5 ('press'; needs Lc 30)
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 546 x 260
+contrast, light: text on a fill Lc 92.4 at the least ('intake.note'; needs Lc 80), text on the paper Lc 100.1 ('intake>proof.label'; needs Lc 75), lines Lc 47.3 ('paper'; needs Lc 30)
+contrast, dark: text on a fill Lc 84.3 at the least ('intake.note'; needs Lc 80), text on the paper Lc 89.6 ('intake>proof.label'; needs Lc 75), lines Lc 34.1 ('press'; needs Lc 30)
 reading:
   row 1, left to right: Orders, Proof, Press, Dispatch
   row 2: Paper, under Press
@@ -149,12 +148,12 @@ reading:
 
 changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"
-  canvas: 816 x 281 -> 904 x 281
+  canvas: 550 x 260 -> 546 x 260
   what the edit names:
-    resized proof>press.label: 66.08 x 13.68 -> 154.08 x 13.68, its corner 0.07 left
+    resized proof>press.label: 58.14 x 12.18 -> 54.13 x 41.67, its corner 0.25 left, 25.06 down
     same path, new lengths: proof>press
   what followed:
-    moved 88 right: paper>press, press>dispatch, press, dispatch, paper
+    moved 4 left: paper>press, press>dispatch, press, dispatch, paper
   unmoved: 7 other(s)
 ```
 
@@ -163,43 +162,7 @@ Read it as: did only what I meant happen? In JSON this is `changes`; an unusable
 
 **Look hard at `rerouted`.** Edges are routed afresh on every run. Pin an edge with `lane`, `from_port` or `to_port`.
 
-**A longer edge label with nothing else moving.** Pin the old gap (`geometry.grids` → `column_gaps` in
-`check --geometry`) in `column_gap`. Break the label with `\n` until `check` passes. Allow about 20 units
-more than the label's width; G004 says how much is missing. The gap above was 88 before the edit:
-
-```toml into figure.toml
-[figure]
-column_gap = ["fit", 88, "fit"]
-[[edge]]
-from = "proof"
-to = "press"
-label = "signed off\nby the client"
-```
-
-```console
-$ tympan check figure.toml --before before.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 816 x 281
-contrast, light: text on a fill Lc 79.4 at the least ('intake.note'; needs Lc 75), text on the paper Lc 93.4 ('intake>proof.label'; needs Lc 65), lines Lc 56.3 ('paper'; needs Lc 30)
-contrast, dark: text on a fill Lc 78.1 at the least ('intake.note'; needs Lc 75), text on the paper Lc 79.5 ('intake>proof.label'; needs Lc 65), lines Lc 41.5 ('press'; needs Lc 30)
-reading:
-  row 1, left to right: Orders, Proof, Press, Dispatch
-  row 2: Paper, under Press
-  Orders -> Proof "files", straight
-  Proof -> Press "signed off by the client", straight
-  Paper -> Press, straight up
-  Press -> Dispatch, straight
-  Proof -> Orders "needs changes", round below
-  3 of 5 lines run right or down; 0 cross
-
-changes against before.toml:
-  source: figure.column_gap added ["fit", 88, "fit"]
-  source: edge[1].label "signed off" -> "signed off\nby the client"
-  what the edit names:
-    resized proof>press.label: 66.08 x 13.68 -> 82.74 x 31.51, its corner 8.21 left, 18 up
-  unmoved: 13 other(s)
-```
-
-What moves what: a longer text widens its column or gap, and what is right of or below it moves. A
+What moves what: a longer text wraps within its default measure before widening its column or gap. A
 leaf box keeps its own width (on the kit's short scale) and height, centring in its cell (`align =
 "stretch"` fills the column), while sibling containers in one row share top and bottom. In a taller
 row (beside a container, say) a box stands level with what it is joined to. `label_offset` moves
@@ -213,7 +176,7 @@ Take the first row that can say it.
 | The wish | Write |
 |---|---|
 | "These belong together / in one line" | Change `areas` |
-| "A bit more room between these columns" | `column_gap = ["fit", 96, "fit"]`, one per gap (rows: `row_gap`); gaps are 48 and 36 unless labels need more |
+| "A bit more room between these columns" | `column_gap = ["fit", 96, "fit"]`, one per gap (rows: `row_gap`); gaps are 28 and 30 unless labels need more |
 | "That column should be wider / all alike" | `columns = ["fit", 240, "fit"]` (rows: `rows`) |
 | "This box bigger" | `min_width`, `min_height` (or `width`, `height`, which can be too small) |
 | "Top of the cell / fill the cell" | `align = "start"`, `"end"`, `"center"`, `"stretch"`, or `["start", "center"]` for x and y |
@@ -230,10 +193,11 @@ Take the first row that can say it.
 
 ```toml broken.toml
 [figure]
+wrap = false
 areas = "desk loan"
 [box.desk]
 label = "Front desk of the library"
-width = 180
+width = 120
 [box.loan]
 label = "Loan"
 [[edge]]
@@ -243,26 +207,26 @@ to = "loan"
 
 ```console
 $ tympan check broken.toml --format text
-broken.toml: failed, 2 error(s), 0 warning(s), canvas 380 x 128
+broken.toml: failed, 2 error(s), 0 warning(s), canvas 256 x 100
 reading:
   row 1, left to right: Front desk of the library, Loan
   Front desk of the library -> Loan, round above
   1 of 1 lines run right or down; 0 cross
 
-error G004 label-overflow at broken.toml:5:9
-  The label "Front desk of the library" of box 'desk' is 57.17 units wider than the room reserved for it (195.17 x 16.5 against 138 x 24) and sticks out by 28.14 units on the left and 29.03 units on the right (set here: width = 180 on 'desk').
-  fix: Set box.desk.width from 180 to 238 (line 5): tried, ok
-  fix: Set box.desk.label to "Front desk\nof the library" (line 4): tried, ok
+error G004 label-overflow at broken.toml:6:9
+  The label "Front desk of the library" of box 'desk' is 66.62 units wider than the room reserved for it (160.62 x 13.95 against 94 x 18) and sticks out by 32.93 units on the left and 33.7 units on the right (set here: width = 120 on 'desk').
+  fix: Set box.desk.width from 120 to 188 (line 6): tried, ok
+  fix: Set box.desk.label to "Front desk\nof the library" (line 5): tried, ok
 
-error G002 outside-parent at broken.toml:5:9
-  The label "Front desk of the library" of box 'desk' reaches onto or past the border of its enclosing box 'desk' by 8.14 units on the left and 9.03 units on the right (set here: width = 180 on 'desk').
-  follows from the G004 at line 5: fix that one
+error G002 outside-parent at broken.toml:6:9
+  The label "Front desk of the library" of box 'desk' reaches onto or past the border of its enclosing box 'desk' by 20.93 units on the left and 21.7 units on the right (set here: width = 120 on 'desk').
+  follows from the G004 at line 6: fix that one
 ```
 
 ```json broken.toml
 { "ok": false, "diagnostics": [ { "code": "G004", "severity": "error", "cause": null,
-  "fixes": [ { "title": "Set box.desk.width from 180 to 238", "tried": true,
-    "edits": [ { "path": "box.desk.width", "op": "set", "line": 5, "text": "238" } ] } ] } ] }
+  "fixes": [ { "title": "Set box.desk.width from 120 to 188", "tried": true,
+    "edits": [ { "path": "box.desk.width", "op": "set", "line": 6, "text": "188" } ] } ] } ] }
 ```
 
 ```console

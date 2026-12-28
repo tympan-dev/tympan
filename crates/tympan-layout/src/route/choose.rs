@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use tympan_kernel::{Edge, INK_GAP, Item, Rect, Role, Rule, admit, check};
+use tympan_kernel::{Edge, INK_GAP, Rect, Role, Rule, admit, check};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::OpKind;
 use tympan_model::figure::Side;
@@ -159,36 +159,40 @@ struct Line<'a> {
     points: &'a [Point],
 }
 
-/// Whether what `other` paints comes within a unit of a head of `one`, other than the head both
-/// have, or one at the end where both arrive by one port.
+/// Whether what `other` paints comes within a unit of a head of `one`, other than a head of the
+/// same kind and box that both lines share.
 fn meets_head(placed: &Placed, one: &Line<'_>, other: &Line<'_>) -> bool {
     let scene = placed.scene();
-    // Every rectangle an edge paints, and whether it is a head's: a bend is a mark too.
+    // Every rectangle an edge paints.
     let painted = |at: usize| {
-        let of_edge = move |(_, item): &(usize, &Item)| item.edge == Some(at);
         scene
             .items
             .iter()
-            .enumerate()
-            .filter(of_edge)
-            .map(|(i, item)| {
-                let head = matches!(placed.items().get(i), Some(ItemRef::EdgeMark(_)));
-                (item.rect, head)
-            })
+            .filter(move |item| item.edge == Some(at))
+            .map(|item| item.rect)
     };
-    let heads = |at: usize| painted(at).filter(|&(_, head)| head).map(|(rect, _)| rect);
+    let heads = |at: usize| {
+        placed.drawing().ops.iter().filter_map(move |op| {
+            let item = scene.items.get(op.item)?;
+            if item.edge != Some(at) {
+                return None;
+            }
+            if let OpKind::Head { kind, .. } = op.kind {
+                Some((item.rect, kind))
+            } else {
+                None
+            }
+        })
+    };
     let near = |a: Rect, b: Rect| {
         let apart = |a0: i32, a1: i32, b0: i32, b1: i32| {
             a1.saturating_add(INK_GAP) <= b0 || b1.saturating_add(INK_GAP) <= a0
         };
         !apart(a.x0, a.x1, b.x0, b.x1) && !apart(a.y0, a.y1, b.y0, b.y1)
     };
-    let holds = |r: Rect, p: &Point| r.x0 <= p.x && p.x <= r.x1 && r.y0 <= p.y && p.y <= r.y1;
-    let ends_at = |line: &Line<'_>, head: Rect| line.points.last().is_some_and(|p| holds(head, p));
-    let one_port = one.points.last() == other.points.last();
-    heads(one.at).any(|head| {
-        let shared = heads(other.at).any(|h| h == head) || one_port && ends_at(one, head);
-        !shared && painted(other.at).any(|(ink, _)| near(head, ink))
+    heads(one.at).any(|(head, kind)| {
+        let shared = heads(other.at).any(|(h, k)| h == head && k == kind);
+        !shared && painted(other.at).any(|ink| near(head, ink))
     })
 }
 

@@ -56,32 +56,39 @@ impl Text {
         let mut widest = 0;
         let mut down = 0;
         // Each line's baseline, from the first, and its lowest ink so far.
-        let mut inked = Floors::default();
+        let mut inked_floors = Floors::default();
         let mut deep = false;
         for (i, line) in measure.shape_lines(text, style)?.into_iter().enumerate() {
             let visible = sub(i64::from(line.advance), tracking).max(0);
             widest = widest.max(visible);
-            made.overhang.0 = made.overhang.0.max(sub(0, i64::from(line.unfitted.x0)));
-            made.overhang.1 = made
-                .overhang
-                .1
-                .max(sub(i64::from(line.unfitted.x1), visible));
+            made.overhang.0 = made.overhang.0.max(sub(0, i64::from(line.ink.x0)));
+            made.overhang.1 = made.overhang.1.max(sub(i64::from(line.ink.x1), visible));
+            let inked = line.unfitted.x0 < line.unfitted.x1 && line.unfitted.y0 < line.unfitted.y1;
             if i == 0 {
                 made.above = i64::from(line.ascent);
+                if inked {
+                    let top = sub(0, reach(&line).0);
+                    if top > made.above {
+                        made.above = up_whole(top);
+                    }
+                }
             }
             // A formula taller than its line keeps clear of the line above.
             if i > 0 {
                 down = add(down, i64::from(line.over));
             }
-            if line.unfitted.x0 < line.unfitted.x1 && line.unfitted.y0 < line.unfitted.y1 {
+            if inked {
                 let (high, low) = reach(&line);
                 let ink_top = add(down, high);
                 let air = if line.over > 0 || deep { air(style) } else { 0 };
-                let floor = inked.under(down);
+                let floor = inked_floors.under(down);
                 down = add(down, drop_for(floor.map(|f| add(f, air)), ink_top));
-                inked.push(down, low);
+                inked_floors.push(down, low);
             }
             made.below = made.below.max(add(down, i64::from(line.descent)));
+            if inked {
+                made.below = made.below.max(add(down, reach(&line).1));
+            }
             let under = i64::from(line.under);
             deep = under > 0;
             made.lines.push((line, down, visible));
@@ -431,7 +438,7 @@ fn end_spot(
         let low = free.0.max(sub(start, length));
         let high = sub(free.1, length).min(add(start, length));
         let padding = (wanted.side.is_none() && wanted.outer_sides.is_none()).then_some(canvas);
-        for canvas in [Some(inner), padding, Some(open)].into_iter().flatten() {
+        for canvas in [Some(inner), Some(open), padding].into_iter().flatten() {
             for &first_side in wanted.sides_for(leg_idx) {
                 let blocked = forbidden(out, containers, canvas, wanted, leg, first_side);
                 let at = |start| Spot {
@@ -559,8 +566,8 @@ fn spot(
     let passes = [
         Some((wanted.margin, inner)),
         Some((wanted.gap, inner)),
-        padding.map(|canvas| (wanted.gap, canvas)),
         Some((wanted.gap, open)),
+        padding.map(|canvas| (wanted.gap, canvas)),
     ];
     for (margin, canvas) in passes.into_iter().flatten() {
         for &i in &order {

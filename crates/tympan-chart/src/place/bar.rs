@@ -1404,9 +1404,12 @@ fn drawn(
                     };
                     let fits = within(shape, inside.ink())
                         && sheet.free(&lines, std::slice::from_ref(&inside), plot, U);
-                    // The solid tones are made for text in the paper's colour.
+                    let solid = hues
+                        .get(bar.series)
+                        .map_or(kit.neutral.solid, |color| color.solid);
+                    let ink = tympan_model::contrast::solid_ink(kit.paper, kit.ink, solid);
                     written_inside |= fits;
-                    (fits.then_some(inside), kit.paper)
+                    (fits.then_some(inside), ink)
                 }
             };
             let Some(spot) = spot else {

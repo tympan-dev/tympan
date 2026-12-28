@@ -2,12 +2,12 @@
 rfc: "2026-12-27-words-wrap"
 title: "Words wrap: balanced line breaking by default at a kit measure"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - gemini-carbon
   - fable
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 issue: https://github.com/tympan-dev/tympan/issues/388
 milestone: "0.6.0"
 supersedes: []

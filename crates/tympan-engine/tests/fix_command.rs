@@ -15,10 +15,11 @@ mod support;
 
 const BROKEN: &str = "\
 [figure]
+wrap = false
 areas = \"desk loan\"
 [box.desk]
 label = \"Front desk of the library\"
-width = 180
+width = 120
 [box.loan]
 label = \"Loan\"
 [[edge]]
@@ -40,6 +41,7 @@ const FIRST_NOT_KEPT_SECOND_KEPT: &str = "\
 areas = \"\"\"
 l  m  r  tall1
 p  q  .  tall2
+.  v  w  z
 \"\"\"
 [box.tall1]
 label = \"Tall\\ncolumn\\nthat\\nmakes\\nrow\\nhigh\"
@@ -61,6 +63,12 @@ align = [\"center\", \"start\"]
 [box.q]
 label = \"End\"
 align = [\"center\", \"end\"]
+[box.v]
+label = \"Hold\"
+[box.w]
+label = \"Mid\"
+[box.z]
+label = \"Out\"
 
 [[edge]]
 from = \"l\"
@@ -71,6 +79,14 @@ to = \"r\"
 [[edge]]
 from = \"p\"
 to = \"q\"
+[[edge]]
+from = \"v\"
+to = \"w\"
+label = \"send\"
+[[edge]]
+from = \"w\"
+to = \"z\"
+label = \"send\"
 ";
 
 fn root() -> PathBuf {
@@ -142,7 +158,7 @@ fn broken_fixture_fixes_in_one_step_and_supports_pick() {
     assert!(applied[0].title.contains("box.desk.width"));
     assert!(fixed.report.not_kept().unwrap().is_empty());
     let new_text = fixed.source.as_deref().unwrap();
-    assert!(new_text.contains("width = 238"));
+    assert!(new_text.contains("width = 188"));
     assert_eq!(fixed.report.fixed_source(), Some(Some(new_text)));
 
     // --code G004 --fix 2 chooses the label wrap instead of widening the box.
@@ -157,7 +173,7 @@ fn broken_fixture_fixes_in_one_step_and_supports_pick() {
     assert!(second.report.ok());
     assert_eq!(second.report.counts().error, 0);
     let wrapped = second.source.as_deref().unwrap();
-    assert!(wrapped.contains("width = 180"));
+    assert!(wrapped.contains("width = 120"));
     assert!(wrapped.contains("\\n"));
 
     // Out-of-range --fix N is refused with S019.
@@ -240,8 +256,8 @@ fn newsroom_18_drops_warnings_in_one_command() {
     let before = run_with("newsroom-18.toml", &bytes, None, &data, &check_options());
     assert!(before.report.ok());
     assert_eq!(before.report.counts().error, 0);
-    // W014 plus two crossing warnings (W017 and W025 are resolved by #390 and #391).
-    assert_eq!(before.report.counts().warning, 4);
+    // Three pre-existing warnings remain (W014 is resolved by Kit v2 #393/#388; W017/W025 by #390/#391).
+    assert_eq!(before.report.counts().warning, 3);
 
     let fixed = fix(
         "newsroom-18.toml",
@@ -253,7 +269,7 @@ fn newsroom_18_drops_warnings_in_one_command() {
     validate_report(&fixed.report);
     assert!(fixed.report.ok());
     assert_eq!(fixed.report.counts().error, 0);
-    assert_eq!(fixed.report.counts().warning, 2);
+    assert_eq!(fixed.report.counts().warning, 1);
     assert!(!fixed.report.applied().unwrap().is_empty());
     assert!(fixed.source.is_some());
 }

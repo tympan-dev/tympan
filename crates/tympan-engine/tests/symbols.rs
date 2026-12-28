@@ -77,7 +77,7 @@ fn a_route_goes_round_the_symbol_of_a_container() {
 fn a_route_written_through_the_symbol_is_refused_and_names_it() {
     let through = FIGURE.replace(
         "from = \"b0-0\"\nto = \"b1-0\"",
-        "from = \"b0-0\"\nto = \"b1-0\"\nvia = [[105, 150]]",
+        "from = \"b0-0\"\nto = \"b1-0\"\nvia = [[52, 166], [68, 166]]",
     );
     let outcome = drawn(&through);
     assert!(!outcome.report.ok() && outcome.artifact.is_none());

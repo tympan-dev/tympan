@@ -49,6 +49,7 @@ fn lines_that_rounding_would_join_are_kept_apart() {
 fn a_head_over_its_own_bend_is_x002() {
     let source = r#"[figure]
 title = "x"
+wrap = false
 areas = """
 b0 . b2
 . . b4
@@ -73,13 +74,14 @@ from = "b2"
 to = "b4"
 lane = "above"
 "#;
-    let (message, _) = refusal(source, 201);
+    let (message, _) = refusal(source, 186);
     assert!(message.contains("onto a bend of its own line"), "{message}");
 }
 
 #[test]
 fn a_symbol_on_its_border_is_x002() {
     let source = r#"[figure]
+wrap = false
 areas = "a b"
 
 [box.a]
@@ -89,6 +91,6 @@ symbol = "document"
 [box.b]
 label = "extraordinarily Internationalisation extraordinarily Internationalisation extraordinarily"
 "#;
-    let (message, _) = refusal(source, 100);
+    let (message, _) = refusal(source, 97);
     assert!(message.contains("the symbol of box 'a'"), "{message}");
 }

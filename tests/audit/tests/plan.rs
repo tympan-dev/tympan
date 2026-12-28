@@ -1066,9 +1066,11 @@ const UNSEEN: &[&str] = &[
     ".tympan",
     ".type.family",
     ".type.features.case",
+    ".type.features.cv05",
     ".type.features.kern",
-    ".type.features.liga",
+    ".type.features.ss01",
     ".type.line_height",
+    ".type.optical_size",
     ".type.uppercase",
 ];
 

@@ -10,12 +10,12 @@ use picture_support::{Image, canvas, colours, made, region, share};
 
 const FERRY: &str = include_str!("../../../gallery/tympan/10-ferry-terminal.toml");
 
-/// "vehicle sizes", an edge label of 14 units.
-const LABEL: &str = "bookings>deck.label";
+/// "Timetable", a box label of 14 units.
+const LABEL: &str = "timetable.label";
 
-/// The em of an edge label in units, and the height of its lowercase as a share of the em.
+/// The em of a box label in units, and the height of its lowercase as a share of the em (Inter).
 const EM: f64 = 14.0;
-const LOWERCASE: f64 = 0.504;
+const LOWERCASE: f64 = 0.545;
 
 /// The light of an sRGB value, from 0 to 1.
 fn light(value: f64) -> f64 {

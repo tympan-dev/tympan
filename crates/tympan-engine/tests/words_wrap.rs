@@ -71,6 +71,10 @@ fn canvas(outcome: &Outcome) -> (f64, f64) {
     )
 }
 
+fn unwrap_figure(source: &str) -> String {
+    source.replacen("[figure]\n", "[figure]\nwrap = false\n", 1)
+}
+
 #[test]
 fn box_labels_notes_and_edge_labels_wrap_automatically_and_respect_overrides() {
     let kit = WrapKit(CALIBRATED);
@@ -98,7 +102,10 @@ to_label = "sealed vault inventory entry"
 
     let wrapped = check(source, Some(&kit));
     assert!(wrapped.report.ok(), "{:#?}", wrapped.report);
-    let unwrapped = check(source, None);
+    // Built-in kit wraps by default too!
+    let builtin_wrapped = check(source, None);
+    assert!(builtin_wrapped.report.ok(), "{:#?}", builtin_wrapped.report);
+    let unwrapped = check(&unwrap_figure(source), None);
     assert!(unwrapped.report.ok(), "{:#?}", unwrapped.report);
 
     let (w_desk_w, w_desk_h) = box_rect(&geometry(&wrapped), "desk");
@@ -191,10 +198,9 @@ to_label = "sealed vault inventory entry"
 
 #[test]
 fn fixed_width_box_wraps_to_room_inside_border_padding_and_symbol() {
-    let kit = WrapKit(CALIBRATED);
-    // Without wrap_width (built-in kit), this fixed-width box overflows (G004).
-    // With WrapKit, the label wraps to the room left inside border, padding, and symbol,
-    // fitting cleanly without G004.
+    // With `wrap = false`, this fixed-width box overflows (G004).
+    // With the built-in kit's default wrapping, the label wraps to the room left inside
+    // border, padding, and symbol, fitting cleanly without G004.
     let source = r#"
 [figure]
 alt = "A fixed-width box with a symbol."
@@ -206,13 +212,13 @@ symbol = "service"
 width = 160
 color = "blue"
 "#;
-    let built_in = check(source, None);
+    let unwrapped = check(&unwrap_figure(source), None);
     assert!(
-        !built_in.report.ok(),
-        "built-in kit without wrap_width keeps existing G004 behaviour"
+        !unwrapped.report.ok(),
+        "wrap = false keeps existing G004 behaviour"
     );
 
-    let wrapped = check(source, Some(&kit));
+    let wrapped = check(source, None);
     assert!(
         wrapped.report.ok(),
         "fixed-width box with symbol should wrap cleanly inside its room: {:#?}",
@@ -220,14 +226,13 @@ color = "blue"
     );
     let (w, h) = box_rect(&geometry(&wrapped), "desk");
     assert_eq!(w, 160.0);
-    assert!(h > 60.0, "wrapped into multiple lines: height={h}");
+    assert!(h > 50.0, "wrapped into multiple lines: height={h}");
 }
 
 #[test]
 fn text_note_footnote_wraps_at_560_and_container_heading_stays_single_line() {
-    let kit = WrapKit(CALIBRATED);
     // A `shape = "text"` box with `text = "note"` and no `width` wraps at 560, not at
-    // `text.note.wrap_width` (168). So a 300-unit footnote stays on one line!
+    // `text.note.wrap_width`. So a medium footnote (< 560 units) stays on one line!
     let footnote_300 = r#"
 [figure]
 alt = "A container and a medium footnote."
@@ -248,8 +253,8 @@ shape = "text"
 text = "note"
 label = "Source: annual seed library ledger compiled across all regional gardens."
 "#;
-    let med_wrapped = check(footnote_300, Some(&kit));
-    let med_unwrapped = check(footnote_300, None);
+    let med_wrapped = check(footnote_300, None);
+    let med_unwrapped = check(&unwrap_figure(footnote_300), None);
     assert!(med_wrapped.report.ok(), "{:#?}", med_wrapped.report);
     assert!(med_unwrapped.report.ok(), "{:#?}", med_unwrapped.report);
     // Medium footnote (< 560 units) and container heading (text.group.wrap_width = None) both
@@ -268,8 +273,8 @@ label = "Source: annual seed library ledger compiled across all regional gardens
         "Source: annual seed library ledger compiled across all regional gardens.",
         "Source: annual seed library ledger compiled across all regional gardens during spring, summer and autumn harvests and audited by volunteer botanists before winter storage.",
     );
-    let long_wrapped = check(&footnote_long, Some(&kit));
-    let long_unwrapped = check(&footnote_long, None);
+    let long_wrapped = check(&footnote_long, None);
+    let long_unwrapped = check(&unwrap_figure(&footnote_long), None);
     assert!(long_wrapped.report.ok(), "{:#?}", long_wrapped.report);
     assert!(long_unwrapped.report.ok(), "{:#?}", long_unwrapped.report);
     let (lw, lh) = box_rect(&geometry(&long_wrapped), "foot");
@@ -282,7 +287,6 @@ label = "Source: annual seed library ledger compiled across all regional gardens
 
 #[test]
 fn explicit_newline_and_math_and_code_spans_are_respected() {
-    let kit = WrapKit(CALIBRATED);
     let explicit = r#"
 [figure]
 alt = "Explicit newline is preserved."
@@ -291,11 +295,8 @@ areas = "desk"
 [box.desk]
 label = "Donation reception and sorting desk\nfloor two"
 "#;
-    let w = check(explicit, Some(&kit));
-    let u = check(
-        &explicit.replace("areas = \"desk\"", "areas = \"desk\"\nwrap = false"),
-        Some(&kit),
-    );
+    let w = check(explicit, None);
+    let u = check(&unwrap_figure(explicit), None);
     assert!(w.report.ok(), "{:#?}", w.report);
     assert_eq!(
         geometry(&w),
@@ -313,8 +314,8 @@ areas = "calc"
 [box.calc]
 label = "Compute the weighted sum $x + y + z$ across every batch"
 "#;
-    let mw = check(math_fig, Some(&kit));
-    let mu = check(math_fig, None);
+    let mw = check(math_fig, None);
+    let mu = check(&unwrap_figure(math_fig), None);
     assert!(mw.report.ok(), "{:#?}", mw.report);
     assert!(mu.report.ok(), "{:#?}", mu.report);
     assert!(
@@ -331,8 +332,8 @@ areas = "api"
 [box.api]
 label = "Accepts `POST /v1/seed/orders` from clients"
 "#;
-    let cw = check(code_fig, Some(&kit));
-    let cu = check(code_fig, None);
+    let cw = check(code_fig, None);
+    let cu = check(&unwrap_figure(code_fig), None);
     assert!(cw.report.ok(), "{:#?}", cw.report);
     assert!(cu.report.ok(), "{:#?}", cu.report);
     let (cw_w, cw_h) = box_rect(&geometry(&cw), "api");
@@ -345,7 +346,6 @@ label = "Accepts `POST /v1/seed/orders` from clients"
 
 #[test]
 fn sequence_message_words_wrap_at_edge_wrap_width() {
-    let kit = WrapKit(CALIBRATED);
     let source = r#"
 [figure]
 title = "Loan check"
@@ -358,8 +358,8 @@ reader -> desk: ask whether the atlas of the northern coast can be taken home
 desk --> reader: it stays in the reading room
 '''
 "#;
-    let wrapped = check(source, Some(&kit));
-    let unwrapped = check(source, None);
+    let wrapped = check(source, None);
+    let unwrapped = check(&unwrap_figure(source), None);
     assert!(wrapped.report.ok(), "{:#?}", wrapped.report);
     assert!(unwrapped.report.ok(), "{:#?}", unwrapped.report);
     // Wrapping the long message makes the sequence diagram narrower and taller.
@@ -370,24 +370,12 @@ desk --> reader: it stays in the reading room
         canvas(&wrapped),
         canvas(&unwrapped)
     );
-
-    // `[figure] wrap = false` disables wrapping in sequence diagrams too.
-    let off = check(
-        &source.replace(
-            "title = \"Loan check\"",
-            "title = \"Loan check\"\nwrap = false",
-        ),
-        Some(&kit),
-    );
-    assert!(off.report.ok(), "{:#?}", off.report);
-    assert_eq!(canvas(&off), canvas(&unwrapped));
 }
 
 #[test]
 fn timeline_span_label_beside_bar_wraps_at_edge_wrap_width() {
-    let kit = WrapKit(CALIBRATED);
     // A short span whose label cannot fit inside the bar (even on 2 lines), so it is placed
-    // beside the bar. With `text.edge.wrap_width = 128`, the outside label wraps into multiple
+    // beside the bar. With `text.edge.wrap_width`, the outside label wraps into multiple
     // lines (taller lane) instead of running off the right side or triggering G004.
     let source = r#"
 [figure]
@@ -402,10 +390,8 @@ spans = [
   { lane = "Shop", label = "Final municipal safety and hygiene inspection signoff", from = "2027-05-15", to = "2027-05-18" },
 ]
 "#;
-    let unwrapped = check(source, None);
-    // Without wrap_width, the long single-line label beside the short bar near the right edge
-    // overflows the available room to the right (or sits left on one long line).
-    let wrapped = check(source, Some(&kit));
+    let unwrapped = check(&unwrap_figure(source), None);
+    let wrapped = check(source, None);
     assert!(wrapped.report.ok(), "{:#?}", wrapped.report);
     assert!(unwrapped.report.ok(), "{:#?}", unwrapped.report);
     // Because the outside label wrapped into multiple lines, the timeline canvas becomes taller.
@@ -415,15 +401,58 @@ spans = [
         canvas(&wrapped),
         canvas(&unwrapped)
     );
+}
 
-    // `[figure] wrap = false` keeps the outside label unwrapped.
-    let off = check(
-        &source.replace(
-            "title = \"Bakery launch\"",
-            "title = \"Bakery launch\"\nwrap = false",
+#[test]
+fn finish_line_388_figures_pass_at_830px_with_no_hand_newlines_or_w014() {
+    let cases = [
+        (
+            "09-seed-library.toml",
+            include_str!("../../../gallery/tympan/09-seed-library.toml"),
         ),
-        Some(&kit),
-    );
-    assert!(off.report.ok(), "{:#?}", off.report);
-    assert_eq!(canvas(&off), canvas(&unwrapped));
+        (
+            "waterworks.toml",
+            include_str!("../../../gallery/showcase/waterworks.toml"),
+        ),
+        ("arch-17.toml", include_str!("fixtures/arch-17.toml")),
+        (
+            "newsroom-18.toml",
+            include_str!("fixtures/newsroom-18.toml"),
+        ),
+    ];
+    for (name, source) in cases {
+        assert!(
+            !source.contains("\\n"),
+            "{name} should not contain hand \\n breaks"
+        );
+        let outcome = run(
+            name,
+            source.as_bytes(),
+            None,
+            &Options {
+                theme: "light",
+                want: Want::Check {
+                    width: Some(830),
+                    scale: 1,
+                    upscale: false,
+                    plan: false,
+                },
+                geometry: false,
+            },
+        );
+        assert!(
+            outcome.report.ok(),
+            "{name}: {:?}",
+            outcome.report.diagnostics()
+        );
+        assert!(
+            outcome
+                .report
+                .diagnostics()
+                .iter()
+                .all(|d| d.code() != tympan_model::diag::Code::W014),
+            "{name} emitted W014: {:?}",
+            outcome.report.diagnostics()
+        );
+    }
 }

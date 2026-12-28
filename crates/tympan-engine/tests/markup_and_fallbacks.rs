@@ -183,21 +183,30 @@ slow = [8, 9, 11]
 #[test]
 fn fallback_chain_passes_covered_glyphs_and_only_refuses_truly_missing_ones() {
     let kit = CustomKit(RICH_KIT);
-    let ok_src = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Rate Ω α ∑\"\n";
-    let ok = run_with_kit(ok_src, Some(&kit), Want::ReportOnly);
+    // Built-in Inter covers Greek Ω, α, ∑ natively; math-only ∇ needs a math fallback.
+    let builtin_src = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Rate Ω α ∑\"\n";
+    let builtin_ok = run_with_kit(builtin_src, None, Want::ReportOnly);
+    assert!(
+        builtin_ok.report.ok(),
+        "{:#?}",
+        builtin_ok.report.diagnostics()
+    );
+
+    let math_only_src = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Grad ∇ field\"\n";
+    let ok = run_with_kit(math_only_src, Some(&kit), Want::ReportOnly);
     assert!(ok.report.ok(), "{:#?}", ok.report.diagnostics());
 
-    // Without fallbacks (built-in kit), Ω is T001.
-    let builtin_err = run_with_kit(ok_src, None, Want::ReportOnly);
+    // Without math fallback (built-in kit), ∇ is T001.
+    let builtin_err = run_with_kit(math_only_src, None, Want::ReportOnly);
     assert_eq!(codes(&builtin_err), [Code::T001]);
 
-    // With fallbacks, Ω passes while Han '中' is still T001 (and only '中' is named).
-    let missing_src = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Rate Ω and 中\"\n";
+    // With fallbacks, ∇ passes while Han '中' is still T001 (and only '中' is named).
+    let missing_src = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Grad ∇ and 中\"\n";
     let missing = run_with_kit(missing_src, Some(&kit), Want::ReportOnly);
     assert_eq!(codes(&missing), [Code::T001]);
     let msg = &missing.report.diagnostics()[0].message;
     assert!(msg.contains("'中'"), "{msg}");
-    assert!(!msg.contains("'Ω'"), "{msg}");
+    assert!(!msg.contains("'∇'"), "{msg}");
 }
 
 #[test]
@@ -261,42 +270,20 @@ fn t007_unpaired_backtick_refuses_and_offers_tried_escape_fix() {
 
 #[test]
 fn t008_no_italic_font_refuses_and_offers_tried_bold_rewrite_fix() {
-    let kit = CustomKit(RICH_KIT);
-
-    // Built-in kit has no italic on box role: *important* produces T008 and tried fix `**important**`.
+    // Built-in kit has italic on box, title, note, and edge, but NOT on group (uppercase heading).
     let box_src = "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"The *important* box\"\n";
-    let outcome = run_with_kit(box_src, None, Want::ReportOnly);
-    assert_eq!(codes(&outcome), [Code::T008], "{:?}", outcome.report);
-    let diag = &outcome.report.diagnostics()[0];
-    assert!(!diag.fixes.is_empty(), "expected tried fix for T008");
-    let fix = &diag.fixes[0];
-    assert!(fix.ok(), "fix should pass: {fix:?}");
-    let repaired = fixes::apply(box_src, fix.edits()).expect("apply edits");
-    assert!(repaired.contains("**important**"), "{repaired}");
     assert!(
-        run_with_kit(&repaired, None, Want::ReportOnly).report.ok(),
-        "{repaired}"
-    );
-
-    // Under RICH_KIT, `box` has italic so box_src passes, while `title` and `group` have no italic -> T008.
-    assert!(
-        run_with_kit(box_src, Some(&kit), Want::ReportOnly)
-            .report
-            .ok()
+        run_with_kit(box_src, None, Want::ReportOnly).report.ok(),
+        "built-in kit supports *italic* on box"
     );
     let title_src =
         "[figure]\ntitle = \"An *italic* title\"\nareas = \"a\"\n[box.a]\nlabel = \"A\"\n";
-    let title_out = run_with_kit(title_src, Some(&kit), Want::ReportOnly);
-    assert_eq!(codes(&title_out), [Code::T008], "{:?}", title_out.report);
-    let title_fix = &title_out.report.diagnostics()[0].fixes[0];
-    assert!(title_fix.ok());
-    let title_repaired = fixes::apply(title_src, title_fix.edits()).expect("apply");
     assert!(
-        run_with_kit(&title_repaired, Some(&kit), Want::ReportOnly)
-            .report
-            .ok()
+        run_with_kit(title_src, None, Want::ReportOnly).report.ok(),
+        "built-in kit supports *italic* on title"
     );
 
+    // Group headings have no italic -> T008 and tried fix `**framed**`.
     let group_src = r#"
 [figure]
 areas = "g"
@@ -306,14 +293,83 @@ areas = "a"
 [box.a]
 label = "A"
 "#;
-    let group_out = run_with_kit(group_src, Some(&kit), Want::ReportOnly);
+    let group_out = run_with_kit(group_src, None, Want::ReportOnly);
     assert_eq!(codes(&group_out), [Code::T008], "{:?}", group_out.report);
     let group_fix = &group_out.report.diagnostics()[0].fixes[0];
     assert!(group_fix.ok());
     let group_repaired = fixes::apply(group_src, group_fix.edits()).expect("apply");
+    assert!(group_repaired.contains("**framed**"), "{group_repaired}");
     assert!(
-        run_with_kit(&group_repaired, Some(&kit), Want::ReportOnly)
+        run_with_kit(&group_repaired, None, Want::ReportOnly)
             .report
             .ok()
     );
+
+    // Built-in kit finish line (#87): `code` (including symbol fallback to sans), **bold**,
+    // *italic*, "0..*", $...$ beside `code`, and ER table column types in mono all pass check
+    // in light & dark SVG and PNG.
+    let builtin_markup = r#"
+[figure]
+title = "Order **Pipeline** with `POST` and *retry*"
+alt = "API sends orders to worker and database with inline markup."
+math = true
+areas = """
+api worker db
+"""
+
+[box.api]
+label = "**Primary** *gateway*"
+note = 'accepts `POST /v1` with $r_0$ and `✓ ⇒ ⏎` (\*raw\*)'
+color = "blue"
+
+[box.worker]
+label = "*Async* **worker**"
+note = "retries on `503` (2 * 3)"
+color = "jade"
+
+[box.db]
+label = "`orders` store"
+table = '''
+id: uuid PK
+mask: char*
+note: `raw`
+'''
+
+[[edge]]
+from = "api"
+to = "worker"
+label = "`OrderCreated`"
+
+[[edge]]
+from = "worker"
+to = "db"
+to_label = "0..*"
+"#;
+    for theme in ["light", "dark"] {
+        for want in [
+            Want::Svg,
+            Want::Png {
+                width: Some(830),
+                scale: 1,
+                upscale: false,
+            },
+        ] {
+            let outcome = run(
+                "markup.toml",
+                builtin_markup.as_bytes(),
+                None,
+                &Options {
+                    theme,
+                    want,
+                    geometry: false,
+                },
+            );
+            assert!(
+                outcome.report.ok(),
+                "{theme} {want:?}: {:#?}",
+                outcome.report.diagnostics()
+            );
+            assert!(outcome.artifact.is_some());
+        }
+    }
 }

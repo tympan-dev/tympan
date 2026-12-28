@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use tympan_kernel::Rect;
 use tympan_model::figure::{Heading, PortAt, Side};
 use tympan_model::geom::Insets;
+use tympan_model::head::HeadKind;
 use tympan_model::id::Name;
 
 use crate::block::{add, even_up, floor_whole, half, sub, to_i32, up_whole};
@@ -698,17 +699,22 @@ pub(super) fn sides(
         } else {
             apart
         };
-        // Edges of one trunk share a port, but for ends at different rows: those that leave by
-        // it one, those that arrive another. A head on the port a line leaves by would read as
-        // that line's own.
+        // Edges of one trunk share a port, but for ends at different rows or with different
+        // heads: those that leave by it one, those that arrive another. A head on the port a line
+        // leaves by, or a second head of another kind over it, would read wrong.
         let box_frame = frame(arrangement, name);
         let row = |end: &End| plans.get(end.plan)?.row_on(end.target, box_frame);
-        let mut shared: BTreeMap<(&Trunk, bool, Option<i64>), usize> = BTreeMap::new();
+        let head = |end: &End| {
+            let pen = plans.get(end.plan)?.pen;
+            if end.target { pen.head } else { pen.tail }
+        };
+        type SharedPort<'a> = (&'a Trunk, bool, Option<i64>, Option<HeadKind>);
+        let mut shared: BTreeMap<SharedPort<'_>, usize> = BTreeMap::new();
         let mut at = Vec::with_capacity(ends.len());
         let mut single = Vec::with_capacity(ends.len());
         for end in &ends {
             let trunk = plans.get(end.plan).and_then(|p| p.trunk.as_ref());
-            let key = trunk.map(|trunk| (trunk, end.target, row(end)));
+            let key = trunk.map(|trunk| (trunk, end.target, row(end), head(end)));
             let known = key.and_then(|key| shared.get(&key).copied());
             let i = known.unwrap_or(single.len());
             if known.is_none() {

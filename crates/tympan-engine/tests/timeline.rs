@@ -479,13 +479,26 @@ fn the_words_of_the_first_tick_stay_in_the_chart_under_a_short_lane_name() {
 fn a_row_holds_the_words_beside_a_bar_as_well_as_the_bar() {
     // The words of the first stand right of its bar, over the dates of the second.
     let body = format!(
-        "{DAYS}spans = [\n  {{ lane = \"a\", label = \"a long name for one day\", from = \
+        "{DAYS}spans = [\n  {{ lane = \"a\", label = \"a longer name for a single day\", from = \
          \"2027-03-02\", to = \"2027-03-02\" }},\n  {{ lane = \"a\", label = \"next\", from = \
          \"2027-03-04\", to = \"2027-03-06\" }},\n]\n"
     );
-    let outcome = checked(&body);
+    let source = format!(
+        "[figure]\ntitle = \"Plan\"\nalt = \"A plan.\"\nwrap = false\n[chart.c]\nkind = \"timeline\"\n{body}"
+    );
+    let options = Options {
+        theme: "",
+        want: Want::Svg,
+        geometry: false,
+    };
+    let outcome = run("plan.toml", source.as_bytes(), None, &options);
     assert!(outcome.report.ok(), "{:?}", said(&outcome));
-    let placed = placed(&body);
+    let figure = tympan_source::parse("plan.toml", source.as_bytes()).expect("parses");
+    let chart = figure.timeline().expect("a timeline");
+    let kit = tympan_kit::builtin("light").expect("a kit");
+    let placed =
+        tympan_chart::place_timeline(&figure, chart, &kit, &tympan_text::Fonts::new(&kit.fonts))
+            .expect("placed");
     let [one, words] = parts(&placed, 0);
     let [two, _] = parts(&placed, 1);
     assert!(words[0] >= one[2], "outside its bar");
@@ -494,7 +507,7 @@ fn a_row_holds_the_words_beside_a_bar_as_well_as_the_bar() {
 
 #[test]
 fn what_cannot_be_drawn_is_refused_by_name() {
-    let long = "words so long that no side of the bar can hold them, ".repeat(3);
+    let long = "words so long that no side of the bar can hold them, ".repeat(5);
     for (body, code) in [
         (
             format!(
@@ -911,7 +924,7 @@ fn a_next_item_closer_than_twice_the_label_gap_to_outside_words_takes_another_ro
     // 2 * label_gap (8).
     let body = "lanes = [\"a\"]\nx = { from = 1, to = 1000 }\nspans = [\n  \
                 { lane = \"a\", label = \"Cast the new bell\", from = 1, to = 60 },\n  \
-                { lane = \"a\", label = \"Hang it\", from = 225, to = 900 },\n]\n";
+                { lane = \"a\", label = \"Hang it\", from = 134, to = 900 },\n]\n";
     let outcome = checked(body);
     assert!(outcome.report.ok(), "{:?}", said(&outcome));
     let right_placed = placed(body);
@@ -933,7 +946,7 @@ fn a_next_item_closer_than_twice_the_label_gap_to_outside_words_takes_another_ro
     // sits within label_gap of its bar and pushes a close bar before it onto another row.
     let left_body = "lanes = [\"a\"]\nx = { from = 1, to = 1000 }\nspans = [\n  \
                      { lane = \"a\", label = \"Cast the new bell\", from = 940, to = 1000 },\n  \
-                     { lane = \"a\", label = \"Early\", from = 100, to = 775 },\n]\n";
+                     { lane = \"a\", label = \"Early\", from = 100, to = 866 },\n]\n";
     let left_outcome = checked(left_body);
     assert!(left_outcome.report.ok(), "{:?}", said(&left_outcome));
     let left_placed = placed(left_body);

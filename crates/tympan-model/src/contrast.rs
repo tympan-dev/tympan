@@ -58,6 +58,18 @@ pub const APCA_BODY: u32 = 600;
 /// Minimum APCA `|L^c|` (in tenths) for large bold headings.
 pub const APCA_HEADING: u32 = 450;
 
+/// Picks `paper` or `ink`, whichever has higher APCA `|L^c|` contrast against `bg` (ties pick
+/// `paper`). Light themes naturally select `paper` (white) on deep light solids; dark themes with
+/// Variant B deep chromatic solids naturally select `ink` (crisp light text).
+#[must_use]
+pub fn solid_ink(paper: Rgb8, ink: Rgb8, bg: Rgb8) -> Rgb8 {
+    if apca_lc(ink, bg).unsigned_abs() > apca_lc(paper, bg).unsigned_abs() {
+        ink
+    } else {
+        paper
+    }
+}
+
 /// Fixed-point unit for APCA luminance and power tables (`10^9`).
 const APCA_SCALE: u64 = 1_000_000_000;
 /// Soft-clamp black threshold (`0.022` in [`APCA_SCALE`] units).

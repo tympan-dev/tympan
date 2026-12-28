@@ -9,8 +9,9 @@ that adds the material.
 | DM Sans and Space Grotesk, as glyph outlines and as font subsets embedded by D2 | `gallery/baseline/` | SIL Open Font License 1.1, `assets/DMSans-OFL.txt`, `assets/SpaceGrotesk-OFL.txt` |
 | DM Sans variable font file (test fixture, not shipped) | `crates/tympan-text/tests/fonts/DMSans-Variable.ttf` | SIL Open Font License 1.1, `crates/tympan-text/tests/fonts/DMSans-OFL.txt` |
 | Noto Sans Math, a subset made with fontTools' `pyftsubset`; compiled into the binary | `kits/tympan/fonts/NotoSansMath-subset.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/NotoSansMath-OFL.txt` |
-| DM Sans, variable font file (`DMSans[opsz,wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/DMSans-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/DMSans-OFL.txt` |
-| Space Grotesk, variable font file (`SpaceGrotesk[wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/SpaceGrotesk-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/SpaceGrotesk-OFL.txt` |
+| Inter, variable font file (`Inter[opsz,wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/Inter-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/Inter-OFL.txt` |
+| Inter Italic, variable font file (`Inter-Italic[opsz,wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/Inter-Italic-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/Inter-OFL.txt` |
+| JetBrains Mono, variable font file (`JetBrainsMono[wght].ttf`), unmodified; compiled into the binary | `kits/tympan/fonts/JetBrainsMono-Variable.ttf` | SIL Open Font License 1.1, `kits/tympan/fonts/JetBrainsMono-OFL.txt` |
 | Arimo, variable font file (`Arimo[wght].ttf`), unmodified, from google/fonts at `d7b3b07`; in the repository only, not in the binary | `kits/arimo/fonts/Arimo-Variable.ttf` | SIL Open Font License 1.1, `kits/arimo/fonts/Arimo-OFL.txt` |
 | musl's copyright notice; musl is linked into the released static binary | `licenses/musl-COPYRIGHT` | MIT, `licenses/musl-COPYRIGHT` |
 | `dlmalloc`, the Rust port of Doug Lea's public-domain allocator; linked into the released static binary | `licenses/dlmalloc-LICENSE-MIT` | MIT or Apache-2.0, taken under MIT, `licenses/dlmalloc-LICENSE-MIT` |
@@ -20,12 +21,13 @@ standard library's notices and the licence files of every third-party crate link
 binary (`scripts/release.py` collects them).
 
 The font files are those of the [google/fonts](https://github.com/google/fonts) repository at
-commit `ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9` (`ofl/dmsans`, `ofl/spacegrotesk`), renamed.
+commit `d50d12f162efc7bde4ce60f64b03949c56c9f317` (`ofl/inter`, `ofl/jetbrainsmono`), renamed.
 Their SHA-256 digests are in `kits/tympan/kit.toml` and a test checks them:
 
 ```text
-8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d  kits/tympan/fonts/DMSans-Variable.ttf
-acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72  kits/tympan/fonts/SpaceGrotesk-Variable.ttf
+29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031  kits/tympan/fonts/Inter-Variable.ttf
+acd98e64795781b2058f07b18475e0ecee2a0fe2b42a49e2f9e37d0d6bf66ce6  kits/tympan/fonts/Inter-Italic-Variable.ttf
+48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda  kits/tympan/fonts/JetBrainsMono-Variable.ttf
 ```
 
 The Noto Sans Math subset is `ofl/notosansmath/NotoSansMath-Regular.ttf` of the same repository at

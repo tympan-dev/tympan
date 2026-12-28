@@ -48,7 +48,7 @@ note = "what can be seen now"
 color = "iris"
 [box.reducer]
 label = "Calibration"
-offset = [-10, 0]
+offset = [-6, 0]
 color = "jade"
 
 [box.archive]

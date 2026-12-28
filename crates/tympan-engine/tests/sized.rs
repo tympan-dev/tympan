@@ -132,7 +132,7 @@ fn a_cloud_keeps_its_proportion() {
 /// Words too long for one line of a cloud are refused, with the label broken as a tried fix.
 #[test]
 fn a_cloud_refuses_a_long_line_and_breaks_it() {
-    let source = "[figure]\nareas = \"net\"\n[box.net]\n\
+    let source = "[figure]\nwrap = false\nareas = \"net\"\n[box.net]\n\
                   label = \"A very much longer line than any cloud holds\"\nshape = \"cloud\"\n";
     let found = report(source);
     let first = &found["diagnostics"][0];
@@ -162,7 +162,7 @@ fn every_shape_refuses_a_label_too_large_for_it() {
     ];
     for (shape, code) in shapes {
         let one = format!(
-            "[figure]\nareas = \"a\"\n[box.a]\nlabel = \"Keeper of the long ledger\"\n\
+            "[figure]\nwrap = false\nareas = \"a\"\n[box.a]\nlabel = \"Keeper of the long ledger\"\n\
              shape = \"{shape}\"\nwidth = 60\n"
         );
         let found = report(&one);

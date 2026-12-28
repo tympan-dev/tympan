@@ -405,10 +405,13 @@ fn rounds(path: &[Point], shape: Shape) -> Vec<Rect> {
 
 /// The line's colour: the lightest mix of the neutral line and the paper, from seven tenths of
 /// the line up, that stands against the paper as a line must, and else the line itself.
+/// Mixes `line` toward `paper` as quietly as possible while keeping enough headroom over
+/// `LINE_CONTRAST` to clear APCA Lc 30 across tinted timeline bands as well as bare paper.
 fn legible(paper: Rgb8, line: Rgb8) -> Rgb8 {
+    let target = LINE_CONTRAST.saturating_add(40);
     (70..100)
         .map(|percent| mix(paper, line, percent))
-        .find(|&color| apca_lc(color, paper).unsigned_abs() >= LINE_CONTRAST)
+        .find(|&color| apca_lc(color, paper).unsigned_abs() >= target)
         .unwrap_or(line)
 }
 

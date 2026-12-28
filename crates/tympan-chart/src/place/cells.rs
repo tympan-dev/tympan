@@ -73,6 +73,7 @@ struct Palette {
     paper: Rgb8,
     ink: Rgb8,
     muted: Rgb8,
+    text_least: u32,
 }
 
 impl Palette {
@@ -81,6 +82,7 @@ impl Palette {
             paper: kit.paper,
             ink: kit.ink,
             muted: kit.muted,
+            text_least: contrast::apca_threshold(kit.text.edge.size, 600).max(TEXT_CONTRAST),
         }
     }
 
@@ -167,14 +169,14 @@ fn index_at(arc: &[u64], target: u64) -> usize {
 }
 
 /// Nudges any sampled step out of the luminance dead zone where neither `ink` nor `paper` clears
-/// `TEXT_CONTRAST` (APCA `|L^c| >= 60`), keeping step order and perceptual separation intact.
+/// `palette.text_least`, keeping step order and perceptual separation intact.
 fn clear_dead_zone(palette: Palette, samples: &[Rgb8], indices: &mut [usize]) {
     let last = samples.len().saturating_sub(1);
     let count = indices.len();
     for k in 0..count {
         let cur = indices.get(k).copied().unwrap_or(0);
         let cur_rgb = samples.get(cur).copied().unwrap_or(palette.paper);
-        if palette.best_text_contrast(cur_rgb) >= TEXT_CONTRAST {
+        if palette.best_text_contrast(cur_rgb) >= palette.text_least {
             continue;
         }
         let prev_rgb = k
@@ -189,7 +191,7 @@ fn clear_dead_zone(palette: Palette, samples: &[Rgb8], indices: &mut [usize]) {
             let Some(&c) = samples.get(idx) else {
                 return false;
             };
-            if palette.best_text_contrast(c) < TEXT_CONTRAST {
+            if palette.best_text_contrast(c) < palette.text_least {
                 return false;
             }
             let clear_prev = prev_rgb.is_none_or(|p| apart::tenths(p, c) >= MIN_STEP_APART);
@@ -214,7 +216,7 @@ fn clear_dead_zone(palette: Palette, samples: &[Rgb8], indices: &mut [usize]) {
     let still_dead = indices.iter().any(|&i| {
         samples
             .get(i)
-            .is_some_and(|&c| palette.best_text_contrast(c) < TEXT_CONTRAST)
+            .is_some_and(|&c| palette.best_text_contrast(c) < palette.text_least)
     });
     if !still_dead || count < 2 {
         return;
@@ -222,7 +224,7 @@ fn clear_dead_zone(palette: Palette, samples: &[Rgb8], indices: &mut [usize]) {
     let legible: Vec<usize> = samples
         .iter()
         .enumerate()
-        .filter_map(|(i, &c)| (palette.best_text_contrast(c) >= TEXT_CONTRAST).then_some(i))
+        .filter_map(|(i, &c)| (palette.best_text_contrast(c) >= palette.text_least).then_some(i))
         .collect();
     if legible.len() < count {
         return;
@@ -292,13 +294,15 @@ fn build_sequential_raw(
     if steps == 1 {
         return vec![hue.line];
     }
-    let p0 = if palette.is_dark() {
-        hue.fill
+    let (p0, p1, p2) = if palette.is_dark() {
+        (hue.fill, hue.solid, mix(hue.line, hue.text, 70))
     } else {
-        mix(hue.fill, hue.line, 12)
+        (
+            mix(hue.fill, hue.line, 12),
+            hue.line,
+            mix(hue.solid, hue.text, 80),
+        )
     };
-    let p1 = hue.line;
-    let p2 = hue.text;
     let (samples, arc) = sample_path(p0, p1, p2);
     let total = arc.last().copied().unwrap_or(0);
     let intervals = u64::try_from(steps.saturating_sub(1)).unwrap_or(1).max(1);
@@ -338,8 +342,23 @@ fn build_diverging_raw(
     if steps == 1 {
         return vec![neutral];
     }
-    let (low_samples, low_arc) = sample_path(low.text, low.line, neutral);
-    let (high_samples, high_arc) = sample_path(neutral, high.line, high.text);
+    let (low_end, low_mid, high_mid, high_end) = if palette.is_dark() {
+        (
+            mix(low.line, low.text, 70),
+            low.solid,
+            high.solid,
+            mix(high.line, high.text, 70),
+        )
+    } else {
+        (
+            mix(low.solid, low.text, 80),
+            low.line,
+            high.line,
+            mix(high.solid, high.text, 80),
+        )
+    };
+    let (low_samples, low_arc) = sample_path(low_end, low_mid, neutral);
+    let (high_samples, high_arc) = sample_path(neutral, high_mid, high_end);
     let low_total = low_arc.last().copied().unwrap_or(0);
     let high_total = high_arc.last().copied().unwrap_or(0);
     let half = steps >> 1;
@@ -416,8 +435,30 @@ fn build_diverging_raw(
             })
             .collect();
         if avoid_dead {
-            clear_dead_zone(palette, &low_samples, &mut low_idx);
-            clear_dead_zone(palette, &high_samples, &mut high_idx);
+            let low_limit = index_at(
+                &low_arc,
+                low_total.saturating_mul(84).checked_div(100).unwrap_or(0),
+            );
+            let high_start = index_at(
+                &high_arc,
+                high_total.saturating_mul(16).checked_div(100).unwrap_or(0),
+            );
+            if let Some(sub) = low_samples.get(..=low_limit) {
+                for idx in &mut low_idx {
+                    *idx = (*idx).min(low_limit);
+                }
+                clear_dead_zone(palette, sub, &mut low_idx);
+            }
+            if let Some(sub) = high_samples.get(high_start..) {
+                let mut shifted: Vec<usize> = high_idx
+                    .iter()
+                    .map(|&i| i.saturating_sub(high_start))
+                    .collect();
+                clear_dead_zone(palette, sub, &mut shifted);
+                for (slot, s) in high_idx.iter_mut().zip(shifted) {
+                    *slot = s.saturating_add(high_start);
+                }
+            }
         }
         let mut out = Vec::with_capacity(steps);
         for i in low_idx {
@@ -2066,12 +2107,14 @@ mod tests {
                 paper: rgb(18, 20, 32),
                 ink: rgb(236, 237, 245),
                 muted: rgb(163, 169, 191),
+                text_least: TEXT_CONTRAST,
             }
         } else {
             Palette {
                 paper: rgb(255, 255, 255),
                 ink: rgb(27, 30, 50),
                 muted: rgb(95, 102, 125),
+                text_least: TEXT_CONTRAST,
             }
         }
     }

@@ -54,8 +54,8 @@ fn a_width_asked_for_that_makes_type_small_is_warned_of_and_no_other() {
     // The file is natural size, but its default page is 830 pixels wide.
     assert_eq!(codes(&own), ["W014"], "{own}");
     let shown = &own["artifacts"][0];
-    assert_eq!(shown["type_px"]["heading"], 12.0, "{own}");
-    assert_eq!(shown["type_px"]["label"], 17.0, "{own}");
+    assert_eq!(shown["type_px"]["heading"], 11.0, "{own}");
+    assert_eq!(shown["type_px"]["label"], 14.0, "{own}");
     assert_eq!(shown["border_px"], 1.0, "{own}");
 
     let small = tympan(&dir, &["render", "f.toml", "-o", "f.png", "--width", "830"]);
@@ -147,9 +147,9 @@ fn a_script_is_not_small_type() {
                   [box.c]\nlabel = \"Lock\"\n\n[box.d]\nlabel = \"Mill\"\n";
     let dir = scratch("legible-script", figure);
     let own = tympan(&dir, &["render", "f.toml", "-o", "f.png"]);
-    assert_eq!(own["artifacts"][0]["type_px"]["note"], 14.0, "{own}");
+    assert_eq!(own["artifacts"][0]["type_px"]["note"], 12.0, "{own}");
     let canvas = own["canvas"]["width"].as_f64().unwrap();
-    // Widths at which a note of 14 units is 10 pixels, and 7: a script of 9 units would be
+    // Widths at which a note of 12 units is 10 pixels, and 7: a script of 9 units would be
     // under 8 at both.
     let shown = |share: f64| {
         let width = format!("{:.0}", canvas * share);
@@ -158,9 +158,9 @@ fn a_script_is_not_small_type() {
             &["render", "f.toml", "-o", "f.png", "--width", &width],
         )
     };
-    let over = shown(10.0 / 14.0);
+    let over = shown(10.0 / 12.0);
     assert!(!codes(&over).contains(&"W014"), "{over}");
-    let under = shown(0.5);
+    let under = shown(7.0 / 12.0);
     assert_eq!(codes(&under), ["W014"], "{under}");
     let message = under["diagnostics"][0]["message"].as_str().unwrap();
     assert!(message.contains("a note is 7"), "{message}");
@@ -176,11 +176,11 @@ fn a_script_is_not_small_type_on_paper() {
     let dir = scratch("legible-paper", figure);
     let own = tympan(&dir, &["check", "f.toml"]);
     let canvas = own["canvas"]["width"].as_f64().unwrap();
-    // The width in millimetres at which a note of 14 units is `points` high, where 6 are asked
+    // The width in millimetres at which a note of 12 units is `points` high, where 6 are asked
     // for: a script of 9 units would be under 6 at either.
     let placed = |points: f64| {
         // Lengths are held in 1024ths: an eighth of a millimetre is one.
-        let mm = (points * canvas * 25.4 / (14.0 * 72.0) * 8.0).round() / 8.0;
+        let mm = (points * canvas * 25.4 / (12.0 * 72.0) * 8.0).round() / 8.0;
         let target = format!("[figure]\ntarget = {{ width_mm = {mm}, min_pt = 6 }}");
         fs::write(dir.join("f.toml"), figure.replacen("[figure]", &target, 1)).unwrap();
         tympan(&dir, &["check", "f.toml"])

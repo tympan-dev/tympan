@@ -74,8 +74,8 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
     assert_eq!(kit.theme, "light");
     assert!(kit.digest.starts_with("sha256:") && kit.digest.len() == 71);
 
-    // Fonts: two for words and one for math, each at its id; every text role names one of them.
-    assert_eq!(kit.fonts.len(), 3);
+    // Fonts: sans, display, italic, mono, and math, each at its id; every text role names one.
+    assert_eq!(kit.fonts.len(), 5);
     for (i, font) in kit.fonts.iter().enumerate() {
         assert_eq!(font.id, FontId(i));
         assert!(font.bytes.len() > 100_000);
@@ -84,6 +84,13 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
         let style = kit.text_style(name).expect(name);
         assert!(style.font.0 < kit.fonts.len(), "{name}");
         assert!(style.size > 0 && style.line_height >= style.size, "{name}");
+        // Issue #87 rule: bold weight differs from the role's weight by at least 100.
+        let bold = if style.weight >= 600 { 750 } else { 700 };
+        assert!(
+            bold - style.weight >= 100,
+            "{name}: bold {bold} vs weight {}",
+            style.weight
+        );
     }
 
     // Colour roles: the eight hues and slate, and the ones the styles and the theme refer to.
@@ -113,8 +120,8 @@ fn the_builtin_kit_resolves_and_every_role_a_style_names_exists() {
     assert_eq!(
         thick.head,
         Some(ArrowHead {
-            length: 27 * U / 2,
-            width: 12 * U
+            length: 12 * U,
+            width: 21 * U / 2
         })
     );
     let symbols: Vec<&str> = kit.symbols.keys().map(Name::as_str).collect();
@@ -128,28 +135,28 @@ fn the_builtin_kit_has_the_geometry_it_states() {
     assert_eq!(kit.plain.radius, 8 * U);
     assert_eq!(
         (kit.plain.padding.top, kit.plain.padding.right),
-        (12 * U, 20 * U)
+        (10 * U, 12 * U)
     );
     assert_eq!(
         (kit.plain.padding.bottom, kit.plain.padding.left),
-        (12 * U, 20 * U)
+        (10 * U, 12 * U)
     );
-    assert_eq!(kit.container.heading_gap, 12 * U);
+    assert_eq!(kit.container.heading_gap, 10 * U);
     assert_eq!(kit.edge.stroke, 2 * U);
-    // The head is 6 strokes long and 5 wide.
+    // The head is 5 strokes long and 4 wide.
     assert_eq!(
         kit.edge.head,
         Some(ArrowHead {
-            length: 12 * U,
-            width: 10 * U
+            length: 10 * U,
+            width: 8 * U
         })
     );
     assert_eq!(kit.text.note.tracking, U / 8);
     assert_eq!(kit.text.title.tracking, -U / 4);
     assert!(kit.text.group.uppercase && !kit.text.label.uppercase);
     assert_eq!(kit.text.label.optical_size, Some(14 * U));
-    assert_eq!(kit.text.title.optical_size, None);
-    assert_eq!(kit.spacing.margin.left, 28 * U);
+    assert_eq!(kit.text.title.optical_size, Some(20 * U));
+    assert_eq!(kit.spacing.margin.left, 20 * U);
 }
 
 #[test]
@@ -176,7 +183,7 @@ fn the_light_theme_compiles_to_these_bytes() {
     let kit = light();
     assert_eq!(hex(kit.paper), "#FFFFFF");
     assert_eq!(hex(kit.ink), "#171E35");
-    assert_eq!(hex(kit.muted), "#485165");
+    assert_eq!(hex(kit.muted), "#2B3343");
     let got: Vec<String> = kit
         .colors
         .iter()
@@ -185,16 +192,16 @@ fn the_light_theme_compiles_to_these_bytes() {
     assert_eq!(
         got,
         [
-            "blue #EAF2FF #1E79FF #0C3E88",
-            "cyan #E3F6F9 #008A99 #094B54",
-            "green #E6F8E3 #247E00 #1F4F13",
-            "iris #F1F0FF #6D37DF #452C88",
-            "jade #E2F8F0 #00A887 #004F3E",
-            "orange #FFEEE5 #ED6F14 #6C2D00",
-            "panel #F5F7FA #D5D9E1 #485165",
-            "pink #FFECF6 #D446A1 #6D1F51",
-            "red #FFEDEC #D02940 #771C25",
-            "slate #EFF2F8 #5F6B85 #3B4251",
+            "blue #EFF5FF #1E79FF #232E3F",
+            "cyan #EEF5F7 #008A99 #253032",
+            "green #EEF5EC #247E00 #273124",
+            "iris #F1F0FE #6D37DF #2D2B3F",
+            "jade #EFF8F5 #00A887 #24312D",
+            "orange #FFF4EF #ED6F14 #3A2A21",
+            "panel #F6F8FB #D5D9E1 #2B3343",
+            "pink #FEF1F7 #D446A1 #3A2731",
+            "red #FEEFEF #D02940 #3D2727",
+            "slate #F1F2F5 #5F6B85 #2C2E31",
         ]
     );
 }
@@ -339,20 +346,20 @@ fn the_dark_theme_compiles_to_these_bytes() {
         .collect();
     assert_eq!(hex(kit.paper), "#0E1322");
     assert_eq!(hex(kit.ink), "#ECEEF7");
-    assert_eq!(hex(kit.muted), "#CED5EA");
+    assert_eq!(hex(kit.muted), "#D9DFF1");
     assert_eq!(
         got,
         [
-            "blue #112544 #7CAEFF #BCD6FF",
-            "cyan #12292D #00D4EA #AFDEE5",
-            "green #172B13 #7CD668 #B8E2AE",
-            "iris #261E44 #A772FD #D3CDFF",
-            "jade #0F2B23 #3FBD9C #AAE2D0",
-            "orange #361F12 #F5853E #FFC6A9",
-            "panel #151A2B #343C55 #CED5EA",
-            "pink #39182C #FF93D2 #FFBEE1",
-            "red #3E1719 #E25A61 #FFC3C1",
-            "slate #202634 #8692AF #CDD4E3",
+            "blue #142444 #7CAEFF #D9E6F9",
+            "cyan #132635 #00D4EA #DBE7E9",
+            "green #172915 #7CD668 #DDE9DA",
+            "iris #1D1B40 #A772FD #E4E1FA",
+            "jade #142B33 #3FBD9C #DAE9E3",
+            "orange #3A1B12 #F5853E #F3E0D6",
+            "panel #131929 #343C55 #D9DFF1",
+            "pink #2F1E36 #FF93D2 #F3DEE9",
+            "red #2F1C29 #E25A61 #F7DEDD",
+            "slate #1F2533 #8692AF #E2E4E9",
         ]
     );
 }
@@ -426,18 +433,28 @@ fn apart(a: Rgb8, b: Rgb8, sight: &[[f64; 3]; 3]) -> f64 {
             .sqrt()
 }
 
-/// The tone under the text of a bar: paper reads on every one, and they stay as far apart as
-/// the lines they come from.
+/// The tone under the text of a bar or table header: the chosen solid text colour (`paper` on
+/// deep light solids, `ink` on Variant B deep dark solids) reads on every one, and they stay as
+/// far apart as the lines they come from.
 #[test]
 fn solid_tones_hold_text_and_stay_apart() {
     for theme in ["light", "dark"] {
         let kit = builtin(theme).expect(theme);
         for (n, one) in HUES.iter().enumerate() {
             let a = role(&kit, one).solid;
-            let read = contrast(kit.paper, a);
+            let fg = tympan_model::contrast::solid_ink(kit.paper, kit.ink, a);
+            let read = contrast(fg, a);
             assert!(
                 read >= 4.5,
-                "{theme} {one}: paper on {} is {read:.2}",
+                "{theme} {one}: {} on {} is {read:.2}",
+                hex(fg),
+                hex(a)
+            );
+            let apca = tympan_model::contrast::apca_lc(fg, a).unsigned_abs();
+            assert!(
+                apca >= 750,
+                "{theme} {one}: APCA Lc {apca} < 750 for {} on {}",
+                hex(fg),
                 hex(a)
             );
             for other in HUES.iter().skip(n + 1) {
@@ -493,21 +510,18 @@ fn the_newer_hues_stay_apart_also_for_the_colour_blind() {
 }
 
 #[test]
-fn type_is_legible_when_a_1660_unit_figure_is_shown_830_pixels_wide() {
+fn type_is_calibrated_for_native_830_pixel_figures() {
     let kit = light();
-    let px = |style: &TextStyle| f64::from(style.size) / f64::from(U) / 2.0;
-    // Lower case: at least 7 px. Capitals only: at least 6 px, tracked open.
-    for (name, style) in [
-        ("box", &kit.text.label),
-        ("note", &kit.text.note),
-        ("edge", &kit.text.edge),
-    ] {
-        assert!(px(style) >= 7.0, "{name} is {} px at half size", px(style));
-    }
-    assert!(px(&kit.text.group) >= 6.0 && kit.text.group.tracking >= U / 2);
-    // Small text is cut for small sizes: an optical size at or below its own size.
-    for style in [&kit.text.note, &kit.text.edge] {
-        assert!(style.optical_size.is_some_and(|o| o <= style.size));
+    let px = |style: &TextStyle| f64::from(style.size) / f64::from(U);
+    assert_eq!(px(&kit.text.title), 20.0);
+    assert_eq!(px(&kit.text.label), 14.0);
+    assert_eq!(px(&kit.text.note), 12.0);
+    assert_eq!(px(&kit.text.edge), 12.0);
+    assert_eq!(px(&kit.text.group), 11.0);
+    assert!(kit.text.group.tracking >= U / 2);
+    // Small text is cut for small sizes: an optical size at Inter's text floor (14).
+    for style in [&kit.text.label, &kit.text.note, &kit.text.edge] {
+        assert_eq!(style.optical_size, Some(14 * U));
     }
 }
 
@@ -786,7 +800,7 @@ impl KitFiles for Changed {
 /// its digest, or another digest for its bytes, are found as before.
 #[test]
 fn k002_holds_for_the_builtin_fonts_too() {
-    let other_bytes = Changed("fonts/DMSans-Variable.ttf", |mut bytes| {
+    let other_bytes = Changed("fonts/Inter-Variable.ttf", |mut bytes| {
         if let Some(last) = bytes.last_mut() {
             *last ^= 1;
         }
@@ -794,7 +808,7 @@ fn k002_holds_for_the_builtin_fonts_too() {
     });
     let other_digest = Changed(KIT_FILE, |bytes| {
         let text = String::from_utf8(bytes).expect("kit.toml is UTF-8");
-        text.replace("8cd08d97e89c24d0", "0000000000000000")
+        text.replace("29160a80ff49ddca", "0000000000000000")
             .into_bytes()
     });
     for kit in [other_bytes, other_digest] {
@@ -966,9 +980,11 @@ fn k010_a_text_style_without_a_shape_over_the_builtin_one() {
 #[test]
 fn wrap_width_on_text_roles_is_parsed_or_refused_with_k005() {
     let base = light();
-    for name in ["title", "box", "note", "group", "edge"] {
-        assert_eq!(base.text_style(name).expect(name).wrap_width, None);
-    }
+    assert_eq!(base.text.title.wrap_width, Some(720 * U));
+    assert_eq!(base.text.label.wrap_width, Some(92 * U));
+    assert_eq!(base.text.note.wrap_width, Some(100 * U));
+    assert_eq!(base.text.edge.wrap_width, Some(66 * U));
+    assert_eq!(base.text.group.wrap_width, None);
 
     let kit = written(
         "[text.box]\nwrap_width = 168\n[text.edge]\nwrap_width = 136\n[text.title]\nwrap_width = 720\n",
@@ -996,7 +1012,7 @@ fn wrap_width_on_text_roles_is_parsed_or_refused_with_k005() {
 #[test]
 fn box_widths_are_read_validated_and_optional() {
     let base = light();
-    let scale = vec![96 * U, 128 * U, 160 * U, 208 * U, 272 * U];
+    let scale = vec![68 * U, 92 * U, 120 * U, 152 * U, 200 * U];
     assert_eq!(base.plain.widths, scale);
     assert_eq!(base.box_style("cylinder").expect("cylinder").widths, scale);
     assert_eq!(base.box_style("document").expect("document").widths, scale);
@@ -1035,12 +1051,19 @@ fn box_widths_are_read_validated_and_optional() {
 #[test]
 fn fallbacks_mono_and_italic_on_text_roles_are_parsed_and_validated() {
     let base = light();
-    for name in ["title", "box", "note", "group", "edge"] {
+    let sans = base.text.label.font;
+    let builtin_mono = base.text.label.mono.expect("builtin mono");
+    let builtin_italic = base.text.label.italic.expect("builtin italic");
+    for name in ["title", "box", "note", "edge"] {
         let role = base.text_style(name).expect(name);
-        assert!(role.fallbacks.is_empty(), "{name}");
-        assert_eq!(role.mono, None, "{name}");
-        assert_eq!(role.italic, None, "{name}");
+        assert_eq!(role.fallbacks, vec![sans], "{name}");
+        assert_eq!(role.mono, Some(builtin_mono), "{name}");
+        assert_eq!(role.italic, Some(builtin_italic), "{name}");
     }
+    assert_eq!(base.text.group.fallbacks, vec![sans]);
+    assert_eq!(base.text.group.mono, Some(builtin_mono));
+    assert_eq!(base.text.group.italic, None);
+    assert_eq!(base.table.type_text.font, builtin_mono);
 
     let kit = written(
         "[text.box]\nfallbacks = [\"math\", \"display\"]\nmono = \"display\"\nitalic = \"display\"\n\
@@ -1054,7 +1077,7 @@ fn fallbacks_mono_and_italic_on_text_roles_are_parsed_and_validated() {
     assert_eq!(kit.text.label.italic, Some(display));
     assert_eq!(kit.text.note.fallbacks, vec![math]);
     assert_eq!(kit.text.note.mono, Some(display));
-    assert_eq!(kit.text.note.italic, None);
+    assert_eq!(kit.text.note.italic, Some(builtin_italic));
     // Table type_text picks up note.mono when set.
     assert_eq!(kit.table.type_text.font, display);
 

@@ -2,7 +2,7 @@
 
 use tympan_kernel::Rect;
 use tympan_model::border::Broken;
-use tympan_model::contrast::apca_lc;
+use tympan_model::contrast::solid_ink;
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::figure::{BoxDecl, BoxRole};
 use tympan_model::geom::Point;
@@ -52,13 +52,7 @@ pub(crate) fn box_paint(
     if rs.solid {
         color.fill = color.solid;
         color.border = color.line;
-        let on_paper = apca_lc(kit.paper, color.solid).unsigned_abs();
-        let on_ink = apca_lc(kit.ink, color.solid).unsigned_abs();
-        color.text = if on_ink > on_paper {
-            kit.ink
-        } else {
-            kit.paper
-        };
+        color.text = solid_ink(kit.paper, kit.ink, color.solid);
     } else {
         if rs.fill_shift > 0 {
             color.fill = mix_rgb(color.fill, color.line, rs.fill_shift.unsigned_abs());

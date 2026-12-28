@@ -365,7 +365,7 @@ fn a_chart_accepts_the_w014_of_its_own_page() {
     let chart = ACCEPTED[20].1;
     assert_eq!(excused(&checked(chart)), ["W014"]);
     let want = Want::Png {
-        width: Some(190),
+        width: Some(250),
         scale: 1,
         upscale: false,
     };
@@ -455,7 +455,8 @@ fn an_excused_finding_hides_no_other() {
 
     // Sixteen crossings, ten shown: an exception for one past the tenth is used.
     let mut crossed =
-        "[figure]\nrow_gap = 200\nareas = \"\"\"\na b c d\ne f g h\n\"\"\"\n".to_owned();
+        "[figure]\ncolumn_gap = 64\nrow_gap = 240\nareas = \"\"\"\na b c d\ne f g h\n\"\"\"\n"
+            .to_owned();
     for name in ["a", "b", "c", "d", "e", "f", "g", "h"] {
         crossed.push_str(&format!("[box.{name}]\nlabel = \"{name}\"\n"));
     }
@@ -475,7 +476,7 @@ fn an_excused_finding_hides_no_other() {
     };
     let ten = shown(&had);
     assert_eq!(ten.len(), 10);
-    let late = ["b>h", "c>e"];
+    let late = ["b>h", "c>f"];
     assert!(!ten.iter().any(|pair| pair == &late), "{ten:?}");
     let allow = format!(
         "[[allow]]\ncode = \"W001\"\nitems = [\"{}\", \"{}\"]\nreason = \"r\"\n",

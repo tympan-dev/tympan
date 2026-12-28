@@ -1,4 +1,6 @@
 [figure]
+wrap = false
+column_gap = 88
 areas = """
 b0 b0 .
 . . .

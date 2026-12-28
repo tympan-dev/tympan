@@ -12,10 +12,11 @@ fn checked(source: &str) -> Report {
     run("figure.toml", source.as_bytes(), None, &options).report
 }
 
-/// A desk and a workshop, side by side.
+/// A desk and a workshop, side by side, with auto-wrapping disabled so the `#329` line-breaking
+/// fix offer is exercised.
 fn desk(figure: &str, desk: &str, shop: &str) -> String {
     format!(
-        "[figure]\nalt = \"The front desk passes a book on.\"\n{figure}areas = \"desk shop\"\n\n\
+        "[figure]\nalt = \"The front desk passes a book on.\"\nwrap = false\n{figure}areas = \"desk shop\"\n\n\
          [box.desk]\nlabel = \"{desk}\"\n{shop}\n[[edge]]\nfrom = \"desk\"\nto = \"shop\"\n"
     )
 }
@@ -62,7 +63,7 @@ fn cures(source: &str, code: &str, paths: &[&str]) -> String {
 
 #[test]
 fn a_label_wider_than_its_box_is_broken_after_the_wider_box_is_offered() {
-    let source = desk("", FRONT, &format!("width = 150\n{}", workshop("Workshop")));
+    let source = desk("", FRONT, &format!("width = 120\n{}", workshop("Workshop")));
     let fixed = cures(&source, "G004", &["box.desk.label"]);
     assert!(
         fixed.contains("\"Front desk of\\nthe lending\\nlibrary\""),
@@ -81,40 +82,41 @@ fn a_label_wider_than_its_box_is_broken_after_the_wider_box_is_offered() {
 
 #[test]
 fn a_width_asked_of_a_page_breaks_no_more_labels_than_it_needs() {
-    let shop = workshop("Workshop for bindings and repairs");
-    let source = desk("target = { width_px = 340 }\n", FRONT, &shop);
+    let shop = workshop("Workshop for book bindings and repairs");
+    let source = desk("target = { width_px = 310 }\n", FRONT, &shop);
     let fixed = cures(&source, "W014", &["box.shop.label"]);
     assert!(
-        fixed.contains("\"Workshop for\\nbindings and repairs\""),
+        fixed.contains("\"Workshop for book\\nbindings and repairs\""),
         "{fixed}"
     );
     assert!(fixed.contains(FRONT), "{fixed}");
 
     // Narrower still, and both are needed, the widest first.
-    let source = desk("target = { width_px = 250 }\n", FRONT, &shop);
+    let source = desk("target = { width_px = 200 }\n", FRONT, &shop);
     cures(&source, "W014", &["box.shop.label", "box.desk.label"]);
 }
 
 #[test]
 fn type_under_what_a_page_asks_is_an_error_that_breaks_cure() {
-    let shop = workshop("Workshop for bindings and repairs");
-    let source = desk("target = { width_px = 340, min_px = 8 }\n", FRONT, &shop);
+    let shop = workshop("Workshop for book bindings and repairs");
+    let source = desk("target = { width_px = 310, min_px = 8 }\n", FRONT, &shop);
     cures(&source, "G011", &["box.shop.label"]);
-    let source = desk("target = { width_mm = 90, min_pt = 6 }\n", FRONT, &shop);
+    let source = desk("target = { width_mm = 84, min_pt = 6 }\n", FRONT, &shop);
     cures(&source, "G011", &["box.shop.label"]);
 }
 
 #[test]
 fn a_canvas_too_wide_for_the_default_page_is_offered_breaks() {
     let long = "The store room under the east stairs where the returned volumes wait to be \
-                sorted by hand before they go back up to the reading room shelves on the upper floor";
+                sorted by hand before they go back up to the reading room shelves on the upper \
+                floor of the main north wing";
     let source = desk("", FRONT, &workshop(long));
     cures(&source, "W014", &["box.shop.label"]);
 }
 
 #[test]
 fn notes_and_the_words_of_lines_are_broken_too() {
-    let source = "[figure]\nalt = \"a\"\ntarget = { width_px = 300 }\nareas = \"\"\"\ndesk\nshop\n\
+    let source = "[figure]\nalt = \"a\"\nwrap = false\ntarget = { width_px = 260 }\nareas = \"\"\"\ndesk\nshop\n\
                   \"\"\"\n\n[box.desk]\nlabel = \"Desk\"\nnote = \"Takes returns, renewals, \
                   requests and every question about the reading room\"\n[box.shop]\nlabel = \
                   \"Workshop\"\n\n[[edge]]\nfrom = \"desk\"\nto = \"shop\"\nlabel = \"damaged \
@@ -124,7 +126,7 @@ fn notes_and_the_words_of_lines_are_broken_too() {
 
 #[test]
 fn the_words_of_a_sequence_are_broken_in_their_line() {
-    let source = "[figure]\nalt = \"a\"\ntarget = { width_px = 330 }\n\n[sequence]\nlifelines = \
+    let source = "[figure]\nalt = \"a\"\nwrap = false\ntarget = { width_px = 260 }\n\n[sequence]\nlifelines = \
                   [\"reader\", \"desk\"]\nsteps = '''\nreader -> desk: ask whether the atlas of \
                   the northern coast can be taken home\ndesk --> reader: it stays here\n'''\n";
     let fixed = cures(source, "W014", &["sequence.steps"]);
@@ -148,7 +150,7 @@ fn a_width_asked_on_the_command_line_is_offered_breaks_as_the_figures_own_is() {
     let options = Options {
         theme: "",
         want: Want::Png {
-            width: Some(340),
+            width: Some(260),
             scale: 1,
             upscale: false,
         },

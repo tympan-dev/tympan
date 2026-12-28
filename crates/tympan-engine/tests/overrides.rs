@@ -9,7 +9,7 @@ use tympan_engine::{Options, Outcome, Want, run};
 const CASES: [(&str, &str, &str); 23] = [
     ("columns", "G010", "(set here: figure.columns[0] = 30)"),
     ("rows", "G010", "(set here: figure.rows[0] = 20)"),
-    ("gap", "G010", "10 units short"),
+    ("gap", "G010", "8 units short"),
     ("column_gap", "G004", "(set here: figure.column_gap = 20)"),
     ("padding", "G010", "box.floor.padding"),
     ("width", "G004", "width = 30 on 'till'"),
@@ -21,7 +21,7 @@ const CASES: [(&str, &str, &str); 23] = [
     (
         "from_port",
         "G009",
-        "edge[0].from_port = \"e:+40\" puts the port 23 units",
+        "edge[0].from_port = \"e:+40\" puts the port 28 units",
     ),
     ("to_port", "G009", "edge[0].to_port"),
     ("lane", "S014", "edge[0].lane"),
@@ -31,7 +31,7 @@ const CASES: [(&str, &str, &str); 23] = [
     (
         "label_offset",
         "G008",
-        "label_offset = [0, 24] on edge 'till>kitchen'",
+        "label_offset = [0, 8] on edge 'till>kitchen'",
     ),
     ("color", "K003", "'puce'"),
     ("style", "K003", "'shouting'"),

@@ -3,3 +3,4 @@ name = "faint-line"
 extends = "tympan"
 [theme.dark.color.blue]
 line = "#1a2236"
+border = "#1a2236"

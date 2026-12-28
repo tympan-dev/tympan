@@ -7,24 +7,24 @@ desk clean test store
 """
 
 [box.desk]
-label = "Donation\nreception desk"
+label = "Donation reception desk"
 color = "blue"
 
 [box.clean]
-label = "Drying and\ncleaning room"
+label = "Drying and cleaning room"
 color = "iris"
 
 [box.test]
-label = "Germination\ntest bench"
+label = "Germination test bench"
 color = "iris"
 
 [box.store]
 shape = "cylinder"
-label = "Long-term\ncold store"
+label = "Long-term cold store"
 color = "jade"
 
 [box.plots]
-label = "Community\ngarden plots"
+label = "Community garden plots"
 color = "orange"
 
 [[edge]]

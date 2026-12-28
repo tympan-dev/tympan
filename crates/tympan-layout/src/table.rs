@@ -8,6 +8,7 @@
 
 use tympan_kernel::Rect;
 use tympan_model::border::Broken;
+use tympan_model::contrast::solid_ink;
 use tympan_model::diag::Diagnostic;
 use tympan_model::drawing::{Op, OpKind};
 use tympan_model::figure::{BoxDecl, Figure};
@@ -245,7 +246,7 @@ impl SetTable {
                 cell(start, across(block), i64::from(inner.y0), below),
                 Some(index),
                 ItemRef::BoxLabel(name.clone()),
-                kit.paper,
+                solid_ink(kit.paper, kit.ink, b.color.solid),
             );
         }
 

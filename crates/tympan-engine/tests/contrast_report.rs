@@ -56,12 +56,12 @@ fn a_figure_that_passes_says_each_measure_it_has_and_no_other() {
         let fill = contrast.text_on_fill.as_ref().unwrap();
         let paper = contrast.text_on_paper.as_ref().unwrap();
         let lines = contrast.lines.as_ref().unwrap();
-        // `box` is 17px 600 -> APCA threshold 57.5 (575); `edge` is 14px 500 -> 65 (650);
+        // `box` is 14px 600 -> APCA threshold 60 (600); `edge` is 12px 500 -> 75 (750);
         // lines need APCA_NON_TEXT = 30 (300).
-        assert_eq!((fill.id.as_str(), fill.needs.0), ("desk.label", 575));
+        assert_eq!((fill.id.as_str(), fill.needs.0), ("desk.label", 600));
         assert_eq!(
             (paper.id.as_str(), paper.needs.0),
-            ("desk>shelf.label", 650)
+            ("desk>shelf.label", 750)
         );
         assert_eq!(lines.needs.0, 300);
         assert!(fill.ratio.0 >= fill.needs.0 && paper.ratio.0 >= paper.needs.0);

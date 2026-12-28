@@ -1624,6 +1624,7 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
         },
         |p| p.rgb,
     );
+    let ink_rgb = ink.map_or(Rgb8 { r: 0, g: 0, b: 0 }, |i| i.rgb);
     let mut colors = BTreeMap::new();
     let mut colors_ok = true;
     for (name, table) in node.children(faults, "color") {
@@ -1679,7 +1680,7 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
                 let solid = if role.table.contains_key("solid") {
                     colour(faults, role, "solid").map_or(line, |c| c.rgb)
                 } else {
-                    color::solid(line, paper.map_or(line, |p| p.rgb))
+                    color::solid_apca(line, paper_rgb, ink_rgb)
                 };
                 colors.insert(
                     key,
@@ -1715,7 +1716,7 @@ fn theme(faults: &mut Faults, node: Node<'_>, extra: &[Extra]) -> Option<Theme> 
                 .flatten()
                 .flatten()
                 .map_or(line, |r| color::derive_on(*value, Some(r), paper.rgb, dark));
-            let solid = color::solid(line, paper.rgb);
+            let solid = color::solid_apca(line, paper.rgb, ink_rgb);
             let role = ColorRole {
                 fill,
                 line,

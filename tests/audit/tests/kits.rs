@@ -295,7 +295,7 @@ const FIXED: &[(u32, &str, &str)] = &[
     // A head wider than its box covered the run that led round to it.
     (
         305,
-        "[edge.default]\nstroke = 7\ncorner = 0\nhead_width = 12\n",
+        "[edge.default]\nstroke = 7\ncorner = 0\nhead_width = 12\n[spacing]\nmargin = 24\n",
         "[figure]\nareas = \"\"\"\nb0 b1\n. .\n. .\n\"\"\"\n[box.b0]\nlabel = \"a\"\n\
          [box.b1]\nlabel = \"Internationalisation\"\n[[edge]]\nfrom = \"b1\"\nto = \"b0\"\n\
          lane = \"left\"\nfrom_port = \"s:3/4\"\n",

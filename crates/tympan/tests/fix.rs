@@ -12,10 +12,11 @@ mod report_schema_support;
 
 const BROKEN: &str = "\
 [figure]
+wrap = false
 areas = \"desk loan\"
 [box.desk]
 label = \"Front desk of the library\"
-width = 180
+width = 120
 [box.loan]
 label = \"Loan\"
 [[edge]]
@@ -76,18 +77,18 @@ fn fix_rewrites_in_place_atomically_and_prints_text_report() {
     assert_eq!(status, 0);
     let text = String::from_utf8(stdout).unwrap();
     assert!(
-        text.starts_with("broken.toml: ok, 0 error(s), 0 warning(s), canvas 438 x 106\n"),
+        text.starts_with("broken.toml: ok, 0 error(s), 0 warning(s), canvas 324 x 80\n"),
         "{text}"
     );
-    assert!(text.contains("applied 1 fix:\n  G004 Set box.desk.width from 180 to 238 (line 5)\n"));
+    assert!(text.contains("applied 1 fix:\n  G004 Set box.desk.width from 120 to 188 (line 6)\n"));
     assert!(text.contains("changes against the file as it was:\n"));
-    assert!(text.contains("  source: box.desk.width 180 -> 238\n"));
+    assert!(text.contains("  source: box.desk.width 120 -> 188\n"));
     assert!(!text.contains("--- broken.toml"));
 
     // Only broken.toml exists (no leftover temp files) and it holds the fixed text.
     assert_eq!(files_in(&dir), ["broken.toml"]);
     let after = fs::read_to_string(dir.join("broken.toml")).unwrap();
-    assert!(after.contains("width = 238"));
+    assert!(after.contains("width = 188"));
 
     // A second check on the rewritten file passes cleanly without applied/not_kept keys.
     let (status, check_out) = tympan(&dir, &["check", "broken.toml"]);
@@ -116,7 +117,7 @@ fn fix_dry_run_writes_nothing_and_shows_json_source_or_unified_diff() {
         parsed["fixed_source"]
             .as_str()
             .unwrap()
-            .contains("width = 238")
+            .contains("width = 188")
     );
     assert_eq!(fs::read_to_string(dir.join("broken.toml")).unwrap(), BROKEN);
 
@@ -131,7 +132,7 @@ fn fix_dry_run_writes_nothing_and_shows_json_source_or_unified_diff() {
         text.contains("--- broken.toml\n+++ broken.toml\n"),
         "{text}"
     );
-    assert!(text.contains("-width = 180\n+width = 238\n"), "{text}");
+    assert!(text.contains("-width = 120\n+width = 188\n"), "{text}");
     assert_eq!(fs::read_to_string(dir.join("broken.toml")).unwrap(), BROKEN);
 
     // JSON dry-run on an already clean figure: fixed_source is null.
@@ -158,7 +159,7 @@ fn fix_output_flag_leaves_source_alone_and_writes_only_when_kept() {
     assert!(
         fs::read_to_string(dir.join("fixed.toml"))
             .unwrap()
-            .contains("width = 238")
+            .contains("width = 188")
     );
 
     // With kept == 0, -o writes nothing.
@@ -191,7 +192,7 @@ fn fix_code_and_fix_index_and_error_statuses() {
     let parsed = report(&stdout);
     assert_eq!(parsed["ok"], Value::Bool(true));
     let wrapped = fs::read_to_string(dir.join("wrapped.toml")).unwrap();
-    assert!(wrapped.contains("width = 180"));
+    assert!(wrapped.contains("width = 120"));
     assert!(wrapped.contains("\\n"));
 
     // Invalid TOML exits 2 and writes nothing.
@@ -226,7 +227,7 @@ fn newsroom_18_cli_fixes_warnings_and_respects_deny_warnings() {
     let parsed = report(&stdout);
     assert_eq!(parsed["ok"], Value::Bool(true));
     assert_eq!(parsed["counts"]["error"], 0);
-    // W014 fixed and W025 cured by #390+#391; two crossings remain.
-    assert_eq!(parsed["counts"]["warning"], 2);
+    // W014 resolved by Kit v2 (#393/#388) and W025 cured by #390+#391; one warning remains.
+    assert_eq!(parsed["counts"]["warning"], 1);
     assert!(parsed["fixed_source"].is_string());
 }

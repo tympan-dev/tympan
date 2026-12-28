@@ -16,7 +16,7 @@ color = "blue"
 
 [box.slow]
 shape = "text"
-label = "mud sinks for\ntwo days"
+label = "mud sinks for two days"
 text = "note"
 
 [box.pond]
@@ -34,7 +34,7 @@ border = "dashed"
 
 [box.height]
 shape = "text"
-label = "30 metres above\nthe square"
+label = "30 metres above the square"
 text = "note"
 
 [box.tank]
@@ -54,7 +54,7 @@ color = "orange"
 
 [box.note]
 shape = "text"
-label = "The second filter waits for the autumn market's takings.\nOne day's water was measured in a dry June."
+label = "The second filter waits for the autumn market's takings. One day's water was measured in a dry June."
 text = "note"
 align = "start"
 

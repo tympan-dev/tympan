@@ -208,8 +208,8 @@ fn session(name: &str, text: &'static str) {
     }
     fs::create_dir_all(dir.join("board")).unwrap();
     // The font of the app that the topic on plans speaks of.
-    let font = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../kits/tympan/fonts/SpaceGrotesk-Variable.ttf");
+    let font =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kits/tympan/fonts/Inter-Variable.ttf");
     fs::copy(font, dir.join("board/Board.ttf")).unwrap();
     let found = blocks(text);
     assert!(!found.is_empty(), "{name} has no example");

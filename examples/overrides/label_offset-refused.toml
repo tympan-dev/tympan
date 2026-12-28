@@ -13,4 +13,4 @@ label = "Kitchen"
 from = "till"
 to = "kitchen"
 label = "order"
-label_offset = [0, 24]
+label_offset = [0, 8]

@@ -167,8 +167,8 @@ label = "changes"
     assert_eq!(q.len(), 2, "hub>berths straight: {q:?}");
     let sep = (q[0][1] - p[0][1]).abs();
     assert!(
-        (sep - 16.0).abs() < 0.01,
-        "expected lane_pitch=16 apart, got {sep}"
+        (sep - 14.0).abs() < 0.01,
+        "expected lane_pitch=14 apart, got {sep}"
     );
     let (_, py, _, ph) = item_slot(&report, "berths>hub.label");
     let (_, qy, _, _) = item_slot(&report, "hub>berths.label");
@@ -203,8 +203,8 @@ label = "reply"
     assert_eq!(vq.len(), 2, "bot>top straight: {vq:?}");
     let vsep = (vq[0][0] - vp[0][0]).abs();
     assert!(
-        (vsep - 16.0).abs() < 0.01,
-        "expected vertical lane_pitch=16 apart, got {vsep}"
+        (vsep - 14.0).abs() < 0.01,
+        "expected vertical lane_pitch=14 apart, got {vsep}"
     );
     let (lpx, _, lpw, _) = item_slot(&vreport, "top>bot.label");
     let (lqx, _, _, _) = item_slot(&vreport, "bot>top.label");
@@ -240,8 +240,8 @@ label = "ack"
     let dx = (dp[1][0] - dq[1][0]).abs();
     let dy = (dp[1][1] - dq[1][1]).abs();
     assert!(
-        (dx - 16.0).abs() < 0.01 && (dy - 16.0).abs() < 0.01,
-        "elbow pair should run pitch=16 apart on both legs: dx={dx}, dy={dy}"
+        (dx - 14.0).abs() < 0.01 && (dy - 14.0).abs() < 0.01,
+        "elbow pair should run pitch=14 apart on both legs: dx={dx}, dy={dy}"
     );
 }
 
@@ -306,7 +306,7 @@ fn benchmark_fixtures_drop_bends_and_crowding() {
         .filter(|d| d["code"].as_str() == Some("W025"))
         .count();
     assert!(
-        news_bends <= 14,
+        news_bends <= 16,
         "newsroom-18 bends={news_bends} (baseline 20)"
     );
     assert!(

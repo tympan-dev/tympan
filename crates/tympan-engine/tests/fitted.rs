@@ -15,9 +15,9 @@ use tympan_text::Fonts;
 
 const FERRY: &str = include_str!("../../../gallery/tympan/10-ferry-terminal.toml");
 
-/// Labels without a descender, with the height of their lowercase in units: an edge label of 14
-/// units, whose cut for small sizes has it at 0.513 of the em, and a box label of 17 at 0.501.
-const LABELS: [(&str, f64); 2] = [("bookings>deck.label", 7.18), ("kiosk.label", 8.52)];
+/// Single-line labels without a descender, with the height of their lowercase in units (Inter
+/// x-height is 0.545 of em): an edge label of 12 units (6.54) and a box label of 14 (7.63).
+const LABELS: [(&str, f64); 2] = [("bookings>alerts.label", 6.54), ("kiosk.label", 7.63)];
 
 /// The ink of each row of pixels of a label, from the first that has any to the last.
 fn rows(image: &Image, (x0, y0, x1, y1): (usize, usize, usize, usize)) -> Vec<f64> {
@@ -81,7 +81,13 @@ fn the_top_row_of_the_lowercase_is_as_full_as_the_row_under_it() {
             let image = Image::of(&outcome);
             let per_unit = image.width as f64 / canvas(&outcome);
             for (id, lowercase) in LABELS {
-                let rows = rows(&image, region(&outcome, &image, id));
+                let mut rows = rows(&image, region(&outcome, &image, id));
+                // Trim sub-pixel round-letter bottom overshoot below the baseline (e.g. Inter's
+                // o/e/s/u overshoot sums to ~0.5 px across a word while the baseline row is >15).
+                let peak = rows.iter().copied().fold(0.0_f64, f64::max);
+                while rows.last().is_some_and(|&r| r < 0.10 * peak) {
+                    rows.pop();
+                }
                 // The last row of ink stands on the baseline, so nothing is under it.
                 let baseline = rows[rows.len() - 1];
                 assert!(baseline > 0.5 * rows[rows.len() - 2], "{id}: {rows:.1?}");
@@ -100,10 +106,14 @@ fn the_top_row_of_the_lowercase_is_as_full_as_the_row_under_it() {
 struct Unfitted<'a>(&'a Fonts);
 
 fn plain(mut line: Line) -> Line {
-    line.ink = line.unfitted;
+    // Strip vertical pixel-height fitting while preserving fit-independent horizontal ink bounds.
+    line.ink.y0 = line.unfitted.y0;
+    line.ink.y1 = line.unfitted.y1;
     for part in &mut line.parts {
         if let Part::Run { run, .. } = part {
-            (run.ink, run.heights) = (run.unfitted, None);
+            run.ink.y0 = run.unfitted.y0;
+            run.ink.y1 = run.unfitted.y1;
+            run.heights = None;
         }
     }
     line
@@ -172,21 +182,7 @@ fn where_things_stand_does_not_depend_on_the_fit() {
                 assert_eq!(a, b, "{name}");
                 continue;
             }
-            // Dark-theme optical weight compensation (`+35 wght` centred on nominal advances)
-            // may expand `ink` outward by a small fraction of a unit horizontally without moving
-            // any glyph origin or advance.
-            assert!(
-                a.rect.x0 <= b.rect.x0 && b.rect.x0 - a.rect.x0 <= 513,
-                "{name}: x0 {} for {}",
-                a.rect.x0,
-                b.rect.x0
-            );
-            assert!(
-                a.rect.x1 >= b.rect.x1 && a.rect.x1 - b.rect.x1 <= 513,
-                "{name}: x1 {} for {}",
-                a.rect.x1,
-                b.rect.x1
-            );
+            assert_eq!((a.rect.x0, a.rect.x1), (b.rect.x0, b.rect.x1), "{name}");
             for (a, b) in [(a.rect.y0, b.rect.y0), (a.rect.y1, b.rect.y1)] {
                 assert!((a - b).abs() <= 513, "{name}: {a} for {b}");
                 moved += usize::from(a != b);

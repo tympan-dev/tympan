@@ -41,10 +41,10 @@ fn placed(mm: u32) -> String {
 
 #[test]
 fn the_declared_type_size_is_tested_exactly() {
-    // 14 units on a canvas 296 wide are 8 pt from 59.7 mm up.
-    let fits = checked(&placed(60));
+    // 12 units on a canvas 209 wide are 8 pt from 49.2 mm up.
+    let fits = checked(&placed(50));
     assert!(fits.report.ok() && codes(&fits).is_empty(), "{fits:?}");
-    let small = checked(&placed(59));
+    let small = checked(&placed(49));
     assert_eq!(codes(&small), ["G011"]);
     assert!(small.artifact.is_none());
 }
@@ -118,7 +118,10 @@ fn a_row_too_wide_for_a_page_is_w014() {
         .iter()
         .map(|n| format!("[box.{n}]\nlabel = \"A rather long name\"\n"))
         .collect();
-    let source = format!("[figure]\nareas = \"{}\"\n{boxes}", names.join(" "));
+    let source = format!(
+        "[figure]\nwrap = false\nareas = \"{}\"\n{boxes}",
+        names.join(" ")
+    );
     assert_eq!(non_reading_codes(&checked(&source)), ["W014"]);
 }
 
@@ -129,18 +132,18 @@ fn headings_count_even_when_no_page_is_stated() {
     assert_eq!(codes(&outcome), ["W014"]);
     let message = &outcome.report.diagnostics()[0].message;
     assert!(
-        message.contains("830 pixels wide") && message.contains("7.7 pixels high"),
+        message.contains("830 pixels wide") && message.contains("7.1 pixels high"),
         "{message}"
     );
-    assert!(message.contains("1290 units wide"), "{message}");
+    assert!(message.contains("1274 units wide"), "{message}");
     let at = |width| {
         checked(&source.replace(
             "[figure]",
             &format!("[figure]\ntarget = {{ width_px = {width} }}"),
         ))
     };
-    assert_eq!(codes(&at(859)), ["W014"]);
-    assert!(codes(&at(860)).is_empty());
+    assert_eq!(codes(&at(926)), ["W014"]);
+    assert!(codes(&at(927)).is_empty());
 }
 
 /// Fan-outs step aside to stay apart and are left alone; the dense figure's crossings stand.
@@ -176,7 +179,7 @@ impl KitFiles for Pale {
             return Some(bytes);
         }
         let text = String::from_utf8(bytes).ok()?;
-        let quiet = "muted = \"oklch(0.435 0.035 265)\"";
+        let quiet = "muted = \"oklch(0.32 0.032 265)\"";
         assert!(text.contains(quiet));
         Some(
             text.replacen(quiet, "muted = \"oklch(0.75 0.035 265)\"", 1)
@@ -210,7 +213,7 @@ fn a_long_way_round_that_need_not_be_is_w004() {
     let source = "[figure]\npadding = 180\nareas = \"\"\"\nx y\na b\n\"\"\"\n\
         [box.x]\nlabel = \"Attic\"\nmin_height = 120\n[box.y]\nlabel = \"Loft\"\n\
         [box.a]\nlabel = \"Desk\"\n[box.b]\nlabel = \"Shelf\"\n\
-        [[edge]]\nfrom = \"a\"\nto = \"b\"\nvia = [[236, 560], [380, 560]]\n";
+        [[edge]]\nfrom = \"a\"\nto = \"b\"\nvia = [[234, 540], [330, 540]]\n";
     let outcome = checked(source);
     assert_eq!(non_reading_codes(&outcome), ["W004"], "{outcome:?}");
     let w004 = outcome
@@ -235,11 +238,11 @@ fn spaces_that_differ_a_little_are_w003() {
             .map(|(id, label)| format!("[box.{id}]\nlabel = \"{label}\"\n"))
             .collect();
         format!(
-            "[figure]\nareas = \"\"\"\na b c\nd e f\n\"\"\"\n{boxes}\
+            "[figure]\nwrap = false\nareas = \"\"\"\na b c\nd e f\n\"\"\"\n{boxes}\
              [[edge]]\nfrom = \"d\"\nto = \"e\"\nlabel = \"{label}\"\n"
         )
     };
-    let uneven = source("yes");
+    let uneven = source("it");
     let outcome = checked(&uneven);
     assert_eq!(non_reading_codes(&outcome), ["W003"], "{outcome:?}");
     let w003 = outcome

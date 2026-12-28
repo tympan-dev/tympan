@@ -96,13 +96,13 @@ pub(crate) fn drop_for(floor: Option<i64>, top: i64) -> i64 {
         .map_or(0, |floor| up_whole(sub(add(floor, UNIT), top)))
 }
 
-/// The highest and the lowest a line's ink reaches from its baseline, as the font draws it and
-/// as it is painted: fitting heights to the grid may raise a top past the one room was made
-/// for, and lines must stay apart in the picture.
+/// The highest and the lowest a line's ink reaches from its baseline, reserving the worst-case
+/// half-unit upward pixel-fit expansion on `unfitted` so lines stay apart as painted without
+/// making layout depend on the fit.
 pub(crate) fn reach(line: &tympan_model::text::Line) -> (i64, i64) {
     (
-        i64::from(line.unfitted.y0.min(line.ink.y0)),
-        i64::from(line.unfitted.y1.max(line.ink.y1)),
+        sub(i64::from(line.unfitted.y0), 512),
+        add(i64::from(line.unfitted.y1), 64),
     )
 }
 
@@ -233,8 +233,8 @@ impl Block {
             if inked {
                 highest = highest.min(add(baseline, i64::from(ink.y0)));
                 lowest = lowest.max(add(baseline, i64::from(ink.y1)));
-                leftmost = leftmost.min(add(x, i64::from(ink.x0)));
-                rightmost = rightmost.max(add(x, i64::from(ink.x1)));
+                leftmost = leftmost.min(add(x, i64::from(shaped.ink.x0)));
+                rightmost = rightmost.max(add(x, i64::from(shaped.ink.x1)));
             }
             block.above = block.above.max(sub(0, highest));
             bottom = bottom.max(lowest);

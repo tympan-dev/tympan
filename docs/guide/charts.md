@@ -45,9 +45,9 @@ people = [310, 340, nan, 1200, 660]
 
 ```console
 $ tympan check chart.toml --before before.toml --format text
-chart.toml: ok, 0 error(s), 0 warning(s), canvas 830 x 488
-contrast, light: text on the paper Lc 87.5 at the least ('visits.subtitle'; needs Lc 75), lines Lc 43.9 ('visits.series[0]'; needs Lc 30)
-contrast, dark: text on the paper Lc 80.4 at the least ('visits.subtitle'; needs Lc 75), lines Lc 52.1 ('visits.line[0]'; needs Lc 30)
+chart.toml: ok, 0 error(s), 0 warning(s), canvas 814 x 459
+contrast, light: text on the paper Lc 98.7 at the least ('visits.subtitle'; needs Lc 80), lines Lc 43.9 ('visits.series[0]'; needs Lc 30)
+contrast, dark: text on the paper Lc 86.6 at the least ('visits.subtitle'; needs Lc 80), lines Lc 52.1 ('visits.line[0]'; needs Lc 30)
 reading:
   line chart; series: Visitors; x: Jan 2026 to May 2026; y: 0 to 1,200
 
@@ -57,10 +57,9 @@ changes against before.toml:
   point of visits.mark[0]: Apr 2026, 980 -> Apr 2026, 1,200
   stayed: the x axis
   what the edit names:
-    moved 1 left, 9 up: visits.mark[0].label
-    moved 1 left, 21 down: visits.series[0].label
-    resized visits.series[0].value: 24.92 x 10.34 -> 25.98 x 10.34, its corner 1 left, 21 down
-    resized visits.mark[0].note: 106.6 x 13.51 -> 114.86 x 13.51, its corner 8.48 left, 9 up
+    moved 21 down: visits.series[0].label, visits.series[0].value
+    moved 8 up: visits.mark[0].label
+    resized visits.mark[0].note: 93.88 x 11.92 -> 104.92 x 11.92, its corner 11.79 left, 8 up
   what followed:
     moved 23 down: visits.band[0].label
     moved 40 down: visits.line[0].label

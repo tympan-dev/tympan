@@ -1,4 +1,5 @@
 [figure]
+wrap = false
 areas = """
 sky
 room
@@ -18,5 +19,5 @@ label = "Every night is written here"
 [[edge]]
 from = "sky"
 to = "log"
-from_port = "s:-54"
-to_port = "n:-54"
+from_port = "s:-22"
+to_port = "n:-22"

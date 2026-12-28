@@ -252,9 +252,11 @@ kit states none. Every key is a length.
 | `key_size` | above 0 | 11 | Size of `PK` and `UQ`, set as `[text.group]` with half its tracking |
 
 The heights are whole, so every edge of a row and every baseline is on a whole pixel at one and at
-two pixels to a unit. The head is the box's `solid` with words in `paper`; names are `ink`, types
-`muted`, keys the box's `text`; the rows stand on `paper`. The border and its radius are those of
-`[box.plain]`, the radius at most three eighths of `head`.
+two pixels to a unit. The head is the box's `solid` with words in whichever of `paper` or `ink`
+has higher APCA contrast against it (`paper` on light solids, `ink` on dark Variant B solids);
+names are `ink`, types `muted` (in `note.mono` when present), keys the box's `text`; the rows
+stand on `paper`. The border and its radius are those of `[box.plain]`, the radius at most three
+eighths of `head`.
 
 ### `[theme.<name>]`
 
@@ -273,12 +275,14 @@ A theme holds every colour. All themes are checked whichever one is drawn.
 
 Optional `[role.primary]` and `[role.quiet]` tables at the top level tune `[box.<id>]` `role = "primary" | "quiet"` with `stroke`, `solid`, `fill_shift` (`-100..=100`), `border_strength` (`1..=100`) and `muted_text`; omitted, `primary` uses a 2-unit full-chroma border and deeper fill, and `quiet` uses a fainter border, paper wash and `muted` text.
 
-A role has four tones: `fill` behind text, `line` for borders and routes, `text` for words, and
-`solid`, an area that holds text in the colour of the paper (a bar). `fill`, `line` and `text`
-are used as written; one that is not written is made from `base` by the theme's rule, or is
-`base` itself where the theme has no rule, and one with neither is K004. `solid` is used as
-written; else it is `line`, moved away from the paper in lightness until paper-coloured text on
-it has 4.5 to 1. (`solid` arrives with #179.) Charts give
+A role has five tones: `fill` behind text, `line` for routes and emphasized borders, `border` for
+default box borders (defaults to `line` when omitted), `text` for words, and `solid`, an area
+that holds high-contrast text (`paper` in light themes, `ink` on Variant B deep chromatic dark
+solids, chosen by higher APCA `|L^c|`). `fill`, `line`, `border` and `text` are used as written;
+one that is not written is made from `base` by the theme's rule, or is `base` itself where the
+theme has no rule, and one with neither is K004. `solid` is used as written; else it is derived
+via APCA (`solid_apca`: deep chromatic `L` in `0.36..=0.48` on dark themes where `ink` clears
+`|L^c| >= 60`, and darkened on light themes where `paper` clears `|L^c| >= 60`). Charts give
 unnamed series the roles `blue`, `red`, `cyan`, `orange`, `jade`, `iris`, `pink`, `green`, and
 draw gridlines from `panel` when there is one.
 
@@ -380,7 +384,7 @@ APCA-W3 `|L^c|`:
 | `ink` on paper; each role's `text` on its `fill` | APCA threshold for `box` size and weight |
 | `muted` on paper | APCA threshold for `note` size and weight |
 | Each role's `text` on paper | APCA threshold for `edge` size and weight |
-| Paper on each role's `solid` | APCA threshold for `box` size and weight, at least `Lc 60` |
+| Text (`paper` or `ink`) on each role's `solid` | APCA threshold for `box` size and weight, at least `Lc 60` |
 | Each role's `line` on paper (W026) | `Lc 30`; `panel`, which draws gridlines and container rims, is not measured |
 
 It also draws a specimen: a figure with a box in every colour, every box style, border, text role

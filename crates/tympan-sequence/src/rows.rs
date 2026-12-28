@@ -144,13 +144,14 @@ fn rows(sequence: &Sequence, measured: &Measured<'_>, kit: &Kit, below: i32) -> 
         let row = match &step.kind {
             StepKind::Message(message) if message.from == message.to => {
                 prev_badge = false;
-                let top = near(add(y, BEFORE));
+                let tall = height_of(words);
+                let extra = half(sub(tall, style.loop_height).max(0));
+                let top = near(add(add(y, BEFORE), extra));
                 let leg = near(add(top, style.loop_height));
                 let middle = half(add(top, leg));
-                let tall = height_of(words);
                 y = add(leg.max(add(sub(middle, half(tall)), tall)), AFTER);
                 Row {
-                    top,
+                    top: sub(top, extra),
                     y: top,
                     bottom: leg,
                 }

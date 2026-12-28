@@ -17,8 +17,8 @@ from_label="ack"
 [[edge]]
 from="a"
 to="b"
-from_port="e:+4"
-to_port="w:+12"
+from_port="e:+6"
+to_port="w:+6"
 from_label="-"
 [[edge]]
 from="b"

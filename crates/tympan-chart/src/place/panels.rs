@@ -694,10 +694,21 @@ pub(super) fn place(
                 place_y(panel, level.parts()),
             )
         };
-        let found = order.iter().find_map(|panel| {
-            let plot = panel.plot(canvas.x1, across);
-            level_place(&sheet, &lines, &set, &rows_in(panel), &plot, clearance)
-        });
+        let found = [super::mark_air(canvas.x1), super::EASE]
+            .into_iter()
+            .find_map(|ease| {
+                order.iter().find_map(|panel| {
+                    let plot = panel.plot(canvas.x1, across);
+                    level_place(
+                        &sheet,
+                        &lines,
+                        &set,
+                        &rows_in(panel),
+                        &plot,
+                        (clearance, ease),
+                    )
+                })
+            });
         // With no free place it is written where it would first be, and refused there.
         let Some((side, x, y_at)) = found.or_else(|| {
             let panel = order.first()?;

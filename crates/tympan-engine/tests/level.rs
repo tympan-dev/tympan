@@ -119,7 +119,7 @@ fn a_labelled_upright_leg_has_air_and_a_pinned_gap_stays() {
                    [box.b]\nlabel = \"Sort\"\n[[edge]]\nfrom = \"a\"\nto = \"b\"\n";
     let labelled = format!("{stacked}label = \"weak lots\"\n");
     // The arrowhead, the label, and as much line again as a level leg has at each end of its own.
-    assert!(upright(&labelled) >= 12.0 + 13.0 + 24.0);
+    assert!(upright(&labelled) >= 10.0 + 12.0 + 12.0);
     assert!(upright(stacked) < 40.0);
     let pinned = labelled.replace("[box.a]", "row_gap = 40\n[box.a]");
     assert!((upright(&pinned) - 40.0).abs() < 0.5);

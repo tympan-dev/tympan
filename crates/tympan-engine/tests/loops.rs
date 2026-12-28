@@ -71,7 +71,7 @@ label = "gjpqy Internationalisation"
 
 [box.b0-3]
 label = "x"
-offset = [16, 30]
+offset = [16, 26]
 
 [box.b1]
 label = "x"

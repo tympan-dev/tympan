@@ -92,12 +92,16 @@ const BUILTIN_FILES: &[(&str, &[u8])] = &[
         include_bytes!("../../../kits/tympan/symbols/store.svg"),
     ),
     (
-        "fonts/DMSans-Variable.ttf",
-        include_bytes!("../../../kits/tympan/fonts/DMSans-Variable.ttf"),
+        "fonts/Inter-Variable.ttf",
+        include_bytes!("../../../kits/tympan/fonts/Inter-Variable.ttf"),
     ),
     (
-        "fonts/SpaceGrotesk-Variable.ttf",
-        include_bytes!("../../../kits/tympan/fonts/SpaceGrotesk-Variable.ttf"),
+        "fonts/Inter-Italic-Variable.ttf",
+        include_bytes!("../../../kits/tympan/fonts/Inter-Italic-Variable.ttf"),
+    ),
+    (
+        "fonts/JetBrainsMono-Variable.ttf",
+        include_bytes!("../../../kits/tympan/fonts/JetBrainsMono-Variable.ttf"),
     ),
     (
         "fonts/NotoSansMath-subset.ttf",
@@ -108,12 +112,16 @@ const BUILTIN_FILES: &[(&str, &[u8])] = &[
 /// The digest of each embedded font, which a test holds true.
 const BUILTIN_DIGESTS: &[(&str, &str)] = &[
     (
-        "fonts/DMSans-Variable.ttf",
-        "8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d",
+        "fonts/Inter-Variable.ttf",
+        "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031",
     ),
     (
-        "fonts/SpaceGrotesk-Variable.ttf",
-        "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72",
+        "fonts/Inter-Italic-Variable.ttf",
+        "acd98e64795781b2058f07b18475e0ecee2a0fe2b42a49e2f9e37d0d6bf66ce6",
+    ),
+    (
+        "fonts/JetBrainsMono-Variable.ttf",
+        "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
     ),
     (
         "fonts/NotoSansMath-subset.ttf",
@@ -199,15 +207,19 @@ mod tests {
     use crate::sha256::hex_digest;
 
     // `BUILTIN_DIGESTS` are those of the files as fetched from google/fonts at
-    // ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9, and last of the math font, which is a cut of
-    // upstream's made as `NOTICE.md` says.
+    // d50d12f162efc7bde4ce60f64b03949c56c9f317 (Inter, Inter Italic, JetBrains Mono), and last
+    // of the math font, which is a cut of upstream's made as `NOTICE.md` says.
 
     #[test]
     fn the_digests_in_kit_toml_are_those_of_the_committed_fonts() {
         let text = String::from_utf8(Builtin.read(KIT_FILE).expect("kit.toml")).expect("UTF-8");
         let kit: toml::Table = text.parse().expect("TOML");
         let fonts = kit["font"].as_table().expect("fonts");
-        assert_eq!(fonts.len(), BUILTIN_DIGESTS.len());
+        let unique: std::collections::BTreeSet<&str> = fonts
+            .values()
+            .map(|font| font["file"].as_str().expect("file"))
+            .collect();
+        assert_eq!(unique.len(), BUILTIN_DIGESTS.len());
         for font in fonts.values() {
             let file = font["file"].as_str().expect("file");
             let stated = font["sha256"].as_str().expect("sha256");
@@ -235,8 +247,8 @@ mod tests {
             assert_eq!(std::fs::read(dir.join(name)).expect(name), *bytes, "{name}");
         }
         for licence in [
-            "fonts/DMSans-OFL.txt",
-            "fonts/SpaceGrotesk-OFL.txt",
+            "fonts/Inter-OFL.txt",
+            "fonts/JetBrainsMono-OFL.txt",
             "fonts/NotoSansMath-OFL.txt",
         ] {
             let text = std::fs::read_to_string(dir.join(licence)).expect(licence);

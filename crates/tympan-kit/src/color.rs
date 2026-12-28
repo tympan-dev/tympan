@@ -240,8 +240,6 @@ const SOLID_STEPS: u32 = 200;
 /// What a `[colors]` line needs against the paper where the theme states no `line_contrast`: as
 /// much as every built-in hue has.
 pub(crate) const LINE_CONTRAST: f64 = 3.0;
-/// What text in the paper's colour needs on a solid tone.
-const SOLID_CONTRAST: f64 = 4.5;
 
 /// `tone`, darker on a light paper and lighter on a dark one, only as far as it needs to stand
 /// at `least` to 1 against the paper.
@@ -262,39 +260,6 @@ fn away(tone: Rgb8, paper: Rgb8, least: f64) -> Rgb8 {
     let mut moved = tone;
     for n in 1..=SOLID_STEPS {
         if contrast(paper, moved) >= least {
-            break;
-        }
-        let l = (lch.l + step * f64::from(n)).clamp(0.0, 1.0);
-        moved = to_rgb(Oklch { l, ..lch });
-    }
-    moved
-}
-
-/// Minimum APCA `|L^c|` (in tenths) for `paper` text on a derived `solid` fill (clears both
-/// `APCA_BODY` = 60 and `14px` medium stacked-bar labels = 65).
-const SOLID_APCA: u32 = 650;
-
-/// An area that holds text in the colour of the paper, made from a line: moved away from
-/// `paper` in lightness only as far as it needs for `paper` text to clear both APCA
-/// `SOLID_APCA` (`|L^c| >= 65`) and WCAG `4.5:1`.
-pub(crate) fn solid(line: Rgb8, paper: Rgb8) -> Rgb8 {
-    let lch = from_rgb(line);
-    let black = Rgb8 { r: 0, g: 0, b: 0 };
-    let white = Rgb8 {
-        r: 255,
-        g: 255,
-        b: 255,
-    };
-    let step = if contrast(paper, black) >= contrast(paper, white) {
-        -0.005
-    } else {
-        0.005
-    };
-    let mut moved = line;
-    for n in 1..=SOLID_STEPS {
-        if apca_lc(paper, moved).unsigned_abs() >= SOLID_APCA
-            && contrast(paper, moved) >= SOLID_CONTRAST
-        {
             break;
         }
         let l = (lch.l + step * f64::from(n)).clamp(0.0, 1.0);

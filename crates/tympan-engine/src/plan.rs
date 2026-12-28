@@ -827,8 +827,9 @@ impl Builder<'_> {
         self.learn(&kind)?;
         let color = ops.iter().find_map(glyphs)?.2;
         let (ink, room) = rounded(item.rect, union(item.rect, item.slot));
+        let style = self.style_of(&kind)?;
         let mut shaped = ops.iter().filter_map(glyphs);
-        let formula = shaped.any(|(line, ..)| self.has_formula(line));
+        let formula = shaped.any(|(line, ..)| self.has_formula(line, style));
         let (text, lines) = lines(&source, &ops, formula);
         let part = step
             .and_then(|step| self.steps.get(step))
@@ -1007,12 +1008,30 @@ impl Builder<'_> {
         }
     }
 
-    /// Whether a line was set with the kit's math font.
-    fn has_formula(&self, line: &Shaped) -> bool {
+    /// The kit style of one plan text role.
+    fn style_of(&self, kind: &str) -> Option<&tympan_model::kit::TextStyle> {
+        let table = &self.kit.table;
+        match kind {
+            TABLE_HEAD => Some(&table.head_text),
+            TABLE_NAME => Some(&table.name_text),
+            TABLE_TYPE => Some(&table.type_text),
+            TABLE_KEY => Some(&table.key_text),
+            _ => self.kit.text_style(kind),
+        }
+    }
+
+    /// Whether a line was set with something other than its role's own plain cut (a formula,
+    /// inline markup, or a fallback face).
+    fn has_formula(&self, line: &Shaped, style: &tympan_model::kit::TextStyle) -> bool {
         let math = self.kit.math.map(|face| face.font);
         line.parts.len() != 1
             || line.parts.iter().any(|part| match part {
-                Part::Run { run, .. } => Some(run.instance.font) == math,
+                Part::Run { run, .. } => {
+                    Some(run.instance.font) == math
+                        || run.instance.font != style.font
+                        || run.size != style.size
+                        || run.instance.weight != style.weight
+                }
                 Part::Rule { .. } => true,
             })
     }
@@ -1022,14 +1041,7 @@ impl Builder<'_> {
         if self.types.contains_key(kind) {
             return Some(());
         }
-        let table = &self.kit.table;
-        let style = match kind {
-            TABLE_HEAD => &table.head_text,
-            TABLE_NAME => &table.name_text,
-            TABLE_TYPE => &table.type_text,
-            TABLE_KEY => &table.key_text,
-            _ => self.kit.text_style(kind)?,
-        };
+        let style = self.style_of(kind)?;
         let font = self.kit.fonts.get(style.font.0)?;
         let features = style.features.iter().map(|f| {
             let tag: String = f.tag().iter().map(|&b| char::from(b)).collect();

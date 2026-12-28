@@ -7,7 +7,9 @@
 //! [the look RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-the-look.md
 
 use std::collections::BTreeSet;
-pub(crate) use tympan_model::contrast::{APCA_BODY, APCA_NON_TEXT, apca_lc, apca_threshold, ratio};
+pub(crate) use tympan_model::contrast::{
+    APCA_BODY, APCA_NON_TEXT, apca_lc, apca_threshold, ratio, solid_ink,
+};
 
 use tympan_model::diag::{Code, Contrast, Diagnostic, Nearest, Ratio};
 use tympan_model::drawing::{Op, OpKind, area_outline};
@@ -635,6 +637,12 @@ fn nearer(nearest: &mut Option<(u32, u32, ItemRef)>, entry: &Judged) {
     }
 }
 
+/// Whether `bg` is one of the kit's `solid` fills (used for dark-theme Variant B solids whose
+/// label text is `kit.ink` rather than `kit.paper`).
+fn is_solid_bg(kit: &Kit, bg: Rgb8) -> bool {
+    kit.neutral.solid == bg || kit.colors.values().any(|role| role.solid == bg)
+}
+
 /// The text and line of each measure that is nearest to being too faint, in one theme.
 pub(crate) fn measured(figure: &Figure, placed: &Placed, kit: &Kit, theme: &str) -> Contrast {
     let paper = placed.drawing().background;
@@ -642,7 +650,7 @@ pub(crate) fn measured(figure: &Figure, placed: &Placed, kit: &Kit, theme: &str)
     for text in texts(placed) {
         let nearest = if text.under == paper {
             &mut on_paper
-        } else if text.color == paper {
+        } else if text.color == paper || (text.color == kit.ink && is_solid_bg(kit, text.under)) {
             &mut on_solid
         } else {
             &mut on_fill
@@ -834,14 +842,18 @@ mod tests {
                 least_by_margin(&|t| t.under == paper),
                 "{theme}: {source}"
             );
+            let on_solid_text = |t: &Judged| {
+                t.under != paper
+                    && (t.color == paper || (t.color == kit.ink && is_solid_bg(&kit, t.under)))
+            };
             assert_eq!(
                 pair(said.paper_on_solid),
-                least_by_margin(&|t| t.under != paper && t.color == paper),
+                least_by_margin(&on_solid_text),
                 "{theme}: {source}"
             );
             assert_eq!(
                 pair(said.text_on_fill),
-                least_by_margin(&|t| t.under != paper && t.color != paper),
+                least_by_margin(&|t| t.under != paper && !on_solid_text(t)),
                 "{theme}: {source}"
             );
             // Lines: all lines share APCA_NON_TEXT, so the reported measure is the minimum.

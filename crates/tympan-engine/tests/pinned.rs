@@ -37,7 +37,7 @@ fn drawn(source: &str) -> serde_json::Value {
 /// pinned at the 50 it ends up with, was refused.
 #[test]
 fn a_row_pinned_at_its_reported_height_draws_as_before() {
-    let source = pinned(TIMETABLE, "[box.service]", "rows = [50]");
+    let source = pinned(TIMETABLE, "[box.service]", "rows = [40]");
     assert_ne!(source, TIMETABLE);
     assert_eq!(drawn(&source), drawn(TIMETABLE));
 }
@@ -64,12 +64,12 @@ fn columns_pinned_at_their_reported_widths_draw_as_before() {
 /// A size that is really too small is refused, and the size the refusal names holds.
 #[test]
 fn the_size_a_refusal_names_is_accepted() {
-    let short = report(&pinned(TIMETABLE, "[box.service]", "rows = [40]"));
+    let short = report(&pinned(TIMETABLE, "[box.service]", "rows = [30]"));
     let [refused] = short.diagnostics() else {
         panic!("{short:?}");
     };
     assert_eq!(refused.code(), Code::G010);
-    assert!(refused.message.contains("needs 50"), "{}", refused.message);
+    assert!(refused.message.contains("needs 40"), "{}", refused.message);
 }
 
 /// The heights the diamonds of one column take together, and their widths, are sizes the figure

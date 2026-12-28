@@ -2,12 +2,12 @@
 rfc: "2026-12-27-code-and-bold"
 title: "Code, bold and italic in labels"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - gemini-carbon
   - fable
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 issue: https://github.com/tympan-dev/tympan/issues/87
 milestone: "0.6.0"
 supersedes: []

@@ -22,7 +22,7 @@ to = "b"
 label = "berth"
 from_port = "e:+20"
 to_port = "w:+20"
-label_offset = [0, -6]
+label_offset = [0, -9]
 
 [[allow]]
 code = "W018"

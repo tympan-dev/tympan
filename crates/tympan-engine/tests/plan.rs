@@ -567,7 +567,7 @@ c d
 a = { label = "Ash" }
 b = { label = "Birch" }
 c = { label = "Cedar" }
-d = { label = "Dogwood", offset = [-60, 0] }
+d = { label = "Dogwood", offset = [-22, 0] }
 [[edge]]
 from = "a"
 to = "b"

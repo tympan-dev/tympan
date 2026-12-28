@@ -104,7 +104,7 @@ fn a_kit_given_is_the_kit_used() {
 /// from that, and the tried edit gives a kit that passes.
 #[test]
 fn a_font_without_its_digest_is_offered_it() {
-    const FONT: &[u8] = include_bytes!("../../../kits/tympan/fonts/DMSans-Variable.ttf");
+    const FONT: &[u8] = include_bytes!("../../../kits/tympan/fonts/Inter-Variable.ttf");
     struct House(String);
     impl KitFiles for House {
         fn read(&self, path: &str) -> Option<Vec<u8>> {

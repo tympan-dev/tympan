@@ -153,7 +153,7 @@ fn a_heading_wider_than_its_plot_is_judged_against_the_next() {
 fn a_mark_with_no_room_for_its_note_is_offered_without_it() {
     // Plots too low for two lines over the highest point.
     let crowded = source(
-        "panels = true\nsize = [774, 240]\nmarks = [{ x = \"max\", series = \"vale\", label = \
+        "panels = true\nsize = [774, 180]\nmarks = [{ x = \"max\", series = \"vale\", label = \
          \"The most of all the months\", note = \"and a long note under it\" }]",
         "",
     );

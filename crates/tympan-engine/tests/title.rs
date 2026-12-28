@@ -62,5 +62,5 @@ fn a_line_over_the_top_leaves_the_title_its_gap() {
         )
         .fold(f64::MAX, f64::min);
     // The kit's title gap.
-    assert!(highest - under >= 24.0, "{highest} under {under}");
+    assert!(highest - under >= 18.0, "{highest} under {under}");
 }

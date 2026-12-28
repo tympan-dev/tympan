@@ -9,7 +9,7 @@
 use crate::geom::{PathCommand, Point};
 
 /// What a line ends in; no head at all is the absence of a kind.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum HeadKind {
     /// A filled triangle, the default at `to`.
     Triangle,

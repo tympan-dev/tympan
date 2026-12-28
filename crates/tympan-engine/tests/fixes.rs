@@ -97,15 +97,15 @@ fn every_fix_of_the_refused_examples_keeps_its_promise() {
     let first = |name: &str| offered.get(name).map(String::as_str);
     assert_eq!(
         first("offset-refused.toml"),
-        Some("Set box.kitchen.offset from [-70, 0] to [-36, 0]")
+        Some("Set box.kitchen.offset from [-70, 0] to [-18, 0]")
     );
     assert_eq!(
         first("gap-refused.toml"),
-        Some("Set figure.gap from 4 to 14")
+        Some("Set figure.gap from 4 to 12")
     );
     assert_eq!(
         first("width-refused.toml"),
-        Some("Set box.till.width from 30 to 65")
+        Some("Set box.till.width from 30 to 47")
     );
     for name in [
         "column_gap",
@@ -174,8 +174,8 @@ fn a_removed_key_leaves_its_comment_and_an_added_one_keeps_the_line_endings() {
     let (head, areas) = gallery.split_once("areas = \"\"\"").unwrap();
     let (areas, tail) = areas.split_once("\"\"\"").unwrap();
     let areas = areas
-        .replace("app", "@")
-        .replace("control", "app")
+        .replace("signs", "@")
+        .replace("control", "signs")
         .replace('@', "control");
     let source = format!("{head}areas = \"\"\"{areas}\"\"\"{tail}");
     for source in [source.to_owned(), source.replace('\n', "\r\n")] {
@@ -183,7 +183,7 @@ fn a_removed_key_leaves_its_comment_and_an_added_one_keeps_the_line_endings() {
         let diagnostic = errors(&report).next().unwrap();
         let fix = &diagnostic.fixes[0];
         assert!(
-            fix.title().starts_with("Add edge[4].lane = "),
+            fix.title().starts_with("Add edge[0].lane = "),
             "{}",
             fix.title()
         );
@@ -228,8 +228,8 @@ fn a_misspelt_label_is_still_offered_its_spelling_but_is_not_required() {
 
 #[test]
 fn a_fix_for_a_narrow_box_leaves_its_default_label_alone() {
-    let source = "[figure]\nareas = 'front_desk_of_the_library'\n\
-                  [box.front_desk_of_the_library] # keep\nwidth = 180\n";
+    let source = "[figure]\nwrap = false\nareas = 'front_desk_of_the_library'\n\
+                  [box.front_desk_of_the_library] # keep\nwidth = 120\n";
     let report = check(source);
     let first = errors(&report).next().expect("an overflow");
     assert_eq!(first.code().to_string(), "G004");
@@ -248,7 +248,7 @@ fn a_fix_for_a_narrow_box_leaves_its_default_label_alone() {
 
 #[test]
 fn a_tried_align_with_goes_after_the_header_of_an_empty_box() {
-    let source = "[figure]\nareas = 'camera frames'\n[box.camera]\noffset = [0, 10]\n\
+    let source = "[figure]\nareas = 'camera frames'\n[box.camera]\noffset = [0, 8]\n\
                   [box.frames] # keep\n[[edge]]\nfrom = 'camera'\nto = 'frames'\n";
     let report = check(source);
     let warning = &report.diagnostics()[0];
@@ -256,7 +256,7 @@ fn a_tried_align_with_goes_after_the_header_of_an_empty_box() {
     let changed = keeps_its_promise(source, warning, &warning.fixes[0]);
     assert_eq!(
         changed,
-        source.replace("offset = [0, 10]", "align_with = { y = \"frames\" }")
+        source.replace("offset = [0, 8]", "align_with = { y = \"frames\" }")
     );
     assert!(check(&changed).diagnostics().is_empty());
 

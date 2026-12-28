@@ -45,10 +45,16 @@ fn messages_replies_and_loops_are_placed_checked_and_drawn() {
 
 #[test]
 fn a_gap_widens_for_the_words_that_stand_in_it() {
-    let short = width(&steps("a -> b: x"));
+    let unwrapped = |lines: &str| {
+        checked(&format!(
+            "[figure]\ntitle = \"t\"\nalt = \"a\"\nwrap = false\n\
+             [sequence]\nlifelines = [\"a\", \"b\", \"c\"]\nsteps = '''\n{lines}\n'''\n"
+        ))
+    };
+    let short = width(&unwrapped("a -> b: x"));
     let long = "a word and then another, and one more after that";
     for message in ["a -> b", "b --> a", "a -> c", "b -> b", "c -> c"] {
-        let wide = steps(&format!("{message}: {long}"));
+        let wide = unwrapped(&format!("{message}: {long}"));
         assert!(wide.report.ok(), "{message}: {:?}", said(&wide));
         assert!(width(&wide) > short + 100, "{message}: {}", width(&wide));
     }

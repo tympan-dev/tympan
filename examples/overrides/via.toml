@@ -14,4 +14,4 @@ label = "Kitchen"
 from = "till"
 to = "kitchen"
 label = "order"
-via = [[60, 72], [200, 72]]
+via = [[54, 62], [192, 62]]

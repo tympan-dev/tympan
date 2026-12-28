@@ -394,7 +394,7 @@ label = \"Left\"
 align = [\"center\", \"start\"]
 [box.b]
 label = \"Right\"
-offset = [0, -44]
+offset = [0, -35]
 [[edge]]
 from = \"a\"
 to = \"b\"
@@ -429,7 +429,7 @@ label = \"Left\"
 align = [\"center\", \"start\"]
 [box.b]
 label = \"Right\"
-offset = [0, -44]
+offset = [0, -35]
 ";
     let (r3, _) = check(hand_align);
     assert!(r3.ok(), "{:?}", r3.diagnostics());

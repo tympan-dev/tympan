@@ -1,4 +1,7 @@
 [figure]
+wrap = false
+column_gap = 48
+row_gap = 36
 areas = """
 b0 b1
 . b2

@@ -66,10 +66,10 @@ fn a_word_the_kit_lacks_is_k003_with_the_nearest() {
 fn a_label_that_fits_a_plain_box_may_not_fit_under_a_thick_border() {
     let (_, natural) = drawn(&one(""), Want::ReportOnly);
     let label = size(&natural, "jar.label").0;
-    // Room for the label, the padding of 20 and a border of 1 at each side.
-    let width = label.ceil() + 43.0;
+    // Room for the label, the padding of 12 and a border of 1 at each side.
+    let width = label.ceil() + 27.0;
     let narrow = |keys: &str| {
-        let source = one(&format!("width = {width}\n{keys}"));
+        let source = one(&format!("wrap = false\nwidth = {width}\n{keys}"));
         let (outcome, report) = drawn(&source, Want::ReportOnly);
         (outcome.report.ok(), report)
     };
@@ -86,7 +86,7 @@ fn a_thick_border_is_inside_a_box_that_grew_for_it() {
     // Long enough to sit above the built-in width scale so both width and height reflect border growth.
     let long = |keys: &str| {
         format!(
-            "[figure]\nalt = \"One jar.\"\nareas = \"jar\"\n[box.jar]\n\
+            "[figure]\nalt = \"One jar.\"\nwrap = false\nareas = \"jar\"\n[box.jar]\n\
              label = \"Quince and ginger marmalade in a glass jar\"\n{keys}"
         )
     };
@@ -177,12 +177,12 @@ fn a_round_corner_is_judged_under_the_border() {
     assert_eq!(codes(&thick), [], "{thick}");
     // A sound scene at 830 can still cross the corner on the natural grid.
     let natural = held(border, Want::ReportOnly);
-    assert_eq!(natural["judged"][0]["width_px"], 190);
+    assert_eq!(natural["judged"][0]["width_px"], 138);
     let found = codes(&natural);
     assert_eq!(found.len(), 1, "{natural}");
     assert_eq!(found[0].0, "X002");
-    assert!(found[0].1.contains("--width 213 --scale 1 --upscale"));
-    assert_eq!(codes(&held(border, enlarged(Some(213)))), []);
+    assert!(found[0].1.contains("--width 155 --scale 1 --upscale"));
+    assert_eq!(codes(&held(border, enlarged(Some(155)))), []);
 }
 
 /// A participant of a sequence takes no border; it is refused by name.

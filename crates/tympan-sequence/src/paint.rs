@@ -106,7 +106,7 @@ impl Sheet<'_> {
             let leading = sub(words.line_height, ascent);
             let baseline = add(add(y, half(sub(leading, descent))), add(ascent, line.over));
             let x = match at {
-                At::Left(x) => sub(x, line.unfitted.x0),
+                At::Left(x) => sub(x, line.ink.x0),
                 At::Centre(x) => near(sub(x, half(line.advance))),
             };
             let origin = Point {

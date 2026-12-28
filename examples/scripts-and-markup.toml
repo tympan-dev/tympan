@@ -1,0 +1,39 @@
+# Mixed scripts (#409) and inline code, bold, italic and math (#87) in the built-in kit.
+[figure]
+title = "**Signal** `probe` — *calibrating* $\\alpha$ and $\\Omega$"
+alt = "A bench probe measures resistance in ohms, sends readings over a bus to a key panel and stores entries in a log table."
+math = true
+areas = """
+probe   panel
+ledger  panel
+"""
+
+[box.probe]
+label = "Sensor **Ω ohm** (`α β`)"
+note = "Привет · ✓ done · ⚠ check"
+color = "blue"
+
+[box.panel]
+label = "*Key* panel"
+note = "Ctrl+C ⌘ ⌥ ⇧ ⏎ ★ ☆"
+color = "iris"
+
+[box.ledger]
+label = "Readings"
+color = "jade"
+table = """
+id: integer PK
+unit: text
+status: text
+"""
+
+[[edge]]
+from = "probe"
+to = "panel"
+label = "A ⇒ B · `sync` $f(x)$"
+to_label = "0..*"
+
+[[edge]]
+from = "probe"
+to = "ledger"
+label = "`write` ⇐ ⇔"

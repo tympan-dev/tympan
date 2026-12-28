@@ -39,7 +39,7 @@ fn a_line_under_the_title_is_moved_away() {
     let source = include_str!("fixtures/w018-title.toml");
     warned_and_mended(
         source,
-        "The title is 8.6 units from the line of 'till>kitchen'",
+        "The title is 6.7 units from the line of 'till>kitchen'",
     );
     let found = check(source);
     let edits = found
@@ -52,10 +52,10 @@ fn a_line_under_the_title_is_moved_away() {
 #[test]
 fn a_line_by_a_heading_is_moved_away() {
     let source = include_str!("fixtures/w018-heading.toml");
-    warned_and_mended(source, "The heading of 'room' is 5.9 units");
-    // Just inside the clearance of 12 warns, just outside is quiet.
-    assert_eq!(check(&source.replace("-54", "-48")).len(), 1);
-    assert_eq!(check(&source.replace("-54", "-47")), []);
+    warned_and_mended(source, "The heading of 'room' is 5.4 units");
+    // Just inside the clearance of 10 warns, just outside is quiet.
+    assert_eq!(check(&source.replace("-22", "-18")).len(), 1);
+    assert_eq!(check(&source.replace("-22", "-17")), []);
 }
 
 #[test]
@@ -63,8 +63,8 @@ fn a_label_as_near_to_another_line_is_brought_to_its_own() {
     let source = include_str!("fixtures/w018-label.toml");
     warned_and_mended(source, "The label of 'a>b~2' is");
     // Nearer to its own than to the other, however near the other is.
-    assert_eq!(check(&source.replace("-6]", "-4]")).len(), 1);
-    assert_eq!(check(&source.replace("-6]", "-3]")), []);
+    assert_eq!(check(&source.replace("-9]", "-7]")).len(), 1);
+    assert_eq!(check(&source.replace("-9]", "-6]")), []);
 }
 
 /// The placer of the labels of the ends keeps off other lines where it can; where it cannot,
@@ -74,6 +74,6 @@ fn a_label_of_an_end_that_cannot_be_helped_is_said() {
     let source = include_str!("fixtures/w018-end.toml");
     warned_and_mended(
         source,
-        "move that line 5 units up, as a label of an end has no offset",
+        "move that line 2 units up, as a label of an end has no offset",
     );
 }

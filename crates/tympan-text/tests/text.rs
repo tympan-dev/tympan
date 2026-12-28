@@ -502,11 +502,12 @@ fn damaged_fonts_are_refused_or_measured_but_never_panic() {
     }
 }
 
-const DISPLAY: &[u8] = include_bytes!("../../../kits/tympan/fonts/SpaceGrotesk-Variable.ttf");
+const INTER: &[u8] = include_bytes!("../../../kits/tympan/fonts/Inter-Variable.ttf");
+const MONO: &[u8] = include_bytes!("../../../kits/tympan/fonts/JetBrainsMono-Variable.ttf");
 
 #[test]
 fn a_font_with_tabular_figures_sets_numbers_with_its_own() {
-    let fonts = fonts_of(DISPLAY);
+    let fonts = fonts_of(INTER);
     let mut tabular = style(14, 500);
     tabular.features = vec![feature("tnum", 1)];
     let own = fonts.run("1,015", &tabular).expect("shaped");
@@ -552,7 +553,7 @@ fn multi_fonts() -> Fonts {
         },
         FontData {
             id: FontId(1),
-            bytes: DISPLAY.to_vec(),
+            bytes: MONO.to_vec(),
         },
         FontData {
             id: FontId(2),
@@ -568,7 +569,7 @@ fn fallback_splits_contiguous_runs_and_reports_only_unmatched_glyphs() {
         fallbacks: vec![FontId(1), FontId(2)],
         ..style(16, 400)
     };
-    let line = fonts.shape("Rate αβ = 42", &with_fb).expect("shaped");
+    let line = fonts.shape("Rate ∇∅ = 42", &with_fb).expect("shaped");
     let runs: Vec<(FontId, &str)> = line
         .runs()
         .map(|r| (r.instance.font, r.text.as_str()))
@@ -577,7 +578,7 @@ fn fallback_splits_contiguous_runs_and_reports_only_unmatched_glyphs() {
         runs,
         vec![
             (FontId(0), "Rate "),
-            (FontId(2), "αβ"),
+            (FontId(2), "∇∅"),
             (FontId(0), " = 42"),
         ]
     );
@@ -590,12 +591,12 @@ fn fallback_splits_contiguous_runs_and_reports_only_unmatched_glyphs() {
 
     // Characters missing from primary and every fallback still report T001 with exact offsets.
     let err = fonts
-        .shape("Rate αβ and 中", &with_fb)
+        .shape("Rate ∇∅ and 中", &with_fb)
         .expect_err("Han missing");
     assert_eq!(
         err,
         TextError::MissingGlyph {
-            missing: vec![MissingChar::new("Rate αβ and ".len(), '中')],
+            missing: vec![MissingChar::new("Rate ∇∅ and ".len(), '中')],
         }
     );
 }
@@ -652,14 +653,14 @@ fn inline_markup_shapes_code_bold_italic_escapes_and_fallbacks() {
         let line = fonts.shape("**bold**", &s).expect("bold");
         assert_eq!(line.runs().next().unwrap().instance.weight, expected);
     }
-    // Space Grotesk maxes at wght=700, so bold from 600 clamps to 700.
-    let display_bold = TextStyle {
+    // JetBrains Mono maxes at wght=800, so bold from 760 clamps to 800.
+    let mono_bold = TextStyle {
         font: FontId(1),
-        weight: 600,
-        ..style(16, 600)
+        weight: 760,
+        ..style(16, 760)
     };
-    let clamped = fonts.shape("**bold**", &display_bold).expect("clamped");
-    assert_eq!(clamped.runs().next().unwrap().instance.weight, 700);
+    let clamped = fonts.shape("**bold**", &mono_bold).expect("clamped");
+    assert_eq!(clamped.runs().next().unwrap().instance.weight, 800);
 
     // Italic shapes in `style.italic` when present, and refuses with NoItalicFont when absent.
     let italic_line = fonts.shape("see *word* here", &rich).expect("italic");
@@ -701,7 +702,7 @@ fn inline_markup_shapes_code_bold_italic_escapes_and_fallbacks() {
     );
 
     // Missing characters inside code/italic fall back through `style.fallbacks`.
-    let code_fb = fonts.shape("`x + α` and *β*", &rich).expect("markup fb");
+    let code_fb = fonts.shape("`x + ∇` and *∅*", &rich).expect("markup fb");
     let fb_runs: Vec<(FontId, &str)> = code_fb
         .runs()
         .map(|r| (r.instance.font, r.text.as_str()))
@@ -710,9 +711,9 @@ fn inline_markup_shapes_code_bold_italic_escapes_and_fallbacks() {
         fb_runs,
         vec![
             (FontId(1), "x + "),
-            (FontId(2), "α"),
+            (FontId(2), "∇"),
             (FontId(0), " and "),
-            (FontId(2), "β"),
+            (FontId(2), "∅"),
         ]
     );
 

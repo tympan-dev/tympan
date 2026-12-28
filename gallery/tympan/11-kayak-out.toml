@@ -1,6 +1,7 @@
 [figure]
 title = "Taking a kayak out"
 alt = "To take a kayak from the boathouse you must be able to swim and the tide must be up; the warden then gives you a vest, you sign the log, and you are on the water."
+row_gap = 41
 areas = """
 .         ask    .
 .         swim   lesson

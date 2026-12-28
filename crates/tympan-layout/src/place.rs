@@ -16,7 +16,7 @@ use tympan_model::figure::{
 };
 use tympan_model::geom::Insets;
 use tympan_model::id::{ItemRef, KeyPart, Name};
-use tympan_model::kit::{BoxStyle, ColorRole, Kit, Symbol, TextStyle};
+use tympan_model::kit::{BoxStyle, ColorRole, FontId, Kit, Symbol, TextStyle};
 use tympan_model::near;
 use tympan_model::outline::BoxShape;
 use tympan_model::span::Located;
@@ -262,12 +262,20 @@ impl<'a> Measured<'a> {
             return Err(found);
         }
 
+        let mut wraps = WrapCache::default();
         let title = figure.title.as_ref().and_then(|title| {
             let limit = figure
                 .wraps()
                 .then_some(kit.text.title.wrap_width)
                 .flatten();
-            let text = wrapped(&title.value, figure.math, limit, &kit.text.title, measure);
+            let text = wrapped(
+                &title.value,
+                figure.math,
+                limit,
+                &kit.text.title,
+                measure,
+                &mut wraps,
+            );
             Caption::shape(
                 Some((text.as_ref(), &kit.text.title)),
                 None,
@@ -282,12 +290,14 @@ impl<'a> Measured<'a> {
 
         let mut boxes = BTreeMap::new();
         for decl in &figure.boxes {
-            if let Some(measured) = measured_box(figure, kit, decl, measure, charts, &mut found) {
+            if let Some(measured) =
+                measured_box(figure, kit, decl, measure, charts, &mut wraps, &mut found)
+            {
                 boxes.insert(&decl.name.value, measured);
             }
         }
 
-        let (labels, ends) = edge_labels(figure, kit, measure, &mut found);
+        let (labels, ends) = edge_labels(figure, kit, measure, &mut wraps, &mut found);
         let key: Vec<MeasuredKey> = figure
             .key
             .iter()
@@ -1236,6 +1246,7 @@ fn edge_labels(
     figure: &Figure,
     kit: &Kit,
     measure: &dyn Measure,
+    wraps: &mut WrapCache,
     found: &mut Vec<Diagnostic>,
 ) -> (BTreeMap<usize, Text>, BTreeMap<(usize, bool), Text>) {
     let mut labels = BTreeMap::new();
@@ -1288,7 +1299,7 @@ fn edge_labels(
             .map_or_else(|| figure.wraps(), |w| w.value);
         let limit = edge_wraps.then_some(style.wrap_width).flatten();
         for (end, label) in texts {
-            let text = wrapped(&label.value, figure.math, limit, style, measure);
+            let text = wrapped(&label.value, figure.math, limit, style, measure, wraps);
             match Text::shape(text.as_ref(), style, measure) {
                 Ok(text) => {
                     match end {
@@ -1384,6 +1395,7 @@ fn measured_box<'a>(
     decl: &'a BoxDecl,
     measure: &dyn Measure,
     charts: &BTreeMap<Name, (i32, i32)>,
+    wraps: &mut WrapCache,
     found: &mut Vec<Diagnostic>,
 ) -> Option<MeasuredBox<'a>> {
     if decl.is_chart {
@@ -1624,6 +1636,7 @@ fn measured_box<'a>(
         measure_for(text.wrap_width),
         text,
         measure,
+        wraps,
     );
     let note_text = decl.note.as_ref().map(|n| {
         wrapped(
@@ -1632,6 +1645,7 @@ fn measured_box<'a>(
             measure_for(kit.text.note.wrap_width),
             &kit.text.note,
             measure,
+            wraps,
         )
     });
     let label = Some((label_text.as_ref(), text));
@@ -1675,12 +1689,54 @@ fn measured_box<'a>(
 /// sub-units (560 scene units).
 const TEXT_NOTE_WRAP_WIDTH: i32 = 560 * SUBUNITS_PER_UNIT;
 
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct WrapStyle {
+    font: FontId,
+    size: i32,
+    weight: u16,
+    optical_size: Option<i32>,
+    tracking: i32,
+    uppercase: bool,
+    mono: Option<FontId>,
+    italic: Option<FontId>,
+    fallbacks: Vec<FontId>,
+    features: Vec<([u8; 4], u32)>,
+}
+
+impl WrapStyle {
+    fn of(style: &TextStyle) -> Self {
+        Self {
+            font: style.font,
+            size: style.size,
+            weight: style.weight,
+            optical_size: style.optical_size,
+            tracking: style.tracking,
+            uppercase: style.uppercase,
+            mono: style.mono,
+            italic: style.italic,
+            fallbacks: style.fallbacks.clone(),
+            features: style
+                .features
+                .iter()
+                .map(|f| (f.tag(), f.value()))
+                .collect(),
+        }
+    }
+}
+
+#[derive(Default)]
+struct WrapCache {
+    wrapped: BTreeMap<(String, bool, i32, WrapStyle), String>,
+    widths: BTreeMap<(String, WrapStyle), Option<i32>>,
+}
+
 fn wrapped<'a>(
     text: &'a str,
     math: bool,
     limit: Option<i32>,
     style: &TextStyle,
     measure: &dyn Measure,
+    wraps: &mut WrapCache,
 ) -> Cow<'a, str> {
     let Some(limit) = limit else {
         return Cow::Borrowed(text);
@@ -1688,8 +1744,23 @@ fn wrapped<'a>(
     if text.is_empty() || text.contains('\n') {
         return Cow::Borrowed(text);
     }
-    let mut line_width = |line: &str| measure.shape(line, style).ok().map(|l| l.advance);
-    Cow::Owned(breaks::wrap_to(text, math, limit, &mut line_width))
+    let style_key = WrapStyle::of(style);
+    let key = (text.to_owned(), math, limit, style_key.clone());
+    if let Some(cached) = wraps.wrapped.get(&key) {
+        return Cow::Owned(cached.clone());
+    }
+    let mut line_width = |line: &str| {
+        let wkey = (line.to_owned(), style_key.clone());
+        if let Some(&width) = wraps.widths.get(&wkey) {
+            return width;
+        }
+        let width = measure.shape(line, style).ok().map(|l| l.advance);
+        wraps.widths.insert(wkey, width);
+        width
+    };
+    let out = breaks::wrap_to(text, math, limit, &mut line_width);
+    wraps.wrapped.insert(key, out.clone());
+    Cow::Owned(out)
 }
 
 pub(crate) fn text_fault(

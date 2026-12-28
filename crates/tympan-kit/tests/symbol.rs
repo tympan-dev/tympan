@@ -347,7 +347,7 @@ fn the_builtin_symbols_are_one_set() {
     );
     // Symbols are the same in every theme: their colours are the box's.
     assert_eq!(light.symbols, dark.symbols);
-    let line_height = light.text.label.line_height;
+    let side = 22 * U;
     for (
         name,
         Symbol {
@@ -358,9 +358,9 @@ fn the_builtin_symbols_are_one_set() {
     ) in &light.symbols
     {
         let name = Name::as_str(name);
-        // A symbol never makes its box taller than its label does.
-        assert_eq!(bounds.y1 - bounds.y0, line_height, "{name}");
-        assert_eq!(bounds.x1 - bounds.x0, line_height, "{name}");
+        // Built-in symbols are 22 units square.
+        assert_eq!(bounds.y1 - bounds.y0, side, "{name}");
+        assert_eq!(bounds.x1 - bounds.x0, side, "{name}");
         assert!(
             ports.n.y < 0 && ports.s.y > 0 && ports.w.x < 0 && ports.e.x > 0,
             "{name}"

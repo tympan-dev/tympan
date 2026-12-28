@@ -9,8 +9,8 @@ use tympan_model::kit::{ColorRole, Kit, Rgb8};
 
 use super::mix;
 
-/// How much of a hue an area takes, in percent. Quiet text on it keeps 4.5 to 1 with every
-/// hue of the built-in kit in both themes, which a fifth would not.
+/// How much of a hue an area takes, in percent. Quiet `12px` note text on it clears APCA Lc 80
+/// with every hue of the built-in kit in both themes.
 pub(super) const TINT: u32 = 18;
 
 /// The fill of an area under a line of this hue.

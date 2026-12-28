@@ -682,12 +682,13 @@ impl Spot<'_> {
     /// Where the ink would be: as [`Sheet::label`] places it.
     fn ink(&self) -> Rect {
         let origin = origin(self.set, self.at, self.x, self.y);
-        let ink = self.set.line.unfitted;
+        let unfitted = self.set.line.unfitted;
+        let horizontal = self.set.line.ink;
         Rect {
-            x0: origin.x.saturating_add(ink.x0),
-            y0: origin.y.saturating_add(ink.y0),
-            x1: origin.x.saturating_add(ink.x1),
-            y1: origin.y.saturating_add(ink.y1),
+            x0: origin.x.saturating_add(horizontal.x0),
+            y0: origin.y.saturating_add(unfitted.y0),
+            x1: origin.x.saturating_add(horizontal.x1),
+            y1: origin.y.saturating_add(unfitted.y1),
         }
     }
 }
@@ -697,7 +698,7 @@ fn origin(set: &Set, at: At, x: i32, y: i32) -> Point {
     let start = match at {
         At::Ink => {
             return Point {
-                x: x.saturating_sub(set.line.unfitted.x0),
+                x: x.saturating_sub(set.line.ink.x0),
                 y: whole(y),
             };
         }
@@ -1825,7 +1826,7 @@ fn level_place(
     set: &Set,
     rows: &[i32],
     plot: &Plot<'_>,
-    clearance: i32,
+    (clearance, ease): (i32, i32),
 ) -> Option<(At, i32, i32)> {
     let (x0, x1) = (plot.x0, plot.x1);
     let wide = x1.saturating_sub(x0);
@@ -1853,7 +1854,7 @@ fn level_place(
         ..plot.inner
     };
     let free = |place: &&(At, i32, i32)| {
-        sheet.free(lines, &[spot(place)], area, clearance)
+        sheet.free_by(lines, &[spot(place)], area, (clearance, ease))
             && stack::above(plot.stack, spot(place).ink())
     };
     // Wholly on one side of every band's edge, and then of every span's, where some free
@@ -2753,7 +2754,11 @@ fn drawn(
             continue;
         };
         let what = ItemRef::Chart(name.clone(), ChartPart::SeriesName(n));
-        sheet.label(set, At::Left, x, y, kit.paper, Some(0), what);
+        let fill = layer_hues
+            .get(n)
+            .map_or(kit.neutral.solid, |color| color.solid);
+        let text_color = tympan_model::contrast::solid_ink(kit.paper, kit.ink, fill);
+        sheet.label(set, At::Left, x, y, text_color, Some(0), what);
     }
 
     // A level's name is along its line, a band's at an edge of its tint: first at the usual
@@ -2784,7 +2789,15 @@ fn drawn(
             .set(&level.text, &strong, &level.label.path, level.label.span)
             .map_err(one)?;
         let first = rows.first().copied().unwrap_or(y0);
-        let found = level_place(&sheet, &lines, &set, &rows, &plot, clearance);
+        let found = level_place(
+            &sheet,
+            &lines,
+            &set,
+            &rows,
+            &plot,
+            (clearance, mark_air(plot.canvas)),
+        )
+        .or_else(|| level_place(&sheet, &lines, &set, &rows, &plot, (clearance, EASE)));
         if found.is_none() {
             short.outside.push(level.key);
         }

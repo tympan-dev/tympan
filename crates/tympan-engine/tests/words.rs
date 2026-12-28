@@ -135,7 +135,7 @@ fn its_lines_are_flush_with_the_side_it_is_aligned_to() {
 
 #[test]
 fn it_is_in_ink_and_muted_or_in_its_colour() {
-    for (theme, ink, muted) in [("light", "#171e35", "#485165"), ("dark", "#", "#")] {
+    for (theme, ink, muted) in [("light", "#171e35", "#2b3343"), ("dark", "#", "#")] {
         let colors = |keys: &str| {
             let step = step(&beside(&format!("{LINES}note = \"b\"\n{keys}")), theme);
             let color = |n: usize| step["text"][n]["color"].as_str().unwrap().to_owned();
@@ -335,8 +335,8 @@ fn what_hangs_out_of_the_cell_is_judged() {
     let ok = |source: &str| checked(source)["ok"] == true;
     for place in ["center", "start", "end"] {
         let fits = place == "center";
-        // As far as the margin of 28 lets the cell itself go.
-        let out = if place == "end" { 28 } else { -28 };
+        // As far as the margin of 20 lets the cell itself go.
+        let out = if place == "end" { 20 } else { -20 };
         let canvas = format!(
             "[figure]\nalt = \"x\"\nareas = \"said\"\n[box.said]\n{said}offset = [{out}, 0]\nalign = \"{place}\"\n"
         );
@@ -347,14 +347,14 @@ fn what_hangs_out_of_the_cell_is_judged() {
         );
         assert_eq!(ok(&container), fits, "{place} {}", checked(&container));
     }
-    // The clearance is 12.
+    // The clearance is 10 (plus 4 units of box.text side padding = 14).
     let beside = |gap: u32| {
         checked(&format!(
             "[figure]\nalt = \"x\"\nareas = \"jar said\"\ncolumn_gap = {gap}\n[box.jar]\nlabel = \"Jar\"\n\
              [box.said]\n{said}align = \"start\"\n"
         ))
     };
-    assert_eq!(beside(16)["ok"], true, "{}", beside(16));
-    let near = beside(15);
+    assert_eq!(beside(14)["ok"], true, "{}", beside(14));
+    let near = beside(13);
     assert!(codes(&near).iter().any(|c| c.0 == "G003"), "{near}");
 }

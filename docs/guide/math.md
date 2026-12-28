@@ -23,9 +23,9 @@ to = "fit"
 
 ```console
 $ tympan check figure.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 520 x 179
-contrast, light: text on a fill Lc 79.7 at the least ('fit.note'; needs Lc 75), text on the paper Lc 103.3 ('figure.title'; needs Lc 57.5), lines Lc 76.6 ('law'; needs Lc 30)
-contrast, dark: text on a fill Lc 78 at the least ('fit.note'; needs Lc 75), text on the paper Lc 96.1 ('figure.title'; needs Lc 57.5), lines Lc 42.8 ('law'; needs Lc 30)
+figure.toml: ok, 0 error(s), 0 warning(s), canvas 340 x 165
+contrast, light: text on a fill Lc 90.9 at the least ('fit.note'; needs Lc 80), text on the paper Lc 103.3 ('figure.title'; needs Lc 60), lines Lc 48.7 ('law'; needs Lc 30)
+contrast, dark: text on a fill Lc 84.3 at the least ('fit.note'; needs Lc 80), text on the paper Lc 96.1 ('figure.title'; needs Lc 60), lines Lc 35.3 ('law'; needs Lc 30)
 reading:
   row 1, left to right: Rate $\dot{T} = -k\,(T - T_\infty)$, Fit
   Rate $\dot{T} = -k\,(T - T_\infty)$ -> Fit, straight

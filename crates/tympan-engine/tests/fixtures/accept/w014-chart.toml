@@ -2,7 +2,7 @@
 title = "Repairs"
 alt = "Repairs."
 [figure.target]
-width_px = 200
+width_px = 260
 
 [chart.c]
 kind = "bar"

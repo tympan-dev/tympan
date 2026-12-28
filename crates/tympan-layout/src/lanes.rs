@@ -417,6 +417,11 @@ impl<'m> Around<'m> {
         if self.stub_blocked(from, start) || self.stub_blocked(to, goal) {
             return None;
         }
+        // When title_gap is narrower than a top-row north stub, let the first pass use the
+        // stub's height so `room_below_title` can shift the grid down below the title band.
+        let title = self
+            .title
+            .map(|(x0, y0, x1, bottom)| (x0, y0, x1, bottom.min(start.1).min(goal.1).max(y0)));
         let ground = Ground {
             obstacles: self
                 .others
@@ -429,7 +434,7 @@ impl<'m> Around<'m> {
                         .iter()
                         .map(|&h| grown(sides_of(h), self.near.max(4 * 1024))),
                 )
-                .chain(self.title)
+                .chain(title)
                 .chain(self.heads.iter().copied())
                 .collect(),
             walls: self.walls.clone(),

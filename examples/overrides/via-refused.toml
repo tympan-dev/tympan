@@ -13,4 +13,4 @@ label = "Kitchen"
 [[edge]]
 from = "till"
 to = "kitchen"
-via = [[60, 72], [320, 72]]
+via = [[60, 64], [228, 64]]

@@ -22,7 +22,7 @@ to = "shelf"
 [[edge]]
 from = "desk"
 to = "shelf"
-via = [[196, 36], [350, 36]]
+via = [[150, 52], [266, 52]]
 
 [[allow]]
 code = "G006"

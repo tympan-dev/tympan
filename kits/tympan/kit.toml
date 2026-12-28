@@ -5,39 +5,45 @@
 #
 # Rules. Everything that carries structure is a whole number of units, so it is a whole number
 # of pixels at 1x and 2x: a border is 1, a route is 2 and so reads as the stronger of the two.
-# An arrowhead is 6 strokes long and 5 wide, slender enough to point and wide enough to see.
+# An arrowhead is 5 strokes long and 4 wide, crisp enough to point without crowding hubs.
 #
-# Type. Three steps of emphasis: the title (Space Grotesk 26), labels (DM Sans 17, semibold)
-# and annotations (DM Sans 14: notes regular, edge labels medium). Annotations are set at a
-# smaller optical size and slightly open so that they hold when a 1660-unit figure is shown
-# 830 pixels wide, where 14 is 7 pixels. Container headings are small tracked capitals.
+# Type. One unified variable family (Inter + Inter Italic + JetBrains Mono) calibrated to fit
+# 4-5 column diagrams natively at 1x inside 830 pixels: title (Inter 20, semibold), labels
+# (Inter 14, semibold) and annotations (Inter 12: notes regular, edge labels medium). Container
+# headings are small tracked capitals (Inter 11, semibold). Inline `code` sets in JetBrains Mono
+# with fallback to Inter for symbols; *italic* sets in Inter Italic; **bold** raises weight by
+# at least 150.
 #
-# Colour. A thing that names no colour is slate, so a hue always means something. Every hue
-# gets its fill at one lightness and its text at one lightness (in OKLCH), so no hue shouts,
-# and every text passes WCAG AA on its own fill and on paper. Lines keep the full hue. Red,
-# green, pink and cyan were chosen for distance from each other and from the older four, also as
-# the colour blind see them. Iris leans darker and violet, blue lighter, so that the two hold
-# apart too (crates/tympan-kit/tests/kit.rs holds it all).
+# Colour. A thing that names no colour is slate, so a hue always means something. Fills are
+# derived by paper-relative OKLab mixing, borders step back in chroma from full-chroma routes,
+# and box labels use near-neutral ink so multi-hue diagrams speak in one calm voice. Every pair
+# clears APCA-W3 Lc contrast in both themes, and every hue holds apart under normal vision and
+# dichromacy (crates/tympan-kit/tests/kit.rs).
 #
-# The dark theme has the same hues from the same bases, not inverted colours: a deep blue-black
-# paper (a step off the black of a dark page, so the figure reads as a sheet), fills a small
-# step above it, lines lifted to one lightness so they are vivid on dark without glowing, and
-# text well short of white.
+# The dark theme uses a deep blue-black paper, stepped container panels, warm hue-shifted amber
+# fills so dark orange never muddies, and Variant B deep chromatic solid fills (L = 0.36..0.48)
+# with crisp light ink text instead of neon slabs.
 #
-# Symbols. Flat front views, 22 units square, which is the line height of a label, so a symbol
-# never makes its box taller. All are drawn one way: a body of paper with a 2-unit outline in
-# the box's line colour (the weight of a route and of a label's stem), corners of radius 3,
-# and one solid part. A symbol takes all its colours from its box.
+# Symbols. Flat front views, 22 units square, drawn one way: a body of paper with a 2-unit
+# outline in the box's line colour, corners of radius 3, and one solid part.
 kit = 1
 name = "tympan"
 
 [font.sans]
-file = "fonts/DMSans-Variable.ttf"
-sha256 = "8cd08d97e89c24d0aa92edd2f0f4c8ee6195eee9b7c9f154865a58b02f0c1c0d"
+file = "fonts/Inter-Variable.ttf"
+sha256 = "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031"
 
 [font.display]
-file = "fonts/SpaceGrotesk-Variable.ttf"
-sha256 = "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72"
+file = "fonts/Inter-Variable.ttf"
+sha256 = "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031"
+
+[font.italic]
+file = "fonts/Inter-Italic-Variable.ttf"
+sha256 = "acd98e64795781b2058f07b18475e0ecee2a0fe2b42a49e2f9e37d0d6bf66ce6"
+
+[font.mono]
+file = "fonts/JetBrainsMono-Variable.ttf"
+sha256 = "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda"
 
 [font.math]
 file = "fonts/NotoSansMath-subset.ttf"
@@ -53,47 +59,67 @@ smallest = 9
 
 [text.title]
 font = "display"
-size = 26
-weight = 700
+size = 20
+weight = 600
+optical_size = 20
 tracking = -0.25
-line_height = 32
-features = ["kern", "liga"]
+line_height = 26
+wrap_width = 720
+features = ["kern", "cv05", "ss01"]
+fallbacks = ["sans"]
+mono = "mono"
+italic = "italic"
 
 [text.box]
 font = "sans"
-size = 17
+size = 14
 weight = 600
 optical_size = 14
 tracking = 0
-line_height = 22
-features = ["kern", "liga"]
+line_height = 18
+wrap_width = 92
+features = ["kern", "cv05", "ss01"]
+fallbacks = ["sans"]
+mono = "mono"
+italic = "italic"
 
 [text.note]
 font = "sans"
-size = 14
+size = 12
 weight = 400
-optical_size = 12
+optical_size = 14
 tracking = 0.125
-line_height = 18
-features = ["kern", "liga"]
+line_height = 16
+wrap_width = 100
+features = ["kern", "cv05", "ss01"]
+fallbacks = ["sans"]
+mono = "mono"
+italic = "italic"
 
 [text.edge]
 font = "sans"
-size = 14
+size = 12
 weight = 500
-optical_size = 12
+optical_size = 14
 tracking = 0.125
-line_height = 18
-features = ["kern", "liga"]
+line_height = 16
+wrap_width = 66
+features = ["kern", "cv05", "ss01"]
+fallbacks = ["sans"]
+mono = "mono"
+italic = "italic"
 
 [text.group]
 font = "display"
-size = 12
+size = 11
 weight = 600
-tracking = 1
-line_height = 16
+optical_size = 14
+tracking = 0.875
+line_height = 14
 uppercase = true
-features = ["kern", "case"]
+features = ["kern", "case", "cv05", "ss01"]
+fallbacks = ["sans"]
+mono = "mono"
 
 # ---------------------------------------------------------------- shapes
 
@@ -109,72 +135,84 @@ slate = ["grey", "gray"]
 [box.plain]
 radius = 8
 stroke = 1
-padding = [12, 20]
-widths = [96, 128, 160, 208, 272]
+padding = [10, 12]
+widths = [68, 92, 120, 152, 200]
 
 [box.container]
 radius = 12
 stroke = 1
-padding = [16, 20, 20, 20]
-heading_gap = 12
+padding = [12, 12, 14, 12]
+heading_gap = 10
 color = "panel"
+
+# Emphasis roles for `[box.<id>] role = "primary" | "quiet"`.
+[role.primary]
+stroke = 2
+fill_shift = 14
+border_strength = 100
+muted_text = false
+
+[role.quiet]
+fill_shift = -100
+border_strength = 75
+muted_text = true
 
 # Shapes, by `shape = "..."` on a box. Each padding keeps the text inside the outline.
 [box.cylinder]
 shape = "cylinder"
 radius = 0
 stroke = 1
-padding = [28, 20, 12, 20]
-widths = [96, 128, 160, 208, 272]
+padding = [26, 12, 10, 12]
+widths = [68, 92, 120, 152, 200]
 
 [box.document]
 shape = "document"
 radius = 8
 stroke = 1
-padding = [12, 20, 18, 20]
-widths = [96, 128, 160, 208, 272]
+padding = [10, 12, 16, 12]
+widths = [68, 92, 120, 152, 200]
 
 [box.hexagon]
 shape = "hexagon"
 radius = 0
 stroke = 1
-padding = [12, 26]
+padding = [10, 22]
 
 [box.queue]
 shape = "queue"
 radius = 0
 stroke = 1
-padding = [12, 26, 12, 20]
+padding = [10, 22, 10, 16]
 
 [box.diamond]
 shape = "diamond"
 radius = 0
 stroke = 1
-padding = [16, 16]
+padding = [14, 14]
 
 [box.pill]
 shape = "pill"
 radius = 0
 stroke = 1
-padding = [10, 6]
+padding = [8, 6]
 
 [box.oval]
 shape = "oval"
 radius = 0
 stroke = 1
-padding = [10, 10]
+padding = [8, 8]
 
 [box.circle]
 shape = "circle"
 radius = 0
 stroke = 1
-padding = [10, 10]
+padding = [8, 8]
 
 [box.person]
 shape = "person"
 radius = 8
 stroke = 1
-padding = [38, 20, 14, 20]
+padding = [34, 16, 12, 16]
 
 [box.cloud]
 shape = "cloud"
@@ -203,80 +241,91 @@ stroke = 2.5
 stroke = 2
 corner = 8
 head = "arrow"
-head_length = 6
-head_width = 5
+head_length = 5
+head_width = 4
 label_gap = 4
-label_margin = 12
+label_margin = 8
 
 [edge.dashed]
 stroke = 2
 corner = 8
 head = "arrow"
-head_length = 6
-head_width = 5
+head_length = 5
+head_width = 4
 label_gap = 4
-label_margin = 12
+label_margin = 8
 dash = [6, 4]
 
 [edge.dotted]
 stroke = 2
 corner = 8
 head = "arrow"
-head_length = 6
-head_width = 5
+head_length = 5
+head_width = 4
 label_gap = 4
-label_margin = 12
+label_margin = 8
 dash = [2, 3]
 
 [edge.thick]
 stroke = 3
 corner = 8
 head = "arrow"
-head_length = 4.5
-head_width = 4
+head_length = 4
+head_width = 3.5
 label_gap = 4
-label_margin = 12
+label_margin = 8
 
 [spacing]
-column_gap = 48
-row_gap = 36
-clearance = 12
-lane_pitch = 16
-margin = 28
-title_gap = 24
+column_gap = 28
+row_gap = 30
+clearance = 10
+lane_pitch = 14
+margin = 20
+title_gap = 18
+
+[sequence]
+gap = 96
 
 # ---------------------------------------------------------------- colour
 
 [theme.light]
 paper = "#FFFFFF"
 ink = "oklch(0.24 0.045 270)"
-muted = "oklch(0.435 0.035 265)"
+muted = "oklch(0.32 0.032 265)"
 neutral = "slate"
 
 [theme.light.derive]
-fill = { lightness = 0.96, chroma = 0.2 }
-text = { lightness = 0.38, chroma = 0.62 }
+fill = { mix = 0.08 }
+border = { lightness = 0.72, chroma = 0.55 }
+text = { lightness = 0.30, chroma = 0.16 }
+
+[theme.light.panel_depth]
+fills = ["oklch(0.978 0.004 265)", "oklch(0.956 0.006 265)", "#FFFFFF"]
+lines = ["oklch(0.885 0.012 265)", "oklch(0.855 0.012 265)", "oklch(0.885 0.012 265)"]
 
 [theme.light.color.iris]
 base = "#6D37DF"
 
 [theme.light.color.orange]
 base = "#ED6F14"
+solid = "#C25700"
 
 [theme.light.color.jade]
 base = "#00A887"
+solid = "#00866B"
 
 [theme.light.color.blue]
 base = "#1E79FF"
+solid = "#0B6EF3"
 
 [theme.light.color.red]
 base = "#D02940"
 
 [theme.light.color.green]
-# `solid`, here and below, is stated where the derived tone would be taken for another hue's:
-# green for orange's by protanopia, cyan for jade's, pink for orange's by tritanopia.
-solid = "#377F00"
+# `solid`, here and below, clears APCA Lc >= 75 for white text and keeps every pair of hues
+# distinct under normal vision, protanopia, deuteranopia and tritanopia.
 base = "#247E00"
+solid = "#377F00"
 
 [theme.light.color.pink]
 base = "#D446A1"
@@ -290,9 +339,9 @@ solid = "#006A76"
 base = "#5F6B85"
 
 [theme.light.color.panel]
-fill = "oklch(0.975 0.004 265)"
+fill = "oklch(0.978 0.004 265)"
 line = "oklch(0.885 0.012 265)"
-text = "oklch(0.435 0.035 265)"
+text = "oklch(0.32 0.032 265)"
 
 [theme.dark]
 # A line made from a `[colors]` value is the value itself, lifted only until it stands this far
@@ -300,62 +349,71 @@ text = "oklch(0.435 0.035 265)"
 line_contrast = 4.5
 paper = "oklch(0.19 0.032 270)"
 ink = "oklch(0.95 0.012 275)"
-muted = "oklch(0.875 0.030 270)"
+muted = "oklch(0.905 0.025 270)"
 neutral = "slate"
 
 [theme.dark.derive]
-fill = { lightness = 0.265, chroma = 0.3 }
+fill = { mix = 0.18, hue_shift = true }
+border = { lightness = 0.61, chroma = 0.55, hue_shift = true }
 line = { lightness = 0.70, chroma = 0.92 }
-text = { lightness = 0.87, chroma = 0.5 }
+text = { lightness = 0.92, chroma = 0.14 }
+
+[theme.dark.panel_depth]
+fills = ["oklch(0.215 0.033 270)", "oklch(0.242 0.034 270)", "oklch(0.270 0.035 270)"]
+lines = ["oklch(0.36 0.045 270)", "oklch(0.39 0.045 270)", "oklch(0.42 0.045 270)"]
 
 [theme.dark.color.iris]
 base = "#6D37DF"
 line = "#A772FD"
-solid = "#E0B7FF"
+solid = "#6226CC"
 
 [theme.dark.color.orange]
 base = "#ED6F14"
-fill = "oklch(0.265 0.042 50)"
+fill = "oklch(0.265 0.052 38)"
 line = "oklch(0.73 0.16 50)"
-solid = "#FFB893"
+solid = "#732200"
 
 [theme.dark.color.jade]
 base = "#00A887"
 line = "oklch(0.72 0.12 172)"
-solid = "#24FCBA"
+solid = "#005141"
 
 [theme.dark.color.blue]
 base = "#1E79FF"
 line = "#7CAEFF"
-solid = "#C1D9FF"
+solid = "#0042B0"
 
 [theme.dark.color.red]
 base = "#D02940"
 line = "#E25A61"
-solid = "#FFDBD8"
+solid = "#AE002B"
 
 [theme.dark.color.green]
 base = "#247E00"
+fill = "oklch(0.26 0.045 142)"
 line = "#7CD668"
+solid = "#1A6300"
 
 [theme.dark.color.pink]
 base = "#D446A1"
 line = "#FF93D2"
-solid = "#FB9DC2"
+solid = "#87005F"
 
 [theme.dark.color.cyan]
 base = "#008A99"
 line = "#00D4EA"
+solid = "#006873"
 
 [theme.dark.color.slate]
 base = "#5F6B85"
-fill = "oklch(0.268 0.028 268)"
+fill = "oklch(0.265 0.028 268)"
 line = "oklch(0.66 0.045 268)"
+solid = "#454F67"
 
 [theme.dark.color.panel]
-fill = "oklch(0.222 0.035 270)"
+fill = "oklch(0.215 0.033 270)"
 line = "oklch(0.36 0.045 270)"
-text = "oklch(0.875 0.030 270)"
+text = "oklch(0.905 0.025 270)"
 
 # ---------------------------------------------------------------- symbols
 

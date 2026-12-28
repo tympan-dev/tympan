@@ -288,14 +288,14 @@ fn a_png_is_shown_at_its_judged_width_with_or_without_upscale() {
     let (status, report, codes) = md(&dir, &["render", "page.md", "--deny-warnings"]);
     assert_eq!((status, codes), (0, vec![]), "{report:#}");
     let inner = &report["files"][0]["figures"][0]["report"];
-    assert_eq!(inner["canvas"]["width"], 296);
+    assert_eq!(inner["canvas"]["width"], 204);
     for index in [0, 1] {
-        assert_eq!(inner["judged"][index]["width_px"], 296);
-        assert_eq!(inner["artifacts"][index]["width"], 592);
+        assert_eq!(inner["judged"][index]["width_px"], 204);
+        assert_eq!(inner["artifacts"][index]["width"], 408);
         assert_eq!(inner["artifacts"][index]["clamped_from"], 300);
     }
     let clamped = read(dir.join("page.md"));
-    assert!(clamped.contains("width=\"296\" src=\"figs/one.light.png\""));
+    assert!(clamped.contains("width=\"204\" src=\"figs/one.light.png\""));
     assert_eq!(md(&dir, &["check", "page.md"]).0, 0);
 
     let (status, report, codes) = md(&dir, &["check", "--upscale", "page.md"]);
@@ -346,7 +346,7 @@ fn a_png_is_shown_at_its_judged_width_with_or_without_upscale() {
 #[test]
 fn changing_upscale_at_natural_width_stales_only_the_png_files() {
     let dir = scratch("md-png-stamp");
-    let page = "<!-- tympan: figs/one.toml format=png width=212 -->\n";
+    let page = "<!-- tympan: figs/one.toml format=png width=150 -->\n";
     fs::write(dir.join("page.md"), page).unwrap();
     assert_eq!(md(&dir, &["render", "page.md"]).0, 0);
     let (status, report, codes) = md(&dir, &["check", "page.md", "--upscale"]);

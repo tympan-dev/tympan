@@ -122,7 +122,7 @@ extends = "tympan"
 
 [font.board]
 file = "Board.ttf"         # the app's font; sha256sum prints the digest
-sha256 = "acad6de1fc93436f5c0f1f4137751ef04f1aea3063e7036535970ffcfbd79f72"
+sha256 = "29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031"
 
 [text.title]
 font = "board"

@@ -71,8 +71,8 @@ impl Out {
             run.x0 < run.x1 && run.y0 < run.y1
         };
         let x_of = |line: &Line| match spot.edge {
-            Some(Side::Left(edge)) if inked(line) => sub(edge, i64::from(line.shaped.unfitted.x0)),
-            Some(Side::Right(edge)) if inked(line) => sub(edge, i64::from(line.shaped.unfitted.x1)),
+            Some(Side::Left(edge)) if inked(line) => sub(edge, i64::from(line.shaped.ink.x0)),
+            Some(Side::Right(edge)) if inked(line) => sub(edge, i64::from(line.shaped.ink.x1)),
             _ => add(spot.anchor, line.x),
         };
         let nearest = |line: &Line| i64::from(whole(to_i32(add(spot.top, line.baseline))));

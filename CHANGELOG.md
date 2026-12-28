@@ -89,6 +89,28 @@ on Linux x86_64 only.
 
 ### Changed
 
+- Built-in kit refreshed to Kit v2 ([#393](https://github.com/tympan-dev/tympan/issues/393),
+  [#409](https://github.com/tympan-dev/tympan/issues/409),
+  [#87](https://github.com/tympan-dev/tympan/issues/87),
+  [#388](https://github.com/tympan-dev/tympan/issues/388)):
+  - Unified variable typeface family: **Inter** (`Inter-Variable.ttf` and
+    `Inter-Italic-Variable.ttf`, SIL OFL 1.1) replaces DM Sans and Space Grotesk, paired with
+    **JetBrains Mono** (`JetBrainsMono-Variable.ttf`, SIL OFL 1.1) for inline `` `code` `` and
+    table column types, and `NotoSansMath-subset.ttf` for math. Greek (`Ω α β`), Cyrillic
+    (`Привет`), and common technical symbols (`✓ ✗ ⇒ ⇐ ⇔ ⌘ ⌥ ⇧ ⏎ ★ ☆ ⚠`) now render natively
+    with zero missing-glyph errors while non-bundled scripts (Arabic, Hebrew, Han, Kana) still
+    report `T001`.
+  - 830 px-native type scale, box rhythm, and default wrapping: `title` 20/600 (`wrap_width = 720`),
+    `box` 14/600 (`wrap_width = 92`), `note` 12/400 (`wrap_width = 100`), `edge` 12/500
+    (`wrap_width = 66`), `group` 11/600 uppercase; `[box.plain]` `widths = [68, 92, 120, 152, 200]`;
+    `column_gap = 28`, `row_gap = 30`, `clearance = 10`, `margin = 20`, `title_gap = 18`;
+    compact arrowheads (`head_length = 5`, `head_width = 4`). 35 of 41 gallery and showcase
+    figures (85.4%) fit natively at `<= 830` units with zero `W014` warnings, and hand `\n`
+    line breaks are retired from `09-seed-library.toml` and `waterworks.toml`.
+  - Editorial palette: paper-relative OKLab washes, calmer default box borders (`chroma = 0.55`,
+    APCA `Lc >= 30`), near-neutral box text for one calm typographic voice, three-step `panel_depth`
+    elevation, warm amber dark-theme orange, and Variant B deep chromatic dark solids (`L = 0.38..0.48`)
+    paired automatically with light `kit.ink` text (`solid_ink`) across table headers, bars, and charts.
 - Box placement now runs a deterministic global 1D separation-constraint solver across all nested
   containers on X and Y (retiring greedy `settle.rs` while leaving the Lean-proved `tympan-kernel`
   untouched): cross-container straight edges, fork centring, sibling container row matching and

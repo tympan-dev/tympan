@@ -68,9 +68,9 @@ fn refuses(report: &Value, id: &str) {
 #[test]
 fn a_symbol_that_comes_to_touch_on_the_grid_is_refused_in_a_box_and_in_a_container() {
     let dir = scratch("touch-leaf", &leaf("screen", "Lids"));
-    refuses(&render(&dir, 150), "a");
+    refuses(&render(&dir, 45), "a");
     let dir = scratch("touch-container", CONTAINER);
-    refuses(&render(&dir, 500), "group");
+    refuses(&render(&dir, 470), "group");
 }
 
 #[test]

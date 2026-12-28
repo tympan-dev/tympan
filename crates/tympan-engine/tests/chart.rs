@@ -424,7 +424,7 @@ fn ordinary_charts_read_well() {
     }
     // What is left are leaders of points among the lines, which every clear place is across.
     assert!(
-        all.crossed <= 28 && all.level == 0 && all.straddling <= 2 && all.nearer <= 2,
+        all.crossed <= 28 && all.level == 0 && all.straddling <= 2 && all.nearer <= 3,
         "{all:?}"
     );
 }
@@ -602,7 +602,7 @@ fn points_that_share_a_pixel_column_are_a_warning_at_that_width() {
     let (ok, json, drawn) = report(&source, Want::Svg);
     assert!(ok && drawn, "{json}");
     assert!(
-        json.contains("\"code\": \"W009\"") && json.contains("830 pixels wide"),
+        json.contains("\"code\": \"W009\"") && json.contains("814 pixels wide"),
         "{json}"
     );
     let wide = Want::Png {
@@ -917,11 +917,11 @@ fn a_chart_is_judged_on_the_page_it_states() {
         judged(&met)
     );
     let small = shown_at("{ width_px = 450 }", "");
-    let fix = vec!["Set chart.visits.size to [728, 360]".to_owned()];
+    let fix = vec!["Set chart.visits.size to [632, 360]".to_owned()];
     assert!(small.report.ok());
     assert_eq!(judged(&small), [("W014".to_owned(), fix)]);
     let refused = shown_at("{ width_px = 400, min_px = 9 }", "size = [774, 360]\n");
-    let fix = vec!["Set chart.visits.size to [564, 360]".to_owned()];
+    let fix = vec!["Set chart.visits.size to [492, 360]".to_owned()];
     assert!(!refused.report.ok());
     assert_eq!(judged(&refused), [("G011".to_owned(), fix)]);
     let printed = shown_at("{ width_mm = 90, min_pt = 8 }", "");

@@ -232,13 +232,13 @@ fn explain_version_geometry_and_text() {
     assert_eq!(status, 0);
     assert_eq!(
         String::from_utf8(out).unwrap(),
-        "examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 722 x 309\n\
-         contrast, light: text on a fill Lc 79.3 at the least ('swaps.note'; needs Lc 75), \
-         text on the paper Lc 103.3 ('figure.title'; needs Lc 45), \
-         lines Lc 51.3 ('vegetables'; needs Lc 30)\n\
-         contrast, dark: text on a fill Lc 77.9 at the least ('gardeners.note'; needs Lc 75), \
-         text on the paper Lc 96.1 ('figure.title'; needs Lc 45), \
-         lines Lc 40.8 ('flowers'; needs Lc 30)\n\
+        "examples/boxes.toml: ok, 0 error(s), 0 warning(s), canvas 514 x 241\n\
+         contrast, light: text on a fill Lc 90.9 at the least ('drying.note'; needs Lc 80), \
+         text on the paper Lc 103.3 ('figure.title'; needs Lc 50), \
+         lines Lc 43 ('vegetables'; needs Lc 30)\n\
+         contrast, dark: text on a fill Lc 83.8 at the least ('gardeners.note'; needs Lc 80), \
+         text on the paper Lc 96.1 ('figure.title'; needs Lc 50), \
+         lines Lc 33.5 ('flowers'; needs Lc 30)\n\
          reading:\n\
          \x20\x20row 1, left to right: Seed swaps, Drying and sorting, Seed vault (spans 2 rows)\n\
          \x20\x20row 2, left to right: Gardeners, Lending desk\n\
@@ -354,14 +354,14 @@ fn carpark_fails_at_its_page_and_passes_at_the_width_named_or_at_twice_the_scale
     assert_eq!(checked.0, 1);
     assert_eq!(
         checked,
-        tympan(&dir, &["render", name, "-o", "f.png", "--width", "300"])
+        tympan(&dir, &["render", name, "-o", "f.png", "--width", "150"])
     );
     let failed = report(&checked.1);
     assert_eq!(
         failed["judged"],
         serde_json::json!([
-            {"width_px":300,"scale":1,"theme":"light","ok":false},
-            {"width_px":300,"scale":1,"theme":"dark","ok":false}
+            {"width_px":150,"scale":1,"theme":"light","ok":false},
+            {"width_px":150,"scale":1,"theme":"dark","ok":false}
         ])
     );
     let diagnostics = failed["diagnostics"].as_array().unwrap();
@@ -373,10 +373,10 @@ fn carpark_fails_at_its_page_and_passes_at_the_width_named_or_at_twice_the_scale
         finding["message"]
             .as_str()
             .unwrap()
-            .ends_with("It passes 337 pixels wide."),
+            .ends_with("It passes 189 pixels wide."),
         "{finding}"
     );
-    for (args, width, scale) in [(["--width", "337"], 337, 1), (["--scale", "2"], 300, 2)] {
+    for (args, width, scale) in [(["--width", "189"], 189, 1), (["--scale", "2"], 150, 2)] {
         let (status, out) = tympan(&dir, &["check", name, args[0], args[1], "--theme", "dark"]);
         assert_eq!(status, 0);
         let passed = report(&out);
@@ -442,8 +442,8 @@ fn museum_ticket_fits_the_page_before_scaling_unless_asked_to_fill_it() {
         report(&out)
     };
     let checked = run(&["check", "f.toml"]);
-    assert_eq!(checked["canvas"]["width"], 564);
-    assert_eq!(checked["judged"][0]["width_px"], 564);
+    assert_eq!(checked["canvas"]["width"], 473);
+    assert_eq!(checked["judged"][0]["width_px"], 473);
     for (file, flag) in [
         ("f.png", "--width"),
         ("f.gif", "--width"),
@@ -460,7 +460,7 @@ fn museum_ticket_fits_the_page_before_scaling_unless_asked_to_fill_it() {
         ];
         let fitted = run(&args);
         assert_eq!(fitted["artifacts"][0]["clamped_from"], 830);
-        assert_eq!(fitted["artifacts"][0]["width"], 564);
+        assert_eq!(fitted["artifacts"][0]["width"], 473);
         assert_eq!(fitted["judged"], checked["judged"]);
         args.push("--upscale");
         let filled = run(&args);
@@ -484,24 +484,24 @@ fn museum_ticket_fits_the_page_before_scaling_unless_asked_to_fill_it() {
     assert_eq!(
         both["judged"],
         serde_json::json!([
-            {"width_px":564,"scale":2,"theme":"light","ok":true},
-            {"width_px":564,"scale":2,"theme":"dark","ok":true}
+            {"width_px":473,"scale":2,"theme":"light","ok":true},
+            {"width_px":473,"scale":2,"theme":"dark","ok":true}
         ])
     );
     assert_eq!(both["contrast"], checked["contrast"]);
     assert_eq!(both["artifacts"].as_array().unwrap().len(), 2);
     for a in both["artifacts"].as_array().unwrap() {
         assert_eq!(a["clamped_from"], 830);
-        assert_eq!(a["width"], 1128);
+        assert_eq!(a["width"], 946);
         let png = fs::read(dir.join(a["path"].as_str().unwrap())).unwrap();
-        assert_eq!(png[16..20], 1128_u32.to_be_bytes());
+        assert_eq!(png[16..20], 946_u32.to_be_bytes());
     }
     args.extend(["--format", "text"]);
     let (status, out) = tympan(&dir, &args);
     assert_eq!(status, 0);
     let text = String::from_utf8(out).unwrap();
     assert_eq!(
-        text.matches("the figure is 564 wide; it was not enlarged to 830: add --upscale")
+        text.matches("the figure is 473 wide; it was not enlarged to 830: add --upscale")
             .count(),
         1
     );

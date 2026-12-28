@@ -52,6 +52,7 @@ color = "jade"
 [box.desk]
 label = "Studio desk"
 color = "iris"
+wrap = false
 
 [box.onair]
 label = "On air"
@@ -65,6 +66,7 @@ label = "Recorder"
 
 [box.podcast]
 label = "Podcast feed"
+wrap = false
 
 [[edge]]
 from = "callers"
