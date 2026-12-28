@@ -5,6 +5,8 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.6.0]
+
 ### Added
 
 - `[box.<id>]` accepts `align_with = { x = "<id>", y = "<id>" }` to pin horizontal and/or vertical
