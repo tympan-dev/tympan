@@ -162,7 +162,7 @@ through Charon and Aeneas. The stage crates depend on the model and never on eac
 Linux x86_64, Rust 1.98.0.
 
 ```console
-$ scripts/gate          # dependency policy, fmt, clippy, tests, cargo tauten check, process files
+$ scripts/gate          # dependency policy, fmt, clippy, tests, tauten 2.0 check & audit, process files
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). Licence: [MIT](LICENSE).

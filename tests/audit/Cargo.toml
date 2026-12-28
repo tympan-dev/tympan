@@ -16,10 +16,6 @@ autotests = false
 name = "audit"
 path = "tests/main.rs"
 
-[package.metadata.tauten]
-tier = "edge"
-layer = "main"
-
 [dependencies]
 tympan-chart = { path = "../../crates/tympan-chart" }
 tympan-engine = { path = "../../crates/tympan-engine" }

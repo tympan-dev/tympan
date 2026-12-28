@@ -17,10 +17,10 @@
    "type": "git",
    "subDir": "lean/tauten-machine",
    "scope": "",
-   "rev": "c2c08a861e7776fc9554cc2871c6d3fcbf634842",
+   "rev": "861dd899541e70496ff0a096fcd55a6164f4c602",
    "name": "TautenMachine",
    "manifestFile": "lake-manifest.json",
-   "inputRev": "v0.12.0",
+   "inputRev": "v2.0.2",
    "inherited": false,
    "configFile": "lakefile.toml"
   },

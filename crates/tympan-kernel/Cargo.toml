@@ -8,10 +8,6 @@ repository.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[package.metadata.tauten]
-tier = "kernel"
-layer = "kernel"
-
 # What Charon leaves out of the translation the proofs are about. Aeneas has no model of
 # `Option`'s `==` or `Debug`, so derived impls that reach them would be axioms. Excluded here:
 # every derived `Debug`, and `PartialEq`/`Eq` of the types holding an `Option`. Only tests and

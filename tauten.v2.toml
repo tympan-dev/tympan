@@ -1,0 +1,91 @@
+# tauten 2.0 configuration for the Tympan workspace (v2.0.2).
+#
+# All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
+# locked to `effects = []`. Stage crates are forbidden from depending on one
+# another (Hard Rule 4); only `tympan-engine` wires stages together and only
+# `tympan` touches files.
+
+[components.tympan_kernel]
+match = ["tympan_kernel"]
+effects = []
+allowed_deps = []
+
+[components.tympan_model]
+match = ["tympan_model"]
+effects = []
+allowed_deps = ["tympan_kernel"]
+
+[components.tympan_source]
+match = ["tympan_source"]
+effects = []
+allowed_deps = ["tympan_model", "tympan_kernel"]
+
+[components.tympan_kit]
+match = ["tympan_kit"]
+effects = []
+allowed_deps = ["tympan_model", "tympan_kernel"]
+
+[components.tympan_text]
+match = ["tympan_text"]
+effects = []
+allowed_deps = ["tympan_model", "tympan_kernel"]
+
+[components.tympan_layout]
+match = ["tympan_layout"]
+effects = []
+allowed_deps = ["tympan_model", "tympan_kernel"]
+
+[components.tympan_chart]
+match = ["tympan_chart"]
+effects = []
+allowed_deps = ["tympan_model", "tympan_kernel"]
+
+[components.tympan_sequence]
+match = ["tympan_sequence"]
+effects = []
+allowed_deps = ["tympan_model", "tympan_kernel"]
+
+[components.tympan_export]
+match = ["tympan_export"]
+effects = []
+allowed_deps = ["tympan_model", "tympan_kernel"]
+
+[components.tympan_engine]
+match = ["tympan_engine"]
+effects = []
+allowed_deps = [
+  "tympan_kernel",
+  "tympan_model",
+  "tympan_source",
+  "tympan_kit",
+  "tympan_text",
+  "tympan_layout",
+  "tympan_chart",
+  "tympan_sequence",
+  "tympan_export",
+]
+
+[components.tympan]
+match = ["tympan"]
+effects = ["fs.read", "fs.write", "env"]
+allowed_deps = [
+  "tympan_engine",
+  "tympan_model",
+  "tympan_kernel",
+]
+
+[protocol]
+deny_join_handle_drop = true
+deny_extern_c_unwind = true
+
+[persisted]
+lock_file = "tauten-persisted.lock"
+types = [
+  "tympan_model::diag::Report",
+  "tympan_model::plan::Plan",
+]
+
+[modules]
+cycle_warn_lines = 10000
+cycle_warn_share = 0.50
+require_component_coverage = true

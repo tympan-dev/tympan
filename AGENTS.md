@@ -25,14 +25,12 @@ releases.
 ## Build and test
 
 ```
-scripts/gate              # dependency policy, fmt, clippy -D warnings, tests, cargo tauten check, empty baseline, proof record, RFC front matter
-scripts/proofs            # after any kernel or proofs/ change: refresh, commit, run, commit proofs/claims.json
-cargo tauten check        # must report 0 errors; tauten-baseline.json is empty and never grows
+scripts/gate              # dependency policy, fmt, clippy -D warnings, tests, tauten 2.0 check & audit, proof record, RFC front matter
+scripts/proofs            # after any kernel or proofs/ change: refresh, run, commit proofs/claims.json
+scripts/tauten-check check # must report 0 errors (enforces tauten.v2.toml effects, boundaries, persisted lock)
 ```
 
-Needs Rust 1.98.0, cargo-tauten 0.12.0, cargo-deny and Python 3.11+. The gate runs offline.
-`AGENTS.tauten.md` is the generated tauten profile (do not edit; `cargo tauten init
---refresh-profile`). Where it and this file disagree, this file wins.
+Needs Rust 1.98.0, tauten 2.0 (`v2.0.2`, via `scripts/tauten-check` / Docker), cargo-deny and Python 3.11+. The gate runs offline.
 
 ## Hard rules
 
@@ -60,7 +58,8 @@ Needs Rust 1.98.0, cargo-tauten 0.12.0, cargo-deny and Python 3.11+. The gate ru
 9. **Examples are invented.** Figures, fixtures and docs use neutral made-up subjects. Nothing
    from anyone's job, no real system names, no personal details, no local paths.
 10. No `#[allow]`; an exception is `#[expect(lint, reason = "...")]`, never in the kernel. No
-    `todo!()`, `unimplemented!()` or stubbed behaviour. Do not grow the tauten baseline.
+    `todo!()`, `unimplemented!()` or stubbed behaviour. Keep `scripts/tauten-check check` and
+    `scripts/tauten-check audit` clean (0 errors, 0 unsafe items).
 11. Fonts, symbols and any other third-party asset come with their licence file and a line in
     `NOTICE.md`, in the same change.
 12. Docs, the diagnostics catalogue, the CHANGELOG and the RFC's `implementation` field are
