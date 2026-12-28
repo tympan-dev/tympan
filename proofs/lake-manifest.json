@@ -13,15 +13,13 @@
    "configFile": "lakefile.lean"
   },
   {
-   "url": "https://github.com/tauten-dev/tauten",
-   "type": "git",
-   "subDir": "lean/tauten-machine",
+   "type": "path",
    "scope": "",
-   "rev": "861dd899541e70496ff0a096fcd55a6164f4c602",
    "name": "TautenMachine",
    "manifestFile": "lake-manifest.json",
-   "inputRev": "v2.0.2",
    "inherited": false,
+   "dir": "/opt/tauten-machine",
+   "copy": false,
    "configFile": "lakefile.toml"
   },
   {

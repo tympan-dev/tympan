@@ -1,290 +1,79 @@
 # Proofs for `tympan-kernel`
 
 Lean 4 theorems about the Charon/Aeneas translation of `crates/tympan-kernel`,
-set up by `cargo tauten init --proofs tympan-kernel` (tauten's proof tier; the
-same pins and gate steps as tauten's own proofs). `TRUST.md` lists what is
-trusted rather than proved.
+verified by Tauten 2.0 (`v2.0.3`, `ghcr.io/tauten-dev/tauten-lean:v2.0.3`).
+`TRUST.md` lists what is trusted rather than proved; `docs/spec/kernel.md` is
+the statement of record for what is proved vs. tested.
 
 ## Running it here
 
-    scripts/proofs            # the full gate; commit first; writes proofs/claims.json
-    scripts/proofs ship       # only the mutants of claims whose inputs changed
-    scripts/proofs refresh    # after a kernel change, then commit proofs/Extracted/
-    scripts/proofs extract    # does the kernel still translate, without axioms?
-    scripts/proofs check      # the stage scripts/gate runs; reads the record, no Docker
+    scripts/proofs            # full gate + decimal roundtrip + record proofs/claims.json
+    scripts/proofs refresh    # regenerate proofs/Extracted/ after a kernel change
+    scripts/proofs extract    # translation only: does the kernel translate without axioms?
+    scripts/proofs check      # offline check run by scripts/gate (reads proofs/claims.json, no Docker)
 
-`scripts/proofs` caps the container at 4 CPUs and 8 GB, one mutant at a time, at low priority.
-Any change to the kernel or to `proofs/` makes the record stale, and `scripts/gate` then fails
-until the gate has run again. The root `Cargo.toml` is one of the record's inputs, so a change
-to the workspace dependencies does the same; `scripts/proofs ship` then takes about 3 minutes,
-because it reuses the kills of mutants whose inputs did not change. The rules for kernel code that translates are in `AGENTS.md`.
+`scripts/proofs` caps the container at 4 CPUs and 8 GB at low priority and
+uses the prebuilt offline `/opt/tauten-machine` and `/work/proofs/.lake/packages`
+inside `ghcr.io/tauten-dev/tauten-lean:v2.0.3` (zero network fetches for Lake).
+Any change to `crates/tympan-kernel/`, `proofs/`, or `rust-toolchain.toml`
+makes `proofs/claims.json` stale, and `scripts/gate` fails until `scripts/proofs`
+has run and recorded again. The rules for kernel code that translates are in
+`AGENTS.md`.
 
-The theorems are in `Proofs/`: `Geom.lean` for `geom`; `Admit.lean` for `admit`; `Check.lean`
-for the box and label rules; `Route.lean` for the route rules (what each forbids, then each pass
-of the kernel); `Stroke.lean` and `StrokeGeom.lean` for the stroke rules; `Snap.lean` for pixel snapping; `Fit.lean` for fitted heights; `Exact.lean` for what a finding claims and `ExactBox.lean`, `ExactRoute.lean` and `ExactStroke.lean` that those about boxes, labels, routes and strokes do; `ExactOnce.lean` that no subject is found twice and `ExactCheck.lean` the exceptions and the whole report; `Arith.lean` for the wide
-arithmetic the last two share; `Sound.lean`
-for the statements about `check`. `Std.lean` and `Scan.lean` are what they share.
+The theorems are in `Proofs/`: `Geom.lean` for `geom`; `Admit.lean` for `admit`;
+`Check.lean` for the box and label rules; `Route.lean` for the route rules (what
+each forbids, then each pass of the kernel); `Stroke.lean` and `StrokeGeom.lean`
+for the stroke rules; `Snap.lean` and `SnapMerged.lean` for pixel snapping and
+merged-pair detection; `Fit.lean` for fitted heights; `Tracks.lean` for track
+sizing; `Print.lean` for print legibility; `Exact.lean` for what a finding claims
+and `ExactBox.lean`, `ExactRoute.lean`, and `ExactStroke.lean` that those about
+boxes, labels, routes, and strokes do; `ExactOnce.lean` that no subject is found
+twice and `ExactCheck.lean` for exceptions and the whole report; `Arith.lean`
+for shared wide arithmetic; `Total.lean` and `Sound.lean` for top-level `check`
+theorems; `Std.lean` and `Scan.lean` for shared lemmas.
 
 ## When a rule changes
 
-A change to a route rule usually breaks one predicate theorem in `Route.lean` and nothing above
-it. Work from the bottom:
+A change to a route or stroke rule usually breaks one predicate theorem in
+`Route.lean` or `Stroke.lean` and nothing above it. Work from the bottom:
 
-1. `sh proofs/refresh.sh`, then build and read the first error only; later ones often follow
-   from it.
-2. If the meaning changed, change the `def` at the top of `Route.lean` first (and the spec and
-   RFC with it). The passes and `Sound.lean` use the definition by name and seldom move.
-3. A predicate theorem (`*_spec` of a `bool` function) is proved by taking the value of each call
-   with `returns`, then `cases` on the booleans. A new condition is one more `obtain` and one
-   more `cases`. `decide_spec`, `and_spec` and `or_spec` cover what `&&` and `||` translate
-   into; how the translation nests them changes with small rewrites, so do not rely on it.
-4. A pass is `scan_spec` (or `scan_carry_spec`) plus one turn. A new role or an added `continue`
-   changes the turn; a new loop needs its own `Appends` bound, and `check_routes_spec` adds it.
-5. A new rule needs its violation in `ViolatesRoute`, one more `trans` in `check_routes_spec`,
-   and a theorem in `Sound.lean` that goes in through `route_excused`.
+1. `cargo fmt`, then `scripts/proofs refresh`, then build and read the first
+   error only; later ones often follow from it.
+2. If the meaning changed, update the `def` at the top of the corresponding
+   proof module first (and the spec and RFC with it). The passes and
+   `Sound.lean` use the definition by name and seldom move.
+3. A predicate theorem (`*_spec` of a `bool` function) is proved by taking the
+   value of each call with `returns`, then `cases` on the booleans. `decide_spec`,
+   `and_spec`, and `or_spec` cover what `&&` and `||` translate into.
+4. A pass is `scan_spec` (or `scan_carry_spec`) plus one turn.
+5. Add or update the claim entry in `proofs/Calibrate.lean`, run
+   `scripts/proofs`, and commit `proofs/claims.json`.
 
-Names that are keywords in Lean (`to`, `only`) need another spelling in proofs; the kernel's own
-fields arrive quoted (`«from»`). A mutant that survives usually means its claim does not list
-the theorem it breaks.
-
-## Cost
-
-The first full run (10 claims, 20 mutants, 4 CPUs, 8 GB, one mutant job) took 25 min 49 s of wall
-time on a shared machine with a load average between about 30 and 100, and peaked at 1.64 GiB
-of container memory (`memory.peak`). Translation alone takes about 2 to 4 minutes under the
-same load. A mutant costs about 1 to 2 minutes, so the full run grows with the number of
-mutants; `scripts/proofs ship` re-runs only the changed ones.
+Names that are keywords in Lean (`to`, `only`) need another spelling in proofs;
+the kernel's own fields arrive quoted (`«from»`).
 
 ## Files
 
 | File | Role |
 |---|---|
-| `claims.toml` | What is proved: per Rust function, its theorems and the mutants that must break them; the gate command |
-| `claims.json` | Generated by `cargo tauten proofs`: one outcome per claim, with a fingerprint of the sources the gate saw. Commit it; it is the badge data, and `cargo tauten check` reads it |
-| `Extracted/` | The committed translation (`sh proofs/refresh.sh`); the gate refuses drift |
-| `Proofs.lean`, `Proofs/` | Your theorems |
-| `Audit.lean` | Axiom audit (only `propext`, `Classical.choice`, `Quot.sound`) and the list of total theorems |
-| `gate.py` | The gate, inside the image: tools, extract, drift, build, audit, mutants |
-| `run.sh`, `compose.yaml`, `container.sh` | Run the gate in the pinned image from the host |
-| `extract.sh`, `refresh.sh` | Translate a crate; regenerate `Extracted/` |
+| `Extracted/` | Committed Charon/Aeneas translation (`scripts/proofs refresh`); `gate.sh` refuses drift |
+| `Proofs.lean`, `Proofs/` | Lean 4 theorems over `Extracted` |
+| `Audit.lean` | Axiom audit (only `propext`, `Classical.choice`, `Quot.sound`) and total-theorem checks |
+| `Calibrate.lean` | Single-session in-Lean kernel calibration (`TautenMachine.Calibrate`) across all 29 claims |
+| `gate.sh` | Container gate run by `cargo-tauten proofs`: extract, drift check, `lake build`, `Calibrate.lean` |
+| `extract.sh`, `refresh.sh` | Translate `crates/tympan-kernel`; regenerate host-owned `proofs/Extracted/` |
+| `record.py` | Writes and offline-checks `proofs/claims.json` against SHA-256 input hashes |
+| `claims.json` | Committed proof record checked offline by `scripts/gate` |
+| `lakefile.toml`, `lake-manifest.json`, `lean-toolchain` | Pinned Lean 4.35 / Aeneas / `/opt/tauten-machine` / mathlib manifest |
 
 ## Workflow
 
-1. Pull the image (linux/amd64, about 20 GB):
-   `docker pull ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd`.
-2. `cargo fmt`, then `sh proofs/refresh.sh` and commit `proofs/Extracted/`.
-3. Write theorems in `Proofs/`, stated over the extracted definitions
-   (`tympan_kernel.<function>`). Import each file from `Proofs.lean`.
-4. Add a `[[claim]]` per function and a `[[mutant]]` per claim to
-   `claims.toml`. A mutant is a textual change to the Rust source (it must
-   match exactly once) that breaks at least one of the claim's theorems.
-5. Commit, then `cargo tauten proofs`. It gates a snapshot of `HEAD` (so
-   you can keep editing while it runs; uncommitted changes are refused,
-   `--live` gates the working tree instead) and prints one JSON line per
-   claim:
-   `{"crate": …, "function": …, "theorems": […], "mutants": […], "outcome": …}`
-   with `outcome` one of `proved`, `drift`, `build-failed`, `audit-failed`,
-   `mutant-survived`, `tool-missing`, and writes `claims.json`. Without
-   Docker or the image every claim is `tool-missing`; nothing passes
-   without the gate.
-
-## Drafting claim entries
-
-`cargo tauten proofs draft [--crate <package>] > claims.patch` prints a
-reviewable patch to `claims.toml` for new or changed functions: for each
-translated function with an audited theorem about it and a `[[mutant]]`
-inside it that no claim lists yet, a `[[claim]]` with those theorems (and
-those of its loops), the mutant, and `total`/`subsumes` only when the audit
-found exactly one premise-free total theorem about the function itself. It
-runs `[gate] try` with no mutant selected (extract, drift, build, audit),
-joins theorems to functions by the subject the audit prints (`SUBJECT`
-lines), never by a short name, and refuses with no patch on missing tools, a
-stale translation or an ambiguous association. It writes nothing and grants
-no proof credit:
-
-    cargo tauten proofs draft > /tmp/claims.patch
-    git apply --check /tmp/claims.patch   # then review it
-    git apply /tmp/claims.patch && git commit -am "Claim ..." && cargo tauten proofs
-
-Existing claims are only extended (new theorems whose premises they already
-assume, new mutants, a missing `total`); comments, other entries and
-`[[amend]]` stay as written, and a second draft is empty. Functions it
-skips, and suggestions that need review (a conflicting `total`, a theorem
-resting on a new assumption), are listed on stderr. A custom gate can pass
-`--inventory <file.json>` (`version: 1`, `functions`, `theorems`,
-`mutants`) instead; every reference is checked against the translation and
-the audit.
-
-## What a result means
-
-Three checks are easy to confuse; each answers a different question.
-
-- **Check-time subsumption is not a proof run.** `cargo tauten check` never
-  runs Lean. It reads the recorded `claims.json` and reports an N001/P003
-  finding as subsumed only when its function has a claim that is `proved`,
-  `total`, and fresh for the current source. Edit the function and the
-  finding comes back until the gate records again.
-- **A ship-level record reuses mutant kills.** `cargo tauten proofs --level
-  ship` runs extract, drift, build and audit on every claim, but re-runs
-  only the mutants whose recorded inputs changed; the other kills come from
-  the previous record, and stderr lists which mutants ran and which were
-  reused. `--level full` re-runs every mutant. The record does not say which
-  level produced it (#85); run full before a release you tag.
-- **Direct and dependent failures differ.** A mutant can break a theorem
-  directly (its own proof fails) or only through a lemma it uses (the
-  failed lemma becomes `sorryAx`). The gate reports both lists. A
-  `[[mutant]]` with `direct = [...]` must break exactly those declarations
-  directly. Without `direct`, any break of a listed claim counts.
-- **Compiling a fresh translation is not comparing it.** `cargo tauten
-  proofs extract` (and `check --extract`) translates the crates and
-  compiles the result in Lean, which catches untranslatable code quickly.
-  The gate's drift stage instead compares the fresh translation, byte for
-  byte, with the committed `Extracted/`. Only the full gate does both and
-  then builds the proofs.
-
-A claim's badge (`proved`, or `proved-under` named assumptions) and its
-outcome are separate fields. `proved-under` is conditional: it holds only
-where those assumptions hold.
-
-## What a ship-level run binds
-
-A recorded kill is reused only while all of its inputs are unchanged:
-
-- the extracted declarations its function reaches, followed across every
-  file under `Extracted/` (one file, Aeneas `-split-files` or a per-module
-  split are the same; a declaration kept in two files is bound to both
-  texts), the extracted instances, and every extracted declaration that a
-  bound proof file mentions. A bare name in a proof file (`val` for
-  `helpers.val`) counts only when its namespace is open in that file, and a
-  name after a `.` (`x.val`) counts for every declaration ending in it;
-  comments and strings count for nothing. A file the scanner cannot read
-  with confidence (notation, macros, `export`, `open ... renaming`,
-  interpolated strings) keeps the broad rule. The audit also prints what
-  each theorem's proof really uses (`USES` lines): a declaration it uses
-  that was not bound is reported, and the claim is re-calibrated on every
-  ship run until it is;
-- the Lean files declaring its theorems and the local files they import
-  (`import`, `public import`, `meta import`, `import all`);
-- the mutant's definition: its `[[mutant]]` entry, or its
-  `Mutant("name", ...)` call in `proofs/mutants.py` together with the rest
-  of that file (constants it uses, the runner), but not the other entries;
-- for a mutant whose kill requires that nothing else fails (a `direct`
-  set, or any mutant a custom gate defines), the files that import what the
-  mutant changed (the gate reports them as `changed`) and are built by the
-  mutant stage (`[gate] mutant_roots`), the changed files, and everything
-  these import: the import cone. Every Lean file when the cone cannot be
-  shown (no `changed` reported, an import that is neither a project file nor
-  a Lake package). A mutant that neither `claims.toml` nor `mutants.py`
-  defines is bound to the files under `[gate] mutants`, when set;
-- `proofs/lean-toolchain`, `proofs/lake-manifest.json`,
-  `proofs/lakefile.toml`, the Rust toolchain file and the `[gate]` table.
-
-It is never reused when binding is incomplete: a claim whose `lean` names no
-extracted declaration, a translation with nested namespaces, or a mutant
-whose definition is in neither place. Stderr names each such input.
-
-Not bound: the gate scripts (`gate.py`, `extract.sh`, `container.sh`,
-`run.sh`), the proofs image pin and `PROOFS_IMAGE`, and files
-`proofs/mutants.py` imports. After changing any of them, run
-`--level full` once.
-
-Each of these changes re-runs mutants once, though the proofs are the same:
-
-- **Upgrading tauten when its binding changes.** 0.2.1 adds inputs, so the
-  first ship run after upgrading is effectively full.
-- **Adding or changing `[gate] try`**, or any other `[gate]` key: commit it
-  before the first record you want to reuse, or budget one full run.
-- **A failed recording run** overwrites `claims.json`; restore the committed
-  one (`git checkout proofs/claims.json`) before retrying, or the next ship
-  run has nothing to reuse.
-
-## Iterating on one proof
-
-`cargo tauten proofs try --theorems <Lean name>…` (or `--mutants <name>…`)
-runs every stage but only the mutants of the claims that state those
-theorems, in parallel, and prints a `PARTIAL` line per affected claim. It
-never writes `claims.json` and is not a gate result; run the full
-`cargo tauten proofs` before you record.
-
-## When the tool is unavailable
-
-If the gate cannot start (no Docker daemon, no image), `cargo tauten proofs`
-prints `tool-missing` for every claim and exits 1, but leaves `claims.json`
-as it was: restore the tool and run the same command again.
-
-## Merging two branches
-
-When both branches changed proofs, `Extracted/` and `claims.json` conflict.
-Resolve and stage every human-authored conflict (sources, `claims.toml`,
-`Proofs/`), then run `cargo tauten proofs reconcile`. It checks the resolved
-`claims.toml` against both parents' `claims.json` (TAU-R002: neither side's
-theorems or mutants may be dropped, nor assumptions added, without an
-`[[amend]]`), regenerates the translation, and writes a `pending-merge`
-record: **pending, not proved**. It never stages or commits. Stage what it
-lists, commit the merge, then run `cargo tauten proofs --level ship` on the
-merge commit; only that gate replaces the pending record. Until then nothing
-is subsumed and `proofs export` refuses. Reconcile needs the translation
-declared in the workspace `Cargo.toml`:
-
-```toml
-[[workspace.metadata.tauten.generated]]
-name = "translation"
-command = ["sh", "proofs/refresh.sh"]
-outputs = ["proofs/Extracted"]
-```
-
-## Assumptions about the outside world
-
-A theorem about code that talks to the outside world (a filesystem, a
-clock, a hash function) usually needs a premise the code cannot prove. Do
-not make it a Lean `axiom`. Name it:
-
-1. Define it once in `proofs/assumptions.toml` (`id`, `statement`, `scope`,
-   `tested_by`).
-2. Tag the Lean proposition with the same ID and take it as a hypothesis:
-
-       @[tauten_assumption "FS.rename-atomic"]
-       def RenameAtomic (fs : FsModel) : Prop := ...
-
-       theorem publish_old_or_new (fs : FsModel) (h : RenameAtomic fs) : ...
-
-3. In the claim (`version = 2`), list it under `assumes` and name a
-   `witness`: a theorem with no such hypothesis whose conclusion is the
-   assumptions (a conjunction or an existential of them, for example of an
-   in-memory model). It shows they can hold together, so the theorems are
-   not vacuous. Optional `necessity` theorems show an assumption is needed.
-
-The audit derives which assumptions each theorem's hypotheses use; a claim
-whose `assumes` is not exactly that list, or whose witness does not
-establish it, is `audit-failed`. A claim with assumptions is recorded as
-`proved-under`, never `proved`, and never subsumes a finding. Adding an
-assumption to a recorded claim needs an `[[amend]]` entry (TAU-R002).
-
-## Subsuming arithmetic and indexing lints
-
-In a `kernel` crate, a claim may name a `total` theorem: one of the shape
-`∀ args, f args ⦃ r => … ⦄` with no hypotheses (the audit checks the shape).
-It states that `f` returns for every input without a panic, an overflow or
-an out-of-bounds access. With `subsumes = ["TAU-N001", "TAU-P003"]`,
-`cargo tauten check` then reports those findings inside `f` as
-"subsumed by proof <theorem>", not as errors, as long as `claims.json`
-records `proved` for the current source. Any edit to the crate or to
-`proofs/` makes the record stale and the findings come back until the gate
-is run again.
-
-## Writing kernel code that translates
-
-The translation decides what kernel code may look like: run
-`cargo tauten proofs extract [--crate <dir>]` (or `cargo tauten check
---extract`, rule TAU-K004). It runs only the tools and extract stages
-(about 25 seconds for a small crate, mostly container start-up; 34 seconds
-for tauten's own two proved crates) and reports the first error with its
-source location. A crate that translates only by calling library functions
-Aeneas models as axioms (iterator chains, for example) is reported too: the
-axiom audit would refuse every theorem over it.
-
-The kernel section of `AGENTS.tauten.md` (written by `cargo tauten init`)
-lists the known limits of the pinned toolchain; each is shown by a fixture
-that tauten re-checks whenever the pin moves. One limit is not a
-translation error and shows only in `lake build`: a parameter named like
-its module (`span` in module `span`) clashes in Lean; rename it.
+1. Pull the image:
+   `docker pull ghcr.io/tauten-dev/tauten-lean:v2.0.3`.
+2. `cargo fmt`, then `scripts/proofs refresh` and commit `proofs/Extracted/`.
+3. Write theorems in `Proofs/`, stated over `tympan_kernel.<function>`, and
+   import each module from `Proofs.lean`.
+4. Add or update the claim in `proofs/Calibrate.lean`.
+5. Run `scripts/proofs` to verify extraction, zero drift, full build, axiom
+   audit, and in-Lean calibration (`failures=0`), and write `proofs/claims.json`.
+6. Run `scripts/gate` (which runs `scripts/proofs check` offline) and commit.

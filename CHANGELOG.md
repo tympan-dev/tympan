@@ -24,9 +24,10 @@ on Linux x86_64 only.
 ### Changed
 
 - Migrated workspace static analysis and kernel proof verification from Tauten 0.12 to Tauten 2.0
-  (`v2.0.2`): compiler-backed MIR effect and crate-boundary lock (`tauten.v2.toml`), transitive
+  (`v2.0.3`): compiler-backed MIR effect and crate-boundary lock (`tauten.v2.toml`), transitive
   persisted ADT shape lock (`tauten-persisted.lock` for `Report` and `Plan`), zero-unsafe audit,
-  and single-session in-Lean kernel proof calibration (`proofs/Calibrate.lean`, `proofs/gate.sh`).
+  and single-session in-Lean kernel proof calibration (`proofs/Calibrate.lean`, `proofs/gate.sh`)
+  ([#420](https://github.com/tympan-dev/tympan/issues/420)).
 - Moved own-route mark clearance (`G009` / `X002`), snapped box/label merge detection (`X002`),
   and sequence stroke-against-box (`G006`) and arrow-endpoint (`G009`) checks into
   `tympan-kernel` with Lean proofs (`check_sound_own_marks`, `check_merged_total`/`sound`/`exact`,

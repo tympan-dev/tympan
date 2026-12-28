@@ -2,7 +2,7 @@
 # Tauten 2.0 compiler-backed MIR/HIR check (`tauten.v2.toml`).
 #
 # Uses a local tauten-v2 `cargo-tauten` (with `nightly-2026-09-17`) when on
-# PATH; otherwise runs the pinned `ghcr.io/tauten-dev/tauten-cli:v2.0.2`
+# PATH; otherwise runs the pinned `ghcr.io/tauten-dev/tauten-cli:v2.0.3`
 # container image against this checkout.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -18,7 +18,7 @@ if command -v "$tauten" >/dev/null 2>&1 && "$tauten" --help 2>&1 | grep -q "taut
         "$tauten" "$subcmd" --manifest-path "$root/Cargo.toml" "$@"
 fi
 
-image=${TYMPAN_TAUTEN_CLI_IMAGE:-ghcr.io/tauten-dev/tauten-cli:v2.0.2}
+image=${TYMPAN_TAUTEN_CLI_IMAGE:-ghcr.io/tauten-dev/tauten-cli:v2.0.3}
 mount_mode="ro"
 for arg in "$@"; do
     case "$arg" in

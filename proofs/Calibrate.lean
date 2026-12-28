@@ -5,7 +5,7 @@ import TautenMachine.Calibrate
 # In-Lean proof calibration (tauten 2.0)
 
 Single-session kernel-replayed calibration of all 29 proved `tympan-kernel`
-functions and their theorems via `TautenMachine.Calibrate` (`v2.0.2`).
+functions and their theorems via `TautenMachine.Calibrate` (`v2.0.3`).
 -/
 
 open Tauten.Calibrate

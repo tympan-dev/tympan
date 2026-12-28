@@ -2,73 +2,59 @@
 
 One page. A claim recorded as `proved` in `proofs/claims.json` means: Lean
 theorems, checked by Lean's kernel with only Lean's standard axioms, about
-the Charon/Aeneas translation of the claimed Rust function, with each
-listed mutant of the Rust source breaking at least one of them.
-Everything below is trusted, not proved.
+the Charon/Aeneas translation of the claimed Rust function, calibrated inside
+Lean's kernel (`TautenMachine.Calibrate`) so every theorem is non-vacuous and
+breaks under well-typed semantic perturbation. Everything below is trusted,
+not proved.
 
-## Toolchain (pinned; `ghcr.io/tauten-dev/proofs-toolchain:lean-4.35.0-aeneas-c5eb4a2-charon-8cae8fd`)
+## Toolchain (pinned; `ghcr.io/tauten-dev/tauten-lean:v2.0.3`)
 
 | Component | Pin | Trusted for |
 |---|---|---|
 | rustc / Charon | Charon `8cae8fd` on `nightly-2026-09-17` | Rust → LLBC: that the MIR it reads is what your compiler builds from the same source, and that LLBC keeps its meaning |
 | Aeneas and its Lean library | `nightly-2026.11.07-c5eb4a2` | LLBC → Lean: that the translation (`fail` for panics and overflow, `div` for divergence) models the Rust behaviour; that its models of `core`/`alloc` are right |
-| Lean 4 kernel | v4.35.0 | checking the proofs |
+| Lean 4 kernel | v4.35.0 | checking the proofs and replaying perturbations in `TautenMachine.Calibrate` |
+| `TautenMachine` | Prebuilt offline at `/opt/tauten-machine` (`v2.0.3`) | `Tauten.Total` total-theorem checks and `Tauten.Calibrate` in-Lean perturbation calibration |
 | mathlib | `lake-manifest.json` | lemmas used by the proofs |
 | Axioms | `propext`, `Classical.choice`, `Quot.sound` | nothing else; `Audit.lean` reads every theorem's transitive axiom closure |
 
 ## Shell steps (scripts, not proved)
 
-- `extract.sh`: copies the crate and its path dependencies into a shadow
-  workspace and runs Charon and Aeneas with `-abort-on-error`.
-- The drift check in `gate.py`: the theorems are about the current source
-  only because the committed `Extracted/` equals a fresh translation.
-- Mutants in `gate.py`: applied textually, re-translated and rebuilt; a
-  build error is attributed to a theorem by file position, plus theorems
-  that depend on a failed one (`sorryAx`). A miscounted mutant can only
-  report a survivor or a kill; it cannot prove anything.
-- `Audit.lean`'s total-shape check (`∀ args, f args ⦃ _ ⦄`, no hypotheses),
-  which decides whether a claim may subsume lint findings.
-- `Audit.lean`'s assumption derivation: the IDs tagged
-  `@[tauten_assumption]` that a theorem's hypotheses mention, unfolding
-  definitions of the `Proofs` library only, and the IDs a witness's
-  conclusion establishes (a tagged proposition, a conjunction or an
-  existential of them). A premise written without a tagged definition is
-  not seen; reviewers read the statements. The decision on the derived
-  lists is the proved `tauten_check_kernel::assumption::assumptions_ok`.
-- `gate.py --extract-only` (`cargo tauten proofs extract`): the first
-  located error is read from Charon's and Aeneas's output by pattern; an
-  unrecognised message is still a failure, only less precisely located.
-  `axiom` declarations in the fresh translation are reported as opaque
-  library functions.
-- `run.sh`, `compose.yaml`, `container.sh`: run the gate in the image on a
-  copy of the checkout.
-- `cargo tauten proofs`: reads the gate's `TAUTEN-PROOFS` lines, decides
-  one outcome per claim and records it with a fingerprint (change
-  detection, not tamper protection) of the crate and `proofs/`. Commit
-  `claims.json` and review changes to it like a baseline.
-- `cargo tauten proofs draft`: joins the translation's doc comments
-  (Rust item, source file), the audit's `SUBJECT`/`TOTAL`/`PREMISES` lines
-  and the `[[mutant]]` sites into a suggested patch. Tested, not proved,
-  and never evidence: the applied entries are judged by the gate like
-  hand-written ones.
-- `cargo tauten check`: finds the function around a finding by line span
-  (`syn`) and compares fingerprints before the proved tauten decision
-  subsumes a TAU-N001/TAU-P003 finding.
+- `proofs/extract.sh`: copies `crates/tympan-kernel` into a shadow workspace
+  and runs Charon and Aeneas with `-abort-on-error`.
+- The drift check in `proofs/gate.sh`: the theorems are about the current
+  source only because the committed `proofs/Extracted/` equals a fresh
+  translation.
+- `proofs/Audit.lean`: verifies every theorem declared in `Proofs` uses only
+  `[propext, Classical.choice, Quot.sound]`.
+- `proofs/Calibrate.lean`: runs `Tauten.Calibrate.runCalibration` over all 29
+  claimed functions in one Lean session, checking non-vacuity, anchoring to
+  `Extracted`, and replaying well-typed `Expr` perturbations through Lean's
+  kernel (`Environment.addDeclCore`).
+- `cargo-tauten proofs --script /workspace/proofs/gate.sh`: runs `gate.sh`
+  and verifies `CALIBRATE_SUMMARY ... failures=0` and exit status 0.
+- `proofs/record.py` (called by `scripts/proofs` and `scripts/gate`): hashes
+  every input file under `crates/tympan-kernel/`, `proofs/`, and
+  `rust-toolchain.toml` into `proofs/claims.json` (change detection, not
+  tamper protection) and refuses any stale or unproved record offline.
 
 ## Specific to Tympan
 
-- `[package.metadata.charon]` in `crates/tympan-kernel/Cargo.toml` leaves derived `Debug` impls,
-  and `PartialEq`/`Eq` of types holding an `Option`, out of the translation. The theorems say
-  nothing about them; no translated function calls them, or the translation would fail.
-- The theorems are about `geom` only. Their reading of a rectangle (`Mem`, `Within`, `Ordered`,
-  `InRange` in `Proofs/Geom.lean`) is the specification and is not itself proved right. Points
-  are integer sub-unit points.
-- `Proofs/Tauten*.lean` come from the tauten template and are audited with the rest.
+- `[package.metadata.charon]` in `crates/tympan-kernel/Cargo.toml` leaves
+  derived `Debug` impls, and `PartialEq`/`Eq` of types holding an `Option`,
+  out of the translation. The theorems say nothing about them; no translated
+  function calls them, or the translation would fail.
+- The specifications in `Proofs/` (`Geom.lean`, `Admit.lean`, `Check.lean`,
+  `Route.lean`, `Stroke.lean`, `Snap.lean`, `SnapMerged.lean`, `Fit.lean`,
+  `Tracks.lean`, `Print.lean`, `Exact*.lean`, `Sound.lean`) are human-read
+  specifications over integer sub-unit coordinates and are not themselves
+  proved right.
 
 ## Not covered at all
 
 Anything of the crate outside the claimed functions, and anything the
-theorems do not state: a total theorem shows that the function never
-panics, overflows or indexes out of bounds, not that its result is right
-unless its postcondition says so. A proof of code against its own
-specification does not show the specification is the right one.
+theorems do not state: a total theorem shows that the function never panics,
+overflows or indexes out of bounds, not that its result is right unless its
+postcondition says so. A proof of code against its own specification does not
+show the specification is the right one. See `docs/spec/kernel.md` for the
+full statement of record.

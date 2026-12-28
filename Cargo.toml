@@ -1,6 +1,6 @@
-# Tympan workspace. Crate map, tiers and dependency direction:
-# docs/rfcs/2026-12-23-architecture.md. Tiers (kernel/core/edge) are tauten's trust
-# boundary; layers are the declared order inside them (a crate may use earlier layers only).
+# Tympan workspace. Crate map, effect budgets, and stage-crate boundaries are enforced by
+# tauten 2.0 (`tauten.v2.toml` + `scripts/tauten-check`); see
+# docs/rfcs/2026-12-23-architecture.md.
 [workspace]
 resolver = "3"
 members = [
