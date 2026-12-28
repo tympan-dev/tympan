@@ -5,6 +5,8 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.7.0]
+
 ### Added
 
 - Reading rules `W028`–`W041` (`more-bends-than-needed`, `long-way-round`, `turns-away`,
