@@ -294,6 +294,20 @@ def BrokenAt (s : scene.Scene) (i j : Nat) (v : Subject) : Prop :=
         ((i = edge.first.val ∧ j = edge.«from».val ∧ ¬StartsAt s it.rect edge) ∨
           (i = lastOf edge ∧ j = edge.to.val ∧ ¬EndsAt s it.rect edge))))
 
+/-- Two rectangles touch or overlap: their gaps are at most zero on both axes. -/
+def Contact (a b : geom.Rect) : Prop :=
+  b.x0.val ≤ a.x1.val ∧ a.x0.val ≤ b.x1.val ∧ b.y0.val ≤ a.y1.val ∧ a.y0.val ≤ b.y1.val
+
+/-- G009, about mark `i` meeting a non-incident segment or another mark of its own edge. -/
+def MarkBrokenAt (s : scene.Scene) (i j : Nat) (v : Subject) : Prop :=
+  ∃ it edge other lo hi, s.items.val[i]? = some it ∧ s.items.val[j]? = some other ∧
+    it.role = .Mark ∧ edgeOf s it = some edge ∧ other.edge = it.edge ∧
+    StandsOn s i it edge lo hi ∧ v = (.RouteBroken, i, some j) ∧
+    Contact it.rect other.rect ∧
+    ((other.role = .Segment ∧ (j < hi - 1 ∨ lo + 1 < j)) ∨
+      (other.role = .Mark ∧ i < j ∧ ∃ lo2 hi2, StandsOn s j other edge lo2 hi2 ∧
+        ((hi < lo2 ∨ hi2 < lo) ∨ IsHead s it edge ∨ IsHead s other edge)))
+
 /-- G009: a mark that meets no segment of its edge. -/
 def Hanging (s : scene.Scene) (i : Nat) (v : Subject) : Prop :=
   ∃ it edge, s.items.val[i]? = some it ∧ it.role = .Mark ∧ edgeOf s it = some edge ∧
@@ -304,7 +318,7 @@ def Hanging (s : scene.Scene) (i : Nat) (v : Subject) : Prop :=
 /-- Everything the rules about routes forbid. -/
 def ViolatesRoute (s : scene.Scene) (v : Subject) : Prop :=
   (∃ i j, ThroughBox s i j v) ∨ (∃ i j, Overlapping s i j v) ∨ (∃ i j, OverLabel s i j v) ∨
-  (∃ i j, BrokenAt s i j v) ∨ (∃ i, Hanging s i v)
+  (∃ i j, BrokenAt s i j v) ∨ (∃ i, Hanging s i v) ∨ (∃ i j, MarkBrokenAt s i j v)
 
 /-! ## Shared predicates -/
 
@@ -432,6 +446,44 @@ theorem require_disjoint_spec (rule : scene.Rule) (i j : Usize) (a b : geom.Rect
     rw [hr]
     refine ⟨[_], rfl, by simp, fun v hv => ⟨_, List.mem_singleton_self _, ?_⟩⟩
     rw [hv.1]; exact ⟨rfl, rfl, rfl⟩
+
+theorem require_separated_spec (rule : scene.Rule) (i j : Usize) (a b : geom.Rect)
+    (ha : InRange a) (hb : InRange b)
+    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
+    route.require_separated rule i j a b out ⦃ r => Appends out.val r.val 1
+      (fun v => v = (rule, i.val, some j.val) ∧ Contact a b) ⦄ := by
+  unfold route.require_separated
+  apply WP.spec_bind (gap_x_exact a b ha hb)
+  intro gx hgx
+  split
+  swap
+  · refine (WP.spec_ok _).mpr (Appends.refl (fun _ h => ?_))
+    have : 0 < gx.val := by scalar_tac
+    unfold Contact at h; omega
+  apply WP.spec_bind (gap_y_exact a b ha hb)
+  intro gy hgy
+  split
+  swap
+  · refine (WP.spec_ok _).mpr (Appends.refl (fun _ h => ?_))
+    have : 0 < gy.val := by scalar_tac
+    unfold Contact at h; omega
+  apply WP.spec_bind (intersection_spec a b)
+  intro o _
+  apply WP.spec_bind (Pₘ := fun _ : I32 × I32 => True)
+  · cases o with
+    | none => simp [WP.spec_ok]
+    | some c =>
+      apply WP.spec_bind (width_spec c)
+      intro _ _
+      apply WP.spec_bind (height_spec c)
+      intro _ _
+      simp [WP.spec_ok]
+  rintro ⟨dx, dy⟩ _
+  apply WP.spec_mono (alloc.vec.Vec.push_spec _ _ (by omega))
+  intro r hr
+  rw [hr]
+  refine ⟨[_], rfl, by simp, fun v hv => ⟨_, List.mem_singleton_self _, ?_⟩⟩
+  rw [hv.1]; exact ⟨rfl, rfl, rfl⟩
 
 theorem axis_spec (r : geom.Rect) (h : InRange r) :
     route.axis r ⦃ o => (o = some .Across ↔ Across r) ∧ (o = some .Down ↔ Down r) ⦄ := by
@@ -2534,16 +2586,205 @@ theorem loose_mark_spec (s : scene.Scene) (i : Usize) (item : scene.Item)
         exact absurd (hb'.mpr met) (by assumption)
   · exact ⟨le_rfl, fun n _ h1 h2 => by omega⟩
 
+theorem outside_span_spec (j lo hi : Usize) (hlo : lo.val + 1 ≤ Usize.max) :
+    route.outside_span j lo hi ⦃ b => (b = true ↔ j.val < hi.val - 1 ∨ lo.val + 1 < j.val) ⦄ := by
+  unfold route.outside_span
+  simp only [lift, Std.bind_ok]
+  have hsub : (core.num.Usize.saturating_sub hi 1#usize).val = hi.val - 1 := by
+    rw [sat_sub_val]
+    have : (1#usize).val = 1 := by simp
+    omega
+  have hadd : (core.num.Usize.saturating_add lo 1#usize).val = lo.val + 1 := by
+    rw [sat_add_val]
+    have : (1#usize).val = 1 := by simp
+    omega
+  split
+  · simp only [WP.spec_ok, true_iff]
+    left; have : j.val < (core.num.Usize.saturating_sub hi 1#usize).val := by scalar_tac
+    omega
+  · simp only [WP.spec_ok, decide_eq_true_eq]
+    have hnot : ¬j.val < hi.val - 1 := by
+      have : (core.num.Usize.saturating_sub hi 1#usize).val ≤ j.val := by scalar_tac
+      omega
+    constructor
+    · intro h; right; have : (core.num.Usize.saturating_add lo 1#usize).val < j.val := by scalar_tac
+      omega
+    · rintro (h | h)
+      · exact absurd h hnot
+      · scalar_tac
+
+theorem spans_disjoint_spec (lo1 hi1 lo2 hi2 : Usize) :
+    route.spans_disjoint lo1 hi1 lo2 hi2 ⦃ b => (b = true ↔ hi1.val < lo2.val ∨ hi2.val < lo1.val) ⦄ := by
+  unfold route.spans_disjoint
+  split
+  · simp only [WP.spec_ok, true_iff]; left; scalar_tac
+  · simp only [WP.spec_ok, decide_eq_true_eq]
+    constructor
+    · intro h; right; scalar_tac
+    · rintro (h | h)
+      · exfalso; scalar_tac
+      · scalar_tac
+
+theorem marks_must_part_spec (s : scene.Scene) (first second : scene.Item) (edge : scene.Edge)
+    (g : GoodEdge s edge) (h1 : InRange first.rect) (h2 : InRange second.rect)
+    (lo1 hi1 lo2 hi2 : Usize) :
+    route.marks_must_part s first second edge (lo1, hi1) (lo2, hi2)
+      ⦃ b => (b = true ↔ (hi1.val < lo2.val ∨ hi2.val < lo1.val) ∨
+        IsHead s first edge ∨ IsHead s second edge) ⦄ := by
+  unfold route.marks_must_part
+  apply WP.spec_bind (spans_disjoint_spec lo1 hi1 lo2 hi2)
+  intro d hd
+  split
+  · simp only [WP.spec_ok, true_iff]; exact Or.inl (hd.mp (by assumption))
+  apply WP.spec_bind (is_head_spec s edge g first h1)
+  intro a ha
+  split
+  · simp only [WP.spec_ok, true_iff]; exact Or.inr (Or.inl (ha.mp (by assumption)))
+  apply WP.spec_mono (is_head_spec s edge g second h2)
+  intro c hc
+  constructor
+  · intro h; exact Or.inr (Or.inr (hc.mp h))
+  · rintro (h | h | h)
+    · exact absurd (hd.mpr h) (by assumption)
+    · exact absurd (ha.mpr h) (by assumption)
+    · exact hc.mpr h
+
+theorem stands_on_unique {s : scene.Scene} {i : Nat} {it : scene.Item} {edge : scene.Edge}
+    {lo1 hi1 lo2 hi2 : Nat} (h1 : StandsOn s i it edge lo1 hi1) (h2 : StandsOn s i it edge lo2 hi2) :
+    lo1 = lo2 ∧ hi1 = hi2 := by
+  rcases h1 with ⟨hs, rfl, rfl⟩ | ⟨hns, tl1, th1, hb1⟩
+  · rcases h2 with ⟨_, rfl, rfl⟩ | ⟨hns, _⟩
+    · exact ⟨rfl, rfl⟩
+    · exact absurd hs hns
+  · rcases h2 with ⟨hs, _⟩ | ⟨_, tl2, th2, hb2⟩
+    · exact absurd hs hns
+    · have a := hb1 lo2 tl2
+      have b := hb2 lo1 tl1
+      have c := hb1 hi2 th2
+      have d := hb2 hi1 th1
+      omega
+
+theorem mark_break_between_spec (s : scene.Scene) (w : WellFormed s) (i : Usize) (item : scene.Item)
+    (hit : s.items.val[i.val]? = some item) (hmark : item.role = .Mark) (edge : scene.Edge)
+    (hedge : edgeOf s item = some edge) (g : GoodEdge s edge) (lo hi : Usize)
+    (hstand : StandsOn s i.val item edge lo.val hi.val) (hlo : lo.val + 1 ≤ Usize.max)
+    (j : Usize) (other : scene.Item) (hother : s.items.val[j.val]? = some other)
+    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
+    route.mark_break_between s (i, item) edge (lo, hi) (j, other) out
+      ⦃ r => Appends out.val r.val 1 (MarkBrokenAt s i.val j.val) ⦄ := by
+  have ri := (w.items _ _ hit).rectInRange
+  have ro := (w.items _ _ hother).rectInRange
+  have open_ : ∀ v, MarkBrokenAt s i.val j.val v →
+      v = (.RouteBroken, i.val, some j.val) ∧ other.edge = item.edge ∧ Contact item.rect other.rect ∧
+      ((other.role = .Segment ∧ (j.val < hi.val - 1 ∨ lo.val + 1 < j.val)) ∨
+        (other.role = .Mark ∧ i.val < j.val ∧ ∃ lo2 hi2, StandsOn s j.val other edge lo2 hi2 ∧
+          ((hi.val < lo2 ∨ hi2 < lo.val) ∨ IsHead s item edge ∨ IsHead s other edge))) := by
+    rintro v ⟨it', e', o', lo', hi', h1, h2, _, h3, h4, h5, hv, hc, body⟩
+    cases hit.symm.trans h1
+    cases hother.symm.trans h2
+    cases hedge.symm.trans h3
+    obtain ⟨rfl, rfl⟩ := stands_on_unique hstand h5
+    exact ⟨hv, h4, hc, body⟩
+  have quiet : (∀ v, ¬MarkBrokenAt s i.val j.val v) →
+      (ok out : Result (alloc.vec.Vec scene.Finding))
+        ⦃ r => Appends out.val r.val 1 (MarkBrokenAt s i.val j.val) ⦄ :=
+    fun h => (WP.spec_ok _).mpr (Appends.refl h)
+  unfold route.mark_break_between
+  apply WP.spec_bind (same_index_iff other.edge item.edge)
+  intro b hb'
+  cases b with
+  | false =>
+    simp only [Bool.false_eq_true, ite_false]
+    exact quiet (fun v h => by have := hb'.mpr (open_ v h).2.1; cases this)
+  | true =>
+    simp only [ite_true]
+    cases hrole : other.role <;> dsimp only
+    case Box =>
+      refine quiet (fun v h => ?_)
+      rcases (open_ v h).2.2.2 with ⟨hr, _⟩ | ⟨hr, _⟩ <;> rw [hrole] at hr <;> cases hr
+    case Label =>
+      refine quiet (fun v h => ?_)
+      rcases (open_ v h).2.2.2 with ⟨hr, _⟩ | ⟨hr, _⟩ <;> rw [hrole] at hr <;> cases hr
+    case Segment =>
+      apply WP.spec_bind (outside_span_spec j lo hi hlo)
+      intro b1 hb1
+      split
+      · refine WP.spec_mono (require_separated_spec _ i j item.rect other.rect ri ro out room)
+          (fun r hr => hr.weaken le_rfl (fun v h => ⟨(open_ v h).1, (open_ v h).2.2.1⟩))
+      · refine quiet (fun v h => ?_)
+        rcases (open_ v h).2.2.2 with ⟨_, hspan⟩ | ⟨hr, _⟩
+        · exact absurd (hb1.mpr hspan) (by assumption)
+        · rw [hrole] at hr; cases hr
+    case Mark =>
+      split
+      swap
+      · refine quiet (fun v h => ?_)
+        rcases (open_ v h).2.2.2 with ⟨hr, _⟩ | ⟨_, hlt, _⟩
+        · rw [hrole] at hr; cases hr
+        · exfalso; scalar_tac
+      obtain ⟨o2, ho2, ho2'⟩ := returns (stands_on_spec s j other edge g)
+      simp only [ho2, Std.bind_ok]
+      cases o2 with
+      | none =>
+        refine quiet (fun v h => ?_)
+        rcases (open_ v h).2.2.2 with ⟨hr, _⟩ | ⟨_, _, lo2, hi2, hs2, _⟩
+        · rw [hrole] at hr; cases hr
+        · obtain ⟨_, _, e, _⟩ := (ho2' lo2 hi2).mp hs2; cases e
+      | some p =>
+        obtain ⟨lo2, hi2⟩ := p
+        dsimp only
+        have hs2 : StandsOn s j.val other edge lo2.val hi2.val :=
+          (ho2' lo2.val hi2.val).mpr ⟨lo2, hi2, rfl, rfl, rfl⟩
+        apply WP.spec_bind (marks_must_part_spec s item other edge g ri ro lo hi lo2 hi2)
+        intro b1 hb1
+        split
+        · refine WP.spec_mono (require_separated_spec _ i j item.rect other.rect ri ro out room)
+            (fun r hr => hr.weaken le_rfl (fun v h => ⟨(open_ v h).1, (open_ v h).2.2.1⟩))
+        · refine quiet (fun v h => ?_)
+          rcases (open_ v h).2.2.2 with ⟨hr, _⟩ | ⟨_, _, lo2', hi2', hs2', hpart⟩
+          · rw [hrole] at hr; cases hr
+          · obtain ⟨rfl, rfl⟩ := stands_on_unique hs2 hs2'
+            exact absurd (hb1.mpr hpart) (by assumption)
+
+theorem own_mark_breaks_spec (s : scene.Scene) (w : WellFormed s) (i : Usize) (item : scene.Item)
+    (hit : s.items.val[i.val]? = some item) (hmark : item.role = .Mark) (edge : scene.Edge)
+    (hedge : edgeOf s item = some edge) (g : GoodEdge s edge) (lo hi : Usize)
+    (hstand : StandsOn s i.val item edge lo.val hi.val) (hlo : lo.val + 1 ≤ Usize.max)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.items.val.length ≤ Usize.max) :
+    route.own_mark_breaks s i item edge (lo, hi) out
+      ⦃ r => Appends out.val r.val s.items.val.length (fun v => ∃ j, MarkBrokenAt s i.val j v) ⦄ := by
+  unfold route.own_mark_breaks route.own_mark_breaks_loop
+  refine WP.spec_mono (scan_spec (route.own_mark_breaks_loop.body s i item edge (lo, hi)) out 0#usize
+    s.items.val.length 1 (MarkBrokenAt s i.val) (by simp) (by simpa using room) ?_) ?_
+  · intro o j hj ho
+    unfold route.own_mark_breaks_loop.body
+    dsimp only
+    split
+    case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+    obtain ⟨other, hother, hlt, hmax, hget⟩ := item_at s j (by assumption)
+    simp only [hget, Std.bind_ok]
+    apply turn_tail _ _ _ _ _ _ hlt hmax
+    exact mark_break_between_spec s w i item hit hmark edge hedge g lo hi hstand hlo j other
+      hother o (ho hlt)
+  · intro r hr
+    refine hr.weaken (by simp) (fun v ⟨j, h⟩ => ?_)
+    have h' := h
+    obtain ⟨_, _, _, _, _, _, hj, _⟩ := h'
+    exact ⟨j, by simp, (List.getElem?_eq_some_iff.mp hj).1, h⟩
+
 theorem route_broken_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length * s.items.val.length ≤ Usize.max) :
     route.route_broken s out
       ⦃ r => Appends out.val r.val (s.items.val.length * s.items.val.length)
-        (fun v => (∃ i j, BrokenAt s i j v) ∨ ∃ i, Hanging s i v) ⦄ := by
+        (fun v => (∃ i j, BrokenAt s i j v) ∨ (∃ i, Hanging s i v) ∨
+          (∃ i j, MarkBrokenAt s i j v)) ⦄ := by
   unfold route.route_broken route.route_broken_loop
   refine WP.spec_mono (scan_spec (route.route_broken_loop.body s) out 0#usize
     s.items.val.length s.items.val.length
-    (fun i v => (∃ j, BrokenAt s i j v) ∨ Hanging s i v) (by simp) (by simpa using room) ?_) ?_
+    (fun i v => (∃ j, BrokenAt s i j v) ∨ Hanging s i v ∨ (∃ j, MarkBrokenAt s i j v))
+    (by simp) (by simpa using room) ?_) ?_
   · intro o i hi ho
     unfold route.route_broken_loop.body
     dsimp only
@@ -2555,13 +2796,17 @@ theorem route_broken_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarl
     have one : 1 ≤ s.items.val.length := by omega
     have none : (edgeOf s it = none ∨ (it.role ≠ .Segment ∧ it.role ≠ .Mark)) →
         (ok o : Result (alloc.vec.Vec scene.Finding)) ⦃ r => Appends o.val r.val
-          s.items.val.length (fun v => (∃ j, BrokenAt s i.val j v) ∨ Hanging s i.val v) ⦄ := by
+          s.items.val.length (fun v => (∃ j, BrokenAt s i.val j v) ∨ Hanging s i.val v ∨
+            (∃ j, MarkBrokenAt s i.val j v)) ⦄ := by
       intro h
       refine (WP.spec_ok _).mpr (Appends.refl (fun v hv => ?_))
-      rcases hv with ⟨_, x, e, _, hx, _, hr, he, _⟩ | ⟨x, e, hx, hr, he, _⟩ <;>
+      rcases hv with ⟨_, x, e, _, hx, _, hr, he, _⟩ | ⟨x, e, hx, hr, he, _⟩ |
+          ⟨_, x, e, _, _, _, hx, _, hr, he, _⟩ <;>
         cases hit.symm.trans hx <;> rcases h with h | h
       · rw [h] at he; cases he
       · exact h.1 hr
+      · rw [h] at he; cases he
+      · exact h.2 hr
       · rw [h] at he; cases he
       · exact h.2 hr
     obtain ⟨e, he, he'⟩ := returns (edge_of_spec s it)
@@ -2570,33 +2815,64 @@ theorem route_broken_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarl
     | none => exact none (Or.inl he'.symm)
     | some edge =>
       dsimp only
-      have run : edge.first.val + edge.count.val ≤ s.items.val.length := by
-        obtain ⟨n, _, h⟩ := Option.bind_eq_some_iff.mp he'.symm
-        exact (w.edges _ _ h).inItems
+      have g : GoodEdge s edge := good_edge s w it edge he'.symm
+      have run : edge.first.val + edge.count.val ≤ s.items.val.length := g.inItems
       cases hrole : it.role <;> dsimp only
       case Box => exact none (Or.inr (by simp [hrole]))
       case Label => exact none (Or.inr (by simp [hrole]))
       case Segment =>
         refine WP.spec_mono (breaks_of_spec s w hs i it hit hrole edge he'.symm o (ho hlt))
           (fun r hr => hr.weaken le_rfl (fun v hv => ?_))
-        rcases hv with h | ⟨x, _, hx, hm, _⟩
+        rcases hv with h | ⟨x, _, hx, hm, _⟩ | ⟨_, x, _, _, _, _, hx, _, hm, _⟩
         · exact h
+        · cases hit.symm.trans hx; rw [hrole] at hm; cases hm
         · cases hit.symm.trans hx; rw [hrole] at hm; cases hm
       case Mark =>
-        refine WP.spec_mono (loose_mark_spec s i it hit hrole edge he'.symm run o
-          (by have := ho hlt; omega)) (fun r hr => hr.weaken one (fun v hv => ?_))
-        rcases hv with ⟨_, x, _, _, hx, _, hm, _⟩ | h
-        · cases hit.symm.trans hx; rw [hrole] at hm; cases hm
-        · exact h
+        obtain ⟨o2, ho2, ho2'⟩ := returns (stands_on_spec s i it edge g)
+        simp only [ho2, Std.bind_ok]
+        cases o2 with
+        | none =>
+          refine WP.spec_mono (loose_mark_spec s i it hit hrole edge he'.symm run o
+            (by have := ho hlt; omega)) (fun r hr => hr.weaken one (fun v hv => ?_))
+          rcases hv with ⟨_, x, _, _, hx, _, hm, _⟩ | h | ⟨_, x, e', _, lo', hi', hx, _, _, he2, _, hst, _⟩
+          · cases hit.symm.trans hx; rw [hrole] at hm; cases hm
+          · exact h
+          · cases hit.symm.trans hx
+            cases he'.symm.symm.trans he2
+            obtain ⟨_, _, eq, _⟩ := (ho2' lo' hi').mp hst; cases eq
+        | some p =>
+          obtain ⟨lo, hi⟩ := p
+          dsimp only
+          have hst : StandsOn s i.val it edge lo.val hi.val :=
+            (ho2' lo.val hi.val).mpr ⟨lo, hi, rfl, rfl, rfl⟩
+          have hlo : lo.val + 1 ≤ Usize.max := by
+            rcases hst with ⟨hs', _⟩ | ⟨_, tl, _⟩
+            · rw [hrole] at hs'; cases hs'
+            · have : lo.val < edge.first.val + edge.count.val := tl.2.1
+              omega
+          refine WP.spec_mono (own_mark_breaks_spec s w i it hit hrole edge he'.symm g lo hi hst hlo
+            o (ho hlt)) (fun r hr => hr.weaken le_rfl (fun v hv => ?_))
+          rcases hv with ⟨_, x, _, _, hx, _, hm, _⟩ | ⟨x, e', hx, _, he2, _, hfree⟩ | h
+          · cases hit.symm.trans hx; rw [hrole] at hm; cases hm
+          · cases hit.symm.trans hx
+            cases he'.symm.symm.trans he2
+            rcases hst with ⟨hs', _⟩ | ⟨_, tl, _⟩
+            · rw [hrole] at hs'; cases hs'
+            · obtain ⟨seg, hseg, hmeet⟩ := tl.2.2
+              exact absurd hmeet (hfree lo.val seg tl.1 tl.2.1 hseg)
+          · exact h
   · intro r hr
     refine hr.weaken (by simp) (fun v hv => ?_)
-    rcases hv with ⟨i, j, h⟩ | ⟨i, h⟩
+    rcases hv with ⟨i, j, h⟩ | ⟨i, h⟩ | ⟨i, j, h⟩
     · have h' := h
       obtain ⟨_, _, _, hi, _⟩ := h'
       exact ⟨i, by simp, (List.getElem?_eq_some_iff.mp hi).1, Or.inl ⟨j, h⟩⟩
     · have h' := h
       obtain ⟨_, _, hi, _⟩ := h'
-      exact ⟨i, by simp, (List.getElem?_eq_some_iff.mp hi).1, Or.inr h⟩
+      exact ⟨i, by simp, (List.getElem?_eq_some_iff.mp hi).1, Or.inr (Or.inl h)⟩
+    · have h' := h
+      obtain ⟨_, _, _, _, _, hi, _⟩ := h'
+      exact ⟨i, by simp, (List.getElem?_eq_some_iff.mp hi).1, Or.inr (Or.inr ⟨j, h⟩)⟩
 
 /-! ## All of them -/
 
@@ -2621,11 +2897,12 @@ theorem check_routes_spec (a : scene.Admitted) (w : WellFormed a.scene)
   apply WP.spec_mono (route_broken_spec a.scene w hs o3 (by omega))
   intro r a4
   refine (((a1.trans a2).trans a3).trans a4).weaken (by omega) (fun v h => ?_)
-  rcases h with h | h | h | h | h
+  rcases h with h | h | h | h | h | h
   · exact Or.inl (Or.inl (Or.inl h))
   · exact Or.inl (Or.inl (Or.inr h))
   · exact Or.inl (Or.inr h)
   · exact Or.inr (Or.inl h)
-  · exact Or.inr (Or.inr h)
+  · exact Or.inr (Or.inr (Or.inl h))
+  · exact Or.inr (Or.inr (Or.inr h))
 
 end Tympan.Kernel

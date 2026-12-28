@@ -190,3 +190,61 @@ fn a_rectangle_is_snapped_edge_by_edge_and_never_inverted() {
         (4, 4, 4, 4)
     );
 }
+
+#[test]
+fn check_merged_finds_foreign_merges_and_respects_ancestors_and_allows() {
+    use tympan_kernel::{Allow, Item, Role, Rule, Scene, admit, check_merged};
+
+    let rect = |x0, y0, x1, y1| Rect { x0, y0, x1, y1 };
+    let item = |role, at, parent| Item {
+        role,
+        rect: at,
+        slot: at,
+        parent,
+        edge: None,
+    };
+    let make = |second_x0: i32, allows: Vec<Allow>| {
+        admit(Scene {
+            canvas: rect(0, 0, 200, 200),
+            clearance: 0,
+            items: vec![
+                item(Role::Box, rect(0, 0, 100, 100), None),
+                item(Role::Box, rect(10, 10, 40, 40), Some(0)),
+                item(Role::Box, rect(second_x0, 10, 80, 40), Some(0)),
+                item(Role::Label, rect(10, 50, 40, 60), Some(0)),
+                item(Role::Label, rect(40, 50, 70, 60), Some(0)),
+            ],
+            edges: Vec::new(),
+            allows,
+            strokes: Vec::new(),
+            groups: Vec::new(),
+        })
+        .expect("admitted")
+    };
+    let before = make(42, Vec::new());
+    let on_grid = make(40, Vec::new());
+    // Boxes 1 & 2 merged from gap 2 to 0; labels 3 & 4 are flush; parent 0 is an ancestor.
+    assert_eq!(check_merged(&before, &on_grid), [(1, 2), (3, 4)]);
+    // Excusing (2, 1) in reverse order suppresses (1, 2).
+    let excused = make(
+        42,
+        vec![Allow {
+            rule: Rule::BoxOverlap,
+            a: 2,
+            b: Some(1),
+        }],
+    );
+    assert_eq!(check_merged(&excused, &on_grid), [(3, 4)]);
+    // Different item counts return empty.
+    let shorter = admit(Scene {
+        canvas: rect(0, 0, 200, 200),
+        clearance: 0,
+        items: vec![item(Role::Box, rect(0, 0, 100, 100), None)],
+        edges: Vec::new(),
+        allows: Vec::new(),
+        strokes: Vec::new(),
+        groups: Vec::new(),
+    })
+    .expect("admitted");
+    assert_eq!(check_merged(&before, &shorter), []);
+}

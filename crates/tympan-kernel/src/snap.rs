@@ -8,8 +8,12 @@
 //! Results that do not fit `i32` saturate. For an admitted coordinate that takes a canvas
 //! narrower than 32 pixels' worth of sub-units (`W` under `P / 16`), which no figure has.
 
+use alloc::vec::Vec;
+
 use crate::SCALE_LIMIT;
-use crate::geom::Rect;
+use crate::check::is_ancestor;
+use crate::geom::{self, Rect};
+use crate::scene::{Admitted, Allow, Item, Role, Scene, same_index};
 
 /// `P` device pixels across a canvas `W` sub-units wide, both positive.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -125,4 +129,92 @@ pub(crate) fn times(a: i64, b: i64) -> i64 {
         return product;
     }
     0
+}
+
+/// Pairs of foreign boxes or labels that were parted (or both labels) in `before` and touch or
+/// overlap in `on_grid`, unless an exception of `before` names the pair. Empty when the two
+/// scenes differ in item count.
+#[must_use]
+pub fn check_merged(before: &Admitted, on_grid: &Admitted) -> Vec<(usize, usize)> {
+    let was = before.scene();
+    let now = on_grid.scene();
+    let mut pairs: Vec<(usize, usize)> = Vec::new();
+    if was.items.len() != now.items.len() {
+        return pairs;
+    }
+    let mut i: usize = 0;
+    while i < was.items.len() {
+        if let Some(a) = was.items.get(i)
+            && let Some(sa) = now.items.get(i)
+        {
+            merged_after(was, now, i, *a, *sa, &mut pairs);
+        }
+        i = i.saturating_add(1);
+    }
+    pairs
+}
+
+fn merged_after(
+    was: &Scene,
+    now: &Scene,
+    i: usize,
+    a: Item,
+    sa: Item,
+    out: &mut Vec<(usize, usize)>,
+) {
+    let mut j = i.saturating_add(1);
+    while j < was.items.len() {
+        if let Some(b) = was.items.get(j)
+            && let Some(sb) = now.items.get(j)
+            && was_apart(a, *b)
+            && now_merged(sa, *sb)
+            && must_part(was, i, a, j, *b)
+            && !pair_excused(was, i, j)
+        {
+            out.push((i, j));
+        }
+        j = j.saturating_add(1);
+    }
+}
+
+fn was_apart(a: Item, b: Item) -> bool {
+    if geom::gap_x(a.rect, b.rect) > 0 || geom::gap_y(a.rect, b.rect) > 0 {
+        true
+    } else {
+        a.role == Role::Label && b.role == Role::Label
+    }
+}
+
+fn now_merged(a: Item, b: Item) -> bool {
+    geom::gap_x(a.rect, b.rect) <= 0 && geom::gap_y(a.rect, b.rect) <= 0
+}
+
+fn must_part(whole: &Scene, i: usize, a: Item, j: usize, b: Item) -> bool {
+    match (a.role, b.role) {
+        (Role::Box, Role::Box) | (Role::Box, Role::Label) => !is_ancestor(whole, i, j),
+        (Role::Label, Role::Box) => !is_ancestor(whole, j, i),
+        (Role::Label, Role::Label) => true,
+        (Role::Segment | Role::Mark, _) | (_, Role::Segment | Role::Mark) => false,
+    }
+}
+
+fn pair_excused(whole: &Scene, i: usize, j: usize) -> bool {
+    let mut k: usize = 0;
+    while k < whole.allows.len() {
+        if let Some(allow) = whole.allows.get(k)
+            && names_pair(*allow, i, j)
+        {
+            return true;
+        }
+        k = k.saturating_add(1);
+    }
+    false
+}
+
+fn names_pair(allow: Allow, i: usize, j: usize) -> bool {
+    if allow.a == i && same_index(allow.b, Some(j)) {
+        true
+    } else {
+        allow.a == j && same_index(allow.b, Some(i))
+    }
 }

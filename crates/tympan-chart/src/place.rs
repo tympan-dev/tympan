@@ -1899,6 +1899,7 @@ fn finished(sheet: Sheet<'_>, canvas: Rect, kit: &Kit) -> Result<Placed, Vec<Dia
         edges: Vec::new(),
         allows: Vec::new(),
         strokes: stroke::of_scene(&drawing),
+        groups: Vec::new(),
     };
     Placed::new(scene, sheet.table, drawing).map_err(|error| {
         vec![Diagnostic::new(

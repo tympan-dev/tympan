@@ -1100,6 +1100,7 @@ fn placed(
         edges,
         allows: Vec::new(),
         strokes: stroke::of_scene(&drawing),
+        groups: Vec::new(),
     };
     let axis = scale.ticks.iter().map(|t| t.label.clone()).collect();
     Placed::new(scene, sheet.table, drawing)

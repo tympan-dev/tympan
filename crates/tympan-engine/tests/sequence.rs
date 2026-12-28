@@ -41,6 +41,11 @@ fn messages_replies_and_loops_are_placed_checked_and_drawn() {
     assert!(outcome.report.ok(), "{:?}", said(&outcome));
     assert!(outcome.artifact.is_some());
     assert!(said(&outcome).is_empty());
+    let json = String::from_utf8(tympan_engine::report::encode(&outcome.report)).expect("UTF-8");
+    assert!(
+        json.contains("\"tested_only\": []"),
+        "expected empty sequence.tested_only in report:\n{json}"
+    );
 }
 
 #[test]

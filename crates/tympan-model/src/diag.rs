@@ -286,6 +286,8 @@ impl Code {
             Rule::StrokeOutsideCanvas => Code::G001,
             Rule::StrokeOutsideParent => Code::G002,
             Rule::LabelOnStroke => Code::G013,
+            Rule::StrokeThroughBox => Code::G006,
+            Rule::StrokeBroken => Code::G009,
             Rule::UnusedAllow => Code::A001,
         }
     }

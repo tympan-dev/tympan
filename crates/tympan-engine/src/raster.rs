@@ -12,8 +12,8 @@ use tympan_export::{
     ExportError, PngOptions, Step, gif, gif_frames, per_metre, png_at, png_bare, size, snapped,
     snapped_scene,
 };
-use tympan_kernel::geom::{gap_x, gap_y, intersects};
-use tympan_kernel::{Finding, Item, Role, Rule, Scene, admit, check};
+use tympan_kernel::geom::intersects;
+use tympan_kernel::{Finding, Rule, Scene, admit, check, check_merged};
 use tympan_model::diag::{Code, Diagnostic, Severity, Size, Units};
 use tympan_model::drawing::{Drawing, OpKind};
 use tympan_model::figure::Figure;
@@ -228,8 +228,6 @@ enum Problem {
     Merged(usize, usize),
     /// Something painted across the round corner of a box.
     Corner(usize, usize),
-    /// An arrowhead that comes to cover a bend or a leg of its own line.
-    Head(usize),
     /// A box's symbol that comes onto its border or a caption.
     Symbol(usize),
 }
@@ -247,31 +245,39 @@ fn attempt(
         scene.allows = allows::resolve(figure, placed.items(), &check(&admitted)).allows;
     }
     let on_grid = grid_scene(&scene, placed, &drawing, pixels)?;
-    let mut problems: Vec<Problem> = merged(&scene, &on_grid)
+    let symbols = meets::symbols(&scene, placed.drawing(), &drawing, &on_grid);
+    let corners = meets::corners(&scene, &drawing);
+    let Ok(before) = admit(scene.clone()) else {
+        return Err(ExportError::TooSmall);
+    };
+    let Ok(admitted) = admit(on_grid.clone()) else {
+        return Err(ExportError::TooSmall);
+    };
+    let mut problems: Vec<Problem> = check_merged(&before, &admitted)
         .into_iter()
+        .filter(|&(a, b)| {
+            on_grid
+                .items
+                .get(a)
+                .zip(on_grid.items.get(b))
+                .is_none_or(|(p, q)| !intersects(p.rect, q.rect))
+        })
         .map(|(a, b)| Problem::Merged(a, b))
         .collect();
-    let heads = meets::heads(placed.drawing(), &scene, &on_grid);
-    problems.extend(heads.into_iter().map(Problem::Head));
-    let symbols = meets::symbols(&scene, placed.drawing(), &drawing, &on_grid);
     problems.extend(symbols.iter().copied().map(Problem::Symbol));
-    let corners = meets::corners(&scene, &drawing);
     problems.extend(corners.into_iter().map(|(a, b)| Problem::Corner(a, b)));
-    match admit(on_grid) {
-        Ok(admitted) => problems.extend(
-            check(&admitted)
-                .into_iter()
-                // An exception that snapping leaves nothing to excuse hides nothing new.
-                .filter(|f| f.rule != Rule::UnusedAllow)
-                // A symbol over its border is said once, as a symbol.
-                .filter(|f| {
-                    let held = matches!(f.rule, Rule::OutsideParent | Rule::LabelOverflow);
-                    !(held && symbols.contains(&f.a))
-                })
-                .map(Problem::Finding),
-        ),
-        Err(_) => return Err(ExportError::TooSmall),
-    }
+    problems.extend(
+        check(&admitted)
+            .into_iter()
+            // An exception that snapping leaves nothing to excuse hides nothing new.
+            .filter(|f| f.rule != Rule::UnusedAllow)
+            // A symbol over its border is said once, as a symbol.
+            .filter(|f| {
+                let held = matches!(f.rule, Rule::OutsideParent | Rule::LabelOverflow);
+                !(held && symbols.contains(&f.a))
+            })
+            .map(Problem::Finding),
+    );
     Ok((drawing, problems))
 }
 
@@ -304,62 +310,6 @@ fn grid_scene(
         };
     }
     Ok(on_grid)
-}
-
-/// The pairs of items that are apart in `scene` and touch in `on_grid`.
-fn merged(scene: &Scene, on_grid: &Scene) -> Vec<(usize, usize)> {
-    let mut pairs = Vec::new();
-    for (i, (a, snapped_a)) in scene.items.iter().zip(&on_grid.items).enumerate() {
-        for (j, (b, snapped_b)) in scene
-            .items
-            .iter()
-            .zip(&on_grid.items)
-            .enumerate()
-            .skip(i.saturating_add(1))
-        {
-            // Two texts that touch are never what was meant, whether or not they were apart.
-            let apart = gap_x(a.rect, b.rect) > 0
-                || gap_y(a.rect, b.rect) > 0
-                || (a.role == Role::Label && b.role == Role::Label);
-            let (p, q) = (snapped_a.rect, snapped_b.rect);
-            let touching = gap_x(p, q) <= 0 && gap_y(p, q) <= 0 && !intersects(p, q);
-            if apart && touching && must_part(scene, (i, a), (j, b)) && !excused(scene, i, j) {
-                pairs.push((i, j));
-            }
-        }
-    }
-    pairs
-}
-
-fn excused(scene: &Scene, i: usize, j: usize) -> bool {
-    scene
-        .allows
-        .iter()
-        .any(|allow| (allow.a, allow.b) == (i, Some(j)) || (allow.a, allow.b) == (j, Some(i)))
-}
-
-fn ancestor(scene: &Scene, a: usize, of: usize) -> bool {
-    let mut next = scene.items.get(of).and_then(|item| item.parent);
-    while let Some(p) = next {
-        if p == a {
-            return true;
-        }
-        next = scene.items.get(p).and_then(|item| item.parent);
-    }
-    false
-}
-
-/// Whether two items are boxes or labels that may not meet. Pairs with a line in them are left to
-/// the checker: on the grid one unit is one pixel, so G006, G007 and G008 report a route that
-/// comes to touch anything. Its box and label rules only report what overlaps, or what comes
-/// within a clearance that may round to nothing.
-fn must_part(scene: &Scene, (i, a): (usize, &Item), (j, b): (usize, &Item)) -> bool {
-    match (a.role, b.role) {
-        (Role::Box, Role::Box) | (Role::Box, Role::Label) => !ancestor(scene, i, j),
-        (Role::Label, Role::Box) => !ancestor(scene, j, i),
-        (Role::Label, Role::Label) => true,
-        (Role::Segment | Role::Mark, _) | (_, Role::Segment | Role::Mark) => false,
-    }
 }
 
 /// X001 or X002 for a size that cannot be exported at all.
@@ -463,7 +413,7 @@ fn findings(
     for problem in problems {
         let (a, b, what, amounts) = match *problem {
             Problem::Merged(a, b) | Problem::Corner(a, b) => (a, Some(b), None, None),
-            Problem::Head(a) | Problem::Symbol(a) => (a, None, None, None),
+            Problem::Symbol(a) => (a, None, None, None),
             Problem::Finding(f) => (f.a, f.b, Some(f.rule), Some((f.dx, f.dy))),
         };
         let items = placed.items();
@@ -475,13 +425,24 @@ fn findings(
         let first = name(a);
         let second = b.map_or_else(String::new, name);
         let happens = match (problem, what) {
-            (Problem::Head(_), _) => format!("puts {first} onto a bend of its own line"),
             (Problem::Symbol(n), _) => format!(
                 "brings the symbol of {} onto its border or its text",
                 name(*n)
             ),
             (Problem::Corner(..), _) => {
                 format!("draws {first} across the round corner of {second}")
+            }
+            (_, Some(Rule::RouteBroken))
+                if b.is_some() && matches!(items.get(a), Some(ItemRef::EdgeMark(_))) =>
+            {
+                format!("makes a G009 finding: puts {first} onto a bend of its own line")
+            }
+            (_, Some(Rule::RouteBroken))
+                if b.is_some_and(|other| {
+                    matches!(items.get(other), Some(ItemRef::EdgeMark(_)))
+                }) =>
+            {
+                format!("makes a G009 finding: puts {second} onto a bend of its own line")
             }
             (_, Some(rule)) => format!(
                 "makes a {} finding: {}",
@@ -509,8 +470,10 @@ fn findings(
         let mut diagnostic = Diagnostic::new(Code::X002, message);
         // A stroke rule's group is not an item, nor is what such a rule names first.
         let named_items = match what {
-            Some(Rule::LabelOnStroke) => [Some(a), None],
-            Some(Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent) => [None, None],
+            Some(Rule::LabelOnStroke | Rule::StrokeThroughBox) => [Some(a), None],
+            Some(Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent | Rule::StrokeBroken) => {
+                [None, None]
+            }
             Some(
                 Rule::OutsideCanvas
                 | Rule::OutsideParent
@@ -561,6 +524,8 @@ fn happened(rule: Rule, a: &str, b: &str, of: &str) -> String {
         Rule::StrokeOutsideCanvas => format!("a line of the {of} reaches outside the canvas"),
         Rule::StrokeOutsideParent => format!("a line of the {of} leaves it"),
         Rule::LabelOnStroke => format!("{a} meets a line of the {of}"),
+        Rule::StrokeThroughBox => format!("a line of the {of} goes through {a}"),
+        Rule::StrokeBroken => format!("a line of the {of} does not reach its ends"),
         Rule::UnusedAllow => format!("an exception about {a} excuses nothing"),
     }
 }
@@ -663,7 +628,7 @@ fn internal(figure: &Figure, message: String) -> Diagnostic {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tympan_kernel::Rect;
+    use tympan_kernel::{Item, Rect, Role};
     use tympan_model::drawing::{Op, OpKind};
     use tympan_model::geom::{PathCommand, Point};
     use tympan_model::kit::{Rgb8, Shape};
@@ -895,17 +860,69 @@ most = [10, 20, 20, 20, 20]
                     item(Role::Box, 0, 10),
                     item(Role::Box, second, 30),
                     item(Role::Label, 30, 40),
-                    item(Role::Mark, 40, 50),
+                    Item {
+                        role: Role::Segment,
+                        rect: Rect {
+                            x0: 10,
+                            y0: 4,
+                            x1: 30,
+                            y1: 6,
+                        },
+                        slot: Rect {
+                            x0: 10,
+                            y0: 4,
+                            x1: 30,
+                            y1: 6,
+                        },
+                        parent: None,
+                        edge: Some(0),
+                    },
+                    Item {
+                        role: Role::Mark,
+                        rect: Rect {
+                            x0: 40,
+                            y0: 0,
+                            x1: 50,
+                            y1: 10,
+                        },
+                        slot: Rect {
+                            x0: 40,
+                            y0: 0,
+                            x1: 50,
+                            y1: 10,
+                        },
+                        parent: None,
+                        edge: Some(0),
+                    },
                 ],
-                edges: Vec::new(),
+                edges: vec![tympan_kernel::Edge {
+                    from: 0,
+                    to: 1,
+                    first: 3,
+                    count: 1,
+                    trunk: None,
+                }],
                 allows: Vec::new(),
                 strokes: Vec::new(),
+                groups: Vec::new(),
             }
         };
         // Apart before, and on the grid flush.
-        assert_eq!(merged(&scene(11), &scene(10)), [(0, 1)]);
+        assert_eq!(
+            check_merged(
+                &admit(scene(11)).expect("admitted"),
+                &admit(scene(10)).expect("admitted")
+            ),
+            [(0, 1)]
+        );
         // Flush before is nothing new.
-        assert_eq!(merged(&scene(10), &scene(10)), []);
+        assert_eq!(
+            check_merged(
+                &admit(scene(10)).expect("admitted"),
+                &admit(scene(10)).expect("admitted")
+            ),
+            []
+        );
     }
 
     /// A symbol against words is found whether or not the two were apart before, and so are
@@ -932,12 +949,14 @@ most = [10, 20, 20, 20, 20]
             edges: Vec::new(),
             allows: Vec::new(),
             strokes: Vec::new(),
+            groups: Vec::new(),
         };
         let texts = scene(vec![
             item(Role::Label, rect(0, 10), None),
             item(Role::Label, rect(10, 20), None),
         ]);
-        assert_eq!(merged(&texts, &texts), [(0, 1)]);
+        let admitted_texts = admit(texts).expect("admitted");
+        assert_eq!(check_merged(&admitted_texts, &admitted_texts), [(0, 1)]);
 
         // A box, its words from 10, and a symbol it paints that ends where they begin.
         let boxed = scene(vec![
@@ -986,6 +1005,7 @@ most = [10, 20, 20, 20, 20]
             edges: Vec::new(),
             allows: Vec::new(),
             strokes: Vec::new(),
+            groups: Vec::new(),
         };
         let found = |inner: Rect, radius: i32| {
             let op = |item, rect, radius| Op {
@@ -1042,6 +1062,7 @@ most = [10, 20, 20, 20, 20]
             edges: Vec::new(),
             allows: Vec::new(),
             strokes: Vec::new(),
+            groups: Vec::new(),
         };
         let black = Rgb8 { r: 0, g: 0, b: 0 };
         let found = |kind: OpKind| {

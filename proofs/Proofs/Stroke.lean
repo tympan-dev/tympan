@@ -65,6 +65,52 @@ def OnLabel (s : scene.Scene) (i : Nat) (v : Subject) : Prop :=
     it.role = .Label ∧ s.strokes.val[k]? = some st ∧ Comes st (roomOf it) ∧
     v = (.LabelOnStroke, i, some st.group.val)
 
+/-- Group `group` is listed in `s.groups` as a non-`PassBox` group (`Line` or `Arrow`). -/
+def BlocksBoxes (s : scene.Scene) (group : Nat) : Prop :=
+  ∃ (k : Nat) (entry : scene.StrokeGroup), s.groups.val[k]? = some entry ∧
+    entry.group.val = group ∧ entry.kind ≠ .PassBox
+
+/-- Box `box_index` is the stroke's `parent` or an ancestor of it. -/
+def HoldsStroke (s : scene.Scene) (box_index : Nat) (parent : Option Usize) : Prop :=
+  ∃ p : Usize, parent = some p ∧ (box_index = p.val ∨ Anc s box_index p.val)
+
+/-- A stroke of a non-`PassBox` group within `INK_GAP` of foreign box `i`. -/
+def OnBox (s : scene.Scene) (i : Nat) (v : Subject) : Prop :=
+  ∃ (it : scene.Item) (k : Nat) (st : scene.Stroke), s.items.val[i]? = some it ∧
+    it.role = .Box ∧ s.strokes.val[k]? = some st ∧ BlocksBoxes s st.group.val ∧
+    ¬HoldsStroke s i st.parent ∧ Comes st it.rect ∧
+    v = (.StrokeThroughBox, i, some st.group.val)
+
+/-- Whether the endpoint square around `p` of half-width `half` touches or overlaps the ink box
+of some stroke belonging to `target`. -/
+def EndTouchesGroup (s : scene.Scene) (p : geom.Point) (half : Int) (target : Nat) : Prop :=
+  ∃ (k : Nat) (st : scene.Stroke), s.strokes.val[k]? = some st ∧ st.group.val = target ∧
+    min st.a.x.val st.b.x.val - st.half.val ≤ p.x.val + half ∧
+    p.x.val - half ≤ max st.a.x.val st.b.x.val + st.half.val ∧
+    min st.a.y.val st.b.y.val - st.half.val ≤ p.y.val + half ∧
+    p.y.val - half ≤ max st.a.y.val st.b.y.val + st.half.val
+
+/-- `first` and `last` are the first and last strokes of `group` in `s.strokes`. -/
+def GroupEnds (s : scene.Scene) (group : Nat) (first last : scene.Stroke) : Prop :=
+  ∃ kf kl : Nat, kf ≤ kl ∧
+    s.strokes.val[kf]? = some first ∧ first.group.val = group ∧
+    s.strokes.val[kl]? = some last ∧ last.group.val = group ∧
+    ∀ (k : Nat) (st : scene.Stroke), s.strokes.val[k]? = some st → st.group.val = group →
+      kf ≤ k ∧ k ≤ kl
+
+/-- Arrow group `group` has at least one stroke, its first stroke's start touches `from_g`, and
+its last stroke's end touches `to_g`. -/
+def ArrowJoined (s : scene.Scene) (group from_g to_g : Nat) : Prop :=
+  ∃ first last, GroupEnds s group first last ∧
+    EndTouchesGroup s first.a first.half.val from_g ∧
+    EndTouchesGroup s last.b last.half.val to_g
+
+/-- G009 for an arrow stroke group at index `k` in `s.groups`. -/
+def ArrowBroken (s : scene.Scene) (k : Nat) (v : Subject) : Prop :=
+  ∃ (entry : scene.StrokeGroup) (fg tg : Usize), s.groups.val[k]? = some entry ∧
+    entry.kind = .Arrow fg tg ∧ ¬ArrowJoined s entry.group.val fg.val tg.val ∧
+    v = (.StrokeBroken, entry.group.val, none)
+
 /-- Ink within a rectangle has every point of it there. -/
 theorem sweeps_within {outer : geom.Rect} {st : scene.Stroke} (h : InkWithin outer st) {x y : ℚ}
     (swept : Sweeps st x y) : (outer.x0.val : ℚ) ≤ x ∧ x ≤ outer.x1.val ∧
@@ -755,16 +801,606 @@ theorem on_labels_spec (s : scene.Scene) (w : WellFormed s) (out : alloc.vec.Vec
     obtain ⟨_, _, _, hit, _⟩ := h'
     exact ⟨i, by simp, (List.getElem?_eq_some_iff.mp hit).1, h⟩
 
+/-- In a well-formed scene, `s.groups` has strictly increasing group numbers. -/
+theorem groups_strict {s : scene.Scene} (w : WellFormed s) (i j : Nat)
+    (a b : scene.StrokeGroup) (hij : i < j)
+    (hi : s.groups.val[i]? = some a) (hj : s.groups.val[j]? = some b) :
+    a.group.val < b.group.val := by
+  induction j, hij using Nat.le_induction generalizing b with
+  | base =>
+    exact (w.groups _ _ hj).follows a (by omega) (by simpa using hi)
+  | succ n hn ih =>
+    have hlt : n + 1 < s.groups.val.length := (List.getElem?_eq_some_iff.mp hj).1
+    have hc : s.groups.val[n]? = some (s.groups.val[n]'(by omega)) := List.getElem?_eq_getElem _
+    have h1 := ih _ hc
+    have h2 := (w.groups _ _ hj).follows _ (by omega) (by rw [Nat.add_sub_cancel]; exact hc)
+    omega
+
+theorem group_at (s : scene.Scene) (k : Usize) (h : k < alloc.vec.Vec.len s.groups) :
+    ∃ entry, s.groups.val[k.val]? = some entry ∧ k.val < s.groups.val.length ∧
+      s.groups.val.length ≤ Usize.max ∧
+      core.slice.Slice.get (core.slice.index.SliceIndexUsizeSlice scene.StrokeGroup)
+        (alloc.vec.Vec.deref s.groups) k = ok (some entry) := by
+  have hlt : k.val < s.groups.val.length := by scalar_tac
+  refine ⟨_, List.getElem?_eq_getElem hlt, hlt, by scalar_tac, ?_⟩
+  rw [slice_get_eq, vec_deref_val, List.getElem?_eq_getElem hlt]
+
+theorem group_kind_spec (s : scene.Scene) (w : WellFormed s) (group : Usize) :
+    stroke.group_kind s group ⦃ o =>
+      (o = none ↔ ∀ (k : Nat) (entry : scene.StrokeGroup),
+        s.groups.val[k]? = some entry → entry.group.val ≠ group.val) ∧
+      (∀ kind, o = some kind ↔ ∃ (k : Nat) (entry : scene.StrokeGroup),
+        s.groups.val[k]? = some entry ∧ entry.group.val = group.val ∧ entry.kind = kind) ⦄ := by
+  unfold stroke.group_kind stroke.group_kind_loop
+  apply loop.spec_decr_nat
+    (measure := fun k : Usize => s.groups.val.length - k.val)
+    (inv := fun k : Usize => k.val ≤ s.groups.val.length ∧
+      ∀ (n : Nat) (entry : scene.StrokeGroup),
+        n < k.val → s.groups.val[n]? = some entry → entry.group.val ≠ group.val)
+  · intro k ⟨hk, hinv⟩
+    unfold stroke.group_kind_loop.body
+    dsimp only
+    split
+    swap
+    · have hge : s.groups.val.length ≤ k.val := by scalar_tac
+      simp only [WP.spec_ok, reduceCtorEq, false_iff, true_iff]
+      refine ⟨fun n entry hn => hinv n entry (by have := (List.getElem?_eq_some_iff.mp hn).1; omega) hn,
+        fun kind ⟨n, entry, hn, heq, _⟩ =>
+          hinv n entry (by have := (List.getElem?_eq_some_iff.mp hn).1; omega) hn heq⟩
+    obtain ⟨entry, hentry, hlt, hmax, hget⟩ := group_at s k (by assumption)
+    simp only [hget, Std.bind_ok]
+    split
+    · have heq : entry.group.val = group.val := by scalar_tac
+      simp only [WP.spec_ok, reduceCtorEq, false_iff, Option.some.injEq]
+      refine ⟨fun h => h k.val entry hentry heq, fun kind => ?_⟩
+      constructor
+      · intro hk'; subst hk'; exact ⟨k.val, entry, hentry, heq, rfl⟩
+      · rintro ⟨n, e', hn, heq', rfl⟩
+        by_cases hkn : k.val = n
+        · subst hkn; cases hentry.symm.trans hn; rfl
+        · rcases Nat.lt_or_gt_of_ne hkn with h1 | h1
+          · have := groups_strict w k.val n entry e' h1 hentry hn; omega
+          · have := groups_strict w n k.val e' entry h1 hn hentry; omega
+    · have hne : entry.group.val ≠ group.val := by
+        intro heq; exact (by assumption : ¬entry.group = group) (UScalar.eq_of_val_eq heq)
+      apply WP.spec_bind (sat_add_spec k 1#usize)
+      intro k1 hk1
+      have ek : k1.val = k.val + 1 := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨⟨by omega, fun n e' h1 h2 => ?_⟩, by omega⟩
+      by_cases hkn : n = k.val
+      · subst hkn; cases hentry.symm.trans h2; exact hne
+      · exact hinv n e' (by omega) h2
+  · exact ⟨Nat.zero_le _, fun _ _ h => by simp at h⟩
+
+theorem blocks_boxes_spec (s : scene.Scene) (w : WellFormed s) (group : Usize) :
+    stroke.blocks_boxes s group ⦃ r => (r = true ↔ BlocksBoxes s group.val) ⦄ := by
+  unfold stroke.blocks_boxes BlocksBoxes
+  obtain ⟨o, ho, hnone, hsome⟩ := returns (group_kind_spec s w group)
+  simp only [ho, Std.bind_ok]
+  cases o with
+  | none =>
+    simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+    rintro ⟨k, e, hk, heq, _⟩
+    exact hnone.mp rfl k e hk heq
+  | some kind =>
+    obtain ⟨k, e, hk, heq, rfl⟩ := (hsome kind).mp rfl
+    cases hk_ : e.kind with
+    | Line =>
+      simp only [WP.spec_ok, true_iff]
+      exact ⟨k, e, hk, heq, by rw [hk_]; simp⟩
+    | Arrow fg tg =>
+      simp only [WP.spec_ok, true_iff]
+      exact ⟨k, e, hk, heq, by rw [hk_]; simp⟩
+    | PassBox =>
+      simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      rintro ⟨k', e', hk', heq', hne⟩
+      have : e'.kind = e.kind := Option.some.inj (by
+        have h1 := (hsome e'.kind).mpr ⟨k', e', hk', heq', rfl⟩
+        have h2 := (hsome e.kind).mpr ⟨k, e, hk, heq, rfl⟩
+        exact h1.symm.trans h2)
+      exact hne (this.trans hk_)
+
+theorem holds_stroke_spec (s : scene.Scene) (hs : ParentsEarlier s)
+    (box_index : Usize) (parent : Option Usize) :
+    stroke.holds_stroke s box_index parent ⦃ r => (r = true ↔ HoldsStroke s box_index.val parent) ⦄ := by
+  unfold stroke.holds_stroke HoldsStroke
+  cases parent with
+  | none => simp [WP.spec_ok]
+  | some p =>
+    dsimp only
+    split
+    · simp only [WP.spec_ok, true_iff]
+      exact ⟨p, rfl, Or.inl (by scalar_tac)⟩
+    · apply WP.spec_mono (is_ancestor_spec s hs box_index p)
+      intro r hr
+      rw [hr]
+      constructor
+      · intro h; exact ⟨p, rfl, Or.inr h⟩
+      · rintro ⟨p', heq, h1 | h2⟩
+        · cases heq; exfalso; exact (by assumption : ¬box_index = p) (UScalar.eq_of_val_eq h1)
+        · cases heq; exact h2
+
+theorem strokes_on_box_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
+    (i : Usize) (boxed : geom.Rect) (hb_range : InRange boxed)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.strokes.val.length ≤ Usize.max) :
+    stroke.strokes_on_box s i boxed out
+      ⦃ r => Appends out.val r.val s.strokes.val.length
+        (fun x => ∃ (k : Nat) (st : scene.Stroke), s.strokes.val[k]? = some st ∧
+          BlocksBoxes s st.group.val ∧ ¬HoldsStroke s i.val st.parent ∧ Comes st boxed ∧
+          x = (.StrokeThroughBox, i.val, some st.group.val)) ⦄ := by
+  unfold stroke.strokes_on_box stroke.strokes_on_box_loop
+  refine WP.spec_mono (group_scan_spec w (stroke.strokes_on_box_loop.body s i boxed) out
+    (fun st => BlocksBoxes s st.group.val ∧ ¬HoldsStroke s i.val st.parent ∧ Comes st boxed)
+    (fun st => (.StrokeThroughBox, i.val, some st.group.val))
+    (fun a b h _ => by simp [h]) room ?_)
+    (fun r hr => hr.weaken le_rfl (fun v ⟨k, st, h1, h2, h3, h4, h5⟩ => ⟨k, st, h1, ⟨h2, h3, h4⟩, h5⟩))
+  intro o u k hk ho
+  unfold stroke.strokes_on_box_loop.body
+  dsimp only
+  split
+  case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+  obtain ⟨st, hst, hlt, hmax, hget⟩ := stroke_at s k (by assumption)
+  have sok := w.strokes _ _ hst
+  simp only [hget, Std.bind_ok]
+  apply WP.spec_bind (Pₘ := fun (p : alloc.vec.Vec scene.Finding × Usize) =>
+    (p.1 = o ∧ p.2 = u ∧ (u.val ≤ st.group.val →
+      ¬(BlocksBoxes s st.group.val ∧ ¬HoldsStroke s i.val st.parent ∧ Comes st boxed))) ∨
+    (u.val ≤ st.group.val ∧
+      (BlocksBoxes s st.group.val ∧ ¬HoldsStroke s i.val st.parent ∧ Comes st boxed) ∧
+      p.2.val = st.group.val + 1 ∧
+      ∃ f, p.1.val = o.val ++ [f] ∧ Reports [f] (.StrokeThroughBox, i.val, some st.group.val)))
+  · split
+    · have hu : u.val ≤ st.group.val := by scalar_tac
+      obtain ⟨bb, hbb, hbb'⟩ := returns (blocks_boxes_spec s w st.group)
+      simp only [hbb, Std.bind_ok]
+      cases bb with
+      | false =>
+        simp only [Bool.false_eq_true, ite_false, WP.spec_ok]
+        exact Or.inl ⟨trivial, trivial, fun _ h => by have := hbb'.mpr h.1; cases this⟩
+      | true =>
+        simp only [ite_true]
+        have hblk : BlocksBoxes s st.group.val := hbb'.mp rfl
+        obtain ⟨hh, hhh, hhh'⟩ := returns (holds_stroke_spec s hs i st.parent)
+        simp only [hhh, Std.bind_ok]
+        cases hh with
+        | true =>
+          simp only [ite_true, WP.spec_ok]
+          exact Or.inl ⟨trivial, trivial, fun _ h => h.2.1 (hhh'.mp rfl)⟩
+        | false =>
+          simp only [Bool.false_eq_true, ite_false]
+          have hnh : ¬HoldsStroke s i.val st.parent := fun h => by have := hhh'.mpr h; cases this
+          obtain ⟨cm, hcm, hcm'⟩ := returns (stroke_meets_iff st boxed sok.aInRange sok.bInRange
+            hb_range sok.halfNonneg sok.halfSmall)
+          simp only [hcm, Std.bind_ok]
+          cases cm with
+          | true =>
+            simp only [ite_true]
+            refine WP.spec_mono (report_group o _ _ _ st.group k (ho hlt) sok.group _ rfl)
+              (fun r hr => Or.inr ⟨hu, ⟨hblk, hnh, hcm'.mp rfl⟩, hr⟩)
+          | false =>
+            simp only [Bool.false_eq_true, ite_false, WP.spec_ok]
+            exact Or.inl ⟨trivial, trivial, fun _ h => by have := hcm'.mpr h.2.2; cases this⟩
+    · simp only [WP.spec_ok]
+      exact Or.inl ⟨trivial, trivial, fun h => by scalar_tac⟩
+  · rintro ⟨o', u'⟩ h
+    apply WP.spec_bind (sat_add_spec k 1#usize)
+    intro k' hk'
+    simp only [WP.spec_ok]
+    exact ⟨st, hst, by scalar_tac, h⟩
+
+theorem on_boxes_spec (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.items.val.length * s.strokes.val.length ≤ Usize.max) :
+    stroke.on_boxes s out
+      ⦃ r => Appends out.val r.val (s.items.val.length * s.strokes.val.length)
+        (fun v => ∃ i, OnBox s i v) ⦄ := by
+  unfold stroke.on_boxes stroke.on_boxes_loop
+  refine WP.spec_mono (scan_spec (stroke.on_boxes_loop.body s) out 0#usize
+    s.items.val.length s.strokes.val.length (OnBox s) (by simp) (by simpa using room) ?_) ?_
+  · intro o i hi ho
+    unfold stroke.on_boxes_loop.body
+    dsimp only
+    split
+    case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+    obtain ⟨it, hit, hlt, hmax, hget⟩ := item_at s i (by assumption)
+    simp only [hget, Std.bind_ok]
+    apply turn_tail _ _ _ _ _ _ hlt hmax
+    obtain ⟨b, hb, hb'⟩ := returns (role_eq_spec it.role .Box)
+    simp only [hb, Std.bind_ok]
+    split
+    · have item := w.items _ _ hit
+      refine WP.spec_mono (strokes_on_box_spec s w hs i it.rect item.rectInRange o (ho hlt))
+        (fun r hr => hr.weaken le_rfl ?_)
+      rintro v ⟨it', k, st, h1, _, h3, h4, h5, h6, h7⟩
+      cases hit.symm.trans h1
+      exact ⟨k, st, h3, h4, h5, h6, h7⟩
+    · simp only [WP.spec_ok]
+      refine Appends.refl (fun v ⟨it', _, _, h1, h2, _⟩ => ?_)
+      cases hit.symm.trans h1
+      exact absurd (hb'.mpr h2) (by assumption)
+  · intro r hr
+    refine hr.weaken (by simp) (fun v ⟨i, h⟩ => ?_)
+    have h' := h
+    obtain ⟨_, _, _, hit, _⟩ := h'
+    exact ⟨i, by simp, (List.getElem?_eq_some_iff.mp hit).1, h⟩
+
+theorem point_ink_spec (p : geom.Point) (half : I32) (hp : PointInRange p)
+    (h0 : 0 ≤ half.val) (h1 : half.val ≤ 1048576) :
+    stroke.point_ink p half ⦃ r =>
+      r.x0.val = p.x.val - half.val ∧ r.y0.val = p.y.val - half.val ∧
+      r.x1.val = p.x.val + half.val ∧ r.y1.val = p.y.val + half.val ∧
+      -135266304 ≤ r.x0.val ∧ r.x0.val ≤ 135266304 ∧
+      -135266304 ≤ r.y0.val ∧ r.y0.val ≤ 135266304 ∧
+      -135266304 ≤ r.x1.val ∧ r.x1.val ≤ 135266304 ∧
+      -135266304 ≤ r.y1.val ∧ r.y1.val ≤ 135266304 ⦄ := by
+  unfold PointInRange InRange Admissible limit at hp
+  dsimp only at hp
+  unfold stroke.point_ink
+  simp only [lift, Std.bind_ok, WP.spec_ok]
+  have sx : (core.num.I32.saturating_sub p.x half).val = p.x.val - half.val := by
+    rw [saturating_sub_val]; unfold clamp; omega
+  have sy : (core.num.I32.saturating_sub p.y half).val = p.y.val - half.val := by
+    rw [saturating_sub_val]; unfold clamp; omega
+  have ax : (core.num.I32.saturating_add p.x half).val = p.x.val + half.val := by
+    rw [i32_sat_add]; unfold clamp; omega
+  have ay : (core.num.I32.saturating_add p.y half).val = p.y.val + half.val := by
+    rw [i32_sat_add]; unfold clamp; omega
+  omega
+
+theorem ink_coords (st : scene.Stroke) (ha : PointInRange st.a) (hb : PointInRange st.b)
+    (h0 : 0 ≤ st.half.val) (h1 : st.half.val ≤ 1048576) :
+    stroke.ink st ⦃ r =>
+      r.x0.val = min st.a.x.val st.b.x.val - st.half.val ∧
+      r.y0.val = min st.a.y.val st.b.y.val - st.half.val ∧
+      r.x1.val = max st.a.x.val st.b.x.val + st.half.val ∧
+      r.y1.val = max st.a.y.val st.b.y.val + st.half.val ∧
+      -135266304 ≤ r.x0.val ∧ r.x0.val ≤ 135266304 ∧
+      -135266304 ≤ r.y0.val ∧ r.y0.val ≤ 135266304 ∧
+      -135266304 ≤ r.x1.val ∧ r.x1.val ≤ 135266304 ∧
+      -135266304 ≤ r.y1.val ∧ r.y1.val ≤ 135266304 ⦄ := by
+  unfold PointInRange InRange Admissible limit at ha hb
+  dsimp only at ha hb
+  unfold stroke.ink
+  apply WP.spec_bind (stroke_lesser_spec _ _)
+  intro x0 e0
+  simp only [lift, Std.bind_ok]
+  apply WP.spec_bind (stroke_lesser_spec _ _)
+  intro y0 e1
+  apply WP.spec_bind (stroke_greater_spec _ _)
+  intro x1 e2
+  apply WP.spec_bind (stroke_greater_spec _ _)
+  intro y1 e3
+  simp only [WP.spec_ok]
+  have s0 : (core.num.I32.saturating_sub x0 st.half).val = x0.val - st.half.val := by
+    rw [saturating_sub_val]; unfold clamp; omega
+  have s1 : (core.num.I32.saturating_sub y0 st.half).val = y0.val - st.half.val := by
+    rw [saturating_sub_val]; unfold clamp; omega
+  have a0 : (core.num.I32.saturating_add x1 st.half).val = x1.val + st.half.val := by
+    rw [i32_sat_add]; unfold clamp; omega
+  have a1 : (core.num.I32.saturating_add y1 st.half).val = y1.val + st.half.val := by
+    rw [i32_sat_add]; unfold clamp; omega
+  omega
+
+theorem rects_touch_spec (a b : geom.Rect)
+    (ha : -135266304 ≤ a.x0.val ∧ a.x0.val ≤ 135266304 ∧
+      -135266304 ≤ a.y0.val ∧ a.y0.val ≤ 135266304 ∧
+      -135266304 ≤ a.x1.val ∧ a.x1.val ≤ 135266304 ∧
+      -135266304 ≤ a.y1.val ∧ a.y1.val ≤ 135266304)
+    (hb : -135266304 ≤ b.x0.val ∧ b.x0.val ≤ 135266304 ∧
+      -135266304 ≤ b.y0.val ∧ b.y0.val ≤ 135266304 ∧
+      -135266304 ≤ b.x1.val ∧ b.x1.val ≤ 135266304 ∧
+      -135266304 ≤ b.y1.val ∧ b.y1.val ≤ 135266304) :
+    stroke.rects_touch a b ⦃ r => (r = true ↔
+      b.x0.val ≤ a.x1.val ∧ a.x0.val ≤ b.x1.val ∧
+      b.y0.val ≤ a.y1.val ∧ a.y0.val ≤ b.y1.val) ⦄ := by
+  unfold stroke.rects_touch
+  apply WP.spec_bind (gap_x_spec a b)
+  intro gx hgx
+  have egx : gx.val = max (b.x0.val - a.x1.val) (a.x0.val - b.x1.val) := by
+    unfold clamp at hgx; omega
+  split
+  · apply WP.spec_bind (gap_y_spec a b)
+    intro gy hgy
+    have egy : gy.val = max (b.y0.val - a.y1.val) (a.y0.val - b.y1.val) := by
+      unfold clamp at hgy; omega
+    have hx : gx.val ≤ 0 := by scalar_tac
+    simp only [WP.spec_ok, decide_eq_true_eq]
+    constructor
+    · intro hy
+      have : gy.val ≤ 0 := by scalar_tac
+      omega
+    · intro hc; scalar_tac
+  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+    intro hc
+    have : 0 < gx.val := by scalar_tac
+    omega
+
+theorem touches_group_spec (s : scene.Scene) (w : WellFormed s) (p : geom.Point) (half : I32)
+    (r : geom.Rect) (target : Usize)
+    (hr : r.x0.val = p.x.val - half.val ∧ r.y0.val = p.y.val - half.val ∧
+      r.x1.val = p.x.val + half.val ∧ r.y1.val = p.y.val + half.val ∧
+      -135266304 ≤ r.x0.val ∧ r.x0.val ≤ 135266304 ∧
+      -135266304 ≤ r.y0.val ∧ r.y0.val ≤ 135266304 ∧
+      -135266304 ≤ r.x1.val ∧ r.x1.val ≤ 135266304 ∧
+      -135266304 ≤ r.y1.val ∧ r.y1.val ≤ 135266304) :
+    stroke.touches_group s r target ⦃ b => (b = true ↔ EndTouchesGroup s p half.val target.val) ⦄ := by
+  unfold stroke.touches_group stroke.touches_group_loop EndTouchesGroup
+  apply loop.spec_decr_nat
+    (measure := fun k : Usize => s.strokes.val.length - k.val)
+    (inv := fun k : Usize => k.val ≤ s.strokes.val.length ∧
+      ∀ n st, n < k.val → s.strokes.val[n]? = some st → st.group.val = target.val →
+        ¬(min st.a.x.val st.b.x.val - st.half.val ≤ p.x.val + half.val ∧
+          p.x.val - half.val ≤ max st.a.x.val st.b.x.val + st.half.val ∧
+          min st.a.y.val st.b.y.val - st.half.val ≤ p.y.val + half.val ∧
+          p.y.val - half.val ≤ max st.a.y.val st.b.y.val + st.half.val))
+  · intro k ⟨hk, hinv⟩
+    unfold stroke.touches_group_loop.body
+    dsimp only
+    split
+    swap
+    · have hge : s.strokes.val.length ≤ k.val := by scalar_tac
+      simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+      rintro ⟨n, st, hn, hgrp, ht⟩
+      exact hinv n st (by have := (List.getElem?_eq_some_iff.mp hn).1; omega) hn hgrp ht
+    obtain ⟨st, hst, hlt, hmax, hget⟩ := stroke_at s k (by assumption)
+    have sok := w.strokes _ _ hst
+    simp only [hget, Std.bind_ok]
+    split
+    · have hgrp : st.group.val = target.val := by scalar_tac
+      apply WP.spec_bind (ink_coords st sok.aInRange sok.bInRange sok.halfNonneg sok.halfSmall)
+      intro ir hir
+      apply WP.spec_bind (rects_touch_spec r ir hr.2.2.2.2 hir.2.2.2.2)
+      intro b hb
+      split
+      · simp only [WP.spec_ok, true_iff]
+        have ht := hb.mp (by assumption)
+        exact ⟨k.val, st, hst, hgrp, by omega, by omega, by omega, by omega⟩
+      · apply WP.spec_bind (sat_add_spec k 1#usize)
+        intro k1 hk1
+        have ek : k1.val = k.val + 1 := by scalar_tac
+        simp only [WP.spec_ok]
+        refine ⟨⟨by omega, fun n st' hn hst' hgrp' ht' => ?_⟩, by omega⟩
+        by_cases heq : n = k.val
+        · subst heq; cases hst.symm.trans hst'
+          exact absurd (hb.mpr (by omega)) (by assumption)
+        · exact hinv n st' (by omega) hst' hgrp' ht'
+    · have hne : st.group.val ≠ target.val := by
+        intro heq; exact (by assumption : ¬st.group = target) (UScalar.eq_of_val_eq heq)
+      apply WP.spec_bind (sat_add_spec k 1#usize)
+      intro k1 hk1
+      have ek : k1.val = k.val + 1 := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨⟨by omega, fun n st' hn hst' hgrp' ht' => ?_⟩, by omega⟩
+      by_cases heq : n = k.val
+      · subst heq; cases hst.symm.trans hst'; exact hne hgrp'
+      · exact hinv n st' (by omega) hst' hgrp' ht'
+  · exact ⟨Nat.zero_le _, fun _ _ h => by simp at h⟩
+
+theorem group_ends_spec (s : scene.Scene) (group : Usize) :
+    stroke.group_ends s group ⦃ o =>
+      (o = none ↔ ∀ (k : Nat) (st : scene.Stroke),
+        s.strokes.val[k]? = some st → st.group.val ≠ group.val) ∧
+      (∀ first last, o = some (first, last) ↔ GroupEnds s group.val first last) ⦄ := by
+  unfold stroke.group_ends stroke.group_ends_loop GroupEnds
+  apply loop.spec_decr_nat
+    (measure := fun p : Option (scene.Stroke × scene.Stroke) × Usize =>
+      s.strokes.val.length - p.2.val)
+    (inv := fun p : Option (scene.Stroke × scene.Stroke) × Usize =>
+      p.2.val ≤ s.strokes.val.length ∧
+      match p.1 with
+      | none => ∀ (n : Nat) (st : scene.Stroke),
+          n < p.2.val → s.strokes.val[n]? = some st → st.group.val ≠ group.val
+      | some (first, last) => ∃ kf kl, kf ≤ kl ∧ kl < p.2.val ∧
+          s.strokes.val[kf]? = some first ∧ first.group.val = group.val ∧
+          s.strokes.val[kl]? = some last ∧ last.group.val = group.val ∧
+          ∀ (n : Nat) (st : scene.Stroke),
+            n < p.2.val → s.strokes.val[n]? = some st → st.group.val = group.val →
+              kf ≤ n ∧ n ≤ kl)
+  · rintro ⟨found, k⟩ ⟨hk, hinv⟩
+    dsimp only at hk hinv ⊢
+    unfold stroke.group_ends_loop.body
+    dsimp only
+    split
+    swap
+    · have hge : s.strokes.val.length ≤ k.val := by scalar_tac
+      simp only [WP.spec_ok]
+      cases found with
+      | none =>
+        constructor
+        · simp only [true_iff]
+          exact fun n st hn =>
+            hinv n st (by have := (List.getElem?_eq_some_iff.mp hn).1; omega) hn
+        · intro first last
+          simp only [reduceCtorEq, false_iff]
+          rintro ⟨kf, _, _, hkf, hgf, _⟩
+          exact hinv kf first (by have := (List.getElem?_eq_some_iff.mp hkf).1; omega) hkf hgf
+      | some fl =>
+        obtain ⟨first, last⟩ := fl
+        obtain ⟨kf, kl, hle, _, hkf, hgf, hkl, hgl, hall⟩ := hinv
+        constructor
+        · simp only [reduceCtorEq, false_iff]
+          intro h; exact h kf first hkf hgf
+        · intro f' l'
+          simp only [Option.some.injEq, Prod.mk.injEq]
+          constructor
+          · rintro ⟨rfl, rfl⟩
+            exact ⟨kf, kl, hle, hkf, hgf, hkl, hgl,
+              fun n st hn hg => hall n st (by have := (List.getElem?_eq_some_iff.mp hn).1; omega) hn hg⟩
+          · rintro ⟨kf', kl', hle', hkf', hgf', hkl', hgl', hall'⟩
+            have a := hall kf' f' (by have := (List.getElem?_eq_some_iff.mp hkf').1; omega) hkf' hgf'
+            have b := hall' kf first hkf hgf
+            have c := hall kl' l' (by have := (List.getElem?_eq_some_iff.mp hkl').1; omega) hkl' hgl'
+            have d := hall' kl last hkl hgl
+            have ekf : kf = kf' := by omega
+            have ekl : kl = kl' := by omega
+            subst ekf; subst ekl
+            cases hkf.symm.trans hkf'; cases hkl.symm.trans hkl'
+            exact ⟨rfl, rfl⟩
+    obtain ⟨st, hst, hlt, hmax, hget⟩ := stroke_at s k (by assumption)
+    simp only [hget, Std.bind_ok]
+    apply WP.spec_bind (Pₘ := fun found1 : Option (scene.Stroke × scene.Stroke) =>
+      match found1 with
+      | none => ∀ (n : Nat) (s' : scene.Stroke),
+          n < k.val + 1 → s.strokes.val[n]? = some s' → s'.group.val ≠ group.val
+      | some (first, last) => ∃ kf kl, kf ≤ kl ∧ kl < k.val + 1 ∧
+          s.strokes.val[kf]? = some first ∧ first.group.val = group.val ∧
+          s.strokes.val[kl]? = some last ∧ last.group.val = group.val ∧
+          ∀ (n : Nat) (s' : scene.Stroke),
+            n < k.val + 1 → s.strokes.val[n]? = some s' → s'.group.val = group.val →
+            kf ≤ n ∧ n ≤ kl)
+    · split
+      · have hgrp : st.group.val = group.val := by scalar_tac
+        cases found with
+        | none =>
+          simp only [Std.bind_ok, WP.spec_ok]
+          refine ⟨k.val, k.val, le_rfl, by omega, hst, hgrp, hst, hgrp, fun n s' hn hs' hg' => ?_⟩
+          by_cases heq : n = k.val
+          · omega
+          · exact absurd hg' (hinv n s' (by omega) hs')
+        | some fl =>
+          obtain ⟨first, last⟩ := fl
+          obtain ⟨kf, kl, hle, hkl_lt, hkf, hgf, hkl, hgl, hall⟩ := hinv
+          apply WP.spec_bind (Pₘ := fun s1 => s1 = first)
+          · exact (WP.spec_ok first).mpr rfl
+          · rintro s1 rfl
+            simp only [WP.spec_ok]
+            refine ⟨kf, k.val, by omega, by omega, hkf, hgf, hst, hgrp, fun n s' hn hs' hg' => ?_⟩
+            by_cases heq : n = k.val
+            · omega
+            · have := hall n s' (by omega) hs' hg'; omega
+      · have hne : st.group.val ≠ group.val := by
+          intro heq; exact (by assumption : ¬st.group = group) (UScalar.eq_of_val_eq heq)
+        simp only [WP.spec_ok]
+        cases found with
+        | none =>
+          intro n s' hn hs'
+          by_cases heq : n = k.val
+          · subst heq; cases hst.symm.trans hs'; exact hne
+          · exact hinv n s' (by omega) hs'
+        | some fl =>
+          obtain ⟨first, last⟩ := fl
+          obtain ⟨kf, kl, hle, hkl_lt, hkf, hgf, hkl, hgl, hall⟩ := hinv
+          refine ⟨kf, kl, hle, by omega, hkf, hgf, hkl, hgl, fun n s' hn hs' hg' => ?_⟩
+          by_cases heq : n = k.val
+          · subst heq; cases hst.symm.trans hs'; exact absurd hg' hne
+          · exact hall n s' (by omega) hs' hg'
+    intro found1 hfound1
+    apply WP.spec_bind (sat_add_spec k 1#usize)
+    intro k1 hk1
+    have ek : k1.val = k.val + 1 := by scalar_tac
+    simp only [WP.spec_ok]
+    exact ⟨⟨by omega, ek ▸ hfound1⟩, by omega⟩
+  · exact ⟨Nat.zero_le _, fun _ _ h => by simp at h⟩
+
+theorem arrow_joined_spec (s : scene.Scene) (w : WellFormed s) (group from_g to_g : Usize) :
+    stroke.arrow_joined s group from_g to_g ⦃ b =>
+      (b = true ↔ ArrowJoined s group.val from_g.val to_g.val) ⦄ := by
+  unfold stroke.arrow_joined ArrowJoined
+  obtain ⟨o, ho, hnone, hsome⟩ := returns (group_ends_spec s group)
+  simp only [ho, Std.bind_ok]
+  cases o with
+  | none =>
+    simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+    rintro ⟨first, last, ⟨kf, _, _, hkf, hgf, _⟩, _⟩
+    exact hnone.mp rfl kf first hkf hgf
+  | some fl =>
+    obtain ⟨first, last⟩ := fl
+    have hge : GroupEnds s group.val first last := (hsome first last).mp rfl
+    have ⟨kf, kl, _, hkf, _, hkl, _, _⟩ := hge
+    have sf := w.strokes _ _ hkf
+    have sl := w.strokes _ _ hkl
+    have uniq : ∀ f' l', GroupEnds s group.val f' l' → f' = first ∧ l' = last := by
+      intro f' l' h'
+      have e := (hsome f' l').mpr h'
+      cases e; exact ⟨rfl, rfl⟩
+    apply WP.spec_bind (point_ink_spec first.a first.half sf.aInRange sf.halfNonneg sf.halfSmall)
+    intro start hstart
+    apply WP.spec_bind (point_ink_spec last.b last.half sl.bInRange sl.halfNonneg sl.halfSmall)
+    intro end_ hend
+    obtain ⟨b1, hb1, hb1'⟩ := returns (touches_group_spec s w first.a first.half start from_g hstart)
+    simp only [hb1, Std.bind_ok]
+    cases b1 with
+    | false =>
+      simp only [Bool.false_eq_true, ite_false, WP.spec_ok, false_iff]
+      rintro ⟨f', l', hge', hf', _⟩
+      obtain ⟨rfl, rfl⟩ := uniq f' l' hge'
+      have := hb1'.mpr hf'; cases this
+    | true =>
+      simp only [ite_true]
+      apply WP.spec_mono (touches_group_spec s w last.b last.half end_ to_g hend)
+      intro b2 hb2
+      rw [hb2]
+      constructor
+      · intro h2; exact ⟨first, last, hge, hb1'.mp rfl, h2⟩
+      · rintro ⟨f', l', hge', _, hl'⟩
+        obtain ⟨rfl, rfl⟩ := uniq f' l' hge'
+        exact hl'
+
+theorem broken_arrows_spec (s : scene.Scene) (w : WellFormed s)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.groups.val.length ≤ Usize.max) :
+    stroke.broken_arrows s out
+      ⦃ r => Appends out.val r.val s.groups.val.length (fun v => ∃ k, ArrowBroken s k v) ⦄ := by
+  unfold stroke.broken_arrows stroke.broken_arrows_loop
+  refine WP.spec_mono (scan_spec (stroke.broken_arrows_loop.body s) out 0#usize
+    s.groups.val.length 1 (ArrowBroken s) (by simp) (by simpa using room) ?_) ?_
+  · intro o k hk ho
+    unfold stroke.broken_arrows_loop.body
+    dsimp only
+    split
+    case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+    obtain ⟨entry, hentry, hlt, hmax, hget⟩ := group_at s k (by assumption)
+    simp only [hget, Std.bind_ok]
+    apply turn_tail _ _ _ _ _ _ hlt hmax
+    cases hkind : entry.kind with
+    | Line =>
+      simp only [WP.spec_ok]
+      refine Appends.refl (fun v ⟨e', _, _, he, hka, _⟩ => ?_)
+      cases hentry.symm.trans he; rw [hkind] at hka; cases hka
+    | PassBox =>
+      simp only [WP.spec_ok]
+      refine Appends.refl (fun v ⟨e', _, _, he, hka, _⟩ => ?_)
+      cases hentry.symm.trans he; rw [hkind] at hka; cases hka
+    | Arrow fg tg =>
+      obtain ⟨b, hb, hb'⟩ := returns (arrow_joined_spec s w entry.group fg tg)
+      simp only [hb, Std.bind_ok]
+      cases b with
+      | true =>
+        simp only [ite_true, WP.spec_ok]
+        refine Appends.refl (fun v ⟨e', fg', tg', he, hka, hnj, _⟩ => ?_)
+        cases hentry.symm.trans he; rw [hkind] at hka; cases hka
+        exact hnj (hb'.mp rfl)
+      | false =>
+        simp only [Bool.false_eq_true, ite_false]
+        apply WP.spec_bind (finding_spec .StrokeBroken entry.group none)
+        rintro f ⟨h1, h2, h3⟩
+        apply WP.spec_mono (alloc.vec.Vec.push_spec o f (by have := ho hlt; omega))
+        intro r hr
+        refine ⟨[f], hr, by simp, fun v ⟨e', _, _, he, _, _, hv⟩ => ?_⟩
+        cases hentry.symm.trans he
+        exact ⟨f, List.mem_singleton_self _, by rw [hv, h1, h2, h3]; exact ⟨rfl, rfl, rfl⟩⟩
+  · intro r hr
+    refine hr.weaken (by simp) (fun v ⟨k, h⟩ => ?_)
+    have h' := h
+    obtain ⟨_, _, _, hk, _⟩ := h'
+    exact ⟨k, by simp, (List.getElem?_eq_some_iff.mp hk).1, h⟩
+
 /-- Everything the rules about strokes forbid. -/
 def ViolatesStroke (s : scene.Scene) (v : Subject) : Prop :=
-  StrokeOut s v ∨ StrokeLoose s v ∨ ∃ i, OnLabel s i v
+  StrokeOut s v ∨ StrokeLoose s v ∨ (∃ i, OnLabel s i v) ∨
+  (∃ i, OnBox s i v) ∨ (∃ k, ArrowBroken s k v)
 
 theorem check_strokes_spec (a : scene.Admitted) (w : WellFormed a.scene)
-    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 268566528 ≤ Usize.max) :
+    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 537003008 ≤ Usize.max) :
     stroke.check_strokes a out
-      ⦃ r => Appends out.val r.val 268566528 (ViolatesStroke a.scene) ⦄ := by
+      ⦃ r => Appends out.val r.val 537003008 (ViolatesStroke a.scene) ⦄ := by
+  have hs_p : ParentsEarlier a.scene :=
+    fun k x p hk hp => ((w.items k x hk).parentIsEarlierBox p hp).1
   have hn := w.itemCount
   have hs := w.strokeCount
+  have hg := w.groupCount
   have product : a.scene.items.val.length * a.scene.strokes.val.length ≤ 268435456 :=
     Nat.mul_le_mul hn hs
   unfold stroke.check_strokes scene.Admitted.impl.scene
@@ -775,11 +1411,19 @@ theorem check_strokes_spec (a : scene.Admitted) (w : WellFormed a.scene)
   apply WP.spec_bind (outside_parent_strokes_spec a.scene w o1 (by omega))
   intro o2 a2
   have l2 := a2.length_le
-  apply WP.spec_mono (on_labels_spec a.scene w o2 (by omega))
-  intro r a3
-  refine ((a1.trans a2).trans a3).weaken (by omega) (fun v h => ?_)
-  rcases h with h | h | h
-  · exact Or.inl (Or.inl h)
+  apply WP.spec_bind (on_labels_spec a.scene w o2 (by omega))
+  intro o3 a3
+  have l3 := a3.length_le
+  apply WP.spec_bind (on_boxes_spec a.scene w hs_p o3 (by omega))
+  intro o4 a4
+  have l4 := a4.length_le
+  apply WP.spec_mono (broken_arrows_spec a.scene w o4 (by omega))
+  intro r a5
+  refine ((((a1.trans a2).trans a3).trans a4).trans a5).weaken (by omega) (fun v h => ?_)
+  rcases h with h | h | h | h | h
+  · exact Or.inl (Or.inl (Or.inl (Or.inl h)))
+  · exact Or.inl (Or.inl (Or.inl (Or.inr h)))
+  · exact Or.inl (Or.inl (Or.inr h))
   · exact Or.inl (Or.inr h)
   · exact Or.inr h
 

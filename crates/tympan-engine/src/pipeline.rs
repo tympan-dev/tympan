@@ -1104,8 +1104,7 @@ fn evaluated(
         report.set_sequence(SequenceSummary {
             participants: sequence.participants.len(),
             steps: sequence.steps.len(),
-            // A frame over a step that is not its own, and an arrow's ends on its lifelines.
-            tested_only: vec![Code::G006, Code::G009],
+            tested_only: Vec::new(),
         });
     }
     report.set_colors(colors::moves(&figure, &kit));

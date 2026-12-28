@@ -19,7 +19,7 @@ namespace Tympan.Kernel
 /-- The rules whose two indexes are of one kind, so that an exception may give them in either
 order. The others name a group of strokes beside an item. -/
 def EitherOrder (rule : scene.Rule) : Prop :=
-  rule ≠ .StrokeOutsideParent ∧ rule ≠ .LabelOnStroke
+  rule ≠ .StrokeOutsideParent ∧ rule ≠ .LabelOnStroke ∧ rule ≠ .StrokeThroughBox
 
 /-- Some exception of the scene names exactly this rule and these items, a pair in either
 order. -/
@@ -687,8 +687,48 @@ theorem check_sound_marks (i : Nat) (it : scene.Item) (edge : scene.Edge)
   by_cases h : ∃ k segment, edge.first.val ≤ k ∧ k < edge.first.val + edge.count.val ∧
       s.items.val[k]? = some segment ∧ Meet it.rect segment.rect
   · exact Or.inl h
-  refine Or.inr (route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr
-    ⟨i, it, edge, hi, hm, he, rfl, fun k segment h1 h2 h3 h4 => h ⟨k, segment, h1, h2, h3, h4⟩⟩)))))
+  refine Or.inr (route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl
+    ⟨i, it, edge, hi, hm, he, rfl, fun k segment h1 h2 h3 h4 => h ⟨k, segment, h1, h2, h3, h4⟩⟩))))))
+
+/-- T3 (settled own-route marks): a mark standing on segment span `[lo, hi]` keeps >0 gap from
+(and shares no point with) any segment of its edge outside `[lo - 1, hi + 1]` (indeed outside
+`[hi - 1, lo + 1]`) and any other mark of its edge on disjoint segments (or involving a head). -/
+theorem check_sound_own_marks (i j lo hi : Nat) (it other : scene.Item) (edge : scene.Edge)
+    (hi_ : s.items.val[i]? = some it) (hj : s.items.val[j]? = some other)
+    (hm : it.role = .Mark) (he : edgeOf s it = some edge) (hsame : other.edge = it.edge)
+    (hst : StandsOn s i it edge lo hi)
+    (hcond : (other.role = .Segment ∧ (j < hi - 1 ∨ lo + 1 < j)) ∨
+      (other.role = .Mark ∧ i ≠ j ∧ ∃ lo2 hi2, StandsOn s j other edge lo2 hi2 ∧
+        ((hi < lo2 ∨ hi2 < lo) ∨ IsHead s it edge ∨ IsHead s other edge))) :
+    (¬Contact it.rect other.rect ∧ ¬Meet it.rect other.rect) ∨
+    Excused s .RouteBroken i (some j) := by
+  by_cases hc_ : Contact it.rect other.rect
+  swap
+  · refine Or.inl ⟨hc_, fun hmeet => hc_ ?_⟩
+    obtain ⟨x, y, hx1, hx2⟩ := hmeet
+    unfold Mem at hx1 hx2
+    exact ⟨by omega, by omega, by omega, by omega⟩
+  refine Or.inr ?_
+  rcases hcond with ⟨hseg, hspan⟩ | ⟨hm2, hne, lo2, hi2, hst2, hpart⟩
+  · exact route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+      ⟨i, j, it, edge, other, lo, hi, hi_, hj, hm, he, hsame, hst, rfl, hc_,
+        Or.inl ⟨hseg, hspan⟩⟩)))))
+  · rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
+    · exact route_excused s a v ha hc hv _ _ _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+        ⟨i, j, it, edge, other, lo, hi, hi_, hj, hm, he, hsame, hst, rfl, hc_,
+          Or.inr ⟨hm2, hlt, lo2, hi2, hst2, hpart⟩⟩)))))
+    · have he2 : edgeOf s other = some edge := by unfold edgeOf at he ⊢; rw [hsame]; exact he
+      have hc2 : Contact other.rect it.rect := ⟨hc_.2.1, hc_.1, hc_.2.2.2, hc_.2.2.1⟩
+      have hpart2 : (hi2 < lo ∨ hi < lo2) ∨ IsHead s other edge ∨ IsHead s it edge := by
+        rcases hpart with (h | h) | h | h
+        · exact Or.inl (Or.inr h)
+        · exact Or.inl (Or.inl h)
+        · exact Or.inr (Or.inr h)
+        · exact Or.inr (Or.inl h)
+      exact excused_symm _ _ _ _ (by simp [EitherOrder]) (route_excused s a v ha hc hv _ _ _
+        (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
+          ⟨j, i, other, edge, it, lo2, hi2, hj, hi_, hm2, he2, hsame.symm, hst2, rfl, hc2,
+            Or.inr ⟨hm, hlt, lo, hi, hst, hpart2⟩⟩))))))
 
 /-- T3: a segment or mark is parted from every box that holds neither end of its edge; the first
 segment, the last and a mark may touch, without entering, the box they join. -/
@@ -771,7 +811,31 @@ theorem check_sound_strokes (i k : Nat) (it : scene.Item) (st : scene.Stroke)
   swap
   · exact Or.inl h
   exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
-    (Or.inr (Or.inr ⟨i, it, k, st, hi, hl, hk, h, rfl⟩)))))
+    (Or.inr (Or.inr (Or.inl ⟨i, it, k, st, hi, hl, hk, h, rfl⟩))))))
+
+/-- G006 (settled stroke-box rule): no stroke of a non-`PassBox` group comes within `INK_GAP`
+of a `Role::Box` that is neither its `parent` nor an ancestor of its `parent`, unless excused. -/
+theorem check_sound_stroke_box (i k : Nat) (it : scene.Item) (st : scene.Stroke)
+    (hi : s.items.val[i]? = some it) (hb : it.role = .Box)
+    (hk : s.strokes.val[k]? = some st) (hblk : BlocksBoxes s st.group.val)
+    (hnh : ¬HoldsStroke s i st.parent) :
+    ¬Comes st it.rect ∨ Excused s .StrokeThroughBox i (some st.group.val) := by
+  by_cases h : Comes st it.rect
+  swap
+  · exact Or.inl h
+  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
+    (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, it, k, st, hi, hb, hk, hblk, hnh, h, rfl⟩)))))))
+
+/-- G009 (settled stroke-endpoint rule): every `Arrow { from_group, to_group }` stroke group has
+at least one stroke, with its first stroke's start touching `from_group` and its last stroke's
+end touching `to_group`, unless excused. -/
+theorem check_sound_stroke_ends (k : Nat) (entry : scene.StrokeGroup) (fg tg : Usize)
+    (hk : s.groups.val[k]? = some entry) (harrow : entry.kind = .Arrow fg tg) :
+    ArrowJoined s entry.group.val fg.val tg.val ∨ Excused s .StrokeBroken entry.group.val none := by
+  by_cases h : ArrowJoined s entry.group.val fg.val tg.val
+  · exact Or.inl h
+  exact Or.inr (check_sound s a v ha hc hv _ _ _ (Or.inr (Or.inr
+    (Or.inr (Or.inr (Or.inr (Or.inr ⟨k, entry, fg, tg, hk, harrow, h, rfl⟩)))))))
 
 /-- G001: every point of every stroke's ink is in the canvas. -/
 theorem check_sound_stroke_canvas (k : Nat) (st : scene.Stroke)

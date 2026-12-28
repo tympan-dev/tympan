@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "4d2137f9b9985b5a",
+        "item:crates/tympan-model/src/diag.rs": "cbc5f95de9be6446",
         "item:crates/tympan-model/src/span.rs": "bfe1a978da689148"
       },
       "history": [
@@ -566,6 +566,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Add W027 replaceable-offset warning code; JSON report wire format unchanged (#391)"
+        },
+        {
+          "disposition": "identical",
+          "to": "4d5de2ee479a41da",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Map kernel StrokeThroughBox and StrokeBroken to existing G006 and G009 codes without changing report JSON wire format"
         }
       ]
     }

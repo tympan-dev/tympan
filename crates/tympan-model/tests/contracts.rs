@@ -250,6 +250,7 @@ fn a_placed_figure_fits_together() {
         edges: Vec::new(),
         allows: Vec::new(),
         strokes: Vec::new(),
+        groups: Vec::new(),
     };
     let mut items = ItemTable::default();
     items.push(ItemRef::Box(name("a")));

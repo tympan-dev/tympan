@@ -27,7 +27,11 @@ pub use fit::{Fit, Lines, Takes, fit, fit_bottom, fit_lines, fit_top};
 pub use geom::{Point, Rect};
 pub use print::print_size_holds;
 pub use route::{check_routes, crossings};
-pub use scene::{Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene, Stroke, admit};
+pub use scene::{
+    Admitted, Allow, Edge, Finding, Item, Refusal, Role, Rule, Scene, Stroke, StrokeGroup,
+    StrokeGroupKind, admit,
+};
+pub use snap::check_merged;
 pub use stroke::{check_strokes, stroke_meets};
 
 /// Sub-units in one scene unit. A power of two, so halves and quarters of a unit are exact

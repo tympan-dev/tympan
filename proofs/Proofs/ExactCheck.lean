@@ -290,7 +290,7 @@ theorem faithful_of_claimed (s : scene.Scene) (f : scene.Finding) (h : Claimed s
   unfold Claimed RouteClaim StrokeClaim at h
   unfold Faithful
   rcases h with ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ |
-      (⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩) | (⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩) <;>
+      (⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩) | (⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩ | ⟨r, c⟩) <;>
     (rw [r] at free ⊢; exact ⟨⟨free, c⟩, by simp⟩)
 
 theorem check_exact_spec (a : scene.Admitted) (w : WellFormed a.scene) :

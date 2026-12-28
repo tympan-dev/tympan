@@ -244,6 +244,8 @@ pub fn stroke_finding(
         | Rule::EdgeOverlap
         | Rule::EdgeOverLabel
         | Rule::RouteBroken
+        | Rule::StrokeThroughBox
+        | Rule::StrokeBroken
         | Rule::UnusedAllow => return None,
     };
     stroke_finding_in_group(figure, chart, scene, items, finding, local_group)
@@ -338,6 +340,8 @@ pub fn stroke_finding_in_group(
         | Rule::EdgeOverlap
         | Rule::EdgeOverLabel
         | Rule::RouteBroken
+        | Rule::StrokeThroughBox
+        | Rule::StrokeBroken
         | Rule::UnusedAllow => return None,
     };
     let mut diagnostic = Diagnostic::new(code, message);

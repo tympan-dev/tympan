@@ -5,6 +5,16 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Changed
+
+- Moved own-route mark clearance (`G009` / `X002`), snapped box/label merge detection (`X002`),
+  and sequence stroke-against-box (`G006`) and arrow-endpoint (`G009`) checks into
+  `tympan-kernel` with Lean proofs (`check_sound_own_marks`, `check_merged_total`/`sound`/`exact`,
+  `check_sound_stroke_box`, `check_sound_stroke_ends`); deleted the unproved engine copies
+  (`meets::heads`, `raster::merged`) and emptied `sequence.tested_only` (`[]`) in
+  `tympan.report/v1` ([#394](https://github.com/tympan-dev/tympan/issues/394),
+  [settled collision rules in the kernel](docs/rfcs/2026-12-27-settled-rules-in-the-kernel.md)).
+
 ## [0.6.0]
 
 ### Added

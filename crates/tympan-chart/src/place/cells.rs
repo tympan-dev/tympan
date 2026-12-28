@@ -1224,6 +1224,7 @@ fn finish_cells(sheet: Sheet<'_>, canvas: Rect, kit: &Kit) -> Result<Placed, Vec
         edges: Vec::new(),
         allows: Vec::new(),
         strokes: Vec::new(),
+        groups: Vec::new(),
     };
     Placed::new(scene, sheet.table, drawing).map_err(|error| {
         vec![Diagnostic::new(

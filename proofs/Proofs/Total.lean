@@ -314,10 +314,11 @@ theorem crossings_at_loop_spec (s : scene.Scene) (ink : geom.Rect) (pair : Usize
 
 theorem crossings_between_loop_spec (canvas : geom.Rect) (clearance : I32)
     (items : alloc.vec.Vec scene.Item) (edges : alloc.vec.Vec scene.Edge)
-    (allows : alloc.vec.Vec scene.Allow) (strokes : alloc.vec.Vec scene.Stroke) (e f : Usize)
+    (allows : alloc.vec.Vec scene.Allow) (strokes : alloc.vec.Vec scene.Stroke)
+    (groups : alloc.vec.Vec scene.StrokeGroup) (e f : Usize)
     (out : alloc.vec.Vec (Usize × Usize)) (second : scene.Edge) («end» i : Usize)
     (room : out.val.length + («end».val - i.val) * second.count.val ≤ Usize.max) :
-    route.crossings_between_loop canvas clearance items edges allows strokes e f out second
+    route.crossings_between_loop canvas clearance items edges allows strokes groups e f out second
       «end» i ⦃ r => r.val.length ≤ out.val.length + («end».val - i.val) * second.count.val ⦄ := by
   unfold route.crossings_between_loop
   apply loop.spec_decr_nat
@@ -401,7 +402,7 @@ theorem crossings_of_loop_spec (s : scene.Scene) (e : Usize) (first : scene.Edge
       have : (far.val - first.first.val) * second.count.val
           ≤ first.count.val * second.count.val := Nat.mul_le_mul_right _ (by omega)
       apply WP.spec_mono
-        (crossings_between_loop_spec _ _ _ _ _ _ _ _ _ _ _ _ (by omega))
+        (crossings_between_loop_spec _ _ _ _ _ _ _ _ _ _ _ _ _ (by omega))
       intro r hr
       omega
     · intro o' ho

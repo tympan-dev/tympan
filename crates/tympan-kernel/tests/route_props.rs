@@ -445,11 +445,49 @@ fn violations(scene: &Scene) -> Vec<Row> {
         }
         let own = |s: &usize| (edge.first..edge.first + edge.count).contains(s);
         if item.role == Role::Mark {
-            let hangs = (0..scene.items.len())
-                .filter(own)
-                .all(|s| common(ink, cells(scene.items[s].rect)).is_none());
-            if hangs {
+            let on = stands_on(scene, i);
+            if on.is_empty() {
                 out.push((BROKEN, i, None, 0, 0));
+                continue;
+            }
+            let (lo, hi) = (on[0], *on.last().unwrap());
+            let touches_or_meets = |a: Rect, b: Rect| {
+                let gx = (b.x0 - a.x1).max(a.x0 - b.x1);
+                let gy = (b.y0 - a.y1).max(a.y0 - b.y1);
+                (gx <= 0 && gy <= 0).then(|| common(cells(a), cells(b)).unwrap_or((0, 0)))
+            };
+            for (j, other) in scene.items.iter().enumerate() {
+                if other.edge != item.edge {
+                    continue;
+                }
+                match other.role {
+                    Role::Segment => {
+                        if (j < hi.saturating_sub(1) || j > lo + 1)
+                            && let Some((dx, dy)) = touches_or_meets(item.rect, other.rect)
+                        {
+                            out.push((BROKEN, i, Some(j), dx, dy));
+                        }
+                    }
+                    Role::Mark => {
+                        if j > i {
+                            let on2 = stands_on(scene, j);
+                            if !on2.is_empty() {
+                                let (lo2, hi2) = (on2[0], *on2.last().unwrap());
+                                let disjoint = hi < lo2 || hi2 < lo;
+                                let any_head = head_at(scene, i, true)
+                                    || head_at(scene, i, false)
+                                    || head_at(scene, j, true)
+                                    || head_at(scene, j, false);
+                                if (disjoint || any_head)
+                                    && let Some((dx, dy)) = touches_or_meets(item.rect, other.rect)
+                                {
+                                    out.push((BROKEN, i, Some(j), dx, dy));
+                                }
+                            }
+                        }
+                    }
+                    Role::Box | Role::Label => {}
+                }
             }
             continue;
         }
@@ -932,6 +970,7 @@ fn generate(random: &mut Random) -> Scene {
         edges,
         allows: Vec::new(),
         strokes: Vec::new(),
+        groups: Vec::new(),
     };
     scene.allows = allows_for(random, &scene);
     scene

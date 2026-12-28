@@ -100,6 +100,10 @@ pub enum Rule {
     StrokeOutsideParent,
     /// G013: a stroke comes within the ink gap of a label.
     LabelOnStroke,
+    /// G006: a stroke comes within the ink gap of a foreign box.
+    StrokeThroughBox,
+    /// G009: an arrow stroke group does not join its source or target stroke group.
+    StrokeBroken,
     /// A001: a declared exception that excuses nothing.
     UnusedAllow,
 }
@@ -133,6 +137,32 @@ pub struct Stroke {
     pub group: usize,
 }
 
+/// What a stroke group is, for the box and endpoint rules (G006, G009).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StrokeGroupKind {
+    /// A line that keeps [`crate::INK_GAP`] from every foreign box (G006).
+    Line,
+    /// A line allowed to pass through boxes (such as a sequence lifeline or activation bar).
+    PassBox,
+    /// A directed arrow that keeps [`crate::INK_GAP`] from every foreign box (G006) and whose
+    /// first stroke's start meets `from_group` and last stroke's end meets `to_group` (G009).
+    Arrow {
+        /// The group the arrow leaves.
+        from_group: usize,
+        /// The group the arrow enters.
+        to_group: usize,
+    },
+}
+
+/// Rules metadata for one stroke group.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct StrokeGroup {
+    /// The group number (`< GROUP_LIMIT`), matching [`Stroke::group`].
+    pub group: usize,
+    /// How strokes of this group are checked against boxes and endpoints.
+    pub kind: StrokeGroupKind,
+}
+
 /// Everything the checker judges.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Scene {
@@ -146,8 +176,10 @@ pub struct Scene {
     pub edges: Vec<Edge>,
     /// The declared exceptions.
     pub allows: Vec<Allow>,
-    /// The straight pieces of charts, listed by group.
+    /// The straight pieces of charts and sequences, listed by group.
     pub strokes: Vec<Stroke>,
+    /// Rules metadata for stroke groups, in strictly increasing order of `group`.
+    pub groups: Vec<StrokeGroup>,
 }
 
 /// One violation, with the exact amount per axis in sub-units.
@@ -196,6 +228,11 @@ pub enum Refusal {
     /// stroke of a higher group, has a parent that is not a box, or has another parent than the
     /// stroke of its group before it.
     BadStroke(usize),
+    /// More than [`GROUP_LIMIT`] stroke groups.
+    TooManyGroups,
+    /// A stroke group has a group or endpoint out of bounds, or is not strictly after the one
+    /// before it.
+    BadGroup(usize),
 }
 
 /// A scene that passed [`admit`]. There is no other way to make one.
@@ -247,7 +284,50 @@ fn first_refusal(whole: &Scene) -> Option<Refusal> {
     if let Some(refusal) = refused_allow(whole) {
         return Some(refusal);
     }
-    refused_stroke(whole)
+    if let Some(refusal) = refused_stroke(whole) {
+        return Some(refusal);
+    }
+    refused_group(whole)
+}
+
+fn refused_group(whole: &Scene) -> Option<Refusal> {
+    if whole.groups.len() > GROUP_LIMIT {
+        return Some(Refusal::TooManyGroups);
+    }
+    let mut k: usize = 0;
+    while k < whole.groups.len() {
+        if let Some(entry) = whole.groups.get(k)
+            && !group_ok(whole, k, *entry)
+        {
+            return Some(Refusal::BadGroup(k));
+        }
+        k = k.saturating_add(1);
+    }
+    None
+}
+
+fn group_ok(whole: &Scene, k: usize, entry: StrokeGroup) -> bool {
+    entry.group < GROUP_LIMIT && group_kind_ok(entry.kind) && group_follows(whole, k, entry)
+}
+
+fn group_kind_ok(kind: StrokeGroupKind) -> bool {
+    match kind {
+        StrokeGroupKind::Line | StrokeGroupKind::PassBox => true,
+        StrokeGroupKind::Arrow {
+            from_group,
+            to_group,
+        } => from_group < GROUP_LIMIT && to_group < GROUP_LIMIT,
+    }
+}
+
+fn group_follows(whole: &Scene, k: usize, entry: StrokeGroup) -> bool {
+    if k == 0 {
+        return true;
+    }
+    match whole.groups.get(k.saturating_sub(1)) {
+        Some(before) => before.group < entry.group,
+        None => false,
+    }
 }
 
 fn refused_stroke(whole: &Scene) -> Option<Refusal> {
@@ -473,8 +553,12 @@ fn refused_allow(whole: &Scene) -> Option<Refusal> {
 fn allow_ok(whole: &Scene, allow: Allow) -> bool {
     let items = whole.items.len();
     match allow.rule {
-        Rule::LabelOnStroke => allow.a < items && some_below(allow.b, GROUP_LIMIT),
-        Rule::StrokeOutsideCanvas => allow.a < GROUP_LIMIT && allow.b.is_none(),
+        Rule::LabelOnStroke | Rule::StrokeThroughBox => {
+            allow.a < items && some_below(allow.b, GROUP_LIMIT)
+        }
+        Rule::StrokeOutsideCanvas | Rule::StrokeBroken => {
+            allow.a < GROUP_LIMIT && allow.b.is_none()
+        }
         Rule::StrokeOutsideParent => allow.a < GROUP_LIMIT && some_below(allow.b, items),
         Rule::OutsideCanvas
         | Rule::OutsideParent
@@ -548,6 +632,7 @@ mod tests {
                 b: Some(1),
             }],
             strokes: Vec::new(),
+            groups: Vec::new(),
         }
     }
 

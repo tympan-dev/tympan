@@ -337,6 +337,7 @@ fn generate(random: &mut Random) -> Scene {
         edges,
         allows: Vec::new(),
         strokes: Vec::new(),
+        groups: Vec::new(),
     };
     scene.allows = allows_for(random, &scene);
     scene

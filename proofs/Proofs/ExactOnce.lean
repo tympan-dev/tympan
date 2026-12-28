@@ -65,7 +65,9 @@ def rank : scene.Rule → Nat
   | .StrokeOutsideCanvas => 9
   | .StrokeOutsideParent => 10
   | .LabelOnStroke => 11
-  | .UnusedAllow => 12
+  | .StrokeThroughBox => 12
+  | .StrokeBroken => 13
+  | .UnusedAllow => 14
 
 /-- What two runs over different ranges of rules append differs. -/
 theorem Keyed.trans {m m' lo mid hi : Nat} {a b c : List scene.Finding}
@@ -309,6 +311,38 @@ theorem require_clear_once (rule : scene.Rule) (least : I32) (i j : Usize) (a b 
       apply WP.spec_mono (alloc.vec.Vec.push_spec _ _ (by omega))
       intro r hr
       exact Keyed.push hr ⟨rfl, rfl, rfl⟩
+
+theorem require_separated_once (rule : scene.Rule) (i j : Usize) (a b : geom.Rect)
+    (ha : InRange a) (hb : InRange b)
+    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
+    route.require_separated rule i j a b out
+      ⦃ r => Keyed 1 (At rule i (some j)) out.val r.val ⦄ := by
+  unfold route.require_separated
+  apply WP.spec_bind (gap_x_exact a b ha hb)
+  intro _ _
+  split
+  swap
+  · exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
+  apply WP.spec_bind (gap_y_exact a b ha hb)
+  intro _ _
+  split
+  swap
+  · exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
+  apply WP.spec_bind (intersection_spec a b)
+  intro o _
+  apply WP.spec_bind (Pₘ := fun _ : I32 × I32 => True)
+  · cases o with
+    | none => simp [WP.spec_ok]
+    | some c =>
+      apply WP.spec_bind (width_spec c)
+      intro _ _
+      apply WP.spec_bind (height_spec c)
+      intro _ _
+      simp [WP.spec_ok]
+  rintro ⟨dx, dy⟩ _
+  apply WP.spec_mono (alloc.vec.Vec.push_spec _ _ (by omega))
+  intro r hr
+  exact Keyed.push hr ⟨rfl, rfl, rfl⟩
 
 theorem require_disjoint_once (rule : scene.Rule) (i j : Usize) (a b : geom.Rect)
     (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
@@ -992,6 +1026,74 @@ theorem loose_mark_once (s : scene.Scene) (i : Usize) (ink : geom.Rect) (edge : 
       · exact WP.spec_mono next (fun r hr => by cases r <;> exact hr)
   · trivial
 
+theorem mark_break_between_once (s : scene.Scene) (w : WellFormed s) (i : Usize) (item : scene.Item)
+    (hit : s.items.val[i.val]? = some item) (edge : scene.Edge) (g : GoodEdge s edge)
+    (lo hi : Usize) (hlo : lo.val + 1 ≤ Usize.max)
+    (j : Usize) (other : scene.Item) (hother : s.items.val[j.val]? = some other)
+    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 1 ≤ Usize.max) :
+    route.mark_break_between s (i, item) edge (lo, hi) (j, other) out
+      ⦃ r => Keyed 1 (At .RouteBroken i (some j)) out.val r.val ⦄ := by
+  have ri := (w.items _ _ hit).rectInRange
+  have ro := (w.items _ _ hother).rectInRange
+  have quiet : (ok out : Result (alloc.vec.Vec scene.Finding))
+      ⦃ r => Keyed 1 (At .RouteBroken i (some j)) out.val r.val ⦄ :=
+    (WP.spec_ok _).mpr (Keyed.refl _ _ _)
+  unfold route.mark_break_between
+  apply WP.spec_bind (same_index_iff other.edge item.edge)
+  intro b _
+  cases b with
+  | false => simp only [Bool.false_eq_true, ite_false]; exact quiet
+  | true =>
+    simp only [ite_true]
+    cases other.role <;> dsimp only
+    case Box => exact quiet
+    case Label => exact quiet
+    case Segment =>
+      apply WP.spec_bind (outside_span_spec j lo hi hlo)
+      intro _ _
+      split
+      · exact require_separated_once _ i j item.rect other.rect ri ro out room
+      · exact quiet
+    case Mark =>
+      split
+      swap
+      · exact quiet
+      obtain ⟨o2, ho2, _⟩ := returns (stands_on_spec s j other edge g)
+      simp only [ho2, Std.bind_ok]
+      cases o2 with
+      | none => exact quiet
+      | some p =>
+        obtain ⟨lo2, hi2⟩ := p
+        dsimp only
+        apply WP.spec_bind (marks_must_part_spec s item other edge g ri ro lo hi lo2 hi2)
+        intro _ _
+        split
+        · exact require_separated_once _ i j item.rect other.rect ri ro out room
+        · exact quiet
+
+theorem own_mark_breaks_once (s : scene.Scene) (w : WellFormed s) (i : Usize) (item : scene.Item)
+    (hit : s.items.val[i.val]? = some item) (edge : scene.Edge) (g : GoodEdge s edge)
+    (lo hi : Usize) (hlo : lo.val + 1 ≤ Usize.max)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.items.val.length ≤ Usize.max) :
+    route.own_mark_breaks s i item edge (lo, hi) out
+      ⦃ r => Keyed s.items.val.length (First .RouteBroken i.val) out.val r.val ⦄ := by
+  unfold route.own_mark_breaks route.own_mark_breaks_loop
+  refine WP.spec_mono (scan_keyed (route.own_mark_breaks_loop.body s i item edge (lo, hi)) out 0#usize
+    s.items.val.length 1 (Both .RouteBroken i) (by simp) (by simpa using room)
+    (both_sep _ _) ?_)
+    (fun r hr => hr.mono (by simp) (fun f ⟨_, _, _, h⟩ => ⟨h.1, by rw [h.2.1]⟩))
+  intro o j _ hj ho
+  unfold route.own_mark_breaks_loop.body
+  dsimp only
+  split
+  case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+  obtain ⟨other, hother, hlt, hmax, hget⟩ := item_at s j (by assumption)
+  simp only [hget, Std.bind_ok]
+  apply keyed_tail _ _ _ _ _ _ hlt hmax
+  exact WP.spec_mono (mark_break_between_once s w i item hit edge g lo hi hlo j other hother o
+    (ho hlt)) (fun r hr => hr.mono le_rfl (fun f h => ⟨h.1, h.2.1, by rw [h.2.2]; rfl⟩))
+
 theorem route_broken_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
     (out : alloc.vec.Vec scene.Finding)
     (room : out.val.length + s.items.val.length * s.items.val.length ≤ Usize.max) :
@@ -1018,13 +1120,30 @@ theorem route_broken_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarl
   | none => exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
   | some edge =>
     dsimp only
-    cases it.role <;> dsimp only
+    have g : GoodEdge s edge := good_edge s w it edge he'.symm
+    cases hrole : it.role <;> dsimp only
     case Box => exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
     case Label => exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
     case Segment => exact breaks_of_once s w hs i it hit edge he'.symm o (ho hlt)
     case Mark =>
-      exact WP.spec_mono (loose_mark_once s i it.rect edge o (by have := ho hlt; omega))
-        (fun r hr => hr.mono one (fun f h => h))
+      obtain ⟨o2, ho2, ho2'⟩ := returns (stands_on_spec s i it edge g)
+      simp only [ho2, Std.bind_ok]
+      cases o2 with
+      | none =>
+        exact WP.spec_mono (loose_mark_once s i it.rect edge o (by have := ho hlt; omega))
+          (fun r hr => hr.mono one (fun f h => h))
+      | some p =>
+        obtain ⟨lo, hi⟩ := p
+        dsimp only
+        have hst : StandsOn s i.val it edge lo.val hi.val :=
+          (ho2' lo.val hi.val).mpr ⟨lo, hi, rfl, rfl, rfl⟩
+        have hlo : lo.val + 1 ≤ Usize.max := by
+          rcases hst with ⟨hs', _⟩ | ⟨_, tl, _⟩
+          · rw [hrole] at hs'; cases hs'
+          · have : lo.val < edge.first.val + edge.count.val := tl.2.1
+            have := g.inItems
+            omega
+        exact own_mark_breaks_once s w i it hit edge g lo hi hlo o (ho hlt)
 
 theorem check_routes_once (a : scene.Admitted) (w : WellFormed a.scene)
     (hs : ParentsEarlier a.scene) (out : alloc.vec.Vec scene.Finding)
@@ -1277,12 +1396,133 @@ theorem on_labels_once (s : scene.Scene) (w : WellFormed s) (out : alloc.vec.Vec
       (roomOf_inRange item.rectInRange item.slotInRange) o (ho hlt)
   · exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
 
+theorem strokes_on_box_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
+    (i : Usize) (boxed : geom.Rect) (hb : InRange boxed) (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.strokes.val.length ≤ Usize.max) :
+    stroke.strokes_on_box s i boxed out
+      ⦃ r => Keyed s.strokes.val.length (First .StrokeThroughBox i.val) out.val r.val ⦄ := by
+  unfold stroke.strokes_on_box stroke.strokes_on_box_loop
+  refine WP.spec_mono (group_scan_keyed s.strokes.val.length
+    (stroke.strokes_on_box_loop.body s i boxed) out (First .StrokeThroughBox i.val)
+    (fun f => (f.b.map (·.val)).getD 0) room
+    (fun f g _ _ e => by
+      have := congrArg (·.2.2) e
+      simp only [subjectOf] at this
+      rw [this]) ?_) (fun r hr => hr)
+  intro o u k hk ho
+  unfold stroke.strokes_on_box_loop.body
+  dsimp only
+  split
+  case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+  obtain ⟨st, hst, hlt, hmax, hget⟩ := stroke_at s k (by assumption)
+  have sok := w.strokes _ _ hst
+  simp only [hget, Std.bind_ok]
+  apply keyed_stroke_tail _ _ _ _ _ _ _ hlt hmax
+  split
+  · have low : u.val ≤ st.group.val := by scalar_tac
+    obtain ⟨bb, hbb, _⟩ := returns (blocks_boxes_spec s w st.group)
+    simp only [hbb, Std.bind_ok]
+    cases bb with
+    | false => simp only [Bool.false_eq_true, ite_false, WP.spec_ok]; exact Or.inl ⟨trivial, trivial⟩
+    | true =>
+      simp only [ite_true]
+      obtain ⟨hh, hhh, _⟩ := returns (holds_stroke_spec s hs i st.parent)
+      simp only [hhh, Std.bind_ok]
+      cases hh with
+      | true => simp only [ite_true, WP.spec_ok]; exact Or.inl ⟨trivial, trivial⟩
+      | false =>
+        simp only [Bool.false_eq_true, ite_false]
+        obtain ⟨cm, hcm, _⟩ := returns (stroke_meets_iff st boxed sok.aInRange sok.bInRange hb
+          sok.halfNonneg sok.halfSmall)
+        simp only [hcm, Std.bind_ok]
+        cases cm with
+        | false => simp only [Bool.false_eq_true, ite_false, WP.spec_ok]; exact Or.inl ⟨trivial, trivial⟩
+        | true =>
+          simp only [ite_true]
+          refine WP.spec_mono (report_group_once o _ _ _ st.group (ho hlt) sok.group)
+            (fun r ⟨hu, f, hf, at_⟩ => Or.inr ⟨f, hf, ⟨at_.1, by rw [at_.2.1]⟩, ?_, ?_⟩)
+          · rw [at_.2.2]; exact low
+          · rw [at_.2.2]; exact hu
+  · simp only [WP.spec_ok]; exact Or.inl ⟨by simp, by simp⟩
+
+theorem on_boxes_once (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.items.val.length * s.strokes.val.length ≤ Usize.max) :
+    stroke.on_boxes s out
+      ⦃ r => Keyed (s.items.val.length * s.strokes.val.length)
+        (fun f => 12 ≤ rank f.rule ∧ rank f.rule < 13) out.val r.val ⦄ := by
+  unfold stroke.on_boxes stroke.on_boxes_loop
+  refine WP.spec_mono (scan_keyed (stroke.on_boxes_loop.body s) out 0#usize
+    s.items.val.length s.strokes.val.length (First .StrokeThroughBox) (by simp)
+    (by simpa using room) (first_sep _) ?_) (fun r hr => hr.mono (by simp)
+      (fun f ⟨_, _, _, h⟩ => by rw [h.1]; simp [rank]))
+  intro o i _ hi ho
+  unfold stroke.on_boxes_loop.body
+  dsimp only
+  split
+  case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+  obtain ⟨it, hit, hlt, hmax, hget⟩ := item_at s i (by assumption)
+  simp only [hget, Std.bind_ok]
+  apply keyed_tail _ _ _ _ _ _ hlt hmax
+  obtain ⟨b, hb, _⟩ := returns (role_eq_spec it.role .Box)
+  simp only [hb, Std.bind_ok]
+  split
+  · have item := w.items _ _ hit
+    exact strokes_on_box_once s w hs i it.rect item.rectInRange o (ho hlt)
+  · exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
+
+theorem broken_arrows_once (s : scene.Scene) (w : WellFormed s)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.groups.val.length ≤ Usize.max) :
+    stroke.broken_arrows s out
+      ⦃ r => Keyed s.groups.val.length
+        (fun f => 13 ≤ rank f.rule ∧ rank f.rule < 14) out.val r.val ⦄ := by
+  unfold stroke.broken_arrows stroke.broken_arrows_loop
+  refine WP.spec_mono (scan_keyed (stroke.broken_arrows_loop.body s) out 0#usize
+    s.groups.val.length 1
+    (fun k f => f.rule = .StrokeBroken ∧ ∃ entry, s.groups.val[k]? = some entry ∧
+      f.a = entry.group) (by simp) (by simpa using room)
+    (fun i j f g ⟨_, e1, h1, ha1⟩ ⟨_, e2, h2, ha2⟩ he => by
+      have : f.a.val = g.a.val := congrArg (·.2.1) he
+      rw [ha1, ha2] at this
+      by_contra hne
+      rcases Nat.lt_or_gt_of_ne hne with hlt | hlt
+      · have := groups_strict w i j e1 e2 hlt h1 h2; omega
+      · have := groups_strict w j i e2 e1 hlt h2 h1; omega) ?_)
+    (fun r hr => hr.mono (by simp) (fun f ⟨_, _, _, h⟩ => by rw [h.1]; simp [rank]))
+  intro o k _ hk ho
+  unfold stroke.broken_arrows_loop.body
+  dsimp only
+  split
+  case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+  obtain ⟨entry, hentry, hlt, hmax, hget⟩ := group_at s k (by assumption)
+  simp only [hget, Std.bind_ok]
+  apply keyed_tail _ _ _ _ _ _ hlt hmax
+  cases entry.kind with
+  | Line => exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
+  | PassBox => exact (WP.spec_ok _).mpr (Keyed.refl _ _ _)
+  | Arrow fg tg =>
+    obtain ⟨b, hb, _⟩ := returns (arrow_joined_spec s w entry.group fg tg)
+    simp only [hb, Std.bind_ok]
+    cases b with
+    | true => simp only [ite_true, WP.spec_ok]; exact Keyed.refl _ _ _
+    | false =>
+      simp only [Bool.false_eq_true, ite_false]
+      unfold stroke.finding
+      simp only [Std.bind_ok]
+      apply WP.spec_mono (alloc.vec.Vec.push_spec o _ (by have := ho hlt; omega))
+      intro r hr
+      exact Keyed.push hr ⟨rfl, entry, hentry, rfl⟩
+
 theorem check_strokes_once (a : scene.Admitted) (w : WellFormed a.scene)
-    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 268566528 ≤ Usize.max) :
+    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 537003008 ≤ Usize.max) :
     stroke.check_strokes a out
-      ⦃ r => Keyed 268566528 (fun f => 9 ≤ rank f.rule ∧ rank f.rule < 12) out.val r.val ⦄ := by
+      ⦃ r => Keyed 537003008 (fun f => 9 ≤ rank f.rule ∧ rank f.rule < 14) out.val r.val ⦄ := by
+  have hs_p : ParentsEarlier a.scene :=
+    fun k x p hk hp => ((w.items k x hk).parentIsEarlierBox p hp).1
   have hn := w.itemCount
   have hs := w.strokeCount
+  have hg := w.groupCount
   have product : a.scene.items.val.length * a.scene.strokes.val.length ≤ 268435456 :=
     Nat.mul_le_mul hn hs
   unfold stroke.check_strokes scene.Admitted.impl.scene
@@ -1293,9 +1533,15 @@ theorem check_strokes_once (a : scene.Admitted) (w : WellFormed a.scene)
   apply WP.spec_bind (outside_parent_strokes_once a.scene w o1 (by omega))
   intro o2 k2
   have l2 := k2.length_le
-  apply WP.spec_mono (on_labels_once a.scene w o2 (by omega))
-  intro r k3
-  exact ((k1.trans k2 (by omega) (by omega)).trans k3 (by omega) (by omega)).mono (by omega)
-    (fun f h => h)
+  apply WP.spec_bind (on_labels_once a.scene w o2 (by omega))
+  intro o3 k3
+  have l3 := k3.length_le
+  apply WP.spec_bind (on_boxes_once a.scene w hs_p o3 (by omega))
+  intro o4 k4
+  have l4 := k4.length_le
+  apply WP.spec_mono (broken_arrows_once a.scene w o4 (by omega))
+  intro r k5
+  exact ((((k1.trans k2 (by omega) (by omega)).trans k3 (by omega) (by omega)).trans
+    k4 (by omega) (by omega)).trans k5 (by omega) (by omega)).mono (by omega) (fun f h => h)
 
 end Tympan.Kernel

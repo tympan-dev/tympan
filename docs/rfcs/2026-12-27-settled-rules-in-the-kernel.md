@@ -2,12 +2,12 @@
 rfc: "2026-12-27-settled-rules-in-the-kernel"
 title: "Settled collision rules in the kernel: own-route heads, snapped merges and strokes on boxes"
 status: accepted
-implementation: partial
+implementation: complete
 authors:
   - gemini-carbon
   - fable
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 issue: https://github.com/tympan-dev/tympan/issues/394
 milestone: "0.7.0"
 supersedes: []

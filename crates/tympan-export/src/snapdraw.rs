@@ -1354,8 +1354,9 @@ pub fn snapped_scene(
         items,
         edges: scene.edges.clone(),
         allows: scene.allows.clone(),
-        // Only charts have strokes, and the chart stage fills them from its snapped drawing.
+        // Charts and sequences fill strokes from their snapped drawing; group kinds carry over.
         strokes: Vec::new(),
+        groups: scene.groups.clone(),
     })
 }
 

@@ -175,6 +175,7 @@ fn scene(items: Vec<Item>, strokes: Vec<Stroke>) -> Scene {
         edges: Vec::new(),
         allows: Vec::new(),
         strokes,
+        groups: Vec::new(),
     }
 }
 
@@ -320,4 +321,120 @@ fn admit_refuses_each_malformed_stroke() {
         refused(vec![good; STROKE_LIMIT + 1]),
         Some(Refusal::TooManyStrokes)
     );
+}
+
+#[test]
+fn stroke_through_box_and_broken_arrows() {
+    use crate::scene::{GROUP_LIMIT, StrokeGroup, StrokeGroupKind};
+
+    let boxed = |r: Rect, parent| Item {
+        role: Role::Box,
+        rect: r,
+        slot: r,
+        parent,
+        edge: None,
+    };
+    let area = boxed(rect(0, 0, 100 * U, 100 * U), None);
+    let frame = boxed(rect(5 * U, 5 * U, 95 * U, 95 * U), Some(0));
+    let note = boxed(rect(40 * U, 40 * U, 60 * U, 60 * U), Some(1));
+    let line0 = Stroke {
+        a: at(20 * U, 10 * U),
+        b: at(20 * U, 90 * U),
+        half: U / 2,
+        parent: Some(0),
+        group: 0,
+    };
+    let line1 = Stroke {
+        a: at(80 * U, 10 * U),
+        b: at(80 * U, 90 * U),
+        half: U / 2,
+        parent: Some(0),
+        group: 1,
+    };
+    let good_arrow = Stroke {
+        a: at(20 * U, 20 * U),
+        b: at(80 * U, 20 * U),
+        half: U / 2,
+        parent: Some(1),
+        group: 2,
+    };
+    let groups = vec![
+        StrokeGroup {
+            group: 0,
+            kind: StrokeGroupKind::PassBox,
+        },
+        StrokeGroup {
+            group: 1,
+            kind: StrokeGroupKind::PassBox,
+        },
+        StrokeGroup {
+            group: 2,
+            kind: StrokeGroupKind::Arrow {
+                from_group: 0,
+                to_group: 1,
+            },
+        },
+    ];
+    let mut s = scene(vec![area, frame, note], vec![line0, line1, good_arrow]);
+    s.groups = groups.clone();
+    assert_eq!(run(s), []);
+
+    let through_note = Stroke {
+        a: at(20 * U, 50 * U),
+        b: at(80 * U, 50 * U),
+        half: U / 2,
+        parent: Some(1),
+        group: 2,
+    };
+    let mut s2 = scene(vec![area, frame, note], vec![line0, line1, through_note]);
+    s2.groups = groups.clone();
+    assert_eq!(run(s2), vec![finding(Rule::StrokeThroughBox, 2, Some(2))]);
+
+    let short_arrow = Stroke {
+        a: at(20 * U, 20 * U),
+        b: at(75 * U, 20 * U),
+        half: U / 2,
+        parent: Some(1),
+        group: 2,
+    };
+    let mut s3 = scene(vec![area, frame, note], vec![line0, line1, short_arrow]);
+    s3.groups = groups;
+    assert_eq!(run(s3), vec![finding(Rule::StrokeBroken, 2, None)]);
+
+    // Group admission checks: out of range, duplicate/non-increasing, bad arrow target, too many.
+    let mut bad = scene(vec![area], Vec::new());
+    bad.groups = vec![StrokeGroup {
+        group: GROUP_LIMIT,
+        kind: StrokeGroupKind::Line,
+    }];
+    assert_eq!(admit(bad).err(), Some(Refusal::BadGroup(0)));
+    let mut dup = scene(vec![area], Vec::new());
+    dup.groups = vec![
+        StrokeGroup {
+            group: 1,
+            kind: StrokeGroupKind::Line,
+        },
+        StrokeGroup {
+            group: 1,
+            kind: StrokeGroupKind::PassBox,
+        },
+    ];
+    assert_eq!(admit(dup).err(), Some(Refusal::BadGroup(1)));
+    let mut bad_target = scene(vec![area], Vec::new());
+    bad_target.groups = vec![StrokeGroup {
+        group: 0,
+        kind: StrokeGroupKind::Arrow {
+            from_group: 0,
+            to_group: GROUP_LIMIT,
+        },
+    }];
+    assert_eq!(admit(bad_target).err(), Some(Refusal::BadGroup(0)));
+    let mut many = scene(vec![area], Vec::new());
+    many.groups = (0..=GROUP_LIMIT)
+        .map(|g| StrokeGroup {
+            group: g.min(GROUP_LIMIT - 1),
+            kind: StrokeGroupKind::Line,
+        })
+        .collect();
+    assert_eq!(admit(many).err(), Some(Refusal::TooManyGroups));
 }

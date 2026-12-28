@@ -66,6 +66,7 @@ fn scene(items: Vec<Item>, edges: Vec<Edge>) -> Scene {
         edges,
         allows: Vec::new(),
         strokes: Vec::new(),
+        groups: Vec::new(),
     }
 }
 
@@ -704,4 +705,64 @@ fn a_leg_crosses_an_enclosing_border_and_does_not_run_along_it() {
     assert_eq!(along(r(10, 30, 30, 32)).len(), 1);
     // Across the left and right borders, at right angles.
     assert_eq!(along(r(0, 10, 40, 12)), []);
+}
+
+#[test]
+fn a_mark_keeps_off_its_own_earlier_legs_and_bends() {
+    // 3-leg U-shaped route: seg 2 across, seg 3 down, seg 4 across into target box.
+    let mut s = Scene {
+        canvas: r(0, 0, 80, 80),
+        clearance: 0,
+        items: vec![
+            boxed(r(0, 10, 10, 20)),
+            boxed(r(0, 30, 10, 40)),
+            seg(0, r(10, 14, 30, 16)),
+            seg(0, r(28, 14, 30, 36)),
+            seg(0, r(10, 34, 30, 36)),
+        ],
+        edges: vec![Edge {
+            from: 0,
+            to: 1,
+            first: 2,
+            count: 3,
+            trunk: None,
+        }],
+        allows: Vec::new(),
+        strokes: Vec::new(),
+        groups: Vec::new(),
+    };
+    // Head on leg 4 touching box 1 and clear of leg 2 and the bend: passes.
+    s.items.push(mark(0, r(10, 32, 14, 38)));
+    assert_eq!(run(s.clone()), []);
+    // Extend head up to touch leg 2 (y=16): RouteBroken with (0, 0).
+    s.items[5] = mark(0, r(10, 16, 14, 38));
+    assert_eq!(
+        run(s.clone())
+            .into_iter()
+            .filter(|f| f.rule == Rule::RouteBroken)
+            .collect::<Vec<_>>(),
+        [hit(Rule::RouteBroken, 5, 2, 0, 0)]
+    );
+    // Overlap leg 2 by 1 unit: span becomes [2, 4], so both non-consecutive legs 2 and 4 report.
+    s.items[5] = mark(0, r(10, 15, 14, 38));
+    assert_eq!(
+        run(s.clone())
+            .into_iter()
+            .filter(|f| f.rule == Rule::RouteBroken)
+            .collect::<Vec<_>>(),
+        [
+            hit(Rule::RouteBroken, 5, 2, 4, 1),
+            hit(Rule::RouteBroken, 5, 4, 4, 2),
+        ]
+    );
+    // A head on leg 4 touching a bend mark on legs 3..4: RouteBroken with (0, 0).
+    s.items[5] = mark(0, r(10, 32, 16, 38));
+    s.items.push(mark(0, r(16, 30, 30, 36)));
+    assert_eq!(
+        run(s)
+            .into_iter()
+            .filter(|f| f.rule == Rule::RouteBroken)
+            .collect::<Vec<_>>(),
+        [hit(Rule::RouteBroken, 5, 6, 0, 0)]
+    );
 }

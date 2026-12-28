@@ -686,8 +686,12 @@ impl Run<'_> {
             Rule::EdgeOverlap => self.edge_overlap(finding),
             Rule::EdgeOverLabel => self.edge_over_label(finding),
             Rule::RouteBroken => self.route_broken(finding),
-            // Strokes are a chart's, and the chart stage words what they break.
-            Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent | Rule::LabelOnStroke => {
+            // Strokes are a chart's or sequence's, and their stage words what they break.
+            Rule::StrokeOutsideCanvas
+            | Rule::StrokeOutsideParent
+            | Rule::LabelOnStroke
+            | Rule::StrokeThroughBox
+            | Rule::StrokeBroken => {
                 if let Some(sequence) = self.figure.sequence() {
                     return tympan_sequence::stroke_finding(
                         self.figure,
@@ -707,8 +711,10 @@ impl Run<'_> {
                     );
                 }
                 let group = match finding.rule {
-                    Rule::LabelOnStroke => finding.b?,
-                    Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent => finding.a,
+                    Rule::LabelOnStroke | Rule::StrokeThroughBox => finding.b?,
+                    Rule::StrokeOutsideCanvas | Rule::StrokeOutsideParent | Rule::StrokeBroken => {
+                        finding.a
+                    }
                     Rule::OutsideCanvas
                     | Rule::OutsideParent
                     | Rule::BoxOverlap
@@ -1273,6 +1279,33 @@ impl Run<'_> {
             let message = format!("{what} touches no leg of its route{}", set_here(&[&edge]));
             return Some(self.diagnostic(finding, &message, &[&edge]));
         };
+        if item.role == Role::Mark {
+            let other = self.item(second)?;
+            let state = match other.role {
+                Role::Segment => {
+                    let (leg, _) = self.leg(second)?;
+                    match geom::intersection(item.rect, other.rect) {
+                        Some(common) => {
+                            format!("runs into leg {leg} of its own route in a {}", area(common))
+                        }
+                        None => format!("touches leg {leg} of its own route"),
+                    }
+                }
+                Role::Mark => match geom::intersection(item.rect, other.rect) {
+                    Some(common) => format!(
+                        "runs into a bend or mark of its own route in a {}",
+                        area(common)
+                    ),
+                    None => "touches a bend or mark of its own route".to_owned(),
+                },
+                Role::Box | Role::Label => return None,
+            };
+            let message = format!("{what} {state}{}", set_here(&[&edge]));
+            let mut diagnostic = self.diagnostic(finding, &message, &[&edge]);
+            diagnostic.measurements.set("overlap_x", Units(finding.dx));
+            diagnostic.measurements.set("overlap_y", Units(finding.dy));
+            return Some(diagnostic);
+        }
         if item.role != Role::Segment {
             return None;
         }

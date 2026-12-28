@@ -84,6 +84,7 @@ fn part(whole: &Scene, of: &[u8], frame: u8) -> Part {
             edges,
             allows: excepted,
             strokes,
+            groups: whole.groups.clone(),
         },
         items,
         allows,

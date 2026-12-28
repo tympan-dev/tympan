@@ -294,7 +294,7 @@ crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/check.rs"
 function = "check"
 lean = "tympan_kernel.check.check"
-theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_nested", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.check_sound_joined", "Tympan.Kernel.check_sound_apart", "Tympan.Kernel.check_sound_start", "Tympan.Kernel.check_sound_end", "Tympan.Kernel.check_sound_marks", "Tympan.Kernel.check_sound_through_box", "Tympan.Kernel.check_sound_along_border", "Tympan.Kernel.check_sound_over_label", "Tympan.Kernel.check_sound_edges", "Tympan.Kernel.check_sound_strokes", "Tympan.Kernel.check_sound_stroke_canvas", "Tympan.Kernel.check_sound_stroke_parent", "Tympan.Kernel.check_exact", "Tympan.Kernel.check_complete", "Tympan.Kernel.check_exact_spec"]
+theorems = ["Tympan.Kernel.check_total", "Tympan.Kernel.check_sound", "Tympan.Kernel.check_sound_canvas", "Tympan.Kernel.check_sound_parent", "Tympan.Kernel.check_sound_nested", "Tympan.Kernel.check_sound_boxes", "Tympan.Kernel.check_sound_slot", "Tympan.Kernel.check_sound_labels", "Tympan.Kernel.check_sound_label_box", "Tympan.Kernel.check_sound_joined", "Tympan.Kernel.check_sound_apart", "Tympan.Kernel.check_sound_start", "Tympan.Kernel.check_sound_end", "Tympan.Kernel.check_sound_marks", "Tympan.Kernel.check_sound_own_marks", "Tympan.Kernel.check_sound_through_box", "Tympan.Kernel.check_sound_along_border", "Tympan.Kernel.check_sound_over_label", "Tympan.Kernel.check_sound_edges", "Tympan.Kernel.check_sound_strokes", "Tympan.Kernel.check_sound_stroke_canvas", "Tympan.Kernel.check_sound_stroke_parent", "Tympan.Kernel.check_sound_stroke_box", "Tympan.Kernel.check_sound_stroke_ends", "Tympan.Kernel.check_exact", "Tympan.Kernel.check_complete", "Tympan.Kernel.check_exact_spec"]
 mutants = ["check-box-one-short-of-clearance", "check-clearance-dropped", "check-pair-loop-one-short", "check-allow-by-rule-alone", "check-slot-on-one-axis", "check-canvas-ignores-slot", "check-parent-is-the-canvas", "check-parent-counts-its-border", "check-labels-never-meet-boxes", "check-excuses-a-label-and-group-swapped", "check-excess-adds-both-sides", "check-clearance-amount-of-the-other-axis", "check-boxes-too-near-at-the-clearance", "check-collision-width-for-height", "check-overflow-of-marks-too", "check-parent-holds-segments", "check-allow-swapped-only-for-the-first", "check-excused-first-item-still-reported", "check-first-exception-always-unused", "check-unused-allow-names-two"]
 
 [[mutant]]
@@ -366,8 +366,16 @@ after = "Role::Box => false,"
 [[mutant]]
 name = "check-excuses-a-label-and-group-swapped"
 file = "crates/tympan-kernel/src/check.rs"
-before = "!matches!(rule, Rule::StrokeOutsideParent | Rule::LabelOnStroke)"
-after = "!matches!(rule, Rule::StrokeOutsideParent)"
+before = '''
+    !matches!(
+        rule,
+        Rule::StrokeOutsideParent | Rule::LabelOnStroke | Rule::StrokeThroughBox
+    )'''
+after = '''
+    !matches!(
+        rule,
+        Rule::StrokeOutsideParent | Rule::StrokeThroughBox
+    )'''
 
 [[mutant]]
 name = "check-excess-adds-both-sides"
@@ -468,7 +476,7 @@ file = "crates/tympan-kernel/src/stroke.rs"
 function = "check_strokes"
 lean = "tympan_kernel.stroke.check_strokes"
 theorems = ["Tympan.Kernel.check_strokes_spec", "Tympan.Kernel.outside_canvas_strokes_spec", "Tympan.Kernel.outside_parent_strokes_spec", "Tympan.Kernel.strokes_on_spec", "Tympan.Kernel.on_labels_spec", "Tympan.Kernel.sweeps_within", "Tympan.Kernel.group_scan_only", "Tympan.Kernel.report_group_exact", "Tympan.Kernel.outside_canvas_strokes_exact", "Tympan.Kernel.outside_parent_strokes_exact", "Tympan.Kernel.strokes_on_exact", "Tympan.Kernel.on_labels_exact", "Tympan.Kernel.check_strokes_exact", "Tympan.Kernel.check_strokes_once", "Tympan.Kernel.outside_canvas_strokes_once", "Tympan.Kernel.outside_parent_strokes_once", "Tympan.Kernel.strokes_on_once", "Tympan.Kernel.on_labels_once"]
-mutants = ["stroke-skips-the-next-group", "stroke-label-loop-one-short", "stroke-ink-without-its-width", "stroke-finding-with-an-amount", "stroke-every-item-is-a-label", "stroke-parent-named-is-the-group", "stroke-outside-canvas-named-twice-over", "stroke-loose-without-leaving", "stroke-label-group-reported-again"]
+mutants = ["stroke-skips-the-next-group", "stroke-label-loop-one-short", "stroke-ink-without-its-width", "stroke-finding-with-an-amount", "stroke-every-item-is-a-label", "stroke-parent-named-is-the-group", "stroke-outside-canvas-named-twice-over", "stroke-loose-without-leaving", "stroke-label-group-reported-again", "stroke-skips-box-checks", "stroke-arrow-checks-from-only", "stroke-rects-touch-strict"]
 
 [[mutant]]
 name = "stroke-skips-the-next-group"
@@ -479,8 +487,32 @@ after = "out.push(finding(Rule::LabelOnStroke, i, Some(piece.group)));\n        
 [[mutant]]
 name = "stroke-label-loop-one-short"
 file = "crates/tympan-kernel/src/stroke.rs"
-before = "while i < whole.items.len() {"
-after = "while i.saturating_add(1) < whole.items.len() {"
+before = '''
+fn on_labels(whole: &Scene, out: &mut Vec<Finding>) {
+    let mut i: usize = 0;
+    while i < whole.items.len() {'''
+after = '''
+fn on_labels(whole: &Scene, out: &mut Vec<Finding>) {
+    let mut i: usize = 0;
+    while i.saturating_add(1) < whole.items.len() {'''
+
+[[mutant]]
+name = "stroke-skips-box-checks"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "on_boxes(whole, out);"
+after = ""
+
+[[mutant]]
+name = "stroke-arrow-checks-from-only"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "touches_group(whole, start, from_group) && touches_group(whole, end, to_group)"
+after = "touches_group(whole, start, from_group)"
+
+[[mutant]]
+name = "stroke-rects-touch-strict"
+file = "crates/tympan-kernel/src/stroke.rs"
+before = "geom::gap_x(a, b) <= 0 && geom::gap_y(a, b) <= 0"
+after = "geom::gap_x(a, b) < 0 && geom::gap_y(a, b) < 0"
 
 [[mutant]]
 name = "stroke-ink-without-its-width"
@@ -536,7 +568,7 @@ file = "crates/tympan-kernel/src/route.rs"
 function = "check_routes"
 lean = "tympan_kernel.route.check_routes"
 theorems = ["Tympan.Kernel.check_routes_spec", "Tympan.Kernel.check_routes_exact", "Tympan.Kernel.check_routes_once"]
-mutants = ["route-segment-keeps-no-gap-from-boxes", "route-ignores-the-bottom-border", "route-trunk-without-a-shared-end", "route-trunk-excuses-the-whole-route", "route-trunk-excuses-past-the-parting", "route-crossing-on-one-side-only", "route-label-without-its-room", "route-loose-mark-looks-one-further", "route-overlap-of-segments-two-apart", "route-corner-need-not-end-the-down-segment", "route-end-inside-a-box-that-is-not-around", "route-end-where-the-segment-turns", "route-single-segment-ends-on-one-box", "route-gap-amount-of-the-other-axis", "route-too-near-at-the-distance", "route-no-ink-is-near", "route-border-side-out-of-order", "route-met-width-for-height", "route-next-segment-meets-itself", "route-an-edge-overlaps-itself"]
+mutants = ["route-segment-keeps-no-gap-from-boxes", "route-ignores-the-bottom-border", "route-trunk-without-a-shared-end", "route-trunk-excuses-the-whole-route", "route-trunk-excuses-past-the-parting", "route-crossing-on-one-side-only", "route-label-without-its-room", "route-loose-mark-looks-one-further", "route-overlap-of-segments-two-apart", "route-corner-need-not-end-the-down-segment", "route-end-inside-a-box-that-is-not-around", "route-end-where-the-segment-turns", "route-single-segment-ends-on-one-box", "route-gap-amount-of-the-other-axis", "route-too-near-at-the-distance", "route-no-ink-is-near", "route-border-side-out-of-order", "route-met-width-for-height", "route-next-segment-meets-itself", "route-an-edge-overlaps-itself", "route-own-mark-loop-dropped", "route-own-mark-excuses-two-past", "route-own-mark-gap-strictly-negative"]
 
 [[mutant]]
 name = "route-segment-keeps-no-gap-from-boxes"
@@ -665,6 +697,24 @@ after = '''
 
 '''
 
+[[mutant]]
+name = "route-own-mark-loop-dropped"
+file = "crates/tympan-kernel/src/route.rs"
+before = "Some(span) => own_mark_breaks(whole, i, *item, edge, span, out),"
+after = "Some(_) => {},"
+
+[[mutant]]
+name = "route-own-mark-excuses-two-past"
+file = "crates/tympan-kernel/src/route.rs"
+before = "j < hi.saturating_sub(1) || j > lo.saturating_add(1)"
+after = "j < hi.saturating_sub(1) || j > lo.saturating_add(2)"
+
+[[mutant]]
+name = "route-own-mark-gap-strictly-negative"
+file = "crates/tympan-kernel/src/route.rs"
+before = "if geom::gap_x(a, b) <= 0 && geom::gap_y(a, b) <= 0 {"
+after = "if geom::gap_x(a, b) < 0 && geom::gap_y(a, b) < 0 {"
+
 [[claim]]
 crate = "tympan-kernel"
 file = "crates/tympan-kernel/src/snap.rs"
@@ -759,6 +809,32 @@ name = "snap-span-not-kept-in-range"
 file = "crates/tympan-kernel/src/snap.rs"
 before = "if low > last { last } else { low }"
 after = "if low > last { low } else { low }"
+
+[[claim]]
+crate = "tympan-kernel"
+file = "crates/tympan-kernel/src/snap.rs"
+function = "check_merged"
+lean = "tympan_kernel.snap.check_merged"
+theorems = ["Tympan.Kernel.check_merged_total", "Tympan.Kernel.check_merged_sound", "Tympan.Kernel.check_merged_exact", "Tympan.Kernel.check_merged_spec"]
+mutants = ["snap-merged-gap-strictly-negative", "snap-merged-skips-label-box", "snap-merged-ignores-ancestor"]
+
+[[mutant]]
+name = "snap-merged-gap-strictly-negative"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "geom::gap_x(a.rect, b.rect) <= 0 && geom::gap_y(a.rect, b.rect) <= 0"
+after = "geom::gap_x(a.rect, b.rect) < 0 && geom::gap_y(a.rect, b.rect) < 0"
+
+[[mutant]]
+name = "snap-merged-skips-label-box"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "(Role::Label, Role::Box) => !is_ancestor(whole, j, i),"
+after = "(Role::Label, Role::Box) => false,"
+
+[[mutant]]
+name = "snap-merged-ignores-ancestor"
+file = "crates/tympan-kernel/src/snap.rs"
+before = "(Role::Box, Role::Box) | (Role::Box, Role::Label) => !is_ancestor(whole, i, j),"
+after = "(Role::Box, Role::Box) | (Role::Box, Role::Label) => true,"
 
 [[claim]]
 crate = "tympan-kernel"
@@ -891,10 +967,10 @@ a: k,
 name = "stroke-label-group-reported-again"
 file = "crates/tympan-kernel/src/stroke.rs"
 before = '''
-Some(piece.group)));
+Rule::LabelOnStroke, i, Some(piece.group)));
             unreported = piece.group.saturating_add(1);'''
 after = '''
-Some(piece.group)));
+Rule::LabelOnStroke, i, Some(piece.group)));
             unreported = piece.group;'''
 
 [[claim]]

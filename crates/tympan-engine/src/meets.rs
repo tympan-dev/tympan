@@ -1,5 +1,5 @@
-//! What a snapped file paints that its scene has no item or rule for: a head against the rest of
-//! its own route, and a leaf box's symbol, which is part of the box. Each is judged only where the
+//! What a snapped file paints that its scene has no item or rule for: a leaf box's symbol,
+//! which is part of the box, and ink crossing a round corner. Each is judged only where the
 //! unsnapped drawing keeps the two apart, so snapping is blamed for nothing the figure already had.
 
 use std::collections::BTreeSet;
@@ -14,31 +14,6 @@ use tympan_model::outline::BoxShape;
 
 fn apart(a: Rect, b: Rect) -> bool {
     gap_x(a, b) > 0 || gap_y(a, b) > 0
-}
-
-/// The arrowheads that come to touch a bend or another leg of their own route.
-pub(crate) fn heads(drawing: &Drawing, scene: &Scene, on_grid: &Scene) -> Vec<usize> {
-    let heads: BTreeSet<usize> = drawing
-        .ops
-        .iter()
-        .filter(|op| matches!(op.kind, OpKind::Polygon { .. } | OpKind::Head { .. }))
-        .map(|op| op.item)
-        .collect();
-    let rect = |scene: &Scene, i: usize| scene.items.get(i).map(|item| item.rect);
-    let met = |&head: &usize| {
-        let edge = scene.items.get(head).and_then(|item| item.edge);
-        edge.is_some()
-            && scene.items.iter().enumerate().any(|(i, other)| {
-                i != head
-                    && other.edge == edge
-                    && other.role != Role::Label
-                    && rect(scene, head).is_some_and(|h| apart(h, other.rect))
-                    && rect(on_grid, head)
-                        .zip(rect(on_grid, i))
-                        .is_some_and(|(h, o)| !apart(h, o))
-            })
-    };
-    heads.iter().copied().filter(met).collect()
 }
 
 /// The symbols that come onto the border of their box or touch a caption of it, by their item:

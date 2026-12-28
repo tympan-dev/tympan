@@ -289,7 +289,10 @@ fn names(allow: Allow, finding: Finding) -> bool {
 /// Whether a rule's two indexes are of one kind. A stroke rule that names a group names it beside
 /// an item, and the two are not interchangeable.
 fn either_order(rule: Rule) -> bool {
-    !matches!(rule, Rule::StrokeOutsideParent | Rule::LabelOnStroke)
+    !matches!(
+        rule,
+        Rule::StrokeOutsideParent | Rule::LabelOnStroke | Rule::StrokeThroughBox
+    )
 }
 
 /// A001: an exception that names no violation. `a` is the index of the exception.
@@ -362,6 +365,7 @@ mod tests {
             edges: Vec::new(),
             allows,
             strokes: Vec::new(),
+            groups: Vec::new(),
         }
     }
 

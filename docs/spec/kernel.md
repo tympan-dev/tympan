@@ -11,10 +11,10 @@ changes only when the facts change.
 | `geom`: `Rect` and its predicates | **Proved** (below). Also tested: unit tests, and every predicate against its point-wise definition for all pairs of rectangles on a small grid |
 | `scene`: the types and `admit` | **Proved** (below). Also tested: one case per refusal |
 | `check`: the box and label rules (G001 to G005), the exceptions (A001) and the report as a whole | **Proved**: for these rules, and for the route and stroke rules (the next rows), there is neither a missed fault nor a false one, the amounts are right and nothing is reported twice (below). Also tested: unit tests per rule, and agreement with an independently written oracle on 20,000 generated scenes on a small grid |
-| `stroke`: the rules for charts' lines (G001, G002, G013) | **Proved** sound (below), over the swept square of each stroke, and every finding of theirs is real (T1c, below). Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart reaches it, at its own size and again on the snapped grid. Tested only: that the chart stage hands the kernel every line it draws, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill (the whole outline of an area is handed over as strokes without width, so that no label crosses its edge is proved for the strokes given); and the amounts a G013 message gives |
-| `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below): no violation goes unreported, and every finding the route rules append is real, with the right `dx` and `dy` (T1c, below). Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is proved to return (below); which crossings it lists is tested only |
+| `stroke`: the rules for chart and sequence lines (G001, G002, G006, G009, G013) | **Proved** sound (below), over the swept square of each stroke, and every finding of theirs is real (T1c, below). Also tested: unit tests, and the predicate against clipping in exact fractions for every segment and rectangle on a small grid. Every chart and sequence reaches it, at its own size and again on the snapped grid. Tested only: that the chart and sequence stages hand the kernel every line they draw, in the same place; that the drawn ink stays inside the swept square; G013 for a label over a bar, which is a fill (the whole outline of an area is handed over as strokes without width, so that no label crosses its edge is proved for the strokes given); and the amounts a G013 message gives |
+| `route`: the route rules (G006 to G009) and `crossings` | G006 to G009 **proved** sound (T3, below), including an edge's own marks against its non-incident legs and marks (`check_sound_own_marks`): no violation goes unreported, and every finding the route rules append is real, with the right `dx` and `dy` (T1c, below). Also tested: unit tests per rule, and agreement with an independently written oracle on 12,000 generated scenes on a small grid, a cell to the unit, at stroke width 2. `crossings` is proved to return (below); which crossings it lists is tested only |
 | `tracks`: `size_tracks` | **Proved** (T4, below). Also tested: unit tests, and its statement for every layout of up to three tracks over a few sizes |
-| `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span` | **Proved** (T5, below). Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
+| `snap`: `ratio`, `snap`, `snap_width`, `snap_rect`, `snap_span`, `check_merged` | **Proved** (T5, below), including `check_merged` (`check_merged_total`, `check_merged_sound`, `check_merged_exact`) for parted boxes and labels that snapping brings to touch. Also tested: named ratios with negative coordinates and ties. That the exporters draw through these functions is tested only |
 | `print`: `print_size_holds` | **Proved** (T6, below). Also tested: equality, one sub-unit to either side, and the ends of `i32`. The engine takes its G011 verdict for a printed page from it |
 | `fit`: `fit_lines`, `fit`, `fit_top`, `fit_bottom` | **Proved** (T8, below). Also tested: every height of the kit faces at every size from 4 to 200 pixels of the em. Every exporter draws words through them |
 | Everything else | Not written yet |
@@ -37,7 +37,8 @@ exceptions, a clearance of at least zero, a canvas in range and at most 65,536 u
 items in range with ordered rectangles, a box's slot inside its rectangle, a segment's or mark's
 slot equal to it, a
 parent that is an earlier box, edges between boxes with a non-empty run of their own segments,
-at most 65,536 strokes listed by group with one parent box for a group, and exceptions whose
+at most 65,536 strokes listed by group with one parent box for a group, at most 1,024 declared
+stroke groups in strictly increasing order (`Scene.groups`), and exceptions whose
 indexes are of the kinds their rule reports. `edges_le_items`: no more edges than items.
 
 **If `check` returns no finding for an admitted scene, then** each of the following holds, or an
@@ -56,6 +57,8 @@ order; a group and an item in the order the rule reports them):
 | `check_sound_strokes` | no point of a stroke's ink is less than one unit from that rectangle of a label, on both axes at once |
 | `check_sound_stroke_canvas` | every point of a stroke's ink is inside the canvas |
 | `check_sound_stroke_parent` | every point of the ink of a stroke that belongs to a box is inside the box's `slot` |
+| `check_sound_stroke_box` | no point of the ink of a stroke whose group blocks boxes (`Line` or `Arrow`) is less than one unit from a box that does not hold its group (`StrokeThroughBox`, G006) |
+| `check_sound_stroke_ends` | every declared `Arrow { from_group, to_group }` group has strokes whose first point's ink touches a stroke of `from_group` and whose last point's ink touches a stroke of `to_group` (`StrokeBroken`, G009) |
 
 **Neither a missed fault nor a false one** (T1c). For an admitted scene, and for the rules
 G001 to G009, G013 over strokes and A001:
@@ -81,8 +84,10 @@ are its amounts.
 | `edge_overlap_exact`, `edge_over_label_exact` | G007, G008 | `INK_GAP` less the signed gap; for G008 to the label's room |
 | `route_broken_exact` | G009 | the shared width and height where a route meets itself, and zero otherwise |
 
-| `outside_canvas_strokes_exact`, `outside_parent_strokes_exact` | G001, G002 for a chart's lines | none: a stroke of the group leaves the canvas, or the slot of its box |
+| `outside_canvas_strokes_exact`, `outside_parent_strokes_exact` | G001, G002 for a chart's or sequence's lines | none: a stroke of the group leaves the canvas, or the slot of its box |
 | `strokes_on_exact`, `on_labels_exact` | G013 | none: a stroke of the group comes within `INK_GAP` of the label's room |
+| `strokes_on_box_exact`, `on_boxes_exact` | G006 for a stroke | none: a stroke of a box-blocking group comes within `INK_GAP` of a box that does not hold it |
+| `broken_arrows_exact` | G009 for a stroke arrow | none: an `Arrow` group has no strokes, or its first or last endpoint does not touch `from_group` / `to_group` |
 
 `check_routes_exact` and `check_strokes_exact` say the same of everything `check_routes` and
 `check_strokes` append.
@@ -110,6 +115,7 @@ one of them has no area or at least `c` lies between them on some axis; a segmen
 | `check_sound_joined`, `check_sound_apart` | consecutive segments of an edge join at a corner; the others share no point |
 | `check_sound_start`, `check_sound_end` | the first segment of an edge reaches the box it comes from (`StartsAt`), and the last the box it goes to (`EndsAt`) |
 | `check_sound_marks` | every mark of an edge meets a segment of it |
+| `check_sound_own_marks` | a mark of an edge that stands on segment span `[lo, hi]` keeps a positive gap from every segment of its own edge outside `[lo - 1, hi + 1]` and from every other mark of its edge on disjoint segments (or when either is a head) |
 | `check_sound_through_box` | a painted item is parted from every box that holds neither end of its edge; the first segment, the last and a mark need only not overlap the box they join |
 | `check_sound_along_border` | a segment is parted from each side of the border of a box that holds an end of its edge, for the sides that run the way it does |
 | `check_sound_over_label` | a painted item is parted from the smallest rectangle around every label's ink and slot |
@@ -151,11 +157,13 @@ most `2^16` pixels), and every coordinate:
 | `snap_rect_spec` | a rectangle's four edges are each snapped |
 | `snap_rect_total`, `snap_rect_any_spec` | `snap_rect` returns for every rectangle and ratio; of an inverted rectangle the far edge is the near one, so the result is never inverted |
 | `snap_span_spec` | a stroke across its line covers `snap_width` pixels, starting where that many would lie nearest to centred |
+| `check_merged_total`, `check_merged_sound`, `check_merged_exact` | `check_merged` returns for any two admitted scenes, and returns `[]` iff no unexcused foreign `(Box\|Label, Box\|Label)` pair that was parted (or both `Label`) before snapping comes to touch or overlap on the snapped grid |
 
-These are about the five functions. That each shape of an export is drawn through them, and that
+These are about the six functions. That each shape of an export is drawn through them, and that
 snapping leaves no overlap, is what the exporters' tests and the second check of the snapped scene
-hold, not a theorem. `check` and a size-bound export use that same second check. The additional
-checks of heads, symbols, round corners and gaps closed by snapping are tested only.
+hold, not a theorem. `check` and a size-bound export use that same second check (and `check_merged`
+for parted boxes and labels that come to touch, and `check_sound_own_marks` for arrowheads on
+their own route). The additional checks of symbols and round corners are tested only.
 
 ### The type size on paper
 
@@ -238,9 +246,7 @@ In one place, so that nobody has to collect it from the sections above.
 
 - Which pairs `crossings` lists (that it returns is proved), and which error `size_tracks` gives.
 - What the rules do not look at. A label is one item, the smallest rectangle around the ink of
-  its lines: that two lines of one text keep apart is tested, not checked. G007 compares what two
-  different edges paint, never one edge with itself: that an edge's head keeps off its own bends
-  and legs is tested, not checked (#305).
+  its lines: that two lines of one text keep apart is tested, not checked.
 - Derived `Debug`, and `PartialEq`/`Eq` of the types holding an `Option`, which are left out of
   the translation (`Cargo.toml`).
 

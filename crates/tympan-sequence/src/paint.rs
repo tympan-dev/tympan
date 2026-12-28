@@ -18,7 +18,7 @@ use crate::rows::{
     BREAK, HEADER_GAP, Laid, badge_height, badge_width, bar_span, clear, crowded, gap_centre, lay,
 };
 use crate::space::{LOOP_WORDS, Spaced};
-use crate::stroke::strokes;
+use crate::stroke::{stroke_groups, strokes};
 use crate::{add, even_up, half, internal, near, sub};
 
 /// A head of a kit whose edges have none.
@@ -1014,6 +1014,7 @@ pub(crate) fn paint(
         edges: Vec::new(),
         allows: Vec::new(),
         strokes: Vec::new(),
+        groups: stroke_groups(sequence, kit.sequence.bar_width),
     };
     scene.strokes = strokes(&drawing);
     Placed::new(scene, sheet.table, drawing).map_err(|why| {

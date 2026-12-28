@@ -115,13 +115,18 @@ def ClaimsOverLabel (s : scene.Scene) (f : scene.Finding) : Prop :=
     ∀ it other, s.items.val[f.a.val]? = some it → s.items.val[j.val]? = some other →
       Shortfall 1024 it.rect (roomOf other) f
 
-/-- G009. Only a route that meets itself has amounts: what the two segments share. -/
+/-- G009. Only a route that meets itself (or a mark overlapping its own route) has non-zero
+amounts: what the two rectangles share, or zero when they only touch. -/
 def ClaimsRouteBroken (s : scene.Scene) (f : scene.Finding) : Prop :=
   (∃ j : Usize, f.b = some j ∧ BrokenAt s f.a.val j.val (subjectOf f) ∧
     ∀ it other, s.items.val[f.a.val]? = some it → s.items.val[j.val]? = some other →
       (other.role = .Segment ∧ f.a.val + 1 < j.val → Shared it.rect other.rect f) ∧
       (¬(other.role = .Segment ∧ f.a.val + 1 < j.val) → NoAmount f)) ∨
-  (f.b = none ∧ Hanging s f.a.val (subjectOf f) ∧ NoAmount f)
+  (f.b = none ∧ Hanging s f.a.val (subjectOf f) ∧ NoAmount f) ∨
+  (∃ j : Usize, f.b = some j ∧ MarkBrokenAt s f.a.val j.val (subjectOf f) ∧
+    ∀ it other, s.items.val[f.a.val]? = some it → s.items.val[j.val]? = some other →
+      (Meet it.rect other.rect → Shared it.rect other.rect f) ∧
+      (¬Meet it.rect other.rect → NoAmount f))
 
 /-- G001 for a chart's line: `a` is the group. -/
 def ClaimsStrokeOutsideCanvas (s : scene.Scene) (f : scene.Finding) : Prop :=
@@ -134,6 +139,14 @@ def ClaimsStrokeOutsideParent (s : scene.Scene) (f : scene.Finding) : Prop :=
 /-- G013: `a` is the label, `b` the group. -/
 def ClaimsLabelOnStroke (s : scene.Scene) (f : scene.Finding) : Prop :=
   OnLabel s f.a.val (subjectOf f) ∧ NoAmount f
+
+/-- G006 for a stroke: `a` is the box, `b` the group. -/
+def ClaimsStrokeThroughBox (s : scene.Scene) (f : scene.Finding) : Prop :=
+  OnBox s f.a.val (subjectOf f) ∧ NoAmount f
+
+/-- G009 for an arrow stroke group: `a` is the group. -/
+def ClaimsStrokeBroken (s : scene.Scene) (f : scene.Finding) : Prop :=
+  (∃ k, ArrowBroken s k (subjectOf f)) ∧ NoAmount f
 
 /-! ## Exceptions -/
 
@@ -166,6 +179,8 @@ def Faithful (s : scene.Scene) (f : scene.Finding) : Prop :=
   | .StrokeOutsideCanvas => unexcused ∧ ClaimsStrokeOutsideCanvas s f
   | .StrokeOutsideParent => unexcused ∧ ClaimsStrokeOutsideParent s f
   | .LabelOnStroke => unexcused ∧ ClaimsLabelOnStroke s f
+  | .StrokeThroughBox => unexcused ∧ ClaimsStrokeThroughBox s f
+  | .StrokeBroken => unexcused ∧ ClaimsStrokeBroken s f
   | .UnusedAllow => ClaimsUnusedAllow s f
 
 /-- **T1c, to be proved.** Every finding of `check` is faithful, and no fault is reported

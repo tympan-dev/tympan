@@ -20,6 +20,7 @@ import Proofs.Print
 import Proofs.Route
 import Proofs.Scan
 import Proofs.Snap
+import Proofs.SnapMerged
 import Proofs.Sound
 import Proofs.Total
 import Proofs.Tracks

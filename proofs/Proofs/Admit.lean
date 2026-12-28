@@ -57,8 +57,9 @@ structure EdgeOk (s : scene.Scene) (e : Nat) (edge : scene.Edge) : Prop where
 about strokes, a group and what goes with it. -/
 def AllowOk (s : scene.Scene) (al : scene.Allow) : Prop :=
   match al.rule with
-  | .LabelOnStroke => al.a.val < s.items.val.length ∧ ∃ g, al.b = some g ∧ g.val < 1024
-  | .StrokeOutsideCanvas => al.a.val < 1024 ∧ al.b = none
+  | .LabelOnStroke | .StrokeThroughBox =>
+    al.a.val < s.items.val.length ∧ ∃ g, al.b = some g ∧ g.val < 1024
+  | .StrokeOutsideCanvas | .StrokeBroken => al.a.val < 1024 ∧ al.b = none
   | .StrokeOutsideParent => al.a.val < 1024 ∧ ∃ p, al.b = some p ∧ p.val < s.items.val.length
   | _ => al.a.val < s.items.val.length ∧ ∀ b, al.b = some b → b.val < s.items.val.length
 
@@ -77,6 +78,12 @@ structure StrokeOk (s : scene.Scene) (k : Nat) (st : scene.Stroke) : Prop where
   follows : ∀ before, k ≠ 0 → s.strokes.val[k - 1]? = some before →
     before.group.val < st.group.val ∨ (before.group = st.group ∧ before.parent = st.parent)
 
+/-- What `admit` requires of stroke group entry `k`. -/
+structure GroupOk (s : scene.Scene) (k : Nat) (g : scene.StrokeGroup) : Prop where
+  group : g.group.val < 1024
+  kindOk : ∀ fg tg, g.kind = .Arrow fg tg → fg.val < 1024 ∧ tg.val < 1024
+  follows : ∀ before, k ≠ 0 → s.groups.val[k - 1]? = some before → before.group.val < g.group.val
+
 /-- The largest canvas side in sub-units. -/
 def canvasLimit : Int := 67108864
 
@@ -93,6 +100,8 @@ structure WellFormed (s : scene.Scene) : Prop where
   allows : ∀ al ∈ s.allows.val, AllowOk s al
   strokeCount : s.strokes.val.length ≤ 65536
   strokes : ∀ k st, s.strokes.val[k]? = some st → StrokeOk s k st
+  groupCount : s.groups.val.length ≤ 1024
+  groups : ∀ k g, s.groups.val[k]? = some g → GroupOk s k g
 
 /-! ## Derived equalities -/
 
@@ -312,6 +321,18 @@ theorem allow_ok_spec (s : scene.Scene) (al : scene.Allow) :
       obtain ⟨x, h1, h2⟩ := hr h
       exact ⟨by scalar_tac, x, h1, by scalar_tac⟩
     · simp [WP.spec_ok]
+  case StrokeThroughBox =>
+    split
+    · refine WP.spec_mono (some_below_spec _ _) (fun r hr h => ?_)
+      obtain ⟨x, h1, h2⟩ := hr h
+      exact ⟨by scalar_tac, x, h1, by scalar_tac⟩
+    · simp [WP.spec_ok]
+  case StrokeBroken =>
+    split
+    · simp only [WP.spec_ok]
+      intro h
+      exact ⟨by scalar_tac, by cases hb : al.b <;> simp_all [core.option.Option.is_none]⟩
+    · simp [WP.spec_ok]
 
 theorem refused_allow_spec (s : scene.Scene) :
     scene.refused_allow s ⦃ r => (r = none → ∀ al ∈ s.allows.val, AllowOk s al) ⦄ := by
@@ -432,6 +453,98 @@ theorem refused_stroke_spec (s : scene.Scene) :
       simp_all
   · intro k it h; simp at h
 
+theorem group_follows_spec (s : scene.Scene) (k : Usize) (entry : scene.StrokeGroup) :
+    scene.group_follows s k entry ⦃ r => (r = true → ∀ before, k.val ≠ 0 →
+      s.groups.val[k.val - 1]? = some before → before.group.val < entry.group.val) ⦄ := by
+  unfold scene.group_follows
+  split
+  · simp only [WP.spec_ok]
+    intro _ before h0
+    exact absurd (by scalar_tac : k.val = 0) h0
+  · simp only [lift, Std.bind_ok, slice_get_eq, vec_deref_val]
+    have hi : (core.num.Usize.saturating_sub k 1#usize).val = k.val - 1 := by
+      rw [sat_sub_val]; rfl
+    rw [hi]
+    cases hb : s.groups.val[k.val - 1]? with
+    | none => simp [WP.spec_ok]
+    | some before =>
+      simp only [WP.spec_ok, decide_eq_true_eq]
+      intro t b' _ h
+      cases h
+      scalar_tac
+
+theorem group_kind_ok_spec (kind : scene.StrokeGroupKind) :
+    scene.group_kind_ok kind ⦃ r => (r = true →
+      ∀ fg tg, kind = .Arrow fg tg → fg.val < 1024 ∧ tg.val < 1024) ⦄ := by
+  have limit : scene.GROUP_LIMIT.val = 1024 := by simp [global_simps, scene.GROUP_LIMIT]
+  unfold scene.group_kind_ok
+  cases kind with
+  | Line => simp [WP.spec_ok]
+  | PassBox => simp [WP.spec_ok]
+  | Arrow fg tg =>
+    dsimp only
+    split
+    · simp only [WP.spec_ok, decide_eq_true_eq]
+      intro h2 fg' tg' heq
+      cases heq
+      exact ⟨by scalar_tac, by scalar_tac⟩
+    · simp [WP.spec_ok]
+
+theorem group_ok_spec (s : scene.Scene) (k : Usize) (entry : scene.StrokeGroup) :
+    scene.group_ok s k entry ⦃ r => (r = true → GroupOk s k.val entry) ⦄ := by
+  have limit : scene.GROUP_LIMIT.val = 1024 := by simp [global_simps, scene.GROUP_LIMIT]
+  unfold scene.group_ok
+  split
+  swap
+  · simp [WP.spec_ok]
+  apply WP.spec_bind (group_kind_ok_spec entry.kind)
+  intro b hb
+  split
+  swap
+  · simp [WP.spec_ok]
+  apply WP.spec_mono (group_follows_spec s k entry)
+  intro c hc htrue
+  exact ⟨by scalar_tac, hb (by assumption), hc htrue⟩
+
+theorem refused_group_spec (s : scene.Scene) :
+    scene.refused_group s ⦃ r => (r = none → s.groups.val.length ≤ 1024 ∧
+      ∀ k g, s.groups.val[k]? = some g → GroupOk s k g) ⦄ := by
+  have limit : scene.GROUP_LIMIT.val = 1024 := by simp [global_simps, scene.GROUP_LIMIT]
+  unfold scene.refused_group
+  dsimp only
+  split
+  · simp [WP.spec_ok]
+  have hlen : s.groups.val.length ≤ 1024 := by scalar_tac
+  unfold scene.refused_group_loop
+  apply loop.spec_decr_nat
+    (measure := fun i : Usize => s.groups.val.length - i.val)
+    (inv := fun i : Usize => ∀ k g, k < i.val → s.groups.val[k]? = some g → GroupOk s k g)
+  · intro i hinv
+    unfold scene.refused_group_loop.body
+    dsimp only
+    split
+    swap
+    · have hge : s.groups.val.length ≤ i.val := by scalar_tac
+      simp only [WP.spec_ok]
+      intro _
+      exact ⟨hlen, all_below hinv hge⟩
+    have hi : i.val < s.groups.val.length := by scalar_tac
+    have hmax : s.groups.val.length ≤ Usize.max := by scalar_tac
+    have hget : s.groups.val[i.val]? = some s.groups.val[i.val] := List.getElem?_eq_getElem hi
+    simp only [slice_get_eq, vec_deref_val, hget, Std.bind_ok]
+    apply WP.spec_bind (group_ok_spec s i s.groups.val[i.val])
+    intro b hb
+    split
+    · apply WP.spec_bind (sat_add_spec i 1#usize)
+      intro k1 hk1
+      have hn : k1.val = i.val + 1 := by scalar_tac
+      simp only [WP.spec_ok]
+      refine ⟨hn ▸ extend_below (P := fun k x => GroupOk s k x) hinv (fun x hx => ?_), by omega⟩
+      cases hget.symm.trans hx
+      exact hb (by assumption)
+    · simp [WP.spec_ok]
+  · intro k g h; simp at h
+
 /-! ## `admit` -/
 
 theorem canvas_limit_val : scene.CANVAS_LIMIT ⦃ v => v.val = canvasLimit ⦄ := by
@@ -460,10 +573,12 @@ theorem first_refusal_spec (s : scene.Scene) :
   have h3 := refused_edge_spec
   have h4 := refused_allow_spec
   have h5 := refused_stroke_spec
+  have h6 := refused_group_spec
   step*
   have hc := b_post (by assumption)
   exact ⟨by scalar_tac, by scalar_tac, by scalar_tac, hc.1, hc.2.1, hc.2.2.1, hc.2.2.2,
     o_post (by assumption), o1_post (by assumption), o2_post (by assumption),
+    (o3_post (by assumption)).1, (o3_post (by assumption)).2,
     (r_post (by assumption)).1, (r_post (by assumption)).2⟩
 
 /-- `admit` returns for every scene, and a scene it admits is unchanged and `WellFormed`. -/

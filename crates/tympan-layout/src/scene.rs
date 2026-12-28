@@ -446,6 +446,7 @@ pub(crate) fn scene(
         edges,
         allows: Vec::new(),
         strokes: Vec::new(),
+        groups: Vec::new(),
     }
 }
 

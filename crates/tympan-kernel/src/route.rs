@@ -85,6 +85,25 @@ fn has_area(r: Rect) -> bool {
     geom::width(r) > 0 && geom::height(r) > 0
 }
 
+/// The finding for two own-route items (a mark and a non-incident segment or disjoint/head mark)
+/// that touch or overlap (`gap_x <= 0 && gap_y <= 0`). `dx` and `dy` are the size of their
+/// common rectangle, or `(0, 0)` when they only touch.
+fn require_separated(rule: Rule, i: usize, j: usize, a: Rect, b: Rect, out: &mut Vec<Finding>) {
+    if geom::gap_x(a, b) <= 0 && geom::gap_y(a, b) <= 0 {
+        let (dx, dy) = match geom::intersection(a, b) {
+            Some(common) => (geom::width(common), geom::height(common)),
+            None => (0, 0),
+        };
+        out.push(Finding {
+            rule,
+            a: i,
+            b: Some(j),
+            dx,
+            dy,
+        });
+    }
+}
+
 /// The finding for two segments of one route that meet, with the size of their common
 /// rectangle.
 fn require_disjoint(rule: Rule, i: usize, j: usize, a: Rect, b: Rect, out: &mut Vec<Finding>) {
@@ -575,7 +594,10 @@ fn route_broken(whole: &Scene, out: &mut Vec<Finding>) {
         {
             match item.role {
                 Role::Segment => breaks_of(whole, i, *item, edge, out),
-                Role::Mark => loose_mark(whole, i, item.rect, edge, out),
+                Role::Mark => match stands_on(whole, i, *item, edge) {
+                    Some(span) => own_mark_breaks(whole, i, *item, edge, span, out),
+                    None => loose_mark(whole, i, item.rect, edge, out),
+                },
                 Role::Box | Role::Label => {}
             }
         }
@@ -655,6 +677,75 @@ fn loose_mark(whole: &Scene, i: usize, ink: Rect, edge: Edge, out: &mut Vec<Find
         s = s.saturating_add(1);
     }
     out.push(broken(i, None));
+}
+
+/// A mark that touches or overlaps a non-incident segment of its own edge (outside `[lo - 1,
+/// hi + 1]`) or another mark of its own edge on disjoint segments (or involving a head).
+fn own_mark_breaks(
+    whole: &Scene,
+    i: usize,
+    item: Item,
+    edge: Edge,
+    span: (usize, usize),
+    out: &mut Vec<Finding>,
+) {
+    let mut j: usize = 0;
+    while j < whole.items.len() {
+        if let Some(other) = whole.items.get(j) {
+            mark_break_between(whole, (i, item), edge, span, (j, *other), out);
+        }
+        j = j.saturating_add(1);
+    }
+}
+
+fn mark_break_between(
+    whole: &Scene,
+    (i, item): (usize, Item),
+    edge: Edge,
+    (lo, hi): (usize, usize),
+    (j, other): (usize, Item),
+    out: &mut Vec<Finding>,
+) {
+    if !same_index(other.edge, item.edge) {
+        return;
+    }
+    match other.role {
+        Role::Segment => {
+            if outside_span(j, lo, hi) {
+                require_separated(Rule::RouteBroken, i, j, item.rect, other.rect, out);
+            }
+        }
+        Role::Mark => {
+            if j > i
+                && let Some((lo2, hi2)) = stands_on(whole, j, other, edge)
+                && marks_must_part(whole, item, other, edge, (lo, hi), (lo2, hi2))
+            {
+                require_separated(Rule::RouteBroken, i, j, item.rect, other.rect, out);
+            }
+        }
+        Role::Box | Role::Label => {}
+    }
+}
+
+fn outside_span(j: usize, lo: usize, hi: usize) -> bool {
+    j < hi.saturating_sub(1) || j > lo.saturating_add(1)
+}
+
+fn spans_disjoint(lo1: usize, hi1: usize, lo2: usize, hi2: usize) -> bool {
+    hi1 < lo2 || hi2 < lo1
+}
+
+fn marks_must_part(
+    whole: &Scene,
+    first: Item,
+    second: Item,
+    edge: Edge,
+    span1: (usize, usize),
+    span2: (usize, usize),
+) -> bool {
+    spans_disjoint(span1.0, span1.1, span2.0, span2.1)
+        || is_head(whole, first, edge)
+        || is_head(whole, second, edge)
 }
 
 fn last_of(edge: Edge) -> usize {

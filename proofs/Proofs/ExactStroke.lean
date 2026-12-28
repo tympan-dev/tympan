@@ -210,18 +210,131 @@ theorem on_labels_exact (s : scene.Scene) (w : WellFormed s) (out : alloc.vec.Ve
     exact strokes_on_exact s w i it hit (hb'.mp (by assumption)) o (ho hlt)
   · exact (WP.spec_ok _).mpr (Adds.refl _ _ _)
 
+theorem strokes_on_box_exact (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
+    (i : Usize) (it : scene.Item) (hit : s.items.val[i.val]? = some it) (hbox : it.role = .Box)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.strokes.val.length ≤ Usize.max) :
+    stroke.strokes_on_box s i it.rect out
+      ⦃ r => Adds (fun f => f.rule = .StrokeThroughBox ∧ ClaimsStrokeThroughBox s f)
+        s.strokes.val.length out.val r.val ⦄ := by
+  have item := w.items _ _ hit
+  unfold stroke.strokes_on_box stroke.strokes_on_box_loop
+  refine group_scan_only s.strokes.val.length (stroke.strokes_on_box_loop.body s i it.rect) out _
+    room ?_
+  intro o u k hk ho
+  unfold stroke.strokes_on_box_loop.body
+  dsimp only
+  split
+  case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+  obtain ⟨st, hst, hlt, hmax, hget⟩ := stroke_at s k (by assumption)
+  have sok := w.strokes _ _ hst
+  simp only [hget, Std.bind_ok]
+  apply stroke_tail _ _ _ _ _ hlt hmax
+  split
+  · obtain ⟨bb, hbb, hbb'⟩ := returns (blocks_boxes_spec s w st.group)
+    simp only [hbb, Std.bind_ok]
+    cases bb with
+    | false => simp only [Bool.false_eq_true, ite_false, WP.spec_ok]; exact Adds.refl _ _ _
+    | true =>
+      simp only [ite_true]
+      have hblk : BlocksBoxes s st.group.val := hbb'.mp rfl
+      obtain ⟨hh, hhh, hhh'⟩ := returns (holds_stroke_spec s hs i st.parent)
+      simp only [hhh, Std.bind_ok]
+      cases hh with
+      | true => simp only [ite_true, WP.spec_ok]; exact Adds.refl _ _ _
+      | false =>
+        simp only [Bool.false_eq_true, ite_false]
+        have hnh : ¬HoldsStroke s i.val st.parent := fun h => by have := hhh'.mpr h; cases this
+        obtain ⟨cm, hcm, hcm'⟩ := returns (stroke_meets_iff st it.rect sok.aInRange sok.bInRange
+          item.rectInRange sok.halfNonneg sok.halfSmall)
+        simp only [hcm, Std.bind_ok]
+        cases cm with
+        | false => simp only [Bool.false_eq_true, ite_false, WP.spec_ok]; exact Adds.refl _ _ _
+        | true =>
+          simp only [ite_true]
+          refine report_group_exact _ o _ _ _ st.group (ho hlt)
+            ⟨rfl, ⟨it, k.val, st, hit, hbox, hst, hblk, hnh, hcm'.mp rfl, ?_⟩, by simp [NoAmount]⟩
+          simp [subjectOf]
+  · simp only [WP.spec_ok]; exact Adds.refl _ _ _
+
+theorem on_boxes_exact (s : scene.Scene) (w : WellFormed s) (hs : ParentsEarlier s)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.items.val.length * s.strokes.val.length ≤ Usize.max) :
+    stroke.on_boxes s out
+      ⦃ r => Adds (fun f => f.rule = .StrokeThroughBox ∧ ClaimsStrokeThroughBox s f)
+        (s.items.val.length * s.strokes.val.length) out.val r.val ⦄ := by
+  unfold stroke.on_boxes stroke.on_boxes_loop
+  refine WP.spec_mono (scan_only (stroke.on_boxes_loop.body s) out 0#usize
+    s.items.val.length s.strokes.val.length
+    (fun f => f.rule = .StrokeThroughBox ∧ ClaimsStrokeThroughBox s f) (by simp)
+    (by simpa using room) ?_) (fun r hr => by simpa using hr)
+  intro o i _ hi ho
+  unfold stroke.on_boxes_loop.body
+  dsimp only
+  split
+  case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+  obtain ⟨it, hit, hlt, hmax, hget⟩ := item_at s i (by assumption)
+  simp only [hget, Std.bind_ok]
+  apply only_tail _ _ _ _ _ _ hlt hmax
+  obtain ⟨b, hb, hb'⟩ := returns (role_eq_spec it.role .Box)
+  simp only [hb, Std.bind_ok]
+  split
+  · exact strokes_on_box_exact s w hs i it hit (hb'.mp (by assumption)) o (ho hlt)
+  · exact (WP.spec_ok _).mpr (Adds.refl _ _ _)
+
+theorem broken_arrows_exact (s : scene.Scene) (w : WellFormed s)
+    (out : alloc.vec.Vec scene.Finding)
+    (room : out.val.length + s.groups.val.length ≤ Usize.max) :
+    stroke.broken_arrows s out
+      ⦃ r => Adds (fun f => f.rule = .StrokeBroken ∧ ClaimsStrokeBroken s f)
+        s.groups.val.length out.val r.val ⦄ := by
+  unfold stroke.broken_arrows stroke.broken_arrows_loop
+  refine WP.spec_mono (scan_only (stroke.broken_arrows_loop.body s) out 0#usize
+    s.groups.val.length 1 (fun f => f.rule = .StrokeBroken ∧ ClaimsStrokeBroken s f) (by simp)
+    (by simpa using room) ?_) (fun r hr => by simpa using hr)
+  intro o k _ hk ho
+  unfold stroke.broken_arrows_loop.body
+  dsimp only
+  split
+  case isFalse => simp only [WP.spec_ok, and_true]; scalar_tac
+  obtain ⟨entry, hentry, hlt, hmax, hget⟩ := group_at s k (by assumption)
+  simp only [hget, Std.bind_ok]
+  apply only_tail _ _ _ _ _ _ hlt hmax
+  cases hkind : entry.kind with
+  | Line => exact (WP.spec_ok _).mpr (Adds.refl _ _ _)
+  | PassBox => exact (WP.spec_ok _).mpr (Adds.refl _ _ _)
+  | Arrow fg tg =>
+    obtain ⟨b, hb, hb'⟩ := returns (arrow_joined_spec s w entry.group fg tg)
+    simp only [hb, Std.bind_ok]
+    cases b with
+    | true => simp only [ite_true, WP.spec_ok]; exact Adds.refl _ _ _
+    | false =>
+      simp only [Bool.false_eq_true, ite_false]
+      unfold stroke.finding
+      simp only [Std.bind_ok]
+      apply WP.spec_mono (alloc.vec.Vec.push_spec o _ (by have := ho hlt; omega))
+      intro r hr
+      refine Adds.push hr ⟨rfl, ⟨k.val, entry, fg, tg, hentry, hkind,
+        (fun hj => by have := hb'.mpr hj; cases this), ?_⟩, by simp [NoAmount]⟩
+      simp [subjectOf]
+
 /-- A finding of a stroke rule that makes the claim of its rule. -/
 def StrokeClaim (s : scene.Scene) (f : scene.Finding) : Prop :=
   (f.rule = .StrokeOutsideCanvas ∧ ClaimsStrokeOutsideCanvas s f) ∨
   (f.rule = .StrokeOutsideParent ∧ ClaimsStrokeOutsideParent s f) ∨
-  (f.rule = .LabelOnStroke ∧ ClaimsLabelOnStroke s f)
+  (f.rule = .LabelOnStroke ∧ ClaimsLabelOnStroke s f) ∨
+  (f.rule = .StrokeThroughBox ∧ ClaimsStrokeThroughBox s f) ∨
+  (f.rule = .StrokeBroken ∧ ClaimsStrokeBroken s f)
 
 theorem check_strokes_exact (a : scene.Admitted) (w : WellFormed a.scene)
-    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 268566528 ≤ Usize.max) :
+    (out : alloc.vec.Vec scene.Finding) (room : out.val.length + 537003008 ≤ Usize.max) :
     stroke.check_strokes a out
-      ⦃ r => Adds (StrokeClaim a.scene) 268566528 out.val r.val ⦄ := by
+      ⦃ r => Adds (StrokeClaim a.scene) 537003008 out.val r.val ⦄ := by
+  have hs_p : ParentsEarlier a.scene :=
+    fun k x p hk hp => ((w.items k x hk).parentIsEarlierBox p hp).1
   have hn := w.itemCount
   have hs := w.strokeCount
+  have hg := w.groupCount
   have product : a.scene.items.val.length * a.scene.strokes.val.length ≤ 268435456 :=
     Nat.mul_le_mul hn hs
   unfold stroke.check_strokes scene.Admitted.impl.scene
@@ -232,11 +345,19 @@ theorem check_strokes_exact (a : scene.Admitted) (w : WellFormed a.scene)
   apply WP.spec_bind (outside_parent_strokes_exact a.scene w o1 (by omega))
   intro o2 a2
   have l2 := a2.1
-  apply WP.spec_mono (on_labels_exact a.scene w o2 (by omega))
-  intro r a3
+  apply WP.spec_bind (on_labels_exact a.scene w o2 (by omega))
+  intro o3 a3
+  have l3 := a3.1
+  apply WP.spec_bind (on_boxes_exact a.scene w hs_p o3 (by omega))
+  intro o4 a4
+  have l4 := a4.1
+  apply WP.spec_mono (broken_arrows_exact a.scene w o4 (by omega))
+  intro r a5
   have b1 := a1.mono (Q := StrokeClaim a.scene) (fun f h => Or.inl h)
   have b2 := a2.mono (Q := StrokeClaim a.scene) (fun f h => Or.inr (Or.inl h))
-  have b3 := a3.mono (Q := StrokeClaim a.scene) (fun f h => Or.inr (Or.inr h))
-  exact ((b1.trans b2).trans b3).weaken (by omega)
+  have b3 := a3.mono (Q := StrokeClaim a.scene) (fun f h => Or.inr (Or.inr (Or.inl h)))
+  have b4 := a4.mono (Q := StrokeClaim a.scene) (fun f h => Or.inr (Or.inr (Or.inr (Or.inl h))))
+  have b5 := a5.mono (Q := StrokeClaim a.scene) (fun f h => Or.inr (Or.inr (Or.inr (Or.inr h))))
+  exact ((((b1.trans b2).trans b3).trans b4).trans b5).weaken (by omega)
 
 end Tympan.Kernel

@@ -1,7 +1,7 @@
 //! The lines of a sequence as the checker takes them, read from its drawing so that the snapped
 //! drawing of a picture is judged by the same code, and what a finding about one says.
 
-use tympan_kernel::{Finding, Rule, Scene, Stroke};
+use tympan_kernel::{Finding, Rule, Scene, Stroke, StrokeGroup, StrokeGroupKind};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::drawing::{Drawing, OpKind, bends};
 use tympan_model::figure::Figure;
@@ -9,6 +9,7 @@ use tympan_model::geom::{Point, Rect};
 use tympan_model::id::ItemTable;
 use tympan_model::sequence::{Sequence, StepKind};
 
+use crate::bars::{self, At as Bars};
 use crate::{add, half, sub};
 
 /// The groups of lifelines are their participants'; an arrow's follow from here on, past the
@@ -32,10 +33,12 @@ fn piece(a: Point, b: Point, half: i32, group: usize) -> Stroke {
     }
 }
 
-/// The piece whose square is a bar: down its middle, half its width short of each end.
+/// The piece whose square is a bar: down its middle, half its width (rounded up) short of each end.
 fn bar(rect: Rect, group: usize) -> Stroke {
-    let reach = half(sub(rect.x1, rect.x0));
-    let x = add(rect.x0, reach);
+    let width = sub(rect.x1, rect.x0);
+    let mid = half(width);
+    let reach = half(add(width, 1));
+    let x = add(rect.x0, mid);
     let top = add(rect.y0, reach).min(half(add(rect.y0, rect.y1)));
     let bottom = sub(rect.y1, reach).max(top);
     piece(Point { x, y: top }, Point { x, y: bottom }, reach, group)
@@ -173,6 +176,100 @@ pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
     all
 }
 
+/// The kernel's stroke-group metadata for a sequence: lifelines and bars pass through group frames
+/// (`PassBox`), `else` dividers stay clear of foreign boxes (`Line`), and message arrows keep off
+/// foreign boxes and join their sender and receiver lifelines or bars (`Arrow`).
+#[must_use]
+pub(crate) fn stroke_groups(sequence: &Sequence, bar_width: i32) -> Vec<StrokeGroup> {
+    let mut out = Vec::new();
+    for p in 0..sequence.participants.len() {
+        out.push(StrokeGroup {
+            group: p,
+            kind: StrokeGroupKind::PassBox,
+        });
+    }
+    for p in 0..sequence.participants.len() {
+        out.push(StrokeGroup {
+            group: BARS.saturating_add(p),
+            kind: StrokeGroupKind::PassBox,
+        });
+    }
+    let mut next = ARROWS;
+    let reach = |lane: usize, step: usize, which: Bars| {
+        bars::at(&sequence.bars, lane, step, which, bar_width)
+    };
+    for (at, step) in sequence.steps.iter().enumerate() {
+        match &step.kind {
+            StepKind::Message(m) if m.from == m.to => {
+                let from_group = if reach(m.from, at, Bars::Before).1 > 0 {
+                    BARS.saturating_add(m.from)
+                } else {
+                    m.from
+                };
+                let to_group = if reach(m.to, at, Bars::After).1 > 0 {
+                    BARS.saturating_add(m.to)
+                } else {
+                    m.to
+                };
+                let first = next;
+                let second = next.saturating_add(1);
+                out.push(StrokeGroup {
+                    group: first,
+                    kind: StrokeGroupKind::Arrow {
+                        from_group,
+                        to_group: second,
+                    },
+                });
+                out.push(StrokeGroup {
+                    group: second,
+                    kind: StrokeGroupKind::Arrow {
+                        from_group: first,
+                        to_group,
+                    },
+                });
+                next = next.saturating_add(2);
+            }
+            StepKind::Message(m) => {
+                let forward = m.to > m.from;
+                let (fl, fr) = reach(m.from, at, Bars::All);
+                let (tl, tr) = reach(m.to, at, Bars::All);
+                let from_on_bar = if forward { fr > 0 } else { fl > 0 };
+                let to_on_bar = if forward { tl > 0 } else { tr > 0 };
+                let from_group = if from_on_bar {
+                    BARS.saturating_add(m.from)
+                } else {
+                    m.from
+                };
+                let to_group = if to_on_bar {
+                    BARS.saturating_add(m.to)
+                } else {
+                    m.to
+                };
+                out.push(StrokeGroup {
+                    group: next,
+                    kind: StrokeGroupKind::Arrow {
+                        from_group,
+                        to_group,
+                    },
+                });
+                next = next.saturating_add(1);
+            }
+            StepKind::Else { .. } => {
+                out.push(StrokeGroup {
+                    group: next,
+                    kind: StrokeGroupKind::Line,
+                });
+                next = next.saturating_add(1);
+            }
+            StepKind::Open { .. }
+            | StepKind::End
+            | StepKind::Note { .. }
+            | StepKind::Gap { .. } => {}
+        }
+    }
+    out
+}
+
 /// What a group of lines is, for a message: a lifeline, or the arrow of a step.
 fn called(sequence: &Sequence, group: usize) -> String {
     if let Some(participant) = sequence.participants.get(group) {
@@ -244,6 +341,28 @@ pub fn stroke_finding(
                 Some(item),
             )
         }
+        Rule::StrokeThroughBox => {
+            let _ = scene.items.get(finding.a)?;
+            let item = items.get(finding.a)?;
+            let group = finding.b?;
+            (
+                Code::G006,
+                format!(
+                    "{} passes within 1 unit of {}.",
+                    called(sequence, group),
+                    figure.report_id(item)
+                ),
+                Some(item),
+            )
+        }
+        Rule::StrokeBroken => (
+            Code::G009,
+            format!(
+                "{} does not reach its lifelines.",
+                called(sequence, finding.a)
+            ),
+            None,
+        ),
         Rule::OutsideCanvas
         | Rule::OutsideParent
         | Rule::BoxOverlap

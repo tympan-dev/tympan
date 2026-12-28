@@ -1778,6 +1778,7 @@ fn drawn(
         edges: Vec::new(),
         allows: Vec::new(),
         strokes: stroke::of_scene(&drawing),
+        groups: Vec::new(),
     };
     let placed = Placed::new(scene, sheet.table, drawing).map_err(|error| {
         vec![Diagnostic::new(
