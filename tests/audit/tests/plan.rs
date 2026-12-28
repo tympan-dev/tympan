@@ -204,6 +204,7 @@ impl Painter<'_> {
             desc: "",
             id_prefix: &format!("p{}", self.written.get()),
             paper: true,
+            selectable_text: false,
         };
         let file = svg(&drawing, &self.fonts, &options).map_err(|e| e.to_string())?;
         let mut all = self.parts(&String::from_utf8(file).map_err(|e| e.to_string())?);

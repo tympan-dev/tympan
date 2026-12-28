@@ -2,11 +2,11 @@
 rfc: "2026-12-23-export-and-snapping"
 title: "Export: SVG, PNG and pixel snapping"
 status: accepted
-implementation: in-progress
+implementation: complete
 authors:
   - claude
 created: 2026-12-23
-updated: 2026-12-25
+updated: 2026-12-28
 issue: https://github.com/tympan-dev/tympan/issues/5
 milestone: "0.6.0"
 supersedes: []

@@ -18,6 +18,7 @@ pub enum Flag {
     Scale,
     Upscale,
     SnapWidth,
+    SelectableText,
     Themes,
     Transparent,
     Frames,
@@ -140,6 +141,12 @@ const SNAP_WIDTH: Opt = opt(
     "PX",
     "svg: snap to whole pixels up to this width",
 );
+const SELECTABLE_TEXT: Opt = opt(
+    Flag::SelectableText,
+    "--selectable-text",
+    "",
+    "svg: write <text> with embedded subsetted WOFF2 fonts",
+);
 const THEMES: Opt = opt(
     Flag::Themes,
     "--themes",
@@ -227,6 +234,7 @@ pub const RENDER: Cmd = Cmd {
         WIDTH,
         SCALE,
         SNAP_WIDTH,
+        SELECTABLE_TEXT,
         UPSCALE,
         THEMES,
         TRANSPARENT,
@@ -571,6 +579,7 @@ mod tests {
                     Flag::Code => "G004",
                     Flag::Themes => "light,dark",
                     Flag::Transparent
+                    | Flag::SelectableText
                     | Flag::Upscale
                     | Flag::Frames
                     | Flag::Geometry
@@ -581,7 +590,7 @@ mod tests {
                 let mut without = vec![command.name, "a.toml"];
                 if command.name == RENDER.name && option.flag != Flag::Out {
                     let drawn = match option.flag {
-                        Flag::SnapWidth => "-o b.svg",
+                        Flag::SnapWidth | Flag::SelectableText => "-o b.svg",
                         _ => "-o b.png",
                     };
                     without.push(drawn);

@@ -92,7 +92,7 @@ A wider page does not enlarge a figure. Add `--upscale` to both commands to fill
 The default JSON report lists `reading`, `contrast` and the pixel grids tried (`judged`) for every kit theme, even with `--theme` (that theme first). An unsnapped SVG omits `judged`.
 Exit 0: passed. 1: findings (X002: try the width named). 2: unusable input. A failed run writes no file.
 `--theme dark` draws dark (PNG text can be a third heavier than SVG in a browser); `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
-`--transparent` leaves the paper out, for a slide: use the theme nearest its ground (contrast is judged on the theme's paper), and PNG for a chart. `reveal` steps, `--frames`: `tympan guide frames`.
+`--transparent` leaves the paper out, for a slide: use the theme nearest its ground (contrast is judged on the theme's paper), and PNG for a chart. `--selectable-text` writes SVG `<text>` with embedded subsetted WOFF2 fonts (for search and copy-paste). `reveal` steps, `--frames`: `tympan guide frames`.
 **Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
 a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math without
 its key (W013), small type including headings and table keys (W014), a bar value left out (W015), Unix times (W016), a line off a

@@ -5,6 +5,15 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- `tympan render -o out.svg --selectable-text` writes real `<text>` and `<tspan>` elements with
+  explicit glyph positions and deterministic embedded subsetted WOFF2 data-URI fonts (supporting
+  `--snap-width`, `--transparent`, and `--themes`; refused on raster `.png` / `.gif` with `S019`)
+  while keeping outlined SVG as the default ([#36](https://github.com/tympan-dev/tympan/issues/36),
+  [#5](https://github.com/tympan-dev/tympan/issues/5),
+  [export and snapping](docs/rfcs/2026-12-23-export-and-snapping.md)).
+
 ### Changed
 
 - Moved own-route mark clearance (`G009` / `X002`), snapped box/label merge detection (`X002`),

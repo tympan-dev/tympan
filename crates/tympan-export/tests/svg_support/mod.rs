@@ -289,6 +289,7 @@ pub fn options(prefix: &str) -> SvgOptions<'_> {
         desc: "A box sends to a store.",
         id_prefix: prefix,
         paper: true,
+        selectable_text: false,
     }
 }
 

@@ -34,6 +34,7 @@ use tympan_model::text::{FontInstance, Glyph, Line, Outlines, Part, Run};
 
 use crate::cut;
 use crate::decimal::{decimal, font_scale};
+use crate::selectable::{self, FontBook};
 
 /// What the drawing does not say about the file.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -47,6 +48,9 @@ pub struct SvgOptions<'a> {
     pub id_prefix: &'a str,
     /// Whether the paper is painted under the figure.
     pub paper: bool,
+    /// Whether text is written as `<text>` with embedded subsetted WOFF2 fonts instead of
+    /// outlined `<path>` definitions (D5: `false` by default).
+    pub selectable_text: bool,
 }
 
 /// Why a drawing cannot be written. Text is never left out silently.
@@ -85,14 +89,17 @@ pub fn svg(
     outlines: &dyn Outlines,
     options: &SvgOptions,
 ) -> Result<Vec<u8>, SvgError> {
+    let prefix = id_prefix(options.id_prefix);
+    let fonts = options.selectable_text.then(|| FontBook::new(&prefix));
     let mut writer = Writer {
         outlines,
         background: drawing.background,
-        prefix: id_prefix(options.id_prefix),
+        prefix,
         defs: String::new(),
         body: String::new(),
         glyphs: BTreeMap::new(),
         gradients: Vec::new(),
+        fonts,
     };
     if options.paper {
         for op in &drawing.ops {
@@ -101,6 +108,10 @@ pub fn svg(
     } else {
         writer.cut_out(drawing)?;
     }
+    let style = writer
+        .fonts
+        .as_ref()
+        .map_or_else(String::new, FontBook::style_element);
     let (w, h) = (decimal(drawing.width), decimal(drawing.height));
     let mut out = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" \
@@ -108,8 +119,8 @@ pub fn svg(
         escape(options.title),
         escape(options.desc),
     );
-    if !writer.defs.is_empty() {
-        out.push_str(&format!("<defs>\n{}</defs>\n", writer.defs));
+    if !style.is_empty() || !writer.defs.is_empty() {
+        out.push_str(&format!("<defs>\n{style}{}</defs>\n", writer.defs));
     }
     if options.paper {
         out.push_str(&format!(
@@ -171,6 +182,7 @@ pub fn artwork_on(
         body: String::new(),
         glyphs: BTreeMap::new(),
         gradients: Vec::new(),
+        fonts: None,
     };
     for op in ops {
         writer.op(op)?;
@@ -221,6 +233,8 @@ struct Writer<'a> {
     glyphs: BTreeMap<Defined, Option<String>>,
     /// The gradients already defined; a gradient's id is its place here.
     gradients: Vec<Paint<Rgb8>>,
+    /// Embedded subsetted WOFF2 fonts when `selectable_text` is enabled.
+    fonts: Option<FontBook>,
 }
 
 impl Writer<'_> {
@@ -484,10 +498,36 @@ impl Writer<'_> {
             x: origin.x.saturating_add(p.x),
             y: origin.y.saturating_add(p.y),
         };
+        let mut pending = Vec::new();
         for part in &line.parts {
             match part {
-                Part::Run { at, run } => self.run(run, from_origin(*at), color)?,
+                Part::Run { at, run } => {
+                    let at = from_origin(*at);
+                    if self.fonts.is_some() && FontBook::can_select(run) {
+                        let fitted = optical_fit(run);
+                        let dark = fitted.is_none()
+                            && luma(self.background) < 128
+                            && luma(color) > luma(self.background);
+                        if let Some(fonts) = &mut self.fonts {
+                            let clusters =
+                                fonts.register_run(run, at, fitted, dark, self.outlines)?;
+                            pending.extend(clusters);
+                        }
+                    } else {
+                        if !pending.is_empty() {
+                            self.body
+                                .push_str(&selectable::format_text(&pending, color));
+                            pending.clear();
+                        }
+                        self.run(run, at, color)?;
+                    }
+                }
                 Part::Rule { rect } => {
+                    if !pending.is_empty() {
+                        self.body
+                            .push_str(&selectable::format_text(&pending, color));
+                        pending.clear();
+                    }
                     let (low, high) = (
                         from_origin(Point {
                             x: rect.x0,
@@ -513,6 +553,10 @@ impl Writer<'_> {
                     self.polygon(&corners, color);
                 }
             }
+        }
+        if !pending.is_empty() {
+            self.body
+                .push_str(&selectable::format_text(&pending, color));
         }
         Ok(())
     }
@@ -772,7 +816,7 @@ fn hex(c: Rgb8) -> String {
 
 /// Text for element content or a quoted attribute. A character XML cannot hold at all becomes
 /// U+FFFD.
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {

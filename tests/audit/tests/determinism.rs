@@ -15,6 +15,7 @@ type Outputs = Vec<(Vec<u8>, Option<Vec<u8>>)>;
 /// The outputs of each figure: the file and the options that make it.
 const OUTPUTS: &[(&str, &[&str])] = &[
     ("light.svg", &[]),
+    ("selectable.svg", &["--selectable-text"]),
     ("dark.svg", &["--theme", "dark", "--geometry"]),
     ("snapped.svg", &["--snap-width", "830"]),
     ("still.png", &["--width", "830"]),

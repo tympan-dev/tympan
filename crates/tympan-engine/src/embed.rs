@@ -134,6 +134,7 @@ fn drawn(
     // What the digest says of the kind of image; `None` for one that is not stamped.
     let kind = match want.on_paper().0 {
         Want::Svg => Some("svg".to_owned()),
+        Want::SelectableSvg => Some("svg selectable".to_owned()),
         Want::Png {
             width,
             scale,
@@ -152,7 +153,8 @@ fn drawn(
         | Want::Plan
         | Want::Bare(_)
         | Want::Gif { .. }
-        | Want::SnappedSvg { .. } => None,
+        | Want::SnappedSvg { .. }
+        | Want::SelectableSnappedSvg { .. } => None,
     };
     let data = Reading {
         files: data,

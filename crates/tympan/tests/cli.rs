@@ -1145,3 +1145,93 @@ fn reading_rules_text_verdict_and_exit_status_for_check_and_markdown() {
     assert_eq!(status, 1, "{parsed}");
     assert_eq!(parsed["ok"], Value::Bool(false), "{parsed}");
 }
+
+#[test]
+fn selectable_text_writes_real_text_with_embedded_woff2_and_refuses_raster() {
+    let dir = scratch("selectable-text");
+    let source = r#"[figure]
+title = "Pipeline with `code` and **bold**"
+alt = "Two boxes connected by an edge."
+areas = "a b"
+
+[box.a]
+label = "Parse `src/main.rs`\n*strict* mode"
+
+[box.b]
+label = "**Emit** `WOFF2`"
+
+[[edge]]
+from = "a"
+to = "b"
+label = "`ok`"
+"#;
+    fs::write(dir.join("f.toml"), source).unwrap();
+
+    let (status, out) = tympan(
+        &dir,
+        &["render", "f.toml", "-o", "a.svg", "--selectable-text"],
+    );
+    assert_eq!(status, 0, "{}", String::from_utf8_lossy(&out));
+    let (status2, out2) = tympan(
+        &dir,
+        &["render", "f.toml", "-o", "b.svg", "--selectable-text"],
+    );
+    assert_eq!(status2, 0, "{}", String::from_utf8_lossy(&out2));
+    let svg_a = fs::read_to_string(dir.join("a.svg")).unwrap();
+    let svg_b = fs::read_to_string(dir.join("b.svg")).unwrap();
+    assert_eq!(svg_a, svg_b, "selectable SVG must be deterministic");
+    assert!(svg_a.contains("<style>\n@font-face{"), "{svg_a}");
+    assert!(svg_a.contains("data:font/woff2;base64,"), "{svg_a}");
+    assert!(svg_a.contains("<text "), "{svg_a}");
+    assert!(!svg_a.contains("<use "), "{svg_a}");
+    assert!(svg_a.contains("src/main.rs"), "{svg_a}");
+    assert!(svg_a.contains("WOFF2"), "{svg_a}");
+
+    // Works with --snap-width, --transparent, and --themes light,dark.
+    for args in [
+        &[
+            "render",
+            "f.toml",
+            "-o",
+            "snapped.svg",
+            "--selectable-text",
+            "--snap-width",
+            "830",
+        ][..],
+        &[
+            "render",
+            "f.toml",
+            "-o",
+            "bare.svg",
+            "--selectable-text",
+            "--transparent",
+        ][..],
+        &[
+            "render",
+            "f.toml",
+            "-o",
+            "pair.svg",
+            "--selectable-text",
+            "--themes",
+            "light,dark",
+        ][..],
+    ] {
+        let (st, stdout) = tympan(&dir, args);
+        assert_eq!(st, 0, "{args:?}: {}", String::from_utf8_lossy(&stdout));
+    }
+    assert!(
+        fs::read_to_string(dir.join("pair.dark.svg"))
+            .unwrap()
+            .contains("data:font/woff2;base64,")
+    );
+
+    // Refused with S019 on raster outputs.
+    for args in [
+        &["render", "f.toml", "-o", "out.png", "--selectable-text"][..],
+        &["render", "f.toml", "-o", "out.gif", "--selectable-text"][..],
+    ] {
+        let (st, stdout) = tympan(&dir, args);
+        let text = String::from_utf8_lossy(&stdout);
+        assert!(st == 2 && text.contains("S019"), "{args:?}: {text}");
+    }
+}

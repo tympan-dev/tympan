@@ -76,6 +76,9 @@ pub enum Want {
     },
     /// The report and, if the figure passes, its SVG.
     Svg,
+    /// The report and, if the figure passes, its SVG with selectable `<text>` and embedded
+    /// subsetted WOFF2 fonts (`--selectable-text`).
+    SelectableSvg,
     /// The report and, if the figure passes at this size, its PNG.
     Png {
         /// Its width before the scale; `None` is one pixel to a scene unit.
@@ -101,6 +104,13 @@ pub enum Want {
         /// Allow a width greater than the canvas.
         upscale: bool,
     },
+    /// As [`Want::SnappedSvg`], with selectable `<text>` and embedded subsetted WOFF2 fonts.
+    SelectableSnappedSvg {
+        /// The device pixels across.
+        width: u32,
+        /// Allow a width greater than the canvas.
+        upscale: bool,
+    },
     /// The report and, if the figure passes, a file without its paper ([export RFC, "Without
     /// the paper"]).
     ///
@@ -119,8 +129,17 @@ pub enum Want {
 pub enum Bare {
     /// As [`Want::Svg`].
     Svg,
+    /// As [`Want::SelectableSvg`].
+    SelectableSvg,
     /// As [`Want::SnappedSvg`].
     SnappedSvg {
+        /// The device pixels across.
+        width: u32,
+        /// Allow a width greater than the canvas.
+        upscale: bool,
+    },
+    /// As [`Want::SelectableSnappedSvg`].
+    SelectableSnappedSvg {
         /// The device pixels across.
         width: u32,
         /// Allow a width greater than the canvas.
@@ -143,8 +162,12 @@ impl Want {
     pub(crate) fn on_paper(self) -> (Want, bool) {
         match self {
             Want::Bare(Bare::Svg) => (Want::Svg, false),
+            Want::Bare(Bare::SelectableSvg) => (Want::SelectableSvg, false),
             Want::Bare(Bare::SnappedSvg { width, upscale }) => {
                 (Want::SnappedSvg { width, upscale }, false)
+            }
+            Want::Bare(Bare::SelectableSnappedSvg { width, upscale }) => {
+                (Want::SelectableSnappedSvg { width, upscale }, false)
             }
             Want::Bare(Bare::Png {
                 width,
@@ -161,9 +184,11 @@ impl Want {
             Want::ReportOnly
             | Want::Check { .. }
             | Want::Svg
+            | Want::SelectableSvg
             | Want::Png { .. }
             | Want::Gif { .. }
             | Want::SnappedSvg { .. }
+            | Want::SelectableSnappedSvg { .. }
             | Want::Plan => (self, true),
         }
     }
@@ -205,8 +230,10 @@ impl Want {
                 scale,
                 upscale,
             } => (width.unwrap_or(natural), scale, upscale),
-            Want::SnappedSvg { width, upscale } => (width, 1, upscale),
-            Want::Svg | Want::Bare(_) => return None,
+            Want::SnappedSvg { width, upscale } | Want::SelectableSnappedSvg { width, upscale } => {
+                (width, 1, upscale)
+            }
+            Want::Svg | Want::SelectableSvg | Want::Bare(_) => return None,
         };
         Some(PngOptions { width_px, scale }.fit(natural, upscale))
     }
@@ -1599,8 +1626,8 @@ fn themed(figure: &Figure, mut found: Vec<Diagnostic>) -> Vec<Diagnostic> {
 fn asked_width(want: Want) -> Option<u32> {
     match want {
         Want::Check { width, .. } | Want::Png { width, .. } | Want::Gif { width, .. } => width,
-        Want::SnappedSvg { width, .. } => Some(width),
-        Want::Svg | Want::Bare(_) | Want::ReportOnly | Want::Plan => None,
+        Want::SnappedSvg { width, .. } | Want::SelectableSnappedSvg { width, .. } => Some(width),
+        Want::Svg | Want::SelectableSvg | Want::Bare(_) | Want::ReportOnly | Want::Plan => None,
     }
 }
 
@@ -1655,12 +1682,21 @@ fn output(
     fonts: &Fonts,
     snapped: Option<raster::Snapped>,
 ) -> Result<Written, Vec<Diagnostic>> {
-    // A snapped file draws something else than the plain one, so its ids are its own.
+    let selectable_text = matches!(
+        want,
+        Want::SelectableSvg | Want::SelectableSnappedSvg { .. }
+    );
+    // A snapped or selectable file draws something else than the plain one, so its ids are its own.
     let ids = match want {
         Want::SnappedSvg { .. } => {
             let width = snapped.as_ref().map_or(0, |s| s.size.width.0 >> 10);
             format!("{}@{width}", kit.theme)
         }
+        Want::SelectableSnappedSvg { .. } => {
+            let width = snapped.as_ref().map_or(0, |s| s.size.width.0 >> 10);
+            format!("{}@{width}+selectable", kit.theme)
+        }
+        Want::SelectableSvg => format!("{}+selectable", kit.theme),
         Want::Svg
         | Want::Bare(_)
         | Want::Png { .. }
@@ -1670,8 +1706,15 @@ fn output(
         | Want::Plan => kit.theme.clone(),
     };
     let svg = |drawing: &Drawing, ids: &str| {
-        draw(figure, kit, source, ids, (drawing, paper), fonts)
-            .map_err(|why| vec![of_file(&figure.file, Code::I001, why)])
+        draw(
+            figure,
+            kit,
+            source,
+            ids,
+            (drawing, paper, selectable_text),
+            fonts,
+        )
+        .map_err(|why| vec![of_file(&figure.file, Code::I001, why)])
     };
     // The frames before the last: what of the whole drawing has appeared by each.
     let stated = figure.frames();
@@ -1730,8 +1773,10 @@ fn output(
                 earlier: Vec::new(),
             })
         }
-        (Want::SnappedSvg { .. }, Some(snapped)) => drawn(&snapped.drawing, snapped.size),
-        (Want::Svg, None) => {
+        (Want::SnappedSvg { .. } | Want::SelectableSnappedSvg { .. }, Some(snapped)) => {
+            drawn(&snapped.drawing, snapped.size)
+        }
+        (Want::Svg | Want::SelectableSvg, None) => {
             let size = Size {
                 width: Units(canvas.x1),
                 height: Units(canvas.y1),
@@ -1752,7 +1797,7 @@ fn draw(
     kit: &Kit,
     source: &[u8],
     variant: &str,
-    (drawing, paper): (&Drawing, bool),
+    (drawing, paper, selectable_text): (&Drawing, bool, bool),
     fonts: &Fonts,
 ) -> Result<Vec<u8>, String> {
     // A chart's picture depends on its data too.
@@ -1766,6 +1811,7 @@ fn draw(
         desc: written(figure.alt.as_ref()),
         id_prefix: &prefix,
         paper,
+        selectable_text,
     };
     svg(drawing, fonts, &options).map_err(|error| format!("The SVG could not be written: {error}."))
 }

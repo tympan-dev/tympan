@@ -51,7 +51,7 @@ values and that each index row agrees with its file.
 | [The kernel: integer geometry, the checker and its theorems](2026-12-23-kernel-and-checker.md) | 2026-12-23 | accepted | in-progress | [#2](https://github.com/tympan-dev/tympan/issues/2) |
 | [The source format and the kit format](2026-12-23-source-and-kit.md) | 2026-12-23 | accepted | complete | [#3](https://github.com/tympan-dev/tympan/issues/3) |
 | [Diagnostics, the JSON report and the command line](2026-12-23-diagnostics-and-cli.md) | 2026-12-23 | accepted | in-progress | [#4](https://github.com/tympan-dev/tympan/issues/4) |
-| [Export: SVG, PNG and pixel snapping](2026-12-23-export-and-snapping.md) | 2026-12-23 | accepted | in-progress | [#5](https://github.com/tympan-dev/tympan/issues/5) |
+| [Export: SVG, PNG and pixel snapping](2026-12-23-export-and-snapping.md) | 2026-12-23 | accepted | complete | [#5](https://github.com/tympan-dev/tympan/issues/5) |
 | [Vocabulary: box shapes, line styles, arrowheads and hues](2026-12-23-vocabulary.md) | 2026-12-23 | accepted | complete | [#86](https://github.com/tympan-dev/tympan/issues/86) |
 | [Charts from data](2026-12-23-charts.md) | 2026-12-23 | accepted | complete | [#91](https://github.com/tympan-dev/tympan/issues/91) |
 | [Math in labels](2026-12-23-math.md) | 2026-12-23 | accepted | complete | [#95](https://github.com/tympan-dev/tympan/issues/95) |

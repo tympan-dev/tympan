@@ -48,6 +48,8 @@ pub struct Job {
     pub themes: Vec<String>,
     /// Whether the paper is left out of the file.
     pub transparent: bool,
+    /// Whether SVG text is emitted as `<text>` with embedded subsetted WOFF2 fonts.
+    pub selectable_text: bool,
     pub upscale: bool,
     /// Whether each frame of `reveal` goes to a file of its own.
     pub frames: bool,
@@ -194,6 +196,7 @@ pub struct Settings {
     snap_width: Option<u32>,
     pub upscale: bool,
     transparent: bool,
+    selectable_text: bool,
     frames: bool,
     geometry: bool,
     plan: bool,
@@ -225,6 +228,7 @@ impl Settings {
                 Flag::Width => once(name, &mut all.width, count(name, &value)?)?,
                 Flag::Scale => once(name, &mut all.scale, count(name, &value)?)?,
                 Flag::SnapWidth => once(name, &mut all.snap_width, count(name, &value)?)?,
+                Flag::SelectableText => all.selectable_text = true,
                 Flag::Upscale => all.upscale = true,
                 Flag::Transparent => all.transparent = true,
                 Flag::Frames => all.frames = true,
@@ -362,6 +366,11 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
                 .to_owned(),
         );
     }
+    if settings.selectable_text && !matches!(output, Output::Svg { .. }) {
+        return Err(
+            "'--selectable-text' is for SVG only; PNG and GIF are raster images.".to_owned(),
+        );
+    }
     if settings.frames && matches!(output, Output::Gif { .. }) {
         return Err(
             "'--frames' writes SVG or PNG files; a GIF holds its frames in one file.".to_owned(),
@@ -381,6 +390,7 @@ fn job(render: bool, operands: Vec<OsString>, given: Vec<Given>) -> Result<Comma
         theme: settings.theme.unwrap_or_default(),
         themes: settings.themes.unwrap_or_default(),
         transparent: settings.transparent,
+        selectable_text: settings.selectable_text,
         upscale: settings.upscale,
         frames: settings.frames,
         format,
@@ -576,6 +586,9 @@ mod tests {
             "render a.toml -o b.png --width 0",
             "render a.toml -o b.png --width 8.5",
             "render a.toml -o b.png --snap-width 800",
+            "render a.toml -o b.png --selectable-text",
+            "render a.toml -o b.gif --selectable-text",
+            "check a.toml --selectable-text",
             "render a.toml -o b.svg --width 800",
             "render a.toml -o b.svg --scale 2",
             "render a.toml -o b.png --width 1 --width 2",

@@ -171,7 +171,7 @@ pub fn printed(report: &Report, format: Format, deny_warnings: bool) -> Printed 
 
 /// What the pipeline is asked to produce for an output, without its paper when `bare`. The
 /// arguments of a GIF that asks for that were refused.
-pub fn wanted(output: Output, bare: bool, upscale: bool) -> Want {
+pub fn wanted(output: Output, bare: bool, selectable_text: bool, upscale: bool) -> Want {
     match output {
         Output::Check { width, scale, plan } => Want::Check {
             width,
@@ -179,6 +179,12 @@ pub fn wanted(output: Output, bare: bool, upscale: bool) -> Want {
             plan,
             upscale,
         },
+        Output::Svg { snap_width: None } if bare && selectable_text => {
+            Want::Bare(Bare::SelectableSvg)
+        }
+        Output::Svg {
+            snap_width: Some(width),
+        } if bare && selectable_text => Want::Bare(Bare::SelectableSnappedSvg { width, upscale }),
         Output::Svg { snap_width: None } if bare => Want::Bare(Bare::Svg),
         Output::Svg {
             snap_width: Some(width),
@@ -188,6 +194,10 @@ pub fn wanted(output: Output, bare: bool, upscale: bool) -> Want {
             scale,
             upscale,
         }),
+        Output::Svg { snap_width: None } if selectable_text => Want::SelectableSvg,
+        Output::Svg {
+            snap_width: Some(width),
+        } if selectable_text => Want::SelectableSnappedSvg { width, upscale },
         Output::Svg { snap_width: None } => Want::Svg,
         Output::Svg {
             snap_width: Some(width),
@@ -246,7 +256,12 @@ fn carry_out(job: &Job) -> Printed {
     };
     let options = Options {
         theme: &job.theme,
-        want: wanted(job.output, job.transparent, job.upscale),
+        want: wanted(
+            job.output,
+            job.transparent,
+            job.selectable_text,
+            job.upscale,
+        ),
         geometry: job.geometry,
     };
     let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });

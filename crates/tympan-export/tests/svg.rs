@@ -154,6 +154,46 @@ fn each_glyph_and_gradient_is_defined_once() {
 }
 
 #[test]
+fn selectable_text_embeds_woff2_and_stays_self_contained() {
+    let options = SvgOptions {
+        title: "t",
+        desc: "d",
+        id_prefix: "sel",
+        paper: true,
+        selectable_text: true,
+    };
+    let first = svg(&everything(), &Blocks, &options).unwrap();
+    let second = svg(&everything(), &Blocks, &options).unwrap();
+    assert_eq!(first, second);
+    let written = String::from_utf8(first).unwrap();
+    assert!(written.contains("<style>\n@font-face{"));
+    assert!(written.contains("data:font/woff2;base64,"));
+    assert!(written.contains("<text "));
+    assert!(!written.contains("<use "));
+    assert!(!written.contains("url(http") && !written.contains("href=\"http"));
+    let root = parse(&written).unwrap();
+    assert_eq!(root.get("role"), Some("img"));
+    let allowed = [
+        "svg",
+        "title",
+        "desc",
+        "defs",
+        "style",
+        "path",
+        "linearGradient",
+        "stop",
+        "rect",
+        "g",
+        "text",
+        "tspan",
+    ];
+    for element in root.all() {
+        assert!(allowed.contains(&element.name.as_str()), "{}", element.name);
+        assert!(element.attributes.iter().all(|(k, _)| !k.starts_with("on")));
+    }
+}
+
+#[test]
 fn words_are_escaped() {
     let hostile = "<script>alert(\"1\")</script> & 'x' ]]> \r\u{0}\u{fffe}";
     let options = SvgOptions {
@@ -161,6 +201,7 @@ fn words_are_escaped() {
         desc: hostile,
         id_prefix: "\"/><script>",
         paper: true,
+        selectable_text: false,
     };
     let written = String::from_utf8(svg(&everything(), &Blocks, &options).unwrap()).unwrap();
     assert!(!written.contains("<script"));
