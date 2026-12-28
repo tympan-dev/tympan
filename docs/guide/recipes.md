@@ -42,7 +42,7 @@ to = "shelf"
 
 ```console
 $ tympan check lanes.toml --format text
-lanes.toml: ok, 0 error(s), 0 warning(s), canvas 376 x 433
+lanes.toml: ok, not clean, 0 error(s), 1 warning(s), canvas 376 x 433
 contrast, light: text on a fill Lc 93.9 at the least ('shop.label'; needs Lc 77.5), text on the paper Lc 103.3 ('figure.title'; needs Lc 50), lines Lc 42.4 ('order'; needs Lc 30)
 contrast, dark: text on a fill Lc 87.2 at the least ('bakery.label'; needs Lc 77.5), text on the paper Lc 96.1 ('figure.title'; needs Lc 50), lines Lc 32.5 ('load'; needs Lc 30)
 reading:
@@ -57,11 +57,13 @@ reading:
   Bake -> Load, straight down
   Load -> Shelve, round right
   3 of 4 lines run right or down; 0 cross
+
+warning W041 against-flow at lanes.toml:1:1
+  1 edge runs against the dominant down flow (3 with flow, limit 0 against). No cure was found.
 $ tympan render lanes.toml -o lanes.png
 ```
 
-Each lane sizes its own places. For places that line up from lane to lane, give every lane the
-same `columns`, such as `columns = [160, 96, 96, 96]`.
+Each lane sizes its own places; give every lane the same `columns` (e.g. `[160, 96, 96, 96]`) to align across lanes.
 
 ## A box that stands out
 

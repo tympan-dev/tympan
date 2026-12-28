@@ -52,7 +52,14 @@ color = "red"
 "#;
     let found = report(source, None);
     assert_eq!(found["ok"], true, "{found}");
-    assert_eq!(found["counts"]["warning"], 0, "{found}");
+    assert!(
+        found["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|d| d["code"].as_str().unwrap_or("") != "W034"),
+        "{found}"
+    );
 
     let (dx, _, dw, dh) = rect(&found, "dept");
     let (ox, _, ow, oh) = rect(&found, "ok");
@@ -76,7 +83,12 @@ fn diamonds_in_kayak_and_tree_are_at_most_2_2_to_1() {
     let kayak = include_str!("../../../gallery/tympan/11-kayak-out.toml");
     let found = report(kayak, None);
     assert_eq!(found["ok"], true, "{found}");
-    assert_eq!(found["counts"]["warning"], 0, "{found}");
+    assert!(
+        found["diagnostics"].as_array().unwrap().iter().all(|d| {
+            d["code"].as_str() != Some("W034") || d["measurements"].get("aspect_percent").is_none()
+        }),
+        "{found}"
+    );
     for id in ["swim", "tide"] {
         let (_, _, w, h) = rect(&found, id);
         assert!(w / h <= 2.201, "kayak {id}: {w}x{h} ({:.2}:1)", w / h);
@@ -85,7 +97,12 @@ fn diamonds_in_kayak_and_tree_are_at_most_2_2_to_1() {
     let tree = include_str!("../../../docs/studies/critique-0.4.0/tree.toml");
     let found = report(tree, None);
     assert_eq!(found["ok"], true, "{found}");
-    assert_eq!(found["counts"]["warning"], 0, "{found}");
+    assert!(
+        found["diagnostics"].as_array().unwrap().iter().all(|d| {
+            d["code"].as_str() != Some("W034") || d["measurements"].get("aspect_percent").is_none()
+        }),
+        "{found}"
+    );
     for id in ["stay", "age", "visits"] {
         let (_, _, w, h) = rect(&found, id);
         assert!(w / h <= 2.201, "tree {id}: {w}x{h} ({:.2}:1)", w / h);

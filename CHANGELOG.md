@@ -7,6 +7,13 @@ on Linux x86_64 only.
 
 ### Added
 
+- Reading rules `W028`–`W041` (`more-bends-than-needed`, `long-way-round`, `turns-away`,
+  `through-a-stranger`, `parted-pair`, `ragged-siblings`, `hollow-box`, `fork-off-middle`,
+  `label-sides`, `full-gap`, `empty-quarter`, `uneven-track-widths`, `many-hues`, `against-flow`)
+  with integer evaluators, `max`-bounded `[[allow]]`, and tried `align_with` / `lane` cures;
+  `W004` (`long-detour`) and `W006` (`needless-bend`) are retired with tried `A001` rewrite fixes
+  to `W029` / `W028` with `max` ([#392](https://github.com/tympan-dev/tympan/issues/392),
+  [reading rules](docs/rfcs/2026-12-27-reading-rules.md)).
 - `tympan render -o out.svg --selectable-text` writes real `<text>` and `<tspan>` elements with
   explicit glyph positions and deterministic embedded subsetted WOFF2 data-URI fonts (supporting
   `--snap-width`, `--transparent`, and `--themes`; refused on raster `.png` / `.gif` with `S019`)

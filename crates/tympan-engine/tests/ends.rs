@@ -67,6 +67,7 @@ fn codes(source: &str) -> Vec<String> {
         .report
         .diagnostics()
         .iter()
+        .filter(|d| !d.code().is_reading_rule())
         .map(|d| d.code().to_string())
         .collect()
 }

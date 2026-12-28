@@ -962,7 +962,7 @@ pub(crate) fn allow(
         // A named table's span is just its header. The migration of a retired exception or
         // inserting `max` may need the whole table's span.
         let mut whole = table.span;
-        if warning == Code::W005 || warning.is_reading_rule() {
+        if matches!(warning, Code::W004 | Code::W005 | Code::W006) || warning.is_reading_rule() {
             let mut end = reason.span.end().max(span.end());
             if let Some(items_field) = table.get("items") {
                 end = end.max(items_field.node.span.end());

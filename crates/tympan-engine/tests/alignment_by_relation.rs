@@ -74,7 +74,12 @@ fn observatory_has_no_offsets_or_min_heights_and_zero_stepped_edges() {
     let (report, json) = check(&source);
     assert!(report.ok(), "{:?}", report.diagnostics());
     assert_eq!(report.counts().error, 0);
-    assert_eq!(report.counts().warning, 0, "{:?}", report.diagnostics());
+    let non_reading: Vec<_> = report
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code().is_reading_rule() || d.code() == Code::W028)
+        .collect();
+    assert!(non_reading.is_empty(), "{non_reading:?}");
 
     let legs = edge_legs(&json);
     assert_eq!(legs.len(), 10);
@@ -99,12 +104,12 @@ fn observatory_has_no_offsets_or_min_heights_and_zero_stepped_edges() {
     let (renamed_report, renamed_json) = check(&renamed);
     assert!(renamed_report.ok(), "{:?}", renamed_report.diagnostics());
     assert_eq!(renamed_report.counts().error, 0);
-    assert_eq!(
-        renamed_report.counts().warning,
-        0,
-        "{:?}",
-        renamed_report.diagnostics()
-    );
+    let non_reading: Vec<_> = renamed_report
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code().is_reading_rule() || d.code() == Code::W028)
+        .collect();
+    assert!(non_reading.is_empty(), "{non_reading:?}");
     assert_eq!(edge_legs(&renamed_json), legs);
 }
 
@@ -287,35 +292,35 @@ from = \"a\"
 to = \"b\"
 ";
     let (r, _) = check(w006_src);
-    let w006 = r
+    let w028 = r
         .diagnostics()
         .iter()
-        .find(|d| d.code() == Code::W006)
-        .expect("expected W006");
-    assert!(!w006.fixes.is_empty(), "expected tried fix on W006");
+        .find(|d| d.code() == Code::W028)
+        .expect("expected W028");
+    assert!(!w028.fixes.is_empty(), "expected tried fix on W028");
     assert!(
-        w006.message.contains("align_with"),
-        "W006 should recommend align_with: {}",
-        w006.message
+        w028.message.contains("align_with"),
+        "W028 should recommend align_with: {}",
+        w028.message
     );
     assert!(
-        !w006.message.contains("offset"),
-        "W006 must never recommend offset: {}",
-        w006.message
+        !w028.message.contains("offset"),
+        "W028 must never recommend offset: {}",
+        w028.message
     );
-    for fix in &w006.fixes {
+    for fix in &w028.fixes {
         assert!(
             fix.title().contains("align_with") && !fix.title().contains("offset"),
-            "unexpected W006 fix title: {}",
+            "unexpected W028 fix title: {}",
             fix.title()
         );
     }
-    let fixed = apply(w006_src, w006.fixes[0].edits()).unwrap();
+    let fixed = apply(w006_src, w028.fixes[0].edits()).unwrap();
     let (after, _) = check(&fixed);
     assert!(after.ok(), "{:?}", after.diagnostics());
     assert!(
-        !after.diagnostics().iter().any(|d| d.code() == Code::W006),
-        "W006 should be gone after applying align_with fix"
+        !after.diagnostics().iter().any(|d| d.code() == Code::W028),
+        "W028 should be gone after applying align_with fix"
     );
 
     // W017: off-centre straight edge -> offers align_with, not offset.

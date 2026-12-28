@@ -220,6 +220,7 @@ fn an_earlier_version_that_cannot_be_used_is_s020() {
         let codes: Vec<String> = report
             .diagnostics()
             .iter()
+            .filter(|d| !d.code().is_reading_rule())
             .map(|d| d.code().to_string())
             .collect();
         assert_eq!(codes, ["S023"], "{source:?}");
@@ -365,6 +366,7 @@ fn a_chart_and_boxes_are_not_compared() {
         let codes: Vec<String> = report
             .diagnostics()
             .iter()
+            .filter(|d| !d.code().is_reading_rule())
             .map(|d| d.code().to_string())
             .collect();
         assert_eq!(codes, ["S023"]);
@@ -508,6 +510,7 @@ fn a_timeline_and_diagram_are_not_compared() {
     let codes: Vec<String> = report
         .diagnostics()
         .iter()
+        .filter(|d| !d.code().is_reading_rule())
         .map(|d| d.code().to_string())
         .collect();
     assert_eq!(codes, ["S023"]);

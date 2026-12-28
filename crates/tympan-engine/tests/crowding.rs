@@ -14,7 +14,13 @@ fn check(source: &str) -> Vec<Diagnostic> {
     };
     let outcome = run("figure.toml", source.as_bytes(), None, &options);
     assert!(outcome.report.ok(), "{:?}", outcome.report);
-    outcome.report.diagnostics().to_vec()
+    outcome
+        .report
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code().is_reading_rule())
+        .cloned()
+        .collect()
 }
 
 /// The one warning of the source, which says `said`, and whose fix leaves nothing to say.

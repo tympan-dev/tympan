@@ -264,9 +264,23 @@ pub(crate) fn excuse_warnings(
     }
 }
 
-/// A W005 exception used to name the whole figure. Migrate that reason only to the
-/// corresponding default-page finding, never to a different page or a command-line width.
-/// Try one edit per run: a file may have arbitrarily many stale exceptions.
+/// Whether `allow`'s subjects match `diagnostic`'s subjects (in any order), regardless of code.
+fn same_subjects(allow: &WarningAllow, diagnostic: &Diagnostic) -> bool {
+    let mut had: Vec<&str> = diagnostic
+        .subjects
+        .iter()
+        .filter_map(|s| s.id.as_deref().or(s.path.as_deref()))
+        .collect();
+    let mut named: Vec<&str> = allow.items.iter().map(|i| i.value.as_str()).collect();
+    had.sort_unstable();
+    named.sort_unstable();
+    had == named
+}
+
+/// Retired warning exceptions (`W005` -> `W014`, `W004` -> `W029`, `W006` -> `W028`): migrate
+/// the reason only when the replacement finding still applies to the same item, otherwise offer
+/// removing the stale exception. Try one edit per run: a file may have arbitrarily many stale
+/// exceptions.
 pub(crate) fn retired(
     figure: &Figure,
     source: &str,
@@ -276,59 +290,123 @@ pub(crate) fn retired(
     let Some(old) = figure
         .warning_allows
         .iter()
-        .find(|a| a.code.value == Code::W005)
+        .find(|a| matches!(a.code.value, Code::W004 | Code::W005 | Code::W006))
     else {
         return;
     };
     let path = format!("allow[{}]", old.index);
-    let replace = found.iter().any(legible::default_page)
-        && old.items.first().is_some_and(|i| i.value == "figure");
     let errors = found
         .iter()
         .filter(|d| d.code() == Code::A001)
         .count()
         .saturating_sub(1);
+
+    let (note, replacement, measured) = match old.code.value {
+        Code::W005 => {
+            let replace = found.iter().any(legible::default_page)
+                && old.items.first().is_some_and(|i| i.value == "figure");
+            (
+                " W005 has been retired; W014 now checks all text.",
+                replace.then_some(Code::W014),
+                None,
+            )
+        }
+        Code::W004 => {
+            let measure = found
+                .iter()
+                .find(|d| d.code() == Code::W029 && same_subjects(old, d))
+                .and_then(|d| d.measurements.iter().next())
+                .map(|(_, u)| u.0);
+            (
+                " W004 has been retired; W029 now measures edges that go a long way round.",
+                measure.map(|_| Code::W029),
+                measure,
+            )
+        }
+        Code::W006 => {
+            let measure = found
+                .iter()
+                .find(|d| d.code() == Code::W028 && same_subjects(old, d))
+                .and_then(|d| d.measurements.iter().next())
+                .map(|(_, u)| u.0);
+            (
+                " W006 has been retired; W028 now measures edges with more bends than needed.",
+                measure.map(|_| Code::W028),
+                measure,
+            )
+        }
+        _ => return,
+    };
+
     let Some(stale) = found.iter_mut().find(|d| {
         d.code() == Code::A001 && d.subjects.first().and_then(|s| s.path.as_ref()) == Some(&path)
     }) else {
         return;
     };
-    stale
-        .message
-        .push_str(" W005 has been retired; W014 now checks all text.");
-    let (edit, title) = if replace {
-        let Some(edit) = fixes::assign(
-            source,
-            &old.code.path,
-            Some(old.code.span),
-            0,
-            "\"W014\"".to_owned(),
-        ) else {
-            return;
-        };
-        (edit, format!("Change {path}.code to W014"))
-    } else {
-        let span = old.span;
-        let edit = Edit {
-            path: path.clone(),
-            op: EditOp::Remove,
-            old: source.get(span.start()..span.end()).map(str::to_owned),
-            value: None,
-            line: LineIndex::new(source).position(span.start()).line,
-            span,
-            text: String::new(),
-            file: None,
-        };
-        (edit, format!("Remove the retired exception {path}"))
+    stale.message.push_str(note);
+
+    let (edits, title) = match (replacement, measured) {
+        (Some(next_code), Some(val)) => {
+            let Some(code_edit) = fixes::assign(
+                source,
+                &old.code.path,
+                Some(old.code.span),
+                0,
+                format!("\"{next_code}\""),
+            ) else {
+                return;
+            };
+            let val_text = number(val);
+            let Some(max_edit) = add_max_edit(source, old, val_text.clone()) else {
+                return;
+            };
+            (
+                vec![code_edit, max_edit],
+                format!("Change {path}.code to {next_code} with max = {val_text}"),
+            )
+        }
+        (Some(next_code), None) => {
+            let Some(edit) = fixes::assign(
+                source,
+                &old.code.path,
+                Some(old.code.span),
+                0,
+                format!("\"{next_code}\""),
+            ) else {
+                return;
+            };
+            (vec![edit], format!("Change {path}.code to {next_code}"))
+        }
+        (None, _) => {
+            let span = old.span;
+            let edit = Edit {
+                path: path.clone(),
+                op: EditOp::Remove,
+                old: source.get(span.start()..span.end()).map(str::to_owned),
+                value: None,
+                line: LineIndex::new(source).position(span.start()).line,
+                span,
+                text: String::new(),
+                file: None,
+            };
+            (vec![edit], format!("Remove the retired exception {path}"))
+        }
     };
-    let edits = vec![edit];
     let Some(text) = fixes::apply(source, &edits) else {
         return;
     };
     let Some((canvas, after)) = retry(text.as_bytes()) else {
         return;
     };
-    if replace && !after.iter().any(legible::default_page) {
+    if replacement == Some(Code::W014) && !after.iter().any(legible::default_page) {
+        return;
+    }
+    if let Some(next_code) = replacement
+        && next_code.is_reading_rule()
+        && after
+            .iter()
+            .any(|d| d.code() == next_code && same_subjects(old, d))
+    {
         return;
     }
     // Removing the last stale exception lets the run reach the pixel grid for the first time.

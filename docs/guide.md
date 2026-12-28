@@ -72,7 +72,7 @@ Edge `style`: `"dashed"`, `"dotted"`, `"thick"`. `to_head` (default `"triangle"`
 
 ```console
 $ tympan check figure.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 550 x 260
+figure.toml: ok, not clean, 0 error(s), 7 warning(s), canvas 550 x 260
 contrast, light: text on a fill Lc 92.4 at the least ('intake.note'; needs Lc 80), text on the paper Lc 100.1 ('intake>proof.label'; needs Lc 75), lines Lc 47.3 ('paper'; needs Lc 30)
 contrast, dark: text on a fill Lc 84.3 at the least ('intake.note'; needs Lc 80), text on the paper Lc 89.6 ('intake>proof.label'; needs Lc 75), lines Lc 34.1 ('press'; needs Lc 30)
 reading:
@@ -84,6 +84,27 @@ reading:
   Press -> Dispatch, straight
   Proof -> Orders "needs changes", round below
   3 of 5 lines run right or down; 0 cross
+
+warning W038 empty-quarter at figure.toml:1:1
+  The bottom-left quarter of the diagram holds no boxes (1 empty quarter, limit 0). No cure was found.
+
+warning W041 against-flow at figure.toml:1:1
+  2 edges run against the dominant right flow (3 with flow, limit 0 against). No cure was found.
+
+warning W037 full-gap at figure.toml:4:9
+  Gap 'column_gap[0]' is 86% filled by labels or routes (limit 85%). No cure was found.
+
+warning W037 full-gap at figure.toml:4:9
+  Gap 'column_gap[1]' is 86% filled by labels or routes (limit 85%). No cure was found.
+
+warning W034 hollow-box at figure.toml:13:1
+  Box 'paper' (120 by 44 units) is 81% empty (19% filled, limit 80% empty). No cure was found.
+
+warning W032 parted-pair at figure.toml:19:1
+  Reciprocal edges 'intake>proof' (e/w) and 'proof>intake' (s/s) meet their boxes on different sides (2 parted ends, limit 0). No cure was found.
+
+warning W029 long-way-round at figure.toml:33:1
+  'proof>intake' runs 251 units for 147 direct (104 units extra, over 1.5x and limit 100). No cure was found.
 $ tympan render figure.toml -o figure.png --width 830
 ```
 
@@ -93,10 +114,9 @@ The default JSON report lists `reading`, `contrast` and the pixel grids tried (`
 Exit 0: passed. 1: findings (X002: try the width named). 2: unusable input. A failed run writes no file.
 `--theme dark` draws dark (PNG text can be a third heavier than SVG in a browser); `--themes light,dark` draws `figure.light.svg` and `figure.dark.svg` from `-o figure.svg`.
 `--transparent` leaves the paper out, for a slide: use the theme nearest its ground (contrast is judged on the theme's paper), and PNG for a chart. `--selectable-text` writes SVG `<text>` with embedded subsetted WOFF2 fonts (for search and copy-paste). `reveal` steps, `--frames`: `tympan guide frames`.
-**Warnings** never block: crossings (W001), faint text (W002), uneven gaps (W003), a long detour (W004),
-a needless bend (W006), chart parts too alike (W007 to W011), words set as math (W012), math without
+**Warnings** never block until promoted (W022 blocks): crossings (W001), faint text (W002), uneven gaps (W003), chart parts too alike (W007 to W011), words set as math (W012), math without
 its key (W013), small type including headings and table keys (W014), a bar value left out (W015), Unix times (W016), a line off a
-box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020), a timeline arrow with too many turns (W021), a duplicate edge (W022), faint lines (W026), a redundant or replaceable `offset` (W027).
+box's middle (W017), crowded words (W018), a doubled total (W019), an unnamed range (W020), a timeline arrow with too many turns (W021), faint lines (W026), replaceable `offset` (W027), and reading rules (W022–W025, W028–W041; `[[allow]]` requires `max`; W004/W006 retired into W029/W028).
 
 ## Choosing an arrangement
 
@@ -133,7 +153,7 @@ label = "signed off by the client"
 
 ```console
 $ tympan check figure.toml --before before.toml --format text
-figure.toml: ok, 0 error(s), 0 warning(s), canvas 546 x 260
+figure.toml: ok, not clean, 0 error(s), 7 warning(s), canvas 546 x 260
 contrast, light: text on a fill Lc 92.4 at the least ('intake.note'; needs Lc 80), text on the paper Lc 100.1 ('intake>proof.label'; needs Lc 75), lines Lc 47.3 ('paper'; needs Lc 30)
 contrast, dark: text on a fill Lc 84.3 at the least ('intake.note'; needs Lc 80), text on the paper Lc 89.6 ('intake>proof.label'; needs Lc 75), lines Lc 34.1 ('press'; needs Lc 30)
 reading:
@@ -145,6 +165,27 @@ reading:
   Press -> Dispatch, straight
   Proof -> Orders "needs changes", round below
   3 of 5 lines run right or down; 0 cross
+
+warning W038 empty-quarter at figure.toml:1:1
+  The bottom-left quarter of the diagram holds no boxes (1 empty quarter, limit 0). No cure was found.
+
+warning W041 against-flow at figure.toml:1:1
+  2 edges run against the dominant right flow (3 with flow, limit 0 against). No cure was found.
+
+warning W037 full-gap at figure.toml:7:9
+  Gap 'column_gap[0]' is 86% filled by labels or routes (limit 85%). No cure was found.
+
+warning W034 hollow-box at figure.toml:20:1
+  Box 'paper' (120 by 44 units) is 81% empty (19% filled, limit 80% empty). No cure was found.
+
+warning W032 parted-pair at figure.toml:30:1
+  Reciprocal edges 'intake>proof' (e/w) and 'proof>intake' (s/s) meet their boxes on different sides (2 parted ends, limit 0). No cure was found.
+
+warning W036 label-sides at figure.toml:30:1
+  Level lines in one row place labels on different sides ('intake>proof' above, 'proof>press' below; 1 flipped, limit 0). No cure was found.
+
+warning W029 long-way-round at figure.toml:48:1
+  'proof>intake' runs 251 units for 147 direct (104 units extra, over 1.5x and limit 100). No cure was found.
 
 changes against before.toml:
   source: edge[1].label "signed off" -> "signed off by the client"

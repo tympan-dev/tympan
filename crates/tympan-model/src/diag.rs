@@ -244,6 +244,20 @@ codes! {
     W025 = Taste 25 "A side of a box is crowded by its line ends.";
     W026 = Taste 26 "Faint line.";
     W027 = Taste 27 "A hand offset is redundant or replaceable by align_with.";
+    W028 = Taste 28 "An edge has more bends than the least for the two sides it joins.";
+    W029 = Taste 29 "An edge runs a long way round.";
+    W030 = Taste 30 "An edge leaves or enters a side that faces away from its other box.";
+    W031 = Taste 31 "An edge passes through a container that holds neither of its ends.";
+    W032 = Taste 32 "A reciprocal pair of edges meets its boxes on different sides.";
+    W033 = Taste 33 "Sibling boxes in one row or column are slightly misaligned.";
+    W034 = Taste 34 "A leaf box is mostly empty, or a diamond is wider than 2.2 to 1.";
+    W035 = Taste 35 "A fork parent is off the middle of its children.";
+    W036 = Taste 36 "Labels of level lines in one row sit on different sides of their lines.";
+    W037 = Taste 37 "A gap between tracks is nearly filled by labels or routes.";
+    W038 = Taste 38 "A quarter of the diagram holds no boxes.";
+    W039 = Taste 39 "Sibling boxes in one column differ in width by over 2 to 1.";
+    W040 = Taste 40 "The diagram uses over 4 chromatic hues, or a hue not explained by the key.";
+    W041 = Taste 41 "Edges run against the dominant flow of the diagram.";
     X001 = Export 1 "Output too large.";
     X002 = Export 2 "Snapping made a finding at this size.";
     X003 = Export 3 "An embedded image or its markup is missing or out of date.";
@@ -334,6 +348,20 @@ impl Code {
             25 => (1, "the box side, such as `hub.s`"),
             26 => (1, "the box, edge or line that is faint"),
             27 => (1, "the box with a replaceable offset"),
+            28 => (1, "the edge with excess bends"),
+            29 => (1, "the edge that goes the long way round"),
+            30 => (1, "the edge that turns away"),
+            31 => (1, "the edge passing through a stranger container"),
+            32 => (2, "the two reciprocal edges"),
+            33 => (2, "the two sibling boxes"),
+            34 => (1, "the box"),
+            35 => (1, "the fork parent box"),
+            36 => (2, "the two level edges whose labels sit on opposite sides"),
+            37 => (1, "the crowded gap, such as `column_gap[0]`"),
+            38 => (1, "`figure`"),
+            39 => (2, "the narrowest and widest sibling boxes in the column"),
+            40 => (1, "`figure`"),
+            41 => (1, "`figure`"),
             _ => return None,
         })
     }
@@ -344,7 +372,27 @@ impl Code {
     /// [reading rules RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-reading-rules.md
     #[must_use]
     pub fn is_reading_rule(self) -> bool {
-        matches!(self, Code::W022 | Code::W023 | Code::W024 | Code::W025)
+        matches!(
+            self,
+            Code::W022
+                | Code::W023
+                | Code::W024
+                | Code::W025
+                | Code::W028
+                | Code::W029
+                | Code::W030
+                | Code::W031
+                | Code::W032
+                | Code::W033
+                | Code::W034
+                | Code::W035
+                | Code::W036
+                | Code::W037
+                | Code::W038
+                | Code::W039
+                | Code::W040
+                | Code::W041
+        )
     }
 
     /// The class.

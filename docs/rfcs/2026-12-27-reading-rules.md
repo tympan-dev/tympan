@@ -2,12 +2,12 @@
 rfc: "2026-12-27-reading-rules"
 title: "Reading rules: measured first, blocking by promotion"
 status: accepted
-implementation: partial
+implementation: complete
 authors:
   - fable
   - gemini-carbon
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 issue: https://github.com/tympan-dev/tympan/issues/392
 milestone: "0.7.0"
 supersedes: []

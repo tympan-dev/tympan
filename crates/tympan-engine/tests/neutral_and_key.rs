@@ -187,7 +187,14 @@ fn birds_showcase_draws_cleanly_without_trunk_or_from_port() {
     );
     let out = checked(source);
     assert!(out.report.ok(), "{:#}", json(&out.report));
-    assert_eq!(out.report.counts().warning, 0);
+    assert!(
+        out.report
+            .diagnostics()
+            .iter()
+            .all(|d| d.code().is_reading_rule()),
+        "{:#}",
+        json(&out.report)
+    );
     let report = json(&out.report);
     let routes = report["geometry"]["routes"].as_array().unwrap();
     // Every one of the 9 edges belongs to one of the four decision forks.

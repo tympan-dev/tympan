@@ -80,16 +80,18 @@ label = "feeds"
 "#;
     let outcome = checked(source);
     assert!(outcome.report.ok() && outcome.artifact.is_some());
-    assert_eq!(non_reading_codes(&outcome), ["W006"]);
-    let w006 = outcome
+    assert_eq!(non_reading_codes(&outcome), [""; 0]);
+    let w028 = outcome
         .report
         .diagnostics()
         .iter()
-        .find(|d| d.code().to_string() == "W006")
+        .find(|d| d.code().to_string() == "W028")
         .unwrap();
-    let fix = &w006.fixes[0];
+    let fix = &w028.fixes[0];
     let moved = apply(source, fix.edits()).expect("the edits fit");
-    assert_eq!(non_reading_codes(&checked(&moved)), [""; 0], "{moved}");
+    let after = checked(&moved);
+    assert_eq!(non_reading_codes(&after), [""; 0], "{moved}");
+    assert!(!codes(&after).contains(&"W028".to_owned()), "{moved}");
 }
 
 /// The fix of a crossing was tried: the two edges part and nothing else is warned of. The names
@@ -104,10 +106,16 @@ fn a_crossing_that_a_swap_removes_carries_it() {
     for areas in ["\"a b\\nc d\"", "\"\"\"\na  b\nc  d\n\"\"\""] {
         let source = format!("[figure]\nareas = {areas}\n{boxes}{edges}");
         let outcome = checked(&source);
-        assert_eq!(codes(&outcome), ["W001"], "{source}");
-        let fix = &outcome.report.diagnostics()[0].fixes[0];
+        assert_eq!(non_reading_codes(&outcome), ["W001"], "{source}");
+        let w001 = outcome
+            .report
+            .diagnostics()
+            .iter()
+            .find(|d| d.code().to_string() == "W001")
+            .unwrap();
+        let fix = &w001.fixes[0];
         let swapped = apply(&source, fix.edits()).expect("the edits fit");
-        assert_eq!(codes(&checked(&swapped)), [""; 0], "{swapped}");
+        assert_eq!(non_reading_codes(&checked(&swapped)), [""; 0], "{swapped}");
     }
 }
 
@@ -199,8 +207,18 @@ fn pale_text_is_w002_in_either_theme_of_the_run() {
             geometry: false,
         };
         let outcome = run("figure.toml", source.as_bytes(), Some(&Pale), &options);
-        assert_eq!(codes(&outcome), ["W002"], "{theme}: {outcome:?}");
-        let message = &outcome.report.diagnostics()[0].message;
+        assert_eq!(
+            non_reading_codes(&outcome),
+            ["W002"],
+            "{theme}: {outcome:?}"
+        );
+        let w002 = outcome
+            .report
+            .diagnostics()
+            .iter()
+            .find(|d| d.code().to_string() == "W002")
+            .unwrap();
+        let message = &w002.message;
         assert!(message.contains("'a.note'"), "{message}");
         assert!(message.contains("in the light theme"), "{message}");
         assert!(outcome.artifact.is_some());
@@ -215,16 +233,18 @@ fn a_long_way_round_that_need_not_be_is_w004() {
         [box.a]\nlabel = \"Desk\"\n[box.b]\nlabel = \"Shelf\"\n\
         [[edge]]\nfrom = \"a\"\nto = \"b\"\nvia = [[234, 540], [330, 540]]\n";
     let outcome = checked(source);
-    assert_eq!(non_reading_codes(&outcome), ["W004"], "{outcome:?}");
-    let w004 = outcome
+    assert_eq!(non_reading_codes(&outcome), [""; 0], "{outcome:?}");
+    let w029 = outcome
         .report
         .diagnostics()
         .iter()
-        .find(|d| d.code().to_string() == "W004")
-        .unwrap();
-    let fix = &w004.fixes[0];
+        .find(|d| d.code().to_string() == "W029")
+        .unwrap_or_else(|| panic!("expected W029: {outcome:?}"));
+    let fix = &w029.fixes[0];
     let fixed = apply(source, fix.edits()).expect("applies");
-    assert_eq!(non_reading_codes(&checked(&fixed)), [""; 0], "{fixed}");
+    let after = checked(&fixed);
+    assert_eq!(non_reading_codes(&after), [""; 0], "{fixed}");
+    assert!(!codes(&after).contains(&"W029".to_owned()), "{fixed}");
 }
 
 /// A label in the second row widens a column, and the first row's spaces differ for no reason

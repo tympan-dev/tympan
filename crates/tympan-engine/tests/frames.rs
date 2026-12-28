@@ -50,7 +50,15 @@ fn refused(source: &str, said: &str) -> String {
     assert!(found.message.contains(said), "{}", found.message);
     assert_eq!(found.fixes.len(), 1, "{found:?}");
     let fixed = apply(source, found.fixes[0].edits()).expect("applies");
-    assert_eq!(codes(&checked(&fixed)), [""; 0], "{fixed}");
+    let after = checked(&fixed);
+    assert!(after.ok(), "{fixed}: {after:?}");
+    assert!(
+        after
+            .diagnostics()
+            .iter()
+            .all(|d| d.code().is_reading_rule()),
+        "{fixed}: {after:?}"
+    );
     fixed
 }
 
@@ -122,7 +130,15 @@ fn one_fix_answers_every_number() {
     assert_eq!(codes(&report), ["S030", "S030"], "{report:?}");
     for found in report.diagnostics() {
         let fixed = apply(&wrong, found.fixes[0].edits()).expect("applies");
-        assert_eq!(codes(&checked(&fixed)), [""; 0], "{fixed}");
+        let after = checked(&fixed);
+        assert!(after.ok(), "{fixed}: {after:?}");
+        assert!(
+            after
+                .diagnostics()
+                .iter()
+                .all(|d| d.code().is_reading_rule()),
+            "{fixed}: {after:?}"
+        );
     }
 }
 

@@ -106,8 +106,16 @@ fn codes(source: &str) -> Vec<String> {
 
 #[test]
 fn a_line_goes_to_a_side_that_has_room() {
-    assert!(codes(STORE).iter().all(|c| c == "W025"));
-    assert!(codes(SHAPES).iter().all(|c| c == "W025"));
+    assert!(
+        codes(STORE).iter().all(
+            |c| tympan_engine::Code::parse(c).is_some_and(tympan_engine::Code::is_reading_rule)
+        )
+    );
+    assert!(
+        codes(SHAPES).iter().all(
+            |c| tympan_engine::Code::parse(c).is_some_and(tympan_engine::Code::is_reading_rule)
+        )
+    );
 }
 
 #[test]
@@ -186,7 +194,13 @@ fn loops_work_on_pill_oval_circle_and_other_shapes() {
                          [[edge]]\nfrom = \"idle\"\nto = \"next\"\n\
                          [[edge]]\nfrom = \"idle\"\nto = \"idle\"\nlabel = \"wait\"\n\
                          [[edge]]\nfrom = \"idle\"\nto = \"idle\"\nlabel = \"poll\"\nlane = \"below\"\n";
-    assert_eq!(codes(state_machine), [""; 0], "pill state machine loops");
+    assert!(
+        codes(state_machine).iter().all(
+            |c| tympan_engine::Code::parse(c).is_some_and(tympan_engine::Code::is_reading_rule)
+        ),
+        "pill state machine loops: {:?}",
+        codes(state_machine)
+    );
 }
 
 #[test]

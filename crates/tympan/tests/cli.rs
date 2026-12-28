@@ -855,9 +855,36 @@ fn the_text_report_says_what_was_excused() {
 #[test]
 fn an_accepted_warning_passes_deny_warnings_until_it_goes_away() {
     let dir = scratch("accepted");
-    let source = include_str!("../../tympan-engine/tests/fixtures/accept/w001.toml");
+    let source = "\
+[figure]
+areas = \"\"\"
+. n .
+w . e
+. s .
+\"\"\"
+[box.n]
+label = \"North\"
+[box.s]
+label = \"South\"
+[box.w]
+label = \"West\"
+[box.e]
+label = \"East\"
+[[edge]]
+from = \"n\"
+to = \"s\"
+[[edge]]
+from = \"w\"
+to = \"e\"
+[[allow]]
+code = \"W001\"
+items = [\"n>s\", \"w>e\"]
+reason = \"Meant, for this test.\"
+";
     let (without, _) = source.split_once("[[allow]]").unwrap();
-    let parted = source.replace("oven   mixer", "mixer  oven");
+    let parted = source
+        .replace("to = \"s\"", "to = \"e\"")
+        .replace("to = \"e\"\n[[allow]]", "to = \"s\"\n[[allow]]");
     let arguments = ["check", "f.toml", "--deny-warnings", "--format", "text"];
     for (figure, status, first) in [
         (
@@ -893,7 +920,7 @@ fn check_says_how_many_frames() {
     let out = String::from_utf8(out).unwrap();
     assert_eq!(status, 0, "{out}");
     assert!(
-        out.starts_with("f.toml: ok, 0 error(s), 0 warning(s), 5 frame(s), canvas "),
+        out.starts_with("f.toml: ok, not clean, 0 error(s), 1 warning(s), 5 frame(s), canvas "),
         "{out}"
     );
 }
@@ -1129,7 +1156,8 @@ fn reading_rules_text_verdict_and_exit_status_for_check_and_markdown() {
     let out = String::from_utf8(out).unwrap();
     assert_eq!(status, 0, "{out}");
     assert!(
-        out.starts_with("crowded.toml: ok, not clean, 0 error(s), 1 warning(s), canvas "),
+        out.starts_with("crowded.toml: ok, not clean, 0 error(s), ")
+            && out.contains("warning W025 crowded-side"),
         "{out}"
     );
 

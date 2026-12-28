@@ -6,7 +6,7 @@
       "name": "tympan.report/v1",
       "inputs": {
         "codec:serde_json": "1.0.157",
-        "item:crates/tympan-model/src/diag.rs": "cbc5f95de9be6446",
+        "item:crates/tympan-model/src/diag.rs": "c71e15b556ab7356",
         "item:crates/tympan-model/src/span.rs": "bfe1a978da689148"
       },
       "history": [
@@ -574,6 +574,14 @@
             "item:crates/tympan-model/src/diag.rs"
           ],
           "reason": "Map kernel StrokeThroughBox and StrokeBroken to existing G006 and G009 codes without changing report JSON wire format"
+        },
+        {
+          "disposition": "identical",
+          "to": "efae052dac25e3be",
+          "moved": [
+            "item:crates/tympan-model/src/diag.rs"
+          ],
+          "reason": "Add reading-rule diagnostic codes W028-W041 without changing tympan.report/v1 JSON schema"
         }
       ]
     }

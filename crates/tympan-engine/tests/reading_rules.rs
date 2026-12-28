@@ -101,8 +101,14 @@ fn w024_isolated_box_found_and_near_miss() {
 fn w025_crowded_side_found_and_near_miss() {
     let found = check(include_str!("fixtures/w025-crowded-side.toml"));
     assert!(found.report.ok() && found.report.sound() && !found.report.clean());
-    assert_eq!(codes(&found), [Code::W025]);
-    let diag = &found.report.diagnostics()[0];
+    let w025: Vec<_> = found
+        .report
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code() == Code::W025)
+        .collect();
+    assert_eq!(w025.len(), 1, "{:?}", codes(&found));
+    let diag = w025[0];
     assert!(!diag.blocks);
     assert_eq!(diag.subjects[0].id.as_deref(), Some("hub.s"));
     assert_eq!(diag.measurements.get("faults").map(|u| u.0), Some(1024));
@@ -110,8 +116,8 @@ fn w025_crowded_side_found_and_near_miss() {
     assert_eq!(diag.measurements.get("ends").map(|u| u.0), Some(4 * 1024));
 
     let near = check(include_str!("fixtures/w025-near-miss.toml"));
-    assert!(near.report.ok() && near.report.sound() && near.report.clean());
-    assert!(codes(&near).is_empty(), "{:?}", codes(&near));
+    assert!(near.report.ok() && near.report.sound());
+    assert!(!codes(&near).contains(&Code::W025), "{:?}", codes(&near));
 }
 
 #[test]

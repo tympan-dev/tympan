@@ -367,7 +367,7 @@ description = "Gaps that look alike differ in size. Set the gaps to one size."
 [W004]
 slug = "long-detour"
 severity = "warning"
-description = "An edge takes a much longer way than needed. Try another lane or port, or rearrange the areas."
+description = "Retired: this warned only when a tried lane or waypoint change shortened a long edge. W029 now measures every edge that runs a long way round and attaches the tried cure when one is found. An old exception gets a tried fix to rewrite it to W029 with max or remove it."
 
 [W007]
 slug = "levels-merge"
@@ -422,7 +422,7 @@ description = "Retired: this warned of a label under 10 pixels on a page of 1000
 [W006]
 slug = "needless-bend"
 severity = "warning"
-description = "An edge steps aside although aligning one of its boxes with align_with would draw it straight. The fix offered was tried."
+description = "Retired: this warned only when aligning a box with align_with removed a step. W028 now measures every edge with more bends than needed for the two sides it joins and attaches the tried align_with cure when one is found. An old exception gets a tried fix to rewrite it to W028 with max or remove it."
 
 [W008]
 slug = "series-alike"
@@ -524,3 +524,73 @@ description = "A border, route or chart line has too little contrast against wha
 slug = "replaceable-offset"
 severity = "warning"
 description = "A hand offset on a box is redundant because automatic alignment already places it, or can be replaced by a symmetric align_with relation that survives edits. Remove the offset or use align_with."
+
+[W028]
+slug = "more-bends-than-needed"
+severity = "warning"
+description = "An edge has more bends than the least possible for the two sides it joins (0 for opposite sides, 1 for perpendicular sides, 2 for the same side). When aligning one of its boxes with align_with removes the step, that tried fix is offered."
+
+[W029]
+slug = "long-way-round"
+severity = "warning"
+description = "An edge runs more than 1.5 times the Manhattan distance between its ports and more than 100 units longer than direct. When changing or removing its lane or waypoints cures it, that tried fix is offered."
+
+[W030]
+slug = "turns-away"
+severity = "warning"
+description = "An edge leaves a side of its source box that faces away from its target, or enters a side of its target box that faces away from its source. Choose ports facing each other, or rearrange the areas."
+
+[W031]
+slug = "through-a-stranger"
+severity = "warning"
+description = "An edge passes inside a container that holds neither of its endpoints. Route the edge around the container with a lane, or rearrange the areas so the container does not lie between its ends."
+
+[W032]
+slug = "parted-pair"
+severity = "warning"
+description = "A reciprocal pair of edges between the same two boxes leaves and enters on different sides. Route both edges on matching facing sides so the reader sees them as a pair."
+
+[W033]
+slug = "ragged-siblings"
+severity = "warning"
+description = "Two sibling boxes in the same row or column are neither edge-aligned nor centre-aligned, with tops or lefts differing by less than a track. Align them with align or align_with, or remove a stray offset."
+
+[W034]
+slug = "hollow-box"
+severity = "warning"
+description = "A leaf box wider than the kit first quantized width has words and symbol filling under a fifth of its area, or a diamond is wider than 2.2 to 1. Remove a forced width or height, wrap a long diamond label, or let the box take its natural size."
+
+[W035]
+slug = "fork-off-middle"
+severity = "warning"
+description = "A parent box with two or more children in one row or column does not sit over the middle of its children, leaving arm lengths over 2 to 1. Centre the parent across its children in areas or with align_with."
+
+[W036]
+slug = "label-sides"
+severity = "warning"
+description = "Labels of level lines in the same row sit on opposite sides (some above, some below), making the row read unevenly. Place them on one consistent side of their lines."
+
+[W037]
+slug = "full-gap"
+severity = "warning"
+description = "A gap between columns or rows is more than 85 percent filled by labels or routes passing through it. Widen the gap, shorten or wrap the edge labels, or move a route to another lane."
+
+[W038]
+slug = "empty-quarter"
+severity = "warning"
+description = "One quarter of the diagram bounding box holds no boxes, leaving a large blank corner. Rebalance the areas grid so the picture uses its canvas more evenly."
+
+[W039]
+slug = "uneven-track-widths"
+severity = "warning"
+description = "Two sibling boxes sharing a column differ in width by more than 2 to 1. Wrap the wider label, move one box to another column, or give the column a steadier rhythm."
+
+[W040]
+slug = "many-hues"
+severity = "warning"
+description = "The diagram uses more than four distinct chromatic hues, or uses a chromatic hue that no key entry explains when a key is present. Reduce the palette or document every chromatic hue in the key. This rule never blocks."
+
+[W041]
+slug = "against-flow"
+severity = "warning"
+description = "One or more edges run against the dominant flow direction of the diagram. Rearranging areas can reduce back-edges, though feedback loops may naturally run back. This rule never blocks."

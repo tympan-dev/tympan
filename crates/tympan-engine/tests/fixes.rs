@@ -251,14 +251,22 @@ fn a_tried_align_with_goes_after_the_header_of_an_empty_box() {
     let source = "[figure]\nareas = 'camera frames'\n[box.camera]\noffset = [0, 8]\n\
                   [box.frames] # keep\n[[edge]]\nfrom = 'camera'\nto = 'frames'\n";
     let report = check(source);
-    let warning = &report.diagnostics()[0];
-    assert_eq!(warning.code().to_string(), "W017");
+    let warning = report
+        .diagnostics()
+        .iter()
+        .find(|d| d.code().to_string() == "W017")
+        .unwrap_or_else(|| panic!("expected W017: {report:?}"));
     let changed = keeps_its_promise(source, warning, &warning.fixes[0]);
     assert_eq!(
         changed,
         source.replace("offset = [0, 8]", "align_with = { y = \"frames\" }")
     );
-    assert!(check(&changed).diagnostics().is_empty());
+    assert!(
+        check(&changed)
+            .diagnostics()
+            .iter()
+            .all(|d| d.code().is_reading_rule())
+    );
 
     // Inserting align_with into an empty box table keeps its trailing comment on the header line.
     let empty_box = "[figure]\nareas = 'camera frames tall'\n\
@@ -267,12 +275,12 @@ fn a_tried_align_with_goes_after_the_header_of_an_empty_box() {
                      [box.frames] # keep\nalign = ['center', 'end']\n\
                      [[edge]]\nfrom = 'camera'\nto = 'frames'\n";
     let report2 = check(empty_box);
-    let w006 = report2
+    let w028 = report2
         .diagnostics()
         .iter()
-        .find(|d| d.code().to_string() == "W006")
-        .expect("W006");
-    let changed2 = keeps_its_promise(empty_box, w006, &w006.fixes[0]);
+        .find(|d| d.code().to_string() == "W028")
+        .expect("W028");
+    let changed2 = keeps_its_promise(empty_box, w028, &w028.fixes[0]);
     assert!(changed2.contains("[box.frames] # keep\n"), "{changed2}");
     assert!(changed2.contains("align_with = { y ="), "{changed2}");
 }

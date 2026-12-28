@@ -330,7 +330,11 @@ fn the_examples_pass_at_every_usual_width() {
 
 fn codes(outcome: &Outcome) -> Vec<String> {
     let found = outcome.report.diagnostics();
-    found.iter().map(|d| d.code().to_string()).collect()
+    found
+        .iter()
+        .filter(|d| !d.code().is_reading_rule())
+        .map(|d| d.code().to_string())
+        .collect()
 }
 
 #[test]

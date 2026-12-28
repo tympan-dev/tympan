@@ -11,9 +11,9 @@ const ACCEPTED: [(&str, &str); 32] = [
     ("W001", include_str!("fixtures/accept/w001.toml")),
     ("W002", include_str!("fixtures/accept/w002.toml")),
     ("W003", include_str!("fixtures/accept/w003.toml")),
-    ("W004", include_str!("fixtures/accept/w004.toml")),
+    ("W029", include_str!("fixtures/accept/w029.toml")),
     ("W014", include_str!("fixtures/accept/w014-default.toml")),
-    ("W006", include_str!("fixtures/accept/w006.toml")),
+    ("W028", include_str!("fixtures/accept/w028.toml")),
     ("W007", include_str!("fixtures/accept/w007.toml")),
     ("W008", include_str!("fixtures/accept/w008.toml")),
     ("W009", include_str!("fixtures/accept/w009.toml")),
@@ -293,15 +293,15 @@ fn a_failed_snap_neither_stales_an_exception_nor_promises_a_passing_fix() {
         upscale: false,
         plan: false,
     };
-    let source = include_str!("fixtures/accept/w006.toml");
+    let source = include_str!("fixtures/accept/w028.toml");
     let used = report(source, "", want);
-    assert_eq!(excused(&used), ["W006"]);
+    assert_eq!(excused(&used), ["W028"]);
     assert!(codes(&used).contains(&"X002".to_owned()));
     let before = report(without_allow(source), "", want);
     let warning = before
         .diagnostics()
         .iter()
-        .find(|d| d.code().to_string() == "W006")
+        .find(|d| d.code().to_string() == "W028")
         .unwrap();
     assert!(warning.fixes.is_empty());
 
@@ -543,5 +543,40 @@ fn a_colour_warning_is_judged_over_every_theme_of_the_kit() {
         );
         assert_eq!(excused(&found), ["W002"], "{theme}");
         assert_eq!(&found.excused()[0].finding.message, message, "{theme}");
+    }
+}
+
+/// Retired W004 and W006 allows emit A001 with a tried rewrite fix to W029/W028 with `max`.
+#[test]
+fn retired_w004_and_w006_allows_offer_rewrite_fixes() {
+    for (old, new, source) in [
+        ("W004", "W029", include_str!("fixtures/accept/w004.toml")),
+        ("W006", "W028", include_str!("fixtures/accept/w006.toml")),
+    ] {
+        let found = report(source, "", Want::ReportOnly);
+        assert!(!found.ok(), "{old}: {found:?}");
+        let a001 = found
+            .diagnostics()
+            .iter()
+            .find(|d| d.code().to_string() == "A001")
+            .unwrap_or_else(|| panic!("{old}: expected A001: {found:?}"));
+        assert!(
+            a001.message.contains("has been retired") && a001.message.contains(new),
+            "{old}: {}",
+            a001.message
+        );
+        let rewrite = a001
+            .fixes
+            .iter()
+            .find(|f| f.title().contains(new) && f.title().contains("max ="))
+            .unwrap_or_else(|| panic!("{old}: expected rewrite fix to {new}: {:?}", a001.fixes));
+        assert!(rewrite.ok(), "{old}: {rewrite:?}");
+        let rewritten = apply(source, rewrite.edits()).expect("rewrite applies");
+        let after = report(&rewritten, "", Want::ReportOnly);
+        assert!(after.ok(), "{old} -> {new}: {after:?}");
+        assert!(
+            excused(&after).contains(&new.to_owned()),
+            "{old} -> {new}: {after:?}"
+        );
     }
 }

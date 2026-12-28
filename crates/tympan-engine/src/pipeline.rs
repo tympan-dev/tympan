@@ -952,6 +952,7 @@ fn evaluated(
         found.extend(colors::warnings(&figure, text, &kit, &drawn));
         found.extend(taste::warnings(
             &figure,
+            &kit,
             text.as_bytes(),
             &placed,
             &pipeline,

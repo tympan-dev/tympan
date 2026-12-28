@@ -22,7 +22,7 @@ use tympan_model::span::{LineIndex, Span};
 use crate::fixes::{self, Pipeline};
 
 /// The shape of a box as drawn.
-fn box_shape(kit: &Kit, decl: &BoxDecl) -> BoxShape {
+pub(crate) fn box_shape(kit: &Kit, decl: &BoxDecl) -> BoxShape {
     if decl.container.is_some() || decl.table.is_some() {
         return BoxShape::Rectangle;
     }
@@ -34,7 +34,7 @@ fn box_shape(kit: &Kit, decl: &BoxDecl) -> BoxShape {
 
 /// The colour of a box as drawn, and whether it has its own colour (rather than a container's
 /// quiet default panel tint).
-fn box_color(kit: &Kit, decl: &BoxDecl) -> (ColorRole, bool) {
+pub(crate) fn box_color(kit: &Kit, decl: &BoxDecl) -> (ColorRole, bool) {
     if let Some(name) = &decl.color
         && let Some(&role) = kit.colors.get(&name.value)
     {
@@ -60,7 +60,7 @@ fn box_color(kit: &Kit, decl: &BoxDecl) -> (ColorRole, bool) {
 }
 
 /// The colour of an edge as drawn.
-fn edge_color(figure: &Figure, kit: &Kit, decl: &EdgeDecl) -> ColorRole {
+pub(crate) fn edge_color(figure: &Figure, kit: &Kit, decl: &EdgeDecl) -> ColorRole {
     if let Some(name) = &decl.color
         && let Some(&role) = kit.colors.get(&name.value)
     {

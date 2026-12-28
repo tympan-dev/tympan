@@ -21,7 +21,7 @@ use crate::changes::crossed;
 use crate::findings::number;
 use crate::fixes::{apply, assign, unassign};
 use crate::pipeline::{canvas_of, routes};
-use crate::{crossing, crowding, detour, gaps, legible, reading};
+use crate::{crossing, crowding, gaps, legible, reading};
 
 /// A README column, in pixels before device scaling.
 pub(crate) const PAGE: u32 = 830;
@@ -357,14 +357,28 @@ fn align_with_edits(
     Some((format!("align_with = {value}"), edits))
 }
 
-/// W006: an edge that steps aside, though aligning one of its boxes with `align_with` would draw
-/// it straight and leave everything else no worse. Only a move that was tried is offered, and
-/// never a pixel `offset`.
-fn needless_bends(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Vec<Diagnostic> {
-    let mut found = Vec::new();
+/// Tried `align_with` cure for a Z-stepped edge (`W028`, formerly `W006`): aligns one of its
+/// boxes so the edge runs straight while leaving everything else no worse. Never emits a pixel
+/// `offset`.
+pub(crate) fn align_with_cure(
+    figure: &Figure,
+    placed: &Placed,
+    edge_idx: usize,
+    points: &[[Units; 2]],
+    tries: &mut Tries<'_>,
+) -> Option<(Name, String, Vec<Edit>, Size)> {
+    let edge = figure.edges.get(edge_idx)?;
+    // What the author placed by hand is as meant.
+    let by_hand = edge.lane.is_some()
+        || edge.via.is_some()
+        || edge.from_port.is_some()
+        || edge.to_port.is_some();
+    if by_hand || !steps_aside(points) {
+        return None;
+    }
     let all = routes(placed);
-    let ends_of = |n: usize, points: &[[Units; 2]]| {
-        let edge = figure.edges.get(n)?;
+    let ends_of = |n: usize, pts: &[[Units; 2]]| {
+        let e = figure.edges.get(n)?;
         let side = |from: &[Units; 2], to: &[Units; 2]| {
             let [x0, y0] = from.map(|u| u.0);
             let [x1, y1] = to.map(|u| u.0);
@@ -373,75 +387,40 @@ fn needless_bends(figure: &Figure, placed: &Placed, tries: &mut Tries<'_>) -> Ve
                 y1.saturating_sub(y0).signum(),
             )
         };
-        let (first, second) = (points.first()?, points.get(1)?);
-        let (last, before) = (points.last()?, points.iter().rev().nth(1)?);
+        let (first, second) = (pts.first()?, pts.get(1)?);
+        let (last, before) = (pts.last()?, pts.iter().rev().nth(1)?);
         Some([
-            (&edge.from.value, side(first, second)),
-            (&edge.to.value, side(last, before)),
+            (&e.from.value, side(first, second)),
+            (&e.to.value, side(last, before)),
         ])
     };
     let sides: Vec<_> = all.iter().filter_map(|(n, p)| ends_of(*n, p)).collect();
     // A side that several edges share spreads them: a step there is how they are told apart.
     let shared = |of: (&Name, (i32, i32))| sides.iter().flatten().filter(|&&s| s == of).count() > 1;
-    for (n, points) in &all {
-        let n = *n;
-        let Some(edge) = figure.edges.get(n) else {
-            continue;
-        };
-        // What the author placed by hand is as meant.
-        let by_hand = edge.lane.is_some()
-            || edge.via.is_some()
-            || edge.from_port.is_some()
-            || edge.to_port.is_some();
-        let crowded = ends_of(n, points).is_none_or(|ends| ends.into_iter().any(shared));
-        if by_hand || crowded || !steps_aside(points) {
-            continue;
-        }
-        // The edge leaves sideways or downwards; the boxes move across it.
-        let level = points
-            .first()
-            .zip(points.get(1))
-            .is_some_and(|(a, b)| a.get(1) == b.get(1));
-        let ends: [(&Name, &Name); 2] = [
-            (&edge.to.value, &edge.from.value),
-            (&edge.from.value, &edge.to.value),
-        ];
-        let fix = ends.into_iter().find_map(|(name, other)| {
-            let decl = figure.box_named(name)?;
-            let (x_target, y_target) = if level {
-                (None, Some(other))
-            } else {
-                (Some(other), None)
-            };
-            let (what, edits) = align_with_edits(tries.source, decl, x_target, y_target)?;
-            let after = tries.run(&edits)?;
-            straighter(placed, &after, n).then(|| (name.clone(), what, edits, canvas_of(&after)))
-        });
-        let Some((name, what, edits, canvas)) = fix else {
-            continue;
-        };
-        let item = ItemRef::Edge(n);
-        let mut diagnostic = Diagnostic::new(
-            Code::W006,
-            format!(
-                "'{}' bends twice where it could run straight: {what} on box '{}' removes \
-                 the step.",
-                figure.report_id(&item),
-                name.as_str()
-            ),
-        );
-        diagnostic
-            .subjects
-            .push(figure.subject(Some(&item), &figure.edge_path(n), edge.span));
-        diagnostic.fixes.push(Fix::tried(
-            format!("Set {what} on box '{}'", name.as_str()),
-            edits,
-            0,
-            Some(canvas),
-        ));
-        found.push(diagnostic);
+    let crowded = ends_of(edge_idx, points).is_none_or(|ends| ends.into_iter().any(shared));
+    if crowded {
+        return None;
     }
-    found
+    // The edge leaves sideways or downwards; the boxes move across it.
+    let level = points
+        .first()
+        .zip(points.get(1))
+        .is_some_and(|(a, b)| a.get(1) == b.get(1));
+    let ends: [(&Name, &Name); 2] = [
+        (&edge.to.value, &edge.from.value),
+        (&edge.from.value, &edge.to.value),
+    ];
+    ends.into_iter().find_map(|(name, other)| {
+        let decl = figure.box_named(name)?;
+        let (x_target, y_target) = if level {
+            (None, Some(other))
+        } else {
+            (Some(other), None)
+        };
+        let (what, edits) = align_with_edits(tries.source, decl, x_target, y_target)?;
+        let after = tries.run(&edits)?;
+        straighter(placed, &after, edge_idx).then(|| (name.clone(), what, edits, canvas_of(&after)))
+    })
 }
 
 /// The least two centres are apart for a line between them to be seen to miss one.
@@ -831,6 +810,7 @@ pub(crate) fn no_worse(before: &Placed, after: &Placed) -> bool {
 /// The arrangement warnings of a figure that has no error.
 pub(crate) fn warnings(
     figure: &Figure,
+    kit: &Kit,
     source: &[u8],
     placed: &Placed,
     pipeline: &Candidate<'_>,
@@ -849,9 +829,7 @@ pub(crate) fn warnings(
             refused: Vec::new(),
             left: TRIALS.min(affordable),
         };
-        found.extend(reading::findings(figure, placed, &mut tries));
-        found.extend(needless_bends(figure, placed, &mut tries));
-        found.extend(detour::findings(figure, placed, &mut tries));
+        found.extend(reading::findings(figure, kit, placed, &mut tries));
         if let Some(found) = found.get_mut(..crossed) {
             crossing::offer(figure, placed, &mut tries, found);
         }
