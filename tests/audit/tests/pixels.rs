@@ -10,7 +10,7 @@
 
 use std::io::Cursor;
 
-use crate::support::overlap::{Alone, Subject, render, render_in};
+use crate::support::overlap::{Alone, Subject, render};
 use crate::support::svg::{self, B, Shape as Painted};
 use crate::support::{generate, parallel, passing, setting};
 use tympan_engine::{KitFiles, Options, Want, run_frames};
@@ -388,11 +388,51 @@ fn zoomed(op: &Op, from: (i32, i32), fonts: &Fonts) -> OpKind {
     }
 }
 
+/// The rectangles that the kernel checked for `drawing.ops[number]`.
+///
+/// Normally this is `scene.items[i].rect` for each `i` in `op.items()`. In a sequence,
+/// activation bars (and the paper cutouts around them) carry their participant's header item so
+/// `tympan-sequence::strokes` knows which lane they belong to, while the kernel checks each bar
+/// as a `Stroke` in `scene.strokes` (and cutouts stay inside the sequence area `scene.items[0]`).
+fn checked_rects(drawing: &Drawing, scene: &Scene, number: usize) -> Vec<Rect> {
+    let op = &drawing.ops[number];
+    let prior_box = !scene.strokes.is_empty()
+        && matches!(&op.kind, OpKind::Rect { .. })
+        && drawing.ops[..number]
+            .iter()
+            .any(|prev| prev.item == op.item && matches!(&prev.kind, OpKind::Rect { .. }));
+    if !prior_box {
+        return op.items().map(|i| scene.items[i].rect).collect();
+    }
+    if op.parts {
+        return vec![scene.items[0].rect];
+    }
+    // Collect the swept squares of every stroke in `scene.strokes` whose ink covers the bar's
+    // group (a bar is checked by the kernel as a `Stroke` in `scene.strokes`).
+    let rects: Vec<Rect> = scene
+        .strokes
+        .iter()
+        .filter(|s| s.group >= 32 && s.group < 64)
+        .map(|s| Rect {
+            x0: s.a.x.min(s.b.x).saturating_sub(s.half),
+            y0: s.a.y.min(s.b.y).saturating_sub(s.half),
+            x1: s.a.x.max(s.b.x).saturating_add(s.half),
+            y1: s.a.y.max(s.b.y).saturating_add(s.half),
+        })
+        .collect();
+    if rects.is_empty() {
+        vec![scene.items[0].rect]
+    } else {
+        rects
+    }
+}
+
 /// Paints each entry alone and looks for ink outside what the kernel checked for it.
 pub fn alone(name: &str, subject: &Subject, fonts: &Fonts, faults: &mut Vec<String>) {
+    let drawing = subject.placed.drawing();
     let scene = subject.placed.scene();
-    for (number, op) in subject.placed.drawing().ops.iter().enumerate() {
-        let rects: Vec<Rect> = op.items().map(|i| scene.items[i].rect).collect();
+    for (number, op) in drawing.ops.iter().enumerate() {
+        let rects = checked_rects(drawing, scene, number);
         let x0 = rects.iter().map(|r| r.x0).min().expect("a rectangle") * ZOOM;
         let y0 = rects.iter().map(|r| r.y0).min().expect("a rectangle") * ZOOM;
         let x1 = rects.iter().map(|r| r.x1).max().expect("a rectangle") * ZOOM;
@@ -474,7 +514,10 @@ pub fn in_the_svg(
                     .runs()
                     .all(|run| run.heights.is_some_and(|h| h.level) && run.fit().is_some()));
         let upright = if fitted { NONE } else { SLACK };
-        let rects: Vec<B> = op.items().map(|i| units(scene.items[i].rect)).collect();
+        let rects: Vec<B> = checked_rects(drawing, scene, number)
+            .into_iter()
+            .map(units)
+            .collect();
         let inks: Vec<B> = match shape {
             Painted::Frame { rect, .. } | Painted::Shaped { rect, .. } => vec![*rect],
             Painted::Line { pieces, .. } => pieces.iter().map(|p| p.ink()).collect(),
@@ -515,14 +558,38 @@ pub fn at_width(
     width: Option<u32>,
     faults: &mut Vec<String>,
 ) -> Option<Vec<u8>> {
-    let written = render_in(
+    at_width_with(name, source, files, &Alone, subject, fonts, width, faults)
+}
+
+/// As [`at_width`], reading sidecar CSV/kit files through `data`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "audit helper mirrors at_width with a DataFiles provider"
+)]
+pub fn at_width_with(
+    name: &str,
+    source: &[u8],
+    files: Option<&dyn KitFiles>,
+    data: &dyn tympan_engine::DataFiles,
+    subject: &Subject,
+    fonts: &Fonts,
+    width: Option<u32>,
+    faults: &mut Vec<String>,
+) -> Option<Vec<u8>> {
+    let written = tympan_engine::run_with(
+        "figure.toml",
         source,
-        Want::Png {
-            width,
-            scale: 1,
-            upscale: true,
-        },
         files,
+        data,
+        &Options {
+            theme: "",
+            want: Want::Png {
+                width,
+                scale: 1,
+                upscale: true,
+            },
+            geometry: false,
+        },
     )
     .artifact?;
     let drawing = subject.placed.drawing();
@@ -562,19 +629,29 @@ pub fn at_width(
             "{name}: the PNG at {width:?} is not the snapped drawing"
         ));
     }
-    let scene = snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snaps");
+    let mut scene =
+        snapped_scene(subject.placed.scene(), drawing, &on_grid, across).expect("snaps");
+    if subject.figure.sequence().is_some() {
+        scene.strokes = tympan_sequence::strokes(&on_grid);
+    }
     let rects: Vec<[i64; 4]> = scene
         .items
         .iter()
         .map(|i| [i.rect.x0, i.rect.y0, i.rect.x1, i.rect.y1].map(i64::from))
         .collect();
-    let snapped_file = render_in(
+    let snapped_file = tympan_engine::run_with(
+        "figure.toml",
         source,
-        Want::SnappedSvg {
-            width: width.unwrap_or(natural),
-            upscale: true,
-        },
         files,
+        data,
+        &Options {
+            theme: "",
+            want: Want::SnappedSvg {
+                width: width.unwrap_or(natural),
+                upscale: true,
+            },
+            geometry: false,
+        },
     );
     match snapped_file.artifact {
         Some(file) => in_the_svg(
@@ -1041,6 +1118,121 @@ impl tympan_engine::DataFiles for ShowcaseFiles {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
         std::fs::read(self.0.join(path)).ok()
     }
+}
+
+/// Every committed showcase and markdown figure (including sequences, timelines, CSV charts,
+/// embedded charts, and diagrams) passes the 4x pixel audit across SVG and snapped PNG sizes
+/// ([settled rules RFC, Step 1]).
+#[test]
+fn every_committed_showcase_and_markdown_figure_passes_pixel_audit() {
+    let root = crate::support::root();
+    let mut paths: Vec<(String, std::path::PathBuf)> = Vec::new();
+    for dir in ["gallery/showcase", "examples/markdown"] {
+        let full = root.join(dir);
+        for entry in std::fs::read_dir(&full).expect("committed figure dir") {
+            let path = entry.expect("entry").path();
+            if path.extension().is_some_and(|e| e == "toml") {
+                let name = format!("{dir}/{}", path.file_name().unwrap().to_string_lossy());
+                paths.push((name, path));
+            }
+        }
+    }
+    paths.sort();
+    assert!(
+        paths.len() >= 30,
+        "expected >= 30 showcase/markdown figures, got {}",
+        paths.len()
+    );
+
+    let results = parallel(paths.len(), |idx| {
+        let (name, path) = &paths[idx];
+        let source = std::fs::read(path).expect("figure source");
+        let dir = path.parent().expect("parent dir").to_path_buf();
+        let data = ShowcaseFiles(dir);
+        let subject = Subject::reading(&source, &tympan_kit::Builtin, &data)
+            .unwrap_or_else(|| panic!("{name}: failed to place"));
+        let is_seq = subject.figure.sequence().is_some();
+        let is_tl = subject.figure.timeline().is_some();
+        let fonts = Fonts::new(&subject.kit.fonts)
+            .with_math(subject.kit.math.filter(|_| subject.figure.math));
+        let mut faults = Vec::new();
+        alone(name, &subject, &fonts, &mut faults);
+        of_a_chart(name, &subject, &fonts, &mut faults);
+        let svg_out = tympan_engine::run_with(
+            "figure.toml",
+            &source,
+            None,
+            &data,
+            &Options {
+                theme: "",
+                want: Want::Svg,
+                geometry: false,
+            },
+        );
+        if !svg_out.report.ok() {
+            faults.push(format!(
+                "{name}: SVG check failed: {:?}",
+                svg_out.report.diagnostics()
+            ));
+            return (faults, is_seq, is_tl, 0usize);
+        }
+        let file = svg_out.artifact.expect("svg");
+        let (drawing, scene) = (subject.placed.drawing(), subject.placed.scene());
+        in_the_svg(name, drawing, scene, &file, &mut faults);
+        let units = u32::try_from(drawing.width / PIXEL).expect("a width");
+        let ratio = |percent: u32| Some(units * percent / 100);
+        let mut sizes = 0;
+        for width in [
+            None,
+            Some(480),
+            Some(830),
+            ratio(64),
+            ratio(125),
+            ratio(200),
+        ] {
+            sizes += usize::from(
+                at_width_with(
+                    name,
+                    &source,
+                    None,
+                    &data,
+                    &subject,
+                    &fonts,
+                    width,
+                    &mut faults,
+                )
+                .is_some(),
+            );
+        }
+        (faults, is_seq, is_tl, sizes)
+    });
+
+    let faults: Vec<&String> = results.iter().flat_map(|r| &r.0).collect();
+    let sequences = results.iter().filter(|r| r.1).count();
+    let timelines = results.iter().filter(|r| r.2).count();
+    let sizes: usize = results.iter().map(|r| r.3).sum();
+    println!(
+        "{} showcase/markdown figures ({sequences} sequences, {timelines} timelines), {sizes} PNG sizes",
+        paths.len()
+    );
+    assert!(
+        sequences >= 3,
+        "expected >= 3 showcase sequences, got {sequences}"
+    );
+    assert!(
+        timelines >= 2,
+        "expected >= 2 showcase timelines, got {timelines}"
+    );
+    assert!(
+        faults.is_empty(),
+        "{}",
+        faults
+            .iter()
+            .take(20)
+            .map(|f| f.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
 }
 
 #[test]

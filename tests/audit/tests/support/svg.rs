@@ -387,19 +387,38 @@ fn text(element: &str, glyphs: &BTreeMap<&str, B>) -> Shape {
 /// The straight pieces of an open path, each with half its width round it.
 fn stroke(element: &str) -> Shape {
     let half = number(element, "stroke-width") / 2.0;
-    let corners: Vec<(f64, f64)> = commands(attribute(element, "d").expect("d"))
-        .into_iter()
-        .map(|(_, n)| (n[0], n[1]))
-        .collect();
-    let ink = corners
-        .windows(2)
-        .map(|pair| {
-            let mut ink = B::NONE;
-            ink.add(pair[0].0, pair[0].1);
-            ink.add(pair[1].0, pair[1].1);
-            ink.grown(half)
-        })
-        .collect();
+    let round = attribute(element, "stroke-linecap") == Some("round");
+    let mut ink = Vec::new();
+    let mut last: Option<(f64, f64)> = None;
+    for (cmd, n) in commands(attribute(element, "d").expect("d")) {
+        let p = (n[0], n[1]);
+        if cmd == 'L'
+            && let Some(prev) = last
+        {
+            let mut b = B::NONE;
+            b.add(prev.0, prev.1);
+            b.add(p.0, p.1);
+            let grown = if !round && prev.1 == p.1 {
+                B {
+                    x0: b.x0,
+                    y0: b.y0 - half,
+                    x1: b.x1,
+                    y1: b.y1 + half,
+                }
+            } else if !round && prev.0 == p.0 {
+                B {
+                    x0: b.x0 - half,
+                    y0: b.y0,
+                    x1: b.x1 + half,
+                    y1: b.y1,
+                }
+            } else {
+                b.grown(half)
+            };
+            ink.push(grown);
+        }
+        last = Some(p);
+    }
     Shape::Data { ink }
 }
 

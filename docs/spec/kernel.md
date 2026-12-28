@@ -236,8 +236,6 @@ In one place, so that nobody has to collect it from the sections above.
 
 **In the kernel.**
 
-- T7, `decimal_roundtrip`: that printing sub-units as scene units and reading them back is the
-  identity. The kernel RFC has it as later work.
 - Which pairs `crossings` lists (that it returns is proved), and which error `size_tracks` gives.
 - What the rules do not look at. A label is one item, the smallest rectangle around the ink of
   its lines: that two lines of one text keep apart is tested, not checked. G007 compares what two
@@ -249,8 +247,11 @@ In one place, so that nobody has to collect it from the sections above.
 **Outside the kernel.** Every theorem is about a kernel function and what it is given. That the
 figure's drawing is what the kernel was given is tested only:
 
+- `tympan_export::decimal` roundtrip over all `0..=65536 * 1024` sub-units and their negatives
+  (replacing `T7`, run in release mode by `scripts/proofs`);
 - the measured rectangles of text contain its ink, symbols paint inside their declared bounds, and
-  the exporters draw each item inside its checked rectangle;
+  the exporters draw each item inside its checked rectangle (audited at 4x over every committed
+  figure, sequences and timelines among them, by `tests/audit/tests/pixels.rs`);
 - every letter's outline is put through `fit`, and the rectangle checked is the fitted one;
 - the chart stage hands the kernel every line it draws, and the drawn ink stays inside the swept
   square; G013 for a label over a bar, and the amounts a G013 message gives;

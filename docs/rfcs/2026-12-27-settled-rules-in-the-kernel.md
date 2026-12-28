@@ -2,7 +2,7 @@
 rfc: "2026-12-27-settled-rules-in-the-kernel"
 title: "Settled collision rules in the kernel: own-route heads, snapped merges and strokes on boxes"
 status: accepted
-implementation: not-started
+implementation: partial
 authors:
   - gemini-carbon
   - fable

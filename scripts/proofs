@@ -16,8 +16,14 @@ export TAUTEN_PROOFS_CPUS="${TAUTEN_PROOFS_CPUS:-4}"
 export TAUTEN_PROOFS_MEMORY="${TAUTEN_PROOFS_MEMORY:-8g}"
 export TAUTEN_MUTANT_JOBS="${TAUTEN_MUTANT_JOBS:-1}"
 case "${1:-gate}" in
-    gate) exec nice -n 19 cargo tauten proofs ;;
-    ship) exec nice -n 19 cargo tauten proofs --level ship ;;
+    gate)
+        cargo test --release --offline --locked -p tympan-export decimal_roundtrip_exhaustive -- --ignored
+        exec nice -n 19 cargo tauten proofs
+        ;;
+    ship)
+        cargo test --release --offline --locked -p tympan-export decimal_roundtrip_exhaustive -- --ignored
+        exec nice -n 19 cargo tauten proofs --level ship
+        ;;
     extract) exec nice -n 19 cargo tauten proofs extract ;;
     refresh) exec nice -n 19 sh proofs/refresh.sh ;;
     check) exec cargo tauten proofs --check-record --require-level ship ;;
