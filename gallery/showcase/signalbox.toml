@@ -1,0 +1,110 @@
+[figure]
+areas = """
+  axle_counter  interlock  watchdog
+  axle_counter  interlock  recorder
+  axle_counter  interlock  relays
+"""
+title = "Harbour Line Signal Box & Interlocking"
+subtitle = "Multi-container grid arranged automatically by tympan arrange"
+alt = "Axle counter parallelogram feeding a multi-row Interlocking Frame slots card, routing cleanly right into Trackside Relays, a replicated Vital Watchdog, and an Event Recorder inside a Fail-Safe Verification cloud backdrop, with an anchored caption and legend."
+imports = ["editorial"]
+flow = "right"
+row_gap = 64
+edges = '''
+  axle_counter -> interlock.route_lock: "pulse"
+  interlock.points -> relays: "switch"
+  interlock.route_lock ~> watchdog: "verify"
+  interlock.audit -> recorder: "audit" [route = "direct"]
+  watchdog -- recorder
+'''
+
+[box.axle_counter]
+label = "Axle Counter"
+note = "Trackside induction"
+shape = "parallelogram"
+color = "blue"
+surface = "tint"
+rank = "first"
+
+[box.interlock]
+label = "Interlocking Frame"
+color = "blue"
+surface = "card"
+heading = "banner"
+footer = "vital cycle 50 ms"
+slots = '''
+  route_lock: "Route lock" [meta = "active", color = "orange", surface = "tint"]
+  audit: "Event log" [meta = "vital"]
+  ---
+  points: "Point lock" [meta = "24V"]
+  ... 2 interlock checks
+'''
+
+[box.relays]
+label = "Trackside Relays"
+border = "dashed"
+surface = "wash"
+rank = "last"
+areas = """
+  point_motor
+  lamp_driver
+"""
+
+[box.point_motor]
+label = "Point Motor"
+note = "Locked throw"
+color = "jade"
+
+[box.lamp_driver]
+label = "Lamp Driver"
+note = "Dual filament"
+color = "jade"
+
+[box.watchdog]
+label = "Vital Watchdog"
+note = "2-of-3 voter"
+color = "cyan"
+surface = "wash"
+role = "primary"
+copies = 2
+rank = "last"
+
+[box.recorder]
+label = "Event Recorder"
+note = "Sealed black box"
+shape = "cylinder"
+color = "cyan"
+surface = "card"
+rank = "last"
+
+[zone.failsafe]
+over = ["watchdog", "recorder"]
+shape = "cloud-backdrop"
+use = "soft_zone"
+color = "green"
+label = "Fail-Safe Verification"
+footer = "zero single-point faults"
+
+[callout.cycle]
+to = "axle_counter"
+side = "s"
+leader = true
+label = "Deterministic 50 ms scan"
+
+[key]
+title = "Signal Box Domains"
+surface = "card"
+columns = 2
+
+[[key.entry]]
+color = "blue"
+label = "Vital control & sensing"
+
+[[key.entry]]
+color = "jade"
+label = "Trackside actuation"
+
+[[key.entry]]
+color = "cyan"
+role = "primary"
+label = "Independent safety verification"

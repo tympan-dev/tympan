@@ -188,6 +188,13 @@
           "description": "Automatically wrap long labels at the kit's wrap_width",
           "type": "boolean"
         },
+        "flow": {
+          "description": "Primary reading direction hint for `tympan arrange`",
+          "enum": [
+            "right",
+            "down"
+          ]
+        },
         "edge_color": {
           "description": "Default edge colour when an edge states no color",
           "enum": [
@@ -346,6 +353,20 @@
             "wash",
             "none"
           ]
+        },
+        "rank": {
+          "description": "Layer rank hint for `tympan arrange`",
+          "enum": [
+            "first",
+            "last"
+          ]
+        },
+        "holds": {
+          "description": "Child box ids for an unarranged container (replaced with `areas` by `tympan arrange`)",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "accent": {
           "description": "Directional 4-unit accent bar inside one side (`n`, `e`, `s`, `w`)",

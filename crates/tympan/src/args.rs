@@ -81,6 +81,25 @@ pub struct FixJob {
     pub deny_warnings: bool,
 }
 
+/// A run of `arrange`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct ArrangeJob {
+    pub figure: PathBuf,
+    /// Where to write the arranged figure; absent overwrites `figure`.
+    pub out: Option<PathBuf>,
+    /// Keep boxes already placed (`None`/`Some(true)` = `--keep`, `Some(false)` = `--all`).
+    pub keep: Option<bool>,
+    pub dry_run: bool,
+    pub kit: Option<PathBuf>,
+    /// Empty when not given.
+    pub theme: String,
+    pub width: Option<u32>,
+    pub scale: u32,
+    pub upscale: bool,
+    pub format: Format,
+    pub deny_warnings: bool,
+}
+
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
     /// The help that was asked for, of the program or of a command.
@@ -94,6 +113,8 @@ pub enum Command {
     Explain(String),
     Run(Job),
     Fix(FixJob),
+    Arrange(ArrangeJob),
+    Mcp,
     Md(MdJob),
 }
 
@@ -124,6 +145,16 @@ pub fn parse(arguments: Vec<OsString>) -> Result<Command, String> {
             job(true, operands, given)
         }),
         Some("fix") => command(&options::FIX, arguments, fix_job),
+        Some("arrange") => command(&options::ARRANGE, arguments, arrange_job),
+        Some("mcp") => command(&options::MCP, arguments, |operands, _| {
+            if let Some(extra) = operands.first() {
+                return Err(format!(
+                    "'mcp' takes no arguments, found '{}'.",
+                    extra.to_string_lossy()
+                ));
+            }
+            Ok(Command::Mcp)
+        }),
         Some("md") => markdown::parse(arguments),
         Some("kit") => match arguments.next().as_deref().and_then(OsStr::to_str) {
             Some("check") => command(&options::KIT_CHECK, arguments, kit_check),
@@ -204,6 +235,8 @@ pub struct Settings {
     codes: Vec<Code>,
     fix: Option<usize>,
     dry_run: bool,
+    keep: bool,
+    all: bool,
 }
 
 impl Settings {
@@ -253,6 +286,8 @@ impl Settings {
                     once(name, &mut all.fix, index)?;
                 }
                 Flag::DryRun => all.dry_run = true,
+                Flag::Keep => all.keep = true,
+                Flag::All => all.all = true,
             }
         }
         Ok(all)
@@ -293,6 +328,46 @@ fn alone(command: Command, next: Option<OsString>) -> Result<Command, String> {
             extra.to_string_lossy()
         )),
     }
+}
+
+fn arrange_job(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, String> {
+    let settings = Settings::of(given)?;
+    let mut operands = operands.into_iter();
+    let figure = operands
+        .next()
+        .map(PathBuf::from)
+        .ok_or("No figure file was given.")?;
+    if let Some(next) = operands.next() {
+        return Err(format!(
+            "This command takes one figure, and '{}' follows '{}'.",
+            next.to_string_lossy(),
+            figure.display()
+        ));
+    }
+    if settings.keep && settings.all {
+        return Err("Give '--keep' or '--all', not both.".to_owned());
+    }
+    let format = settings.format();
+    let keep = if settings.all {
+        Some(false)
+    } else if settings.keep {
+        Some(true)
+    } else {
+        None
+    };
+    Ok(Command::Arrange(ArrangeJob {
+        figure,
+        out: settings.out,
+        keep,
+        dry_run: settings.dry_run,
+        kit: settings.kit,
+        theme: settings.theme.unwrap_or_default(),
+        width: settings.width,
+        scale: settings.scale.unwrap_or(1),
+        upscale: settings.upscale,
+        format,
+        deny_warnings: settings.deny_warnings,
+    }))
 }
 
 fn fix_job(operands: Vec<OsString>, given: Vec<Given>) -> Result<Command, String> {

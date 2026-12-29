@@ -5,12 +5,12 @@ use std::ffi::OsString;
 use std::panic::{UnwindSafe, catch_unwind};
 
 use tympan_engine::{
-    Artifact, Bare, Before, Class, Code, FixOptions, Format as ArtifactFormat, KitFiles, Options,
-    Report, Severity, VERSION, Want, catalogue, failure, fix, report, run_against_with, run_frames,
-    run_with,
+    ArrangeConfig, Artifact, Bare, Before, Class, Code, FixOptions, Format as ArtifactFormat,
+    KitFiles, Options, Report, Severity, VERSION, Want, arrange, catalogue, failure, fix, report,
+    run_against_with, run_frames, run_with,
 };
 
-use crate::args::{self, Command, FixJob, Format, Job, Output};
+use crate::args::{self, ArrangeJob, Command, FixJob, Format, Job, Output};
 use crate::files::{self, DirData, DirKit};
 use crate::human;
 use crate::{kit, markdown, themes};
@@ -83,6 +83,11 @@ pub fn execute(arguments: Vec<OsString>) -> Printed {
         Ok(Command::Explain(code)) => explain(&code),
         Ok(Command::Run(job)) => carry_out(&job),
         Ok(Command::Fix(job)) => carry_out_fix(&job),
+        Ok(Command::Arrange(job)) => carry_out_arrange(&job),
+        Ok(Command::Mcp) => Printed {
+            out: Vec::new(),
+            status: 0,
+        },
         Ok(Command::Md(job)) => markdown::carry_out(&job),
         Err(message) => refused("", Code::S019, message),
     }
@@ -106,22 +111,26 @@ fn schema(format: &str) -> Printed {
     )
 }
 
-fn guide(topic: Option<&str>) -> Printed {
+/// Looks up the built-in guide text or a named topic (`tympan guide [TOPIC]`).
+pub(crate) fn guide_text(topic: Option<&str>) -> Result<&'static str, String> {
     let Some(topic) = topic else {
-        return text(GUIDE.to_owned());
+        return Ok(GUIDE);
     };
     if let Some((_, part)) = TOPICS.iter().find(|(name, _)| *name == topic) {
-        return text((*part).to_owned());
+        return Ok(part);
     }
     let names: Vec<&str> = TOPICS.iter().map(|(name, _)| *name).collect();
-    refused(
-        "",
-        Code::S019,
-        format!(
-            "There is no topic '{topic}' in the guide. Topics: {}.",
-            names.join(", ")
-        ),
-    )
+    Err(format!(
+        "There is no topic '{topic}' in the guide. Topics: {}.",
+        names.join(", ")
+    ))
+}
+
+fn guide(topic: Option<&str>) -> Printed {
+    match guide_text(topic) {
+        Ok(content) => text(content.to_owned()),
+        Err(message) => refused("", Code::S019, message),
+    }
 }
 
 fn explain(code: &str) -> Printed {
@@ -350,6 +359,86 @@ fn carry_out(job: &Job) -> Printed {
         }
     }
     printed(&outcome.report, job.format, job.deny_warnings)
+}
+
+fn carry_out_arrange(job: &ArrangeJob) -> Printed {
+    let name = job.figure.to_string_lossy();
+    let fail = |code: Code, message: String| {
+        printed(
+            &failure(&name, code, message),
+            job.format,
+            job.deny_warnings,
+        )
+    };
+    let source = match files::read_source(&job.figure) {
+        Ok(source) => source,
+        Err(error) => {
+            return fail(
+                Code::S018,
+                format!("The figure could not be read: {error}."),
+            );
+        }
+    };
+    let kit = match &job.kit {
+        Some(dir) => match DirKit::open(dir.clone()) {
+            Some(kit) => Some(kit),
+            None => {
+                return fail(
+                    Code::S019,
+                    format!("'{}' is not a kit directory.", dir.display()),
+                );
+            }
+        },
+        None => None,
+    };
+    let kit_files = kit.as_ref().map(|k| -> &dyn KitFiles { k });
+    let data = DirData::of(&job.figure);
+    let config = ArrangeConfig {
+        check: Options {
+            theme: &job.theme,
+            want: Want::Check {
+                width: job.width,
+                scale: job.scale,
+                upscale: job.upscale,
+                plan: false,
+            },
+            geometry: false,
+        },
+        keep: job.keep.unwrap_or(true),
+        dry_run: job.dry_run,
+    };
+    let arranged = arrange(&name, &source, kit_files, &data, &config);
+    if !job.dry_run
+        && arranged.report.sound()
+        && let Some(arranged_text) = &arranged.source
+    {
+        let dest = job.out.as_deref().unwrap_or(&job.figure);
+        if let Err(error) = files::write_atomic(dest, arranged_text.as_bytes()) {
+            return fail(
+                Code::S018,
+                format!(
+                    "The output '{}' could not be written: {error}.",
+                    dest.display()
+                ),
+            );
+        }
+    }
+    match job.format {
+        Format::Json => printed(&arranged.report, Format::Json, job.deny_warnings),
+        Format::Text => {
+            let mut out = human::render(&arranged.report);
+            if job.dry_run
+                && let (Ok(before), Some(after)) =
+                    (std::str::from_utf8(&source), arranged.source.as_deref())
+            {
+                out.push_str(&human::unified_diff(&name, before, after));
+            }
+            Printed {
+                out: out.into_bytes(),
+                status: status(&arranged.report, job.deny_warnings),
+            }
+        }
+    }
 }
 
 fn carry_out_fix(job: &FixJob) -> Printed {

@@ -71,10 +71,24 @@ pub fn render(report: &Report) -> String {
         .chain(moved)
         .chain(applied_section(report))
         .chain(not_kept_section(report))
+        .chain(arranged_section(report))
         .chain(std::iter::once(changed))
         .chain(clamping(report, "add --upscale"))
         .chain(written)
         .collect()
+}
+
+fn arranged_section(report: &Report) -> Option<String> {
+    let summary = report.arranged()?;
+    let wrote = if summary.written.is_empty() {
+        "wrote nothing".to_owned()
+    } else {
+        format!("wrote {}", summary.written.join(", "))
+    };
+    Some(format!(
+        "arranged: {} grids scored, {} checked; {wrote}\n",
+        summary.scored, summary.checked
+    ))
 }
 
 fn edit_lines(edits: &[Edit]) -> String {

@@ -1,0 +1,100 @@
+[figure]
+areas = """
+  desk        compiler  folio_press
+  spec_sheet  compiler  plate_vault
+"""
+title = "Botanical Atlas Publishing Foundry"
+subtitle = "Editorial pack shapes, slots, copies, and certified curves arranged by tympan arrange"
+alt = "An Editorial Desk browser frame and Spec Sheet folded note feed a Plate Compiler slots card, fanning right via a certified curve and direct route into replicated Folio Presses and a Plate Vault inside a Press Mirrors cloud backdrop."
+imports = ["editorial"]
+flow = "right"
+row_gap = 56
+edges = '''
+  desk -> compiler.typeset: "manuscript"
+  spec_sheet -> compiler.proof: "rules" [style = "dashed"]
+  compiler.color_check ~> folio_press: "plates"
+  compiler.bind -> plate_vault: "masters" [route = "direct"]
+  folio_press -- plate_vault
+'''
+
+[box.desk]
+label = "Editorial Desk"
+note = "Herbarium portal"
+shape = "browser-frame"
+color = "blue"
+surface = "card"
+rank = "first"
+
+[box.spec_sheet]
+label = "Spec Sheet"
+note = "Paper & ink guide"
+shape = "folded-note"
+color = "orange"
+surface = "tint"
+rank = "first"
+
+[box.compiler]
+label = "Plate Compiler"
+color = "blue"
+surface = "card"
+heading = "banner"
+footer = "deterministic SVG & PNG"
+slots = '''
+  typeset: "Typeset folio" [meta = "pass 1"]
+  proof: "Check geometry" [meta = "proved", color = "jade", surface = "tint"]
+  color_check: "APCA contrast" [meta = "Lc >= 80"]
+  bind: "Archive bundle" [meta = "sha256"]
+'''
+
+[box.folio_press]
+label = "Folio Press"
+note = "Offset lithograph"
+color = "cyan"
+surface = "wash"
+role = "primary"
+copies = 3
+rank = "last"
+
+[box.plate_vault]
+label = "Plate Vault"
+note = "Cold dark storage"
+shape = "cylinder"
+color = "jade"
+surface = "card"
+rank = "last"
+
+[zone.press_mirrors]
+over = ["folio_press", "plate_vault"]
+shape = "cloud-backdrop"
+use = "soft_zone"
+color = "iris"
+label = "Press Mirrors"
+footer = "signed edition digests"
+
+[callout.proof_note]
+to = "compiler"
+side = "s"
+leader = true
+label = "Refuses any geometric overlap"
+
+[key]
+title = "Foundry Roles"
+surface = "card"
+columns = 2
+
+[[key.entry]]
+color = "blue"
+label = "Authoring & compilation"
+
+[[key.entry]]
+color = "orange"
+label = "House style specification"
+
+[[key.entry]]
+color = "cyan"
+role = "primary"
+label = "Replicated print presses"
+
+[[key.entry]]
+color = "jade"
+label = "Verified archival storage"

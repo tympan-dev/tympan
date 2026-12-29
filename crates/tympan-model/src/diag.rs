@@ -182,6 +182,7 @@ codes! {
     S032 = Source 32 "An import path reaches outside the workspace root or uses a disallowed scheme.";
     S033 = Source 33 "Imports form a cycle or exceed the maximum depth or size budget.";
     S034 = Source 34 "An imported pack does not match its pinned SHA-256 digest.";
+    S035 = Source 35 "A box declares holds without areas; run tympan arrange.";
     K001 = Kit 1 "Missing file.";
     K002 = Kit 2 "Font digest mismatch.";
     K003 = Kit 3 "Unknown role.";
@@ -1681,7 +1682,43 @@ pub struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
     fixed_source: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    arranged: Option<ArrangedSummary>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<Option<Box<Plan>>>,
+}
+
+/// One finalist grid evaluated during Stage 2 of `tympan arrange` ([arrange RFC]).
+///
+/// [arrange RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-arrange.md
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ArrangedFinalist {
+    /// 1-based candidate rank from Stage 1.
+    pub rank: usize,
+    /// Whether the finalist passed the checker with zero errors.
+    pub sound: bool,
+    /// Number of errors found by Stage 2 check.
+    pub errors: usize,
+    /// Number of warnings found by Stage 2 check.
+    pub warnings: usize,
+    /// Number of edge crossings reported in Stage 2.
+    pub crossings: usize,
+    /// Canvas area (`width * height` in scene units) when laid out.
+    pub canvas_area: Option<u64>,
+}
+
+/// Summary of a `tympan arrange` run ([arrange RFC]).
+///
+/// [arrange RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-arrange.md
+#[derive(Clone, PartialEq, Eq, Debug, Serialize)]
+pub struct ArrangedSummary {
+    /// Number of candidate grids scored in Stage 1.
+    pub scored: usize,
+    /// Number of distinct finalists evaluated through the full pipeline in Stage 2.
+    pub checked: usize,
+    /// Grid paths written (e.g. `figure.areas`, `box.group.areas`); empty if nothing was written.
+    pub written: Vec<String>,
+    /// Stage 2 finalists with their measured outcomes.
+    pub finalists: Vec<ArrangedFinalist>,
 }
 
 /// A fix that `tympan fix` applied and kept ([fix command RFC]).
@@ -1870,6 +1907,7 @@ impl Report {
             applied: None,
             not_kept: None,
             fixed_source: None,
+            arranged: None,
             plan: None,
         };
         report.refresh();
@@ -2137,6 +2175,17 @@ impl Report {
     /// Records the rewritten source for `tympan fix --dry-run` (`None` when unchanged).
     pub fn set_fixed_source(&mut self, source: Option<String>) {
         self.fixed_source = Some(source);
+    }
+
+    /// Summary of a `tympan arrange` run; `None` outside `arrange`.
+    #[must_use]
+    pub fn arranged(&self) -> Option<&ArrangedSummary> {
+        self.arranged.as_ref()
+    }
+
+    /// Records the summary of a `tympan arrange` run.
+    pub fn set_arranged(&mut self, summary: ArrangedSummary) {
+        self.arranged = Some(summary);
     }
 
     /// The drawing plan: `None` when none was asked for, `Some(None)` when there is none.

@@ -218,6 +218,7 @@ fn figure() -> Figure {
         math: false,
         colors: Vec::new(),
         wrap: None,
+        flow: None,
         imports: Vec::new(),
         shapes: Default::default(),
         imports_digest: String::new(),

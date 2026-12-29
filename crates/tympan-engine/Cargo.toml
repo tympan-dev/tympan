@@ -16,6 +16,7 @@ tympan-source = { workspace = true }
 tympan-kit = { workspace = true }
 tympan-text = { workspace = true }
 tympan-layout = { workspace = true }
+tympan-arrange = { workspace = true }
 tympan-chart = { workspace = true }
 tympan-sequence = { workspace = true }
 tympan-export = { workspace = true }

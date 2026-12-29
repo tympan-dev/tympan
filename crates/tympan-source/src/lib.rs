@@ -48,7 +48,7 @@ mod timeline;
 
 use tympan_model::chart::{DataFiles, NoData};
 use tympan_model::diag::{Code, Diagnostic};
-use tympan_model::figure::Figure;
+use tympan_model::figure::{Figure, UnarrangedFigure};
 use tympan_model::pack::PackFiles;
 use tympan_model::span::Span;
 
@@ -141,6 +141,73 @@ pub fn parse_with_packs(
         return Err(sink.finish());
     };
     structure::figure(sink, text, &root, file_name, data, packs, &mut Vec::new())
+}
+
+/// Parses a diagram whose `areas` may be omitted or incomplete, for `tympan arrange` (`#42`).
+///
+/// # Errors
+///
+/// Source diagnostics for syntax, unknown keys, bad references, or non-diagram kinds.
+#[tauten::pure]
+pub fn parse_unarranged(
+    file_name: &str,
+    bytes: &[u8],
+) -> Result<UnarrangedFigure, Vec<Diagnostic>> {
+    parse_unarranged_with(file_name, bytes, &NoData)
+}
+
+/// Parses an unarranged diagram, reading data files and relative pack imports through `data`.
+///
+/// # Errors
+///
+/// As [`parse_unarranged`].
+#[tauten::pure]
+pub fn parse_unarranged_with(
+    file_name: &str,
+    bytes: &[u8],
+    data: &dyn DataFiles,
+) -> Result<UnarrangedFigure, Vec<Diagnostic>> {
+    parse_unarranged_with_packs(file_name, bytes, data, &DataAsPacks(data))
+}
+
+/// Parses an unarranged diagram with both data files and hermetic relative pack imports (`#42`).
+///
+/// # Errors
+///
+/// As [`parse_unarranged`].
+#[tauten::pure]
+pub fn parse_unarranged_with_packs(
+    file_name: &str,
+    bytes: &[u8],
+    data: &dyn DataFiles,
+    packs: &dyn PackFiles,
+) -> Result<UnarrangedFigure, Vec<Diagnostic>> {
+    if bytes.len() > MAX_BYTES {
+        let mut sink = Sink::new(file_name, "");
+        let message = format!(
+            "The file is {} bytes; at most {MAX_BYTES} are accepted.",
+            bytes.len()
+        );
+        sink.whole_file(Code::S016, message);
+        return Err(sink.finish());
+    }
+    let text = match std::str::from_utf8(bytes) {
+        Ok(text) => text,
+        Err(error) => {
+            let at = error.valid_up_to();
+            let valid = bytes.get(..at).and_then(|b| std::str::from_utf8(b).ok());
+            let mut sink = Sink::new(file_name, valid.unwrap_or_default());
+            sink.error(Code::S001, None, None, Span::new(at, at), || {
+                format!("The file is not UTF-8: the byte at offset {at} cannot be read.")
+            });
+            return Err(sink.finish());
+        }
+    };
+    let mut sink = Sink::new(file_name, text);
+    let Some(root) = syntax::read(&mut sink, text) else {
+        return Err(sink.finish());
+    };
+    structure::unarranged_figure(sink, text, &root, file_name, data, packs)
 }
 
 /// The rewrites that might answer the findings of [`parse`], including keys from other

@@ -477,6 +477,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tympan-arrange"
+version = "0.8.0"
+dependencies = [
+ "tauten",
+ "tympan-model",
+]
+
+[[package]]
 name = "tympan-chart"
 version = "0.8.0"
 dependencies = [
@@ -494,6 +502,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tauten",
+ "tympan-arrange",
  "tympan-chart",
  "tympan-export",
  "tympan-kernel",

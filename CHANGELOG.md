@@ -5,6 +5,12 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+### Added
+
+- **`tympan arrange` two-stage automatic grid finder (`#42`):** New pure stage crate `tympan-arrange` (Network-Simplex tight layering, Barycenter/Median crossing minimization with slot-row port order and `[zone.*]` cohesion, exact bounded branch-and-bound refinement for compact containers, order-preserving `--keep` placement, and Stage-2 full kernel verification in `tympan-engine`). Accepts optional `[figure].flow` (`"right"` | `"down"`), box `rank` (`"first"` | `"last"`), and unarranged container `holds = [...]` (refused by `check`/`render` with `S035` naming `tympan arrange`), writes neat column-padded `areas` back atomically (`--keep`, `--all`, `--dry-run`, `-o OUT`), never writes an unsound grid, and records `arranged` (`scored`, `checked`, `written`, `finalists`) in `tympan.report/v1` ([#42](https://github.com/tympan-dev/tympan/issues/42), [arrange RFC](docs/rfcs/2026-12-27-arrange.md)).
+- **`tympan mcp` stateless JSON-RPC 2.0 MCP server (`#410`):** Zero-new-dependency stdio server exposing `guide`, `check`, `render` (base64 PNG image content or SVG text), `fix`, and `arrange` purely in memory over `tympan-engine`, with optional in-memory `files` map for packs, kits, and data files ([#410](https://github.com/tympan-dev/tympan/issues/410), [diagnostics and CLI RFC](docs/rfcs/2026-12-23-diagnostics-and-cli.md)).
+- Two new `0.9.0` showcase figures arranged automatically by `tympan arrange`: `gallery/showcase/signalbox.toml` and `gallery/showcase/foundry.toml` ([#42](https://github.com/tympan-dev/tympan/issues/42)).
+
 ## [0.8.0]
 
 ### Added

@@ -17,6 +17,7 @@ name = "audit"
 path = "tests/main.rs"
 
 [dependencies]
+tympan-arrange = { path = "../../crates/tympan-arrange" }
 tympan-chart = { path = "../../crates/tympan-chart" }
 tympan-engine = { path = "../../crates/tympan-engine" }
 tympan-export = { path = "../../crates/tympan-export" }

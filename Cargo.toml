@@ -10,6 +10,7 @@ members = [
     "crates/tympan-kit",
     "crates/tympan-text",
     "crates/tympan-layout",
+    "crates/tympan-arrange",
     "crates/tympan-chart",
     "crates/tympan-sequence",
     "crates/tympan-export",
@@ -35,6 +36,7 @@ tympan-source = { path = "crates/tympan-source" }
 tympan-kit = { path = "crates/tympan-kit" }
 tympan-text = { path = "crates/tympan-text" }
 tympan-layout = { path = "crates/tympan-layout" }
+tympan-arrange = { path = "crates/tympan-arrange" }
 tympan-chart = { path = "crates/tympan-chart" }
 tympan-sequence = { path = "crates/tympan-sequence" }
 tympan-export = { path = "crates/tympan-export" }

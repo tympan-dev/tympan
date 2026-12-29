@@ -9,6 +9,7 @@
 
 pub mod allows;
 mod apply;
+pub mod arrange;
 pub mod catalogue;
 mod changes;
 mod chart_embed;
@@ -44,6 +45,7 @@ mod taste;
 mod words;
 mod wrap;
 
+pub use arrange::{ArrangeConfig, Arranged, arrange};
 pub use chart_embed::place_diagram;
 pub use pipeline::{
     Bare, Before, FixOptions, Fixed, Options, Outcome, VERSION, Want, failure, fix, judge,
@@ -52,11 +54,12 @@ pub use pipeline::{
 pub use tympan_kit::KitFiles;
 pub use tympan_model::chart::DataFiles;
 pub use tympan_model::diag::{
-    AppliedFix, Artifact, AxisChange, AxisEnds, ChangeOp, ChangedRoute, Changes, ChartChanges,
-    ChartReading, Class, Code, Comparison, CompassSide, Contrast, Diagnostic, DiagramReading, Edit,
-    EditOp, Excuse, Excused, Fix, FlowDirection, Format, JudgedSize, MarkChange, Moved, Nearest,
-    NotKeptFix, Ratio, Reading, ReadingFlow, ReadingGroup, ReadingLine, Report, Resized,
-    RouteChange, RouteWay, SequenceReading, SeriesChange, Severity, SourceChange, TimelineChanges,
-    TimelineDateChange, TimelineItemChange, TimelineReading, Units, ValueChange, ValuePoint,
+    AppliedFix, ArrangedFinalist, ArrangedSummary, Artifact, AxisChange, AxisEnds, ChangeOp,
+    ChangedRoute, Changes, ChartChanges, ChartReading, Class, Code, Comparison, CompassSide,
+    Contrast, Diagnostic, DiagramReading, Edit, EditOp, Excuse, Excused, Fix, FlowDirection,
+    Format, JudgedSize, MarkChange, Moved, Nearest, NotKeptFix, Ratio, Reading, ReadingFlow,
+    ReadingGroup, ReadingLine, Report, Resized, RouteChange, RouteWay, SequenceReading,
+    SeriesChange, Severity, SourceChange, TimelineChanges, TimelineDateChange, TimelineItemChange,
+    TimelineReading, Units, ValueChange, ValuePoint,
 };
 pub use tympan_model::span::{LineIndex, Span};

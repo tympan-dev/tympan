@@ -480,6 +480,29 @@ pub struct AlignWith {
     pub y: Option<Located<Name>>,
 }
 
+/// Primary reading direction hint for `tympan arrange` ([arrange RFC]).
+///
+/// [arrange RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-arrange.md
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum FlowDir {
+    /// Left to right (default).
+    #[default]
+    Right,
+    /// Top to bottom.
+    Down,
+}
+
+/// Rank hint on a box for `tympan arrange` ([arrange RFC]).
+///
+/// [arrange RFC]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-27-arrange.md
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum RankHint {
+    /// Pin this box to the first layer along `flow`.
+    First,
+    /// Pin this box to the last layer along `flow`.
+    Last,
+}
+
 /// One `[box.<id>]` table ([source and kit RFC, "Rules of the format" and "Overrides"]).
 ///
 /// [source and kit RFC, "Rules of the format" and "Overrides"]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-source-and-kit.md#rules-of-the-format
@@ -543,6 +566,12 @@ pub struct BoxDecl {
     pub reveal: Option<Located<u8>>,
     /// Whether this box's label and note wrap automatically; overrides `[figure].wrap`.
     pub wrap: Option<Located<bool>>,
+    /// Optional rank hint (`first` or `last`) for `tympan arrange` (`#42`).
+    pub rank: Option<Located<RankHint>>,
+    /// Optional declared children for an unarranged container (`holds = [...]`, `#42`).
+    pub holds: Vec<Located<Name>>,
+    /// Source span of the `holds = [...]` entry, when present.
+    pub holds_span: Option<Span>,
     /// True when this box holds an embedded `[chart.<id>]` rather than `[box.<id>]`.
     pub is_chart: bool,
     /// True when this synthetic box marks the `key` legend card placed in `areas`.
@@ -583,6 +612,9 @@ impl BoxDecl {
             offset: None,
             reveal: None,
             wrap: None,
+            rank: None,
+            holds: Vec::new(),
+            holds_span: None,
             is_chart: false,
             is_key: false,
         }
@@ -1059,12 +1091,27 @@ pub struct FigureParts {
     pub colors: Vec<StatedColor>,
     /// Whether labels wrap automatically at the kit's `wrap_width`; absent, `true`.
     pub wrap: Option<Located<bool>>,
+    /// Primary reading direction hint (`right` or `down`) for `tympan arrange` (`#42`).
+    pub flow: Option<Located<FlowDir>>,
     /// Hermetic imported pack specs (`[figure].imports`).
     pub imports: Vec<ImportSpec>,
     /// Resolved custom parametric shapes from kits or imported packs.
     pub shapes: BTreeMap<Name, ShapeTemplate>,
     /// Transitive SHA-256 digest of all imported packs (empty when no packs were imported).
     pub imports_digest: String,
+}
+
+/// A parsed diagram whose `areas` may be absent or incomplete, ready for `tympan arrange` (`#42`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct UnarrangedFigure {
+    /// The parsed figure parts (note: `parts.grid` is a placeholder when `!has_figure_areas`).
+    pub parts: FigureParts,
+    /// Whether `[figure]` explicitly stated `areas`.
+    pub has_figure_areas: bool,
+    /// Source span of the `[figure]` table header/body, for inserting `areas`.
+    pub figure_span: Span,
+    /// Embedded `[chart.<id>]` tables, if any.
+    pub embedded_charts: Vec<Chart>,
 }
 
 /// One entry of `[colors]`: a name and the colour it stands for, as written ([kit format,

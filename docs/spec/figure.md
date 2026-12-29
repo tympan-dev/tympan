@@ -77,6 +77,7 @@ is never written at a `color` (S005). A label breaks at `\n`; where the kit stat
 | `edges` | string | none | Compact multi-line edge block (`from -> to: "label" [attrs]`) |
 | `math` | true or false | false | Set what stands between `$` as math; `tympan guide math` |
 | `wrap` | true or false | true | Automatically wrap long single-line labels at the kit's `wrap_width` |
+| `flow` | `"right"` or `"down"` | `"right"` | Primary reading direction hint for `tympan arrange` |
 | `target` | table: `width_mm` with `min_pt`; `width_px`, with `min_px` or without | none | Where the figure is shown, on paper, on a screen or both; G011 if type would be smaller than the figure's own minimum, W014 if smaller on the screen than the kit's; a chart is made to fit by its `size`. On paper and on a screen alike, a line of math counts at the size of its words: scripts are not counted |
 
 Without `width_px` the screen page is 830 pixels wide. For type size a narrower canvas counts at
@@ -168,6 +169,8 @@ Write `label = ""` for no words. A table keeps its id as written for its default
 | `offset` | `[x, y]` | `[0, 0]` | Moves the box, what it holds and the lines that end on it |
 | `reveal` | whole number 1 to 64 | 1, or what holds it says | The first [frame](#frames) it is in |
 | `wrap` | true or false | `[figure].wrap` | Automatically wrap this box's `label` and `note`; overrides `[figure].wrap` |
+| `rank` | `"first"` or `"last"` | none | Optional layer rank hint for `tympan arrange` |
+| `holds` | array of box ids | none | Unarranged container membership; replaced with `areas` by `tympan arrange` (refused by `check`/`render` with S035) |
 
 Diamonds, and likewise ovals, that stand alone in cells of one column take **one height**, the
 lowest of theirs, each growing wider instead; where one would then be more than a quarter wider

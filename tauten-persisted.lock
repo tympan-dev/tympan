@@ -2,7 +2,7 @@
   "format_version": 1,
   "shapes": {
     "tympan_model::diag::Report": {
-      "sha256": "10c61818f6c9c393ca26b3ad848b1558cf655586cda4a9a1145be8fad4b7da35",
+      "sha256": "1778599543d1957373019b0f2c2240e3f70096de5ebfc61871bee27515702d32",
       "covered_adts": {
         "tympan_model::diag::AppliedFix": {
           "kind": "struct",
@@ -31,6 +31,79 @@
                     "std::alloc::Global",
                     "std::vec::Vec",
                     "tympan_model::diag::Edit"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ArrangedFinalist": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ArrangedFinalist",
+              "fields": [
+                {
+                  "name": "rank",
+                  "ty": "usize"
+                },
+                {
+                  "name": "sound",
+                  "ty": "bool"
+                },
+                {
+                  "name": "errors",
+                  "ty": "usize"
+                },
+                {
+                  "name": "warnings",
+                  "ty": "usize"
+                },
+                {
+                  "name": "crossings",
+                  "ty": "usize"
+                },
+                {
+                  "name": "canvas_area",
+                  "ty": "std::option::Option<u64>",
+                  "adt_paths": [
+                    "std::option::Option"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "tympan_model::diag::ArrangedSummary": {
+          "kind": "struct",
+          "variants": [
+            {
+              "name": "ArrangedSummary",
+              "fields": [
+                {
+                  "name": "scored",
+                  "ty": "usize"
+                },
+                {
+                  "name": "checked",
+                  "ty": "usize"
+                },
+                {
+                  "name": "written",
+                  "ty": "std::vec::Vec<std::string::String>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::string::String",
+                    "std::vec::Vec"
+                  ]
+                },
+                {
+                  "name": "finalists",
+                  "ty": "std::vec::Vec<diag::ArrangedFinalist>",
+                  "adt_paths": [
+                    "std::alloc::Global",
+                    "std::vec::Vec",
+                    "tympan_model::diag::ArrangedFinalist"
                   ]
                 }
               ]
@@ -2134,6 +2207,14 @@
                   "adt_paths": [
                     "std::option::Option",
                     "std::string::String"
+                  ]
+                },
+                {
+                  "name": "arranged",
+                  "ty": "std::option::Option<diag::ArrangedSummary>",
+                  "adt_paths": [
+                    "std::option::Option",
+                    "tympan_model::diag::ArrangedSummary"
                   ]
                 },
                 {

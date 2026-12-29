@@ -25,6 +25,8 @@ pub enum Flag {
     Code,
     Fix,
     DryRun,
+    Keep,
+    All,
 }
 
 /// One option of a command.
@@ -186,7 +188,21 @@ const DRY_RUN: Opt = opt(
     Flag::DryRun,
     "--dry-run",
     "",
-    "fix: report what would change; write nothing",
+    "report what would change; write nothing",
+);
+
+const KEEP: Opt = opt(
+    Flag::Keep,
+    "--keep",
+    "",
+    "arrange: keep boxes already in areas pinned (default)",
+);
+
+const ALL: Opt = opt(
+    Flag::All,
+    "--all",
+    "",
+    "arrange: re-arrange every box, ignoring prior areas",
 );
 
 const JUDGED: [&str; 3] = [
@@ -345,9 +361,45 @@ pub const SCHEMA: Cmd = Cmd {
     exit: ["the schema is printed", "", "there is no such schema"],
 };
 
+pub const ARRANGE: Cmd = Cmd {
+    name: "arrange",
+    usage: "arrange FIGURE [options]",
+    short: "find and write a clean areas grid",
+    about: "Search grid arrangements, check finalists, and write `areas` back.",
+    options: &[
+        KEEP,
+        ALL,
+        DRY_RUN,
+        out("write the arranged figure to OUT instead of FIGURE"),
+        THEME,
+        KIT,
+        FORMAT,
+        DENY_WARNINGS,
+        Opt {
+            help: "width to check (default: target.width_px, else 830)",
+            ..WIDTH
+        },
+        SCALE,
+        UPSCALE,
+    ],
+    example: "arrange passes.toml --format text",
+    exit: JUDGED,
+};
+
+pub const MCP: Cmd = Cmd {
+    name: "mcp",
+    usage: "mcp",
+    short: "JSON-RPC 2.0 MCP server on stdio",
+    about: "Serve Tympan tools (guide, check, render, fix, arrange) over stdio.",
+    options: &[],
+    example: "mcp",
+    exit: ["closed cleanly on EOF", "", "bad arguments"],
+};
+
 /// Every command, in the order `tympan --help` lists them.
-pub const COMMANDS: [&Cmd; 9] = [
-    &CHECK, &RENDER, &FIX, &MD_RENDER, &MD_CHECK, &EXPLAIN, &GUIDE, &KIT_CHECK, &SCHEMA,
+pub const COMMANDS: [&Cmd; 11] = [
+    &CHECK, &RENDER, &FIX, &ARRANGE, &MCP, &MD_RENDER, &MD_CHECK, &EXPLAIN, &GUIDE, &KIT_CHECK,
+    &SCHEMA,
 ];
 
 /// An option that was given.
@@ -585,7 +637,9 @@ mod tests {
                     | Flag::Geometry
                     | Flag::Plan
                     | Flag::DenyWarnings
-                    | Flag::DryRun => "",
+                    | Flag::DryRun
+                    | Flag::Keep
+                    | Flag::All => "",
                 };
                 let mut without = vec![command.name, "a.toml"];
                 if command.name == RENDER.name && option.flag != Flag::Out {
@@ -621,11 +675,11 @@ mod tests {
             ("check a.toml --snap-width 830", "an option of render."),
             (
                 "md check a.md --kit k",
-                "check, render and fix. A kit is named",
+                "check, render, fix and arrange. A kit is named",
             ),
             (
                 "check a.toml -o b.svg",
-                "an option of render, fix and kit check.",
+                "an option of render, fix, arrange and kit check.",
             ),
             (
                 "guide --format text",
@@ -634,7 +688,7 @@ mod tests {
             ("check --bogus", "not an option of 'check'. See"),
             (
                 "--theme=dark check",
-                "'--theme' is an option of check, render and fix",
+                "'--theme' is an option of check, render, fix and arrange",
             ),
             ("check a.toml --geometry=1", "takes no value"),
         ] {

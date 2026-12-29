@@ -430,3 +430,8 @@ The gallery records how many edit turns an agent needs to reach `ok` on each fig
 - 2026-12-25: a fix may break labels into lines (#329), for G004 and for W005, W014 and G011;
   "changing a text a reader sees" among the fixes never offered now reads "changing the words".
   Accepted under the owner's delegation.
+- 2026-12-29: `tympan mcp` (#410): stateless JSON-RPC 2.0 MCP server over stdin/stdout (zero new
+  dependencies) exposing `guide`, `check`, `render`, `fix`, and `arrange` purely in memory over
+  `tympan-engine`, with optional in-memory `files` map for packs, kits, and data files. A failing
+  figure returns its `tympan.report/v1` as a normal tool result; only malformed JSON-RPC calls are
+  protocol errors. Accepted under the owner's delegation as a transport extension of this RFC.

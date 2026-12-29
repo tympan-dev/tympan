@@ -35,6 +35,11 @@ match = ["tympan_layout"]
 effects = []
 allowed_deps = ["tympan_model", "tympan_kernel"]
 
+[components.tympan_arrange]
+match = ["tympan_arrange"]
+effects = []
+allowed_deps = ["tympan_model"]
+
 [components.tympan_chart]
 match = ["tympan_chart"]
 effects = []
@@ -60,6 +65,7 @@ allowed_deps = [
   "tympan_kit",
   "tympan_text",
   "tympan_layout",
+  "tympan_arrange",
   "tympan_chart",
   "tympan_sequence",
   "tympan_export",

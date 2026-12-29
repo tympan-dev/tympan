@@ -14,6 +14,7 @@ mod files;
 mod human;
 mod kit;
 mod markdown;
+mod mcp;
 mod options;
 mod themes;
 
@@ -52,6 +53,9 @@ fn main() -> ExitCode {
     // A panic becomes a report: the default hook would put a bare message in its place.
     std::panic::set_hook(Box::new(|_| {}));
     let arguments: Vec<OsString> = std::env::args_os().skip(1).collect();
+    if matches!(args::parse(arguments.clone()), Ok(args::Command::Mcp)) {
+        return ExitCode::from(mcp::serve());
+    }
     let Printed { out, status } = guarded(move || command::execute(arguments));
     let mut stdout = std::io::stdout().lock();
     match stdout.write_all(&out).and_then(|()| stdout.flush()) {

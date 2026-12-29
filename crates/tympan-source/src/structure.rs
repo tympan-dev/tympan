@@ -9,7 +9,7 @@ use tympan_model::chart::{Chart, DataFiles, Kind, NoData};
 use tympan_model::diag::{Code, Diagnostic};
 use tympan_model::figure::{
     AllowDecl, BoxRole, EdgeDecl, Figure, FigureError, FigureParts, Grid, KeyDecl, Lane,
-    StatedColor, Target, WarningAllow,
+    StatedColor, Target, UnarrangedFigure, WarningAllow,
 };
 use tympan_model::id::{Name, edge_ids};
 use tympan_model::near;
@@ -151,8 +151,29 @@ fn is_standalone_chart(top: &[(&str, Span, Node<'_, '_>)]) -> bool {
     true
 }
 
+pub(crate) fn unarranged_figure(
+    sink: Sink,
+    source: &str,
+    root: &Spanned<DeTable<'_>>,
+    file: &str,
+    data: &dyn DataFiles,
+    packs: &dyn PackFiles,
+) -> Result<UnarrangedFigure, Vec<Diagnostic>> {
+    read_diagram(sink, source, root, file, data, packs, &mut Vec::new(), true).and_then(|res| {
+        match res {
+            ParsedDiagram::Unarranged(u) => Ok(*u),
+            ParsedDiagram::Complete(_) => Err(Vec::new()),
+        }
+    })
+}
+
+enum ParsedDiagram {
+    Complete(Box<Figure>),
+    Unarranged(Box<UnarrangedFigure>),
+}
+
 pub(crate) fn figure(
-    mut sink: Sink,
+    sink: Sink,
     source: &str,
     root: &Spanned<DeTable<'_>>,
     file: &str,
@@ -160,6 +181,26 @@ pub(crate) fn figure(
     packs: &dyn PackFiles,
     revealed: &mut Vec<Repair>,
 ) -> Result<Figure, Vec<Diagnostic>> {
+    match read_diagram(sink, source, root, file, data, packs, revealed, false)? {
+        ParsedDiagram::Complete(fig) => Ok(*fig),
+        ParsedDiagram::Unarranged(_) => Err(Vec::new()),
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal parser entry shared by figure and unarranged_figure"
+)]
+fn read_diagram(
+    mut sink: Sink,
+    source: &str,
+    root: &Spanned<DeTable<'_>>,
+    file: &str,
+    data: &dyn DataFiles,
+    packs: &dyn PackFiles,
+    revealed: &mut Vec<Repair>,
+    allow_unarranged: bool,
+) -> Result<ParsedDiagram, Vec<Diagnostic>> {
     let Some(mut parts) = blank(source, file) else {
         sink.whole_file(
             Code::I001,
@@ -170,12 +211,28 @@ pub(crate) fn figure(
     let top = entries(root.get_ref());
     let section = |key: &str| top.iter().find(|(k, _, _)| *k == key).map(|(_, _, n)| *n);
     if let Some(node) = section("sequence") {
-        return sequence::figure(sink, parts, source, root, node);
+        if allow_unarranged {
+            sink.error(Code::S019, None, Some("sequence"), node.span, || {
+                "`tympan arrange` arranges diagrams with boxes; sequence diagrams have no grid."
+                    .to_owned()
+            });
+            return Err(sink.finish());
+        }
+        return sequence::figure(sink, parts, source, root, node)
+            .map(|f| ParsedDiagram::Complete(Box::new(f)));
     }
     if is_standalone_chart(&top)
         && let Some(node) = section("chart")
     {
-        return chart_figure(sink, parts, root, node, data);
+        if allow_unarranged {
+            sink.error(Code::S019, None, Some("chart"), node.span, || {
+                "`tympan arrange` arranges diagrams with boxes; standalone charts and timelines have no grid."
+                    .to_owned()
+            });
+            return Err(sink.finish());
+        }
+        return chart_figure(sink, parts, root, node, data)
+            .map(|f| ParsedDiagram::Complete(Box::new(f)));
     }
     let [box_count, chart_count, edge_count, key_count, allow_count] =
         ["box", "chart", "edge", "key", "allow"].map(|key| count(section(key).as_ref()));
@@ -355,8 +412,11 @@ pub(crate) fn figure(
     embedded_charts.sort_by_key(|c| c.name.span);
 
     let mut places = Places::default();
+    let mut has_figure_areas = false;
+    let mut figure_span = Span::default();
     match section("figure").map(|node| (node, node.value.as_table())) {
         Some((node, Some(table))) => {
+            figure_span = node.span;
             let table = Table::new(table, "figure".to_owned(), None, node.span);
             table.known_keys(&mut sink, &boxes::figure_keys(), |key, value| {
                 Place::Figure.hint(key, value)
@@ -367,9 +427,13 @@ pub(crate) fn figure(
             parts.kit = table.string(&mut sink, "kit");
             parts.theme = table.string(&mut sink, "theme");
             parts.edge_color = boxes::edge_color(&mut sink, &table);
+            parts.flow = boxes::flow_dir(&mut sink, &table);
             parts.math = crate::chart::flag(&mut sink, &table, "math").unwrap_or(false);
             parts.wrap = table.boolean(&mut sink, "wrap");
-            let areas_field = if table.get("areas").is_none() && chart_count > 1 {
+            has_figure_areas = table.get("areas").is_some();
+            let areas_field = if allow_unarranged {
+                table.get("areas")
+            } else if table.get("areas").is_none() && chart_count > 1 {
                 let example: Vec<&str> = chart_names.iter().map(Name::as_str).collect();
                 let example = if example.is_empty() {
                     "a b".to_owned()
@@ -384,7 +448,11 @@ pub(crate) fn figure(
                 });
                 None
             } else {
-                table.require(&mut sink, "areas", "the grid, one line of box ids per row")
+                table.require(
+                    &mut sink,
+                    "areas",
+                    "the grid, one line of box ids per row (or run `tympan arrange`)",
+                )
             };
             let picture = areas_field.and_then(|field| {
                 areas::read(
@@ -396,7 +464,7 @@ pub(crate) fn figure(
                     &grids.bad,
                 )
             });
-            hidden |= picture.as_ref().is_none_or(Picture::unreadable);
+            hidden |= !allow_unarranged && picture.as_ref().is_none_or(Picture::unreadable);
             if let Some(picture) =
                 picture.or_else(|| areas::nothing(node.span, "figure.areas".to_owned()))
             {
@@ -429,10 +497,12 @@ pub(crate) fn figure(
             });
         }
         None => {
-            hidden = true;
-            sink.error(Code::S004, None, Some("figure"), Span::default(), || {
-                "The file needs a [figure] table with `areas`, the grid of box ids.".to_owned()
-            });
+            if !allow_unarranged {
+                hidden = true;
+                sink.error(Code::S004, None, Some("figure"), Span::default(), || {
+                    "The file needs a [figure] table with `areas`, the grid of box ids (or run `tympan arrange`).".to_owned()
+                });
+            }
         }
     }
 
@@ -594,7 +664,77 @@ pub(crate) fn figure(
         }
     }
     if !no_boxes {
+        let mut held_by: BTreeMap<Name, Name> = BTreeMap::new();
         for decl in &parts.boxes {
+            if !decl.holds.is_empty() {
+                if !allow_unarranged && decl.container.is_none() {
+                    let span = decl.holds_span.unwrap_or(decl.name.span);
+                    let path = format!("{}.holds", decl.name.path);
+                    sink.error(
+                        Code::S035,
+                        Some(decl.name.value.as_str()),
+                        Some(&path),
+                        span,
+                        || {
+                            format!(
+                                "{} declares `holds` without `areas`; run `tympan arrange` to \
+                                 compute `areas`, or write `areas` directly.",
+                                decl.name.path
+                            )
+                        },
+                    );
+                }
+                for child in &decl.holds {
+                    if child.value == decl.name.value {
+                        sink.error(
+                            Code::S013,
+                            Some(decl.name.value.as_str()),
+                            Some(&child.path),
+                            child.span,
+                            || {
+                                format!(
+                                    "{} cannot hold itself ({}).",
+                                    decl.name.path,
+                                    quote(child.value.as_str())
+                                )
+                            },
+                        );
+                    } else if !declared.contains(&child.value) {
+                        sink.error(
+                            Code::S012,
+                            Some(decl.name.value.as_str()),
+                            Some(&child.path),
+                            child.span,
+                            || {
+                                format!(
+                                    "{} holds {}, which is not a box{}",
+                                    decl.name.path,
+                                    quote(child.value.as_str()),
+                                    or_boxes(&child.value, &declared)
+                                )
+                            },
+                        );
+                    } else if let Some(prev) = held_by.get(&child.value) {
+                        sink.error(
+                            Code::S011,
+                            Some(child.value.as_str()),
+                            Some(&child.path),
+                            child.span,
+                            || {
+                                format!(
+                                    "{} is held by both {} and {}; a box may belong to one \
+                                     container only.",
+                                    quote(child.value.as_str()),
+                                    quote(prev.as_str()),
+                                    quote(decl.name.value.as_str())
+                                )
+                            },
+                        );
+                    } else {
+                        held_by.insert(child.value.clone(), decl.name.value.clone());
+                    }
+                }
+            }
             let Some(aw) = &decl.align_with else {
                 continue;
             };
@@ -807,12 +947,66 @@ pub(crate) fn figure(
         take(&mut parts.allows, &mut parts.warning_allows, read);
     }
 
+    if allow_unarranged {
+        if parts.boxes.is_empty() && embedded_charts.is_empty() {
+            sink.whole_file(
+                Code::S004,
+                "The figure has no boxes to arrange; declare at least one [box.<id>].".to_owned(),
+            );
+        }
+        // Check duplicate edge ids and unknown endpoints even when unarranged.
+        let mut seen_ids: BTreeSet<&Name> = declared.iter().collect();
+        for (i, edge) in parts.edges.iter().enumerate() {
+            if let Some(id) = &edge.id
+                && !seen_ids.insert(&id.value)
+            {
+                let n = numbers.get(i).copied().unwrap_or(i);
+                sink.error(
+                    Code::S006,
+                    Some(id.value.as_str()),
+                    Some(&id.path),
+                    id.span,
+                    || {
+                        format!(
+                            "The id {} of edge[{n}] is already used; ids are shared between \
+                             boxes and edges.",
+                            quote(id.value.as_str())
+                        )
+                    },
+                );
+            }
+            for end in [&edge.from, &edge.to] {
+                if !no_boxes && !declared.contains(&end.value) {
+                    sink.error(Code::S012, None, Some(&end.path), end.span, || {
+                        format!(
+                            "{} is {}, which is not a box{}",
+                            end.path,
+                            quote(end.value.as_str()),
+                            or_boxes(&end.value, &declared)
+                        )
+                    });
+                }
+            }
+        }
+        if !sink.is_empty() {
+            return Err(sink.finish());
+        }
+        return Ok(ParsedDiagram::Unarranged(Box::new(UnarrangedFigure {
+            parts,
+            has_figure_areas,
+            figure_span,
+            embedded_charts,
+        })));
+    }
+
     let figure = check(sink, parts, &numbers, &places, hidden, no_boxes, revealed)?;
-    Ok(if embedded_charts.is_empty() {
-        figure
-    } else {
-        figure.with_embedded_charts(embedded_charts)
-    })
+    Ok(ParsedDiagram::Complete(Box::new(
+        if embedded_charts.is_empty() {
+            figure
+        } else {
+            figure.with_embedded_charts(embedded_charts)
+        },
+    )))
 }
 
 /// One `[[key]]` or `[key].entries[n]` table.
@@ -1045,6 +1239,7 @@ fn blank(source: &str, file: &str) -> Option<FigureParts> {
         math: false,
         colors: Vec::new(),
         wrap: None,
+        flow: None,
         imports: Vec::new(),
         shapes: Default::default(),
         imports_digest: String::new(),

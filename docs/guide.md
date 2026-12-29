@@ -270,7 +270,7 @@ error G002 outside-parent at broken.toml:6:9
 ```console
 $ tympan fix broken.toml
 ```
-**`tympan fix` applies tried fixes**, checking after each and keeping only improvements (`--dry-run` previews, `--code CODE --fix N` chooses another, `-o OUT` writes elsewhere; never writes an `[[allow]]`). A diagnostic with `cause` follows from another: fix that one; see `tympan explain CODE`, `COMMAND --help`.
+**`tympan fix` applies tried fixes**, checking after each and keeping only improvements (`--dry-run` previews, `--code CODE --fix N` chooses another, `-o OUT` writes elsewhere; never writes an `[[allow]]`). **`tympan arrange`** finds and writes a clean `areas` grid from boxes, optional `flow`/`rank`/`holds`, and edges (`--keep` pins placed boxes, `--all` re-arranges all, `--dry-run` previews). **`tympan mcp`** serves `guide`, `check`, `render`, `fix`, and `arrange` as a stateless JSON-RPC 2.0 MCP server over stdio. A diagnostic with `cause` follows from another: fix that one; see `tympan explain CODE`, `COMMAND --help`.
 Otherwise: `S` codes, fix the line named; G001–G003, smaller `offset` or wider gap; G004–G005, wider box or gap, `\n`, `label_at`; G006–G008, G012, `lane`, port, `trunk` or neighbouring cells; G010, larger size or `"fit"`.
 
 If a finding is intended, declare an `[[allow]]` with `code` (G001–G009 or a warning), `items` (the ids of its `subjects`) and `reason`; an unused one is A001, so never add one ahead of time.

@@ -9,8 +9,8 @@ use toml::de::DeValue;
 use tympan_model::diag::Code;
 use tympan_model::figure::{
     Align, AlignWith, Alignment, BoxContentKind, BoxDecl, BoxRole, CalloutDecl, Container,
-    EdgeColor, Grid, Heading, HeadingMode, PrintTarget, ScreenTarget, Side, Surface, Target,
-    TrackSpec, ZoneDecl,
+    EdgeColor, FlowDir, Grid, Heading, HeadingMode, PrintTarget, RankHint, ScreenTarget, Side,
+    Surface, Target, TrackSpec, ZoneDecl,
 };
 use tympan_model::geom::{Insets, Point};
 use tympan_model::id::Name;
@@ -32,7 +32,7 @@ const GRID_KEYS: [&str; 7] = [
     "row_gap",
     "padding",
 ];
-const FIGURE_KEYS: [&str; 11] = [
+const FIGURE_KEYS: [&str; 12] = [
     "title",
     "subtitle",
     "alt",
@@ -42,10 +42,11 @@ const FIGURE_KEYS: [&str; 11] = [
     "math",
     "edge_color",
     "wrap",
+    "flow",
     "imports",
     "edges",
 ];
-const BOX_KEYS: [&str; 30] = [
+const BOX_KEYS: [&str; 32] = [
     "label",
     "table",
     "slots",
@@ -74,6 +75,8 @@ const BOX_KEYS: [&str; 30] = [
     "offset",
     "reveal",
     "wrap",
+    "rank",
+    "holds",
     "heading",
     "heading_mode",
 ];
@@ -89,6 +92,14 @@ pub(crate) struct Grids<'s> {
 
 pub(crate) fn figure_keys() -> Vec<&'static str> {
     FIGURE_KEYS.iter().chain(&GRID_KEYS).copied().collect()
+}
+
+/// `[figure].flow`: `"right"` (default) or `"down"` (`#42`).
+pub(crate) fn flow_dir(sink: &mut Sink, table: &Table<'_, '_>) -> Option<Located<FlowDir>> {
+    let field = table.get("flow")?;
+    let words = [("right", FlowDir::Right), ("down", FlowDir::Down)];
+    let value = table.word(sink, &field, &words)?;
+    Some(Located::new(value, field.node.span, field.path))
 }
 
 /// `[figure].edge_color`: `"neutral"` (default), `"target"`, or `"source"`.
@@ -1013,6 +1024,31 @@ pub(crate) fn declared(
     decl.align_with = align_with(sink, table, &decl);
     decl.reveal = table.reveal(sink);
     decl.wrap = table.boolean(sink, "wrap");
+    if let Some(field) = table.get("rank") {
+        let words = [("first", RankHint::First), ("last", RankHint::Last)];
+        if let Some(val) = table.word(sink, &field, &words) {
+            decl.rank = Some(Located::new(val, field.node.span, field.path));
+        }
+    }
+    if let Some(field) = table.get("holds") {
+        decl.holds_span = Some(field.node.span);
+        if let Some(elements) = table.array(sink, &field, "an array of child box ids") {
+            let mut seen_here = BTreeSet::new();
+            for el in elements {
+                if let Some(s) = table.text(sink, &el) {
+                    if let Some(child) = Name::new(s) {
+                        if seen_here.insert(child.clone()) {
+                            decl.holds.push(Located::new(child, el.node.span, el.path));
+                        }
+                    } else {
+                        table.error(sink, Code::S005, &el, || {
+                            format!("{} is not a valid box id.", quote(s))
+                        });
+                    }
+                }
+            }
+        }
+    }
 
     let picture = table.get("areas").and_then(|field| {
         areas::read(
