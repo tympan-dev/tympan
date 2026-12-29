@@ -26,25 +26,25 @@ features, apart from the requests below ([P38](decisions.md#accepted-after-the-c
 | Embedding in Markdown with a staleness check | no | no | **yes** |
 | A checked plan for drawing the figure in another app | no | no | **yes**, a draft format (embedded charts emit a `"chart"` picture step); not standalone charts, timelines or sequences. Stable format later (#312); reading a drawing back not planned (#296) |
 | Icons | yes | yes | five symbols; more through a kit, line icons with round ends among them (`tympan guide kit`) |
-| Box shapes | about 18 | about 13 and custom | eleven: rectangle, cylinder, document, hexagon, queue, diamond, pill, oval, circle, person, cloud; a parallelogram later (#233) |
+| Box shapes | about 18 | about 13 and custom | eleven built-in today; declarative parametric `[shape.<name>]` packs + kernel `ShapeEnvelope` (parallelogram, folded-note, cloud-backdrop, curly-bracket, chevron) active in `0.8.0` (#423, #427, #233) |
 | Dashed and two-way lines, arrowhead kinds | yes | yes | **yes**: dashed, dotted, thick; twelve heads at either end |
 | Dashed and heavier box borders | yes | yes | **yes**: `border` on any box, dashes fitted to its outline and closed where a line ends |
 | Words without a box: footnotes, captions, remarks | yes | yes | **yes**: `shape = "text"`, flush with the side it is aligned to, and lines may end at it |
 | Labels at the ends of a line | yes | yes | **yes** |
 | Hues | themes and any colour | any colour | **eight** and slate, contrast and distinctness tested; a kit adds more |
-| A key for colours and line styles | by hand | by hand | active (#332, #387) |
+| A key for colours and line styles | by hand | by hand | **yes** (`[[key]]`); titled framed `[key]` card placeable inside `areas` active in `0.8.0` (#426) |
 | Sequence diagrams | yes | by package | **yes** (#40); compared in [the showcase](../../gallery/showcase/README.md#sequences) |
-| Entity-relation tables, UML classes | yes | by hand | tables with **lines from row to row**, keys and crow's feet from the rows; classes and more joins later (#88) |
+| Entity-relation tables, UML classes, record cards | yes | by hand | ER tables with **lines from row to row**, keys and crow's feet **yes**; unified `slots` record cards & UML classes active in `0.8.0` (#88) |
 | Emphasis, code, lists in boxes | Markdown and code | yes | bold, italic and inline code active (#87); lists and syntax colouring later |
 | Wrapping and more scripts | partly | yes | tried line breaks **yes**; automatic wrapping (#388), Greek and Cyrillic (#409) active; Arabic, Hebrew and CJK later (#45) |
 | Charts from data (line, bar, area, scatter, heatmap, waffle) | lines, partly | by package | **line, bar, area, stacked area, ranges between columns, scatter, small multiples, matrix heat maps, ISO-week calendars and waffle charts** (#331; [compared](../../gallery/showcase/README.md)) |
 | Charts inside diagrams, several charts | partly | by package | **yes** (#232, #91): charts in `areas` with edges, containers, merged checking, `--before`, `--plan` and multi-chart reports |
 | Steps and scenarios | yes | by hand | steps: `reveal`, `--frames` and a GIF with fades (#89); changes and removals later |
 | Timelines: lanes, spans, milestones | no | by package | **bars, milestones, arrows, days and stretches that matter** (#326); lanes of boxes without a time axis **yes**, as containers |
-| Reuse across figures | classes, vars, imports | functions | kits **yes**; variables and imports not planned (#90) |
+| Reuse across figures | classes, vars, imports | functions | kits **yes**; hermetic relative `imports`, `[preset]`/`[component]` & parametric shape packs active in `0.8.0` (#427) |
 | PDF | yes | yes | later, when asked for (#46); the SVG embeds in Typst and in pages |
 | Links | yes | yes | links later, outside the inline text work (#87); selectable text later (#36) |
 | Math | LaTeX by MathJax | native | a LaTeX subset between dollars: scripts, symbols, fractions, roots, limits, delimiters, accents; matrices and environments later (#95) |
 | Placing boxes without being told where | yes, three engines | no | active: `tympan arrange` to propose a grid (#42); the saved grid stays explicit |
-| Curved and slanted lines | partly | yes | not planned: lines are upright or level, which is what is checked |
+| Curved and slanted lines | partly | yes | active in `0.8.0`: opt-in `route = "curve"` (cubic Bézier) and `route = "direct"` (angled) proved via Wang-Trisection flatness in `tympan-kernel` (#423, #428) |
 | Free drawing, 3D, hand-drawn look | partly | CeTZ | not planned |
