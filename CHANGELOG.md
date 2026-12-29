@@ -5,6 +5,8 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.9.0]
+
 ### Added
 
 - **`tympan arrange` two-stage automatic grid finder (`#42`):** New pure stage crate `tympan-arrange` (Network-Simplex tight layering, Barycenter/Median crossing minimization with slot-row port order and `[zone.*]` cohesion, exact bounded branch-and-bound refinement for compact containers, order-preserving `--keep` placement, and Stage-2 full kernel verification in `tympan-engine`). Accepts optional `[figure].flow` (`"right"` | `"down"`), box `rank` (`"first"` | `"last"`), and unarranged container `holds = [...]` (refused by `check`/`render` with `S035` naming `tympan arrange`), writes neat column-padded `areas` back atomically (`--keep`, `--all`, `--dry-run`, `-o OUT`), never writes an unsound grid, and records `arranged` (`scored`, `checked`, `written`, `finalists`) in `tympan.report/v1` ([#42](https://github.com/tympan-dev/tympan/issues/42), [arrange RFC](docs/rfcs/2026-12-27-arrange.md)).
