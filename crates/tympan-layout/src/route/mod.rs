@@ -39,6 +39,7 @@ mod assign;
 mod choose;
 mod coords;
 mod curve;
+mod curve_label;
 mod loops;
 mod paint;
 mod plans;

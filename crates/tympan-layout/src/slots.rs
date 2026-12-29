@@ -19,9 +19,9 @@ use crate::place::{MeasuredBox, text_fault};
 use crate::scene::{Out, Side as TextSide, Spot, within_border};
 
 const U: i64 = 1024;
-const ROW_PAD_X: i64 = 12 * U;
+const ROW_PAD_X: i64 = 16 * U;
 const ROW_PAD_Y: i64 = 5 * U;
-const META_GAP: i64 = 14 * U;
+const META_GAP: i64 = 20 * U;
 const DIVIDER_H: i64 = 9 * U;
 const HEAD_PAD_Y: i64 = 8 * U;
 const FOOT_PAD_Y: i64 = 6 * U;
@@ -195,9 +195,13 @@ impl SetSlots {
         if !ok {
             return None;
         }
-        let body_bottom = add(y, 4 * U);
+        let body_bottom = add(y, 6 * U);
         let total_h = up_whole(add(body_bottom, foot_height));
-        let total_w = up_whole(add(max_w, add(ROW_PAD_X, ROW_PAD_X)));
+        let raw_w = up_whole(add(max_w, add(ROW_PAD_X, ROW_PAD_X)));
+        let total_w = decl.width.as_ref().map_or_else(
+            || crate::harmonize::snap_slots_width(raw_w, total_h, &kit.plain.widths),
+            |_| raw_w,
+        );
         Some(SetSlots {
             rows: set_rows,
             head_height,
@@ -495,27 +499,23 @@ impl SetSlots {
             }
         }
 
-        // Optional footer band at bottom.
+        // Optional footer band at bottom with 1u hairline divider rule (#436).
         if self.foot_height > 0
             && let Some(foot) = &b.footer
-            && let Some(lbl) = &foot.label
         {
-            let foot_y0 = sub(i64::from(inner.y1), self.foot_height);
-            let foot_y1 = i64::from(inner.y1);
-            let mid_y = add(foot_y0, half(self.foot_height));
-            let slot = rect(left, foot_y0, right, foot_y1);
-            let spot = Spot {
-                anchor: add(left, foot.left),
-                top: add(foot.centred(mid_y), foot.label_top),
-                room: add(sub(mid_y, half(foot.height)), foot.label_top),
-                edge: Some(TextSide::Left(left)),
-            };
-            out.text(
-                lbl,
-                spot,
-                slot,
-                Some(index),
-                ItemRef::BoxNote(name.clone()),
+            let rule_color = mix_rgb(painted_color.border, kit.paper, 45);
+            crate::harmonize::draw_slots_footer(
+                out,
+                index,
+                name,
+                foot,
+                self.foot_height,
+                inner_x0,
+                inner_x1,
+                i64::from(inner.y1),
+                left,
+                right,
+                rule_color,
                 kit.muted,
             );
         }

@@ -23,6 +23,7 @@ pub mod shape;
 pub mod snap;
 pub mod stroke;
 pub mod tracks;
+pub mod zone;
 
 pub use check::check;
 pub use curve::{
@@ -44,6 +45,11 @@ pub use shape::{
 };
 pub use snap::check_merged;
 pub use stroke::{check_strokes, stroke_meets};
+pub use zone::{
+    SCALLOP_MAX_MARGIN, SCALLOP_MIN_MARGIN, adaptive_scallop_hull_ok, curve_box_clear,
+    curve_label_clear, curve_pair_clear, direct_incidence_cone_ok, soft_backdrop_foreign_disjoint,
+    soft_backdrop_member_contained,
+};
 
 /// Sub-units in one scene unit. A power of two, so halves and quarters of a unit are exact
 /// and every sub-unit count prints as a finite decimal number of scene units.

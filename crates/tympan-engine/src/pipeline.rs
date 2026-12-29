@@ -1350,7 +1350,7 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
     found.extend(taste::target(figure, &placed));
     found.extend(taste::screen(figure, kit, &placed));
     found.extend(checked);
-    found.extend(check_curves(figure, &placed));
+    found.extend(crate::curve_check::check_curves(figure, &placed));
     found.extend(outlines::findings(figure, &placed));
     found.extend(keys::findings(figure, kit));
     found.extend(extra_findings);
@@ -1374,90 +1374,6 @@ fn judged(figure: &Figure, kit: &Kit) -> Judged {
         excused,
         work,
     }
-}
-
-/// Verifies every certified curved/direct route (`OpKind::Curve`) with the proved Lean 4 kernel
-/// predicates (`curve_in_rect`, `pieces_meet`) and checks curve heads and zone/callout overlays
-/// stay within the figure's canvas, enforcing Hard Rule 1 (`#428`).
-fn check_curves(figure: &Figure, placed: &Placed) -> Vec<Diagnostic> {
-    use tympan_kernel::curve::{curve_in_rect, pieces_meet};
-    use tympan_kernel::geom;
-    let mut out = Vec::new();
-    let scene = placed.scene();
-    let canvas = scene.canvas;
-    for op in &placed.drawing().ops {
-        match &op.kind {
-            OpKind::Curve { pieces, .. } => {
-                if pieces.iter().any(|p| !curve_in_rect(*p, canvas)) {
-                    out.push(of_file(
-                        &figure.file,
-                        Code::G001,
-                        "A curved route leaves the figure's canvas.".to_owned(),
-                    ));
-                }
-                if pieces.windows(2).any(|w| !pieces_meet(w[0], w[1])) {
-                    out.push(of_file(
-                        &figure.file,
-                        Code::G009,
-                        "A curved route's pieces do not join cleanly.".to_owned(),
-                    ));
-                }
-            }
-            OpKind::Polygon { points, .. }
-                if scene
-                    .items
-                    .get(op.item)
-                    .is_some_and(|i| i.role == Role::Box) =>
-            {
-                if let Some(r) = points_rect(points)
-                    && !geom::contains(canvas, r)
-                {
-                    out.push(of_file(
-                        &figure.file,
-                        Code::G001,
-                        "A curved route's arrowhead leaves the figure's canvas.".to_owned(),
-                    ));
-                }
-            }
-            OpKind::Rule {
-                from, to, width, ..
-            } if op.item == 0 && scene.items.first().is_some_and(|i| i.role != Role::Box) => {
-                let half = width.saturating_add(1) / 2;
-                let r = Rect {
-                    x0: from.x.min(to.x).saturating_sub(half),
-                    y0: from.y.min(to.y).saturating_sub(half),
-                    x1: from.x.max(to.x).saturating_add(half),
-                    y1: from.y.max(to.y).saturating_add(half),
-                };
-                if !geom::contains(canvas, r) {
-                    out.push(of_file(
-                        &figure.file,
-                        Code::G001,
-                        "A callout leader leaves the figure's canvas.".to_owned(),
-                    ));
-                }
-            }
-            _ => {}
-        }
-    }
-    out
-}
-
-fn points_rect(points: &[tympan_model::geom::Point]) -> Option<Rect> {
-    let first = *points.first()?;
-    let mut r = Rect {
-        x0: first.x,
-        y0: first.y,
-        x1: first.x,
-        y1: first.y,
-    };
-    for p in points.iter().skip(1) {
-        r.x0 = r.x0.min(p.x);
-        r.y0 = r.y0.min(p.y);
-        r.x1 = r.x1.max(p.x);
-        r.y1 = r.y1.max(p.y);
-    }
-    Some(r)
 }
 
 pub(crate) fn canvas_of(placed: &Placed) -> Size {

@@ -10,6 +10,8 @@
 
 use tympan_kernel::Point;
 use tympan_kernel::curve::{CurveKind, CurvePiece};
+use tympan_kernel::geom::Rect;
+use tympan_kernel::zone::{curve_box_clear, direct_incidence_cone_ok};
 use tympan_model::figure::Side;
 
 const U: i64 = 1024;
@@ -61,12 +63,17 @@ pub(super) fn build_cubic(
         };
         (c1, c2)
     } else if nx0 == -nx1 && ny0 == -ny1 {
-        // Opposite sides (`E <-> W` or `N <-> S`): monotonic S-curve strictly inside the gap.
-        let along = if nx0 != 0 { dx.abs() } else { dy.abs() };
+        // Opposite sides (`E <-> W` or `N <-> S`): aspect-aware Hobby/Hermite S-curve (#431).
+        let d_par = if nx0 != 0 { dx.abs() } else { dy.abs() };
+        let d_perp = if nx0 != 0 { dy.abs() } else { dx.abs() };
         let ratio = if whisker { 50 } else { 44 };
-        let h = (along.saturating_mul(ratio) / 100)
-            .max(6 * U)
-            .min(along / 2);
+        let base = d_par
+            .saturating_mul(ratio)
+            .saturating_add(d_perp.saturating_mul(22))
+            / 100;
+        let min_h = (14 * U).min(d_par / 2).max(6 * U);
+        let max_h = (d_par.saturating_mul(62) / 100).max(min_h);
+        let h = base.clamp(min_h, max_h);
         let c1 = Point {
             x: narrow(i64::from(p0.x).saturating_add(nx0.saturating_mul(h))),
             y: narrow(i64::from(p0.y).saturating_add(ny0.saturating_mul(h))),
@@ -100,6 +107,89 @@ pub(super) fn build_cubic(
         half,
     };
     // Three rounds of exact integer de Casteljau midpoint subdivision -> 8 tight pieces.
+    subdivide_cubic_8(root)
+}
+
+/// Builds an aspect-aware cubic that clears every foreign `obstacle` box via the proved kernel
+/// predicate [`curve_box_clear`], searching a bounded `12 x 12` handle-scale lattice pruned
+/// immediately by the kernel when the default handle collides (`#431`).
+#[must_use]
+#[expect(clippy::too_many_arguments, reason = "cubic builder inputs")]
+pub(super) fn build_cubic_clear(
+    p0: Point,
+    p3_draw: Point,
+    leave: Side,
+    enter: Side,
+    width: i32,
+    whisker: bool,
+    min_arch: i64,
+    obstacles: &[Rect],
+) -> Vec<CurvePiece> {
+    let default = build_cubic(p0, p3_draw, leave, enter, width, whisker, min_arch);
+    if obstacles.is_empty() || pieces_clear_boxes(&default, obstacles) {
+        return default;
+    }
+    let half = width.saturating_add(1) >> 1;
+    let dx = i64::from(p3_draw.x).saturating_sub(i64::from(p0.x));
+    let dy = i64::from(p3_draw.y).saturating_sub(i64::from(p0.y));
+    let (nx0, ny0) = normal(leave);
+    let (nx1, ny1) = normal(enter);
+    let base_h = (dx.abs().max(dy.abs()).saturating_mul(44) / 100).max(14 * U);
+    // Bounded 12x12 handle-scale multipliers ordered outward from 100% (lowest curvature first).
+    const SCALES: [i64; 12] = [100, 90, 110, 80, 120, 70, 130, 60, 145, 160, 180, 200];
+    let mut best: Option<(i64, Vec<CurvePiece>)> = None;
+    for &s0 in &SCALES {
+        for &s1 in &SCALES {
+            let cost = (s0 - 100).abs().saturating_add((s1 - 100).abs());
+            if best.as_ref().is_some_and(|(bc, _)| cost >= *bc) {
+                continue;
+            }
+            let h0 = base_h.saturating_mul(s0) / 100;
+            let h1 = base_h.saturating_mul(s1) / 100;
+            let root = CurvePiece {
+                p0,
+                p3: p3_draw,
+                kind: CurveKind::Cubic {
+                    c1: Point {
+                        x: narrow(i64::from(p0.x).saturating_add(nx0.saturating_mul(h0))),
+                        y: narrow(i64::from(p0.y).saturating_add(ny0.saturating_mul(h0))),
+                    },
+                    c2: Point {
+                        x: narrow(i64::from(p3_draw.x).saturating_add(nx1.saturating_mul(h1))),
+                        y: narrow(i64::from(p3_draw.y).saturating_add(ny1.saturating_mul(h1))),
+                    },
+                },
+                half,
+            };
+            let cand = subdivide_cubic_8(root);
+            if pieces_clear_boxes(&cand, obstacles) {
+                best = Some((cost, cand));
+            }
+        }
+    }
+    best.map_or(default, |(_, pieces)| pieces)
+}
+
+/// Returns true iff a direct ray from `p0` to `p3` entering `enter` satisfies the proved
+/// `|theta_n| <= 31.98 deg < 32 deg` incidence cone (`direct_incidence_cone_ok`, `#431`).
+#[must_use]
+#[allow(dead_code)]
+pub(super) fn direct_incidence_ok(p0: Point, p3: Point, enter: Side) -> bool {
+    let dx = i64::from(p0.x).saturating_sub(i64::from(p3.x));
+    let dy = i64::from(p0.y).saturating_sub(i64::from(p3.y));
+    let (nx, ny) = normal(enter);
+    let d_norm = dx.saturating_mul(nx).saturating_add(dy.saturating_mul(ny));
+    let d_tan = dx.saturating_mul(-ny).saturating_add(dy.saturating_mul(nx));
+    direct_incidence_cone_ok(narrow(d_tan), narrow(d_norm))
+}
+
+fn pieces_clear_boxes(pieces: &[CurvePiece], obstacles: &[Rect]) -> bool {
+    pieces
+        .iter()
+        .all(|p| obstacles.iter().all(|b| curve_box_clear(*p, *b)))
+}
+
+fn subdivide_cubic_8(root: CurvePiece) -> Vec<CurvePiece> {
     let (left, right) = split_cubic(root);
     let (l0, l1) = split_cubic(left);
     let (r0, r1) = split_cubic(right);

@@ -20,7 +20,6 @@ use tympan_model::geom::Point;
 use tympan_model::id::{ItemRef, ItemTable, KeyPart, Name};
 use tympan_model::kit::{BoxStyle, ColorRole, Rgb8, Stroke};
 use tympan_model::outline::BoxShape;
-use tympan_model::pack::ShapeSizing;
 use tympan_model::placed::{GridSizes, Placed};
 use tympan_model::text::whole;
 
@@ -467,6 +466,19 @@ pub(crate) fn key(
         .max()
         .unwrap_or(margin.top);
     let content_bottom = sub(i64::from(arrangement.canvas.y1), margin.bottom).max(lowest);
+    if crate::key_dock::wants_framed_card(measured) {
+        let (card_w, card_h) = crate::key_dock::framed_card_size(measured);
+        let outer = crate::key_dock::dock_card_rect(
+            measured,
+            arrangement,
+            out,
+            card_w,
+            card_h,
+            content_bottom,
+        );
+        crate::key_dock::draw_floating_card(measured, arrangement, outer, out);
+        return Ok(());
+    }
     let mut row_y = up_whole(add(content_bottom, top_gap));
 
     let swatch_size = |swatch: &KeySwatch| -> (i64, i64) {
@@ -950,36 +962,13 @@ pub(crate) fn zones_and_callouts(
         let pad_x = 18 * U;
         let pad_top = add(14 * U, label_h);
         let pad_bot = add(14 * U, foot_h);
-        let mut zr = rect(
+        let zr = rect(
             sub(i64::from(u.x0), pad_x),
             sub(i64::from(u.y0), pad_top),
             add(i64::from(u.x1), pad_x),
             add(i64::from(u.y1), pad_bot),
         );
-        // For proportional shapes (e.g. `cloud-backdrop`), expand outer bounds so the member
-        // union + labels sit cleanly inside the certified inner `slot_permille`.
-        if let Some(sh_name) = &zone.decl.shape
-            && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
-            && let ShapeSizing::Proportional { slot_permille, .. } = tmpl.sizing
-        {
-            let sw = i64::from(slot_permille[2].saturating_sub(slot_permille[0]).max(200));
-            let sh = i64::from(slot_permille[3].saturating_sub(slot_permille[1]).max(200));
-            let inner_w = sub(i64::from(zr.x1), i64::from(zr.x0));
-            let inner_h = sub(i64::from(zr.y1), i64::from(zr.y0));
-            let raw_w = up_whole(inner_w.saturating_mul(1000).div_euclid(sw));
-            let full_h = up_whole(inner_h.saturating_mul(1000).div_euclid(sh));
-            // Keep proportional backdrops comfortably balanced without encroaching on neighbours.
-            let full_w = raw_w.max(up_whole(full_h.saturating_mul(70).div_euclid(100)));
-            let cx = half(add(i64::from(zr.x0), i64::from(zr.x1)));
-            let ox0 = sub(cx, half(full_w));
-            let oy0 = sub(
-                i64::from(zr.y0),
-                full_h
-                    .saturating_mul(i64::from(slot_permille[1]))
-                    .div_euclid(1000),
-            );
-            zr = rect(ox0, oy0, add(ox0, full_w), add(oy0, full_h));
-        }
+        let zr = crate::scallop::zone_outer_rect(measured, zone, zr);
         let min_top = arrangement.title.max(margin.top);
         if i64::from(zr.x0) < margin.left {
             shift_x = shift_x.max(sub(margin.left, i64::from(zr.x0)));
@@ -1025,41 +1014,10 @@ pub(crate) fn zones_and_callouts(
         {
             zstyle.stroke = 0;
         }
-        if let Some(sh_name) = &zone.decl.shape
-            && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
-            && let Some(op) = draw::custom_shape(0, zr, tmpl, &zstyle, zone.color, zone.filled)
-        {
+        let (op, (inner_x0, inner_y0, inner_x1, inner_y1)) =
+            crate::scallop::zone_backdrop(measured, zone, zr, &zstyle);
+        if let Some(op) = op {
             backdrop_ops.push(op);
-        } else if zone.filled || zstyle.stroke > 0 {
-            backdrop_ops.push(Op {
-                item: 0,
-                parts: false,
-                kind: OpKind::Rect {
-                    rect: zr,
-                    radius: zstyle.radius.max(8 * 1024),
-                    fill: zone.filled.then_some(zone.color.fill),
-                    stroke: (zstyle.stroke > 0).then_some(Stroke {
-                        color: zone.color.border,
-                        width: zstyle.stroke,
-                    }),
-                    dash: tympan_model::border::Broken::of(zstyle.dash),
-                    gaps: Vec::new(),
-                },
-            });
-        }
-        // Emit zone header & footer captions as normal top-layer text ops.
-        let mut inner_x0 = add(i64::from(zr.x0), 14 * U);
-        let mut inner_x1 = sub(i64::from(zr.x1), 14 * U);
-        let mut inner_y0 = add(i64::from(zr.y0), 10 * U);
-        let mut inner_y1 = sub(i64::from(zr.y1), 10 * U);
-        if let Some(sh_name) = &zone.decl.shape
-            && let Some(tmpl) = measured.figure.shapes.get(&sh_name.value)
-            && let Some(compiled) = tympan_model::shape_pack::compile(tmpl, zr)
-        {
-            inner_x0 = i64::from(compiled.slot.x0);
-            inner_x1 = i64::from(compiled.slot.x1);
-            inner_y0 = i64::from(compiled.slot.y0);
-            inner_y1 = i64::from(compiled.slot.y1);
         }
         if let Some(lbl) = &zone.label
             && let Some(block) = &lbl.label

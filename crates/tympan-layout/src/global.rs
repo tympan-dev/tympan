@@ -1334,37 +1334,38 @@ fn collect_straight_edge_springs<'a>(
         return Vec::new();
     }
 
-    let mut on_side: BTreeMap<(&'a Name, u8), Vec<usize>> = BTreeMap::new();
+    let mut on_side: BTreeMap<(&'a Name, u8, Option<i64>), Vec<usize>> = BTreeMap::new();
     for (i, c) in candidates.iter().enumerate() {
-        on_side.entry((c.from, c.from_side)).or_default().push(i);
-        on_side.entry((c.to, c.to_side)).or_default().push(i);
+        on_side
+            .entry((c.from, c.from_side, c.from_row))
+            .or_default()
+            .push(i);
+        on_side
+            .entry((c.to, c.to_side, c.to_row))
+            .or_default()
+            .push(i);
     }
 
     let mut allowed: BTreeSet<usize> = (0..candidates.len()).collect();
-    for (&(owner, _), list) in &on_side {
+    for (&(owner, _, _), list) in &on_side {
         if list.len() <= 1 {
             continue;
         }
         let other_slack = |idx: usize| -> i64 {
-            let Some(c) = candidates.get(idx) else {
-                return i64::MAX;
-            };
-            if c.from == owner {
-                c.to_slack
-            } else {
-                c.from_slack
-            }
+            candidates.get(idx).map_or(i64::MAX, |c| {
+                if c.from == owner {
+                    c.to_slack
+                } else {
+                    c.from_slack
+                }
+            })
         };
         let tight: Vec<usize> = list
             .iter()
             .copied()
             .filter(|&i| other_slack(i) == 0)
             .collect();
-        let keep = if tight.len() == 1 {
-            tight.first().copied()
-        } else {
-            None
-        };
+        let keep = tight.first().copied().filter(|_| tight.len() == 1);
         for &i in list {
             if Some(i) != keep {
                 allowed.remove(&i);

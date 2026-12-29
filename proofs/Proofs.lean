@@ -30,3 +30,4 @@ import Proofs.StrokeGeom
 import Proofs.CurveGeom
 import Proofs.Curve
 import Proofs.Shape
+import Proofs.Zone

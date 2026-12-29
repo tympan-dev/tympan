@@ -498,12 +498,12 @@ def stroke.spans
   else ok false
 
 /-- [tympan_kernel::SUBUNITS_PER_UNIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 50:0-50:40
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 56:0-56:40
     Visibility: public -/
 @[global_simps, irreducible] def SUBUNITS_PER_UNIT : Std.I32 := 1024#i32
 
 /-- [tympan_kernel::INK_GAP]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 55:0-55:43
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 61:0-61:43
     Visibility: public -/
 @[global_simps, irreducible] def INK_GAP : Std.I32 := SUBUNITS_PER_UNIT
 
@@ -5337,12 +5337,12 @@ def geom.ordered (r : geom.Rect) : Result Bool := do
   else ok false
 
 /-- [tympan_kernel::CANVAS_LIMIT_UNITS]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 58:0-58:43
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 64:0-64:43
     Visibility: public -/
 @[global_simps, irreducible] def CANVAS_LIMIT_UNITS : Std.I32 := 65536#i32
 
 /-- [tympan_kernel::COORD_LIMIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 62:0-62:72
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 68:0-68:72
     Visibility: public -/
 @[global_simps, irreducible]
 def COORD_LIMIT : Result Std.I32 := do
@@ -5392,13 +5392,13 @@ def geom.Rect.new
   else ok none
 
 /-- [tympan_kernel::SCALE_LIMIT]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 65:0-65:37
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 71:0-71:37
     Visibility: public -/
 @[global_simps, irreducible]
 def SCALE_LIMIT : Result Std.I64 := 1#i64 <<< 16#i32
 
 /-- [tympan_kernel::_]
-    Source: 'crates/tympan-kernel/src/lib.rs', lines 68:0-81:2 -/
+    Source: 'crates/tympan-kernel/src/lib.rs', lines 74:0-87:2 -/
 @[global_simps, irreducible]
 def «_» : Result Unit := do
   let limit ← 1#i64 <<< 27#i32
@@ -8879,5 +8879,143 @@ def tracks.size_tracks
       else tracks.place_all origin rows gaps
     else ok (core.result.Result.Err tracks.TrackError.TooLarge)
   else ok (core.result.Result.Err tracks.TrackError.TooLarge)
+
+/-- [tympan_kernel::zone::SCALLOP_MIN_MARGIN]
+    Source: 'crates/tympan-kernel/src/zone.rs', lines 13:0-13:43
+    Visibility: public -/
+@[global_simps, irreducible] def zone.SCALLOP_MIN_MARGIN : Std.I32 := 22528#i32
+
+/-- [tympan_kernel::zone::SCALLOP_MAX_MARGIN]
+    Source: 'crates/tympan-kernel/src/zone.rs', lines 16:0-16:43
+    Visibility: public -/
+@[global_simps, irreducible] def zone.SCALLOP_MAX_MARGIN : Std.I32 := 28672#i32
+
+/-- [tympan_kernel::zone::direct_incidence_cone_ok]:
+    Source: 'crates/tympan-kernel/src/zone.rs', lines 22:0-40:1
+    Visibility: public -/
+def zone.direct_incidence_cone_ok
+  (d_tan : Std.I32) (d_norm : Std.I32) : Result Bool := do
+  if d_norm <= 0#i32
+  then ok false
+  else
+    let i ← COORD_LIMIT
+    if d_norm > i
+    then ok false
+    else
+      let i1 ← -. i
+      if d_tan < i1
+      then ok false
+      else
+        if d_tan > i
+        then ok false
+        else
+          let dt ← lift (core.convert.num.FromI64I32.from d_tan)
+          let dn ← lift (core.convert.num.FromI64I32.from d_norm)
+          let i2 ← dt * dt
+          let lhs ← 100#i64 * i2
+          let i3 ← dn * dn
+          let rhs ← 39#i64 * i3
+          ok (lhs <= rhs)
+
+/-- [tympan_kernel::zone::curve_box_clear]:
+    Source: 'crates/tympan-kernel/src/zone.rs', lines 44:0-46:1
+    Visibility: public -/
+def zone.curve_box_clear
+  (piece : curve.CurvePiece) (box_rect : geom.Rect) : Result Bool := do
+  let b ← curve.curve_meets_rect piece box_rect
+  ok (¬ b)
+
+/-- [tympan_kernel::zone::curve_label_clear]:
+    Source: 'crates/tympan-kernel/src/zone.rs', lines 50:0-52:1
+    Visibility: public -/
+def zone.curve_label_clear
+  (piece : curve.CurvePiece) (label_rect : geom.Rect) : Result Bool := do
+  let b ← curve.curve_meets_rect piece label_rect
+  ok (¬ b)
+
+/-- [tympan_kernel::zone::curve_pair_clear]:
+    Source: 'crates/tympan-kernel/src/zone.rs', lines 57:0-62:1
+    Visibility: public -/
+def zone.curve_pair_clear
+  (first : curve.CurvePiece) (second : curve.CurvePiece) : Result Bool := do
+  let b ← curve.pieces_meet first second
+  if b
+  then curve.transverse_crossing first second
+  else ok true
+
+/-- [tympan_kernel::zone::soft_backdrop_member_contained]:
+    Source: 'crates/tympan-kernel/src/zone.rs', lines 67:0-75:1
+    Visibility: public -/
+def zone.soft_backdrop_member_contained
+  (member : geom.Rect) (inner : geom.Rect) : Result Bool := do
+  let b ← geom.ordered member
+  if b
+  then
+    let b1 ← geom.ordered inner
+    if b1
+    then geom.contains inner member
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::zone::soft_backdrop_foreign_disjoint]:
+    Source: 'crates/tympan-kernel/src/zone.rs', lines 80:0-97:1
+    Visibility: public -/
+def zone.soft_backdrop_foreign_disjoint
+  (foreign : geom.Rect) (outer : geom.Rect) (gap : Std.I32) : Result Bool := do
+  let b ← geom.ordered foreign
+  if b
+  then
+    let b1 ← geom.ordered outer
+    if b1
+    then
+      if gap < 0#i32
+      then ok false
+      else
+        let i ← COORD_LIMIT
+        if gap > i
+        then ok false
+        else
+          let i1 ← geom.gap_x foreign outer
+          if i1 >= gap
+          then ok true
+          else let i2 ← geom.gap_y foreign outer
+               ok (i2 >= gap)
+    else ok false
+  else ok false
+
+/-- [tympan_kernel::zone::adaptive_scallop_hull_ok]:
+    Source: 'crates/tympan-kernel/src/zone.rs', lines 102:0-125:1
+    Visibility: public -/
+def zone.adaptive_scallop_hull_ok
+  (inner : geom.Rect) (outer : geom.Rect) (margin : Std.I32) :
+  Result Bool
+  := do
+  let b ← geom.ordered inner
+  if b
+  then
+    let b1 ← geom.ordered outer
+    if b1
+    then
+      if margin < zone.SCALLOP_MIN_MARGIN
+      then ok false
+      else
+        if margin > zone.SCALLOP_MAX_MARGIN
+        then ok false
+        else
+          let i ← inner.x0 - margin
+          if outer.x0 > i
+          then ok false
+          else
+            let i1 ← inner.y0 - margin
+            if outer.y0 > i1
+            then ok false
+            else
+              let i2 ← inner.x1 + margin
+              if i2 > outer.x1
+              then ok false
+              else let i3 ← inner.y1 + margin
+                   ok (i3 <= outer.y1)
+    else ok false
+  else ok false
 
 end tympan_kernel

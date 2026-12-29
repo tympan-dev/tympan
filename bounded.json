@@ -68,6 +68,74 @@
       "file": "spec/ArrangeGrid.als",
       "solver": "sat4j"
     },
+    "ConnectorGrammar": {
+      "commands": {
+        "FanOutCoherenceAndDirectCone": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantAcuteDirectAllowed": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MutantMixedFanOutAllowed": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "NonVacuousCoherentFanOut": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        }
+      },
+      "file": "spec/ConnectorGrammar.als",
+      "solver": "sat4j"
+    },
+    "ProportionHarmonization": {
+      "commands": {
+        "HarmonizationAndFitSafe": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantShrinkBelowMin": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "MutantUnboundedPeerStretch": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "NonVacuousHarmonizedFit": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        }
+      },
+      "file": "spec/ProportionHarmonization.als",
+      "solver": "sat4j"
+    },
     "SceneAlgebra": {
       "commands": {
         "EveryProjectedFrameAdmissible": {
@@ -107,15 +175,21 @@
   "format": "tympan-bounded/1",
   "image": "tympan-bounded:v1",
   "inputs": {
-    "bounded.toml": "cb4ca6cc795934f4457dddfa51c3e29a6774994ac9d472bb77e9843a36c90915",
+    "bounded.toml": "2d7920863baeba896d8d64cdd9bcb72ec88ebd54a0038ccdb93b8f89c782588e",
     "scripts/bounded": "8fa75dadc4295d5493fa7d006b8edbc34bbdb49736ffac9fb74af322bcd4d303",
     "spec/AlignmentAlgebra.als": "6521104475aba299a939fb8ac79295165bb3f17f08dd8ad5b577d4d6081df8e1",
+    "spec/AlignmentSearch.cfg": "c00c1231b842039199ccd695335f59594f0e95fc34c91a0ec3085025de30359f",
+    "spec/AlignmentSearch.mutant-AcceptWorse.cfg": "bc27615f1d81b867df0acb01392e74899cccb21b39f05fd9f304b3a7e97d98b2",
+    "spec/AlignmentSearch.mutant-BudgetUnbounded.cfg": "036e561a892b5f52ba4bbfe583b0ca8c1ad9388b8e76f01eb319e47dc87f6198",
+    "spec/AlignmentSearch.probe-ZeroBend.cfg": "08ec409615396c4b07f83e61e7e208f114fc6b0b9f9218b9f19d20e7002f81dd",
+    "spec/AlignmentSearch.tla": "a89bb5a5dc04bb300f8e5c0d6c5f9a90a794d8220f371760c45a087fa73efcfb",
     "spec/ArrangeGrid.als": "676c8ba2fb8031f07e99e70f7ae01388057bb6275ad72a12016e24a8b50be154",
     "spec/ArrangeSearch.cfg": "1edfadc096e1a2c8a0cf9012112970398367be39b7e65e9128e51caee60f0ace",
     "spec/ArrangeSearch.mutant-MoveKept.cfg": "61081044739941b333f19fbb2f773c5d3255d2c0047695a7797c0b1fc218b270",
     "spec/ArrangeSearch.mutant-WriteUnsound.cfg": "f6dcd1f267bacb76c6978b41dd608bc5c1fdaeb22bf97fb996738f57bc78b27e",
     "spec/ArrangeSearch.probe-SoundWrite.cfg": "45efd25b7db067f023b6d750761a3e41804cd2c1bbbf97a7feb333828dffea7a",
     "spec/ArrangeSearch.tla": "40c2ed227d8bd8216834ffe8ab03625714d5b7cbf9b12f8d6d1d386b898e5fbf",
+    "spec/ConnectorGrammar.als": "46f17811bf53ca62310f4507d131556873c33fdbfdc341e2e6ce5b32fa8c5bf3",
     "spec/Dockerfile.bounded": "35ff157f424aaa3e6a4847d9bf77e6b3bebcbb11ce09eb5f3ae20360f6a7934d",
     "spec/FixLoop.cfg": "fe9eaf0e3a8354b8bcc0fed156bf3d9415fd59cf6ca7d6709bd1879d7f14cfd7",
     "spec/FixLoop.mutant-AllowCreep.cfg": "610656b3107dc1e38199af0cff20700d7d5f7b155517b9866873087eb0c6f7fd",
@@ -131,10 +205,54 @@
     "spec/McpServer.mutant-StaleOverwrite.cfg": "1f4c14924e61107f1467b1f46ada3a0333e2a38f86b4dc0f966c500b54d4fcc1",
     "spec/McpServer.probe-ConcurrentDrain.cfg": "c62a56c2507f05a6f0a0d951ce140eec16bc2183af09d60310b0407918a5b69f",
     "spec/McpServer.tla": "ae299412960d41eb41dceb521385f4ca525798583121b9fa335682d7c797c77d",
+    "spec/ProportionHarmonization.als": "30065a9fd4920e35522217cc035776446832c575f17c5419b7ed8f68f452c3b0",
     "spec/SceneAlgebra.als": "3b9864a2f72c022f4ce7d8cf9809507f0a6073f9ee5807b61071f534eb5373e9"
   },
   "status": "verified",
   "tla": {
+    "AlignmentSearch": {
+      "file": "spec/AlignmentSearch.tla",
+      "runs": {
+        "spec/AlignmentSearch.cfg": {
+          "distinct_states": 115,
+          "exit_code": 0,
+          "kind": "pass",
+          "outcome": "OK",
+          "states_generated": 2278,
+          "verdict": "ok"
+        },
+        "spec/AlignmentSearch.mutant-AcceptWorse.cfg": {
+          "distinct_states": 13,
+          "exit_code": 12,
+          "expected_violated": "IncumbentMonotone",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 28,
+          "verdict": "ok",
+          "violated": "IncumbentMonotone"
+        },
+        "spec/AlignmentSearch.mutant-BudgetUnbounded.cfg": {
+          "distinct_states": 102,
+          "exit_code": 12,
+          "expected_violated": "BudgetBounded",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 4451,
+          "verdict": "ok",
+          "violated": "BudgetBounded"
+        },
+        "spec/AlignmentSearch.probe-ZeroBend.cfg": {
+          "distinct_states": 11,
+          "exit_code": 12,
+          "expected_violated": "NotZeroBendReached",
+          "kind": "probe",
+          "outcome": "VIOLATED",
+          "states_generated": 26,
+          "verdict": "ok",
+          "violated": "NotZeroBendReached"
+        }
+      }
+    },
     "ArrangeSearch": {
       "file": "spec/ArrangeSearch.tla",
       "runs": {

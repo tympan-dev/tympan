@@ -2,7 +2,7 @@
 rfc: "2026-12-29-first-class-zones-and-oklab-paratext-docking"
 title: "First-class zone layout reservation, adaptive scallop envelopes, and OKLab paratext docking"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-neon
   - gemini-carbon

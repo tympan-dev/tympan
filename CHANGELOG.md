@@ -5,6 +5,20 @@ on Linux x86_64 only.
 
 ## [Unreleased]
 
+## [0.10.0]
+
+### Added
+
+- **Tauten `v2.1.0` zero-panic & complexity governance (`#429`):** Upgraded workspace runtime, static checker, and Lean 4 calibration to `tauten v2.1.0`, enabling `[startup]`, `[structure]` with `deny_panics = true` (zero panics across all 12 crates), `tauten-effects.lock`, and shrink-only `tauten-structure-ratchet.toml` ([#429](https://github.com/tympan-dev/tympan/issues/429)).
+- **Certified `tympan-kernel::zone` predicates (Lean 4 proved, 53/53 claims, 141 mutants killed):** Proved exact integer `direct_incidence_cone_ok` (`|theta_n| <= 31.98 deg`), `curve_box_clear` (`G006`), `curve_label_clear` (`G007`), `curve_pair_clear` (`G008`), `soft_backdrop_member_contained`, `soft_backdrop_foreign_disjoint`, and `adaptive_scallop_hull_ok` (`22u..28u` lobe margin), plus calibrated bounded formal specs `spec/ConnectorGrammar.als`, `spec/ProportionHarmonization.als`, and `spec/AlignmentSearch.tla` (`5` Alloy + `4` TLA+ models in `bounded.json`) ([#430](https://github.com/tympan-dev/tympan/issues/430), [#431](https://github.com/tympan-dev/tympan/issues/431), [#432](https://github.com/tympan-dev/tympan/issues/432), [#434](https://github.com/tympan-dev/tympan/issues/434), [#435](https://github.com/tympan-dev/tympan/issues/435)).
+- **Checked `Drawing` & companion crate exports (`#437`, `#438`):** Exposed `tympan_engine::run_drawing` returning `Option<CheckedDrawing>` only when `report.ok()`, plus `tympan_kit::builtin_file`, `rgb_to_oklch`, and `oklch_to_rgb` for direct in-process vector embedding in Frisket ([#437](https://github.com/tympan-dev/tympan/issues/437), [#438](https://github.com/tympan-dev/tympan/issues/438)).
+- **Nine-slice adaptive scallop cloud & OKLab visual-mass `[key]` auto-docking (`#435`, `#436`):** Replaced uniform-scaled `cloud-backdrop` zones with a constant-margin (`22u..28u`) nine-slice adaptive scallop envelope, honored `[key]` card properties (`title`, `surface = "card"`, `columns`) for floating legends with deterministic OKLab visual-mass balancing, and added `1u` footer hairline dividers with widened pill/meta spacing (`ROW_PAD_X = 16u`, `META_GAP = 20u`) in `slots` cards ([#435](https://github.com/tympan-dev/tympan/issues/435), [#436](https://github.com/tympan-dev/tympan/issues/436)).
+
+### Changed
+
+- **Certified curve checking, de Casteljau labels, and aspect-aware cubics (`#430`, `#431`):** `curve_check` enforces proved `G006`/`G007`/`G008` clearances on `OpKind::Curve`, curve labels sample exact de Casteljau arc tangents/normals certified by `curve_label_clear`, and `route/curve.rs` uses aspect-aware Hobby/Hermite handles backed by a bounded `12 × 12` kernel-pruned handle lattice ([#430](https://github.com/tympan-dev/tympan/issues/430), [#431](https://github.com/tympan-dev/tympan/issues/431)).
+- **Multi-slot row-scoped QP springs & `slots` modular width snapping (`#432`, `#433`, `#434`):** Bucketed straight-edge alignment springs by `(owner, side, row)` so multi-slot edges keep independent alignment springs without avoidable Z-jogs, snapped `slots` cards onto kit modular width tiers with a `W/H >= 0.72` aspect floor, and added `harmonize` (`1.4x` peer band + `2:3` optical slack) and `align_search` (`MAX_VPSC_SOLVES = 128`) modules ([#432](https://github.com/tympan-dev/tympan/issues/432), [#433](https://github.com/tympan-dev/tympan/issues/433), [#434](https://github.com/tympan-dev/tympan/issues/434)).
+
 ## [0.9.0]
 
 ### Added

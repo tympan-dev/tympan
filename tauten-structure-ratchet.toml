@@ -43,7 +43,6 @@
 "tympan_layout::route::coords::around" = 103
 "tympan_layout::route::coords::geometry" = 153
 "tympan_layout::route::paint::draw" = 83
-"tympan_layout::route::paint::label" = 45
 "tympan_layout::route::plans::pair_reciprocals" = 93
 "tympan_layout::route::plans::plans" = 106
 "tympan_layout::route::plans::steer" = 47
@@ -54,7 +53,7 @@
 "tympan_layout::route::room::sides" = 105
 "tympan_layout::scene::boxes" = 67
 "tympan_layout::scene::contents" = 49
-"tympan_layout::scene::zones_and_callouts" = 77
+"tympan_layout::scene::zones_and_callouts" = 68
 "tympan_layout::solve::ReducedSystem::solve_blocks" = 56
 "tympan_layout::solve::ReducedSystem::solve_qp" = 87
 "tympan_layout::solve::Solver::reduce_equalities" = 65
@@ -157,7 +156,7 @@
 "crates/tympan-engine/src/findings.rs" = 1335
 "crates/tympan-engine/src/fixes.rs" = 2306
 "crates/tympan-engine/src/markdown.rs" = 579
-"crates/tympan-engine/src/pipeline.rs" = 1822
+"crates/tympan-engine/src/pipeline.rs" = 1743
 "crates/tympan-engine/src/plan.rs" = 1369
 "crates/tympan-engine/src/raster.rs" = 550
 "crates/tympan-engine/src/taste.rs" = 756
@@ -172,18 +171,18 @@
 "crates/tympan-kernel/src/route.rs" = 782
 "crates/tympan-kit/src/read.rs" = 2157
 "crates/tympan-kit/src/symbol.rs" = 512
-"crates/tympan-layout/src/global.rs" = 1832
+"crates/tympan-layout/src/global.rs" = 1833
 "crates/tympan-layout/src/labels.rs" = 846
 "crates/tympan-layout/src/lanes.rs" = 477
 "crates/tympan-layout/src/place.rs" = 2183
 "crates/tympan-layout/src/ports.rs" = 499
 "crates/tympan-layout/src/route/choose.rs" = 829
 "crates/tympan-layout/src/route/coords.rs" = 822
-"crates/tympan-layout/src/route/paint.rs" = 921
+"crates/tympan-layout/src/route/paint.rs" = 891
 "crates/tympan-layout/src/route/plans.rs" = 776
 "crates/tympan-layout/src/route/room.rs" = 1368
 "crates/tympan-layout/src/route/types.rs" = 627
-"crates/tympan-layout/src/scene.rs" = 1570
+"crates/tympan-layout/src/scene.rs" = 1532
 "crates/tympan-layout/src/slots.rs" = 495
 "crates/tympan-layout/src/solve.rs" = 1592
 "crates/tympan-model/src/border.rs" = 684

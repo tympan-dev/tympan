@@ -44,12 +44,15 @@
 //!
 //! [architecture RFC, "Pipeline", step 4]: https://github.com/tympan-dev/tympan/blob/main/docs/rfcs/2026-12-23-architecture.md#pipeline
 
+pub mod align_search;
 mod block;
 mod channel;
 mod draw;
 mod fork;
 mod global;
 mod grid;
+pub mod harmonize;
+mod key_dock;
 mod labels;
 mod lanes;
 pub mod near;
@@ -58,6 +61,7 @@ mod overrides;
 mod place;
 mod ports;
 mod route;
+mod scallop;
 mod scene;
 mod search;
 mod slots;

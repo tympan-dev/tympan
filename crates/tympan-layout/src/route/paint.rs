@@ -184,8 +184,9 @@ pub(super) fn draw(
             } else {
                 0
             };
-            let pieces = curve::build_cubic(
-                p0_draw, p3_draw, way.leave, way.enter, width, is_whisker, min_arch,
+            let obstacles = super::curve_label::foreign_obstacles(&out.items, from, to);
+            let pieces = curve::build_cubic_clear(
+                p0_draw, p3_draw, way.leave, way.enter, width, is_whisker, min_arch, &obstacles,
             );
             out.ops.push(Op {
                 item: from,
@@ -872,51 +873,20 @@ pub(super) fn label(
             continue;
         }
         let pen = plan.pen;
-        // For certified curved/direct edges (`edge.is_none()`), place the label beside the actual
-        // curve midpoint so diagonal/curved strokes never slice through the label text (#428).
+        // For certified curved/direct edges (`edge.is_none()`), sample exact de Casteljau arc
+        // tangents & unit normals verified by the proved kernel predicate `curve_label_clear` (#430).
         if edge.is_none()
             && let (Some(&p_start), Some(&p_end)) = (points.first(), points.last())
         {
-            let mid_x = half(add(p_start.0, p_end.0));
-            let mid_y = half(add(p_start.1, p_end.1));
-            let lw = text.width;
-            let lh = text.height();
-            let gap = pen.label_gap.max(6 * UNIT);
-            let curve_pieces: Vec<tympan_kernel::CurvePiece> = out
-                .ops
-                .iter()
-                .filter_map(|op| match &op.kind {
-                    OpKind::Curve { pieces, .. } => Some(pieces.as_slice()),
-                    _ => None,
-                })
-                .flatten()
-                .copied()
-                .collect();
-            let candidates = [
-                (sub(mid_x, half(lw)), sub(sub(mid_y, gap), lh)),
-                (sub(mid_x, add(lw, gap)), sub(sub(mid_y, gap), lh)),
-                (add(mid_x, gap), sub(sub(mid_y, gap), lh)),
-                (sub(mid_x, half(lw)), add(mid_y, gap)),
-                (sub(mid_x, add(lw, gap)), add(mid_y, gap)),
-                (add(mid_x, gap), add(mid_y, gap)),
-                (sub(sub(mid_x, gap), lw), sub(mid_y, half(lh))),
-                (add(mid_x, gap), sub(mid_y, half(lh))),
-            ];
-            let chosen = candidates
-                .into_iter()
-                .find(|&(lx, ly)| {
-                    let cand = rect(lx, ly, add(lx, lw), add(ly, lh));
-                    let hits_curve = curve_pieces
-                        .iter()
-                        .any(|pc| tympan_kernel::curve::curve_meets_rect(*pc, cand));
-                    let hits_item = out.items.iter().any(|it| {
-                        matches!(it.role, Role::Box | Role::Label)
-                            && tympan_kernel::geom::gap_x(cand, it.rect) < 2 * 1024
-                            && tympan_kernel::geom::gap_y(cand, it.rect) < 2 * 1024
-                    });
-                    !hits_curve && !hits_item
-                })
-                .unwrap_or((sub(mid_x, half(lw)), sub(sub(mid_y, gap), lh)));
+            let chosen = super::curve_label::place_for_curve_ops(
+                &out.ops,
+                &out.items,
+                p_start,
+                p_end,
+                text.width,
+                text.height(),
+                pen.label_gap.max(6 * UNIT),
+            );
             labels::place_at(out, text, chosen.0, chosen.1, plan.number, plan.color.text);
             continue;
         }

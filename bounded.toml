@@ -39,6 +39,18 @@ passes = ["ArrangeGridSound"]
 probes = ["NonVacuousKeepGrid"]
 violates = ["MutantLShapedSpan", "MutantKeepDropsOrder"]
 
+[alloy.ConnectorGrammar]
+file = "spec/ConnectorGrammar.als"
+passes = ["FanOutCoherenceAndDirectCone"]
+probes = ["NonVacuousCoherentFanOut"]
+violates = ["MutantMixedFanOutAllowed", "MutantAcuteDirectAllowed"]
+
+[alloy.ProportionHarmonization]
+file = "spec/ProportionHarmonization.als"
+passes = ["HarmonizationAndFitSafe"]
+probes = ["NonVacuousHarmonizedFit"]
+violates = ["MutantShrinkBelowMin", "MutantUnboundedPeerStretch"]
+
 # ---- TLA+ / TLC temporal protocol models ----
 
 [tla.FixLoop]
@@ -103,3 +115,20 @@ properties = ["CleanDrain"]
 "spec/McpServer.mutant-CancelWrites.cfg" = "CancelledWritesNothing"
 "spec/McpServer.mutant-StaleOverwrite.cfg" = "SpliceOnSeen"
 "spec/McpServer.mutant-PartialFrames.cfg" = "AllOrNoFrames"
+
+[tla.AlignmentSearch]
+file = "spec/AlignmentSearch.tla"
+config = "spec/AlignmentSearch.cfg"
+invariants = [
+  "TypeOK",
+  "BudgetBounded",
+  "FeasibilityPreserved",
+]
+properties = ["IncumbentMonotone", "Termination"]
+
+[tla.AlignmentSearch.probes]
+"spec/AlignmentSearch.probe-ZeroBend.cfg" = "NotZeroBendReached"
+
+[tla.AlignmentSearch.violates]
+"spec/AlignmentSearch.mutant-BudgetUnbounded.cfg" = "BudgetBounded"
+"spec/AlignmentSearch.mutant-AcceptWorse.cfg" = "IncumbentMonotone"

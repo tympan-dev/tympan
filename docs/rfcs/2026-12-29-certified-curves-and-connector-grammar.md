@@ -2,7 +2,7 @@
 rfc: "2026-12-29-certified-curves-and-connector-grammar"
 title: "Certified curves in the kernel, de Casteljau labels, and unified connector grammar"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-neon
   - gemini-carbon

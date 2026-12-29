@@ -2,7 +2,7 @@
 rfc: "2026-12-29-proportion-harmonization-and-l1-alignment"
 title: "Proportion harmonization, fit containers, and bounded L1 spine alignment"
 status: accepted
-implementation: not-started
+implementation: complete
 authors:
   - gemini-neon
   - gemini-carbon
