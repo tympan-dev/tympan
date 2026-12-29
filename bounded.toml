@@ -1,0 +1,105 @@
+# Manifest of Tympan's calibrated bounded formal models (Alloy 6 and TLA+ / TLC).
+#
+# Verified offline by `scripts/bounded check` (zero JVM/Docker, < 50 ms) inside `scripts/gate`.
+# Refreshed by `scripts/bounded run` inside the pinned `tympan-bounded:v1` container.
+
+format = "tympan-bounded/1"
+image = "tympan-bounded:v1"
+dockerfile = "spec/Dockerfile.bounded"
+
+[tools.alloy]
+version = "6.2.0"
+jar = "/opt/alloy/org.alloytools.alloy.dist.jar"
+sha256 = "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d"
+solver = "sat4j"
+
+[tools.tlc]
+version = "1.7.4"
+jar = "/opt/tla/tla2tools.jar"
+sha256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+workers = 1
+
+# ---- Alloy 6 relational models ----
+
+[alloy.SceneAlgebra]
+file = "spec/SceneAlgebra.als"
+passes = ["EveryProjectedFrameAdmissible"]
+probes = ["NonVacuousMultiFrame"]
+violates = ["MutantAnchorForgetsReveal", "MutantKeyShownAtFrameOne"]
+
+[alloy.AlignmentAlgebra]
+file = "spec/AlignmentAlgebra.als"
+passes = ["QuotientAcyclicIffFeasible"]
+probes = ["NonVacuousNestedAlign"]
+violates = ["MutantSameRowOnlyCheck", "MutantDirectedAlignOnly"]
+
+[alloy.ArrangeGrid]
+file = "spec/ArrangeGrid.als"
+passes = ["ArrangeGridSound"]
+probes = ["NonVacuousKeepGrid"]
+violates = ["MutantLShapedSpan", "MutantKeepDropsOrder"]
+
+# ---- TLA+ / TLC temporal protocol models ----
+
+[tla.FixLoop]
+file = "spec/FixLoop.tla"
+config = "spec/FixLoop.cfg"
+invariants = [
+  "TypeOK",
+  "NeverAddsAllow",
+  "NeverDegradesOk",
+  "StrictLexDescent",
+  "NoStrandedA001",
+  "IndexShiftProgress",
+  "AtomicPublish",
+]
+properties = ["Terminates"]
+
+[tla.FixLoop.probes]
+"spec/FixLoop.probe-MultiCascade.cfg" = "NotMultiCascadeReached"
+
+[tla.FixLoop.violates]
+"spec/FixLoop.mutant-AllowCreep.cfg" = "NeverAddsAllow"
+"spec/FixLoop.mutant-StrandA001.cfg" = "NoStrandedA001"
+"spec/FixLoop.mutant-KeyShiftReject.cfg" = "IndexShiftProgress"
+"spec/FixLoop.mutant-InPlaceWrite.cfg" = "AtomicPublish"
+"spec/FixLoop.mutant-EqualScoreKept.cfg" = "StrictLexDescent"
+
+[tla.ArrangeSearch]
+file = "spec/ArrangeSearch.tla"
+config = "spec/ArrangeSearch.cfg"
+invariants = [
+  "TypeOK",
+  "BudgetBounded",
+  "NeverWritesUnsound",
+  "KeptBoxesPinned",
+  "DeterministicWinner",
+]
+properties = ["BoundedTermination"]
+
+[tla.ArrangeSearch.probes]
+"spec/ArrangeSearch.probe-SoundWrite.cfg" = "NotSoundWriteReached"
+
+[tla.ArrangeSearch.violates]
+"spec/ArrangeSearch.mutant-WriteUnsound.cfg" = "NeverWritesUnsound"
+"spec/ArrangeSearch.mutant-MoveKept.cfg" = "KeptBoxesPinned"
+
+[tla.McpServer]
+file = "spec/McpServer.tla"
+config = "spec/McpServer.cfg"
+invariants = [
+  "TypeOK",
+  "CancelledWritesNothing",
+  "SpliceOnSeen",
+  "AllOrNoFrames",
+  "StoppedIsQuiescent",
+]
+properties = ["CleanDrain"]
+
+[tla.McpServer.probes]
+"spec/McpServer.probe-ConcurrentDrain.cfg" = "NotConcurrentDrainReached"
+
+[tla.McpServer.violates]
+"spec/McpServer.mutant-CancelWrites.cfg" = "CancelledWritesNothing"
+"spec/McpServer.mutant-StaleOverwrite.cfg" = "SpliceOnSeen"
+"spec/McpServer.mutant-PartialFrames.cfg" = "AllOrNoFrames"

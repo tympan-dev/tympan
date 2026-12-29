@@ -68,6 +68,9 @@ step "tauten 2.0 check and unsafe audit"
 scripts/tauten-check check
 scripts/tauten-check audit
 step "proof record (fresh and proved)"; scripts/proofs check
+step "bounded specs (Alloy 6 + TLA+ fresh and calibrated)"
+scripts/bounded check --self-test
+scripts/bounded check
 step "installer against a local release host"; python3 scripts/test_release.py
 step "stage crates stay independent"; python3 scripts/check_star.py
 step "process files"

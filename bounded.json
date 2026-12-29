@@ -1,0 +1,322 @@
+{
+  "alloy": {
+    "AlignmentAlgebra": {
+      "commands": {
+        "MutantDirectedAlignOnly": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantSameRowOnlyCheck": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "NonVacuousNestedAlign": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        },
+        "QuotientAcyclicIffFeasible": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        }
+      },
+      "file": "spec/AlignmentAlgebra.als",
+      "solver": "sat4j"
+    },
+    "ArrangeGrid": {
+      "commands": {
+        "ArrangeGridSound": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantKeepDropsOrder": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantLShapedSpan": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "NonVacuousKeepGrid": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        }
+      },
+      "file": "spec/ArrangeGrid.als",
+      "solver": "sat4j"
+    },
+    "SceneAlgebra": {
+      "commands": {
+        "EveryProjectedFrameAdmissible": {
+          "expected": "UNSAT",
+          "kind": "pass",
+          "outcome": "UNSAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantAnchorForgetsReveal": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "MutantKeyShownAtFrameOne": {
+          "expected": "SAT",
+          "kind": "mutant",
+          "outcome": "SAT",
+          "type": "check",
+          "verdict": "ok"
+        },
+        "NonVacuousMultiFrame": {
+          "expected": "SAT",
+          "kind": "probe",
+          "outcome": "SAT",
+          "type": "run",
+          "verdict": "ok"
+        }
+      },
+      "file": "spec/SceneAlgebra.als",
+      "solver": "sat4j"
+    }
+  },
+  "failures": 0,
+  "format": "tympan-bounded/1",
+  "image": "tympan-bounded:v1",
+  "inputs": {
+    "bounded.toml": "cb4ca6cc795934f4457dddfa51c3e29a6774994ac9d472bb77e9843a36c90915",
+    "scripts/bounded": "8fa75dadc4295d5493fa7d006b8edbc34bbdb49736ffac9fb74af322bcd4d303",
+    "spec/AlignmentAlgebra.als": "6521104475aba299a939fb8ac79295165bb3f17f08dd8ad5b577d4d6081df8e1",
+    "spec/ArrangeGrid.als": "676c8ba2fb8031f07e99e70f7ae01388057bb6275ad72a12016e24a8b50be154",
+    "spec/ArrangeSearch.cfg": "1edfadc096e1a2c8a0cf9012112970398367be39b7e65e9128e51caee60f0ace",
+    "spec/ArrangeSearch.mutant-MoveKept.cfg": "61081044739941b333f19fbb2f773c5d3255d2c0047695a7797c0b1fc218b270",
+    "spec/ArrangeSearch.mutant-WriteUnsound.cfg": "f6dcd1f267bacb76c6978b41dd608bc5c1fdaeb22bf97fb996738f57bc78b27e",
+    "spec/ArrangeSearch.probe-SoundWrite.cfg": "45efd25b7db067f023b6d750761a3e41804cd2c1bbbf97a7feb333828dffea7a",
+    "spec/ArrangeSearch.tla": "40c2ed227d8bd8216834ffe8ab03625714d5b7cbf9b12f8d6d1d386b898e5fbf",
+    "spec/Dockerfile.bounded": "35ff157f424aaa3e6a4847d9bf77e6b3bebcbb11ce09eb5f3ae20360f6a7934d",
+    "spec/FixLoop.cfg": "fe9eaf0e3a8354b8bcc0fed156bf3d9415fd59cf6ca7d6709bd1879d7f14cfd7",
+    "spec/FixLoop.mutant-AllowCreep.cfg": "610656b3107dc1e38199af0cff20700d7d5f7b155517b9866873087eb0c6f7fd",
+    "spec/FixLoop.mutant-EqualScoreKept.cfg": "3adcf3013ea6e48ae481f83bf802e130087e6ec2b460d09ce4e3ac7d2aaa8b6a",
+    "spec/FixLoop.mutant-InPlaceWrite.cfg": "631f86927618429d3288ddbd1441133f8ad69cc45ea6cc7e312fa30f5db56cfa",
+    "spec/FixLoop.mutant-KeyShiftReject.cfg": "0cb517124d0e9718f8f0fecf03fc7f6e2200b50b1bb909bd2e35ce04c23cc819",
+    "spec/FixLoop.mutant-StrandA001.cfg": "a0f934904e37cffd9aaf944cb47994c280c3bfb96e74dfc312f5670be3b11139",
+    "spec/FixLoop.probe-MultiCascade.cfg": "d1a1192a44c34a338d3f6bb2011d32733247ddd507a971c2bf4746d08250b8ee",
+    "spec/FixLoop.tla": "f3ef7823cc1ca7b932f2f3aeb977686dee5e615db68769c89162470f2dfe9bcb",
+    "spec/McpServer.cfg": "b17dd47b88a921b05fc08ab9145092a7d8d428226385f1c5e35090ce5479d85c",
+    "spec/McpServer.mutant-CancelWrites.cfg": "7926f029524a3138be3d5ec3624129d2cc31bc670d01e3b4e5fa9b51d6ae99e4",
+    "spec/McpServer.mutant-PartialFrames.cfg": "ea2883fc18a720deeea3a47e51fa61a46f6c3307851f057b30441f5d8941f7f7",
+    "spec/McpServer.mutant-StaleOverwrite.cfg": "1f4c14924e61107f1467b1f46ada3a0333e2a38f86b4dc0f966c500b54d4fcc1",
+    "spec/McpServer.probe-ConcurrentDrain.cfg": "c62a56c2507f05a6f0a0d951ce140eec16bc2183af09d60310b0407918a5b69f",
+    "spec/McpServer.tla": "ae299412960d41eb41dceb521385f4ca525798583121b9fa335682d7c797c77d",
+    "spec/SceneAlgebra.als": "3b9864a2f72c022f4ce7d8cf9809507f0a6073f9ee5807b61071f534eb5373e9"
+  },
+  "status": "verified",
+  "tla": {
+    "ArrangeSearch": {
+      "file": "spec/ArrangeSearch.tla",
+      "runs": {
+        "spec/ArrangeSearch.cfg": {
+          "distinct_states": 200,
+          "exit_code": 0,
+          "kind": "pass",
+          "outcome": "OK",
+          "states_generated": 384,
+          "verdict": "ok"
+        },
+        "spec/ArrangeSearch.mutant-MoveKept.cfg": {
+          "distinct_states": 136,
+          "exit_code": 12,
+          "expected_violated": "KeptBoxesPinned",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 272,
+          "verdict": "ok",
+          "violated": "KeptBoxesPinned"
+        },
+        "spec/ArrangeSearch.mutant-WriteUnsound.cfg": {
+          "distinct_states": 197,
+          "exit_code": 12,
+          "expected_violated": "NeverWritesUnsound",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 373,
+          "verdict": "ok",
+          "violated": "NeverWritesUnsound"
+        },
+        "spec/ArrangeSearch.probe-SoundWrite.cfg": {
+          "distinct_states": 200,
+          "exit_code": 12,
+          "expected_violated": "NotSoundWriteReached",
+          "kind": "probe",
+          "outcome": "VIOLATED",
+          "states_generated": 376,
+          "verdict": "ok",
+          "violated": "NotSoundWriteReached"
+        }
+      }
+    },
+    "FixLoop": {
+      "file": "spec/FixLoop.tla",
+      "runs": {
+        "spec/FixLoop.cfg": {
+          "distinct_states": 1981,
+          "exit_code": 0,
+          "kind": "pass",
+          "outcome": "OK",
+          "states_generated": 5840,
+          "verdict": "ok"
+        },
+        "spec/FixLoop.mutant-AllowCreep.cfg": {
+          "distinct_states": 57,
+          "exit_code": 12,
+          "expected_violated": "NeverAddsAllow",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 57,
+          "verdict": "ok",
+          "violated": "NeverAddsAllow"
+        },
+        "spec/FixLoop.mutant-EqualScoreKept.cfg": {
+          "distinct_states": 58,
+          "exit_code": 12,
+          "expected_violated": "StrictLexDescent",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 58,
+          "verdict": "ok",
+          "violated": "StrictLexDescent"
+        },
+        "spec/FixLoop.mutant-InPlaceWrite.cfg": {
+          "distinct_states": 61,
+          "exit_code": 12,
+          "expected_violated": "AtomicPublish",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 65,
+          "verdict": "ok",
+          "violated": "AtomicPublish"
+        },
+        "spec/FixLoop.mutant-KeyShiftReject.cfg": {
+          "distinct_states": 67,
+          "exit_code": 12,
+          "expected_violated": "IndexShiftProgress",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 75,
+          "verdict": "ok",
+          "violated": "IndexShiftProgress"
+        },
+        "spec/FixLoop.mutant-StrandA001.cfg": {
+          "distinct_states": 73,
+          "exit_code": 12,
+          "expected_violated": "NoStrandedA001",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 89,
+          "verdict": "ok",
+          "violated": "NoStrandedA001"
+        },
+        "spec/FixLoop.probe-MultiCascade.cfg": {
+          "distinct_states": 1061,
+          "exit_code": 12,
+          "expected_violated": "NotMultiCascadeReached",
+          "kind": "probe",
+          "outcome": "VIOLATED",
+          "states_generated": 3089,
+          "verdict": "ok",
+          "violated": "NotMultiCascadeReached"
+        }
+      }
+    },
+    "McpServer": {
+      "file": "spec/McpServer.tla",
+      "runs": {
+        "spec/McpServer.cfg": {
+          "distinct_states": 4044,
+          "exit_code": 0,
+          "kind": "pass",
+          "outcome": "OK",
+          "states_generated": 9989,
+          "verdict": "ok"
+        },
+        "spec/McpServer.mutant-CancelWrites.cfg": {
+          "distinct_states": 35,
+          "exit_code": 12,
+          "expected_violated": "CancelledWritesNothing",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 40,
+          "verdict": "ok",
+          "violated": "CancelledWritesNothing"
+        },
+        "spec/McpServer.mutant-PartialFrames.cfg": {
+          "distinct_states": 15,
+          "exit_code": 12,
+          "expected_violated": "AllOrNoFrames",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 15,
+          "verdict": "ok",
+          "violated": "AllOrNoFrames"
+        },
+        "spec/McpServer.mutant-StaleOverwrite.cfg": {
+          "distinct_states": 54,
+          "exit_code": 12,
+          "expected_violated": "SpliceOnSeen",
+          "kind": "mutant",
+          "outcome": "VIOLATED",
+          "states_generated": 62,
+          "verdict": "ok",
+          "violated": "SpliceOnSeen"
+        },
+        "spec/McpServer.probe-ConcurrentDrain.cfg": {
+          "distinct_states": 3684,
+          "exit_code": 12,
+          "expected_violated": "NotConcurrentDrainReached",
+          "kind": "probe",
+          "outcome": "VIOLATED",
+          "states_generated": 8707,
+          "verdict": "ok",
+          "violated": "NotConcurrentDrainReached"
+        }
+      }
+    }
+  },
+  "tools": {
+    "alloy": {
+      "jar": "/opt/alloy/org.alloytools.alloy.dist.jar",
+      "sha256": "6b8c1cb5bc93bedfc7c61435c4e1ab6e688a242dc702a394628d9a9801edb78d",
+      "solver": "sat4j",
+      "version": "6.2.0"
+    },
+    "tlc": {
+      "jar": "/opt/tla/tla2tools.jar",
+      "sha256": "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88",
+      "version": "1.7.4",
+      "workers": 1
+    }
+  }
+}

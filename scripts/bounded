@@ -1,0 +1,718 @@
+#!/usr/bin/env python3
+"""Calibrated bounded verification harness for Tympan's Alloy 6 and TLA+ / TLC models.
+
+Subcommands:
+  scripts/bounded run                  Run all Alloy 6 & TLC checks in tympan-bounded:v1 and write bounded.json
+  scripts/bounded check                Offline verification of bounded.toml + spec/ + bounded.json (< 50 ms, no JVM)
+  scripts/bounded check --self-test    Verify that tampering specs or adding orphan specs is caught
+  scripts/bounded build                Build the reproducible tympan-bounded:v1 container image
+
+Environment overrides for `run`:
+  BOUNDED_IMAGE             Container image (default from bounded.toml: tympan-bounded:v1)
+  TYMPAN_BOUNDED_CPUS       Docker CPU cap (default: 4)
+  TYMPAN_BOUNDED_MEMORY     Docker memory cap (default: 4g)
+  TYMPAN_BOUNDED_CPU_SHARES Docker CPU shares (default: 256)
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tomllib
+
+FORMAT = "tympan-bounded/1"
+ROOT = Path(__file__).resolve().parents[1]
+SPEC_EXTENSIONS = {".als", ".tla", ".cfg"}
+
+
+class BoundedError(RuntimeError):
+    """Raised when bounded specification validation or execution fails."""
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load_manifest(root: Path) -> dict:
+    manifest_path = root / "bounded.toml"
+    if not manifest_path.is_file():
+        raise BoundedError("missing bounded.toml")
+    try:
+        data = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as err:
+        raise BoundedError(f"invalid bounded.toml: {err}") from err
+    if data.get("format") != FORMAT:
+        raise BoundedError(
+            f"bounded.toml format {data.get('format')!r} != {FORMAT!r}"
+        )
+    return data
+
+
+def declared_spec_files(manifest: dict) -> set[str]:
+    files: set[str] = set()
+    for name, entry in manifest.get("alloy", {}).items():
+        rel = entry.get("file")
+        if not isinstance(rel, str):
+            raise BoundedError(f"alloy.{name} missing 'file'")
+        files.add(rel)
+    for name, entry in manifest.get("tla", {}).items():
+        for key in ("file", "config"):
+            rel = entry.get(key)
+            if not isinstance(rel, str):
+                raise BoundedError(f"tla.{name} missing '{key}'")
+            files.add(rel)
+        for cfg in entry.get("probes", {}):
+            files.add(cfg)
+        for cfg in entry.get("violates", {}):
+            files.add(cfg)
+    return files
+
+
+def discover_spec_files(root: Path) -> set[str]:
+    spec_dir = root / "spec"
+    if not spec_dir.is_dir():
+        raise BoundedError("missing spec/ directory")
+    found: set[str] = set()
+    for path in sorted(spec_dir.rglob("*")):
+        if path.is_file() and path.suffix in SPEC_EXTENSIONS:
+            found.add(path.relative_to(root).as_posix())
+    return found
+
+
+def validate_manifest_coverage(root: Path, manifest: dict) -> set[str]:
+    alloy = manifest.get("alloy", {})
+    tla = manifest.get("tla", {})
+    if not alloy or not tla:
+        raise BoundedError("bounded.toml must declare both [alloy.*] and [tla.*] models")
+
+    for name, entry in alloy.items():
+        passes = entry.get("passes", [])
+        probes = entry.get("probes", [])
+        violates = entry.get("violates", [])
+        if not passes:
+            raise BoundedError(f"alloy.{name} must declare at least one passing assertion")
+        if not probes:
+            raise BoundedError(f"alloy.{name} must declare at least one non-vacuity probe")
+        if len(violates) < 2:
+            raise BoundedError(f"alloy.{name} must declare at least two negative-control mutants")
+        seen = set(passes) | set(probes) | set(violates)
+        if len(seen) != len(passes) + len(probes) + len(violates):
+            raise BoundedError(f"alloy.{name} has overlapping command names")
+
+    for name, entry in tla.items():
+        if not entry.get("invariants"):
+            raise BoundedError(f"tla.{name} must declare at least one invariant")
+        if not entry.get("properties"):
+            raise BoundedError(f"tla.{name} must declare at least one temporal property")
+        if not entry.get("probes"):
+            raise BoundedError(f"tla.{name} must declare at least one reachability probe")
+        if len(entry.get("violates", {})) < 2:
+            raise BoundedError(f"tla.{name} must declare at least two negative-control mutants")
+
+    declared = declared_spec_files(manifest)
+    on_disk = discover_spec_files(root)
+
+    missing = sorted(declared - on_disk)
+    if missing:
+        raise BoundedError(f"declared spec file(s) missing on disk: {', '.join(missing)}")
+
+    orphans = sorted(on_disk - declared)
+    if orphans:
+        raise BoundedError(
+            f"undeclared spec file(s) in spec/ (register in bounded.toml): {', '.join(orphans)}"
+        )
+
+    return declared
+
+
+def collect_inputs(root: Path, manifest: dict, spec_files: set[str]) -> dict[str, str]:
+    paths: set[str] = set(spec_files)
+    paths.add("bounded.toml")
+    dockerfile = manifest.get("dockerfile", "spec/Dockerfile.bounded")
+    paths.add(dockerfile)
+    paths.add("scripts/bounded")
+    result: dict[str, str] = {}
+    for rel in sorted(paths):
+        full = root / rel
+        if not full.is_file():
+            raise BoundedError(f"missing required input {rel}")
+        result[rel] = sha256_file(full)
+    return result
+
+
+def check_bounded(root: Path) -> str:
+    manifest = load_manifest(root)
+    spec_files = validate_manifest_coverage(root, manifest)
+    expected_inputs = collect_inputs(root, manifest, spec_files)
+
+    record_path = root / "bounded.json"
+    if not record_path.is_file():
+        raise BoundedError("bounded.json missing: run scripts/bounded run")
+    try:
+        record = json.loads(record_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as err:
+        raise BoundedError(f"bounded.json is not valid JSON: {err}") from err
+
+    if record.get("format") != FORMAT:
+        raise BoundedError(
+            f"bounded.json format {record.get('format')!r} != {FORMAT!r}: run scripts/bounded run"
+        )
+    if record.get("status") != "verified" or record.get("failures") != 0:
+        raise BoundedError("bounded.json is not verified: run scripts/bounded run")
+
+    # Verify pinned tool metadata matches bounded.toml.
+    if record.get("tools") != manifest.get("tools"):
+        raise BoundedError("bounded.json tool versions/checksums do not match bounded.toml")
+
+    # Verify input SHA-256 digests match files currently on disk.
+    recorded_inputs = record.get("inputs")
+    if not isinstance(recorded_inputs, dict) or not recorded_inputs:
+        raise BoundedError("bounded.json has no input hashes: run scripts/bounded run")
+
+    changed = [
+        k
+        for k in sorted(set(recorded_inputs) | set(expected_inputs))
+        if recorded_inputs.get(k) != expected_inputs.get(k)
+    ]
+    if changed:
+        preview = ", ".join(changed[:8])
+        more = f" (+{len(changed) - 8} more)" if len(changed) > 8 else ""
+        raise BoundedError(
+            f"bounded.json is stale ({len(changed)} input(s) changed: {preview}{more}); "
+            "run scripts/bounded run"
+        )
+
+    # Verify every Alloy model and command.
+    alloy_rec = record.get("alloy")
+    if not isinstance(alloy_rec, dict):
+        raise BoundedError("bounded.json missing 'alloy' results")
+    manifest_alloy = manifest.get("alloy", {})
+    if set(alloy_rec.keys()) != set(manifest_alloy.keys()):
+        raise BoundedError("bounded.json alloy models do not match bounded.toml")
+
+    alloy_pass_count = 0
+    alloy_probe_count = 0
+    alloy_mutant_count = 0
+    for name, entry in sorted(manifest_alloy.items()):
+        mrec = alloy_rec[name]
+        if mrec.get("file") != entry["file"] or mrec.get("solver") != manifest["tools"]["alloy"]["solver"]:
+            raise BoundedError(f"bounded.json alloy.{name} metadata mismatch")
+        cmds = mrec.get("commands")
+        if not isinstance(cmds, dict):
+            raise BoundedError(f"bounded.json alloy.{name} missing commands")
+        expected_cmds = set(entry["passes"]) | set(entry["probes"]) | set(entry["violates"])
+        if set(cmds.keys()) != expected_cmds:
+            raise BoundedError(f"bounded.json alloy.{name} command set mismatch")
+
+        for cmd in entry["passes"]:
+            c = cmds[cmd]
+            if c.get("kind") != "pass" or c.get("outcome") != "UNSAT" or c.get("verdict") != "ok":
+                raise BoundedError(f"bounded.json alloy.{name}.{cmd} did not verify UNSAT")
+            alloy_pass_count += 1
+        for cmd in entry["probes"]:
+            c = cmds[cmd]
+            if c.get("kind") != "probe" or c.get("outcome") != "SAT" or c.get("verdict") != "ok":
+                raise BoundedError(f"bounded.json alloy.{name}.{cmd} probe did not verify SAT")
+            alloy_probe_count += 1
+        for cmd in entry["violates"]:
+            c = cmds[cmd]
+            if c.get("kind") != "mutant" or c.get("outcome") != "SAT" or c.get("verdict") != "ok":
+                raise BoundedError(f"bounded.json alloy.{name}.{cmd} mutant did not verify SAT")
+            alloy_mutant_count += 1
+
+    # Verify every TLA+ model, passing config, probe, and mutant.
+    tla_rec = record.get("tla")
+    if not isinstance(tla_rec, dict):
+        raise BoundedError("bounded.json missing 'tla' results")
+    manifest_tla = manifest.get("tla", {})
+    if set(tla_rec.keys()) != set(manifest_tla.keys()):
+        raise BoundedError("bounded.json tla models do not match bounded.toml")
+
+    tla_pass_count = 0
+    tla_probe_count = 0
+    tla_mutant_count = 0
+    for name, entry in sorted(manifest_tla.items()):
+        mrec = tla_rec[name]
+        if mrec.get("file") != entry["file"]:
+            raise BoundedError(f"bounded.json tla.{name} file mismatch")
+        runs = mrec.get("runs")
+        if not isinstance(runs, dict):
+            raise BoundedError(f"bounded.json tla.{name} missing runs")
+
+        expected_cfgs = {entry["config"]} | set(entry["probes"].keys()) | set(entry["violates"].keys())
+        if set(runs.keys()) != expected_cfgs:
+            raise BoundedError(f"bounded.json tla.{name} config set mismatch")
+
+        pass_run = runs[entry["config"]]
+        if (
+            pass_run.get("kind") != "pass"
+            or pass_run.get("outcome") != "OK"
+            or pass_run.get("verdict") != "ok"
+            or not isinstance(pass_run.get("states_generated"), int)
+            or pass_run["states_generated"] <= 0
+            or not isinstance(pass_run.get("distinct_states"), int)
+            or pass_run["distinct_states"] <= 0
+        ):
+            raise BoundedError(f"bounded.json tla.{name} passing config {entry['config']} not verified")
+        tla_pass_count += 1
+
+        for cfg, expected_inv in sorted(entry["probes"].items()):
+            pr = runs[cfg]
+            if (
+                pr.get("kind") != "probe"
+                or pr.get("outcome") != "VIOLATED"
+                or pr.get("violated") != expected_inv
+                or pr.get("verdict") != "ok"
+                or not isinstance(pr.get("states_generated"), int)
+                or pr["states_generated"] <= 0
+            ):
+                raise BoundedError(
+                    f"bounded.json tla.{name} probe {cfg} did not reach expected {expected_inv}"
+                )
+            tla_probe_count += 1
+
+        for cfg, expected_inv in sorted(entry["violates"].items()):
+            mr = runs[cfg]
+            if (
+                mr.get("kind") != "mutant"
+                or mr.get("outcome") != "VIOLATED"
+                or mr.get("violated") != expected_inv
+                or mr.get("verdict") != "ok"
+                or not isinstance(mr.get("states_generated"), int)
+                or mr["states_generated"] <= 0
+            ):
+                raise BoundedError(
+                    f"bounded.json tla.{name} mutant {cfg} did not violate expected {expected_inv}"
+                )
+            tla_mutant_count += 1
+
+    return (
+        f"bounded record ok: {len(manifest_alloy)} Alloy models "
+        f"({alloy_pass_count} pass, {alloy_probe_count} probes, {alloy_mutant_count} mutants), "
+        f"{len(manifest_tla)} TLA+ models "
+        f"({tla_pass_count} pass, {tla_probe_count} probes, {tla_mutant_count} mutants)"
+    )
+
+
+def run_self_test(root: Path) -> None:
+    """Verify offline checks catch tampered specs, orphan specs, and corrupted records."""
+    import shutil
+    import tempfile
+
+    def make_sandbox(tmp: Path) -> Path:
+        shutil.copytree(root / "spec", tmp / "spec")
+        shutil.copy2(root / "bounded.toml", tmp / "bounded.toml")
+        shutil.copy2(root / "bounded.json", tmp / "bounded.json")
+        (tmp / "scripts").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / "scripts" / "bounded", tmp / "scripts" / "bounded")
+        return tmp
+
+    def expect_fail(label: str, mutate_fn) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            sb = make_sandbox(Path(td))
+            mutate_fn(sb)
+            try:
+                check_bounded(sb)
+            except BoundedError:
+                return
+            raise BoundedError(f"self-test '{label}' unexpectedly passed!")
+
+    # 1. Clean baseline must pass.
+    with tempfile.TemporaryDirectory() as td:
+        sb = make_sandbox(Path(td))
+        check_bounded(sb)
+
+    # 2. Tamper an Alloy spec.
+    expect_fail(
+        "tamper-als",
+        lambda sb: (sb / "spec" / "SceneAlgebra.als").write_text(
+            (sb / "spec" / "SceneAlgebra.als").read_text(encoding="utf-8") + "\n// tampered\n",
+            encoding="utf-8",
+        ),
+    )
+
+    # 3. Tamper a TLA+ spec.
+    expect_fail(
+        "tamper-tla",
+        lambda sb: (sb / "spec" / "FixLoop.tla").write_text(
+            (sb / "spec" / "FixLoop.tla").read_text(encoding="utf-8") + "\n\\* tampered\n",
+            encoding="utf-8",
+        ),
+    )
+
+    # 4. Tamper a TLC cfg file.
+    expect_fail(
+        "tamper-cfg",
+        lambda sb: (sb / "spec" / "FixLoop.cfg").write_text(
+            (sb / "spec" / "FixLoop.cfg").read_text(encoding="utf-8") + "\n",
+            encoding="utf-8",
+        ),
+    )
+
+    # 5. Add an undeclared .als file.
+    expect_fail(
+        "orphan-als",
+        lambda sb: (sb / "spec" / "Orphan.als").write_text("module Orphan\nsig A {}\n", encoding="utf-8"),
+    )
+
+    # 6. Add an undeclared .tla file.
+    expect_fail(
+        "orphan-tla",
+        lambda sb: (sb / "spec" / "Orphan.tla").write_text("---- MODULE Orphan ----\n====\n", encoding="utf-8"),
+    )
+
+    # 7. Add an undeclared .cfg file.
+    expect_fail(
+        "orphan-cfg",
+        lambda sb: (sb / "spec" / "Orphan.cfg").write_text("SPECIFICATION Spec\n", encoding="utf-8"),
+    )
+
+    # 8. Tamper bounded.json verdict.
+    def tamper_json(sb: Path) -> None:
+        rec = json.loads((sb / "bounded.json").read_text(encoding="utf-8"))
+        rec["tla"]["FixLoop"]["runs"]["spec/FixLoop.mutant-AllowCreep.cfg"]["violated"] = "WrongInv"
+        (sb / "bounded.json").write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
+
+    expect_fail("tamper-json", tamper_json)
+
+    print("bounded check self-test ok: 8/8 checks passed")
+
+
+def require_docker_image(image: str) -> str:
+    import shutil
+    import subprocess
+
+    if shutil.which("docker") is None:
+        raise BoundedError("docker is not installed")
+    info = subprocess.run(["docker", "info"], capture_output=True, text=True)
+    if info.returncode != 0:
+        raise BoundedError("docker daemon is not reachable")
+    insp = subprocess.run(
+        ["docker", "image", "inspect", "--format", "{{.Id}}", image],
+        capture_output=True,
+        text=True,
+    )
+    if insp.returncode != 0:
+        raise BoundedError(
+            f"image {image} is not present; build it with `scripts/bounded build`"
+        )
+    return insp.stdout.strip()
+
+
+def parse_tlc_log(text: str) -> dict:
+    import re
+
+    # Extract final state counts (last occurrence of "X states generated, Y distinct states found").
+    matches = re.findall(
+        r"([\d,]+)\s+states generated,\s+([\d,]+)\s+distinct states found",
+        text,
+    )
+    states_generated = int(matches[-1][0].replace(",", "")) if matches else 0
+    distinct_states = int(matches[-1][1].replace(",", "")) if matches else 0
+
+    completed_ok = "Model checking completed. No error has been found." in text
+    inv_match = re.search(r"Error:\s+Invariant\s+([A-Za-z0-9_]+)\s+is violated\.", text)
+    temporal_violated = "Error: Temporal properties were violated." in text
+    deadlock = "Error: Deadlock reached." in text
+
+    if completed_ok and not inv_match and not temporal_violated and not deadlock:
+        outcome = "OK"
+        violated = None
+    elif inv_match:
+        outcome = "VIOLATED"
+        violated = inv_match.group(1)
+    elif temporal_violated:
+        outcome = "VIOLATED"
+        violated = "TEMPORAL"
+    elif deadlock:
+        outcome = "DEADLOCK"
+        violated = "DEADLOCK"
+    else:
+        outcome = "ERROR"
+        violated = None
+
+    return {
+        "outcome": outcome,
+        "violated": violated,
+        "states_generated": states_generated,
+        "distinct_states": distinct_states,
+    }
+
+
+def run_bounded(root: Path) -> None:
+    import subprocess
+    import tempfile
+
+    manifest = load_manifest(root)
+    spec_files = validate_manifest_coverage(root, manifest)
+    image = os.environ.get("BOUNDED_IMAGE", manifest.get("image", "tympan-bounded:v1"))
+    require_docker_image(image)
+
+    cpus = os.environ.get("TYMPAN_BOUNDED_CPUS", "4")
+    memory = os.environ.get("TYMPAN_BOUNDED_MEMORY", "4g")
+    cpu_shares = os.environ.get("TYMPAN_BOUNDED_CPU_SHARES", "256")
+
+    alloy_tool = manifest["tools"]["alloy"]
+    tlc_tool = manifest["tools"]["tlc"]
+
+    # Build a single POSIX sh runner executed inside the bounded container so JVM/container
+    # overhead stays low and all receipts/logs are returned cleanly via a temp scratch mount.
+    with tempfile.TemporaryDirectory(prefix="tympan-bounded-") as td:
+        out_dir = Path(td)
+        lines: list[str] = [
+            "set -eu",
+            f'echo "{alloy_tool["sha256"]}  {alloy_tool["jar"]}" | sha256sum -c - >/dev/null',
+            f'echo "{tlc_tool["sha256"]}  {tlc_tool["jar"]}" | sha256sum -c - >/dev/null',
+        ]
+
+        # Schedule Alloy 6 runs.
+        for name, entry in sorted(manifest["alloy"].items()):
+            spec_rel = entry["file"]
+            lines.append(
+                f'java -jar "{alloy_tool["jar"]}" exec '
+                f'-s "{alloy_tool["solver"]}" -f -t none '
+                f'-o "/out/alloy_{name}" -c "*" "/work/{spec_rel}" '
+                f'>"/out/alloy_{name}.log" 2>&1'
+            )
+
+        # Schedule TLC runs (workers=1 and fixed fingerprint -fp 0 for deterministic state counts).
+        tla_tasks: list[tuple[str, str, str, str, str | None]] = []
+        idx = 0
+        for name, entry in sorted(manifest["tla"].items()):
+            tla_file = entry["file"]
+            tla_tasks.append((name, entry["config"], "pass", f"tla_{idx}", None))
+            idx += 1
+            for cfg, exp in sorted(entry["probes"].items()):
+                tla_tasks.append((name, cfg, "probe", f"tla_{idx}", exp))
+                idx += 1
+            for cfg, exp in sorted(entry["violates"].items()):
+                tla_tasks.append((name, cfg, "mutant", f"tla_{idx}", exp))
+                idx += 1
+
+        workers = int(tlc_tool.get("workers", 1))
+        for name, cfg, _kind, tag, _exp in tla_tasks:
+            tla_file = manifest["tla"][name]["file"]
+            lines.append(
+                f'rc=0; java -XX:+UseParallelGC -cp "{tlc_tool["jar"]}" tlc2.TLC '
+                f'-workers {workers} -fp 0 -cleanup -nowarning '
+                f'-metadir "/tmp/meta_{tag}" '
+                f'-config "/work/{cfg}" "/work/{tla_file}" '
+                f'>"/out/{tag}.log" 2>&1 || rc=$?; '
+                f'printf "%s\\n" "$rc" >"/out/{tag}.rc"'
+            )
+
+        script_text = "\n".join(lines) + "\n"
+        (out_dir / "run.sh").write_text(script_text, encoding="utf-8")
+
+        cmd = [
+            "docker",
+            "run",
+            "--rm",
+            "--user",
+            f"{os.getuid()}:{os.getgid()}",
+            "-e",
+            "HOME=/tmp",
+            f"--cpus={cpus}",
+            f"--memory={memory}",
+            f"--memory-swap={memory}",
+            f"--cpu-shares={cpu_shares}",
+            "--pids-limit=2048",
+            "-v",
+            f"{root / 'spec'}:/work/spec:ro",
+            "-v",
+            f"{out_dir}:/out",
+            image,
+            "sh",
+            "/out/run.sh",
+        ]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise BoundedError(
+                f"bounded container failed (rc={proc.returncode}):\n{proc.stdout}\n{proc.stderr}"
+            )
+
+        failures = 0
+        alloy_results: dict[str, dict] = {}
+        for name, entry in sorted(manifest["alloy"].items()):
+            receipt_path = out_dir / f"alloy_{name}" / "receipt.json"
+            if not receipt_path.is_file():
+                raise BoundedError(f"missing Alloy receipt for {name}")
+            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+            raw_cmds = receipt.get("commands", {})
+
+            declared_cmds = set(entry["passes"]) | set(entry["probes"]) | set(entry["violates"])
+            extra_cmds = sorted(set(raw_cmds.keys()) - declared_cmds)
+            if extra_cmds:
+                raise BoundedError(
+                    f"alloy.{name} has undeclared commands in {entry['file']}: {', '.join(extra_cmds)}"
+                )
+            missing_cmds = sorted(declared_cmds - set(raw_cmds.keys()))
+            if missing_cmds:
+                raise BoundedError(
+                    f"alloy.{name} missing commands in {entry['file']}: {', '.join(missing_cmds)}"
+                )
+
+            cmd_results: dict[str, dict] = {}
+            for kind, cmd_list, expected_outcome in (
+                ("pass", entry["passes"], "UNSAT"),
+                ("probe", entry["probes"], "SAT"),
+                ("mutant", entry["violates"], "SAT"),
+            ):
+                for cname in cmd_list:
+                    cobj = raw_cmds[cname]
+                    has_sol = bool(cobj.get("solution"))
+                    outcome = "SAT" if has_sol else "UNSAT"
+                    verdict = "ok" if outcome == expected_outcome else "fail"
+                    if verdict != "ok":
+                        failures += 1
+                    print(
+                        f"  alloy  {name}.{cname:32s} [{kind:6s}] {outcome:5s} "
+                        f"(expected {expected_outcome:5s}) -> {verdict}"
+                    )
+                    cmd_results[cname] = {
+                        "kind": kind,
+                        "type": cobj.get("type", ""),
+                        "outcome": outcome,
+                        "expected": expected_outcome,
+                        "verdict": verdict,
+                    }
+
+            alloy_results[name] = {
+                "file": entry["file"],
+                "solver": alloy_tool["solver"],
+                "commands": {k: cmd_results[k] for k in sorted(cmd_results)},
+            }
+
+        tla_results: dict[str, dict] = {
+            name: {"file": entry["file"], "runs": {}}
+            for name, entry in sorted(manifest["tla"].items())
+        }
+        for name, cfg, kind, tag, expected_inv in tla_tasks:
+            log_text = (out_dir / f"{tag}.log").read_text(encoding="utf-8", errors="replace")
+            rc = int((out_dir / f"{tag}.rc").read_text(encoding="utf-8").strip())
+            parsed = parse_tlc_log(log_text)
+            if kind == "pass":
+                ok = rc == 0 and parsed["outcome"] == "OK" and parsed["states_generated"] > 0
+                expected_desc = "OK"
+            else:
+                ok = (
+                    rc != 0
+                    and parsed["outcome"] == "VIOLATED"
+                    and parsed["violated"] == expected_inv
+                    and parsed["states_generated"] > 0
+                )
+                expected_desc = f"VIOLATED({expected_inv})"
+            verdict = "ok" if ok else "fail"
+            if not ok:
+                failures += 1
+            actual_desc = (
+                parsed["outcome"]
+                if parsed["violated"] is None
+                else f"{parsed['outcome']}({parsed['violated']})"
+            )
+            print(
+                f"  tlc    {cfg:44s} [{kind:6s}] {actual_desc:32s} "
+                f"states={parsed['states_generated']}/{parsed['distinct_states']} -> {verdict}"
+            )
+            run_entry: dict[str, object] = {
+                "kind": kind,
+                "exit_code": rc,
+                "outcome": parsed["outcome"],
+                "states_generated": parsed["states_generated"],
+                "distinct_states": parsed["distinct_states"],
+                "verdict": verdict,
+            }
+            if parsed["violated"] is not None:
+                run_entry["violated"] = parsed["violated"]
+            if expected_inv is not None:
+                run_entry["expected_violated"] = expected_inv
+            tla_results[name]["runs"][cfg] = run_entry
+
+        if failures != 0:
+            raise BoundedError(
+                f"refusing to write bounded.json: {failures} check(s) failed calibration"
+            )
+
+        for name in tla_results:
+            tla_results[name]["runs"] = {
+                k: tla_results[name]["runs"][k]
+                for k in sorted(tla_results[name]["runs"])
+            }
+
+        record = {
+            "format": FORMAT,
+            "image": image,
+            "status": "verified",
+            "failures": 0,
+            "tools": manifest["tools"],
+            "alloy": alloy_results,
+            "tla": tla_results,
+            "inputs": collect_inputs(root, manifest, spec_files),
+        }
+        record_path = root / "bounded.json"
+        record_path.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"recorded bounded.json: {check_bounded(root)}")
+
+
+def build_image(root: Path) -> None:
+    import subprocess
+
+    manifest = load_manifest(root)
+    image = os.environ.get("BOUNDED_IMAGE", manifest.get("image", "tympan-bounded:v1"))
+    dockerfile = root / manifest.get("dockerfile", "spec/Dockerfile.bounded")
+    cmd = ["docker", "build", "-t", image, "-f", str(dockerfile), str(root / "spec")]
+    proc = subprocess.run(cmd)
+    if proc.returncode != 0:
+        raise BoundedError(f"docker build failed (rc={proc.returncode})")
+
+
+def main() -> None:
+    # Fast path for the offline gate (`scripts/bounded check`) avoids argparse import overhead.
+    if sys.argv[1:] == ["check"]:
+        try:
+            print(check_bounded(ROOT))
+        except BoundedError as err:
+            print(f"scripts/bounded: {err}", file=sys.stderr)
+            sys.exit(1)
+        return
+
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        prog="scripts/bounded",
+        description="Run or verify Tympan's calibrated Alloy 6 and TLA+ bounded models.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("run", help="Execute all Alloy 6 and TLA+ models in Docker and write bounded.json")
+    p_check = sub.add_parser("check", help="Offline check of bounded.toml, spec/, and bounded.json")
+    p_check.add_argument(
+        "--self-test",
+        action="store_true",
+        help="Verify tampering and orphan specs fail the offline check",
+    )
+    sub.add_parser("build", help="Build the tympan-bounded:v1 Docker image")
+
+    args = parser.parse_args()
+    try:
+        if args.command == "run":
+            run_bounded(ROOT)
+        elif args.command == "check":
+            if args.self_test:
+                run_self_test(ROOT)
+            else:
+                print(check_bounded(ROOT))
+        elif args.command == "build":
+            build_image(ROOT)
+    except BoundedError as err:
+        print(f"scripts/bounded: {err}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
