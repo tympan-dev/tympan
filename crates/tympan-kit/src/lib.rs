@@ -23,7 +23,9 @@ use tympan_model::diag::Diagnostic;
 use tympan_model::id::Name;
 use tympan_model::kit::Kit;
 
-pub use crate::color::{Oklch, hue_shifted, mix_oklab, solid_apca};
+pub use crate::color::{
+    Oklch, from_rgb as rgb_to_oklch, hue_shifted, mix_oklab, solid_apca, to_rgb as oklch_to_rgb,
+};
 pub use crate::read::Refused;
 
 /// The SHA-256 of a font file, as a kit states it.
@@ -143,12 +145,19 @@ fn known_good(path: &str, bytes: &[u8], digest: &str) -> bool {
             .any(|(name, embedded)| *name == path && *embedded == bytes)
 }
 
+/// Static bytes of a file embedded in the built-in `tympan` kit (fonts, symbols, `kit.toml`),
+/// or `None` when no built-in file lives at `path`.
+#[must_use]
+pub fn builtin_file(path: &str) -> Option<&'static [u8]> {
+    BUILTIN_FILES
+        .iter()
+        .find(|(name, _)| *name == path)
+        .map(|(_, bytes)| *bytes)
+}
+
 impl KitFiles for Builtin {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
-        BUILTIN_FILES
-            .iter()
-            .find(|(name, _)| *name == path)
-            .map(|(_, bytes)| bytes.to_vec())
+        builtin_file(path).map(<[u8]>::to_vec)
     }
 }
 
@@ -232,6 +241,21 @@ mod tests {
             );
             assert!(known_good(file, &bytes, stated), "{file}");
         }
+    }
+
+    #[test]
+    fn builtin_file_and_oklch_roundtrip_work() {
+        let inter = super::builtin_file("fonts/Inter-Variable.ttf").expect("Inter embedded");
+        assert!(inter.len() > 10_000);
+        assert!(super::builtin_file("fonts/does-not-exist.ttf").is_none());
+        let cobalt = tympan_model::kit::Rgb8 {
+            r: 0x3b,
+            g: 0x6f,
+            b: 0xb6,
+        };
+        let lch = super::rgb_to_oklch(cobalt);
+        let back = super::oklch_to_rgb(lch);
+        assert_eq!(back, cobalt);
     }
 
     #[test]

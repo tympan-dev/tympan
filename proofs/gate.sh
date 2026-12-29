@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end proof gate for Tympan (tauten 2.0 / v2.0.3):
+# End-to-end proof gate for Tympan (tauten 2.1 / v2.1.0):
 # 1. Charon + Aeneas extraction of crates/tympan-kernel with -abort-on-error
 #    and zero-drift check against proofs/Extracted/.
 # 2. `lake build TautenMachine.Calibrate Extracted Proofs Audit` (full axiom
@@ -8,7 +8,7 @@
 # 3. Single-session in-Lean kernel calibration (`proofs/Calibrate.lean`),
 #    emitting `CALIBRATE_SUMMARY ... failures=0` checked by `cargo-tauten proofs`.
 #
-# Usage inside ghcr.io/tauten-dev/tauten-lean:v2.0.3:
+# Usage inside ghcr.io/tauten-dev/tauten-lean:v2.1.0:
 #   cargo-tauten proofs --script /workspace/proofs/gate.sh
 #   bash proofs/gate.sh [--extract-only]
 set -euo pipefail
@@ -43,8 +43,8 @@ if ! diff -ru "$ROOT/proofs/Extracted" "$EXTRACT_OUT"; then
 fi
 
 # 2. Prepare an isolated Lake working copy (reusing prebuilt image mathlib/aeneas
-#    packages and optional persistent TYMPAN_LAKE_CACHE volume).
-LAKE_CACHE="${TYMPAN_LAKE_CACHE:-$TMP_DIR/lake-cache}"
+#    packages and optional persistent TAUTEN_LAKE_CACHE volume).
+LAKE_CACHE="${TAUTEN_LAKE_CACHE:-${TYMPAN_LAKE_CACHE:-$TMP_DIR/lake-cache}}"
 mkdir -p "$LAKE_CACHE/packages" "$LAKE_CACHE/build"
 if [[ -d /work/proofs/.lake/packages ]]; then
   for pkg in /work/proofs/.lake/packages/*; do

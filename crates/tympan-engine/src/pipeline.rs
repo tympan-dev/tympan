@@ -720,16 +720,17 @@ fn fonts_of(figure: &Figure, kit: &Kit) -> Fonts {
 }
 
 /// An outcome, and the figure as it was laid out, when it could be.
-struct Run {
-    outcome: Outcome,
-    laid: Option<(Figure, Placed)>,
+pub(crate) struct Run {
+    pub(crate) outcome: Outcome,
+    pub(crate) laid: Option<(Figure, Placed)>,
+    pub(crate) kit: Option<Kit>,
     work: u64,
     allows: Option<usize>,
 }
 
 /// [`evaluated`], and of its fixes only those that leave every exception used: one whose
 /// application would be A001 is not a fix.
-fn carried_out(
+pub(crate) fn carried_out(
     file_name: &str,
     source: &[u8],
     kit_files: Option<&dyn KitFiles>,
@@ -815,6 +816,7 @@ fn evaluated(
         Run {
             outcome,
             laid: None,
+            kit: None,
             work,
             allows,
         }
@@ -1178,6 +1180,7 @@ fn evaluated(
             earlier,
         },
         laid: Some((figure, placed)),
+        kit: Some(kit),
         work,
         allows: allows_count,
     }

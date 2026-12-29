@@ -1,4 +1,4 @@
-# tauten 2.0 configuration for the Tympan workspace (v2.0.2).
+# tauten 2.1.0 configuration for the Tympan workspace.
 #
 # All 10 library crates are pure (zero I/O, clock, env, net, unsafe, FFI) and
 # locked to `effects = []`. Stage crates are forbidden from depending on one
@@ -84,14 +84,24 @@ allowed_deps = [
 deny_join_handle_drop = true
 deny_extern_c_unwind = true
 
+[startup]
+enabled = true
+deny_test_mocks_in_prod = true
+
 [persisted]
 lock_file = "tauten-persisted.lock"
-types = [
-  "tympan_model::diag::Report",
-  "tympan_model::plan::Plan",
-]
 
 [modules]
 cycle_warn_lines = 10000
 cycle_warn_share = 0.50
 require_component_coverage = true
+
+[structure]
+ratchet_file = "tauten-structure-ratchet.toml"
+max_cognitive_complexity = 40
+max_nesting_depth = 4
+max_file_prod_sloc = 450
+max_struct_fields = 15
+max_enum_variants = 12
+max_inherent_methods = 12
+deny_panics = true

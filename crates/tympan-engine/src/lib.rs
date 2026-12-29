@@ -19,6 +19,7 @@ mod corners;
 mod crossing;
 mod crowding;
 mod detour;
+mod drawing;
 pub mod embed;
 pub mod findings;
 pub mod fixes;
@@ -47,6 +48,7 @@ mod wrap;
 
 pub use arrange::{ArrangeConfig, Arranged, arrange};
 pub use chart_embed::place_diagram;
+pub use drawing::{CheckedDrawing, run_drawing};
 pub use pipeline::{
     Bare, Before, FixOptions, Fixed, Options, Outcome, VERSION, Want, failure, fix, judge,
     judge_excusing, run, run_against, run_against_with, run_frames, run_with,

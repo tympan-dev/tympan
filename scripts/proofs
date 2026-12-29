@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The proof gate and its faster stages, in ghcr.io/tauten-dev/tauten-lean:v2.0.3,
+# The proof gate and its faster stages, in ghcr.io/tauten-dev/tauten-lean:v2.1.0,
 # with bounded CPU and memory.
 #
 #   scripts/proofs            run the gate and record proofs/claims.json
@@ -13,8 +13,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-IMAGE="${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.0.3}"
-TAUTEN_VERSION="2.0.3"
+IMAGE="${PROOFS_IMAGE:-ghcr.io/tauten-dev/tauten-lean:v2.1.0}"
+TAUTEN_VERSION="2.1.0"
 export TAUTEN_PROOFS_CPUS="${TAUTEN_PROOFS_CPUS:-4}"
 export TAUTEN_PROOFS_MEMORY="${TAUTEN_PROOFS_MEMORY:-8g}"
 export TAUTEN_PROOFS_CPU_SHARES="${TAUTEN_PROOFS_CPU_SHARES:-256}"
@@ -41,7 +41,7 @@ run_gate() {
         --pids-limit=4096 \
         -v "$PWD:/workspace:ro" \
         -v "tympan-tauten-v2-lake:/cache/lake" \
-        -e "TYMPAN_LAKE_CACHE=/cache/lake" \
+        -e "TAUTEN_LAKE_CACHE=/cache/lake" \
         -w /workspace \
         "$IMAGE" \
         nice -n 19 ionice -c3 cargo-tauten proofs --script /workspace/proofs/gate.sh \

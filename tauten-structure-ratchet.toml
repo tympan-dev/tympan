@@ -1,0 +1,312 @@
+[cognitive_complexity]
+"tympan_arrange::graph::extract_hierarchy" = 81
+"tympan_arrange::graph::layer_and_order" = 98
+"tympan_arrange::score::score_grid" = 90
+"tympan_arrange::search::arrange_container" = 96
+"tympan_arrange::search::place_missing_keep" = 44
+"tympan_chart::place::bar::drawn" = 434
+"tympan_chart::place::cells::build_diverging_raw" = 42
+"tympan_chart::place::drawn" = 170
+"tympan_chart::place::panels::place" = 117
+"tympan_chart::place::timeline::arrows::obstacle" = 125
+"tympan_chart::place::timeline::arrows::paths" = 45
+"tympan_chart::place::timeline::marks::Marks::arrange" = 48
+"tympan_chart::place::timeline::placed" = 188
+"tympan_chart::place::timeline::rows::assign" = 59
+"tympan_chart::place::timeline::rows::partial_cost" = 44
+"tympan_chart::place::timeline::rows::relocate_items" = 64
+"tympan_chart::place::timeline::rows::swap_items" = 80
+"tympan_engine::changes::Comparer::<'_>::rectangles" = 43
+"tympan_engine::contrast::lines" = 84
+"tympan_engine::fixes::suggestions" = 42
+"tympan_engine::gaps::findings" = 43
+"tympan_engine::markdown::Scan::line" = 47
+"tympan_engine::markup::labels" = 46
+"tympan_engine::pipeline::evaluated" = 87
+"tympan_engine::reading::ragged_siblings::check_grid" = 43
+"tympan_engine::route_facts::way_of" = 43
+"tympan_engine::taste::replaceable_offsets" = 54
+"tympan_export::brotli::build_code_lengths" = 69
+"tympan_export::brotli::tokenize" = 46
+"tympan_export::brotli::write_prefix_code" = 111
+"tympan_export::gif::gif" = 41
+"tympan_layout::global::add_box_constraints" = 41
+"tympan_layout::global::add_container_constraints" = 47
+"tympan_layout::global::edge_candidate" = 61
+"tympan_layout::global::solve_axis" = 92
+"tympan_layout::place::Measured::<'a>::place_baseline" = 48
+"tympan_layout::place::measured_box" = 75
+"tympan_layout::route::assign::rebalance_candidates" = 66
+"tympan_layout::route::assign::side_fanouts" = 49
+"tympan_layout::route::choose::place_as" = 95
+"tympan_layout::route::choose::rebalance" = 45
+"tympan_layout::route::coords::around" = 103
+"tympan_layout::route::coords::geometry" = 153
+"tympan_layout::route::paint::draw" = 83
+"tympan_layout::route::paint::label" = 45
+"tympan_layout::route::plans::pair_reciprocals" = 93
+"tympan_layout::route::plans::plans" = 106
+"tympan_layout::route::plans::steer" = 47
+"tympan_layout::route::room::heading_blocks" = 42
+"tympan_layout::route::room::order_side_ends" = 51
+"tympan_layout::route::room::room_for_ends" = 49
+"tympan_layout::route::room::room_for_reciprocals" = 135
+"tympan_layout::route::room::sides" = 105
+"tympan_layout::scene::boxes" = 67
+"tympan_layout::scene::contents" = 49
+"tympan_layout::scene::zones_and_callouts" = 77
+"tympan_layout::solve::ReducedSystem::solve_blocks" = 56
+"tympan_layout::solve::ReducedSystem::solve_qp" = 87
+"tympan_layout::solve::Solver::reduce_equalities" = 65
+"tympan_layout::solve::solve_psd_system" = 106
+"tympan_model::drawing::apply_crossings" = 122
+"tympan_model::drawing::cut_stretches" = 71
+"tympan_model::figure::Figure::new" = 43
+"tympan_model::path::between" = 62
+"tympan_sequence::paint::Sheet::<'_>::bars" = 53
+"tympan_sequence::paint::paint" = 41
+"tympan_sequence::rows::lay" = 56
+"tympan_source::boxes::declared" = 115
+"tympan_source::chart::chart" = 51
+"tympan_source::chart::placed_marks" = 49
+"tympan_source::csv::columns" = 58
+"tympan_source::edges::label_repair" = 49
+"tympan_source::edges_block::parse_attrs" = 65
+"tympan_source::edges_block::parse_edges_block" = 45
+"tympan_source::pack::load_one" = 47
+"tympan_source::pack::parse_pack_table" = 44
+"tympan_source::structure::check" = 42
+"tympan_source::structure::read_diagram" = 244
+"tympan_text::Fonts::shape_span" = 47
+
+[nesting_depth]
+"tympan_arrange::graph::extract_hierarchy" = 5
+"tympan_arrange::graph::layer_and_order" = 5
+"tympan_arrange::score::score_grid" = 5
+"tympan_arrange::search::arrange_container" = 6
+"tympan_arrange::search::place_missing_keep" = 6
+"tympan_chart::place::bar::drawn" = 5
+"tympan_chart::place::cells::cell_summary" = 5
+"tympan_chart::place::timeline::arrows::obstacle" = 5
+"tympan_chart::place::timeline::arrows::shared" = 5
+"tympan_chart::place::timeline::marks::Marks::arrange" = 5
+"tympan_chart::place::timeline::rows::assign" = 5
+"tympan_chart::place::timeline::rows::relocate_items" = 5
+"tympan_chart::place::timeline::rows::swap_items" = 5
+"tympan_chart::place::timeline::search::way" = 5
+"tympan_engine::allows::excuse_warnings" = 5
+"tympan_engine::contrast::lines" = 5
+"tympan_engine::fixes::about" = 5
+"tympan_engine::fixes::grid_knobs" = 5
+"tympan_engine::fixes::moved_waypoints" = 5
+"tympan_engine::fixes::offer" = 6
+"tympan_engine::gaps::findings" = 5
+"tympan_engine::taste::replaceable_offsets" = 5
+"tympan_export::brotli::build_code_lengths" = 6
+"tympan_export::brotli::tokenize" = 5
+"tympan_export::brotli::write_prefix_code" = 6
+"tympan_export::gif::gif" = 5
+"tympan_layout::channel::mend" = 5
+"tympan_layout::global::add_container_constraints" = 5
+"tympan_layout::global::solve_axis" = 5
+"tympan_layout::grid::axis" = 5
+"tympan_layout::route::assign::rebalance_candidates" = 5
+"tympan_layout::route::choose::place_as" = 5
+"tympan_layout::route::coords::around" = 5
+"tympan_layout::route::plans::pair_reciprocals" = 7
+"tympan_layout::route::room::room_for_ends" = 5
+"tympan_layout::route::room::room_for_reciprocals" = 7
+"tympan_layout::scene::boxes" = 6
+"tympan_layout::solve::Forest::explore_block" = 5
+"tympan_layout::solve::ReducedSystem::solve_qp" = 5
+"tympan_layout::solve::assign_eq_component" = 5
+"tympan_layout::solve::solve_psd_system" = 5
+"tympan_model::breaks::best" = 5
+"tympan_model::drawing::apply_crossings" = 7
+"tympan_model::drawing::cut_stretches" = 6
+"tympan_model::path::between" = 5
+"tympan_source::boxes::declared" = 6
+"tympan_source::chart::nested" = 5
+"tympan_source::csv::columns" = 6
+"tympan_source::diff::elements" = 5
+"tympan_source::edges::label_repair" = 5
+"tympan_source::edges_block::parse_edges_block" = 6
+"tympan_source::pack::load_one" = 6
+"tympan_source::pack::parse_component" = 5
+"tympan_source::pack::parse_pack_table" = 5
+"tympan_source::structure::check" = 5
+"tympan_source::structure::read_diagram" = 7
+"tympan_text::math::line::<impl Fonts>::mathed" = 5
+
+[file_prod_sloc]
+"crates/tympan-arrange/src/graph.rs" = 481
+"crates/tympan-arrange/src/search.rs" = 683
+"crates/tympan-chart/src/lib.rs" = 1140
+"crates/tympan-chart/src/place.rs" = 2514
+"crates/tympan-chart/src/place/bar.rs" = 1629
+"crates/tympan-chart/src/place/cells.rs" = 1901
+"crates/tympan-chart/src/place/panels.rs" = 761
+"crates/tympan-chart/src/place/timeline.rs" = 1260
+"crates/tympan-chart/src/place/timeline/arrows.rs" = 864
+"crates/tympan-chart/src/place/timeline/marks.rs" = 501
+"crates/tympan-chart/src/place/timeline/rows.rs" = 668
+"crates/tympan-chart/src/scale.rs" = 537
+"crates/tympan-engine/src/changes.rs" = 885
+"crates/tympan-engine/src/contrast.rs" = 694
+"crates/tympan-engine/src/crowding.rs" = 461
+"crates/tympan-engine/src/findings.rs" = 1335
+"crates/tympan-engine/src/fixes.rs" = 2306
+"crates/tympan-engine/src/markdown.rs" = 579
+"crates/tympan-engine/src/pipeline.rs" = 1822
+"crates/tympan-engine/src/plan.rs" = 1369
+"crates/tympan-engine/src/raster.rs" = 550
+"crates/tympan-engine/src/taste.rs" = 756
+"crates/tympan-engine/src/words.rs" = 605
+"crates/tympan-export/src/brotli.rs" = 730
+"crates/tympan-export/src/gif.rs" = 500
+"crates/tympan-export/src/png.rs" = 964
+"crates/tympan-export/src/selectable.rs" = 478
+"crates/tympan-export/src/snapdraw.rs" = 1378
+"crates/tympan-export/src/svg.rs" = 784
+"crates/tympan-export/src/woff2.rs" = 1023
+"crates/tympan-kernel/src/route.rs" = 782
+"crates/tympan-kit/src/read.rs" = 2157
+"crates/tympan-kit/src/symbol.rs" = 512
+"crates/tympan-layout/src/global.rs" = 1832
+"crates/tympan-layout/src/labels.rs" = 846
+"crates/tympan-layout/src/lanes.rs" = 477
+"crates/tympan-layout/src/place.rs" = 2183
+"crates/tympan-layout/src/ports.rs" = 499
+"crates/tympan-layout/src/route/choose.rs" = 829
+"crates/tympan-layout/src/route/coords.rs" = 822
+"crates/tympan-layout/src/route/paint.rs" = 921
+"crates/tympan-layout/src/route/plans.rs" = 776
+"crates/tympan-layout/src/route/room.rs" = 1368
+"crates/tympan-layout/src/route/types.rs" = 627
+"crates/tympan-layout/src/scene.rs" = 1570
+"crates/tympan-layout/src/slots.rs" = 495
+"crates/tympan-layout/src/solve.rs" = 1592
+"crates/tympan-model/src/border.rs" = 684
+"crates/tympan-model/src/breaks.rs" = 512
+"crates/tympan-model/src/diag.rs" = 1462
+"crates/tympan-model/src/drawing.rs" = 729
+"crates/tympan-model/src/figure.rs" = 1052
+"crates/tympan-model/src/kit.rs" = 516
+"crates/tympan-model/src/outline.rs" = 547
+"crates/tympan-model/src/shape_pack.rs" = 729
+"crates/tympan-sequence/src/paint.rs" = 990
+"crates/tympan-sequence/src/rows.rs" = 669
+"crates/tympan-source/src/boxes.rs" = 1110
+"crates/tympan-source/src/cells.rs" = 750
+"crates/tympan-source/src/chart.rs" = 2373
+"crates/tympan-source/src/diff.rs" = 585
+"crates/tympan-source/src/edges.rs" = 1011
+"crates/tympan-source/src/edges_block.rs" = 614
+"crates/tympan-source/src/pack.rs" = 701
+"crates/tympan-source/src/rows.rs" = 604
+"crates/tympan-source/src/sequence/lines.rs" = 604
+"crates/tympan-source/src/structure.rs" = 1761
+"crates/tympan-source/src/timeline.rs" = 849
+"crates/tympan-text/src/lib.rs" = 742
+"crates/tympan-text/src/markup.rs" = 588
+"crates/tympan-text/src/math/layout.rs" = 715
+"crates/tympan-text/src/math/parse.rs" = 606
+"crates/tympan/src/args.rs" = 486
+"crates/tympan/src/command.rs" = 484
+"crates/tympan/src/human.rs" = 1034
+"crates/tympan/src/mcp.rs" = 544
+"crates/tympan/src/options.rs" = 504
+
+[adts."tympan::args::Settings"]
+fields = 21
+
+[adts."tympan::options::Flag"]
+variants = 21
+
+[adts."tympan_chart::place::Sheet"]
+inherent_methods = 15
+
+[adts."tympan_engine::changes::Comparer"]
+fields = 16
+
+[adts."tympan_engine::findings::Run"]
+inherent_methods = 33
+
+[adts."tympan_engine::plan::Builder"]
+inherent_methods = 24
+
+[adts."tympan_export::svg::Writer"]
+inherent_methods = 15
+
+[adts."tympan_kernel::scene::Refusal"]
+variants = 14
+
+[adts."tympan_kernel::scene::Rule"]
+variants = 15
+
+[adts."tympan_kit::read::Node"]
+inherent_methods = 13
+
+[adts."tympan_layout::labels::Wanted"]
+fields = 17
+
+[adts."tympan_layout::place::Measured"]
+inherent_methods = 18
+
+[adts."tympan_layout::route::types::Sides"]
+inherent_methods = 13
+
+[adts."tympan_layout::solve::Solver"]
+inherent_methods = 15
+
+[adts."tympan_model::chart::Chart"]
+fields = 23
+
+[adts."tympan_model::diag::Report"]
+fields = 26
+inherent_methods = 44
+
+[adts."tympan_model::figure::BoxDecl"]
+fields = 34
+
+[adts."tympan_model::figure::EdgeDecl"]
+fields = 27
+
+[adts."tympan_model::figure::Figure"]
+inherent_methods = 24
+
+[adts."tympan_model::figure::FigureParts"]
+fields = 25
+
+[adts."tympan_model::id::ChartPart"]
+variants = 25
+
+[adts."tympan_model::id::ItemRef"]
+variants = 13
+
+[adts."tympan_model::kit::KitParts"]
+fields = 29
+
+[adts."tympan_model::outline::BoxShape"]
+inherent_methods = 14
+
+[adts."tympan_sequence::paint::Sheet"]
+inherent_methods = 16
+
+[adts."tympan_source::edges_block::EdgeAttrs"]
+fields = 18
+
+[adts."tympan_source::read::Table"]
+inherent_methods = 20
+
+[adts."tympan_source::sequence::lines::Reader"]
+inherent_methods = 15
+
+[adts."tympan_text::Fonts"]
+inherent_methods = 19
+
+[adts."tympan_text::math::layout::Setter"]
+inherent_methods = 31
+
+[adts."tympan_text::math::parse::Reader"]
+inherent_methods = 17

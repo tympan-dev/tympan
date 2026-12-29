@@ -450,7 +450,8 @@ fn to_oklab(rgb: Rgb8) -> [f64; 3] {
 }
 
 /// Where an sRGB colour sits in OKLCH.
-pub(crate) fn from_rgb(rgb: Rgb8) -> Oklch {
+#[must_use]
+pub fn from_rgb(rgb: Rgb8) -> Oklch {
     let [lightness, a, b] = to_oklab(rgb);
     Oklch {
         l: lightness,
@@ -480,7 +481,8 @@ fn in_gamut(rgb: [f64; 3]) -> bool {
 
 /// The sRGB colour of an OKLCH colour. One that sRGB cannot show keeps its lightness and hue
 /// and gets the largest chroma that fits.
-pub(crate) fn to_rgb(lch: Oklch) -> Rgb8 {
+#[must_use]
+pub fn to_rgb(lch: Oklch) -> Rgb8 {
     let mut rgb = linear(lch, lch.c);
     if !in_gamut(rgb) {
         let (mut low, mut high) = (0.0, lch.c);

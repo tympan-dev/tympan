@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "by_crate": {
+    "tympan": [
+      "fs.read",
+      "fs.write",
+      "env"
+    ],
+    "tympan_arrange": [],
+    "tympan_chart": [],
+    "tympan_engine": [],
+    "tympan_export": [],
+    "tympan_kernel": [],
+    "tympan_kit": [],
+    "tympan_layout": [],
+    "tympan_model": [],
+    "tympan_sequence": [],
+    "tympan_source": [],
+    "tympan_text": []
+  },
+  "by_component": {
+    "tympan": [
+      "fs.read",
+      "fs.write",
+      "env"
+    ],
+    "tympan_arrange": [],
+    "tympan_chart": [],
+    "tympan_engine": [],
+    "tympan_export": [],
+    "tympan_kernel": [],
+    "tympan_kit": [],
+    "tympan_layout": [],
+    "tympan_model": [],
+    "tympan_sequence": [],
+    "tympan_source": [],
+    "tympan_text": []
+  }
+}
